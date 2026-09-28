@@ -1325,6 +1325,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     mut categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
     mut active_covariates: crate::ActiveCovariates,
     recompute: &RecomputeMammillaryValues<'_, T>,
+    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let mut central_clearance = central_clearance;
     let mut central_volume = central_volume;
@@ -1662,10 +1664,25 @@ zero-order-dosed depot"
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("series events and occasion switches are removed before execution")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!("analysis probes are not yet lowered into mammillary execution")
+            // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
+            EventKind::AnalysisProbe { side } => {
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: ratio.value(),
+                        side,
+                    });
+                }
             }
             EventKind::Dose { .. } => {
                 return Err(MantraError::Validation(

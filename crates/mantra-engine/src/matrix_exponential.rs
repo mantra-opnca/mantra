@@ -475,12 +475,16 @@ impl LinearCompartmentalSystem {
 }
 
 /// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s own doc comment on this
+    // parameter (one-compartment-linear's sibling of this function).
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let kernel = model.matrix_exponential_kernel()?;
     let values = model.matrix_exponential_values_forward(fixed, random)?;
@@ -618,12 +622,18 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!(
-                    "analysis probes are not yet lowered into matrix-exponential execution"
-                )
+            // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
+            EventKind::AnalysisProbe { side } => {
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let value = amounts[endpoint_compartments[endpoint]].value();
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint,
+                        value,
+                        side: *side,
+                    });
+                }
             }
             EventKind::Reset { compartments } => {
                 for index in crate::initial_state::reset_indices(model, compartments)? {
@@ -771,9 +781,88 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     Ok(predictions)
 }
 
+/// Batched trajectory-probe evaluation for `matrix_exponential` (issue #64 stage 1): the
+/// value-only analogue of `MatrixExponentialDispatch::simulate_subject`, returning every
+/// `AnalysisProbe` in `subject`'s event stream instead of predictions. Shares the exact same
+/// `simulate_subject_forward` call, so a probe's readout can never drift from a prediction's.
+pub(crate) fn evaluate_probes(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
+    let (fixed, random) = crate::ode::seed_fixed_and_random(model, eta);
+    let mut probes = Vec::new();
+    simulate_subject_forward(
+        model,
+        subject,
+        &fixed,
+        &random,
+        crate::dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #64 stage 1: an `AnalysisProbe` reads the same compartment amount an `Observation`
+    /// does, and matches the closed-form biexponential solution of the two-compartment IV bolus
+    /// in `fixtures/two_compartment_matrix_exponential.*` (`CL=4, V1=20, Q=8, V2=40`, 100 mg at
+    /// `t=0`), computed here from the eigenvalues directly — not through any production formula.
+    #[test]
+    fn analysis_probe_matches_the_closed_form_biexponential_solution() {
+        let model = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/two_compartment_matrix_exponential.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/two_compartment_matrix_exponential.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let subject = &population.subjects[0];
+        let endpoint = model.endpoints[0].id.clone();
+
+        let times = [0.1, 0.5, 1.0, 3.0, 12.0];
+        let with_probes = crate::derived_metrics::probe::lower_probes_for_execution(
+            subject,
+            &endpoint,
+            &times
+                .iter()
+                .map(|&time| {
+                    (
+                        time,
+                        crate::derived_metrics::probe::AnalysisProbeSide::After,
+                    )
+                })
+                .collect::<Vec<_>>(),
+        );
+        let probes = evaluate_probes(&model, &with_probes, &[0.0]).unwrap();
+        assert_eq!(probes.len(), times.len());
+
+        let (dose, k10, k12, k21) = (100.0_f64, 4.0_f64 / 20.0, 8.0_f64 / 20.0, 8.0_f64 / 40.0);
+        let sum = k10 + k12 + k21;
+        let disc = (sum * sum - 4.0 * k10 * k21).sqrt();
+        let (l1, l2) = ((-sum + disc) / 2.0, (-sum - disc) / 2.0);
+        for point in &probes {
+            let expected = dose / (l1 - l2)
+                * ((l1 + k21) * (l1 * point.time).exp() - (l2 + k21) * (l2 * point.time).exp());
+            assert!(
+                (point.value - expected).abs() < 1e-8,
+                "time {}: probe {} vs closed-form {}",
+                point.time,
+                point.value,
+                expected
+            );
+            assert_eq!(point.endpoint, 0);
+        }
+    }
 
     #[test]
     fn expm_scalar_matches_exp_decay() {

@@ -137,6 +137,7 @@ fn propagate_elapsed<T: DualNumber>(
 /// `central / volume`), generic over `T: DualNumber` so every sensitivity order reuses this one
 /// function. Bolus-only: `ExtravascularDose`/`InfusionStart`/`InfusionStop` are rejected
 /// explicitly (see module doc comment's Capability boundary).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -145,6 +146,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     volume: T,
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {}
@@ -225,10 +228,17 @@ one_compartment_michaelis_menten component"
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!("analysis probes are not yet lowered into Michaelis-Menten execution")
+            // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
+            EventKind::AnalysisProbe { side } => {
+                let ratio = central.divide(&volume);
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: ratio.value(),
+                        side,
+                    });
+                }
             }
             EventKind::Reset { ref compartments } => {
                 for _ in crate::initial_state::reset_indices(model, compartments)? {

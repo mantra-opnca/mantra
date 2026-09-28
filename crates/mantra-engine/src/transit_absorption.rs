@@ -213,6 +213,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     bioavailability: Option<T>,
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::TransitAbsorptionLinear(_) => {}
@@ -295,12 +297,28 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!(
-                    "analysis probes are not yet lowered into transit-absorption execution"
-                )
+            // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below.
+            EventKind::AnalysisProbe { side } => {
+                let conc = evaluate_concentration_at_time(
+                    record.time,
+                    &historical_doses,
+                    dt_cutoff,
+                    &transit_rate,
+                    &transit_shape,
+                    &f_bio,
+                    &central_volume,
+                    &eigenvalues,
+                    &projectors,
+                    &baseline,
+                )?;
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: conc.value(),
+                        side,
+                    });
+                }
             }
             EventKind::Reset { ref compartments } => {
                 // The kernel is a dose-history superposition with no persistent state, so only a
@@ -1150,12 +1168,10 @@ compartment names): absorption-stage state is dose history and cannot be partial
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses are deferred; series events and occasion switches are removed")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            // The occasion/dose-values execution path never receives probes: `TrajectoryEvaluator`
+            // routes a probe request only through the plain forward loop above (issue #64).
             EventKind::AnalysisProbe { .. } => {
-                unreachable!(
-                    "analysis probes are not yet lowered into transit-absorption execution"
-                )
+                unreachable!("analysis probes are not evaluated through this execution path")
             }
         };
         let conc = concentration(record.time, &histories, &baseline)?;

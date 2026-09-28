@@ -1699,6 +1699,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1755,6 +1756,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1811,6 +1813,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -1870,6 +1873,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1929,6 +1933,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(
@@ -1991,6 +1996,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(
@@ -2073,6 +2079,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2105,6 +2112,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2129,6 +2137,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2153,6 +2162,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2180,6 +2190,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -2207,6 +2218,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2237,6 +2249,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2287,6 +2300,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             &initial,
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2318,6 +2332,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2341,6 +2356,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2364,6 +2380,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2390,6 +2407,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -2416,6 +2434,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2446,6 +2465,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2496,6 +2516,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             &initial,
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2530,6 +2551,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2556,6 +2578,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2582,6 +2605,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2611,6 +2635,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -2640,6 +2665,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2672,6 +2698,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2724,6 +2751,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             &initial,
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2752,6 +2780,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2772,6 +2801,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2792,6 +2822,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2815,6 +2846,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -2838,6 +2870,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2864,6 +2897,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(
@@ -2899,6 +2933,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -4194,10 +4229,7 @@ instantaneous extravascular dose"
 /// by `derived_metrics::probe::lower_probes_for_execution` — instead of predictions. Shares the
 /// exact same `simulate_subject_forward` call every other one-compartment-linear entry point
 /// uses, so a probe's readout can never drift from a real prediction's.
-// Called directly by this module's own tests today; wired into production dispatch starting with
-// `derived_metrics::trajectory::TrajectoryEvaluator` (issue #64 stage 1).
-#[allow(dead_code)]
-pub(crate) fn evaluate_probes_one_compartment_linear(
+fn evaluate_probes_one_compartment_linear(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -4245,6 +4277,173 @@ pub(crate) fn evaluate_probes_one_compartment_linear(
         Some(&mut probes),
     )?;
     Ok(probes)
+}
+
+fn evaluate_probes_mammillary(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+        unreachable!("evaluate_probes only calls this for a MammillaryLinear plan")
+    };
+    let (breakpoints, categorical_breakpoints, active_covariates) =
+        initial_series_covariate_state(model, subject)?;
+    let bound;
+    let covariate_model = if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
+    {
+        model
+    } else {
+        bound = model
+            .with_covariates(&active_covariates.numeric)?
+            .with_categorical_covariates(&active_covariates.categorical)?;
+        &bound
+    };
+    let values = covariate_model.mammillary_values(eta)?;
+    let (central_cl, central_v, peripherals, depots, absorption_values) =
+        mammillary::unpack(values, kernel);
+    let initial = initial_state::value_style(model, eta)?;
+    let recompute =
+        |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
+            let values = model
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
+                .mammillary_values(eta)?;
+            Ok(mammillary::unpack(values, kernel))
+        };
+    let mut probes = Vec::new();
+    mammillary::simulate_subject_forward(
+        model,
+        subject,
+        central_cl,
+        central_v,
+        peripherals,
+        depots,
+        absorption_values,
+        &initial,
+        dose_events::styles::value_style(model, eta).as_ref(),
+        breakpoints,
+        categorical_breakpoints,
+        active_covariates,
+        &recompute,
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
+fn evaluate_probes_michaelis_menten(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let values = model.michaelis_menten_values(eta)?;
+    let (vmax, km, volume) = michaelis_menten::unpack(values);
+    let initial = initial_state::value_style(model, eta)?;
+    let mut probes = Vec::new();
+    michaelis_menten::simulate_subject_forward(
+        model,
+        subject,
+        vmax,
+        km,
+        volume,
+        &initial,
+        dose_events::styles::value_style(model, eta).as_ref(),
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
+fn evaluate_probes_zero_order_elimination(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let values = model.zero_order_elimination_values(eta)?;
+    let (k0, volume) = zero_order_elimination::unpack(values);
+    let initial = initial_state::value_style(model, eta)?;
+    let mut probes = Vec::new();
+    zero_order_elimination::simulate_subject_forward(
+        model,
+        subject,
+        k0,
+        volume,
+        &initial,
+        dose_events::styles::value_style(model, eta).as_ref(),
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
+fn evaluate_probes_transit_absorption(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let values = model.transit_absorption_values(eta)?;
+    let initial = initial_state::value_style(model, eta)?;
+    let mut probes = Vec::new();
+    transit_absorption::simulate_subject_forward(
+        model,
+        subject,
+        values.central_clearance,
+        values.central_volume,
+        values.peripherals,
+        values.transit_rate,
+        values.transit_shape,
+        values.bioavailability,
+        &initial,
+        dose_events::styles::value_style(model, eta).as_ref(),
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
+/// Batched trajectory-probe evaluation across every closed-form kernel kind (issue #64 stage 1):
+/// dispatches on `model.kernel` to the per-kernel entry point that threads a probe sink through
+/// that kernel's own `simulate_subject_forward`. `subject` must already carry its
+/// `EventKind::AnalysisProbe` records, merged by
+/// `derived_metrics::probe::lower_probes_for_execution`.
+// Wired into production starting with `derived_metrics::trajectory::TrajectoryEvaluator`
+// (issue #64 stage 1); called only from tests until then.
+#[allow(dead_code)]
+pub(crate) fn evaluate_probes(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    // Bind this subject's declared covariate values, exactly as `simulate_subject_predictions`
+    // does — a provable no-op for a model that reads none.
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            evaluate_probes_one_compartment_linear(model, subject, eta)
+        }
+        CompiledComponent::MammillaryLinear(_) => evaluate_probes_mammillary(model, subject, eta),
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            evaluate_probes_michaelis_menten(model, subject, eta)
+        }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            evaluate_probes_zero_order_elimination(model, subject, eta)
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            evaluate_probes_transit_absorption(model, subject, eta)
+        }
+        CompiledComponent::MatrixExponential(_) => {
+            matrix_exponential::evaluate_probes(model, subject, eta)
+        }
+        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
+            "evaluate_probes: generic_ode trajectory probes are wired in a later issue #64 step"
+                .into(),
+        )),
+    }
 }
 
 fn normal_cdf(z: f64) -> f64 {
@@ -8731,6 +8930,202 @@ mod tests {
             .prediction;
         let probe_at_one = probes.iter().find(|point| point.time == 1.0).unwrap().value;
         assert!((observation_at_one - probe_at_one).abs() < 1e-12);
+    }
+
+    fn compile_fixture(model: &[u8], events: &[u8]) -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = load_model_package(model)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let document = mantra_data::load_event_document(events).unwrap().document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    fn probes_at(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        times: &[f64],
+        eta: &[f64],
+    ) -> Vec<derived_metrics::probe::TrajectoryPoint> {
+        let with_probes = derived_metrics::probe::lower_probes_for_execution(
+            subject,
+            &model.endpoints[0].id,
+            &times
+                .iter()
+                .map(|&time| (time, derived_metrics::probe::AnalysisProbeSide::After))
+                .collect::<Vec<_>>(),
+        );
+        evaluate_probes(model, &with_probes, eta).unwrap()
+    }
+
+    /// Issue #64 stage 1, zero-order elimination: `A(t) = max(A0 - K0*t, 0)` per segment, so with
+    /// `K0 = 20`, `V = 50`, 100 mg at `t=0` and 60 mg at `t=10` (the fixture's own doses) the
+    /// compartment depletes at `t=5`, stays exactly empty until the second dose revives it, and
+    /// depletes again at `t=13`. A probe placed inside the empty window must read exactly zero, and
+    /// an `After` probe exactly at the second dose's timestamp must see the post-dose amount.
+    #[test]
+    fn analysis_probe_matches_zero_order_elimination_including_revival() {
+        let (model, population) = compile_fixture(
+            include_bytes!(
+                "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+            ),
+            include_bytes!(
+                "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.events.json"
+            ),
+        );
+        let times = [1.0, 4.0, 5.0, 7.5, 10.0, 12.0, 13.0, 15.0];
+        let probes = probes_at(
+            &model,
+            &population.subjects[0],
+            &times,
+            &vec![0.0; model.eta_dimension()],
+        );
+        let expected = |t: f64| {
+            let amount: f64 = if t < 10.0 {
+                (100.0 - 20.0 * t).max(0.0)
+            } else {
+                (60.0 - 20.0 * (t - 10.0)).max(0.0)
+            };
+            amount / 50.0
+        };
+        assert_eq!(probes.len(), times.len());
+        for point in &probes {
+            assert!(
+                (point.value - expected(point.time)).abs() < 1e-12,
+                "t={}: {} vs {}",
+                point.time,
+                point.value,
+                expected(point.time)
+            );
+        }
+        assert_eq!(probes[3].value, 0.0);
+    }
+
+    /// Issue #64 stage 1, Michaelis-Menten: the exact Lambert-W solution
+    /// `A(t) = Km * W((A0/Km) * exp((A0 - Vmax*t)/Km))`, with the Lambert function inverted here
+    /// by an independent Newton iteration, chained across the fixture's second dose at `t=8`.
+    #[test]
+    fn analysis_probe_matches_michaelis_menten_lambert_solution() {
+        let (model, population) = compile_fixture(
+            include_bytes!(
+                "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+            ),
+            include_bytes!(
+                "../../../fixtures/one_compartment_michaelis_menten_multi_dose.events.json"
+            ),
+        );
+        let (vmax, km, v) = (40.0_f64, 80.0_f64, 50.0_f64);
+        let lambert = |x: f64| {
+            let mut w = if x < 1.0 {
+                x
+            } else {
+                x.ln() - x.ln().ln().max(0.0)
+            };
+            for _ in 0..100 {
+                let e = w.exp();
+                w -= (w * e - x) / (e * (w + 1.0));
+            }
+            w
+        };
+        let decay = |a0: f64, dt: f64| km * lambert(a0 / km * ((a0 - vmax * dt) / km).exp());
+        let times = [0.5, 2.0, 6.0, 8.0, 9.0, 20.0];
+        let probes = probes_at(
+            &model,
+            &population.subjects[0],
+            &times,
+            &vec![0.0; model.eta_dimension()],
+        );
+        let a_at_8 = decay(100.0, 8.0);
+        for point in &probes {
+            let amount = if point.time < 8.0 {
+                decay(100.0, point.time)
+            } else {
+                decay(a_at_8 + 60.0, point.time - 8.0)
+            };
+            assert!(
+                (point.value - amount / v).abs() < 1e-9,
+                "t={}: {} vs {}",
+                point.time,
+                point.value,
+                amount / v
+            );
+        }
+    }
+
+    /// Issue #64 stage 1, mammillary: two-compartment IV bolus superposition
+    /// (`CL=1, V=10, Q1=2, V2=5`; 100 mg at `t=0`, 50 mg at `t=6`) against the eigenvalue
+    /// biexponential, computed independently of the kernel's own spectral decomposition.
+    #[test]
+    fn analysis_probe_matches_mammillary_biexponential_superposition() {
+        let (model, population) = compile_fixture(
+            include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
+            include_bytes!("../../../fixtures/mammillary_two_compartment.events.json"),
+        );
+        let (k10, k12, k21) = (1.0_f64 / 10.0, 2.0_f64 / 10.0, 2.0_f64 / 5.0);
+        let sum = k10 + k12 + k21;
+        let disc = (sum * sum - 4.0 * k10 * k21).sqrt();
+        let (l1, l2) = ((-sum + disc) / 2.0, (-sum - disc) / 2.0);
+        let central = |dose: f64, tau: f64| {
+            dose / (l1 - l2) * ((l1 + k21) * (l1 * tau).exp() - (l2 + k21) * (l2 * tau).exp())
+        };
+        let times = [0.5, 2.0, 5.0, 6.5, 12.0, 23.0];
+        let probes = probes_at(
+            &model,
+            &population.subjects[0],
+            &times,
+            &vec![0.0; model.eta_dimension()],
+        );
+        for point in &probes {
+            let mut amount = central(100.0, point.time);
+            if point.time >= 6.0 {
+                amount += central(50.0, point.time - 6.0);
+            }
+            assert!(
+                (point.value - amount / 10.0).abs() < 1e-8,
+                "t={}: {} vs {}",
+                point.time,
+                point.value,
+                amount / 10.0
+            );
+        }
+    }
+
+    /// Issue #64 stage 1, transit absorption: no independent closed form is hand-derived here, so
+    /// this checks the property that matters for the probe contract — a probe at a real
+    /// observation's time reads bit-for-bit the prediction the kernel emits for that observation.
+    #[test]
+    fn analysis_probe_matches_transit_prediction_at_observation_times() {
+        let (model, population) = compile_fixture(
+            include_bytes!("../../../fixtures/one_compartment_transit_fixed_n.model.json"),
+            include_bytes!("../../../fixtures/transit_multi_dose.events.json"),
+        );
+        let subject = &population.subjects[0];
+        let eta = vec![0.0; model.eta_dimension()];
+        let predictions =
+            simulate_subject_predictions(&model, subject, &eta, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let dose_times: Vec<f64> = subject
+            .events
+            .iter()
+            .filter(|record| matches!(record.event, EventKind::Dose { .. }))
+            .map(|record| record.time)
+            .collect();
+        let times: Vec<f64> = predictions
+            .iter()
+            .map(|prediction| prediction.time)
+            .filter(|time| !dose_times.contains(time))
+            .collect();
+        assert!(!times.is_empty());
+        let probes = probes_at(&model, subject, &times, &eta);
+        for point in &probes {
+            let prediction = predictions
+                .iter()
+                .find(|prediction| prediction.time == point.time)
+                .unwrap();
+            assert_eq!(point.value, prediction.prediction, "t={}", point.time);
+        }
     }
 
     fn assert_residual_effect_binding_rejection<T: std::fmt::Debug>(
