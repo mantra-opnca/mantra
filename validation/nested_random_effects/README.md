@@ -93,11 +93,13 @@ via the real CLI, including a produced run bundle that `mantra verify-bundle` ac
 variance recover well; the *individual* site-vs-study split does not reliably recover, which is
 further evidence for (not a contradiction of) the RQ6-extension's own finding that this specific
 decomposition is poorly identified. Axis 3 (residual-error nesting/sharing) has landed grammar and
-compiled-plan structure (phases 1-2) plus, as of phase 3, real **stochastic-simulation** support
-for a `Subject`- or `Group`-level bound scale (`ExecutableModelPlan::resolved_endpoint_residual`,
-`scale_new = scale_base * exp(effect_value)`) — `Occasion`/`Period`-level bindings and every
-non-simulation path (conditional NLL, information, fit, geometry) still reject a binding-bearing
-plan explicitly. See the stage table for all three axes' own sub-phases.
+compiled-plan structure (phases 1-2), stochastic-simulation support for a `Subject`- or
+`Group`-level bound scale (phase 3, `ExecutableModelPlan::resolved_endpoint_residual`,
+`scale_new = scale_base * exp(effect_value)`), and, as of phases 4a/4b, full conditional-NLL
+derivative/diagnostics support plus a fit-capable default-`Rtr` path with parameter-recovery
+evidence for a `Subject`-level binding — `Occasion`/`Period`/`Group`-level bindings in any
+non-simulation path, and every non-`Rtr` optimizer, still reject a binding-bearing plan explicitly.
+See the stage table for all three axes' own sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -167,7 +169,9 @@ plan explicitly. See the stage table for all three axes' own sub-phases.
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c phase 3 | Axis 3 stochastic-simulation support: `ExecutableModelPlan::resolved_endpoint_residual` reads a resolved `Subject`- or `Group`-level binding and applies `scale_new = scale_base * exp(effect_value)`, promoting `likelihood_derivatives.rs`'s own test-only `sigma_values`/`with_sigma` field-indexing convention to a production method. Wired into `add_residual_noise` (now taking a `group: &[f64]` parameter) from `simulate_subject_stochastic`/`simulate_subject_stochastic_with_group`/`simulate_subject_occasion_aware_stochastic_with_period`/`_with_group`; a new narrower `reject_occasion_or_period_residual_effect_bindings` replaces the blanket `reject_residual_effect_bindings` at every stochastic-simulation entry point, rejecting only an `Occasion`/`Period`-level binding by name. `Occasion`/`Period` support and every non-simulation entry point (conditional NLL, population closures, expected information, fit, geometry) are confirmed to need genuinely new derivative work — no existing code path anywhere differentiates a residual normalization term w.r.t. a latent coordinate today (checked `mixed_likelihood`/`sample_size_scaled`/`transform_both_sides`/`hidden_markov_likelihood`, none do either) — so they stay explicitly rejected, deferred to a later phase | **Complete** — `resolved_endpoint_residual`'s exact arithmetic is pinned down by dedicated `mantra-model` unit tests (Subject-level, and a two-tier `Group` chain proving the flat cross-tier offset, plus the `Occasion`/`Period` rejection); the stochastic-simulation wiring is proven by `crates/mantra-engine/tests/residual_effect_binding_stochastic_simulation.rs` — a subject-level z-score recovery check (standardizing each record's own noise by its own reported eta gives empirical variance ≈ 1.0, not the ≈1.65 a silently-ignored binding would produce) and a group-level regression test for a real pre-existing gap found while scoping this phase (see below) — a much larger `sigma_group` measurably inflates pooled residual variance (13.8x in the committed run) rather than leaving it unchanged. Verified end to end via the real CLI: `mantra simulate --with-variability` on a binding-bearing fixture now succeeds, while deterministic `simulate`/`fit`/`information`/`diagnostics`/`geometry` still reject it by name. `just check` passes clean across the whole workspace. **A real pre-existing gap found while scoping this phase**: `simulate_population_stochastic_with_replicate_models`'s guard loop only ever called `reject_residual_effect_bindings` when `group_chain` was empty, and the private group-aware stochastic path never threaded its own resolved `group` vector into residual-noise sampling at all — so a group-bound scale binding on a group-bearing model was silently dropped before this phase, not merely unsupported. Fixed by this phase's own real Group-level support (the regression test above locks it in) rather than only patching in a guard |
-| 2c | Axis 3: residual-error nesting prerequisite | In progress — grammar/compiled-plan (phases 1-2) and stochastic-simulation support for `Subject`/`Group` (phase 3) complete; `Occasion`/`Period` bindings and every derivative/information/fit path remain explicitly rejected, needing genuinely new derivative work (see phase 3's own note) |
+| 2c phase 4a | Axis 3 conditional-NLL derivative support for a `Subject`-level binding: `ResidualError::scale_value` (reads back a bound scale by index) and `likelihood_derivatives::reduce_joint_derivatives_to_effects` (chain-rules the existing `[pred, sigma_1..sigma_r]` joint block through `scaled_by_effect`'s `exp()` composition — no new per-kernel derivation) back `conditional_nll`/`conditional_nll_gradient_hessian`/`conditional_nll_joint_gradient_hessian`/`conditional_nll_gradient`/`subject_data_fisher_information` (a new pure-variance Fisher term) and, transitively, `evaluate_subject_detailed`/`evaluate_subject_seeded`/`evaluate_population_with_predicted_seed`. `conditional_nll_joint_gradient_hessian` additionally needed a residual-coordinate/eta-effect Hessian cross term beyond the direct-effect terms alone (found and fixed during implementation, not in the original plan — a heteroscedastic kernel's own residual/residual curvature propagates into the bound effect's coordinate too). New narrower guard `reject_non_subject_residual_effect_bindings` (permits `Subject` only) replaces the blanket guard at these entry points and at three internal sensitivity primitives (`simulate_subject_with_sensitivities`/`_second_order_sensitivities`/`_joint_second_order_sensitivities`) and `simulate_subject_predictions` (`conditional_nll`'s own mean-prediction core), which the blanket guard was also silently blocking despite never touching `ResidualError` — the same "transparent to a binding" reasoning phase 3 already established for deterministic-sensitivity helpers, just not yet wired through | **Complete** — FD-oracle tests for every extended function against `residual_fixture()`'s dual-purpose binding (`SIGMA_PROP` bound to the *structural* `ETA_CL`), each checked to discriminate from the pre-4a (through-`pred`-only) value; `evaluate_subject_detailed` confirmed to converge to the correct (not just "a") mode. `just check` passes clean |
+| 2c phase 4b | Axis 3 third/fourth-order tensor support and the default-`Rtr` fit path: `conditional_nll_joint_derivatives_through_order`/`conditional_nll_joint_hessian_vector_jet` already build the per-record NLL as a real forward-mode `HigherOrderDual` (issue #129), so the entire fix is a two-line insertion — seed the bound `eta` coordinate as its own dual and `sigma_duals[a] = sigma_duals[a].multiply_owned(&effect_dual.exp_owned())` — the third/fourth-order chain rule falls out of the dual-number arithmetic already exercised by every other kernel, resolving the phase-3 note's open "dedicated module vs. patch" question in favor of neither, for the *second* time (phase 4a's own small reduction helper was the first). `GradingPolicy::Hessian`'s theta-degree cap accommodates every binding-induced nonzero slot for free (a plain count, not fixed/residual-aware). `mantra_fit::fit_with_optimizer`/`fit_rtr` relax to the narrower guard — traced concretely through `full_gradient_and_hessian` → `population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached` → `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`, confirming `population_conditional_nll_closure.rs` itself needs **zero** code changes (its own assembly reads `higher.d3`/`d4` generically, with no baked-in zero-cross-dependence shortcut of its own) — while every other optimizer/backend (`Lbfgs`/`Euclidean`/`NaturalGradient`/`Fisher`/`Rbfgs`/`JointSimultaneous`/`ImplicitAdjoint`/the block-diagonal-masked ablation) keeps its own independent blanket guard | **Complete** — `conditional_nll_joint_higher_order_derivatives`'s `d3` FD-checked directly against `residual_fixture()` at every mixed partial touching the bound `eta`/residual positions; `subject_laplace_implicit_function_theorem_closure_with_precomputed`'s gradient/Hessian FD-checked against an *independent* reconstruction (`evaluate_subject_seeded`'s `laplace_nll`, re-solving the conditional mode from scratch at each perturbed `theta`, not reusing anything internal to the closure) — the check that would have caught a hidden zero-cross-dependence assumption anywhere in the closure's own assembly. `mantra fit` (default `Rtr`) confirmed end to end: converges to a ≈0-gradient stationary point on a Subject-level-binding fixture; every non-`Rtr` optimizer still rejects by name. **Parameter recovery** (`crates/mantra-fit/examples/residual_effect_binding_recovery.rs`, Variant A — `ETA_CL` both structural and bound): 20/20 replicates converge, recovering `CL`/`V`/`SIGMA_PROP`/`OMEGA_CL` within 2.4% mean bias; a naive control (same data, no `residual_effects` declared) shows systematic **+23.4%** bias in `SIGMA_PROP` and **-7.0%** bias in `OMEGA_CL` — the primary evidence, per this project's own testing philosophy. `just check`/`just schemas-check` pass clean |
+| 2c | Axis 3: residual-error nesting prerequisite | `Subject`-level bindings are feature-complete through phase 4b: grammar/compiled-plan (1-2), stochastic simulation (3), conditional-NLL derivatives/diagnostics (4a), and a fit-capable default-`Rtr` path with parameter-recovery evidence (4b). Not started: `Occasion`/`Period`/`Group`-level bindings in any non-simulation path (these need new closure/information-module structure, since those latent coordinates live outside the per-subject eta block every phase-4 entry point already owns — unlike `Subject`, which is literally one of that block's own components); every `mantra-fit` optimizer/backend other than `Rtr`'s default `FullImplicitClosure`; `mantra-information::information_decomposition`/`mantra-geometry::analyze_geometry`; a second (independent-effect) recovery variant and `just validation` wiring for this evidence |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
 `GroupedStream` gained a period-group lookup that every existing (period-blind) caller is unaffected
@@ -468,28 +472,98 @@ on a binding-bearing fixture; deterministic `simulate`/`fit`/`information`/`diag
 still reject it by name, unchanged. `just check` (fmt/clippy/full workspace test suite) passes
 clean.
 
-**Not started: 2c phase 4+** (derivative/information/fit support that differentiates a residual
-scale with respect to the latent coordinate it's bound to — needed for conditional-mode search,
-population closures, expected information, and fitting). Confirmed **genuinely new** numerical
-work while scoping phase 3, not a generalization of anything existing: no code path anywhere in
-this codebase differentiates a residual normalization term (the `0.5*ln(variance)` piece of a
-Gaussian NLL) with respect to a latent (eta/kappa/group) coordinate today — checked exhaustively,
-including every likelihood `CLAUDE.md` flags as having unusual dependency structure
-(`mixed_likelihood`, `sample_size_scaled`, `transform_both_sides`, `hidden_markov_likelihood`);
-none of them do this either, since every one seeds its own residual/dispersion parameters as
-theta-only (never latent-coordinate-dependent) duals. The four population closures
+**Phases 4a/4b completion note.** Phase 3's own note (below, kept for the historical record) framed
+the remaining work as genuinely new numerical work with an open "dedicated module vs. patch"
+design question. Both turned out smaller than feared, for a `Subject`-level binding specifically:
+
+- **Second order** (phase 4a): the existing `likelihood_derivatives.rs` machinery
+  (`variance_joint_derivatives`, `gaussian_style_nll_sensitivities`/`censored_style_nll_
+  sensitivities`) already computes every partial a residual-effect binding needs at the
+  `[pred, sigma_1..sigma_r]` joint block — restricting that block to any coordinate subset is
+  exact (no cross-direction coupling beyond a pair `(i, j)`), so chain-ruling through
+  `scaled_by_effect`'s `exp()` composition needed one small reduction helper
+  (`reduce_joint_derivatives_to_effects`), not a new derivation per kernel. The four population
+  closures needed **no changes at all** for `Subject`-level: that latent coordinate is already a
+  component of the same per-subject eta block every closure already owns, not a new coordinate
+  outside it (unlike the `Occasion`/`Period`/`Group` case the original note was worried about,
+  which remains real future work — see below).
+- **Third/fourth order** (phase 4b): `conditional_nll_joint_higher_order_derivatives`/
+  `conditional_nll_joint_third_order_derivatives`/`conditional_nll_joint_hessian_vector_jet`
+  already build the per-record NLL as a real forward-mode `HigherOrderDual` (issue #129) — the
+  third/fourth-order chain rule falls out of that dual-number arithmetic automatically, so the fix
+  is a two-line insertion (seed the bound `eta` as its own dual, multiply it into the bound
+  scale's dual via `exp()`), not a hand-derived tensor.
+
+**The "dedicated module vs. patch to the existing closed-form arms" design question resolves to
+neither**, for the `Subject`-level scope both phases actually needed — twice: 4a's reduction helper
+and 4b's two-line dual-number insertion each reuse the untouched existing arms directly. The
+question remains live only for a future `Occasion`/`Period`/`Group`-level phase, where the bound
+latent coordinate genuinely is new state outside every existing closure (`fisher_weight_inner`
+would then need a real `d(scale)/d(latent)`, which it still does not, and does not need for
+`Subject`).
+
+**Not started** (a real scope boundary, not a deferral): `Occasion`/`Period`/`Group`-level bindings
+in any non-simulation path — these latent coordinates live outside the per-subject eta block every
+phase-4 entry point owns, so they need genuinely new closure/information-module structure, unlike
+`Subject`. `mantra-information::information_decomposition`/`mantra-geometry::analyze_geometry`.
+Every `mantra-fit` optimizer/backend other than `Rtr`'s default `FullImplicitClosure`
+(`Lbfgs`/`Euclidean`/`NaturalGradient`/`Fisher`/`Rbfgs`/`JointSimultaneous`/`ImplicitAdjoint`/the
+block-diagonal-masked ablation) — each keeps its own independent guard. A second
+(independent-effect, non-dual-purpose) recovery variant, and wiring this evidence into `just
+validation`'s own regeneration recipe rather than a standalone example run by hand.
+
+**Phase 3's own note on why this was expected to be hard** (superseded by the above, kept for the
+historical record): derivative/information/fit support that differentiates a residual scale with
+respect to the latent coordinate it's bound to — needed for conditional-mode search, population
+closures, expected information, and fitting. Confirmed **genuinely new** numerical work while
+scoping phase 3, not a generalization of anything existing: no code path anywhere in this codebase
+differentiates a residual normalization term (the `0.5*ln(variance)` piece of a Gaussian NLL) with
+respect to a latent (eta/kappa/group) coordinate today — checked exhaustively, including every
+likelihood `CLAUDE.md` flags as having unusual dependency structure (`mixed_likelihood`,
+`sample_size_scaled`, `transform_both_sides`, `hidden_markov_likelihood`); none of them do this
+either, since every one seeds its own residual/dispersion parameters as theta-only
+(never latent-coordinate-dependent) duals. The four population closures
 (`occasion_population_closure.rs`, `group_population_closure.rs`, and their siblings) bake in "the
 residual theta block has zero *direct* cross-dependence on the latent block" as a documented
-sparsity assumption a latent-dependent scale would break. Expected information for the normal
-family (`fisher_weight_inner`) only ever needs the scale's *value* at a record, never `d(scale)/
-d(latent coordinate)` — once that derivative is genuinely nonzero, this codebase's own precedent
-(axis 1's dedicated `group_information.rs` rather than generalizing `occasion_information.rs`; a
-Monte Carlo score fallback whenever a closed-form record-level Fisher weight breaks down) suggests
-a dedicated module rather than a patch to the existing closed-form arms — a design question for
-phase 4 to resolve, not assumed here. Touches `resolve_likelihood()` (currently compile-time-only)
-and every one of the ~10 files that pattern-match `ResidualError`'s six closed-form variants
-(`variance()`/`variance_derivatives()`/`sample_observation_noise_with_lag` and their derivative/Jet
-siblings).
+sparsity assumption a latent-dependent scale would break — true for `Occasion`/`Period`/`Group`,
+not for `Subject`. Expected information for the normal family (`fisher_weight_inner`) only ever
+needs the scale's *value* at a record, never `d(scale)/d(latent coordinate)` — still true, and
+still doesn't need to change for `Subject`, since `subject_data_fisher_information`'s own new term
+(phase 4a) is assembled one level up, from `variance_joint_derivatives`'s existing output, not from
+`fisher_weight_inner` itself.
+
+### Phase 4b parameter-recovery evidence
+
+Ground truth (`crates/mantra-fit/examples/residual_effect_binding_recovery.rs`, Variant A — the
+dual-purpose case, `ETA_CL` structural *and* bound): one-compartment IV bolus, `CL = 4.0`,
+`V = 20.0`, `SIGMA_PROP = 0.15`, `OMEGA_CL = 0.25`, `sigma_prop_i = SIGMA_PROP * exp(ETA_CL)`.
+200 subjects x 6 timepoints per replicate, 20 independently-seeded replicates, fit via default
+`Rtr` from a perturbed start (`CL`x1.3, `V`x0.8, `SIGMA_PROP`x1.5, `OMEGA_CL`x1.5).
+
+**Binding-aware fit** (20/20 replicates converged):
+
+| Parameter | True | Mean estimate | Bias | RMSE |
+|---|---|---|---|---|
+| `CL` | 4.0000 | 3.9408 | -1.48% | 0.1387 |
+| `V` | 20.0000 | 19.9860 | -0.07% | 0.0863 |
+| `SIGMA_PROP` | 0.1500 | 0.1464 | -2.37% | 0.0071 |
+| `OMEGA_CL` | 0.2500 | 0.2489 | -0.42% | 0.0236 |
+
+**Naive control** (same data, no `residual_effects` declared; 18/20 replicates converged):
+
+| Parameter | True | Mean estimate | Bias | RMSE |
+|---|---|---|---|---|
+| `SIGMA_PROP` | 0.1500 | 0.1850 | **+23.36%** | 0.0356 |
+| `OMEGA_CL` | 0.2500 | 0.2325 | **-6.99%** | 0.0289 |
+
+The binding-aware fit recovers every parameter within ~2.4% mean bias; the naive fit — what an
+analyst unaware of the heterogeneity would run on the same data — is systematically and
+substantially biased in exactly the two parameters the binding governs, mirroring this project's
+own precedent for what "primary evidence" looks like (issue #206's "+181%", axis 3 phase 3's own
+"13.8x" simulation-side finding). Reproduce with `cargo run -p mantra-fit --release --example
+residual_effect_binding_recovery`. Not yet wired into `just validation`'s automated regeneration,
+and Variant B (a purely residual-facing, non-dual-purpose bound effect) was not built this session
+— both are named under "Not started" above.
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -794,14 +868,16 @@ plans without also rejecting this combination).
 - No log-determinant-corrected merit (`SimultaneousMerit::LaplaceAtCurrentEta` or its group-hub
   analogue) was attempted here — RQ2's finding that the bias direction matches issue #21 Q1 is
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
-- Axis 3 (residual nesting) has grammar, compiled-plan structure, and, as of 2c phase 3, real
-  stochastic-simulation support for a `Subject`- or `Group`-level bound scale (see the phase 1-3
-  completion notes above) — `Occasion`/`Period`-level bindings and every derivative/information/
-  fit path (conditional NLL, population closures, expected information, fitting) still reject a
-  binding-bearing plan explicitly, confirmed to need genuinely new derivative work rather than a
-  generalization of anything existing. No parameter-recovery evidence exists yet (recovery needs
-  fitting, which phase 3 does not touch) — phase 3's own evidence is a value-only z-score/variance
-  check on stochastic simulation, not a fit.
+- Axis 3 (residual nesting) has grammar, compiled-plan structure, stochastic-simulation support
+  for a `Subject`- or `Group`-level bound scale (phase 3), and, as of phases 4a/4b, full
+  conditional-NLL derivative/diagnostics support and a fit-capable default-`Rtr` path for
+  `Subject`-level bindings specifically, with parameter-recovery evidence and a naive control
+  (see the phase 1-4b completion notes above). `Occasion`/`Period`/`Group`-level bindings in any
+  non-simulation path, and every non-`Rtr` optimizer/backend, still reject a binding-bearing plan
+  explicitly — confirmed (phase 4a/4b) to be a genuine scope boundary for those specifically
+  (their latent coordinate lives outside the per-subject eta block every phase-4 entry point
+  owns), not the "genuinely new derivative work" phase 3 originally worried about for the whole
+  remaining surface, which turned out to reuse existing machinery for `Subject`.
 - A group-bearing plan combined with an occasion/period block is now supported for kernel
   execution, the per-subject joint conditional NLL, the cross-subject group-hub mode search, the
   population closure, the `fit_trust_region_group_occasion_experimental` fit entry point (via the

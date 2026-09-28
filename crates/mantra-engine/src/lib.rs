@@ -96,10 +96,10 @@ mod likelihood_derivatives;
 
 use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
-    ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
-    HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError, RuntimePolicy,
-    SecondOrderDual, UnidentifiableEtaPolicy,
+    cholesky, AdministrationRoute, CompiledComponent, CompiledResidualEffectBinding, DualNumber,
+    EtaOptimizerMode, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading,
+    GradingPolicy, HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError,
+    RuntimePolicy, SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -689,6 +689,31 @@ pub fn reject_occasion_or_period_residual_effect_bindings(
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not support Occasion- or Period-level residual-effect random-\
 effect bindings yet (issue #81 axis 3 phase 3 covers Subject/Group only)"
+        )));
+    }
+    Ok(())
+}
+
+/// Rejects a plan that declares an `Occasion`-, `Period`-, or `Group`-level residual-effect
+/// binding (issue #81 axis 3 phase 4a). `Subject`-level bindings are understood by every entry
+/// point that calls this narrower guard instead of the blanket `reject_residual_effect_bindings`
+/// above. Unlike `reject_occasion_or_period_residual_effect_bindings` (which also permits
+/// `Group`, since stochastic simulation already resolves a `Group` value), `Group` still needs new
+/// closure/information-module structure this phase does not add — a group draw lives outside the
+/// per-subject eta block every conditional-NLL derivative entry point already owns — so it is
+/// rejected here by name, not silently misread as a no-op.
+pub fn reject_non_subject_residual_effect_bindings(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model
+        .residual_effect_bindings
+        .iter()
+        .any(|binding| binding.level != ResidualEffectLevel::Subject)
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support Occasion-, Period-, or Group-level residual-effect \
+random-effect bindings yet (issue #81 axis 3 phase 4a covers Subject only)"
         )));
     }
     Ok(())
@@ -2856,7 +2881,11 @@ pub fn simulate_subject_with_sensitivities(
 ) -> Result<Vec<PredictionSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
     reject_group_level_random_effects(model, "simulate_subject_with_sensitivities")?;
-    reject_residual_effect_bindings(model, "simulate_subject_with_sensitivities")?;
+    // Issue #81 axis 3 phase 4a: this function only differentiates `pred` w.r.t. `eta` — it never
+    // touches `ResidualError` at all, so a Subject-level residual-effect binding is already fully
+    // transparent to it; the narrower guard just lets its real callers (`conditional_nll_gradient`,
+    // `subject_data_fisher_information` via `eta_first_order_sensitivities`) reach it.
+    reject_non_subject_residual_effect_bindings(model, "simulate_subject_with_sensitivities")?;
     reject_iov_lumped(model, "simulate_subject_with_sensitivities")?;
     kernel_dispatch(&model.kernel).simulate_subject_with_sensitivities(
         model,
@@ -3401,7 +3430,13 @@ pub fn simulate_subject_with_second_order_sensitivities(
         "simulate_subject_with_second_order_sensitivities",
     )?;
     reject_group_level_random_effects(model, "simulate_subject_with_second_order_sensitivities")?;
-    reject_residual_effect_bindings(model, "simulate_subject_with_second_order_sensitivities")?;
+    // Issue #81 axis 3 phase 4a: transparent to a Subject-level binding (see
+    // `simulate_subject_with_sensitivities`'s own doc comment) — its real caller,
+    // `conditional_nll_gradient_hessian_internal`, needs this narrower guard to reach it.
+    reject_non_subject_residual_effect_bindings(
+        model,
+        "simulate_subject_with_second_order_sensitivities",
+    )?;
     if !model.held_zero_omega_indices().is_empty() {
         return held_zero_eta::simulate_subject_with_held_zero_second_order_sensitivities(
             model, subject, eta,
@@ -3452,7 +3487,10 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
     )?;
-    reject_residual_effect_bindings(
+    // Issue #81 axis 3 phase 4a: transparent to a Subject-level binding (see
+    // `simulate_subject_with_sensitivities`'s own doc comment) — its real caller,
+    // `conditional_nll_joint_gradient_hessian`, needs this narrower guard to reach it.
+    reject_non_subject_residual_effect_bindings(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
     )?;
@@ -3577,7 +3615,10 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
         model,
         "simulate_subject_with_joint_higher_order_sensitivities",
     )?;
-    reject_residual_effect_bindings(
+    // Issue #81 axis 3 phase 4b: transparent to a Subject-level binding, exactly like
+    // `simulate_subject_with_sensitivities` (never touches `ResidualError`) — its real caller,
+    // `conditional_nll_joint_derivatives_through_order`, needs this narrower guard to reach it.
+    reject_non_subject_residual_effect_bindings(
         model,
         "simulate_subject_with_joint_higher_order_sensitivities",
     )?;
@@ -3609,7 +3650,9 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
         model,
         "simulate_subject_with_joint_third_order_sensitivities",
     )?;
-    reject_residual_effect_bindings(
+    // Issue #81 axis 3 phase 4b: see `simulate_subject_with_joint_higher_order_sensitivities`'s
+    // own doc comment.
+    reject_non_subject_residual_effect_bindings(
         model,
         "simulate_subject_with_joint_third_order_sensitivities",
     )?;
@@ -4122,6 +4165,30 @@ pub fn observation_nll_for_plan(
     Ok(nll + hidden_markov::value_for_plan(model, predictions)?)
 }
 
+/// `observation_nll_for_plan`, but resolving each record's residual via
+/// `model.resolved_endpoint_residual(row.endpoint, eta, &[])` instead of
+/// `model.endpoint_residual(row.endpoint)` — the eta-aware sibling `conditional_nll` needs so a
+/// Subject-level residual-effect binding's value contribution is correct (issue #81 axis 3 phase
+/// 4a). Passing `&[]` for `group` is always valid here: every caller has already called
+/// `reject_group_level_random_effects`, so `group_chain` is empty. A provable bitwise no-op versus
+/// `observation_nll_for_plan` whenever `model.residual_effect_bindings` is empty, since
+/// `resolved_endpoint_residual` then returns exactly `endpoint_residual(...).clone()`.
+pub(crate) fn observation_nll_for_plan_with_eta(
+    predictions: &[Prediction],
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+) -> Result<f64> {
+    let mut nll = 0.0;
+    for row in predictions {
+        let residual = model.resolved_endpoint_residual(row.endpoint, eta, &[])?;
+        if hidden_markov::is_hidden_markov(&residual) {
+            continue;
+        }
+        nll += observation_nll(std::slice::from_ref(row), &residual)?;
+    }
+    Ok(nll + hidden_markov::value_for_plan(model, predictions)?)
+}
+
 /// Data-term NLL of `predictions` under one error model. Multi-endpoint callers use
 /// `observation_nll_for_plan`, which selects the error model per record.
 pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> Result<f64> {
@@ -4267,9 +4334,13 @@ pub fn conditional_nll(
 ) -> Result<f64> {
     reject_occasion_level_random_effects(model, "conditional_nll")?;
     reject_group_level_random_effects(model, "conditional_nll")?;
-    reject_residual_effect_bindings(model, "conditional_nll")?;
-    let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
-    Ok(observation_nll_for_plan(&predictions, model)?
+    reject_non_subject_residual_effect_bindings(model, "conditional_nll")?;
+    // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
+    // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed
+    // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
+    // precedent, see that function's own doc comment).
+    let predictions = simulate_subject_predictions(model, subject, eta, generic_ode_solver)?;
+    Ok(observation_nll_for_plan_with_eta(&predictions, model, eta)?
         + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
 }
 
@@ -4366,20 +4437,72 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
-        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
-        if hidden_markov::is_hidden_markov(residual) {
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        // Issue #81 axis 3 phase 4a: a Subject-level residual-effect binding on this record's
+        // endpoint makes its residual scale depend on `eta` directly, not only through `pred` —
+        // the direct-effect terms below account for that; the no-binding path is untouched.
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
+            .collect();
+        if bindings.is_empty() {
+            let residual = model.endpoint_residual(endpoint_idx);
+            if hidden_markov::is_hidden_markov(residual) {
+                continue;
+            }
+            let Some((record_nll, d1, d2)) =
+                record_nll_derivatives(&sensitivity.prediction, residual)?
+            else {
+                continue;
+            };
+            observation_nll_val += record_nll;
+            for i in 0..q {
+                gradient[i] += d1 * sensitivity.eta_gradient[i];
+                for j in 0..q {
+                    hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                        + d1 * sensitivity.eta_hessian[i][j];
+                }
+            }
             continue;
         }
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, residual)?
+        let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+        if hidden_markov::is_hidden_markov(&residual) {
+            continue;
+        }
+        let Some((record_nll, joint_gradient, joint_hessian)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
+        let effects: Vec<(usize, f64)> = bindings
+            .iter()
+            .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
+            .collect();
+        let (g, h) = likelihood_derivatives::reduce_joint_derivatives_to_effects(
+            &joint_gradient,
+            &joint_hessian,
+            &effects,
+        );
         for i in 0..q {
-            gradient[i] += d1 * sensitivity.eta_gradient[i];
+            gradient[i] += g[0] * sensitivity.eta_gradient[i];
             for j in 0..q {
-                hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
-                    + d1 * sensitivity.eta_hessian[i][j];
+                hessian[i][j] +=
+                    h[0][0] * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                        + g[0] * sensitivity.eta_hessian[i][j];
+            }
+        }
+        for (t, binding) in bindings.iter().enumerate() {
+            let k = binding.effect_index;
+            gradient[k] += g[1 + t];
+            for i in 0..q {
+                let cross = h[0][1 + t] * sensitivity.eta_gradient[i];
+                hessian[i][k] += cross;
+                hessian[k][i] += cross;
+            }
+            for (u, other) in bindings.iter().enumerate() {
+                hessian[k][other.effect_index] += h[1 + t][1 + u];
             }
         }
     }
@@ -4440,7 +4563,7 @@ pub fn conditional_nll_gradient_hessian(
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient_hessian")?;
     reject_group_level_random_effects(model, "conditional_nll_gradient_hessian")?;
-    reject_residual_effect_bindings(model, "conditional_nll_gradient_hessian")?;
+    reject_non_subject_residual_effect_bindings(model, "conditional_nll_gradient_hessian")?;
     let carrier =
         conditional_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
@@ -4799,7 +4922,7 @@ pub fn conditional_nll_joint_gradient_hessian(
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
-    reject_residual_effect_bindings(model, "conditional_nll_joint_gradient_hessian")?;
+    reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_gradient_hessian")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -4825,12 +4948,21 @@ pub fn conditional_nll_joint_gradient_hessian(
     let mut hessian = vec![vec![0.0; n]; n];
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
     for sensitivity in &sensitivities {
-        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
+        // Issue #81 axis 3 phase 4a: resolve this endpoint's Subject-level residual-effect
+        // bindings (a no-op clone when there are none) before scoring the record.
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
+            .collect();
+        let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
         let Some((record_nll, local_gradient, local_hessian)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
+            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
@@ -4844,25 +4976,81 @@ pub fn conditional_nll_joint_gradient_hessian(
             }
         }
         // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
-        // residual coordinates (endpoints own disjoint, ordered slices of them).
+        // residual coordinates (endpoints own disjoint, ordered slices of them). `mult[la]`
+        // chains a bound scale's own resolved value (already baked into `residual`/`local_*`
+        // above) back to its *base* coordinate: `d(sigma_eff)/d(sigma_base) = exp(effect)` at
+        // fixed `effect`, a genuine constant (no extra second-order term of its own, unlike the
+        // log chart's own `chart[a].1`).
         let residual_start = endpoint.residual_range.start;
-        for la in 0..endpoint.residual_range.len() {
+        let r_local = endpoint.residual_range.len();
+        let mut mult = vec![1.0; r_local];
+        for binding in &bindings {
+            mult[binding.scale_index] = eta[binding.effect_index].exp();
+        }
+        for la in 0..r_local {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..(p + q) {
-                let cross = local_hessian[0][1 + la] * chart[a].0 * sensitivity.gradient[i];
+                let cross =
+                    local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for lb in 0..endpoint.residual_range.len() {
+            for lb in 0..r_local {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * chart[a].1
+                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * mult[la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
+            }
+        }
+        // Issue #81 axis 3 phase 4a: each Subject-level binding's own bound `eta` coordinate is a
+        // further, direct argument of `sigma_eff = sigma_base * exp(effect)`, independent of the
+        // `pred`/`sigma_base` chain above.
+        for binding in &bindings {
+            let la0 = binding.scale_index;
+            let s = residual.scale_value(la0);
+            let target = p + r + binding.effect_index;
+            gradient[target] += local_gradient[1 + la0] * s;
+            hessian[target][target] +=
+                local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
+            for i in 0..(p + q) {
+                let cross = local_hessian[0][1 + la0] * s * sensitivity.gradient[i];
+                hessian[struct_index(i)][target] += cross;
+                hessian[target][struct_index(i)] += cross;
+            }
+            // Cross with every one of this endpoint's own residual coordinates, not only the
+            // bound one: `nll` depends jointly on all of the endpoint's residual parameters, so a
+            // heteroscedastic kernel's own residual/residual curvature (e.g. `combined_normal`'s
+            // `sigma_add`/`sigma_prop` cross term) propagates into this binding's eta coordinate
+            // too, chained through `mult[la]`/the log chart exactly like the residual/residual
+            // block above. At `la == la0` this also picks up the second-order composition term
+            // from `sigma_la0_eff` depending on *both* `x_la0` and `effect` at once (absent for
+            // `la != la0`, where the two arguments are independent).
+            for la in 0..r_local {
+                let a = residual_start + la;
+                let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * s;
+                if la == la0 {
+                    cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
+                }
+                hessian[p + a][target] += cross;
+                hessian[target][p + a] += cross;
+            }
+        }
+        for (ta, binding_a) in bindings.iter().enumerate() {
+            for binding_b in bindings.iter().skip(ta + 1) {
+                let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
+                let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
+                let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
+                let (target_a, target_b) = (
+                    p + r + binding_a.effect_index,
+                    p + r + binding_b.effect_index,
+                );
+                hessian[target_a][target_b] += cross;
+                hessian[target_b][target_a] += cross;
             }
         }
     }
@@ -5219,7 +5407,10 @@ pub fn conditional_nll_joint_higher_order_derivatives(
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_higher_order_derivatives")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_higher_order_derivatives")?;
-    reject_residual_effect_bindings(model, "conditional_nll_joint_higher_order_derivatives")?;
+    reject_non_subject_residual_effect_bindings(
+        model,
+        "conditional_nll_joint_higher_order_derivatives",
+    )?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -5239,7 +5430,10 @@ pub fn conditional_nll_joint_third_order_derivatives(
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
-    reject_residual_effect_bindings(model, "conditional_nll_joint_third_order_derivatives")?;
+    reject_non_subject_residual_effect_bindings(
+        model,
+        "conditional_nll_joint_third_order_derivatives",
+    )?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -5306,7 +5500,7 @@ fn conditional_nll_joint_derivatives_through_order(
             Grading::dense(),
         ),
     };
-    let sigma_duals: Vec<HigherOrderDual> = sigma
+    let mut sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
         .zip(&chart)
         .enumerate()
@@ -5324,6 +5518,33 @@ fn conditional_nll_joint_derivatives_through_order(
             )
         })
         .collect();
+    // Issue #81 axis 3 phase 4b: a Subject-level residual-effect binding's `sigma_eff = sigma_base
+    // * exp(effect)` composition, applied to the already-seeded `sigma_base` dual. Since `effect`
+    // is an ordinary eta coordinate, `seed_residual_log_positive_through`'s identity chart
+    // `(1,0,0,0)` seeds it exactly (no chart transform); the third/fourth-order chain rule through
+    // `exp`/`multiply` then falls out of `HigherOrderDual`'s own generic dual-number arithmetic —
+    // no hand-derived tensor formula is needed here, unlike the second-order-only
+    // `conditional_nll_joint_gradient_hessian`.
+    for binding in model
+        .residual_effect_bindings
+        .iter()
+        .filter(|b| b.level == ResidualEffectLevel::Subject)
+    {
+        let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
+        let effect_dual = seed_residual_log_positive_through(
+            n,
+            p + r + binding.effect_index,
+            (1.0, 0.0, 0.0, 0.0),
+            eta[binding.effect_index],
+            max_order,
+            total.d3.grading(),
+            total.d4.grading(),
+            1.0,
+        );
+        sigma_duals[a] = sigma_duals[a]
+            .clone()
+            .multiply_owned(&effect_dual.exp_owned());
+    }
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
@@ -5368,7 +5589,12 @@ pub fn conditional_nll_joint_hessian_vector_jet(
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
-    reject_residual_effect_bindings(model, "conditional_nll_joint_hessian_vector_jet")?;
+    // Issue #81 axis 3 phase 4b: consistency pass, mirroring `conditional_nll_joint_derivatives_
+    // through_order`'s own binding patch below — not independently validated for the (rare)
+    // two-distinct-bindings-per-endpoint cross term under `GradingPolicy::HessianVector` (caps at
+    // theta-degree 1); a caller needing that combination should use the dense `Hessian`-graded
+    // `conditional_nll_joint_higher_order_derivatives` path instead.
+    reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_hessian_vector_jet")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -5411,7 +5637,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
             Grading::gradient(p + r),
         ),
     };
-    let sigma_duals: Vec<HigherOrderDual> = sigma
+    let mut sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
         .zip(&chart)
         .enumerate()
@@ -5430,6 +5656,31 @@ pub fn conditional_nll_joint_hessian_vector_jet(
             )
         })
         .collect();
+    // Issue #81 axis 3 phase 4b: same `sigma_eff = sigma_base * exp(effect)` patch as
+    // `conditional_nll_joint_derivatives_through_order`'s own doc comment — `effect` is an
+    // ordinary eta coordinate, unrelated to the trailing direction column `t`, so `direction` is
+    // `None` here.
+    for binding in model
+        .residual_effect_bindings
+        .iter()
+        .filter(|b| b.level == ResidualEffectLevel::Subject)
+    {
+        let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
+        let effect_dual = seed_residual_log_positive_through_directed(
+            n,
+            p + r + binding.effect_index,
+            (1.0, 0.0, 0.0, 0.0),
+            eta[binding.effect_index],
+            4,
+            total.d3.grading(),
+            total.d4.grading(),
+            1.0,
+            None,
+        );
+        sigma_duals[a] = sigma_duals[a]
+            .clone()
+            .multiply_owned(&effect_dual.exp_owned());
+    }
     for sensitivity in &sensitivities {
         // The structural jet carries `q + 1` eta-typed columns (`eta` then the direction column
         // `t`); `widen_structural(.., q + 1)` maps its trailing column to this carrier's own
@@ -5530,23 +5781,58 @@ pub fn conditional_nll_gradient(
 ) -> Result<(f64, Vec<f64>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
     reject_group_level_random_effects(model, "conditional_nll_gradient")?;
-    reject_residual_effect_bindings(model, "conditional_nll_gradient")?;
+    reject_non_subject_residual_effect_bindings(model, "conditional_nll_gradient")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
-        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
-        if hidden_markov::is_hidden_markov(residual) {
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
+            .collect();
+        if bindings.is_empty() {
+            let residual = model.endpoint_residual(endpoint_idx);
+            if hidden_markov::is_hidden_markov(residual) {
+                continue;
+            }
+            let Some((record_nll, d1, _)) =
+                record_nll_derivatives(&sensitivity.prediction, residual)?
+            else {
+                continue;
+            };
+            observation_nll_val += record_nll;
+            for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
+                *g += d1 * d;
+            }
             continue;
         }
-        let Some((record_nll, d1, _)) = record_nll_derivatives(&sensitivity.prediction, residual)?
+        let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+        if hidden_markov::is_hidden_markov(&residual) {
+            continue;
+        }
+        let Some((record_nll, joint_gradient, joint_hessian)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
-        for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
-            *g += d1 * d;
+        let effects: Vec<(usize, f64)> = bindings
+            .iter()
+            .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
+            .collect();
+        let (g, _) = likelihood_derivatives::reduce_joint_derivatives_to_effects(
+            &joint_gradient,
+            &joint_hessian,
+            &effects,
+        );
+        for (grad, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
+            *grad += g[0] * d;
+        }
+        for (t, binding) in bindings.iter().enumerate() {
+            gradient[binding.effect_index] += g[1 + t];
         }
     }
     let (chain_nll, chain_gradient) = hidden_markov::eta_first_order(model, &sensitivities, q)?;
@@ -5585,7 +5871,7 @@ pub fn subject_data_fisher_information(
 ) -> Result<Vec<Vec<f64>>> {
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
     reject_group_level_random_effects(model, "subject_data_fisher_information")?;
-    reject_residual_effect_bindings(model, "subject_data_fisher_information")?;
+    reject_non_subject_residual_effect_bindings(model, "subject_data_fisher_information")?;
     model.require_expected_information("subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -5598,12 +5884,38 @@ pub fn subject_data_fisher_information(
         ) {
             continue;
         }
-        let residual = model.endpoint_residual(prediction.endpoint);
-        require_scorable_record(prediction, residual)?;
-        let weight = prediction.fisher_weight(residual);
+        let residual = model.resolved_endpoint_residual(prediction.endpoint, eta, &[])?;
+        require_scorable_record(prediction, &residual)?;
+        let weight = prediction.fisher_weight(&residual);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;
+            }
+        }
+        // Issue #81 axis 3 phase 4a: a Subject-level residual-effect binding adds a pure-variance
+        // Fisher term (the standard Gaussian-family block-diagonal identity between mean-type and
+        // variance-type score directions) from the resolved scale's own dependence on its bound
+        // `eta` coordinate. First-derivative only — no new Hessian is needed for an expected
+        // (Fisher) weight.
+        for binding in model.residual_effect_bindings.iter().filter(|b| {
+            b.endpoint == prediction.endpoint && b.level == ResidualEffectLevel::Subject
+        }) {
+            let (v, dv_dpred, dv_deffect_scale) =
+                likelihood_derivatives::variance_and_gradient_at_scale(
+                    &residual,
+                    prediction.prediction,
+                    binding.scale_index,
+                );
+            let v = v.max(1e-24);
+            let s = residual.scale_value(binding.scale_index);
+            let dln_v_deffect = dv_deffect_scale * s / v;
+            let dln_v_dpred = dv_dpred / v;
+            let k = binding.effect_index;
+            information[k][k] += 0.5 * dln_v_deffect * dln_v_deffect;
+            for (j, dpred_dj) in sensitivity.eta_derivatives.iter().enumerate() {
+                let cross = 0.5 * dln_v_deffect * dln_v_dpred * dpred_dj;
+                information[k][j] += cross;
+                information[j][k] += cross;
             }
         }
     }
@@ -6348,7 +6660,9 @@ fn evaluate_subject_detailed_inner(
             partial_state: None,
         });
     }
-    if let Err(err) = reject_residual_effect_bindings(model, "evaluate_subject_detailed") {
+    if let Err(err) =
+        reject_non_subject_residual_effect_bindings(model, "evaluate_subject_detailed")
+    {
         return Err(SubjectFailure {
             subject: subject.subject.clone(),
             stage: EvaluationStage::Predictions,
@@ -6951,7 +7265,7 @@ pub fn evaluate_subject_seeded(
 ) -> Result<SubjectEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_subject_seeded")?;
     reject_group_level_random_effects(model, "evaluate_subject_seeded")?;
-    reject_residual_effect_bindings(model, "evaluate_subject_seeded")?;
+    reject_non_subject_residual_effect_bindings(model, "evaluate_subject_seeded")?;
     // Issue #175: `bind_mixture_class`'s `class_model` still carries `population_mixture: Some`
     // (only `resolved_mixture_class` changes — see `with_mixture_class`'s own doc), so a plan
     // *already* bound to one class must evaluate that class directly, not re-marginalize over
@@ -7342,7 +7656,7 @@ pub fn evaluate_population_with_predicted_seed(
 ) -> Result<PopulationEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
-    reject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;
+    reject_non_subject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
         if let Some(theta) = target_theta {
             if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
@@ -8088,16 +8402,20 @@ mod tests {
         }
     }
 
-    /// Issue #81 axis 3 phases 2-3: eta-only entry points reject a residual-effect-binding-bearing
-    /// plan explicitly, mirroring `eta_only_entry_points_reject_group_level_random_effects`
-    /// exactly. Unlike a group-level effect (subject-constant, so nothing fails on an unresolved
-    /// kappa), a residual-effect binding's `effect` may be `Subject`-level, which has no existing
-    /// tripwire to piggyback on — the risk this guards against is silently evaluating as if the
-    /// binding did not exist at all, ignoring the declared residual heterogeneity. As of phase 3,
-    /// `simulate::simulate_subject_stochastic`/`simulate_population_stochastic` no longer belong
-    /// in this list — they apply a `Subject`/`Group`-level binding for real now; see
-    /// `simulate::tests` (via `residual_effect_binding_stochastic_simulation.rs`) for their own
-    /// coverage instead.
+    /// Issue #81 axis 3 phase 2: `simulate_subject` (the deterministic, no-noise path) still
+    /// rejects a residual-effect-binding-bearing plan outright, mirroring
+    /// `eta_only_entry_points_reject_group_level_random_effects`. A residual-effect binding is
+    /// meaningless without noise to scale, so this stays a blanket rejection rather than gaining
+    /// real support. As of phase 3, `simulate::simulate_subject_stochastic`/
+    /// `simulate_population_stochastic` no longer belong in this list — they apply a `Subject`/
+    /// `Group`-level binding for real now (`simulate::tests`, via
+    /// `residual_effect_binding_stochastic_simulation.rs`). As of phase 4a, `conditional_nll`,
+    /// `conditional_nll_gradient_hessian`, `conditional_nll_joint_gradient_hessian`,
+    /// `conditional_nll_gradient`, `subject_data_fisher_information`, `evaluate_subject_seeded`,
+    /// `evaluate_subject_detailed`, and `evaluate_population_with_predicted_seed` also no longer
+    /// belong in this list for a `Subject`-level binding — see
+    /// `conditional_nll_gradient_hessian_matches_finite_difference_oracle_with_a_subject_level_binding`
+    /// and its siblings below for their own positive coverage instead.
     #[test]
     fn eta_only_entry_points_reject_residual_effect_bindings() {
         let (model, population) = residual_fixture();
@@ -8105,34 +8423,188 @@ mod tests {
         let subject = &population.subjects[0];
         let eta = vec![0.0; model.eta_dimension()];
         let solver = GenericOdeSolverPolicy::default();
-        let policy = RuntimePolicy::default();
 
         assert_residual_effect_binding_rejection(
             simulate_subject(&model, subject, &eta, solver),
             "simulate_subject",
         );
-        assert_residual_effect_binding_rejection(
-            conditional_nll(&model, subject, &eta, solver),
-            "conditional_nll",
+    }
+
+    /// Issue #81 axis 3 phase 4a: `conditional_nll`/`conditional_nll_gradient_hessian` now support
+    /// a `Subject`-level residual-effect binding for real, chaining through
+    /// `ResidualError::scaled_by_effect`'s `exp()` composition — checked against a full
+    /// finite-difference oracle (not just "doesn't panic") at a nonzero eta, on
+    /// `residual_fixture()`'s dual-purpose binding (`SIGMA_PROP` bound to the *structural*
+    /// `ETA_CL`), which exercises both the through-`pred` chain and the new direct-effect term at
+    /// once.
+    #[test]
+    fn conditional_nll_gradient_hessian_matches_finite_difference_oracle_with_a_subject_level_binding(
+    ) {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let eta = vec![0.15, -0.1, 0.05];
+        let solver = GenericOdeSolverPolicy::default();
+        let (_, gradient, hessian) =
+            conditional_nll_gradient_hessian(&model, subject, &eta, solver).unwrap();
+        let objective = |value: &[f64]| {
+            conditional_nll(&model, subject, value, solver).map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&eta, 1e-4, &objective).unwrap();
+        for (a, b) in gradient.iter().zip(&fd_gradient) {
+            assert!(
+                (a - b).abs() < 1e-4 * a.abs().max(1.0),
+                "gradient mismatch: {a} vs {b}"
+            );
+        }
+        for (row_a, row_b) in hessian.iter().zip(&fd_hessian) {
+            for (a, b) in row_a.iter().zip(row_b) {
+                assert!(
+                    (a - b).abs() < 1e-3 * a.abs().max(1.0),
+                    "hessian mismatch: {a} vs {b}"
+                );
+            }
+        }
+        // A wrong implementation that forgets the direct-effect term entirely would reduce to
+        // the *pre-4a* (through-`pred`-only) gradient — assert that value actually disagrees with
+        // the correct one here, so this oracle discriminates.
+        let (_, stale_gradient) = eta_first_order_sensitivities(&model, subject, &eta, solver)
+            .map(|sensitivities| {
+                let mut g = vec![0.0; eta.len()];
+                for sensitivity in &sensitivities {
+                    let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
+                    if let Some((_, d1, _)) =
+                        record_nll_derivatives(&sensitivity.prediction, residual).unwrap()
+                    {
+                        for (out, d) in g.iter_mut().zip(&sensitivity.eta_derivatives) {
+                            *out += d1 * d;
+                        }
+                    }
+                }
+                (0.0, g)
+            })
+            .unwrap();
+        assert!(
+            (gradient[0] - stale_gradient[0]).abs() > 1e-3,
+            "oracle didn't discriminate from the pre-4a (through-pred-only) gradient"
         );
-        assert_residual_effect_binding_rejection(
-            conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver),
-            "conditional_nll_joint_gradient_hessian",
+    }
+
+    /// Issue #81 axis 3 phase 4a: `conditional_nll_joint_gradient_hessian` now supports a
+    /// `Subject`-level binding, including the residual-coordinate/eta-effect Hessian cross
+    /// entries a naive implementation could plausibly omit (see this function's own doc comment
+    /// for the exact terms). FD-checked over the full `[fixed_log; residual_log; eta]` coordinate.
+    #[test]
+    fn conditional_nll_joint_gradient_hessian_matches_finite_difference_oracle_with_a_subject_level_binding(
+    ) {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let eta = vec![0.15, -0.1, 0.05];
+        let solver = GenericOdeSolverPolicy::default();
+        let (_, gradient, hessian) =
+            conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver).unwrap();
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+        assert_eq!(gradient.len(), n);
+        let fixed_log = model.fixed_log_coordinates();
+        let residual_log = model.residual_log_coordinates();
+        let pack = |fixed: &[f64], residual: &[f64], eta: &[f64]| -> Vec<f64> {
+            let mut v = fixed.to_vec();
+            v.extend_from_slice(residual);
+            v.extend_from_slice(eta);
+            v
+        };
+        let objective = |joint: &[f64]| {
+            let fixed = &joint[..p];
+            let residual = &joint[p..p + r];
+            let eta = &joint[p + r..];
+            let perturbed = model
+                .with_fixed_log_coordinates(fixed)
+                .and_then(|m| m.with_residual_log_coordinates(residual))
+                .map_err(|e| e.to_string())?;
+            conditional_nll(&perturbed, subject, eta, solver).map_err(|e| e.to_string())
+        };
+        let x0 = pack(&fixed_log, &residual_log, &eta);
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective).unwrap();
+        for (a, b) in gradient.iter().zip(&fd_gradient) {
+            assert!(
+                (a - b).abs() < 1e-3 * a.abs().max(1.0),
+                "gradient mismatch: {a} vs {b}"
+            );
+        }
+        for (row_a, row_b) in hessian.iter().zip(&fd_hessian) {
+            for (a, b) in row_a.iter().zip(row_b) {
+                assert!(
+                    (a - b).abs() < 1e-2 * a.abs().max(1.0),
+                    "hessian mismatch: {a} vs {b}"
+                );
+            }
+        }
+        // The residual-row/eta-effect Hessian cross entry (`hessian[p+a][p+r+effect_index]`) must
+        // actually be nonzero here, and must match the FD oracle — a wrong implementation that
+        // forgets this cross term entirely would leave it at zero.
+        let binding = &model.residual_effect_bindings[0];
+        let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
+        let target = p + r + binding.effect_index;
+        assert!(
+            hessian[p + a][target].abs() > 1e-2,
+            "cross entry is unexpectedly near zero: {}",
+            hessian[p + a][target]
         );
-        assert_residual_effect_binding_rejection(
-            subject_data_fisher_information(&model, subject, &eta, solver),
-            "subject_data_fisher_information",
+        assert!(
+            (hessian[p + a][target] - fd_hessian[p + a][target]).abs()
+                < 1e-2 * hessian[p + a][target].abs().max(1.0),
+            "cross entry mismatch: {} vs {}",
+            hessian[p + a][target],
+            fd_hessian[p + a][target]
         );
-        assert_residual_effect_binding_rejection(
-            evaluate_subject(&model, subject, &policy),
-            "evaluate_subject_seeded",
+    }
+
+    /// Issue #81 axis 3 phase 4a: `subject_data_fisher_information` now adds a nonzero
+    /// pure-variance Fisher term for a `Subject`-level binding's own effect coordinate, and the
+    /// resulting matrix stays symmetric.
+    #[test]
+    fn subject_data_fisher_information_is_symmetric_and_nonzero_with_a_subject_level_binding() {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let eta = vec![0.15, -0.1, 0.05];
+        let solver = GenericOdeSolverPolicy::default();
+        let information = subject_data_fisher_information(&model, subject, &eta, solver).unwrap();
+        let binding = &model.residual_effect_bindings[0];
+        let k = binding.effect_index;
+        assert!(
+            information[k][k] > 0.0,
+            "expected a positive pure-variance Fisher term at [k][k], got {}",
+            information[k][k]
         );
-        let failure = evaluate_subject_detailed(&model, subject, &policy).unwrap_err();
-        assert_eq!(failure.error_kind, SubjectErrorKind::Unsupported);
-        assert_residual_effect_binding_rejection(
-            evaluate_population(&model, &population, &policy),
-            "evaluate_population_with_predicted_seed",
-        );
+        for (i, row) in information.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                assert!(
+                    (value - information[j][i]).abs() < 1e-10,
+                    "not symmetric at [{i}][{j}]"
+                );
+            }
+        }
+    }
+
+    /// Issue #81 axis 3 phase 4a: `evaluate_subject_detailed`/`evaluate_subject_seeded` converge
+    /// to the correct conditional mode (not merely "converges") on a `Subject`-level-binding
+    /// fixture — the mode-search gradient must be ≈0, which a wrong direct-effect term would miss.
+    #[test]
+    fn evaluate_subject_detailed_converges_to_the_correct_mode_with_a_subject_level_binding() {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let policy = RuntimePolicy::default();
+        let evaluation = evaluate_subject_detailed(&model, subject, &policy).unwrap();
+        let solver = GenericOdeSolverPolicy::default();
+        let (_, gradient, _) =
+            conditional_nll_gradient_hessian(&model, subject, &evaluation.eta, solver).unwrap();
+        for g in &gradient {
+            assert!(g.abs() < 1e-4, "mode-search gradient not ~0: {g}");
+        }
     }
 
     /// Issue #183 round 2: every entry point that would otherwise silently sum an `iov_lumped`
@@ -10316,6 +10788,100 @@ mod tests {
         }
     }
 
+    /// Issue #81 axis 3 phase 4b: `conditional_nll_joint_higher_order_derivatives`'s third-order
+    /// tensor now reflects a Subject-level residual-effect binding's `sigma_eff = sigma_base *
+    /// exp(effect)` composition — checked directly against finite differences at every mixed
+    /// partial touching the bound `eta`/residual positions on `residual_fixture()`'s dual-purpose
+    /// binding (`SIGMA_PROP` bound to the *structural* `ETA_CL`), which exercises the cross term
+    /// between the through-`pred` chain and the direct-effect chain at third order. A wrong
+    /// implementation that omits the phase-4b insertion entirely would reduce every one of these
+    /// entries to the pre-4b (zero-cross-derivative) value, which is wrong whenever `effect != 0`.
+    #[test]
+    fn conditional_nll_joint_higher_order_derivatives_matches_finite_differences_with_a_subject_level_binding(
+    ) {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let eta = [0.15, -0.1, 0.05];
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+
+        let mut x0 = model.fixed_log_coordinates();
+        x0.extend_from_slice(&model.residual_log_coordinates());
+        x0.extend_from_slice(&eta);
+
+        let value_at = |x: &[f64]| -> f64 {
+            let (fixed_log, rest) = x.split_at(p);
+            let (residual_log, eta) = rest.split_at(r);
+            let perturbed = model
+                .with_fixed_log_coordinates(fixed_log)
+                .unwrap()
+                .with_residual_log_coordinates(residual_log)
+                .unwrap();
+            let nll = conditional_nll(&perturbed, subject, eta, GenericOdeSolverPolicy::default())
+                .unwrap();
+            let eta_prior = eta_prior_nll_held(eta, &perturbed.omega, &BTreeSet::new()).unwrap();
+            nll - eta_prior
+        };
+
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &model,
+            subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        let h = 3e-3;
+        let third_fd = |i: usize, j: usize, k: usize| -> f64 {
+            let mut total = 0.0;
+            for si in [-1.0, 1.0] {
+                for sj in [-1.0, 1.0] {
+                    for sk in [-1.0, 1.0] {
+                        let mut x = x0.clone();
+                        x[i] += si * h;
+                        x[j] += sj * h;
+                        x[k] += sk * h;
+                        total += si * sj * sk * value_at(&x);
+                    }
+                }
+            }
+            total / (8.0 * h * h * h)
+        };
+
+        let binding = &model.residual_effect_bindings[0];
+        let a = model.endpoints[binding.endpoint].residual_range.start + binding.scale_index;
+        let effect_pos = p + r + binding.effect_index;
+        let residual_pos = p + a;
+
+        for &(i, j, k) in &[
+            (effect_pos, effect_pos, effect_pos),
+            (effect_pos, effect_pos, residual_pos),
+            (effect_pos, residual_pos, residual_pos),
+            (0, effect_pos, residual_pos),
+            (p, effect_pos, effect_pos),
+        ] {
+            if i >= n || j >= n || k >= n {
+                continue;
+            }
+            let fd = third_fd(i, j, k);
+            assert!(
+                (higher.d3[[i, j, k]] - fd).abs() < 5e-2 * fd.abs().max(1.0),
+                "d3[{i}][{j}][{k}]={}, fd={fd}",
+                higher.d3[[i, j, k]]
+            );
+        }
+        // The direct effect-effect-effect self term must actually be nonzero here, so this test
+        // discriminates from a wrong implementation that silently drops it.
+        assert!(
+            higher.d3[[effect_pos, effect_pos, effect_pos]].abs() > 1e-3,
+            "d3[effect][effect][effect] is unexpectedly near zero: {}",
+            higher.d3[[effect_pos, effect_pos, effect_pos]]
+        );
+    }
+
     #[test]
     fn conditional_nll_joint_hessian_vector_jet_direction_column_matches_dense_jet_contraction() {
         // Issue #129 research question 3: every mixed partial along the trailing direction
@@ -10416,6 +10982,70 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Issue #81 axis 3 phase 4b: `conditional_nll_joint_hessian_vector_jet`'s own binding patch
+    /// stays self-consistent with the dense jet's (already FD-verified, see
+    /// `conditional_nll_joint_higher_order_derivatives_matches_finite_differences_with_a_subject_
+    /// level_binding`) contraction property, on `residual_fixture()`'s Subject-level binding — the
+    /// same check `conditional_nll_joint_hessian_vector_jet_direction_column_matches_dense_jet_
+    /// contraction` runs for the no-binding case, restricted to the `d1`/`d2` slots this jet
+    /// retains under `GradingPolicy::HessianVector` (a single Subject-level binding never raises a
+    /// slot's theta-degree above 1, so `d1`/`d2` are unaffected by that cap either way).
+    #[test]
+    fn conditional_nll_joint_hessian_vector_jet_direction_column_matches_dense_jet_contraction_with_a_subject_level_binding(
+    ) {
+        let (model, population) = residual_fixture();
+        let subject = &population.subjects[0];
+        let eta = [0.15, -0.1, 0.05];
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+        let direction: Vec<f64> = (0..(p + r)).map(|i| 0.4 - 0.35 * i as f64).collect();
+
+        let dense = conditional_nll_joint_higher_order_derivatives(
+            &model,
+            subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let hvp_jet = conditional_nll_joint_hessian_vector_jet(
+            &model,
+            subject,
+            &eta,
+            &direction,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(hvp_jet.dimension(), n + 1);
+        let t = n;
+
+        let d1_dt: f64 = (0..(p + r)).map(|j| direction[j] * dense.d1[j]).sum();
+        assert!(
+            (hvp_jet.d1[t] - d1_dt).abs() < 1e-8 * d1_dt.abs().max(1.0),
+            "d1[t]={} vs contraction {d1_dt}",
+            hvp_jet.d1[t]
+        );
+        for i in 0..n {
+            let d2_dt: f64 = (0..(p + r)).map(|j| direction[j] * dense.d2[i][j]).sum();
+            assert!(
+                (hvp_jet.d2[i][t] - d2_dt).abs() < 1e-8 * d2_dt.abs().max(1.0),
+                "d2[{i}][t]={} vs contraction {d2_dt}",
+                hvp_jet.d2[i][t]
+            );
+        }
+        // The binding's own residual coordinate crossed with its bound eta must actually be
+        // nonzero here, so this test discriminates from a wrong (or missing) implementation.
+        let binding = &model.residual_effect_bindings[0];
+        let effect_pos = p + r + binding.effect_index;
+        assert!(
+            dense.d2[p][effect_pos].abs() > 1e-2,
+            "dense d2[residual][effect] is unexpectedly near zero: {}",
+            dense.d2[p][effect_pos]
+        );
     }
 
     #[test]

@@ -719,15 +719,33 @@ residual_effect_bindings`), locating the bound residual scale (`endpoint`/`scale
 As of axis 3 phase 3, `ExecutableModelPlan::resolved_endpoint_residual` reads a resolved binding
 during **stochastic simulation only**, for a `Subject`- or `Group`-level effect:
 `scale_new = scale_base * exp(effect_value)`, the same multiplicative-log-scale composition an
-individual parameter already uses for `eta`/`kappa`/a group draw. `Occasion`/`Period`-level
-bindings, and every non-simulation entry point (conditional NLL value/gradient/Hessian,
-population closures, expected information, fit, geometry, deterministic `simulate`), still
-explicitly reject a binding-bearing plan — `mantra_engine::reject_residual_effect_bindings` for
-the latter group, and the narrower `reject_occasion_or_period_residual_effect_bindings` for the
-stochastic-simulation entry points that now understand `Subject`/`Group` — mirroring exactly how
+individual parameter already uses for `eta`/`kappa`/a group draw.
+
+As of axis 3 phases 4a/4b, a **`Subject`-level** binding is understood by the full conditional-NLL
+value/gradient/Hessian/higher-order-derivative chain and by the default `Rtr` fit path:
+`conditional_nll`, `conditional_nll_gradient_hessian`, `conditional_nll_joint_gradient_hessian`,
+`conditional_nll_gradient`, `conditional_nll_joint_higher_order_derivatives`/
+`conditional_nll_joint_third_order_derivatives`, `conditional_nll_joint_hessian_vector_jet`,
+`subject_data_fisher_information`, and (transitively) `evaluate_subject_detailed`/
+`evaluate_subject_seeded`/`evaluate_population_with_predicted_seed` all read a resolved binding via
+`resolved_endpoint_residual`/`ResidualError::scale_value` and chain-rule through
+`scaled_by_effect`'s `exp()` composition — second order by hand (reusing
+`likelihood_derivatives`'s existing `[pred, sigma_1..sigma_r]` joint block, `reduce_joint_
+derivatives_to_effects`), third/fourth order for free through `HigherOrderDual`'s own generic dual-
+number arithmetic (`conditional_nll_joint_derivatives_through_order`'s `sigma_duals[a] =
+sigma_duals[a].multiply_owned(&effect_dual.exp_owned())`). `mantra_fit::fit_with_optimizer`/
+`fit_rtr` relax their guard for exactly this case, so `mantra fit` (default optimizer) fits a
+Subject-level-binding model end to end; every other optimizer keeps its own independent guard.
+`Occasion`/`Period`/`Group`-level bindings in any non-simulation path, and every `mantra-fit`
+backend other than `Rtr`'s default `FullImplicitClosure`, still explicitly reject a binding-bearing
+plan — `mantra_engine::reject_residual_effect_bindings` (blanket),
+`reject_occasion_or_period_residual_effect_bindings` (permits `Subject`/`Group`, stochastic
+simulation only), and `reject_non_subject_residual_effect_bindings` (permits `Subject` only,
+phases 4a/4b's own entry points) are the three guards, layered exactly like
 `reject_group_level_random_effects` guarded every entry point before axis 1's own execution
 support existed. See `validation/nested_random_effects/README.md`'s stage table for phase
-history.
+history and its parameter-recovery evidence (with a naive-control comparison) for the fit-capable
+Subject-level case.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an

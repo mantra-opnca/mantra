@@ -3477,4 +3477,124 @@ mod tests {
             assert_eq!(sequential, batched, "num_threads = {num_threads:?}");
         }
     }
+
+    /// Issue #81 axis 3 phase 4b: `subject_laplace_implicit_function_theorem_closure_with_
+    /// precomputed`'s gradient/Hessian over `[fixed_log; residual_log]` now reflects a
+    /// Subject-level residual-effect binding's contribution to the log-determinant's own
+    /// `theta`-sensitivity (`conditional_nll_joint_higher_order_derivatives`'s phase-4b tensor
+    /// fix), checked here against an *independent* finite-difference reconstruction of the exact
+    /// Laplace value `conditional_nll(eta_hat(theta)) + 0.5*logdet(H(eta_hat(theta)))` —
+    /// `evaluate_subject_seeded`'s own `laplace_nll`, re-solving the conditional mode from scratch
+    /// at each perturbed `theta` rather than reusing anything internal to the closure under test.
+    /// This is the check that would catch a hidden "residual has zero direct cross-dependence on
+    /// the latent block" assumption anywhere in this module's own assembly (`d_h_dtheta`, `d2_eta_
+    /// hat`, `total_hessian`), not just in the engine tensor `conditional_nll_joint_higher_order_
+    /// derivatives` itself already unit-tests directly.
+    #[test]
+    fn subject_laplace_implicit_function_theorem_closure_matches_finite_differences_with_a_subject_level_binding(
+    ) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP",
+            "scale": "SIGMA_PROP",
+            "effect": "ETA_CL"
+        }]);
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = compile_events(&document.records).unwrap();
+        let subject = &population.subjects[0];
+        let policy = converged_policy();
+
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed(
+            &model,
+            subject,
+            &policy,
+            &precomputed,
+        )
+        .unwrap();
+        assert!(closure.converged);
+
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let x0 = {
+            let mut v = model.fixed_log_coordinates();
+            v.extend(model.residual_log_coordinates());
+            v
+        };
+        let value_at = |x: &[f64]| -> f64 {
+            let (fixed_log, residual_log) = x.split_at(p);
+            debug_assert_eq!(residual_log.len(), r);
+            let perturbed = model
+                .with_fixed_log_coordinates(fixed_log)
+                .unwrap()
+                .with_residual_log_coordinates(residual_log)
+                .unwrap();
+            mantra_engine::evaluate_subject_seeded(&perturbed, subject, &policy, None)
+                .unwrap()
+                .laplace_nll
+        };
+        let h = 2e-4;
+        let fd_gradient = |i: usize| -> f64 {
+            let mut plus = x0.clone();
+            plus[i] += h;
+            let mut minus = x0.clone();
+            minus[i] -= h;
+            (value_at(&plus) - value_at(&minus)) / (2.0 * h)
+        };
+        let fd_hessian = |i: usize, j: usize| -> f64 {
+            let hh = 4e-4;
+            let mut pp = x0.clone();
+            pp[i] += hh;
+            pp[j] += hh;
+            let mut pm = x0.clone();
+            pm[i] += hh;
+            pm[j] -= hh;
+            let mut mp = x0.clone();
+            mp[i] -= hh;
+            mp[j] += hh;
+            let mut mm = x0.clone();
+            mm[i] -= hh;
+            mm[j] -= hh;
+            (value_at(&pp) - value_at(&pm) - value_at(&mp) + value_at(&mm)) / (4.0 * hh * hh)
+        };
+
+        for i in 0..(p + r) {
+            let fd = fd_gradient(i);
+            assert!(
+                (closure.gradient[i] - fd).abs() < 5e-3 * fd.abs().max(1.0),
+                "gradient[{i}]={} vs fd={fd}",
+                closure.gradient[i]
+            );
+        }
+        // The binding's own residual coordinate (`SIGMA_PROP`, index `p`) crossed with the fixed
+        // `CL` coordinate (index 0) is exactly the kind of cross entry a hidden "zero direct
+        // cross-dependence" shortcut would leave at (or near) zero.
+        let binding_residual_index = p; // SIGMA_PROP is this endpoint's only residual parameter
+        let fd_cross = fd_hessian(0, binding_residual_index);
+        assert!(
+            (closure.hessian[0][binding_residual_index] - fd_cross).abs()
+                < 5e-2 * fd_cross.abs().max(1.0),
+            "hessian[0][{binding_residual_index}]={} vs fd={fd_cross}",
+            closure.hessian[0][binding_residual_index]
+        );
+        assert!(
+            fd_cross.abs() > 1e-2,
+            "cross entry is unexpectedly near zero: {fd_cross}"
+        );
+    }
 }

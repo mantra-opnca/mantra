@@ -3274,6 +3274,28 @@ phase 1 compile-time validation should have already rejected as out of range or 
         }
     }
 
+    /// Reads back the scale parameter this variant declares at `scale_index` — the same
+    /// convention `scaled_by_effect`/`likelihood_residual_parameter_ids` use — needed by
+    /// `likelihood_derivatives`'s residual-effect-binding chain rule (issue #81 axis 3 phase 4a)
+    /// to recover `sigma_eff` without duplicating `scaled_by_effect`'s own match.
+    pub fn scale_value(&self, scale_index: usize) -> f64 {
+        match (self, scale_index) {
+            (Self::Additive { sigma_add }, 0) => *sigma_add,
+            (Self::Proportional { sigma_prop }, 0) => *sigma_prop,
+            (Self::Combined { sigma_add, .. }, 0) => *sigma_add,
+            (Self::Combined { sigma_prop, .. }, 1) => *sigma_prop,
+            (Self::Power { sigma_prop, .. }, 0) => *sigma_prop,
+            (Self::Power { power, .. }, 1) => *power,
+            (Self::CombinedSd { sigma_add, .. }, 0) => *sigma_add,
+            (Self::CombinedSd { sigma_prop, .. }, 1) => *sigma_prop,
+            (Self::LogNormal { sigma_log }, 0) => *sigma_log,
+            (other, index) => unreachable!(
+                "residual-effect binding named scale_index {index} on {other:?}, which axis 3 \
+phase 1 compile-time validation should have already rejected as out of range or `custom`-owned"
+            ),
+        }
+    }
+
     /// Fisher (expected) weight of a single continuous observation at `prediction`: the
     /// curvature a Gauss-Newton/Fisher-scoring step uses in place of the observed second
     /// derivative of the negative log-likelihood. For the heteroscedastic error models

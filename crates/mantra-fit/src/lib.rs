@@ -356,7 +356,11 @@ pub fn fit_with_optimizer(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_with_optimizer")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_with_optimizer")?;
+    // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
+    // path (the only one with real Subject-level-binding support) can reach it; every other
+    // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
+    // by name rather than silently fitting against a wrong objective.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_with_optimizer")?;
     // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
     // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
     // block is `combine_mixture_classes_with_weight_block`'s own doc comment

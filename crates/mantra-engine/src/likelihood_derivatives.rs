@@ -258,6 +258,26 @@ fn variance_joint_derivatives(
     }
 }
 
+/// `(V(pred), dV/dpred, dV/d(sigma_at_scale_index))` — the pieces `subject_data_fisher_information`
+/// needs to add a Subject-level residual-effect binding's pure-variance Fisher term (issue #81
+/// axis 3 phase 4a), without re-deriving `variance_joint_derivatives`'s per-kernel arms a third
+/// way. `LogNormal` is handled directly (its likelihood isn't built from a prediction-dependent
+/// `V`, so `variance_joint_derivatives` itself doesn't cover it), matching every other caller's own
+/// `LogNormal` special case in this file.
+pub(crate) fn variance_and_gradient_at_scale(
+    residual: &ResidualError,
+    prediction: f64,
+    scale_index: usize,
+) -> (f64, f64, f64) {
+    match residual {
+        ResidualError::LogNormal { sigma_log } => (sigma_log.powi(2), 0.0, 2.0 * sigma_log),
+        _ => {
+            let (v, dv, _) = variance_joint_derivatives(residual, prediction);
+            (v, dv[0], dv[1 + scale_index])
+        }
+    }
+}
+
 /// Generic closed-form `(nll, gradient, hessian)`, over an arbitrary joint set of directions, of
 /// `nll = 0.5*(ln(2*pi*v) + r*r/v)`, given each direction's first/second partials of `r` and `v`.
 /// Reused for both the additive-family observed branch (`r = obs - pred` is exactly linear, so
@@ -421,6 +441,50 @@ pub(crate) fn censored_nll_joint_derivatives(
             Ok(censored_style_nll_sensitivities(w, v, &dw, &dv, &d2w, &d2v))
         }
     }
+}
+
+/// Reduces a `[pred, sigma_1, .., sigma_r]` joint `(gradient, hessian)` — as returned by
+/// `observed_nll_joint_derivatives`/`censored_nll_joint_derivatives`, evaluated at the *resolved*
+/// residual (every bound scale already carrying its `ResidualError::scaled_by_effect` value) —
+/// down to `[pred, effect_1, .., effect_m]`, one `effect` per `(scale_index, sigma_eff)` pair in
+/// `effects` (issue #81 axis 3 phase 4a). Exact, not approximate: since `scaled_by_effect` composes
+/// `sigma_eff = sigma_base * exp(effect)`, every order of `d(sigma_eff)/d(effect)` equals
+/// `sigma_eff` itself (a pure exponential), so each `effect` direction's own sensitivities are the
+/// existing `sigma_at_scale_index` column, chain-ruled through that single scalar factor — no new
+/// per-kernel derivation. This restriction is exact (not a further approximation) because
+/// `gaussian_style_nll_sensitivities`/`censored_style_nll_sensitivities` compute `gradient[i]`/
+/// `hessian[i][j]` from direction `i`'s (and `j`'s) own `(dr, dv, d2r, d2v)` only, with no coupling
+/// beyond the pair `(i, j)` itself.
+///
+/// `effects` never repeats a `scale_index`: `ScientificModel::residual_effect_bindings` already
+/// rejects two bindings naming the same scale. Two *distinct* `scale_index`s on the same endpoint
+/// (e.g. `combined_normal`'s `sigma_add`/`sigma_prop` each bound to a different effect) pick up a
+/// real, generally nonzero cross term (`joint_hessian[k_t][k_u] * s_t * s_u`).
+pub(crate) fn reduce_joint_derivatives_to_effects(
+    joint_gradient: &[f64],
+    joint_hessian: &[Vec<f64>],
+    effects: &[(usize, f64)],
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let m = effects.len();
+    let mut gradient = vec![0.0; 1 + m];
+    let mut hessian = vec![vec![0.0; 1 + m]; 1 + m];
+    gradient[0] = joint_gradient[0];
+    hessian[0][0] = joint_hessian[0][0];
+    for (t, &(la_t, s_t)) in effects.iter().enumerate() {
+        let k_t = 1 + la_t;
+        gradient[1 + t] = joint_gradient[k_t] * s_t;
+        hessian[0][1 + t] = joint_hessian[0][k_t] * s_t;
+        hessian[1 + t][0] = hessian[0][1 + t];
+        for (u, &(la_u, s_u)) in effects.iter().enumerate() {
+            let k_u = 1 + la_u;
+            hessian[1 + t][1 + u] = if t == u {
+                joint_hessian[k_t][k_t] * s_t * s_t + joint_gradient[k_t] * s_t
+            } else {
+                joint_hessian[k_t][k_u] * s_t * s_u
+            };
+        }
+    }
+    (gradient, hessian)
 }
 
 #[cfg(test)]
@@ -728,6 +792,121 @@ mod tests {
                     hessian[i][i]
                 );
             }
+        }
+    }
+
+    /// `observed_nll_joint_derivatives`'s value, evaluated at `residual` with its scale at
+    /// `scale_index` rescaled by `effect.exp()` — the same composition `ResidualError::
+    /// scaled_by_effect` performs, recomputed from scratch at each perturbation so this is an
+    /// honest finite-difference oracle for `reduce_joint_derivatives_to_effects`, independent of
+    /// that function's own internals.
+    fn value_at_effect(residual: &ResidualError, scale_index: usize, effect: f64) -> f64 {
+        let resolved = residual.scaled_by_effect(scale_index, effect);
+        observed_nll_joint_derivatives(5.0, 6.0, &resolved)
+            .unwrap()
+            .0
+    }
+
+    #[test]
+    fn reduce_joint_derivatives_to_effects_matches_finite_differences_of_scaled_by_effect() {
+        for residual in residual_variants() {
+            let observation = 5.0;
+            let prediction = 6.0;
+            let n_sigmas = sigma_values(&residual).len();
+            for scale_index in 0..n_sigmas {
+                let effect = 0.3_f64;
+                let resolved = residual.scaled_by_effect(scale_index, effect);
+                let s = resolved.scale_value(scale_index);
+                let (_, joint_gradient, joint_hessian) =
+                    observed_nll_joint_derivatives(observation, prediction, &resolved).unwrap();
+                let (gradient, hessian) = reduce_joint_derivatives_to_effects(
+                    &joint_gradient,
+                    &joint_hessian,
+                    &[(scale_index, s)],
+                );
+                let f = |x: f64| value_at_effect(&residual, scale_index, x);
+                let fd1 = scalar_fd(f, effect, 1e-4);
+                let fd2 = scalar_fd2(f, effect, 1e-3);
+                assert!(
+                    (gradient[1] - fd1).abs() < 1e-4 * fd1.abs().max(1.0),
+                    "{residual:?} scale_index {scale_index}: d(effect)={}, fd={fd1}",
+                    gradient[1]
+                );
+                assert!(
+                    (hessian[1][1] - fd2).abs() < 1e-3 * fd2.abs().max(1.0),
+                    "{residual:?} scale_index {scale_index}: d2(effect)={}, fd={fd2}",
+                    hessian[1][1]
+                );
+                // A wrong implementation that forgets the `*s` chain-rule factor entirely (just
+                // reusing the raw sigma-column values) would be off by a large factor whenever
+                // `s` isn't ~1 — assert the two disagree, so this oracle actually discriminates.
+                assert!(
+                    (gradient[1] - joint_gradient[1 + scale_index]).abs() > 1e-3,
+                    "{residual:?} scale_index {scale_index}: oracle didn't discriminate from the \
+unchained sigma-column value (s={s})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn reduce_joint_derivatives_to_effects_two_distinct_bindings_cross_term_matches_finite_differences(
+    ) {
+        // `Combined`/`CombinedSd` both declare two residual parameters, so a model can legally
+        // bind each to a different effect (distinct `scale_index`s) on the same endpoint.
+        for residual in [
+            ResidualError::Combined {
+                sigma_add: 0.3,
+                sigma_prop: 0.15,
+            },
+            ResidualError::CombinedSd {
+                sigma_add: 0.3,
+                sigma_prop: 0.15,
+            },
+        ] {
+            let observation = 5.0;
+            let prediction = 6.0;
+            let (effect_0, effect_1) = (0.2_f64, -0.15_f64);
+            let resolved = residual
+                .scaled_by_effect(0, effect_0)
+                .scaled_by_effect(1, effect_1);
+            let s0 = resolved.scale_value(0);
+            let s1 = resolved.scale_value(1);
+            let (_, joint_gradient, joint_hessian) =
+                observed_nll_joint_derivatives(observation, prediction, &resolved).unwrap();
+            let (_, hessian) = reduce_joint_derivatives_to_effects(
+                &joint_gradient,
+                &joint_hessian,
+                &[(0, s0), (1, s1)],
+            );
+            let value = |e0: f64, e1: f64| {
+                let r = residual.scaled_by_effect(0, e0).scaled_by_effect(1, e1);
+                observed_nll_joint_derivatives(observation, prediction, &r)
+                    .unwrap()
+                    .0
+            };
+            let h = 1e-3;
+            let mixed = (value(effect_0 + h, effect_1 + h)
+                - value(effect_0 + h, effect_1 - h)
+                - value(effect_0 - h, effect_1 + h)
+                + value(effect_0 - h, effect_1 - h))
+                / (4.0 * h * h);
+            assert!(
+                (hessian[1][2] - mixed).abs() < 1e-2 * mixed.abs().max(1.0),
+                "{residual:?}: cross hessian={}, fd={mixed}",
+                hessian[1][2]
+            );
+            assert!(
+                (hessian[1][2] - hessian[2][1]).abs() < 1e-12,
+                "{residual:?}: cross hessian not symmetric"
+            );
+            // A wrong implementation that only ever handles a single binding (e.g. skips the
+            // `t != u` branch, leaving the cross term zero) must disagree with the FD oracle
+            // whenever the true cross term is non-negligible.
+            assert!(
+                mixed.abs() > 1e-3,
+                "{residual:?}: oracle's own cross term is too small"
+            );
         }
     }
 }

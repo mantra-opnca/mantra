@@ -12,7 +12,7 @@
 //! - Full schema serialization (`mantra.diagnostics-report/v1alpha1`) and declared scientific provenance.
 
 use super::{
-    cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject,
+    cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject_predictions,
     simulate_subject_stochastic, simulate_subject_with_sensitivities, solve_cholesky,
     solve_cholesky_forward_substitution, PopulationEvaluation, PredictionRecordState,
     PredictionSensitivity, SimulationConfig,
@@ -685,9 +685,16 @@ pub fn compute_population_diagnostics(
             model
         };
 
-        // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities)
-        let pred_sim =
-            simulate_subject(model, subject_events, &zero_eta, policy.generic_ode_solver)?;
+        // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities).
+        // `simulate_subject_predictions` (not the public `simulate_subject`) — issue #81 axis 3
+        // phase 4a's own reasoning: a residual-effect binding only ever perturbs the downstream
+        // residual scale, never the mean prediction computed here.
+        let pred_sim = simulate_subject_predictions(
+            model,
+            subject_events,
+            &zero_eta,
+            policy.generic_ode_solver,
+        )?;
         let ipred_sens =
             subject_sensitivities(model, subject_events, eta_hat, policy.generic_ode_solver)?;
 
@@ -753,7 +760,12 @@ pub fn compute_population_diagnostics(
                     observed_indices.push(idx);
                     y_obs.push(y);
                     let pred_raw = row.prediction.prediction;
-                    let residual = model.endpoint_residual(row.prediction.endpoint);
+                    // Resolved at `eta_hat` (issue #81 axis 3 phase 4a): a Subject-level
+                    // residual-effect binding's scale depends on `eta_hat`, not just `pred_raw`,
+                    // and IPRED/CWRES are evaluated at the individual (not population) mode. A
+                    // no-op clone when the endpoint has no binding.
+                    let residual =
+                        model.resolved_endpoint_residual(row.prediction.endpoint, eta_hat, &[])?;
                     let ipred_val = residual.expected_observation(pred_raw, row.prediction.lag);
                     ipred_obs.push(ipred_val);
                     let d_mu_d_pred =
@@ -875,9 +887,16 @@ pub fn compute_population_diagnostics(
         for (p_row, ip_row) in pred_sim.iter().zip(&ipred_sens) {
             let pred_raw = p_row.prediction;
             let ipred_raw = ip_row.prediction.prediction;
+            // `residual` (at `eta = 0`, matching `pred_sim`/PRED) and `resolved_residual` (at
+            // `eta_hat`, matching `ipred_sens`/IPRED) can differ for a Subject-level
+            // residual-effect binding (issue #81 axis 3 phase 4a) — both are no-op clones of each
+            // other when the endpoint has no binding, or when `eta_hat` is exactly zero.
             let residual = model.endpoint_residual(ip_row.prediction.endpoint);
+            let resolved_residual =
+                model.resolved_endpoint_residual(ip_row.prediction.endpoint, eta_hat, &[])?;
             let pred_val = residual.expected_observation(pred_raw, p_row.lag);
-            let ipred_val = residual.expected_observation(ipred_raw, ip_row.prediction.lag);
+            let ipred_val =
+                resolved_residual.expected_observation(ipred_raw, ip_row.prediction.lag);
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
@@ -890,7 +909,9 @@ pub fn compute_population_diagnostics(
                     let res_val = y - pred_val;
                     let ires_val = y - ipred_val;
                     let pred_sd = residual.variance(pred_raw, p_row.lag).sqrt();
-                    let ipred_sd = residual.variance(ipred_raw, ip_row.prediction.lag).sqrt();
+                    let ipred_sd = resolved_residual
+                        .variance(ipred_raw, ip_row.prediction.lag)
+                        .sqrt();
                     let wres_val = if pred_sd > 0.0 {
                         res_val / pred_sd
                     } else {

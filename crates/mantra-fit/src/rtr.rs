@@ -764,7 +764,13 @@ pub fn fit_rtr(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_rtr")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_rtr")?;
+    // Issue #81 axis 3 phase 4b: `fit_rtr`'s default `FullImplicitClosure` backend now supports a
+    // Subject-level residual-effect binding end-to-end (traced through
+    // `full_gradient_and_hessian` -> `population_laplace_nll_implicit_function_theorem_closure_
+    // with_sensitivities_cached` -> `subject_laplace_implicit_function_theorem_closure_with_
+    // precomputed_cached`, all resting on the engine's own phase 4a/4b extensions); every other
+    // backend/optimizer keeps its own independent blanket guard.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_rtr")?;
     // Issue #175: `eta_predictor` now supports `population_mixture` fitting under the default
     // `FullImplicitClosure` backend — each mixture class, once bound, is an ordinary non-mixture
     // plan whose own `d(eta_hat)/d(theta)` is already computed by the existing per-class closure,
