@@ -37,7 +37,10 @@ pub fn fit_rbfgs(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rbfgs")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_rbfgs")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_rbfgs")?;
+    // Issue #81 axis 3 phase 6: same fix as `fit_fisher` — the block-diagonal Fisher Information
+    // Metric this optimizer's own Riemannian machinery is built on now resolves a Subject-level
+    // residual-effect binding at each subject's own eta.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_rbfgs")?;
     // Issue #175: mirrors `fit_rtr`'s own restriction — the class-marginalized closure
     // `full_gradient`/`assemble_metric` dispatch to only covers the dense `FullImplicitClosure`
     // backend, independent of `eta_predictor`.

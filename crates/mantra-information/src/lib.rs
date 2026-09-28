@@ -579,8 +579,16 @@ where
                                 record.source_row
                             ))
                         })?;
+                    // Issue #81 axis 3 phase 6: resolves a Subject-level residual-effect binding
+                    // at this closure's own `eta` (identically correct at `eta = 0`, where every
+                    // binding's `exp(0) = 1` factor is a no-op — the same call serves
+                    // `expected_fim_eta_zero_decomposition` and the conditional-mode variants
+                    // below without special-casing). `group` is always empty here: this function
+                    // and its callers are eta-only (occasion/group plans use
+                    // `fixed_effect_subject_record_decomposition` instead), so a `Group`-level
+                    // binding can never actually be declared on a plan reaching this path.
                     let weight = fisher_weight(
-                        model.endpoint_residual(base[row].endpoint),
+                        &model.resolved_endpoint_residual(base[row].endpoint, &eta, &[])?,
                         base[row].prediction,
                         base[row].lag,
                         base[row].summary.as_ref(),
@@ -1175,6 +1183,11 @@ fn omega_coordinate_names(eta_ids: &[SemanticId]) -> Vec<String> {
 /// the exact forward sensitivity of predictions w.r.t. eta and `R` is diagonal, built from
 /// `ResidualError::fisher_weight`.
 struct SubjectLinearization {
+    /// The `eta` this linearization was built at (issue #81 axis 3 phase 6): a Subject-level
+    /// residual-effect binding must be re-resolved at this same point wherever `R`'s diagonal is
+    /// recomputed downstream (the residual expected-information FD stencil), not left at the
+    /// declared base scale.
+    eta: Vec<f64>,
     included_predictions: Vec<f64>,
     /// Index into `ExecutableModelPlan::endpoints` of each included record (issue #46): selects
     /// the record's own error model in `R` and in its derivative w.r.t. residual coordinates.
@@ -1238,9 +1251,14 @@ fn subject_linearization(
                 }
             }
             if r == c {
+                // Issue #81 axis 3 phase 6: resolves a Subject-level residual-effect binding at
+                // this linearization's own `eta` (a no-op factor of `exp(0) = 1` when no binding
+                // is declared or `eta` is zero). `group` is always empty: this function's callers
+                // are eta-only (occasion/group plans have their own linearization), so a
+                // `Group`-level binding can never actually be declared on a plan reaching here.
                 value += 1.0
                     / fisher_weight(
-                        model.endpoint_residual(included_endpoints[r]),
+                        &model.resolved_endpoint_residual(included_endpoints[r], eta, &[])?,
                         included_predictions[r],
                         included_lags[r],
                         included_summaries[r].as_ref(),
@@ -1250,6 +1268,7 @@ fn subject_linearization(
         }
     }
     Ok(SubjectLinearization {
+        eta: eta.to_vec(),
         included_predictions,
         included_endpoints,
         included_lags,
@@ -1680,8 +1699,12 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                                 let endpoint = linearization.included_endpoints[row];
                                 let lag = linearization.included_lags[row];
                                 let summary = linearization.included_summaries[row].as_ref();
-                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction, lag, summary);
-                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction, lag, summary);
+                                // Issue #81 axis 3 phase 6: resolved at this subject's own
+                                // linearization `eta` (a no-op when no binding is declared), so a
+                                // Subject-level binding's own `SIGMA_PROP * exp(eta)`-style scale
+                                // is what gets perturbed, not the unbound base scale.
+                                let r_plus = 1.0 / fisher_weight(&model_plus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
+                                let r_minus = 1.0 / fisher_weight(&model_minus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -1746,8 +1769,10 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                                 let endpoint = linearization.included_endpoints[row];
                                 let lag = linearization.included_lags[row];
                                 let summary = linearization.included_summaries[row].as_ref();
-                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction, lag, summary);
-                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction, lag, summary);
+                                // Issue #81 axis 3 phase 6: see the identical comment in the
+                                // `!capture_subject_failures` branch above.
+                                let r_plus = 1.0 / fisher_weight(&model_plus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
+                                let r_minus = 1.0 / fisher_weight(&model_minus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -2367,6 +2392,125 @@ mod tests {
         StructuralComponent,
     };
     use mantra_types::{SemanticId, SubjectId};
+
+    /// [`fixtures/one_compartment_oral.model.json`] with `SIGMA_PROP` bound to `ETA_CL`
+    /// (issue #81 axis 3 phase 6): the smallest declared model this module's tests can reuse that
+    /// exercises the residual-effect-binding resolution these expected-information functions were
+    /// silently skipping before the phase-6 fix.
+    fn one_compartment_oral_residual_bound() -> ExecutableModelPlan {
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        package
+            .scientific_model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: SemanticId("ROG_SIGMA_PROP".into()),
+                scale: SemanticId("SIGMA_PROP".into()),
+                effect: SemanticId("ETA_CL".into()),
+            });
+        package.compile().expect("residual-bound fixture compiles")
+    }
+
+    fn one_compartment_oral_population() -> SegmentedPopulation {
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap()
+        .document;
+        mantra_data::compile_event_document(&document).unwrap()
+    }
+
+    /// Targets the exact fix in `subject_linearization`: before issue #81 axis 3 phase 6, this
+    /// function read `model.endpoint_residual(endpoint)` (the declared base scale) regardless of
+    /// any residual-effect binding. At a deliberately nonzero, directly-supplied `eta` (bypassing
+    /// conditional-mode search entirely, so this is an exact unit check, not an integration check
+    /// that could pass by coincidence at `eta ~= 0`), the linearization's own diagonal covariance
+    /// entry must match `resolved_endpoint_residual` applied at that same `eta` -- and, since
+    /// `SIGMA_PROP * exp(0.3) != SIGMA_PROP`, must differ from what the unresolved base scale would
+    /// have produced.
+    #[test]
+    fn subject_linearization_resolves_a_subject_level_residual_effect_binding_at_its_own_eta() {
+        let model = one_compartment_oral_residual_bound();
+        let population = one_compartment_oral_population();
+        let subject = &population.subjects[0];
+        let eta = vec![0.3, 0.0, 0.0];
+
+        let linearization =
+            subject_linearization(&model, subject, &eta, GenericOdeSolverPolicy::default())
+                .unwrap();
+        assert!(
+            !linearization.included_predictions.is_empty(),
+            "fixture must have at least one included record"
+        );
+
+        let endpoint = linearization.included_endpoints[0];
+        let prediction = linearization.included_predictions[0];
+        let lag = linearization.included_lags[0];
+        let summary = linearization.included_summaries[0].as_ref();
+
+        let resolved = model
+            .resolved_endpoint_residual(endpoint, &eta, &[])
+            .unwrap();
+        let expected_r = 1.0 / fisher_weight(&resolved, prediction, lag, summary);
+        let naive_r =
+            1.0 / fisher_weight(model.endpoint_residual(endpoint), prediction, lag, summary);
+        assert_ne!(
+            expected_r, naive_r,
+            "the binding must actually change the residual scale at eta=0.3, or this test cannot \
+             distinguish the fix from the bug it targets"
+        );
+
+        // Every off-diagonal Omega*Jacobian term is identical either way, so isolate the diagonal
+        // residual contribution by re-deriving the covariance at the same jacobian/omega and
+        // comparing only the delta the residual term introduces.
+        let q = model.eta_dimension();
+        let mut structural_only = 0.0;
+        for k in 0..q {
+            for l in 0..q {
+                structural_only +=
+                    linearization.jacobian[0][k] * model.omega[k][l] * linearization.jacobian[0][l];
+            }
+        }
+        assert!(
+            (linearization.covariance[0][0] - (structural_only + expected_r)).abs() < 1e-10,
+            "linearization diagonal {} should equal the structural term {structural_only} plus \
+             the *resolved* residual variance {expected_r} (naive would have given {naive_r})",
+            linearization.covariance[0][0]
+        );
+    }
+
+    /// Targets the one remaining plumbing risk the FD stencil fix in
+    /// `expected_information_residual_log_positive_decomposition` introduces on top of what the
+    /// test above already proves: that `SubjectLinearization::eta` (the point the residual-scale
+    /// FD perturbation now resolves the binding at) is actually populated with the subject's real
+    /// conditional mode, not left at some other point (e.g. zero). Composed with the test above —
+    /// which proves `resolved_endpoint_residual` at a given `eta` is itself correct — this
+    /// establishes the FD loop is correct without needing a second, confounded end-to-end
+    /// comparison: a naive "bound vs. unbound model" diff does not isolate this fix, because the
+    /// two models' own conditional-mode searches differ for an unrelated reason (the binding
+    /// changes the objective's `eta`-dependence, which shifts `eta_hat` regardless of whether the
+    /// residual-information code resolves the binding correctly).
+    #[test]
+    fn subject_linearization_at_conditional_mode_carries_the_subjects_real_conditional_mode() {
+        let model = one_compartment_oral_residual_bound();
+        let population = one_compartment_oral_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+
+        let linearization =
+            subject_linearization_at_conditional_mode(&model, subject, &policy, None).unwrap();
+        let independent_eta_hat = evaluate_subject_seeded(&model, subject, &policy, None)
+            .unwrap()
+            .eta;
+
+        assert_eq!(
+            linearization.eta, independent_eta_hat,
+            "the linearization's own `eta` must be the subject's real conditional mode"
+        );
+    }
 
     /// Issue #190: every fixed coordinate used to be labeled `log_<id>` under a blanket
     /// `"log-positive"` chart, even real-domain (identity-chart) and bounded (scaled-logit-chart)

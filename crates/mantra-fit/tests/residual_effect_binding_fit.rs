@@ -1,8 +1,11 @@
 //! Issue #81 axis 3 phases 4a/4b/6: `mantra_fit::fit_with_optimizer` reaches a Subject-level
-//! residual-effect-binding-bearing model end to end under the default `Rtr` optimizer (phase 4a)
-//! and every other `OptimizerKind` as phase 6 lands support for each (guard-lift in
-//! `fit_with_optimizer`/each optimizer's own `fit_*`), while any optimizer without support yet
-//! still rejects it by name.
+//! residual-effect-binding-bearing model end to end under `Rtr` (phase 4a) and, as of phase 6,
+//! every other `OptimizerKind` except `JointSimultaneous`. For three of those seven
+//! (`NaturalGradient`/`Fisher`/`Rbfgs`), lifting the guard also required a real fix in
+//! `mantra-information` (`subject_linearization`/`weighted_jacobian_decomposition` were reading
+//! the declared base residual scale instead of resolving the binding at each subject's own eta —
+//! discovered by audit before landing any guard-lift, not by a failing test after the fact).
+//! `JointSimultaneous` still rejects the binding by name pending its own cross-term audit.
 //!
 //! Not a full parameter-recovery study (that evidence lives in
 //! `crates/mantra-fit/examples/residual_effect_binding_recovery_evidence.rs` and
@@ -30,23 +33,28 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
     let policy = mantra_model::RuntimePolicy::default();
     let default_config = FitConfig::default();
 
-    // Plain Euclidean steepest descent needs far more iterations than the default budget to reach
-    // the same stationary point a (quasi-)Newton method finds in a handful of steps — mirroring
-    // `population_mixture_euclidean.rs`'s own 400-iteration budget for the identical comparator.
-    let euclidean_config = FitConfig {
+    // Plain Euclidean steepest descent, and the diagonal-curvature/Fisher-preconditioned descent
+    // comparators, need far more iterations than the default budget to reach the same stationary
+    // point a trust-region/quasi-Newton method finds in a handful of steps — mirroring
+    // `population_mixture_euclidean.rs`/`population_mixture_natural_gradient_fisher.rs`'s own
+    // 400-iteration budget for these identical comparators.
+    let descent_config = FitConfig {
         max_iterations: 400,
         ..default_config.clone()
     };
 
     for (optimizer, config, require_converged) in [
         (OptimizerKind::Rtr, &default_config, true),
-        // Plain Euclidean steepest descent on this problem's conditioning plateaus with a tiny
-        // step rather than cleanly satisfying the gradient/objective tolerances within a practical
-        // budget — the same behavior `population_mixture_euclidean.rs` documents for this exact
-        // comparator, where the bar is material progress toward the truth, not `converged`.
-        (OptimizerKind::Euclidean, &euclidean_config, false),
+        // These four descent-family comparators plateau with a tiny step rather than cleanly
+        // satisfying the gradient/objective tolerances within a practical budget — the same
+        // behavior `population_mixture_euclidean.rs`/`population_mixture_natural_gradient_fisher.rs`
+        // document for these exact comparators, where the bar is material progress, not `converged`.
+        (OptimizerKind::Euclidean, &descent_config, false),
+        (OptimizerKind::NaturalGradient, &descent_config, false),
+        (OptimizerKind::Fisher, &descent_config, false),
         (OptimizerKind::Bfgs, &default_config, true),
         (OptimizerKind::Lbfgs, &default_config, true),
+        (OptimizerKind::Rbfgs, &default_config, true),
     ] {
         let result = fit_with_optimizer(optimizer, &model, &population, &policy, config)
             .unwrap_or_else(|error| {
@@ -81,27 +89,29 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
     }
 }
 
-/// Issue #81 axis 3 phase 6: optimizers not yet extended to a Subject-level residual-effect
-/// binding still reject it by name rather than silently fitting against a wrong objective. As each
-/// optimizer's support lands, it moves from this list to the positive test above.
+/// Issue #81 axis 3 phase 6: `JointSimultaneous` (the last remaining `OptimizerKind`) is not yet
+/// extended to a Subject-level residual-effect binding and still rejects it by name rather than
+/// silently fitting against a wrong objective — its combined weight-block/eta closure needs its
+/// own audit for a possible mixture-weight/residual-binding cross term (the same class of gap
+/// `population_mixture`, issue #175, found for its `d^2/d(w)d(eta)` term) before it can be
+/// guard-lifted like the other seven optimizers above.
 #[test]
-fn optimizers_without_support_yet_reject_a_subject_level_residual_effect_binding_by_name() {
+fn joint_simultaneous_rejects_a_subject_level_residual_effect_binding_by_name() {
     let (model, population) = fixture();
     let policy = mantra_model::RuntimePolicy::default();
     let config = FitConfig::default();
 
-    for optimizer in [
-        OptimizerKind::NaturalGradient,
-        OptimizerKind::Fisher,
-        OptimizerKind::Rbfgs,
+    let result = fit_with_optimizer(
         OptimizerKind::JointSimultaneous,
-    ] {
-        let result = fit_with_optimizer(optimizer, &model, &population, &policy, &config);
-        match result {
-            Err(MantraError::Unsupported(message)) => {
-                assert!(message.contains("issue #81"), "{optimizer:?}: {message}");
-            }
-            other => panic!("{optimizer:?} must reject a residual-effect binding, got {other:?}"),
+        &model,
+        &population,
+        &policy,
+        &config,
+    );
+    match result {
+        Err(MantraError::Unsupported(message)) => {
+            assert!(message.contains("issue #81"), "{message}");
         }
+        other => panic!("JointSimultaneous must reject a residual-effect binding, got {other:?}"),
     }
 }

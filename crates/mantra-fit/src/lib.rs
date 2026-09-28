@@ -2822,7 +2822,11 @@ pub fn fit_natural_gradient(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_natural_gradient")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_natural_gradient")?;
+    // Issue #81 axis 3 phase 6: `omega_and_residual_diagonal_curvature`'s non-mixture branch
+    // reads `evaluate_cached_closure`'s Hessian diagonal directly — the same phase-4a-verified
+    // engine IFT closure `full_gradient`/`fit_rtr` already use, with no separate residual-binding
+    // machinery of its own.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -2961,7 +2965,12 @@ pub fn fit_fisher(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_fisher")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_fisher")?;
+    // Issue #81 axis 3 phase 6: `fixed_effect_metric`/`omega_expected_information_metric`/
+    // `residual_expected_information_metric` all now resolve a Subject-level residual-effect
+    // binding at each subject's own eta (`weighted_jacobian_decomposition`/
+    // `subject_linearization`'s phase-6 fix in `mantra-information`) — this was a real,
+    // independently-verified gap, not a mechanical guard-lift like the other three optimizers.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_fisher")?;
     run_descent(
         initial,
         population,
