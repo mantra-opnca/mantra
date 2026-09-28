@@ -115,11 +115,11 @@ fn diagnostics_rejects_per_index_for_the_group_tier() {
     let _ = fs::remove_file(&request);
 }
 
-/// Fails under: `KappaShrinkageCandidate::GeometryFirst` is silently accepted on the occasion tier
-/// of a group+occasion request, which would call the group-oblivious data Fisher-information pass
-/// and produce a wrong (group-blind) number rather than an explicit rejection.
+/// Fails under: `KappaShrinkageCandidate::GeometryFirst` on the occasion tier of a group+occasion
+/// request either errors (the old, now-superseded behavior) or silently calls the group-oblivious
+/// data Fisher-information pass instead of the group-aware override (issue #81 axis 1).
 #[test]
-fn diagnostics_rejects_occasion_geometry_first_for_a_group_occasion_model() {
+fn diagnostics_computes_occasion_geometry_first_for_a_group_occasion_model_when_requested() {
     let request = write_request(
         "geometry-first",
         r#"{"schema_version": "mantra.group-occasion-diagnostics-request/v1alpha1", "occasion_candidates": ["geometry_first"], "group_candidates": ["pooled"]}"#,
@@ -131,9 +131,26 @@ fn diagnostics_rejects_occasion_geometry_first_for_a_group_occasion_model() {
         .arg(&request)
         .output()
         .unwrap();
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("GeometryFirst"), "{stderr}");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let occasion = &result["kappa_shrinkage"];
+    let geometry_entry = occasion["kappa_shrinkage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["candidate"] == "geometry_first")
+        .expect("geometry_first entry present");
+    assert!(geometry_entry["estimated_count"].as_u64().unwrap() > 0);
+    assert!(
+        geometry_entry["estimated_median_information_distance"]
+            .as_f64()
+            .unwrap()
+            > 0.0
+    );
     let _ = fs::remove_file(&request);
 }
 
@@ -177,6 +194,77 @@ fn diagnostics_computes_geometry_first_for_the_group_tier_when_requested() {
     assert!(groups
         .iter()
         .all(|g| g["information_distance"].as_f64().unwrap() > 0.0));
+    let _ = fs::remove_file(&request);
+}
+
+/// Fails under: `GroupKappaShrinkageCandidate::PerGroup` is wired up but produces no per-group
+/// breakdown, or its values are pooled/averaged rather than reported individually per group, when
+/// explicitly requested on a group-only model (issue #81 axis 1, `PerGroup` item).
+#[test]
+fn diagnostics_computes_per_group_kappa_shrinkage_when_requested() {
+    let request = write_request(
+        "per-group",
+        r#"{"schema_version": "mantra.group-diagnostics-request/v1alpha1", "candidates": ["posterior_variance", "per_group"]}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_ONLY_MODEL, GROUP_OCCASION_EVENTS])
+        .arg("--group-diagnostics-request")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let group = &result["kappa_group_shrinkage"];
+    let per_group_entry = group["kappa_group_shrinkage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["candidate"] == "per_group")
+        .expect("per_group entry present");
+    let groups = per_group_entry["groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 2);
+    for entry in groups {
+        assert!(entry["group_label"].is_string());
+        assert!(entry["sd_shrinkage_percent"].is_number());
+        assert!(entry["var_shrinkage_percent"].is_number());
+    }
+    let _ = fs::remove_file(&request);
+}
+
+/// Fails under: `GroupKappaShrinkageCandidate::PerGroup` is not usable in the combined
+/// group+occasion request's `group_candidates`, even though it needs no occasion-tier interaction.
+#[test]
+fn diagnostics_computes_per_group_kappa_shrinkage_on_a_group_occasion_model() {
+    let request = write_request(
+        "per-group-combined",
+        r#"{"schema_version": "mantra.group-occasion-diagnostics-request/v1alpha1", "occasion_candidates": ["pooled"], "group_candidates": ["per_group"]}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_OCCASION_MODEL, GROUP_OCCASION_EVENTS])
+        .arg("--group-occasion-diagnostics-request")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let group = &result["kappa_group_shrinkage"];
+    let per_group_entry = group["kappa_group_shrinkage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["candidate"] == "per_group")
+        .expect("per_group entry present");
+    assert!(!per_group_entry["groups"].as_array().unwrap().is_empty());
     let _ = fs::remove_file(&request);
 }
 

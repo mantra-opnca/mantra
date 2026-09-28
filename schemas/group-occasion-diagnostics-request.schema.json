@@ -2,14 +2,23 @@
   "$defs": {
     "GroupKappaShrinkageCandidate": {
       "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
-      "enum": [
-        "posterior_variance",
-        "pooled",
-        "per_index",
-        "stratified",
-        "geometry_first"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "posterior_variance",
+            "pooled",
+            "per_index",
+            "stratified",
+            "geometry_first"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "per_group",
+          "description": "Each group's own individual EBE shrinkage percentage, disaggregated rather than pooled or\naveraged — not a [`Self::PerIndex`] substitute (see the module doc comment for why no\nordinal-axis analogue exists at all).",
+          "type": "string"
+        }
+      ]
     },
     "KappaShrinkageCandidate": {
       "description": "Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was\ncomputed under. A report always states this explicitly rather than letting a caller assume\n\"the\" shrinkage number — the same \"state the expectation/treatment explicitly\" requirement this\nrepo already applies to any FIM-adjacent quantity. All five are implemented; each was added to\nthis enum only once implemented (an unimplemented variant that silently no-ops or panics would\nbe worse than not having the variant at all).",
@@ -58,7 +67,7 @@
         "per_index",
         "stratified"
       ],
-      "description": "The occasion tier's own candidates (`crate::occasion_diagnostics::KappaShrinkageCandidate`).\n[`crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst`] is rejected here if\nincluded: its re-derivation\n(`crate::occasion_execution::subject_occasion_aware_data_fisher_information`) calls the\ngroup-oblivious kernel path, which would silently omit a group-bearing model's own\n`kappa_group` contribution to each prediction rather than compute a wrong number honestly —\nbuilding a group-aware version of that Fisher-information pass is unscoped follow-up work\n(mirroring `mantra-geometry`'s own precedent of excluding a diagnostic kind that does not\nyet have a shape-aware implementation, rather than force-fitting one).",
+      "description": "The occasion tier's own candidates (`crate::occasion_diagnostics::KappaShrinkageCandidate`).\n[`crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst`] is supported here\n(issue #81 axis 1): rather than its own group-oblivious re-derivation\n(`crate::occasion_execution::subject_occasion_aware_data_fisher_information`, which has no\nway to see a group-bearing model's own `kappa_group` contribution to each prediction), the\ncaller (`crate::diagnostics::compute_population_diagnostics_for_group_occasion_block`)\nsupplies each member's own Fisher-information block sliced from the group hub's already\ngroup-aware full joint Hessian at the group's own reported mode. **This yields an observed\nHessian quantity (data-only, at a reported mode), not the Gauss-Newton expected Fisher\ninformation the same candidate produces on an occasion-only model** — see\n`crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape`'s own doc\ncomment for the full caveat. Never presented as numerically equivalent to occasion-only\n`GeometryFirst`.",
       "items": {
         "$ref": "#/$defs/KappaShrinkageCandidate"
       },

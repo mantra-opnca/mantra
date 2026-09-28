@@ -1214,6 +1214,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
             &request.candidates,
             generic_ode_solver,
             request.enable_shash,
+            None,
         )?;
     if !request.include_subject_detail {
         report.subjects.clear();
@@ -1397,14 +1398,17 @@ pub fn compute_population_diagnostics_for_group_block(
 /// axis 1 item C, phase C-xv), embedded in the same [`PopulationDiagnostics`] report shape. The
 /// occasion-tier report (`kappa_shrinkage`) is built by slicing each group member's own `[eta;
 /// kappa_by_occasion(; period_by_occasion)]` sub-vector out of the group's joint mode/posterior
-/// variance and feeding it through the *unmodified*
+/// variance and feeding it through
 /// [`crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape`] — the same
 /// per-(subject, occasion-group) candidate logic an occasion-only model already uses, since that
 /// function only ever reads `mode`/`posterior_variance`/`kappa_coordinate_provenance` off the
-/// evaluation it is given (see the module doc comment on
-/// `GroupOccasionDiagnosticsRequest::occasion_candidates` for why `GeometryFirst` is rejected on
-/// this path specifically, at request-validation time). The group-tier report
-/// (`kappa_group_shrinkage`) is computed fresh by [`crate::group_diagnostics`].
+/// evaluation it is given, **except** for `KappaShrinkageCandidate::GeometryFirst`: when requested,
+/// this function also supplies a group-aware Fisher-information override per member (sliced from
+/// the group hub's own full joint Hessian, at the group's already-reported mode) rather than
+/// letting the occasion-only path fall back to its own group-oblivious re-derivation — see
+/// `compute_occasion_population_diagnostics_with_shape`'s own doc comment for the observed-vs-
+/// expected caveat this override carries. The group-tier report (`kappa_group_shrinkage`) is
+/// computed fresh by [`crate::group_diagnostics`].
 pub fn compute_population_diagnostics_for_group_occasion_block(
     model: &ExecutableModelPlan,
     model_hash: &str,
@@ -1512,6 +1516,60 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         total_records: 0,
         declarations: Default::default(),
     };
+    // `KappaShrinkageCandidate::GeometryFirst` on the occasion tier of a group-bearing request
+    // (issue #81 axis 1): the occasion-only path's own Fisher-information re-derivation
+    // (`subject_occasion_aware_data_fisher_information`) is group-oblivious, so this tier is not
+    // fed through it unmodified when `GeometryFirst` is requested. Instead, per group, the group
+    // hub's own already-group-aware full joint Hessian
+    // (`group_occasion_full_joint_gradient_hessian`, the same function the group tier's own
+    // `GeometryFirst` closure below already re-evaluates) is computed once at the group's own
+    // reported mode, and each member's own diagonal `[latent_i, latent_i]` block is sliced out at
+    // its own offset — the same cumulative-width offsets `ordered_members`'s own loop above already
+    // uses to slice `mode`/`posterior_variance` per member. This yields an **observed** Hessian
+    // quantity (data-only, at the reported mode), not the Gauss-Newton **expected** Fisher
+    // information the occasion-only kernel produces for a non-group-bearing request — see
+    // `compute_occasion_population_diagnostics_with_shape`'s own doc comment for why these must
+    // never be presented as numerically equivalent.
+    let occasion_geometry_first_requested = request
+        .occasion_candidates
+        .contains(&crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst);
+    let occasion_fisher_overrides: Option<std::collections::BTreeMap<SubjectId, Vec<Vec<f64>>>> =
+        if occasion_geometry_first_requested {
+            let theta_prefix =
+                model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+            let mut overrides = std::collections::BTreeMap::new();
+            for group in &evaluation.groups {
+                let member_refs: Vec<&SubjectEvents> = group.members.iter().collect();
+                let (_, _, hessian) =
+                    crate::group_occasion_execution::group_occasion_full_joint_gradient_hessian(
+                        model,
+                        &member_refs,
+                        &group.schedules,
+                        &group.mode,
+                        generic_ode_solver,
+                    )?;
+                let widths: Vec<usize> = group
+                    .schedules
+                    .iter()
+                    .map(|schedule| {
+                        crate::group_occasion_execution::member_latent_width(model, schedule)
+                    })
+                    .collect();
+                let mut member_offset = 0usize;
+                for (member_idx, member) in group.members.iter().enumerate() {
+                    let width = widths[member_idx];
+                    let base = theta_prefix + group_dimension + member_offset;
+                    let block = (0..width)
+                        .map(|a| (0..width).map(|b| hessian[base + a][base + b]).collect())
+                        .collect();
+                    overrides.insert(member.subject.clone(), block);
+                    member_offset += width;
+                }
+            }
+            Some(overrides)
+        } else {
+            None
+        };
     let mut occasion_report =
         crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape(
             model,
@@ -1521,6 +1579,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
             &request.occasion_candidates,
             generic_ode_solver,
             request.enable_shash,
+            occasion_fisher_overrides.as_ref(),
         )?;
     if !request.include_subject_detail {
         occasion_report.subjects.clear();

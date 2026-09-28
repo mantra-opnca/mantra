@@ -24,9 +24,11 @@ use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
-use crate::group_execution::group_joint_mode_search;
+use crate::group_execution::{group_joint_mode_search, GroupModeCache};
 use crate::group_membership::{require_single_group_tier, resolve_group_membership};
-use crate::group_occasion_execution::{group_occasion_joint_mode_search, MemberSchedule};
+use crate::group_occasion_execution::{
+    group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
+};
 use crate::occasions::build_subject_schedules_with_period;
 
 #[derive(Debug, Clone, Copy)]
@@ -92,10 +94,22 @@ fn group_membership_by_label(
 /// ([`require_single_group_tier`] — the same scope boundary every other item-C module uses); a
 /// group's own mode-search failure aborts the whole call, mirroring
 /// `mantra_information::population_group_laplace_nll_closure`'s own fail-fast choice.
+///
+/// `warm_start`/`record_into` (issue #81 axis 1) mirror the cache parameters
+/// `mantra_information::population_group_laplace_nll_closure` already accepts: each group's own
+/// mode search is seeded from `warm_start` (when supplied and a matching label is present) instead
+/// of always cold-starting, and, once every group's mode search has completed (the `par_iter` loop
+/// below must finish first — [`GroupModeCache::record`] takes `&mut self`, so it cannot be called
+/// from inside a parallel closure), every group's converged mode is written into `record_into`
+/// when supplied. Both call sites in `mantra-cli` invoke this at most once per CLI run today, so
+/// this is parity/future-proofing for a caller that evaluates the same population repeatedly (e.g.
+/// `mantra-geometry`'s own probe-branch cache), not a live speedup yet.
 pub fn evaluate_population_group_aware(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     settings: &GroupOccasionPopulationSettings,
+    warm_start: Option<&GroupModeCache>,
+    record_into: Option<&mut GroupModeCache>,
 ) -> Result<GroupPopulationEvaluation> {
     require_single_group_tier(model, "evaluate_population_group_aware")?;
     if model.group_chain.is_empty() {
@@ -127,7 +141,7 @@ pub fn evaluate_population_group_aware(
                 settings.tolerance,
                 settings.max_iterations,
                 settings.generic_ode_solver,
-                None,
+                warm_start.and_then(|cache| cache.seed_for(label.as_str())),
             )?;
             Ok(GroupEvaluation {
                 group_label: (*label).clone(),
@@ -139,15 +153,23 @@ pub fn evaluate_population_group_aware(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    if let Some(cache) = record_into {
+        for group in &groups {
+            cache.record(group.group_label.clone(), group.mode.clone());
+        }
+    }
     Ok(GroupPopulationEvaluation { groups })
 }
 
 /// [`evaluate_population_group_aware`]'s group+occasion(+period) sibling. Errs when the plan has no
-/// group-level block, no occasion-level block, or a chained/parented group tier.
+/// group-level block, no occasion-level block, or a chained/parented group tier. `warm_start`/
+/// `record_into` mirror [`evaluate_population_group_aware`]'s own (see its doc comment).
 pub fn evaluate_population_group_occasion_aware(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     settings: &GroupOccasionPopulationSettings,
+    warm_start: Option<&GroupOccasionModeCache>,
+    record_into: Option<&mut GroupOccasionModeCache>,
 ) -> Result<GroupOccasionPopulationEvaluation> {
     require_single_group_tier(model, "evaluate_population_group_occasion_aware")?;
     if model.group_chain.is_empty() {
@@ -189,7 +211,7 @@ pub fn evaluate_population_group_occasion_aware(
                 settings.tolerance,
                 settings.max_iterations,
                 settings.generic_ode_solver,
-                None,
+                warm_start.and_then(|cache| cache.seed_for(label.as_str())),
             )?;
             Ok(GroupOccasionEvaluation {
                 group_label: (*label).clone(),
@@ -202,5 +224,113 @@ pub fn evaluate_population_group_occasion_aware(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    if let Some(cache) = record_into {
+        for group in &groups {
+            cache.record(group.group_label.clone(), group.mode.clone());
+        }
+    }
     Ok(GroupOccasionPopulationEvaluation { groups })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::ModelPackage;
+
+    fn group_only_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        let package: ModelPackage = serde_json::from_value(model_value).unwrap();
+        let model = package.compile().unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE", "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1", "time": 0.0, "order": null, "source_row": 1000,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2", "time": 0.0, "order": null, "source_row": 1001,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    fn settings() -> GroupOccasionPopulationSettings {
+        GroupOccasionPopulationSettings {
+            tolerance: 1e-8,
+            max_iterations: 500,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
+        }
+    }
+
+    /// Issue #81 axis 1: a supplied warm start must not change the converged mode — only whether
+    /// the search starts from zero or from a prior estimate.
+    #[test]
+    fn warm_start_does_not_change_the_converged_mode() {
+        let (model, population) = group_only_fixture();
+        let cold =
+            evaluate_population_group_aware(&model, &population, &settings(), None, None).unwrap();
+
+        let mut cache = GroupModeCache::new();
+        for group in &cold.groups {
+            cache.record(group.group_label.clone(), group.mode.clone());
+        }
+        let warm =
+            evaluate_population_group_aware(&model, &population, &settings(), Some(&cache), None)
+                .unwrap();
+
+        assert_eq!(cold.groups.len(), warm.groups.len());
+        for (cold_group, warm_group) in cold.groups.iter().zip(&warm.groups) {
+            assert_eq!(cold_group.group_label, warm_group.group_label);
+            for (a, b) in cold_group.mode.iter().zip(&warm_group.mode) {
+                assert!((a - b).abs() < 1e-6, "cold={a} warm={b}");
+            }
+        }
+    }
+
+    /// Issue #81 axis 1: `record_into` must end up populated with every group's own label and mode
+    /// after a call, for a future repeated-invocation caller to seed its own next call from.
+    #[test]
+    fn record_into_is_populated_with_every_groups_mode() {
+        let (model, population) = group_only_fixture();
+        let mut cache = GroupModeCache::new();
+        let evaluation = evaluate_population_group_aware(
+            &model,
+            &population,
+            &settings(),
+            None,
+            Some(&mut cache),
+        )
+        .unwrap();
+
+        assert_eq!(evaluation.groups.len(), 1, "both subjects share label S1");
+        for group in &evaluation.groups {
+            let seeded = cache.seed_for(&group.group_label).unwrap();
+            assert_eq!(seeded, group.mode.as_slice());
+        }
+    }
 }

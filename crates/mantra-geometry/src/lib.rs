@@ -806,6 +806,46 @@ fn family_aware_eta_zero_predictions(
     }
 }
 
+/// A warm-start cache for [`family_aware_population_objective`]'s group-bearing families (issue
+/// #81 axis 1): one variant per family, holding exactly the cache type that family's own
+/// population closure already accepts as `warm_start` (built for `mantra-fit`'s trust-region
+/// loops — `crate::group_execution::GroupModeCache`/`GroupChainModeCache`/`GroupOccasionModeCache`,
+/// each a `BTreeMap<String, Vec<f64>>` keyed by group/root label). [`Self::for_model`] picks the
+/// variant once per `analyze_geometry` run, valid for every subsequent call in that run: a chart
+/// perturbation only ever changes numeric fixed/Omega/residual coordinates, never a plan's
+/// occasion/group structure, so the family — and therefore which cache variant applies — never
+/// changes mid-run.
+enum GeometryModeCache {
+    None,
+    Group(mantra_engine::group_execution::GroupModeCache),
+    GroupChain(mantra_engine::group_chain_execution::GroupChainModeCache),
+    GroupOccasion(mantra_engine::group_occasion_execution::GroupOccasionModeCache),
+}
+
+impl GeometryModeCache {
+    fn for_model(model: &ExecutableModelPlan) -> Self {
+        let has_occasion = model.occasion_block.is_some();
+        let has_group = !model.group_chain.is_empty();
+        match (has_occasion, has_group) {
+            (false, true) => {
+                let single_tier =
+                    model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+                if single_tier {
+                    GeometryModeCache::Group(mantra_engine::group_execution::GroupModeCache::new())
+                } else {
+                    GeometryModeCache::GroupChain(
+                        mantra_engine::group_chain_execution::GroupChainModeCache::new(),
+                    )
+                }
+            }
+            (true, true) => GeometryModeCache::GroupOccasion(
+                mantra_engine::group_occasion_execution::GroupOccasionModeCache::new(),
+            ),
+            _ => GeometryModeCache::None,
+        }
+    }
+}
+
 /// The population `LaplaceContinuous` objective, occasion/group-aware (issue #81 axis 1 item C,
 /// phase C-xiv): dispatches to each family's own already-validated population closure and
 /// extracts `.objective`, mirroring `information_decomposition`'s own dispatch. Single-tier
@@ -817,20 +857,23 @@ fn family_aware_eta_zero_predictions(
 /// needed. Falls through to the pre-existing eta-only `evaluate_population` unchanged for a plan
 /// with neither block.
 ///
-/// **Known performance limitation, named rather than silently accepted**: every call cold-starts
-/// every group's/unit's own joint conditional-mode search (`warm_start: None` below) — no cache is
-/// threaded across `analyze_geometry`'s `2 * weak_direction_count * 2` probe-branch calls the way
-/// a fit loop warm-starts across optimizer *iterations*. Warm-starting across probe *branches* of
-/// one fixed model is a different usage pattern with no direct precedent to copy, and building it
-/// is a real, separate follow-up — not attempted this phase. Fine at the small/toy population
-/// scale this phase's own tests use; a group-bearing model at real population scale should expect
-/// each probe branch to cost roughly what one `fit-group`/`fit-group-occasion` mode-search pass
-/// costs, not a cached re-evaluation.
+/// **Warm-start cache (issue #81 axis 1), previously a named, not-attempted limitation**: the
+/// group-bearing families are seeded from `mode_cache` (built once per `analyze_geometry` run by
+/// [`GeometryModeCache::for_model`]) instead of always cold-starting, and record each call's
+/// converged mode back into it via each closure's own `record_modes` — the exact write-on-success
+/// discipline `crate::group_fit`'s trust-region loop already uses, extended from "across optimizer
+/// iterations" to "across `analyze_geometry`'s probe branches of one fixed model." Recording
+/// happens whenever the joint mode search itself succeeds, independent of whether `probe_branch`'s
+/// own later prediction-alignment check subsequently marks that branch `Status::Failed` — a
+/// deliberate, narrow simplification: the mode found is a legitimate warm start for the next
+/// branch regardless of an unrelated downstream mismatch, not a claim that every recorded branch
+/// is scientifically accepted the way `group_fit`'s own accepted-step gating is.
 fn family_aware_population_objective(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     logdet_step: f64,
+    mode_cache: &mut GeometryModeCache,
 ) -> Result<f64> {
     let has_occasion = model.occasion_block.is_some();
     let has_group = !model.group_chain.is_empty();
@@ -857,33 +900,58 @@ fn family_aware_population_objective(
             )?;
             let single_tier = model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
             if single_tier {
-                Ok(population_group_laplace_nll_closure(
+                let cache = match mode_cache {
+                    GeometryModeCache::Group(cache) => cache,
+                    _ => unreachable!(
+                        "GeometryModeCache::for_model chose the matching variant for this model \
+                         shape"
+                    ),
+                };
+                let closure = population_group_laplace_nll_closure(
                     model,
                     population,
                     policy,
                     logdet_step,
-                    None,
-                )?
-                .objective)
+                    Some(&*cache),
+                )?;
+                closure.record_modes(cache);
+                Ok(closure.objective)
             } else {
-                Ok(population_group_chain_laplace_nll_closure(
+                let cache = match mode_cache {
+                    GeometryModeCache::GroupChain(cache) => cache,
+                    _ => unreachable!(
+                        "GeometryModeCache::for_model chose the matching variant for this model \
+                         shape"
+                    ),
+                };
+                let closure = population_group_chain_laplace_nll_closure(
                     model,
                     population,
                     policy,
                     logdet_step,
-                    None,
-                )?
-                .objective)
+                    Some(&*cache),
+                )?;
+                closure.record_modes(cache);
+                Ok(closure.objective)
             }
         }
-        (true, true) => Ok(population_group_occasion_laplace_nll_closure(
-            model,
-            population,
-            policy,
-            logdet_step,
-            None,
-        )?
-        .objective),
+        (true, true) => {
+            let cache = match mode_cache {
+                GeometryModeCache::GroupOccasion(cache) => cache,
+                _ => unreachable!(
+                    "GeometryModeCache::for_model chose the matching variant for this model shape"
+                ),
+            };
+            let closure = population_group_occasion_laplace_nll_closure(
+                model,
+                population,
+                policy,
+                logdet_step,
+                Some(&*cache),
+            )?;
+            closure.record_modes(cache);
+            Ok(closure.objective)
+        }
         (false, false) => evaluate_population(model, population, policy)?.objective_value(),
     }
 }
@@ -902,6 +970,7 @@ fn probe_branch(
     logdet_step: f64,
     chart: GeometryChart,
     labels: &[String],
+    mode_cache: &mut GeometryModeCache,
 ) -> ProbeBranch {
     let chart_delta: Vec<f64> = vector
         .iter()
@@ -914,8 +983,13 @@ fn probe_branch(
         .collect();
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_chart_coordinates(chart, model, &coordinates)?;
-        let objective =
-            family_aware_population_objective(&updated, population, policy, logdet_step)?;
+        let objective = family_aware_population_objective(
+            &updated,
+            population,
+            policy,
+            logdet_step,
+            mode_cache,
+        )?;
         let predictions =
             family_aware_eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
         if predictions.len() != baseline_predictions.len()
@@ -989,7 +1063,28 @@ fn build_probe(
     logdet_step: f64,
     chart: GeometryChart,
     labels: &[String],
+    mode_cache: &mut GeometryModeCache,
 ) -> WeakDirectionProbe {
+    // An explicit loop, not `[-1, 1].into_iter().map(...)`, so `mode_cache` threads through as one
+    // straightforward `&mut` borrow per branch rather than through a `FnMut` closure invoked twice.
+    let mut branches = Vec::with_capacity(2);
+    for sign in [-1, 1] {
+        branches.push(probe_branch(
+            sign,
+            radius,
+            vector,
+            baseline_coordinates,
+            baseline_predictions,
+            baseline_objective,
+            model,
+            population,
+            policy,
+            logdet_step,
+            chart,
+            labels,
+            mode_cache,
+        ));
+    }
     WeakDirectionProbe {
         direction_index,
         eigenvalue,
@@ -998,25 +1093,7 @@ fn build_probe(
         chart_radius: radius,
         achieved_information_distance: radius * eigenvalue.max(0.0).sqrt(),
         capped,
-        branches: [-1, 1]
-            .into_iter()
-            .map(|sign| {
-                probe_branch(
-                    sign,
-                    radius,
-                    vector,
-                    baseline_coordinates,
-                    baseline_predictions,
-                    baseline_objective,
-                    model,
-                    population,
-                    policy,
-                    logdet_step,
-                    chart,
-                    labels,
-                )
-            })
-            .collect(),
+        branches,
     }
 }
 
@@ -1176,11 +1253,15 @@ pub fn analyze_geometry(
     }
     let baseline_predictions =
         family_aware_eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
+    // Issue #81 axis 1: one cache for the whole run (see `GeometryModeCache::for_model`'s own doc
+    // comment for why a chart perturbation never invalidates the variant chosen here).
+    let mut mode_cache = GeometryModeCache::for_model(&model);
     let baseline_objective = family_aware_population_objective(
         &model,
         population,
         policy,
         request.finite_difference_step,
+        &mut mode_cache,
     )?;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {
@@ -1202,6 +1283,7 @@ pub fn analyze_geometry(
             request.finite_difference_step,
             chart,
             &information.parameters,
+            &mut mode_cache,
         ));
         let ideal_radius = if eigenvalue > spectral_summary.absolute_eigenvalue_tolerance {
             request.information_distance / eigenvalue.sqrt()
@@ -1242,6 +1324,7 @@ pub fn analyze_geometry(
             request.finite_difference_step,
             chart,
             &information.parameters,
+            &mut mode_cache,
         ));
     }
     if weak_direction_probes
@@ -1582,6 +1665,77 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Issue #81 axis 1: `GeometryModeCache` must actually be populated by
+    /// `family_aware_population_objective` (via each closure's own `record_modes`), and warm-
+    /// starting a second, identical call from that cache must converge to the same objective as a
+    /// cold start — the whole point of a warm start is a faster path to the same answer, never a
+    /// different one.
+    #[test]
+    fn geometry_mode_cache_is_populated_and_warm_starting_does_not_change_the_objective() {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        let package: ModelPackage = serde_json::from_value(model_value).unwrap();
+        let model = package.compile().unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE", "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1", "time": 0.0, "order": null, "source_row": 1000,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2", "time": 0.0, "order": null, "source_row": 1001,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+
+        let mut cache = GeometryModeCache::for_model(&model);
+        let GeometryModeCache::Group(_) = &cache else {
+            panic!("expected a single-tier Group cache for this fixture");
+        };
+        let cold_objective =
+            family_aware_population_objective(&model, &population, &policy, 1e-4, &mut cache)
+                .unwrap();
+        let GeometryModeCache::Group(group_cache) = &cache else {
+            unreachable!()
+        };
+        assert!(
+            group_cache.seed_for("S1").is_some(),
+            "record_modes should have populated the cache after a successful evaluation"
+        );
+
+        let warm_objective =
+            family_aware_population_objective(&model, &population, &policy, 1e-4, &mut cache)
+                .unwrap();
+        assert!(
+            (cold_objective - warm_objective).abs() < 1e-9,
+            "cold={cold_objective} warm={warm_objective}"
+        );
     }
 
     fn test_information(values: Vec<Vec<f64>>) -> InformationMatrix {

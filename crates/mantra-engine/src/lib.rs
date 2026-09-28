@@ -58,8 +58,9 @@ pub use diagnostics::{
 pub use group_diagnostics::{
     GeometryFirstGroupKappaShrinkage, GroupDiagnosticsRequest, GroupInformativeness,
     GroupKappaShrinkage, GroupKappaShrinkageCandidate, GroupModeInput,
-    GroupOccasionDiagnosticsRequest, GroupPopulationDiagnostics, GroupSubjectKappaDiagnostic,
-    PooledGroupKappaShrinkage, PosteriorVarianceGroupKappaShrinkage, StratifiedGroupKappaShrinkage,
+    GroupOccasionDiagnosticsRequest, GroupPopulationDiagnostics, GroupShrinkageEntry,
+    GroupSubjectKappaDiagnostic, PerGroupKappaShrinkage, PooledGroupKappaShrinkage,
+    PosteriorVarianceGroupKappaShrinkage, StratifiedGroupKappaShrinkage,
     StratumCell as GroupStratumCell, GROUP_DIAGNOSTICS_REQUEST_SCHEMA,
     GROUP_OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
 };

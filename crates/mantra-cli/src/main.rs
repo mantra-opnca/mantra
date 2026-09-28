@@ -1631,6 +1631,8 @@ fn run(cli: Cli) -> Result<()> {
                             &plan,
                             &population,
                             &settings,
+                            None,
+                            None,
                         )
                         .map_err(anyhow::Error::msg)?;
                     let result = engine::compute_population_diagnostics_for_group_block(
@@ -1670,7 +1672,7 @@ fn run(cli: Cli) -> Result<()> {
                             generic_ode_solver: policy.generic_ode_solver,
                         };
                     let evaluation = engine::group_occasion_population::evaluate_population_group_occasion_aware(
-                            &plan, &population, &settings,
+                            &plan, &population, &settings, None, None,
                         )
                         .map_err(anyhow::Error::msg)?;
                     let result = engine::compute_population_diagnostics_for_group_occasion_block(

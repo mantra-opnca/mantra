@@ -568,11 +568,30 @@ pub fn compute_occasion_population_diagnostics(
         candidates,
         generic_ode_solver,
         None,
+        None,
     )
 }
 
 /// As [`compute_occasion_population_diagnostics`], with an explicit kappa SHASH switch (issue
-/// #191; `OccasionDiagnosticsRequest::enable_shash`'s convention).
+/// #191; `OccasionDiagnosticsRequest::enable_shash`'s convention) and an optional group-aware
+/// Fisher-information override (issue #81 axis 1, occasion-tier `GeometryFirst` group-awareness).
+///
+/// `subject_fisher_information_override`, when `Some`, is consulted in place of this module's own
+/// group-oblivious [`subject_occasion_aware_data_fisher_information`] whenever `GeometryFirst` is
+/// requested — the caller (`crate::diagnostics::compute_population_diagnostics_for_group_occasion_
+/// block`) supplies each member subject's own diagonal block already sliced from the group hub's
+/// full joint Hessian (`group_occasion_full_joint_gradient_hessian`), at the group's own reported
+/// mode. **This is a second, deliberate exception to the module's "no re-evaluation" design,
+/// alongside the per-subject re-derivation the module doc comment already names.** It is also a
+/// different *kind* of quantity: the override is an **observed** Hessian (data-only, at a reported
+/// mode), not the Gauss-Newton **expected** Fisher information
+/// [`subject_occasion_aware_data_fisher_information`] itself produces for a non-group-bearing
+/// request — the same observed/expected substitution `crate::group_diagnostics`'s own
+/// `GeometryFirst` already documents for the group tier, extended one tier over. Callers must never
+/// present the two as numerically equivalent. A subject missing from a `Some` override is an
+/// explicit error, never a silent fallback to the group-oblivious kernel (that fallback is exactly
+/// the bug this override exists to avoid). `None` reproduces today's occasion-only behavior exactly.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_occasion_population_diagnostics_with_shape(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -581,6 +600,7 @@ pub fn compute_occasion_population_diagnostics_with_shape(
     candidates: &[KappaShrinkageCandidate],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     enable_shash: Option<bool>,
+    subject_fisher_information_override: Option<&BTreeMap<SubjectId, Vec<Vec<f64>>>>,
 ) -> Result<OccasionPopulationDiagnostics> {
     let compute_geometry_first = candidates.contains(&KappaShrinkageCandidate::GeometryFirst);
 
@@ -666,15 +686,33 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         let schedule = build_subject_schedule(rule, subject_events)?;
         // The module's one deliberate re-evaluation (see the module doc comment): the full n×n
         // data-only Fisher information at this subject's reported mode, computed once per subject
-        // and sliced per group below, rather than per group.
+        // and sliced per group below, rather than per group. A group-aware caller instead supplies
+        // this directly via `subject_fisher_information_override` (see this function's own doc
+        // comment) — the override is an *observed*, not expected, Hessian block, and a subject
+        // missing from a `Some` override is an explicit error rather than a silent fallback to the
+        // group-oblivious kernel below.
         let subject_information = if compute_geometry_first {
-            Some(subject_occasion_aware_data_fisher_information(
-                model,
-                subject_events,
-                &schedule,
-                &subject_eval.mode,
-                generic_ode_solver,
-            )?)
+            match subject_fisher_information_override {
+                Some(overrides) => Some(
+                    overrides
+                        .get(&subject_events.subject)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "compute_occasion_population_diagnostics_with_shape: no \
+group-aware Fisher-information override supplied for subject {:?}",
+                                subject_events.subject
+                            ))
+                        })?
+                        .clone(),
+                ),
+                None => Some(subject_occasion_aware_data_fisher_information(
+                    model,
+                    subject_events,
+                    &schedule,
+                    &subject_eval.mode,
+                    generic_ode_solver,
+                )?),
+            }
         } else {
             None
         };
@@ -2139,6 +2177,88 @@ not the Pinned one too: got {}, expected {expected_mean}",
         .unwrap()
     }
 
+    /// Issue #81 axis 1: `subject_fisher_information_override` must actually be consulted in place
+    /// of the module's own kernel, not silently ignored — a zeroed override forces every group's
+    /// information distance to exactly zero, distinguishing it from the real kernel's necessarily
+    /// positive result on this richly-sampled fixture.
+    #[test]
+    fn geometry_first_uses_the_supplied_override_instead_of_its_own_kernel() {
+        let model = iv_plan(false, 0.3, 0.4);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_joint(&model, &pop);
+        let subject_id = pop.subjects[0].subject.clone();
+
+        let baseline = compute_occasion_population_diagnostics_with_shape(
+            &model,
+            &pop,
+            "baseline",
+            &evaluation,
+            &[KappaShrinkageCandidate::GeometryFirst],
+            GenericOdeSolverPolicy::default(),
+            None,
+            None,
+        )
+        .unwrap();
+
+        // n = eta_dim(1) + kappa_dim(1) * group_count(4, one per occasion under `independent`
+        // sharing) = 5.
+        let n = 5;
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert(subject_id, vec![vec![0.0; n]; n]);
+
+        let overridden = compute_occasion_population_diagnostics_with_shape(
+            &model,
+            &pop,
+            "overridden",
+            &evaluation,
+            &[KappaShrinkageCandidate::GeometryFirst],
+            GenericOdeSolverPolicy::default(),
+            None,
+            Some(&overrides),
+        )
+        .unwrap();
+
+        let distance = |report: &OccasionPopulationDiagnostics| {
+            let KappaShrinkage::GeometryFirst(stats) = &report.kappa_shrinkage[0] else {
+                panic!("expected GeometryFirst");
+            };
+            stats.estimated_median_information_distance.unwrap()
+        };
+        assert!(
+            distance(&baseline) > 0.0,
+            "real data on a rich fixture should produce a positive distance"
+        );
+        assert_eq!(
+            distance(&overridden),
+            0.0,
+            "a zeroed override should be used verbatim, not the module's own kernel"
+        );
+    }
+
+    /// Issue #81 axis 1: an override missing a subject must error, never silently fall back to the
+    /// group-oblivious kernel (that fallback is exactly the bug the override exists to avoid).
+    #[test]
+    fn geometry_first_errors_when_override_is_missing_a_subject() {
+        let model = iv_plan(false, 0.3, 0.4);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_joint(&model, &pop);
+        let overrides: std::collections::BTreeMap<SubjectId, Vec<Vec<f64>>> =
+            std::collections::BTreeMap::new();
+
+        let error = compute_occasion_population_diagnostics_with_shape(
+            &model,
+            &pop,
+            "missing",
+            &evaluation,
+            &[KappaShrinkageCandidate::GeometryFirst],
+            GenericOdeSolverPolicy::default(),
+            None,
+            Some(&overrides),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("override"), "{error}");
+    }
+
     /// Issue #52 Stage 3, geometry-first's core discriminating test
     /// (`validation/iov/SHRINKAGE.md`): `d_info²_g = κ̂_g^T I_g(κ̂_g) κ̂_g` depends on the data-only
     /// Fisher information and the mode, not on `Π` directly, so at fixed simulated data it stays
@@ -2614,6 +2734,7 @@ alongside others"
                 &[KappaShrinkageCandidate::Pooled],
                 GenericOdeSolverPolicy::default(),
                 enable,
+                None,
             )
             .unwrap()
         };

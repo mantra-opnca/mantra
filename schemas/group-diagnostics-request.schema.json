@@ -2,14 +2,23 @@
   "$defs": {
     "GroupKappaShrinkageCandidate": {
       "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
-      "enum": [
-        "posterior_variance",
-        "pooled",
-        "per_index",
-        "stratified",
-        "geometry_first"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "posterior_variance",
+            "pooled",
+            "per_index",
+            "stratified",
+            "geometry_first"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "per_group",
+          "description": "Each group's own individual EBE shrinkage percentage, disaggregated rather than pooled or\naveraged — not a [`Self::PerIndex`] substitute (see the module doc comment for why no\nordinal-axis analogue exists at all).",
+          "type": "string"
+        }
+      ]
     }
   },
   "$id": "mantra.group-diagnostics-request/v1alpha1",

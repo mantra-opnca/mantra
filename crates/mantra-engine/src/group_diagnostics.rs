@@ -19,7 +19,14 @@
 //!   repo's own precedent for scoping a diagnostic sub-feature out narrowly when it structurally
 //!   does not apply, rather than inventing a concept that does not exist
 //!   (`mantra-geometry`'s `VarianceComponentExpectedInformationLogCholesky` exclusion from its own
-//!   `occasion_group_aware` kinds is the exact precedent).
+//!   `occasion_group_aware` kinds is the exact precedent). [`GroupKappaShrinkageCandidate::PerGroup`]
+//!   is **not** an attempt at that missing analogue — it is a separate, new candidate that
+//!   formalizes each individual group's own EBE shrinkage as a first-class opt-in report entry.
+//!   It differs from [`GroupKappaShrinkageCandidate::PerIndex`] (no ordinal axis, rejected) and
+//!   from [`GroupKappaShrinkageCandidate::Pooled`] (one population-wide aggregate spread): `PerGroup`
+//!   reports every group's own shrinkage percentage individually, disaggregating the same per-group
+//!   posterior variance [`GroupKappaShrinkageCandidate::PosteriorVariance`] already averages, rather
+//!   than bucketing by any ordinal position.
 //! - [`GroupKappaShrinkageCandidate::Stratified`] substitutes [`GroupInformativeness`] for
 //!   occasion's own `OccasionInformativeness`. Occasion's stratum key is genuinely structural
 //!   ("does any included record exist at or after this group's own timeline position"), not a
@@ -59,14 +66,21 @@ pub enum GroupKappaShrinkageCandidate {
     PerIndex,
     Stratified,
     GeometryFirst,
+    /// Each group's own individual EBE shrinkage percentage, disaggregated rather than pooled or
+    /// averaged — not a [`Self::PerIndex`] substitute (see the module doc comment for why no
+    /// ordinal-axis analogue exists at all).
+    PerGroup,
 }
 
 impl GroupKappaShrinkageCandidate {
     /// The default candidate set: every candidate except [`Self::GeometryFirst`] (opt-in, for the
     /// same cost reason `crate::occasion_diagnostics::KappaShrinkageCandidate::default_candidates`
     /// keeps it out of its own default set — it re-evaluates a joint Hessian per group rather than
-    /// reading fields an evaluation already computed) and [`Self::PerIndex`] (never computed at
-    /// all — see the module doc comment).
+    /// reading fields an evaluation already computed), [`Self::PerIndex`] (never computed at
+    /// all — see the module doc comment), and [`Self::PerGroup`] (opt-in for a different reason:
+    /// not cost, but keeping the default report shape stable for existing callers — adding an
+    /// unconditional per-group breakdown to every default request would silently grow their
+    /// output).
     pub fn default_candidates() -> &'static [GroupKappaShrinkageCandidate] {
         &[
             GroupKappaShrinkageCandidate::PosteriorVariance,
@@ -137,6 +151,7 @@ pub enum GroupKappaShrinkage {
     Pooled(PooledGroupKappaShrinkage),
     Stratified(StratifiedGroupKappaShrinkage),
     GeometryFirst(GeometryFirstGroupKappaShrinkage),
+    PerGroup(PerGroupKappaShrinkage),
 }
 
 /// The posterior-variance candidate's rollup for one `kappa_g` dimension `l`.
@@ -213,6 +228,39 @@ pub struct GeometryFirstGroupKappaShrinkage {
     pub median_information_distance: Option<f64>,
     /// `None` when `group_count == 0`.
     pub p90_information_distance: Option<f64>,
+}
+
+/// One group's own individual EBE shrinkage under [`GroupKappaShrinkageCandidate::PerGroup`] for
+/// one `kappa_g` dimension `l` — the same per-group posterior variance
+/// [`GroupKappaShrinkageCandidate::PosteriorVariance`] already averages across every group,
+/// reported here disaggregated instead.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupShrinkageEntry {
+    pub group_label: String,
+    pub kappa_group: f64,
+    pub kappa_group_posterior_variance: f64,
+    /// `(1 - sqrt(kappa_group_posterior_variance) / population_sd) * 100`. `0.0` when
+    /// `population_sd == 0.0`.
+    pub sd_shrinkage_percent: f64,
+    /// `(1 - kappa_group_posterior_variance / population_variance) * 100`. `0.0` when
+    /// `population_variance == 0.0`.
+    pub var_shrinkage_percent: f64,
+}
+
+/// The per-group candidate's rollup for one `kappa_g` dimension `l` (issue #81 axis 1 item C,
+/// [`GroupKappaShrinkageCandidate::PerGroup`]): every group's own individual shrinkage, not
+/// pooled or bucketed by any ordinal position — see the module doc comment for how this differs
+/// from both [`GroupKappaShrinkageCandidate::PerIndex`] (rejected, no ordinal axis exists) and
+/// [`GroupKappaShrinkageCandidate::Pooled`] (one population-wide aggregate).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PerGroupKappaShrinkage {
+    pub name: String,
+    pub population_variance: f64,
+    pub population_sd: f64,
+    /// One entry per group, in the same order as [`GroupPopulationDiagnostics::groups`].
+    pub groups: Vec<GroupShrinkageEntry>,
 }
 
 /// The full group-level shrinkage/EBE report for one or more candidates (issue #81 axis 1 item C,
@@ -435,6 +483,39 @@ kappa_g by (issue #81 axis 1 item C, phase C-xv)"
                     // Population-level only, appended once below (mirroring
                     // `occasion_diagnostics.rs`'s own "outside the per-dimension loop" placement).
                 }
+                GroupKappaShrinkageCandidate::PerGroup => {
+                    let groups = subject_rows
+                        .iter()
+                        .map(|row| {
+                            let posterior_variance = row.kappa_group_posterior_variance[l];
+                            let sd_shrinkage_percent = if population_sd > 0.0 {
+                                (1.0 - posterior_variance.sqrt() / population_sd) * 100.0
+                            } else {
+                                0.0
+                            };
+                            let var_shrinkage_percent = if population_variance > 0.0 {
+                                (1.0 - posterior_variance / population_variance) * 100.0
+                            } else {
+                                0.0
+                            };
+                            GroupShrinkageEntry {
+                                group_label: row.group_label.clone(),
+                                kappa_group: row.kappa_group[l],
+                                kappa_group_posterior_variance: posterior_variance,
+                                sd_shrinkage_percent,
+                                var_shrinkage_percent,
+                            }
+                        })
+                        .collect();
+                    kappa_group_shrinkage.push(GroupKappaShrinkage::PerGroup(
+                        PerGroupKappaShrinkage {
+                            name: kappa_id.0.clone(),
+                            population_variance,
+                            population_sd,
+                            groups,
+                        },
+                    ));
+                }
             }
         }
     }
@@ -517,14 +598,18 @@ impl GroupDiagnosticsRequest {
 pub struct GroupOccasionDiagnosticsRequest {
     pub schema_version: String,
     /// The occasion tier's own candidates (`crate::occasion_diagnostics::KappaShrinkageCandidate`).
-    /// [`crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst`] is rejected here if
-    /// included: its re-derivation
-    /// (`crate::occasion_execution::subject_occasion_aware_data_fisher_information`) calls the
-    /// group-oblivious kernel path, which would silently omit a group-bearing model's own
-    /// `kappa_group` contribution to each prediction rather than compute a wrong number honestly —
-    /// building a group-aware version of that Fisher-information pass is unscoped follow-up work
-    /// (mirroring `mantra-geometry`'s own precedent of excluding a diagnostic kind that does not
-    /// yet have a shape-aware implementation, rather than force-fitting one).
+    /// [`crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst`] is supported here
+    /// (issue #81 axis 1): rather than its own group-oblivious re-derivation
+    /// (`crate::occasion_execution::subject_occasion_aware_data_fisher_information`, which has no
+    /// way to see a group-bearing model's own `kappa_group` contribution to each prediction), the
+    /// caller (`crate::diagnostics::compute_population_diagnostics_for_group_occasion_block`)
+    /// supplies each member's own Fisher-information block sliced from the group hub's already
+    /// group-aware full joint Hessian at the group's own reported mode. **This yields an observed
+    /// Hessian quantity (data-only, at a reported mode), not the Gauss-Newton expected Fisher
+    /// information the same candidate produces on an occasion-only model** — see
+    /// `crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape`'s own doc
+    /// comment for the full caveat. Never presented as numerically equivalent to occasion-only
+    /// `GeometryFirst`.
     #[serde(default = "default_occasion_kappa_shrinkage_candidates_for_group_occasion")]
     pub occasion_candidates: Vec<crate::occasion_diagnostics::KappaShrinkageCandidate>,
     /// The group tier's own candidates.
@@ -556,17 +641,6 @@ impl GroupOccasionDiagnosticsRequest {
                 "unsupported group+occasion diagnostics request schema version {}",
                 self.schema_version
             )));
-        }
-        if self
-            .occasion_candidates
-            .contains(&crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst)
-        {
-            return Err(MantraError::Unsupported(
-                "GroupOccasionDiagnosticsRequest.occasion_candidates does not support \
-GeometryFirst: its data-only Fisher-information re-derivation is not yet group-aware (issue #81 \
-axis 1 item C, phase C-xv) -- request it on an occasion-only model instead, or omit it here"
-                    .into(),
-            ));
         }
         Ok(())
     }
@@ -719,6 +793,39 @@ mod tests {
             GroupInformativeness::DirectlyObserved
         );
         assert_eq!(stats.cells[1].group_count, 2);
+    }
+
+    #[test]
+    fn per_group_reports_each_groups_own_shrinkage_individually() {
+        let sigma = 0.09_f64.sqrt();
+        let groups = vec![
+            input("g0", 0.1, 0.0, GroupInformativeness::DirectlyObserved),
+            input(
+                "g1",
+                -0.2,
+                sigma * sigma,
+                GroupInformativeness::DirectlyObserved,
+            ),
+        ];
+        let report = compute_group_population_diagnostics(
+            "hash",
+            1,
+            &kappa_group_id(),
+            &[[0.09].to_vec()],
+            groups,
+            &[GroupKappaShrinkageCandidate::PerGroup],
+        )
+        .unwrap();
+        let GroupKappaShrinkage::PerGroup(stats) = &report.kappa_group_shrinkage[0] else {
+            panic!("expected PerGroup");
+        };
+        assert_eq!(stats.groups.len(), 2);
+        assert_eq!(stats.groups[0].group_label, "g0");
+        assert!((stats.groups[0].sd_shrinkage_percent - 100.0).abs() < 1e-9);
+        assert!((stats.groups[0].var_shrinkage_percent - 100.0).abs() < 1e-9);
+        assert_eq!(stats.groups[1].group_label, "g1");
+        assert!(stats.groups[1].sd_shrinkage_percent.abs() < 1e-9);
+        assert!(stats.groups[1].var_shrinkage_percent.abs() < 1e-9);
     }
 
     #[test]

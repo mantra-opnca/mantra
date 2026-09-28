@@ -466,19 +466,64 @@
             "group_count"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The per-group candidate's rollup for one `kappa_g` dimension `l` (issue #81 axis 1 item C,\n[`GroupKappaShrinkageCandidate::PerGroup`]): every group's own individual shrinkage, not\npooled or bucketed by any ordinal position — see the module doc comment for how this differs\nfrom both [`GroupKappaShrinkageCandidate::PerIndex`] (rejected, no ordinal axis exists) and\n[`GroupKappaShrinkageCandidate::Pooled`] (one population-wide aggregate).",
+          "properties": {
+            "candidate": {
+              "const": "per_group",
+              "type": "string"
+            },
+            "groups": {
+              "description": "One entry per group, in the same order as [`GroupPopulationDiagnostics::groups`].",
+              "items": {
+                "$ref": "#/$defs/GroupShrinkageEntry"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_sd": {
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "groups"
+          ],
+          "type": "object"
         }
       ]
     },
     "GroupKappaShrinkageCandidate": {
       "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
-      "enum": [
-        "posterior_variance",
-        "pooled",
-        "per_index",
-        "stratified",
-        "geometry_first"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "posterior_variance",
+            "pooled",
+            "per_index",
+            "stratified",
+            "geometry_first"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "per_group",
+          "description": "Each group's own individual EBE shrinkage percentage, disaggregated rather than pooled or\naveraged — not a [`Self::PerIndex`] substitute (see the module doc comment for why no\nordinal-axis analogue exists at all).",
+          "type": "string"
+        }
+      ]
     },
     "GroupPopulationDiagnostics": {
       "additionalProperties": false,
@@ -514,6 +559,41 @@
         "candidates",
         "kappa_group_shrinkage",
         "groups"
+      ],
+      "type": "object"
+    },
+    "GroupShrinkageEntry": {
+      "additionalProperties": false,
+      "description": "One group's own individual EBE shrinkage under [`GroupKappaShrinkageCandidate::PerGroup`] for\none `kappa_g` dimension `l` — the same per-group posterior variance\n[`GroupKappaShrinkageCandidate::PosteriorVariance`] already averages across every group,\nreported here disaggregated instead.",
+      "properties": {
+        "group_label": {
+          "type": "string"
+        },
+        "kappa_group": {
+          "format": "double",
+          "type": "number"
+        },
+        "kappa_group_posterior_variance": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_shrinkage_percent": {
+          "description": "`(1 - sqrt(kappa_group_posterior_variance) / population_sd) * 100`. `0.0` when\n`population_sd == 0.0`.",
+          "format": "double",
+          "type": "number"
+        },
+        "var_shrinkage_percent": {
+          "description": "`(1 - kappa_group_posterior_variance / population_variance) * 100`. `0.0` when\n`population_variance == 0.0`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "group_label",
+        "kappa_group",
+        "kappa_group_posterior_variance",
+        "sd_shrinkage_percent",
+        "var_shrinkage_percent"
       ],
       "type": "object"
     },
