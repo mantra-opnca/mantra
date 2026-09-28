@@ -4,7 +4,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::{
-    evaluate_population, simulate_subject, simulate_subject_with_group, Prediction,
+    evaluate_population, simulate_subject_predictions, simulate_subject_with_group, Prediction,
 };
 use mantra_information::{
     information_decomposition, population_group_chain_laplace_nll_closure,
@@ -737,7 +737,12 @@ fn eta_zero_predictions(
 ) -> Result<Vec<Prediction>> {
     let mut predictions = Vec::new();
     for subject in &population.subjects {
-        predictions.extend(simulate_subject(
+        // Issue #81 axis 3 phase 7: `simulate_subject_predictions`, not the public
+        // `simulate_subject` (which still rejects a residual-effect-binding-bearing plan by
+        // design, per its own doc comment) — a binding only ever perturbs a downstream residual
+        // *scale*, never the mean prediction this baseline needs, and this internal diagnostic
+        // never surfaces these predictions to a user as "the simulation output".
+        predictions.extend(simulate_subject_predictions(
             model,
             subject,
             &vec![0.0; model.eta_dimension()],
@@ -1117,11 +1122,20 @@ pub fn analyze_geometry(
         InformationKind::FixedEffectExpectedFimAtLatentZero
             | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
     );
-    if !occasion_group_aware {
+    if occasion_group_aware {
+        // Issue #81 axis 3 phase 7: mirrors `information_decomposition`'s identical split — these
+        // two kinds dispatch to occasion/group-specific closures not yet extended to resolve a
+        // residual-effect binding at a nonzero conditional mode. Stays blanket-guarded until
+        // phases 8-10.
+        mantra_engine::reject_residual_effect_bindings(&model, "analyze_geometry")?;
+    } else {
         mantra_engine::reject_occasion_level_random_effects(&model, "analyze_geometry")?;
         mantra_engine::reject_group_level_random_effects(&model, "analyze_geometry")?;
+        // Issue #81 axis 3 phase 7: every other kind is eta-only and now supports a Subject-level
+        // binding, since `information_decomposition` (which this function delegates its entire
+        // computation to below) does.
+        mantra_engine::reject_non_subject_residual_effect_bindings(&model, "analyze_geometry")?;
     }
-    mantra_engine::reject_residual_effect_bindings(&model, "analyze_geometry")?;
     // Issue #226: which chart the declared kind's probe/perturbation machinery must operate on.
     // `VarianceComponentExpectedInformationLogCholesky` is rejected by `geometry_chart_for` itself
     // (its own chart is the occasion/group variance-component coordinates, not one this crate's
@@ -1546,6 +1560,102 @@ mod tests {
                 "{kind:?}: expected at least one successful probe branch"
             );
         }
+    }
+
+    /// A one-compartment-oral package with a Subject-level residual-effect binding (`SIGMA_PROP`
+    /// bound to `ETA_CL`) spliced into `residual_effects`, mirroring `mantra-information`'s own
+    /// `residual_fixture` convention.
+    fn residual_bound_package() -> ModelPackage {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP",
+            "scale": "SIGMA_PROP",
+            "effect": "ETA_CL"
+        }]);
+        serde_json::from_value(model_value).unwrap()
+    }
+
+    fn one_compartment_oral_population() -> SegmentedPopulation {
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        mantra_data::compile_event_document(&loaded.document).unwrap()
+    }
+
+    /// Issue #81 axis 3 phase 7: every eta-only `InformationKind` this crate supports now handles
+    /// a Subject-level residual-effect binding, since `analyze_geometry` delegates its entire
+    /// computation to `information_decomposition`, already verified for this case. A wiring check
+    /// (the underlying math already has its own dedicated coverage in `mantra-information`), not a
+    /// re-derivation.
+    #[test]
+    fn geometry_supports_a_subject_level_residual_effect_binding() {
+        let package = residual_bound_package();
+        let population = one_compartment_oral_population();
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+        ] {
+            let report = analyze_geometry(
+                &package,
+                &population,
+                &RuntimePolicy::default(),
+                &GeometryRequest {
+                    information_kind: kind,
+                    ..GeometryRequest::default()
+                },
+            )
+            .unwrap_or_else(|error| {
+                panic!("{kind:?} should support a Subject-level residual-effect binding: {error}")
+            });
+            for row in &report.information.values {
+                for &value in row {
+                    assert!(value.is_finite(), "{kind:?}: non-finite information value");
+                }
+            }
+        }
+    }
+
+    /// Issue #81 axis 3 phase 7: a Subject-level residual-effect binding combined with an
+    /// occasion/group-bearing plan is a distinct, still-unsupported combination — mirrors
+    /// `mantra-information`'s identical test and rationale.
+    #[test]
+    fn geometry_still_rejects_a_residual_effect_binding_combined_with_an_occasion_block() {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP",
+            "scale": "SIGMA_PROP",
+            "effect": "ETA_CL"
+        }]);
+        let package: ModelPackage = serde_json::from_value(model_value).unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_event_document(&loaded.document).unwrap();
+
+        let error = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest {
+                information_kind: InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+                ..GeometryRequest::default()
+            },
+        )
+        .expect_err("a residual-effect binding combined with an occasion block must still reject");
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.contains("issue #81")),
+            "{error}"
+        );
     }
 
     /// The group+occasion combination (issue #81 axis 1 item C): `analyze_geometry` produces a

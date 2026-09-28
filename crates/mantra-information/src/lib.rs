@@ -2293,11 +2293,36 @@ pub fn information_decomposition(
             | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
             | InformationKind::VarianceComponentExpectedInformationLogCholesky
     );
-    if !occasion_group_aware {
+    if occasion_group_aware {
+        // Issue #81 axis 3 phase 7: these three kinds dispatch to occasion/group-specific
+        // closures (`fixed_effect_expected_fim_decomposition`/
+        // `variance_component_expected_information_decomposition`) built on
+        // `fixed_effect_subject_record_decomposition`, which still reads the declared base
+        // residual scale rather than resolving a binding at each subject's own eta — the same
+        // class of gap phase 6 found and fixed for the eta-only path, not yet fixed here. Stays
+        // blanket-guarded until phases 8-10 give Occasion/Period/Group-level bindings (and this
+        // eta-only-binding-on-an-occasion/group-bearing-plan combination) real support.
+        mantra_engine::reject_residual_effect_bindings(model, "information_decomposition")?;
+    } else {
         mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
         mantra_engine::reject_group_level_random_effects(model, "information_decomposition")?;
+        // Issue #81 axis 3 phase 7: every dispatch target below this point is eta-only (occasion/
+        // group already rejected above) and routes through a closure phase 4a or phase 6 already
+        // verified resolves a Subject-level binding correctly: `expected_fim_eta_zero_decomposition`/
+        // `conditional_gauss_newton_decomposition` (`weighted_jacobian_decomposition`, phase 6),
+        // `expected_information_omega_log_cholesky_decomposition`/
+        // `expected_information_residual_log_positive_decomposition` (`subject_linearization`,
+        // phase 6), `population_observed_hessian_decomposition`/
+        // `subject_score_outer_product_decomposition` (`subject_laplace_implicit_function_theorem_
+        // closure`/`_adjoint`, phase 4a), the two exact population closures (same phase-4a
+        // closures), `monte_carlo_expected_fim` (scores the exact objective directly; no separate
+        // `ResidualError` construction to go stale), and the mixture Hessian (phase 6's
+        // `JointSimultaneous` work already verified this same closure).
+        mantra_engine::reject_non_subject_residual_effect_bindings(
+            model,
+            "information_decomposition",
+        )?;
     }
-    mantra_engine::reject_residual_effect_bindings(model, "information_decomposition")?;
     if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
         mantra_engine::reject_population_mixture_for_information(
             model,
@@ -2947,19 +2972,23 @@ mod tests {
         (model, population)
     }
 
+    /// Issue #81 axis 3 phase 7: every eta-only `InformationKind` now supports a Subject-level
+    /// residual-effect binding, since each one's dispatch target was independently verified
+    /// (phase 4a/phase 6) to resolve the binding correctly. This is a dispatch/wiring check, not a
+    /// re-verification of the underlying math (each target already has its own dedicated FD-oracle
+    /// coverage elsewhere) — confirms `information_decomposition` actually routes a binding-bearing
+    /// model through to a real result for every applicable kind, and that at least one kind's
+    /// result demonstrably differs from an otherwise-identical unbound model's (proving the
+    /// binding reaches the computation, not just that the call stops erroring).
     #[test]
-    fn information_rejects_residual_effect_bindings() {
+    fn information_supports_a_subject_level_residual_effect_binding() {
         let (model, population) = residual_fixture();
         assert!(!model.residual_effect_bindings.is_empty());
+        let mut unbound_model = model.model.clone();
+        unbound_model.residual_effects.clear();
+        let unbound_model = unbound_model.compile().unwrap();
         let policy = RuntimePolicy::default();
         let step = 1e-4;
-        let assert_rejected = |label: &str, result: Result<InformationDecomposition>| match result {
-            Err(MantraError::Unsupported(message)) => {
-                assert!(message.contains("issue #81"), "{label}: {message}")
-            }
-            Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
-            Ok(_) => panic!("{label}: a residual-effect binding must not produce information"),
-        };
         for kind in [
             InformationKind::IndividualExpectedFimAtEtaZero,
             InformationKind::ConditionalGaussNewton,
@@ -2971,10 +3000,104 @@ mod tests {
             InformationKind::PopulationLaplaceNllObservedHessian,
             InformationKind::MonteCarloExpectedFim,
         ] {
-            assert_rejected(
-                &format!("{kind:?}"),
-                information_decomposition(kind, &model, &population, &policy, step),
-            );
+            let decomposition = information_decomposition(kind, &model, &population, &policy, step)
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "{kind:?} should support a Subject-level residual-effect binding: {error}"
+                    )
+                });
+            for row in &decomposition.information.values {
+                for &value in row {
+                    assert!(value.is_finite(), "{kind:?}: non-finite information value");
+                }
+            }
+        }
+        let bound =
+            expected_information_residual_log_positive(&model, &population, &policy, step).unwrap();
+        let unbound =
+            expected_information_residual_log_positive(&unbound_model, &population, &policy, step)
+                .unwrap();
+        assert_ne!(
+            bound.values, unbound.values,
+            "ResidualExpectedInformationLogPositive must reflect the declared binding, not match \
+             an unbound model with the same base SIGMA_PROP"
+        );
+    }
+
+    /// Issue #81 axis 3 phase 7: a Subject-level residual-effect binding combined with an
+    /// occasion/group-bearing plan (the binding itself still names a plain Subject-level effect,
+    /// unrelated to the group block) is a distinct, still-unsupported combination from the
+    /// eta-only case above — `fixed_effect_subject_record_decomposition`, which the
+    /// occasion/group-aware kinds are built on, has not been extended to resolve a binding at a
+    /// nonzero conditional mode the way `weighted_jacobian_decomposition` was in phase 6. Stays
+    /// blanket-rejected, not silently computed against the unresolved base residual scale.
+    #[test]
+    fn information_still_rejects_a_residual_effect_binding_combined_with_a_group_block() {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP",
+            "scale": "SIGMA_PROP",
+            "effect": "ETA_CL"
+        }]);
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert!(!model.group_chain.is_empty());
+        assert!(!model.residual_effect_bindings.is_empty());
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE",
+            "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1", "time": 0.0, "order": null, "source_row": 1000,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2", "time": 0.0, "order": null, "source_row": 1001,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let error = information_decomposition(
+            InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+            &model,
+            &population,
+            &policy,
+            step,
+        )
+        .expect_err("a residual-effect binding combined with a group block must still be rejected");
+        match error {
+            MantraError::Unsupported(message) => {
+                assert!(message.contains("issue #81"), "{message}")
+            }
+            other => panic!("expected an explicit rejection, got {other}"),
         }
     }
 

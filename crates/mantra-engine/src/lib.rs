@@ -832,8 +832,13 @@ pub fn simulate_subject(
 /// calls this directly to get predictions it then adds binding-aware noise to itself, rather than
 /// going through the public `simulate_subject`, which still rejects a binding-bearing plan
 /// outright — a deterministic-only caller would otherwise silently show no sign of the declared
-/// residual heterogeneity at all, so that guard stays on the public, no-noise entry point.
-pub(crate) fn simulate_subject_predictions(
+/// residual heterogeneity at all, so that guard stays on the public, no-noise entry point. Public
+/// (not `pub(crate)`) since `mantra-geometry`'s own eta=0 baseline-prediction helper (issue #81
+/// axis 3 phase 7) has the identical "never touches the residual scale" reasoning and needs it
+/// from outside this crate; unlike `simulate_subject_stochastic`, that caller never surfaces these
+/// predictions to a user as "the simulation output," so the same misleading-silence concern does
+/// not apply.
+pub fn simulate_subject_predictions(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
