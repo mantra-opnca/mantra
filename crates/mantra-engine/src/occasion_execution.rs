@@ -14,8 +14,9 @@
 
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, DualNumber, ExecutableModelPlan, ForwardValue, Grading,
-    GradingPolicy, HigherOrderDual, JointJetSeeding, SecondOrderDual,
+    AdministrationRoute, CompiledComponent, CompiledResidualEffectBinding, DualNumber,
+    ExecutableModelPlan, ForwardValue, Grading, GradingPolicy, HigherOrderDual, JointJetSeeding,
+    ResidualEffectLevel, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -1350,22 +1351,127 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian_and_period(
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     let mut predictions = Vec::with_capacity(sensitivities.len());
+    // Issue #81 axis 3 phase 8: the "latent-only" sibling of the joint carrier above — no residual
+    // coordinate is differentiated here, so this mirrors `conditional_nll_gradient_hessian_internal`'s
+    // simpler direct-effect-only pattern (lib.rs) rather than the joint carrier's residual-block
+    // cross terms.
+    let q = model.eta_dimension();
+    let kappa_dim = model.kappa_dimension();
+    let period_dim = model.period_dimension();
+    let kappa_block_width = kappa_dim * schedule.group_count();
+    let eta = &latent[..q];
+    // `record_group`/`record_period_group` are indexed by a record's *position* in
+    // `subject.events`, not by its own `source_row` field value (which is an opaque, caller-
+    // assigned provenance identifier — not guaranteed sequential from 0, as
+    // `structural_marginalization`'s own tests deliberately exercise). Map `source_row` values
+    // (guaranteed unique within one subject) back to position once, rather than per record.
+    let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+        .events
+        .iter()
+        .enumerate()
+        .map(|(position, event)| (event.source_row, position))
+        .collect();
     for sensitivity in &sensitivities {
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        let position = position_of_source_row[&sensitivity.prediction.source_row];
+        let og = schedule.record_group[position];
+        let pg = period_schedule.map(|ps| ps.record_period_group[position]);
         predictions.push(sensitivity.prediction.clone());
-        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
-        if crate::hidden_markov::is_hidden_markov(residual) {
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx)
+            .collect();
+        if bindings.is_empty() {
+            let residual = model.endpoint_residual(endpoint_idx);
+            if crate::hidden_markov::is_hidden_markov(residual) {
+                continue;
+            }
+            let Some((record_nll, d1, d2)) =
+                record_nll_derivatives(&sensitivity.prediction, residual)?
+            else {
+                continue;
+            };
+            observation_nll_val += record_nll;
+            for i in 0..n {
+                gradient[i] += d1 * sensitivity.eta_gradient[i];
+                for j in 0..n {
+                    hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                        + d1 * sensitivity.eta_hessian[i][j];
+                }
+            }
             continue;
         }
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, residual)?
+        for binding in &bindings {
+            if binding.level == ResidualEffectLevel::Period && pg.is_none() {
+                return Err(MantraError::Validation(
+                    "a Period-level residual-effect binding needs a period schedule".into(),
+                ));
+            }
+            if matches!(binding.level, ResidualEffectLevel::Group(_)) {
+                return Err(MantraError::Unsupported(
+                    "conditional_nll_occasion_aware_gradient_hessian_and_period does not support \
+a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
+                        .into(),
+                ));
+            }
+        }
+        let residual = model.resolved_endpoint_residual_occasion_aware(
+            endpoint_idx,
+            eta,
+            &[],
+            &latent[q..q + kappa_block_width],
+            og,
+            &latent[q + kappa_block_width..],
+            pg,
+        )?;
+        if crate::hidden_markov::is_hidden_markov(&residual) {
+            continue;
+        }
+        let Some((record_nll, joint_gradient, joint_hessian)) =
+            crate::record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
+        let effects: Vec<(usize, f64)> = bindings
+            .iter()
+            .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
+            .collect();
+        let (g, h) = crate::likelihood_derivatives::reduce_joint_derivatives_to_effects(
+            &joint_gradient,
+            &joint_hessian,
+            &effects,
+        );
         for i in 0..n {
-            gradient[i] += d1 * sensitivity.eta_gradient[i];
+            gradient[i] += g[0] * sensitivity.eta_gradient[i];
             for j in 0..n {
-                hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
-                    + d1 * sensitivity.eta_hessian[i][j];
+                hessian[i][j] +=
+                    h[0][0] * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                        + g[0] * sensitivity.eta_hessian[i][j];
+            }
+        }
+        let latent_index_for = |level: ResidualEffectLevel, effect_index: usize| -> usize {
+            match level {
+                ResidualEffectLevel::Subject => effect_index,
+                ResidualEffectLevel::Occasion => q + og * kappa_dim + effect_index,
+                ResidualEffectLevel::Period => {
+                    q + kappa_block_width + pg.unwrap() * period_dim + effect_index
+                }
+                ResidualEffectLevel::Group(_) => unreachable!("rejected above"),
+            }
+        };
+        for (t, binding) in bindings.iter().enumerate() {
+            let k = latent_index_for(binding.level.clone(), binding.effect_index);
+            gradient[k] += g[1 + t];
+            for i in 0..n {
+                let cross = h[0][1 + t] * sensitivity.eta_gradient[i];
+                hessian[i][k] += cross;
+                hessian[k][i] += cross;
+            }
+            for (u, other) in bindings.iter().enumerate() {
+                let other_k = latent_index_for(other.level.clone(), other.effect_index);
+                hessian[k][other_k] += h[1 + t][1 + u];
             }
         }
     }
@@ -1470,13 +1576,103 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
     // Pass duals are `[fixed_log; latent]` (width `p + n_latent`); the residual block sits
     // between them in the joint coordinate.
     let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
+    // Issue #81 axis 3 phase 8: Occasion/Period (and Subject, never previously reachable here
+    // either) residual-effect binding support, the occasion-aware sibling of
+    // `conditional_nll_joint_gradient_hessian`'s Subject-only chain rule. `og`/`pg` are a record's
+    // own active occasion group / (if any) global period group — the exact same values
+    // `LatentPrior`/`split_latent` already resolve records against — so a bound coordinate's dual
+    // is read from *that* record's own segment of `latent`, not segment 0 regardless of which
+    // group is active.
+    let q = model.eta_dimension();
+    let kappa_dim = model.kappa_dimension();
+    let period_dim = model.period_dimension();
+    let kappa_block_width = kappa_dim * schedule.group_count();
+    let period_offset = q + kappa_block_width;
+    let eta = &latent[..q];
+    let kappa_all = &latent[q..period_offset];
+    let rho_all = &latent[period_offset..];
+    // See the identical comment in `conditional_nll_occasion_aware_gradient_hessian_and_period`:
+    // `record_group`/`record_period_group` are indexed by position in `subject.events`, not by a
+    // record's own (opaque, non-sequential) `source_row` field value.
+    let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+        .events
+        .iter()
+        .enumerate()
+        .map(|(position, event)| (event.source_row, position))
+        .collect();
     for record in &pass.records {
-        let endpoint = &model.endpoints[record.prediction.endpoint];
+        let position = position_of_source_row[&record.prediction.source_row];
+        let og = schedule.record_group[position];
+        let pg = period_schedule.map(|ps| ps.record_period_group[position]);
+        let effect_value = |level: ResidualEffectLevel, effect_index: usize| -> Result<f64> {
+            match level {
+                ResidualEffectLevel::Subject => Ok(eta[effect_index]),
+                ResidualEffectLevel::Occasion => Ok(kappa_all[og * kappa_dim + effect_index]),
+                ResidualEffectLevel::Period => {
+                    let pg = pg.ok_or_else(|| {
+                        MantraError::Validation(
+                            "a Period-level residual-effect binding needs a period schedule".into(),
+                        )
+                    })?;
+                    Ok(rho_all[pg * period_dim + effect_index])
+                }
+                ResidualEffectLevel::Group(_) => Err(MantraError::Unsupported(
+                    "conditional_nll_occasion_aware_joint_gradient_hessian_and_period does not \
+support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
+                        .into(),
+                )),
+            }
+        };
+        // The binding's own coordinate, in the *outer* joint `[fixed; residual; latent]` array —
+        // `struct_index` applied to that coordinate's position in the `[fixed; latent]` structural
+        // space `pass.records[..].dual` is already indexed over (`p + latent_index`).
+        let target_for = |level: ResidualEffectLevel, effect_index: usize| -> Result<usize> {
+            let latent_index = match level {
+                ResidualEffectLevel::Subject => effect_index,
+                ResidualEffectLevel::Occasion => q + og * kappa_dim + effect_index,
+                ResidualEffectLevel::Period => {
+                    let pg = pg.ok_or_else(|| {
+                        MantraError::Validation(
+                            "a Period-level residual-effect binding needs a period schedule".into(),
+                        )
+                    })?;
+                    q + kappa_block_width + pg * period_dim + effect_index
+                }
+                ResidualEffectLevel::Group(_) => {
+                    return Err(MantraError::Unsupported(
+                        "conditional_nll_occasion_aware_joint_gradient_hessian_and_period does \
+not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
+                            .into(),
+                    ))
+                }
+            };
+            Ok(struct_index(p + latent_index))
+        };
+        let endpoint_idx = record.prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
         if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx)
+            .collect();
+        let residual = if bindings.is_empty() {
+            endpoint.residual.clone()
+        } else {
+            model.resolved_endpoint_residual_occasion_aware(
+                endpoint_idx,
+                eta,
+                &[],
+                kappa_all,
+                og,
+                rho_all,
+                pg,
+            )?
+        };
         let Some((record_nll, local_gradient, local_hessian)) =
-            crate::record_nll_joint_derivatives(&record.prediction, &endpoint.residual)?
+            crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
             continue;
         };
@@ -1491,25 +1687,70 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
             }
         }
         // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
-        // residual coordinates (endpoints own disjoint, ordered slices of them).
+        // residual coordinates (endpoints own disjoint, ordered slices of them). `mult[la]` chains
+        // a bound scale's own resolved value back to its *base* coordinate:
+        // `d(sigma_eff)/d(sigma_base) = exp(effect)` at fixed `effect`, mirroring
+        // `conditional_nll_joint_gradient_hessian`'s identical `mult` exactly.
         let residual_start = endpoint.residual_range.start;
-        for la in 0..endpoint.residual_range.len() {
+        let r_local = endpoint.residual_range.len();
+        let mut mult = vec![1.0; r_local];
+        for binding in &bindings {
+            mult[binding.scale_index] =
+                effect_value(binding.level.clone(), binding.effect_index)?.exp();
+        }
+        for la in 0..r_local {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..(p + n_latent) {
-                let cross = local_hessian[0][1 + la] * chart[a].0 * g[i];
+                let cross = local_hessian[0][1 + la] * mult[la] * chart[a].0 * g[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for lb in 0..endpoint.residual_range.len() {
+            for lb in 0..r_local {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * chart[a].1
+                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * mult[la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
+            }
+        }
+        // Issue #81 axis 3 phase 8: each binding's own bound coordinate is a further, direct
+        // argument of `sigma_eff = sigma_base * exp(effect)`, independent of the `pred`/`sigma_base`
+        // chain above — mirrors `conditional_nll_joint_gradient_hessian`'s identical block.
+        for binding in &bindings {
+            let la0 = binding.scale_index;
+            let sv = residual.scale_value(la0);
+            let target = target_for(binding.level.clone(), binding.effect_index)?;
+            gradient[target] += local_gradient[1 + la0] * sv;
+            hessian[target][target] +=
+                local_hessian[1 + la0][1 + la0] * sv * sv + local_gradient[1 + la0] * sv;
+            for i in 0..(p + n_latent) {
+                let cross = local_hessian[0][1 + la0] * sv * g[i];
+                hessian[struct_index(i)][target] += cross;
+                hessian[target][struct_index(i)] += cross;
+            }
+            for la in 0..r_local {
+                let a = residual_start + la;
+                let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * sv;
+                if la == la0 {
+                    cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
+                }
+                hessian[p + a][target] += cross;
+                hessian[target][p + a] += cross;
+            }
+        }
+        for (ta, binding_a) in bindings.iter().enumerate() {
+            for binding_b in bindings.iter().skip(ta + 1) {
+                let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
+                let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
+                let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
+                let target_a = target_for(binding_a.level.clone(), binding_a.effect_index)?;
+                let target_b = target_for(binding_b.level.clone(), binding_b.effect_index)?;
+                hessian[target_a][target_b] += cross;
+                hessian[target_b][target_a] += cross;
             }
         }
     }
@@ -4984,6 +5225,233 @@ mod tests {
                 solver,
             )
             .unwrap();
+        let objective = |x: &[f64]| -> std::result::Result<f64, String> {
+            let perturbed = plan
+                .with_fixed_log_coordinates(&x[..p])
+                .and_then(|m| m.with_residual_log_coordinates(&x[p..p + s]))
+                .map_err(|e| e.to_string())?;
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
+                &perturbed,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &x[p + s..],
+                solver,
+            )
+            .map(|carrier| carrier.conditional_nll)
+            .map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective).unwrap();
+        for (i, (a, b)) in gradient.iter().zip(&fd_gradient).enumerate() {
+            assert!(
+                (a - b).abs() < 1e-4 * a.abs().max(1.0),
+                "gradient[{i}] {a} vs fd {b}"
+            );
+        }
+        for i in 0..x0.len() {
+            for j in 0..x0.len() {
+                assert!(
+                    (hessian[i][j] - fd_hessian[i][j]).abs() < 3e-2 * hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] {} vs fd {}",
+                    hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+    }
+
+    /// [`period_iov_plan`] with `SIGMA_PROP` bound to `effect` (issue #81 axis 3 phase 8): the
+    /// binding's declared level is resolved from `effect`'s own declared random-effect level, so
+    /// binding to `"KAPPA_CL"` gives an `Occasion`-level binding and `"KAPPA_PERIOD"` a
+    /// `Period`-level one, on the same otherwise-unchanged fixture.
+    fn period_iov_plan_with_residual_binding(
+        cl_value: f64,
+        kernel: crate::iov_test_support::Kernel,
+        effect: &str,
+    ) -> ExecutableModelPlan {
+        let mut package: serde_json::Value =
+            serde_json::to_value(&period_iov_plan(cl_value, kernel).model).unwrap();
+        package["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP", "scale": "SIGMA_PROP", "effect": effect
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(package).unwrap();
+        model.compile().unwrap()
+    }
+
+    /// Issue #81 axis 3 phase 8: an `Occasion`-level residual-effect binding (`SIGMA_PROP` bound
+    /// to `KAPPA_CL`) through the joint carrier — both the joint-vs-latent-only consistency check
+    /// (`joint_carrier_latent_block_matches_the_latent_only_carrier`'s own claim, now also
+    /// covering a binding) and an independent finite-difference oracle of the exact per-subject
+    /// objective, the same two-tier verification phase 4a/4b used for the Subject-level case.
+    #[test]
+    fn joint_carrier_with_an_occasion_level_residual_effect_binding_matches_the_latent_only_carrier_and_finite_differences(
+    ) {
+        let _guard = crate::telemetry::test_guard();
+        let subject = period_iov_subject();
+        let plan = period_iov_plan_with_residual_binding(
+            4.0,
+            crate::iov_test_support::Kernel::Analytical,
+            "KAPPA_CL",
+        );
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Occasion
+        );
+        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let p = plan.fixed_parameter_ids.len();
+        let s = plan.residual_parameter_ids().len();
+        let latent = period_iov_latent();
+
+        let (nll, gradient, hessian) =
+            conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+            )
+            .unwrap();
+        let expected = conditional_nll_occasion_aware_gradient_hessian_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            solver,
+        )
+        .unwrap();
+        assert!(
+            (nll - expected.conditional_nll).abs() < 1e-9,
+            "{nll} vs {}",
+            expected.conditional_nll
+        );
+        for k in 0..latent.len() {
+            assert!(
+                (gradient[p + s + k] - expected.gradient[k]).abs() < 1e-9,
+                "latent gradient[{k}]: {} vs {}",
+                gradient[p + s + k],
+                expected.gradient[k]
+            );
+            for l in 0..latent.len() {
+                assert!(
+                    (hessian[p + s + k][p + s + l] - expected.hessian[k][l]).abs() < 1e-9,
+                    "latent hessian[{k}][{l}]: {} vs {}",
+                    hessian[p + s + k][p + s + l],
+                    expected.hessian[k][l]
+                );
+            }
+        }
+        // The bound coordinate (`KAPPA_CL` group 1's own slot, latent index 2 in `[eta; kappa_g0;
+        // kappa_g1; period...]`) must carry a real, nonzero direct-effect gradient — the specific
+        // claim this phase adds, not just "the latent block still matches."
+        assert!(
+            gradient[p + s + 2].abs() > 1e-6,
+            "expected a nonzero direct-effect gradient on the bound KAPPA_CL coordinate: {}",
+            gradient[p + s + 2]
+        );
+
+        let mut x0 = plan.fixed_log_coordinates();
+        x0.extend(plan.residual_log_coordinates());
+        x0.extend(latent.iter().copied());
+        let objective = |x: &[f64]| -> std::result::Result<f64, String> {
+            let perturbed = plan
+                .with_fixed_log_coordinates(&x[..p])
+                .and_then(|m| m.with_residual_log_coordinates(&x[p..p + s]))
+                .map_err(|e| e.to_string())?;
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
+                &perturbed,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &x[p + s..],
+                solver,
+            )
+            .map(|carrier| carrier.conditional_nll)
+            .map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective).unwrap();
+        for (i, (a, b)) in gradient.iter().zip(&fd_gradient).enumerate() {
+            assert!(
+                (a - b).abs() < 1e-4 * a.abs().max(1.0),
+                "gradient[{i}] {a} vs fd {b}"
+            );
+        }
+        for i in 0..x0.len() {
+            for j in 0..x0.len() {
+                assert!(
+                    (hessian[i][j] - fd_hessian[i][j]).abs() < 3e-2 * hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] {} vs fd {}",
+                    hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+    }
+
+    /// Issue #81 axis 3 phase 8: the `Period`-level sibling of the test above (`SIGMA_PROP` bound
+    /// to `KAPPA_PERIOD`) — genuinely distinct code path (`pg` instead of `og`, a different offset
+    /// past the whole kappa block), so verified independently rather than assumed to follow from
+    /// the occasion case.
+    #[test]
+    fn joint_carrier_with_a_period_level_residual_effect_binding_matches_the_latent_only_carrier_and_finite_differences(
+    ) {
+        let _guard = crate::telemetry::test_guard();
+        let subject = period_iov_subject();
+        let plan = period_iov_plan_with_residual_binding(
+            4.0,
+            crate::iov_test_support::Kernel::Analytical,
+            "KAPPA_PERIOD",
+        );
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Period
+        );
+        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let p = plan.fixed_parameter_ids.len();
+        let s = plan.residual_parameter_ids().len();
+        let latent = period_iov_latent();
+
+        let (nll, gradient, hessian) =
+            conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+            )
+            .unwrap();
+        let expected = conditional_nll_occasion_aware_gradient_hessian_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            solver,
+        )
+        .unwrap();
+        assert!(
+            (nll - expected.conditional_nll).abs() < 1e-9,
+            "{nll} vs {}",
+            expected.conditional_nll
+        );
+        for k in 0..latent.len() {
+            assert!(
+                (gradient[p + s + k] - expected.gradient[k]).abs() < 1e-9,
+                "latent gradient[{k}]: {} vs {}",
+                gradient[p + s + k],
+                expected.gradient[k]
+            );
+        }
+
+        let mut x0 = plan.fixed_log_coordinates();
+        x0.extend(plan.residual_log_coordinates());
+        x0.extend(latent.iter().copied());
         let objective = |x: &[f64]| -> std::result::Result<f64, String> {
             let perturbed = plan
                 .with_fixed_log_coordinates(&x[..p])
