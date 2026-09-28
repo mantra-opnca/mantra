@@ -1066,6 +1066,13 @@ thread_local! {
     /// alongside the others at the start of every `fit_*` entry point.
     static RESIDUAL_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
 
+    /// The identical `(expected-information, empirical-score)` bookkeeping for the Omega metric
+    /// block (issue #81 axis 3 phase 11): a random effect referenced only by a residual-effect
+    /// binding has zero mean sensitivity, making `omega_expected_information_metric`'s own
+    /// mean-sensitivity sandwich degenerate for that coordinate the same way a shape-independent
+    /// residual family degenerates the residual block. Cleared alongside the others.
+    static OMEGA_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
     /// The last Monte Carlo metric evaluation (issue #82, stage 7), keyed by the exact iterate and
     /// population it was computed at, so the fixed, Omega and residual metric blocks of one
     /// assembly share one set of simulated replicates instead of paying for it three times.
@@ -1156,6 +1163,7 @@ pub(crate) fn clear_closure_cache() {
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
     RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
     MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
@@ -1339,16 +1347,93 @@ pub(crate) fn omega_expected_information_metric(
     let info =
         expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?;
     record_damped_metric_block("Omega expected-information metric", info.regularization);
-    Ok(info.values)
+    // Issue #81 axis 3 phase 11: a random effect referenced only by a residual-effect binding has
+    // zero mean sensitivity, so `expected_information_omega_log_cholesky_cached`'s `J * dOmega *
+    // J^T` sandwich is exactly zero for any Omega coordinate touching it — the identical
+    // degenerate-block pathology `residual_expected_information_metric` already handles for a
+    // shape-independent residual family (issue #200), one block over. Same diagnosis, same
+    // empirical-score-outer-product fallback.
+    let switched = expected_information_metric_is_degenerate(&info.values);
+    OMEGA_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+    if switched {
+        empirical_score_omega_metric(model, population, policy, step, cache)
+    } else {
+        Ok(info.values)
+    }
 }
 
-/// A residual-metric block is degenerate when some diagonal entry is non-finite, non-positive or
-/// negligible next to the block's largest (or next to 1, for a single coordinate). Issue #200: the
-/// distribution families whose prediction-bound Fisher weight does not depend on a shape
-/// parameter (`weibull_ph`'s `k`, `gompertz`'s `gamma`) give that coordinate an exactly-zero
-/// expected-information entry, which the metric ridge turns into a `~1/metric_ridge` inverse
-/// metric that swallows the whole trust region.
-pub fn residual_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+/// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
+/// coordinate (via [`omega_chart_point`]/[`omega_from_free_coordinates`]/`with_omega`, the same
+/// chart every other Omega consumer in this crate goes through) and sums the outer product of each
+/// subject's own central-difference Laplace-NLL score.
+fn empirical_score_omega_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let coordinates = omega_chart_point(model)?.coordinates()?;
+    let dimension = coordinates.len();
+    let mut scores: Vec<std::collections::BTreeMap<SubjectId, f64>> = Vec::with_capacity(dimension);
+    for b in 0..dimension {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[b] += step;
+        minus[b] -= step;
+        let model_plus = model.with_omega(&omega_from_free_coordinates(model, &plus)?)?;
+        let model_minus = model.with_omega(&omega_from_free_coordinates(model, &minus)?)?;
+        let nll_plus = evaluate_population_with_cache(&model_plus, population, policy, cache)?;
+        let nll_minus = evaluate_population_with_cache(&model_minus, population, policy, cache)?;
+        let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
+            .subjects
+            .iter()
+            .map(|s| (&s.subject, s.laplace_nll))
+            .collect();
+        scores.push(
+            nll_plus
+                .subjects
+                .iter()
+                .filter_map(|s| {
+                    minus_nll
+                        .get(&s.subject)
+                        .map(|m| (s.subject.clone(), (s.laplace_nll - m) / (2.0 * step)))
+                })
+                .collect(),
+        );
+    }
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for a in 0..dimension {
+        for b in 0..dimension {
+            values[a][b] = scores[a]
+                .iter()
+                .filter_map(|(subject, sa)| scores[b].get(subject).map(|sb| sa * sb))
+                .sum();
+        }
+    }
+    Ok(values)
+}
+
+/// An expected-information metric block is degenerate when some diagonal entry is non-finite,
+/// non-positive or negligible next to the block's largest (or next to 1, for a single coordinate).
+/// Issue #200: the distribution families whose prediction-bound Fisher weight does not depend on a
+/// shape parameter (`weibull_ph`'s `k`, `gompertz`'s `gamma`) give that residual coordinate an
+/// exactly-zero expected-information entry, which the metric ridge turns into a `~1/metric_ridge`
+/// inverse metric that swallows the whole trust region. Issue #81 axis 3 phase 11: an Omega
+/// coordinate for a random effect referenced *only* by a residual-effect binding (zero mean
+/// sensitivity) is the identical pathology one block over — `omega_expected_information_metric`'s
+/// mean-sensitivity sandwich (`J * dOmega * J^T`) is exactly zero for any direction touching that
+/// coordinate, since it has no way to see the (real) information the binding's own residual-scale
+/// dependence carries. Shared by both blocks rather than duplicated, since the diagnosis and the
+/// fallback it triggers are identical in mechanism, not merely similar in shape.
+pub fn expected_information_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
     let n = values.len();
     if n == 0 {
         return false;
@@ -1364,7 +1449,7 @@ pub fn residual_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
 /// Residual analog of [`omega_expected_information_metric`].
 ///
 /// The expected-information block is used unchanged unless it is degenerate
-/// ([`residual_metric_is_degenerate`]); then the whole block is replaced by the empirical
+/// ([`expected_information_metric_is_degenerate`]); then the whole block is replaced by the empirical
 /// (outer-product-of-scores) information `S_ab = sum_i s_ia s_ib`, with `s_ia` the central
 /// finite-difference derivative of subject `i`'s Laplace NLL in residual log-coordinate `a`.
 /// It is positive semidefinite, a property of the observed data rather than an expectation, and
@@ -1385,7 +1470,7 @@ pub(crate) fn residual_expected_information_metric(
         "residual-error expected-information metric",
         info.regularization,
     );
-    let switched = residual_metric_is_degenerate(&info.values);
+    let switched = expected_information_metric_is_degenerate(&info.values);
     RESIDUAL_METRIC_ASSEMBLIES.with(|c| {
         let mut counts = c.borrow_mut();
         if switched {
@@ -2409,6 +2494,17 @@ pub(crate) fn finalize_result(
              e.g. a survival-family shape, the prediction-bound Fisher weight does not depend on; \
              issue #200); that block is an observed-data quantity, not an expectation",
             residual_expected + residual_switched
+        ));
+    }
+    let (omega_expected, omega_switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if omega_switched > 0 {
+        boundary_diagnostics.push(format!(
+            "the Omega metric block was replaced by the empirical outer-product-of-scores \
+             information in {omega_switched} of {} metric assemblies, because its expected-\
+             information block was numerically degenerate there (a random effect referenced only \
+             by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); \
+             that block is an observed-data quantity, not an expectation",
+            omega_expected + omega_switched
         ));
     }
     if config.fixed_effect_metric == FixedEffectMetric::Auto {
@@ -5924,18 +6020,182 @@ mod tests {
     /// information.
     #[test]
     fn residual_metric_degeneracy_flags_only_an_uninformed_coordinate() {
-        assert!(residual_metric_is_degenerate(&[vec![0.0]]));
-        assert!(residual_metric_is_degenerate(&[
+        assert!(expected_information_metric_is_degenerate(&[vec![0.0]]));
+        assert!(expected_information_metric_is_degenerate(&[
             vec![300.0, 0.0],
             vec![0.0, 0.0]
         ]));
-        assert!(residual_metric_is_degenerate(&[vec![f64::NAN]]));
-        assert!(!residual_metric_is_degenerate(&[]));
-        assert!(!residual_metric_is_degenerate(&[vec![2.0e-3]]));
-        assert!(!residual_metric_is_degenerate(&[
+        assert!(expected_information_metric_is_degenerate(&[vec![f64::NAN]]));
+        assert!(!expected_information_metric_is_degenerate(&[]));
+        assert!(!expected_information_metric_is_degenerate(&[vec![2.0e-3]]));
+        assert!(!expected_information_metric_is_degenerate(&[
             vec![4.0e5, 0.0],
             vec![0.0, 1.0e-2]
         ]));
+    }
+
+    /// Issue #81 axis 3 phase 11: `omega_expected_information_metric` must not leave a degenerate
+    /// (near-zero) diagonal entry for an Omega coordinate touching a random effect referenced only
+    /// by a residual-effect binding (zero mean sensitivity) — the exact bug found while scoping
+    /// this phase (`Rtr`'s trust-region step froze every other coordinate once the metric ridge
+    /// turned that exact zero into a near-zero divisor). `ETA_SIGMA` here drives nothing structural
+    /// at all; only `ETA_CL` drives `CL_i`.
+    #[test]
+    fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
+        use mantra_data::{DoseAdministration, EventKind, EventRecord};
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            RandomEffectLevel, ResidualEffectBinding, StructuralComponent, Unit,
+        };
+        use std::collections::BTreeMap;
+
+        let model = ScientificModel {
+            id: SemanticId("omega-metric-residual-only-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.15,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("IIV".into()),
+                effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_SIGMA".into())],
+                covariance: vec![vec![0.25, 0.0], vec![0.0, 0.2]],
+                level: RandomEffectLevel::Subject,
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: vec![ResidualEffectBinding {
+                id: SemanticId("ROG_SIGMA_PROP".into()),
+                scale: SemanticId("SIGMA_PROP".into()),
+                effect: SemanticId("ETA_SIGMA".into()),
+            }],
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        }
+        .compile()
+        .unwrap();
+
+        let dose = |id: &str, row: usize| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: row,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observe = |id: &str, row: usize, time: f64, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        let mut subjects = Vec::new();
+        for i in 0..8 {
+            let id = format!("s{i}");
+            let dv = 2.5 + 0.1 * (i as f64);
+            subjects.push(mantra_data::SubjectEvents {
+                subject: SubjectId(id.clone()),
+                events: vec![
+                    dose(&id, 0),
+                    observe(&id, 1, 1.0, dv),
+                    observe(&id, 2, 4.0, dv * 0.6),
+                ],
+            });
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = mantra_data::SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: Default::default(),
+        };
+
+        let policy = RuntimePolicy::default();
+        let values =
+            omega_expected_information_metric(&model, &population, &policy, 1e-4, None).unwrap();
+        assert!(
+            !expected_information_metric_is_degenerate(&values),
+            "expected the empirical-score fallback to produce a non-degenerate Omega metric, got \
+             {values:?}"
+        );
+        let (expected, switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+        assert_eq!(
+            (expected, switched),
+            (0, 1),
+            "expected exactly one empirical-score fallback assembly"
+        );
     }
 
     /// The default `Auto` must reproduce the historical eta=0 fit bit for bit on a model whose
