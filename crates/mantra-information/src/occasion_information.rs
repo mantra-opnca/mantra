@@ -77,6 +77,14 @@ struct OccasionSubjectLinearization {
     included_lags: Vec<Option<ObservedLag>>,
     /// Each included record's declared summary statistics (issue #206).
     included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    /// Each included record's own active occasion group / (if any) global period group (issue #81
+    /// axis 3 phase 8d) — needed to resolve an Occasion-/Period-level residual-effect binding at
+    /// *that* record's own segment of `mode`, not group 0 regardless of which group is active.
+    included_occasion_groups: Vec<usize>,
+    included_period_groups: Vec<Option<usize>>,
+    /// The latent point (`[eta; kappa_group_0; ...; period_group_0; ...]`) this linearization was
+    /// built at — this subject's own joint conditional mode.
+    mode: Vec<f64>,
     /// `records x (q + r*K + s*M)`, `[eta; kappa_group_0; ...; period_group_0; ...]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `V = J * Sigma_latent * J^T + R`.
@@ -87,9 +95,13 @@ struct OccasionSubjectLinearization {
     period_group_count: usize,
 }
 
-#[allow(clippy::needless_range_loop)]
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 fn occasion_linearization_from_sensitivities(
     model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    mode: &[f64],
     sensitivities: &[JointOccasionSensitivity],
     group_count: usize,
     period_group_count: usize,
@@ -116,6 +128,27 @@ fn occasion_linearization_from_sensitivities(
     let included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>> = included
         .iter()
         .map(|s| s.prediction.summary.clone())
+        .collect();
+    // Issue #81 axis 3 phase 8d: `record_group`/`record_period_group` are indexed by a record's
+    // *position* in `subject.events`, not by its own `source_row` field value (an opaque, caller-
+    // assigned identifier) — see the identical comment/fix in
+    // `mantra_engine::occasion_execution`'s phase 8b joint carrier.
+    let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+        .events
+        .iter()
+        .enumerate()
+        .map(|(position, event)| (event.source_row, position))
+        .collect();
+    let included_occasion_groups: Vec<usize> = included
+        .iter()
+        .map(|s| schedule.record_group[position_of_source_row[&s.prediction.source_row]])
+        .collect();
+    let included_period_groups: Vec<Option<usize>> = included
+        .iter()
+        .map(|s| {
+            period_schedule
+                .map(|ps| ps.record_period_group[position_of_source_row[&s.prediction.source_row]])
+        })
         .collect();
     let latent_jacobian: Vec<Vec<f64>> =
         included.iter().map(|s| s.latent_gradient.clone()).collect();
@@ -157,9 +190,21 @@ fn occasion_linearization_from_sensitivities(
                 }
             }
             if row == col {
+                // Issue #81 axis 3 phase 8d: resolves an Occasion-/Period-level residual-effect
+                // binding at this record's own occasion/period group (a no-op when no binding is
+                // declared) — mirrors `subject_linearization`'s phase 6 fix one tier deeper.
+                let resolved = model.resolved_endpoint_residual_occasion_aware(
+                    included_endpoints[row],
+                    &mode[..q],
+                    &[],
+                    &mode[q..period_base],
+                    included_occasion_groups[row],
+                    &mode[period_base..],
+                    included_period_groups[row],
+                )?;
                 value += 1.0
                     / fisher_weight(
-                        model.endpoint_residual(included_endpoints[row]),
+                        &resolved,
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
@@ -173,6 +218,9 @@ fn occasion_linearization_from_sensitivities(
         included_endpoints,
         included_lags,
         included_summaries,
+        included_occasion_groups,
+        included_period_groups,
+        mode: mode.to_vec(),
         latent_jacobian,
         covariance,
         group_count,
@@ -211,6 +259,10 @@ fn subject_linearization_at_occasion_conditional_mode(
     )?;
     occasion_linearization_from_sensitivities(
         model,
+        subject,
+        schedule,
+        period_schedule,
+        &detailed.result.mode,
         &sensitivities,
         schedule.group_count(),
         period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
@@ -589,6 +641,7 @@ pub fn occasion_expected_information_blocks_cached(
             }
             derivatives.push(derivative);
         }
+        let period_base = q + r * linearization.group_count;
         for b in 0..residual_dim {
             let mut plus = residual_coordinates.clone();
             let mut minus = residual_coordinates.clone();
@@ -601,16 +654,36 @@ pub fn occasion_expected_information_blocks_cached(
                 let endpoint = linearization.included_endpoints[row];
                 let lag = linearization.included_lags[row];
                 let summary = linearization.included_summaries[row].as_ref();
+                // Issue #81 axis 3 phase 8d: resolved at this record's own occasion/period group,
+                // mirroring the covariance diagonal's identical fix above.
+                let og = linearization.included_occasion_groups[row];
+                let pg = linearization.included_period_groups[row];
                 let r_plus = 1.0
                     / fisher_weight(
-                        model_plus.endpoint_residual(endpoint),
+                        &model_plus.resolved_endpoint_residual_occasion_aware(
+                            endpoint,
+                            &linearization.mode[..q],
+                            &[],
+                            &linearization.mode[q..period_base],
+                            og,
+                            &linearization.mode[period_base..],
+                            pg,
+                        )?,
                         prediction,
                         lag,
                         summary,
                     );
                 let r_minus = 1.0
                     / fisher_weight(
-                        model_minus.endpoint_residual(endpoint),
+                        &model_minus.resolved_endpoint_residual_occasion_aware(
+                            endpoint,
+                            &linearization.mode[..q],
+                            &[],
+                            &linearization.mode[q..period_base],
+                            og,
+                            &linearization.mode[period_base..],
+                            pg,
+                        )?,
                         prediction,
                         lag,
                         summary,
@@ -742,6 +815,164 @@ mod tests {
             .package
             .compile()
             .unwrap()
+    }
+
+    /// `iov_plan` with `SIGMA_ADD` bound to the occasion-level `KAPPA_CL` (issue #81 axis 3 phase
+    /// 8d).
+    fn iov_plan_with_residual_binding(
+        cl: f64,
+        v: f64,
+        omega_variance: f64,
+        pi_variance: f64,
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        let mut value =
+            serde_json::to_value(&iov_plan(cl, v, omega_variance, pi_variance, sigma_add).model)
+                .unwrap();
+        value["residual_effects"] = json!([{
+            "id": "ROG_SIGMA_ADD", "scale": "SIGMA_ADD", "effect": "KAPPA_CL"
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        model.compile().unwrap()
+    }
+
+    /// Issue #81 axis 3 phase 8d: `subject_linearization_at_occasion_conditional_mode`'s returned
+    /// covariance diagonal must equal `resolved_endpoint_residual_occasion_aware` applied at that
+    /// same record's own segment of the returned `mode`/`included_occasion_groups` — not the
+    /// unresolved base residual regardless of which occasion group is active. Uses a real,
+    /// genuinely-multi-occasion subject (mode search finds a real, nonzero conditional mode), not
+    /// a hand-supplied point, so this also exercises the phase 8b carrier this closure is built on.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn occasion_linearization_resolves_a_residual_effect_binding_at_each_records_own_occasion_group(
+    ) {
+        let plan = iov_plan_with_residual_binding(4.0, 20.0, 0.09, 0.04, 0.2);
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Occasion
+        );
+        let population = synthetic_cohort(&plan, 1, &[3]);
+        let subject = &population.subjects[0];
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject).unwrap();
+        assert!(
+            schedule.group_count() >= 2,
+            "need a genuinely multi-occasion subject"
+        );
+        let policy = RuntimePolicy {
+            eta_tolerance: 1e-9,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        };
+        let linearization = subject_linearization_at_occasion_conditional_mode(
+            &plan, subject, &schedule, None, &policy, None,
+        )
+        .unwrap();
+        assert!(
+            linearization
+                .included_occasion_groups
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                >= 2,
+            "need at least two distinct active occasion groups among the included records"
+        );
+
+        let q = plan.eta_dimension();
+        let kappa_dim = plan.kappa_dimension();
+        let period_base = q + kappa_dim * linearization.group_count;
+        for row in 0..linearization.included_predictions.len() {
+            let expected = plan
+                .resolved_endpoint_residual_occasion_aware(
+                    linearization.included_endpoints[row],
+                    &linearization.mode[..q],
+                    &[],
+                    &linearization.mode[q..period_base],
+                    linearization.included_occasion_groups[row],
+                    &linearization.mode[period_base..],
+                    linearization.included_period_groups[row],
+                )
+                .unwrap();
+            let expected_r = 1.0
+                / fisher_weight(
+                    &expected,
+                    linearization.included_predictions[row],
+                    linearization.included_lags[row],
+                    linearization.included_summaries[row].as_ref(),
+                );
+            // Isolate the residual contribution by re-deriving the Omega/Pi structural sandwich
+            // directly from the same jacobian/covariance matrices the linearization used, mirroring
+            // `subject_linearization_resolves_a_subject_level_residual_effect_binding_at_its_own_eta`'s
+            // identical isolation technique in `lib.rs`.
+            let mut structural_only = 0.0;
+            for k in 0..q {
+                for l in 0..q {
+                    structural_only += linearization.latent_jacobian[row][k]
+                        * plan.omega[k][l]
+                        * linearization.latent_jacobian[row][l];
+                }
+            }
+            let pi = &plan.occasion_block.as_ref().unwrap().pi;
+            // Every group's own Pi sandwich, not just this record's own active group: carry-over
+            // across an occasion switch can leave a record's sensitivity to an *earlier* group's
+            // kappa nonzero too (mirrors `occasion_linearization_from_sensitivities`'s own `for g
+            // in 0..group_count` sum). Only *which record reads which group's kappa when resolving
+            // the residual-effect binding* is what this test targets, not this sandwich sum.
+            for g in 0..linearization.group_count {
+                let base = q + g * kappa_dim;
+                for k in 0..kappa_dim {
+                    for l in 0..kappa_dim {
+                        structural_only += linearization.latent_jacobian[row][base + k]
+                            * pi[k][l]
+                            * linearization.latent_jacobian[row][base + l];
+                    }
+                }
+            }
+            let g = linearization.included_occasion_groups[row];
+            assert!(
+                (linearization.covariance[row][row] - (structural_only + expected_r)).abs() < 1e-9,
+                "row {row} (occasion group {g}): covariance diagonal {} should equal the \
+structural term {structural_only} plus the *resolved* residual variance {expected_r}",
+                linearization.covariance[row][row]
+            );
+        }
+        // The naive (group-0-only) value must differ from at least one other group's resolved
+        // value, or this test cannot distinguish the fix from the group-0-regardless-of-which-
+        // group-is-active bug it targets.
+        let naive = plan
+            .resolved_endpoint_residual_occasion_aware(
+                linearization.included_endpoints[0],
+                &linearization.mode[..q],
+                &[],
+                &linearization.mode[q..period_base],
+                0,
+                &linearization.mode[period_base..],
+                None,
+            )
+            .unwrap();
+        let other_group = linearization
+            .included_occasion_groups
+            .iter()
+            .find(|&&g| g != 0)
+            .copied()
+            .expect("at least one included record is active in a non-zero occasion group");
+        let other = plan
+            .resolved_endpoint_residual_occasion_aware(
+                linearization.included_endpoints[0],
+                &linearization.mode[..q],
+                &[],
+                &linearization.mode[q..period_base],
+                other_group,
+                &linearization.mode[period_base..],
+                None,
+            )
+            .unwrap();
+        assert_ne!(
+            naive.scale_value(0),
+            other.scale_value(0),
+            "group 0's and group {other_group}'s own resolved KAPPA_CL values must differ, or this \
+test cannot distinguish the fix from the bug it targets"
+        );
     }
 
     /// `eta_only_plan`'s `CL_i` has no `KAPPA_CL` term at all — the direct eta-only sibling of
