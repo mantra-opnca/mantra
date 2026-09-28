@@ -1481,6 +1481,7 @@ impl KernelDispatch for GenericOdeDispatch {
             &random,
             true,
             generic_ode_solver,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1508,6 +1509,7 @@ impl KernelDispatch for GenericOdeDispatch {
             &random,
             true,
             generic_ode_solver,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1529,6 +1531,7 @@ impl KernelDispatch for GenericOdeDispatch {
             &random,
             false,
             generic_ode_solver,
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -4412,6 +4415,7 @@ pub(crate) fn evaluate_probes(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
     // Bind this subject's declared covariate values, exactly as `simulate_subject_predictions`
     // does — a provable no-op for a model that reads none.
@@ -4439,10 +4443,20 @@ pub(crate) fn evaluate_probes(
         CompiledComponent::MatrixExponential(_) => {
             matrix_exponential::evaluate_probes(model, subject, eta)
         }
-        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
-            "evaluate_probes: generic_ode trajectory probes are wired in a later issue #64 step"
-                .into(),
-        )),
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+            let mut probes = Vec::new();
+            ode::simulate_subject_ode_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                true,
+                generic_ode_solver,
+                Some(&mut probes),
+            )?;
+            Ok(probes)
+        }
     }
 }
 
@@ -8957,7 +8971,7 @@ mod tests {
                 .map(|&time| (time, derived_metrics::probe::AnalysisProbeSide::After))
                 .collect::<Vec<_>>(),
         );
-        evaluate_probes(model, &with_probes, eta).unwrap()
+        evaluate_probes(model, &with_probes, eta, GenericOdeSolverPolicy::default()).unwrap()
     }
 
     /// Issue #64 stage 1, zero-order elimination: `A(t) = max(A0 - K0*t, 0)` per segment, so with
@@ -9125,6 +9139,52 @@ mod tests {
                 .find(|prediction| prediction.time == point.time)
                 .unwrap();
             assert_eq!(point.value, prediction.prediction, "t={}", point.time);
+        }
+    }
+
+    /// Issue #64 stage 1, generic_ode: a probe batched into `drive_generic_ode_run`'s dense-output
+    /// run matches the exact Lambert-W Michaelis-Menten amount (`Vmax=40, Km=80`, 100 mg IV bolus
+    /// at `t=0`) to the solver's own tolerance, at times that are not observation records.
+    #[test]
+    fn analysis_probe_matches_generic_ode_michaelis_menten_lambert_solution() {
+        let (model, population) = compile_fixture(
+            include_bytes!(
+                "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+            ),
+            include_bytes!(
+                "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.events.json"
+            ),
+        );
+        let (vmax, km) = (40.0_f64, 80.0_f64);
+        let lambert = |x: f64| {
+            let mut w = if x < 1.0 {
+                x
+            } else {
+                x.ln() - x.ln().ln().max(0.0)
+            };
+            for _ in 0..100 {
+                let e = w.exp();
+                w -= (w * e - x) / (e * (w + 1.0));
+            }
+            w
+        };
+        let times = [0.3, 0.75, 1.7, 3.1, 6.2, 9.9];
+        let probes = probes_at(
+            &model,
+            &population.subjects[0],
+            &times,
+            &vec![0.0; model.eta_dimension()],
+        );
+        assert_eq!(probes.len(), times.len());
+        for point in &probes {
+            let expected = km * lambert(100.0 / km * ((100.0 - vmax * point.time) / km).exp());
+            assert!(
+                (point.value - expected).abs() < 1e-3 * expected.max(1.0),
+                "t={}: {} vs {}",
+                point.time,
+                point.value,
+                expected
+            );
         }
     }
 

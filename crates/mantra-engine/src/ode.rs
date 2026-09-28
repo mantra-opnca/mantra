@@ -2451,7 +2451,16 @@ pub(crate) fn simulate_subject_ode_forward(
     random: &BTreeMap<SemanticId, ForwardValue>,
     value_only: bool,
     solver: GenericOdeSolverPolicy,
+    // Issue #64 stage 1: when `Some` (value-only only), an `EventKind::AnalysisProbe` record
+    // pushes a `TrajectoryPoint` reading the endpoint's compartment exactly as an observation of
+    // that endpoint would, instead of a `Prediction`.
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
+    if probes.is_some() && !value_only {
+        return Err(MantraError::Unsupported(
+            "trajectory probes are only evaluated on the value-only generic_ode path".into(),
+        ));
+    }
     let ode = generic_ode_kernel(model)?;
     // Issue #93: `Transit` dosing's forcing term is a genuine function of *continuous* time
     // (like a `Smooth`-imputed covariate), so the observation-run batching optimization below
@@ -2542,8 +2551,9 @@ pub(crate) fn simulate_subject_ode_forward(
                 )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                     state = run_state;
-                    push_forward_value_prediction(
+                    push_value_prediction_or_probe(
                         &mut predictions,
+                        probes.as_deref_mut(),
                         subject,
                         record,
                         &state,
@@ -2590,7 +2600,14 @@ pub(crate) fn simulate_subject_ode_forward(
                 record,
                 Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
             )?;
-            push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+            push_value_prediction_or_probe(
+                &mut predictions,
+                probes.as_deref_mut(),
+                subject,
+                record,
+                &state,
+                model,
+            )?;
             i += 1;
         }
         crate::record_data::attach_record_data(
@@ -3081,6 +3098,32 @@ Direct-dosed generic_ode with its own depot compartment instead"
         // record: it never mutates compartment state, only reads it elsewhere.
         EventKind::AnalysisProbe { .. } => Ok(()),
     }
+}
+
+/// Routes a value-only observation-like record: an `EventKind::AnalysisProbe` (issue #64) pushes
+/// an internal `TrajectoryPoint` reading the endpoint's compartment exactly as an observation of
+/// that endpoint would, never a `Prediction`; every other record takes the ordinary path.
+fn push_value_prediction_or_probe(
+    predictions: &mut Vec<(Prediction, ForwardValue)>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    state: &OdeState,
+    model: &ExecutableModelPlan,
+) -> Result<()> {
+    if let EventKind::AnalysisProbe { side } = &record.event {
+        let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+        if let Some(sink) = probes {
+            sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                time: record.time,
+                endpoint,
+                value: state.compartments[endpoint_compartment(model, endpoint)?].value,
+                side: *side,
+            });
+        }
+        return Ok(());
+    }
+    push_forward_value_prediction(predictions, subject, record, state, model)
 }
 
 /// Shared prediction-push logic for every observation-like `EventKind`, the `ForwardValue` sibling
@@ -8483,6 +8526,8 @@ fn is_observation_like(event: &EventKind) -> bool {
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. }
+            // A trajectory probe (issue #64) never mutates state, so it batches into a run.
+            | EventKind::AnalysisProbe { .. }
     )
 }
 
