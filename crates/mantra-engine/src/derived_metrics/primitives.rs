@@ -144,6 +144,16 @@ fn empty_window(effort: Effort) -> Outcome {
     Outcome::new(MetricStatus::EmptyWindow, None, None, effort)
 }
 
+/// The typed `empty_window` outcome for a caller that never sampled the trajectory.
+pub(crate) fn empty_window_outcome(reason: &'static str) -> Outcome {
+    empty_window(Effort {
+        evaluations: 0,
+        refinements: 0,
+        estimated_error: None,
+        reason,
+    })
+}
+
 fn effort_since(sampler: &dyn Sampler, start: usize, reason: &'static str) -> Effort {
     Effort {
         evaluations: sampler.evaluations() - start,

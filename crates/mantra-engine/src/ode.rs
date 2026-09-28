@@ -1756,66 +1756,24 @@ fn solve_ode_run(
     Ok(results)
 }
 
-/// The value-only sibling of `solve_ode_segment` (issue #117): plain `rhs_implicit` + `bdf`
-/// instead of `rhs_sens_implicit` + `bdf_sens`, with no sensitivity bookkeeping at all.
-///
-/// This exists because `solve_ode_segment`'s "one path always exercised" design — always
-/// computing first-order forward sensitivities and letting a value-only caller discard them —
-/// turned out not to hold the cost property its own doc comment claimed. Solver telemetry
-/// (`crate::telemetry`, issues #112/#116) measured diffsol's native `bdf_sens` Newton corrector at
-/// ~7.4 iterations/step on the calibration ladder's `generic_ode` Michaelis-Menten fixture — close
-/// to diffsol's default cap of 10, and nowhere near the ~1.1-1.15 iterations/step this module's own
-/// hand-rolled second/higher-order augmented solves achieve — while this path was *also* being
-/// called 2.6x more often than the path that actually needs derivatives (line-search trial
-/// evaluations and final-prediction builds only ever want the value). Across a 3-iteration Tier 6
-/// fit this one path produced 70% of every BDF step taken.
-///
-/// The `rhs`/`jac` closures below are copy-pasted from `solve_ode_segment` rather than shared,
-/// matching this file's existing convention of concrete duplication over premature genericization
-/// (see `solve_ode_segment_higher_order`'s doc comment): both evaluate the state-only Jacobian via
-/// a local order-1 `ForwardValue` tangent and never reference the outer sensitivity dimension, so
-/// the two copies are identical by construction, not merely similar — a change to one is a
-/// correctness bug if not mirrored in the other, exactly the failure mode a shared helper would
-/// prevent, but this module already accepts that trade for the reasons `solve_ode_segment_higher_order`
-/// gives.
-#[allow(clippy::too_many_arguments)]
-fn solve_ode_segment_value_only(
+/// The value-only RHS/Jacobian closures and initial state of one `generic_ode` segment starting
+/// from `state` — shared by [`solve_ode_segment_value_only`] and
+/// [`solve_ode_segment_output_integral`] (issue #64 stage 4) so the integrated output can never be
+/// computed against a different vector field than the state it accompanies.
+#[allow(clippy::type_complexity)]
+fn value_only_segment_system(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
     state: &OdeState,
-    target: f64,
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
-    method: GenericOdeSolverMethod,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
-) -> Result<OdeState> {
-    let dt = target - state.time;
-    if dt < 0.0 {
-        return Err(MantraError::Validation(
-            "events are not time ordered".into(),
-        ));
-    }
-    if dt == 0.0 {
-        return Ok(state.clone());
-    }
-
+) -> Result<(
+    impl Fn(&V, &V, f64, &mut V),
+    impl Fn(&V, &V, f64, &V, &mut V),
+    Vec<f64>,
+)> {
     let n = ode.compartments.len();
-
-    for value in fixed.values().chain(random.values()) {
-        if !value.value.is_finite() {
-            return Err(MantraError::Numerical(
-                "non-finite parameter passed to the generic_ode solver".into(),
-            ));
-        }
-    }
-    for compartment in &state.compartments {
-        if !compartment.value.is_finite() {
-            return Err(MantraError::Numerical(
-                "non-finite state passed to the generic_ode solver".into(),
-            ));
-        }
-    }
-
     let dose_index = dosed_compartment_index(ode)?;
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
@@ -1952,6 +1910,71 @@ fn solve_ode_segment_value_only(
         }
     };
 
+    Ok((rhs, jac, y0))
+}
+
+/// The value-only sibling of `solve_ode_segment` (issue #117): plain `rhs_implicit` + `bdf`
+/// instead of `rhs_sens_implicit` + `bdf_sens`, with no sensitivity bookkeeping at all.
+///
+/// This exists because `solve_ode_segment`'s "one path always exercised" design — always
+/// computing first-order forward sensitivities and letting a value-only caller discard them —
+/// turned out not to hold the cost property its own doc comment claimed. Solver telemetry
+/// (`crate::telemetry`, issues #112/#116) measured diffsol's native `bdf_sens` Newton corrector at
+/// ~7.4 iterations/step on the calibration ladder's `generic_ode` Michaelis-Menten fixture — close
+/// to diffsol's default cap of 10, and nowhere near the ~1.1-1.15 iterations/step this module's own
+/// hand-rolled second/higher-order augmented solves achieve — while this path was *also* being
+/// called 2.6x more often than the path that actually needs derivatives (line-search trial
+/// evaluations and final-prediction builds only ever want the value). Across a 3-iteration Tier 6
+/// fit this one path produced 70% of every BDF step taken.
+///
+/// The `rhs`/`jac` closures below are copy-pasted from `solve_ode_segment` rather than shared,
+/// matching this file's existing convention of concrete duplication over premature genericization
+/// (see `solve_ode_segment_higher_order`'s doc comment): both evaluate the state-only Jacobian via
+/// a local order-1 `ForwardValue` tangent and never reference the outer sensitivity dimension, so
+/// the two copies are identical by construction, not merely similar — a change to one is a
+/// correctness bug if not mirrored in the other, exactly the failure mode a shared helper would
+/// prevent, but this module already accepts that trade for the reasons `solve_ode_segment_higher_order`
+/// gives.
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_value_only(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+) -> Result<OdeState> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(state.clone());
+    }
+
+    let n = ode.compartments.len();
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let (rhs, jac, y0) = value_only_segment_system(ode, plan, state, fixed, random, smooth)?;
+
     let y0_for_init = y0.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
         for (i, value) in y0_for_init.iter().enumerate() {
@@ -2055,10 +2078,133 @@ fn solve_ode_segment_value_only(
 
     Ok(OdeState {
         compartments,
-        infusion_rate,
-        transit_history: transit_history.clone(),
+        infusion_rate: state.infusion_rate,
+        transit_history: state.transit_history.clone(),
         time: target,
     })
+}
+
+/// One segment of the residual-free endpoint trajectory *and* its integral (issue #64 stage 4):
+/// the same vector field, initial state, solver and tolerances as
+/// [`solve_ode_segment_value_only`] (both build their system through
+/// [`value_only_segment_system`]), plus a single output equation `g(x) = x[compartment]` that
+/// diffsol integrates and error-controls itself (`integrate_out`, `out_atol`, `out_rtol`).
+///
+/// Returns the state at `target` and `∫ x[compartment] dt` over `[state.time, target]`. Only the
+/// diffsol-backed methods (`Bdf`, `Esdirk34`, `Tsit45`) carry output integration; MANTRA's own
+/// `Rodas4` steppers have none, so they are an explicit `Unsupported` rather than a silent
+/// fallback to a different quadrature.
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_output_integral(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    compartment: usize,
+    out_atol: f64,
+    out_rtol: f64,
+) -> Result<(OdeState, f64)> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok((state.clone(), 0.0));
+    }
+    if matches!(
+        method,
+        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet
+    ) {
+        return Err(MantraError::Unsupported(
+            "ode_output_integral needs a diffsol-backed generic_ode solver (bdf, esdirk34 or \
+             tsit45); the rodas4 steppers have no output integration"
+                .into(),
+        ));
+    }
+    let n = ode.compartments.len();
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    if state.compartments.iter().any(|c| !c.value.is_finite()) {
+        return Err(MantraError::Numerical(
+            "non-finite state passed to the generic_ode solver".into(),
+        ));
+    }
+    let (rhs, jac, y0) = value_only_segment_system(ode, plan, state, fixed, random, smooth)?;
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+    let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        y[0] = x[compartment];
+    };
+    let out_jac = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        y[0] = v[compartment];
+    };
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let extract = |y: &V| -> Vec<ForwardValue> {
+        (0..n)
+            .map(|i| ForwardValue::constant(y[i], dimension))
+            .collect()
+    };
+
+    // Same state tolerances as `solve_ode_segment_value_only`.
+    let mut problem = OdeBuilder::<M>::new()
+        .rtol(1e-8)
+        .atol(vec![1e-10; n])
+        .rhs_implicit(rhs, jac)
+        .init(init, n)
+        .out_implicit(out, out_jac, 1)
+        .integrate_out(true)
+        .out_rtol(out_rtol)
+        .out_atol([out_atol])
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
+
+    macro_rules! drive {
+        ($solver:expr) => {{
+            let mut solver = $solver.map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            (extract(solver.state().y), solver.state().g[0])
+        }};
+    }
+    let (compartments, integral) = match method {
+        GenericOdeSolverMethod::Bdf => drive!(problem.bdf::<LS>()),
+        GenericOdeSolverMethod::Esdirk34 => drive!(problem.esdirk34::<LS>()),
+        GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
+        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet => unreachable!(),
+    };
+    if !integral.is_finite() {
+        return Err(MantraError::Numerical(
+            "generic_ode output integral is not finite".into(),
+        ));
+    }
+    Ok((
+        OdeState {
+            compartments,
+            infusion_rate: state.infusion_rate,
+            transit_history: state.transit_history.clone(),
+            time: target,
+        },
+        integral,
+    ))
 }
 
 /// Batches every consecutive no-discontinuity target (`targets`, sorted ascending, all `>=
@@ -2444,6 +2590,79 @@ fn apply_due_series_breakpoints(
     }
 }
 
+/// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
+/// segment is solved with diffsol's output integration and its integral added to `integral.value`.
+#[allow(clippy::too_many_arguments)]
+fn solve_value_only_segment_or_window_integral(
+    ode: &CompiledOdeComponent,
+    model: &ExecutableModelPlan,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    integral: Option<&mut WindowIntegral>,
+) -> Result<OdeState> {
+    let Some(window) = integral else {
+        return solve_ode_segment_value_only(
+            ode, plan, state, target, fixed, random, method, smooth,
+        );
+    };
+    let (from, to) = (state.time, target);
+    if to <= window.start || from >= window.end {
+        // Wholly outside (a segment that only touches an edge has no interior overlap).
+        return solve_ode_segment_value_only(
+            ode, plan, state, target, fixed, random, method, smooth,
+        );
+    }
+    if from < window.start || to > window.end {
+        return Err(MantraError::Numerical(format!(
+            "output-integral window [{}, {}] has an edge inside the solver segment [{from}, {to}]; \
+             window edges must be event records",
+            window.start, window.end
+        )));
+    }
+    let (next, value) = solve_ode_segment_output_integral(
+        ode,
+        plan,
+        state,
+        target,
+        fixed,
+        random,
+        method,
+        smooth,
+        endpoint_compartment(model, window.endpoint)?,
+        window.absolute_tolerance,
+        window.relative_tolerance,
+    )?;
+    window.value += value;
+    window.segments += 1;
+    Ok(next)
+}
+
+/// An error-controlled integral of one endpoint's compartment over a closed window (issue #64
+/// stage 4), accumulated by [`simulate_subject_ode_forward_integrating`] from diffsol's own output
+/// integration, one segment at a time.
+///
+/// The window edges must be records of the event stream (the caller injects `analysis_probe`
+/// records there), so every segment lies wholly inside or wholly outside the window; a segment that
+/// straddles an edge is an internal error rather than a silently prorated contribution.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct WindowIntegral {
+    /// Index into `ExecutableModelPlan::endpoints`.
+    pub endpoint: usize,
+    pub start: f64,
+    pub end: f64,
+    pub absolute_tolerance: f64,
+    pub relative_tolerance: f64,
+    /// Sum of the per-segment integrals inside `[start, end]`.
+    pub value: f64,
+    /// Number of segments that contributed.
+    pub segments: usize,
+}
+
 pub(crate) fn simulate_subject_ode_forward(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2454,11 +2673,36 @@ pub(crate) fn simulate_subject_ode_forward(
     // Issue #64 stage 1: when `Some` (value-only only), an `EventKind::AnalysisProbe` record
     // pushes a `TrajectoryPoint` reading the endpoint's compartment exactly as an observation of
     // that endpoint would, instead of a `Prediction`.
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, ForwardValue)>> {
+    simulate_subject_ode_forward_integrating(
+        model, subject, fixed, random, value_only, solver, probes, None,
+    )
+}
+
+/// [`simulate_subject_ode_forward`] plus, when `integral` is `Some` (value-only only), the
+/// error-controlled integral of the endpoint compartment over the integral's window. Run-batching
+/// is switched off for such a call: batching shares one solver across records, which has no
+/// per-segment integral to attribute.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_ode_forward_integrating(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    value_only: bool,
+    solver: GenericOdeSolverPolicy,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    mut integral: Option<&mut WindowIntegral>,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     if probes.is_some() && !value_only {
         return Err(MantraError::Unsupported(
             "trajectory probes are only evaluated on the value-only generic_ode path".into(),
+        ));
+    }
+    if integral.is_some() && !value_only {
+        return Err(MantraError::Unsupported(
+            "an output integral is only evaluated on the value-only generic_ode path".into(),
         ));
     }
     let ode = generic_ode_kernel(model)?;
@@ -2535,6 +2779,7 @@ pub(crate) fn simulate_subject_ode_forward(
                     .is_none_or(|bp| bp.time > events[i].time)
                 && smooth.is_empty()
                 && !is_transit
+                && integral.is_none()
             {
                 i += 1;
             }
@@ -2566,8 +2811,9 @@ pub(crate) fn simulate_subject_ode_forward(
             let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
             if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
                 let breakpoint_time = breakpoints[0].time;
-                state = solve_ode_segment_value_only(
+                state = solve_value_only_segment_or_window_integral(
                     ode,
+                    model,
                     &plan,
                     &state,
                     breakpoint_time,
@@ -2575,14 +2821,16 @@ pub(crate) fn simulate_subject_ode_forward(
                     random,
                     solver.value_only,
                     &smooth,
+                    integral.as_deref_mut(),
                 )?;
                 apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
                 continue;
             }
 
             let record = &events[i];
-            state = solve_ode_segment_value_only(
+            state = solve_value_only_segment_or_window_integral(
                 ode,
+                model,
                 &plan,
                 &state,
                 record.time,
@@ -2590,6 +2838,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 random,
                 solver.value_only,
                 &smooth,
+                integral.as_deref_mut(),
             )?;
             apply_ode_boundary_effect(
                 ode,

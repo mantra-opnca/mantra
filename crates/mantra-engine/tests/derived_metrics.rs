@@ -5,9 +5,9 @@
 use mantra_data::compile_event_document;
 use mantra_engine::derived_metrics::{
     compute_derived_metrics, BoundaryConvention, CrossingDirection, DerivedMetricReport,
-    DerivedMetricRequest, EndpointTarget, EventSide, IndividualEffectSource, MetricKind,
-    MetricSpec, MetricStatus, NumericsPolicy, PopulationSpec, SampleInterpolation, Scale,
-    TiePolicy, TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
+    DerivedMetricRequest, EndpointTarget, EventSide, IndividualEffectSource, IntegrationMethod,
+    MetricKind, MetricSpec, MetricStatus, NumericsPolicy, PopulationSpec, SampleInterpolation,
+    Scale, TiePolicy, TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::SemanticId;
@@ -1403,4 +1403,332 @@ fn linear_up_log_down_sampled_schedule_matches_the_closed_form_and_rejects_cross
         &hash
     )
     .is_err());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stage 4: diffsol output integration (`ode_output_integral`) against the common probe path
+// ---------------------------------------------------------------------------------------------
+
+const MM_VMAX: f64 = 40.0;
+const MM_KM: f64 = 80.0;
+
+/// Amount left after `t` hours of Michaelis-Menten elimination from `a0`, from the implicit
+/// first integral `Km ln(a0/A) + (a0 - A) = Vmax t`, solved by bisection (independent of any ODE
+/// solver and of the Lambert-W form the validation oracle uses).
+fn mm_amount(a0: f64, t: f64) -> f64 {
+    let residual = |a: f64| MM_KM * (a0 / a).ln() + (a0 - a) - MM_VMAX * t;
+    let (mut lo, mut hi) = (1e-300_f64, a0);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if residual(mid) > 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// Exact `integral of A dt` over `t` hours from `a0`: `dt = -(Km + A) dA / (Vmax A)`, so
+/// `A dt = -(Km + A) dA / Vmax`.
+fn mm_auc(a0: f64, t: f64) -> f64 {
+    let a = mm_amount(a0, t);
+    (MM_KM * (a0 - a) + 0.5 * (a0 * a0 - a * a)) / MM_VMAX
+}
+
+fn mm_setup(
+    doses: &[(f64, f64)],
+) -> (
+    ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+    String,
+) {
+    let package = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+    ))
+    .unwrap()
+    .package;
+    let hash = package.semantic_hash().unwrap();
+    let model = package.compile().unwrap();
+    let records: Vec<String> = doses
+        .iter()
+        .enumerate()
+        .map(|(row, (time, amount))| {
+            format!(
+                r#"{{"subject":"s1","time":{time},"order":0,"source_row":{row},"kind":"bolus_dose","amount":{amount}}}"#
+            )
+        })
+        .collect();
+    let document = format!(
+        r#"{{"schema_version":"mantra.events/v1alpha3","units":{{"time":"h","amount":"mg","concentration":"mg/L"}},"records":[{}]}}"#,
+        records.join(",")
+    );
+    let document = mantra_data::load_event_document(document.as_bytes())
+        .unwrap()
+        .document;
+    (model, compile_event_document(&document).unwrap(), hash)
+}
+
+fn mm_request(
+    start: f64,
+    end: f64,
+    event_side: Option<EventSide>,
+    method: IntegrationMethod,
+    metrics: Vec<(&str, MetricKind)>,
+) -> DerivedMetricRequest {
+    let mut request = request(metrics, end);
+    request.trajectory = TrajectorySpec::ContinuousPrediction {
+        window: Window { start, end },
+        event_side,
+        end_event_side: None,
+    };
+    request.numerics.integration_method = method;
+    request
+}
+
+fn mm_metric(
+    doses: &[(f64, f64)],
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+) -> Result<DerivedMetricReport, mantra_types::MantraError> {
+    let (model, population, hash) = mm_setup(doses);
+    compute_derived_metrics(&model, &population, request, policy, &hash)
+}
+
+fn auc_of(report: &DerivedMetricReport, id: &str) -> (f64, String) {
+    let m = metric(report, 0, id);
+    assert_eq!(m.status, MetricStatus::Ok);
+    (m.value.unwrap(), m.certificate.termination_reason.clone())
+}
+
+#[test]
+fn ode_output_integral_matches_the_michaelis_menten_closed_form_across_a_second_dose() {
+    let doses = [(0.0, 100.0), (6.0, 60.0)];
+    let metrics = || vec![("auc", MetricKind::Integral)];
+    let policy = RuntimePolicy::default();
+    // Window [0, 12] starts on the first dose; the second bolus at t=6 is a state jump inside it.
+    let a_before_second = mm_amount(100.0, 6.0);
+    let exact = mm_auc(100.0, 6.0) + mm_auc(a_before_second + 60.0, 6.0);
+    let without_second_dose = mm_auc(100.0, 12.0);
+    assert!(
+        exact - without_second_dose > 10.0,
+        "the reference must be sensitive to the second dose"
+    );
+
+    let output = mm_metric(
+        &doses,
+        &mm_request(
+            0.0,
+            12.0,
+            Some(EventSide::After),
+            IntegrationMethod::OdeOutputIntegral,
+            metrics(),
+        ),
+        &policy,
+    )
+    .unwrap();
+    let probe = mm_metric(
+        &doses,
+        &mm_request(
+            0.0,
+            12.0,
+            Some(EventSide::After),
+            IntegrationMethod::AdaptiveProbe,
+            metrics(),
+        ),
+        &policy,
+    )
+    .unwrap();
+    let (output_value, output_reason) = auc_of(&output, "auc");
+    let (probe_value, probe_reason) = auc_of(&probe, "auc");
+    assert_eq!(output_reason, "ode_output_integral");
+    assert_ne!(probe_reason, "ode_output_integral");
+    assert!(
+        (output_value - exact).abs() < 1e-6 * exact,
+        "output integral {output_value} vs closed form {exact}"
+    );
+    assert!(
+        (output_value - probe_value).abs() < 1e-5 * exact,
+        "output integral {output_value} vs adaptive probe {probe_value}"
+    );
+    // Two solver segments (before / after the second dose) contributed.
+    assert_eq!(metric(&output, 0, "auc").certificate.evaluations, 2);
+}
+
+#[test]
+fn ode_output_integral_over_an_interior_window_and_time_weighted_average() {
+    let doses = [(0.0, 100.0), (6.0, 60.0)];
+    let policy = RuntimePolicy::default();
+    let (start, end) = (2.0, 9.0);
+    let a_start = mm_amount(100.0, start);
+    let a_before_second = mm_amount(100.0, 6.0);
+    let exact = mm_auc(a_start, 6.0 - start) + mm_auc(a_before_second + 60.0, end - 6.0);
+    let report = mm_metric(
+        &doses,
+        &mm_request(
+            start,
+            end,
+            None,
+            IntegrationMethod::OdeOutputIntegral,
+            vec![
+                ("auc", MetricKind::Integral),
+                ("twa", MetricKind::TimeWeightedAverage),
+            ],
+        ),
+        &policy,
+    )
+    .unwrap();
+    let (auc, _) = auc_of(&report, "auc");
+    let (twa, _) = auc_of(&report, "twa");
+    assert!((auc - exact).abs() < 1e-6 * exact, "{auc} vs {exact}");
+    assert!((twa - exact / (end - start)).abs() < 1e-6 * exact / (end - start));
+}
+
+#[test]
+fn ode_output_integral_honours_the_declared_scale_and_a_tighter_tolerance_moves_toward_the_truth() {
+    let doses = [(0.0, 100.0)];
+    let policy = RuntimePolicy::default();
+    let exact = mm_auc(100.0, 12.0);
+    let mut scaled = mm_request(
+        0.0,
+        12.0,
+        Some(EventSide::After),
+        IntegrationMethod::OdeOutputIntegral,
+        vec![("auc", MetricKind::Integral)],
+    );
+    scaled.target.scale = Some(Scale {
+        factor: 1000.0,
+        output_unit: "ug*h".into(),
+    });
+    let (value, _) = auc_of(&mm_metric(&doses, &scaled, &policy).unwrap(), "auc");
+    assert!((value - 1000.0 * exact).abs() < 1e-6 * 1000.0 * exact);
+
+    // A loose output tolerance is honoured by diffsol (looser error, still in its budget), and the
+    // default is at least as accurate as the loose setting.
+    let error_at = |absolute: f64, relative: f64| {
+        let mut request = mm_request(
+            0.0,
+            12.0,
+            Some(EventSide::After),
+            IntegrationMethod::OdeOutputIntegral,
+            vec![("auc", MetricKind::Integral)],
+        );
+        request.numerics.absolute_tolerance = absolute;
+        request.numerics.relative_tolerance = relative;
+        let (value, _) = auc_of(&mm_metric(&doses, &request, &policy).unwrap(), "auc");
+        (value - exact).abs()
+    };
+    let loose = error_at(1e-2, 1e-2);
+    let tight = error_at(1e-10, 1e-10);
+    assert!(tight <= loose + 1e-12, "tight {tight} vs loose {loose}");
+    assert!(tight < 1e-7 * exact, "tight error {tight}");
+}
+
+#[test]
+fn ode_output_integral_is_explicitly_unsupported_where_it_has_no_meaning() {
+    // An analytical kernel has no ODE to integrate.
+    let (model, population, hash) = fixture();
+    let mut analytic = request(vec![("auc", MetricKind::Integral)], 24.0);
+    analytic.numerics.integration_method = IntegrationMethod::OdeOutputIntegral;
+    let error = compute_derived_metrics(
+        &model,
+        &population,
+        &analytic,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, mantra_types::MantraError::Unsupported(_)),
+        "{error:?}"
+    );
+
+    let doses = [(0.0, 100.0)];
+    let policy = RuntimePolicy::default();
+    // A sampled trajectory has no continuous trajectory to integrate.
+    let mut sampled = mm_request(
+        0.0,
+        12.0,
+        Some(EventSide::After),
+        IntegrationMethod::OdeOutputIntegral,
+        vec![("auc", MetricKind::Integral)],
+    );
+    sampled.trajectory = TrajectorySpec::SampledPrediction {
+        times: vec![0.0, 4.0, 12.0],
+        interpolation: SampleInterpolation::LinearTrapezoid,
+        event_side: Some(EventSide::After),
+    };
+    assert!(matches!(
+        mm_metric(&doses, &sampled, &policy).unwrap_err(),
+        mantra_types::MantraError::Unsupported(_)
+    ));
+
+    // A request the method cannot affect is rejected rather than silently ignoring the setting.
+    let extrema_only = mm_request(
+        0.0,
+        12.0,
+        Some(EventSide::After),
+        IntegrationMethod::OdeOutputIntegral,
+        vec![("cmax", MetricKind::Maximum)],
+    );
+    assert!(matches!(
+        mm_metric(&doses, &extrema_only, &policy).unwrap_err(),
+        mantra_types::MantraError::Validation(_)
+    ));
+
+    // MANTRA's own Rodas4 stepper has no output integration; refuse rather than fall back.
+    let rodas = RuntimePolicy {
+        generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+            value_only: mantra_model::GenericOdeSolverMethod::Rodas4,
+            ..Default::default()
+        },
+        ..RuntimePolicy::default()
+    };
+    let integral = mm_request(
+        0.0,
+        12.0,
+        Some(EventSide::After),
+        IntegrationMethod::OdeOutputIntegral,
+        vec![("auc", MetricKind::Integral)],
+    );
+    assert!(matches!(
+        mm_metric(&doses, &integral, &rodas).unwrap_err(),
+        mantra_types::MantraError::Unsupported(_)
+    ));
+}
+
+#[test]
+fn ode_output_integral_works_with_every_diffsol_backed_solver() {
+    let doses = [(0.0, 100.0), (6.0, 60.0)];
+    let exact = mm_auc(100.0, 6.0) + mm_auc(mm_amount(100.0, 6.0) + 60.0, 6.0);
+    for method in [
+        mantra_model::GenericOdeSolverMethod::Bdf,
+        mantra_model::GenericOdeSolverMethod::Esdirk34,
+        mantra_model::GenericOdeSolverMethod::Tsit45,
+    ] {
+        let policy = RuntimePolicy {
+            generic_ode_solver: mantra_model::GenericOdeSolverPolicy {
+                value_only: method,
+                ..Default::default()
+            },
+            ..RuntimePolicy::default()
+        };
+        let report = mm_metric(
+            &doses,
+            &mm_request(
+                0.0,
+                12.0,
+                Some(EventSide::After),
+                IntegrationMethod::OdeOutputIntegral,
+                vec![("auc", MetricKind::Integral)],
+            ),
+            &policy,
+        )
+        .unwrap();
+        let (value, _) = auc_of(&report, "auc");
+        assert!(
+            (value - exact).abs() < 1e-5 * exact,
+            "{method:?}: {value} vs {exact}"
+        );
+    }
 }

@@ -184,17 +184,23 @@ def metric(kind, id, **fields):
     return {"id": id, "kind": kind, **fields}
 
 
-def request(endpoint, trajectory, metrics, population=None, scale=None):
+def request(endpoint, trajectory, metrics, population=None, scale=None, numerics=None):
     target = {"endpoint": endpoint}
     if scale:
         target["scale"] = scale
-    return {
+    body = {
         "schema_version": SCHEMA,
         "target": target,
         "trajectory": trajectory,
         "metrics": metrics,
         "population": population or {"kind": "typical"},
     }
+    if numerics:
+        body["numerics"] = numerics
+    return body
+
+
+OUTPUT_INTEGRAL = {"integration_method": "ode_output_integral"}
 
 
 def continuous(start, end, side="after"):
@@ -427,6 +433,43 @@ def main(root):
             ),
             "tolerance": 1e-4,
         },
+        *[
+            {
+                "id": f"{group}_{name}",
+                "title": f"Stage 4 comparison: {title}, `{name}`",
+                "method_group": group, "method": name,
+                "model": pd[0], "events": pd[1], "trajectory": "indirect_response",
+                "request": request(
+                    endpoint, continuous(0.0, 48.0),
+                    [metric("integral", "auc"), metric("time_weighted_average", "twa")],
+                    numerics=numerics),
+                "tolerance": 1e-5,
+            }
+            for group, title, endpoint in (
+                ("pd_response_auc", "PD response AUC and TWA (`generic_ode`)", "RESP"),
+                ("pd_concentration_auc", "PK endpoint AUC and TWA (`generic_ode`)", "CONC"),
+            )
+            for name, numerics in (("adaptive_probe", None), ("ode_output_integral", OUTPUT_INTEGRAL))
+        ],
+        *[
+            {
+                "id": f"pd_population_{name}",
+                "title": f"Stage 4 comparison: 500 keyed draws of the PD response AUC, `{name}`",
+                "layer": "method_comparison", "method_group": "pd_population_auc", "method": name,
+                "model": pd[0], "events": pd[1], "trajectory": "indirect_response",
+                "request": request(
+                    "RESP",
+                    continuous(0.0, 48.0),
+                    [metric("integral", "auc_response"),
+                     metric("time_weighted_average", "twa_response")],
+                    population={"kind": "population", "draws": 500,
+                                "quantiles": [0.05, 0.5, 0.95], "seed": 20260930},
+                    numerics=numerics,
+                ),
+                "tolerance": 1e-5,
+            }
+            for name, numerics in (("adaptive_probe", None), ("ode_output_integral", OUTPUT_INTEGRAL))
+        ],
         {
             "id": "oral_population",
             "title": "Population layer: per-draw metric distributions (2000 keyed draws)",
@@ -478,10 +521,10 @@ def main(root):
     def dose(offset, amount, route="iv"):
         return {"kind": "dose", "offset": offset, "administration": route, "amount": amount}
 
-    def steady(tau, endpoint, metrics, cycle, burn_in, side_end="before"):
+    def steady(tau, endpoint, metrics, cycle, burn_in, side_end="before", numerics=None):
         traj = {"kind": "continuous_prediction", "window": {"start": 0.0, "end": tau},
                 "event_side": "after", "end_event_side": side_end}
-        r = request(endpoint, traj, metrics)
+        r = request(endpoint, traj, metrics, numerics=numerics)
         r["regimen"] = {"cycle": cycle, "period": tau, "burn_in": burn_in}
         return r
 
@@ -541,6 +584,21 @@ def main(root):
             ], [dose(0.0, 100.0)], converge(1e-7, 1e-7, 2, 400)),
             "tolerance": 1e-4,
         },
+        *[
+            {
+                "id": f"steady_state_pd_auc_{name}",
+                "title": f"Stage 4 comparison: steady-state PD response AUC and TWA, `{name}`",
+                "layer": "regimen", "regimen_kind": "pd",
+                "method_group": "steady_state_pd_auc", "method": name,
+                "model": pd[0], "events": bare, "trajectory": "regimen",
+                "request": steady(24.0, "RESP", [
+                    metric("integral", "auc"),
+                    metric("time_weighted_average", "twa"),
+                ], [dose(0.0, 100.0)], converge(1e-7, 1e-7, 2, 400), numerics=numerics),
+                "tolerance": 1e-5,
+            }
+            for name, numerics in (("adaptive_probe", None), ("ode_output_integral", OUTPUT_INTEGRAL))
+        ],
         {
             "id": "fixed_cycles_iv",
             "title": "Fixed cycles: a finite repeated-dose simulation, never called converged",

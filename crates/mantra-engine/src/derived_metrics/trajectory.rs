@@ -28,8 +28,8 @@ use crate::derived_metrics::primitives::{self, Extremum, Outcome, Sampler, Segme
 use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
 use crate::derived_metrics::report::{MetricCertificate, MetricResult, MetricStatus};
 use crate::derived_metrics::request::{
-    CensoringPolicy, EventSide, MetricKind, MetricSpec, NumericsPolicy, ObservationCensoring,
-    SampleInterpolation, TrajectorySpec,
+    CensoringPolicy, EventSide, IntegrationMethod, MetricKind, MetricSpec, NumericsPolicy,
+    ObservationCensoring, SampleInterpolation, TrajectorySpec,
 };
 use crate::rng::KeyedRng;
 use mantra_data::{EventKind, SubjectEvents};
@@ -171,6 +171,61 @@ impl KernelSampler<'_> {
     }
 }
 
+impl KernelSampler<'_> {
+    /// `∫` of the (scaled) endpoint trajectory over the positive-length span of the window, from
+    /// diffsol's output integration instead of probe refinement (issue #64 stage 4). The window is
+    /// the union of the sampler's segments; its two edges are injected as probe records so every
+    /// solver segment lies wholly inside or outside it. `evaluations` counts integrated segments
+    /// and the certificate carries no error estimate (diffsol does not expose one).
+    pub(crate) fn output_integral(&mut self, numerics: &NumericsPolicy) -> Result<Outcome> {
+        let spans: Vec<&Segment> = self
+            .segments
+            .iter()
+            .filter(|segment| segment.length() > 0.0)
+            .collect();
+        let (Some(first), Some(last)) = (spans.first(), spans.last()) else {
+            return Ok(primitives::empty_window_outcome("empty_window"));
+        };
+        let (start, end) = (first.start, last.end);
+        let with_probes = lower_probes_for_execution(
+            self.scenario,
+            &self.endpoint,
+            &[
+                (start, AnalysisProbeSide::After),
+                (end, AnalysisProbeSide::Before),
+            ],
+        );
+        let mut window = crate::ode::WindowIntegral {
+            endpoint: self.endpoint_index,
+            start,
+            end,
+            absolute_tolerance: numerics.absolute_tolerance,
+            relative_tolerance: numerics.relative_tolerance,
+            value: 0.0,
+            segments: 0,
+        };
+        crate::evaluate_ode_window_integral(
+            self.model,
+            &with_probes,
+            self.eta,
+            self.solver,
+            &mut window,
+        )?;
+        self.evaluations += window.segments;
+        Ok(Outcome::new(
+            MetricStatus::Ok,
+            Some(self.factor * window.value),
+            None,
+            primitives::Effort {
+                evaluations: window.segments,
+                refinements: 0,
+                estimated_error: None,
+                reason: "ode_output_integral",
+            },
+        ))
+    }
+}
+
 impl Sampler for KernelSampler<'_> {
     fn segments(&self) -> &[Segment] {
         &self.segments
@@ -287,10 +342,23 @@ pub(crate) fn evaluate_continuous(
     let mut results = Vec::with_capacity(metrics.len());
     for spec in metrics {
         let outcome = match &spec.kind {
-            MetricKind::Integral => primitives::integral(sampler, numerics)?,
-            MetricKind::TimeWeightedAverage => {
-                primitives::time_weighted_average(sampler, numerics)?
-            }
+            MetricKind::Integral => match numerics.integration_method {
+                IntegrationMethod::AdaptiveProbe => primitives::integral(sampler, numerics)?,
+                IntegrationMethod::OdeOutputIntegral => sampler.output_integral(numerics)?,
+            },
+            MetricKind::TimeWeightedAverage => match numerics.integration_method {
+                IntegrationMethod::AdaptiveProbe => {
+                    primitives::time_weighted_average(sampler, numerics)?
+                }
+                IntegrationMethod::OdeOutputIntegral => {
+                    let length: f64 = sampler.segments().iter().map(Segment::length).sum();
+                    let mut outcome = sampler.output_integral(numerics)?;
+                    if length > 0.0 {
+                        outcome.value = outcome.value.map(|value| value / length);
+                    }
+                    outcome
+                }
+            },
             MetricKind::Maximum => {
                 primitives::extremum(sampler, Extremum::Maximum, None, numerics)?
             }

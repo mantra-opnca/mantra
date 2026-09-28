@@ -93,6 +93,7 @@ fn integral_reports_not_converged_when_refinement_is_capped() {
         absolute_tolerance: 1e-14,
         relative_tolerance: 0.0,
         maximum_refinements: 1,
+        ..NumericsPolicy::default()
     };
     let f = |t: f64| (-(t - 5.1).powi(2) / 0.001).exp();
     let out = integral(&mut one(0.0, 10.0, f), &strict).unwrap();

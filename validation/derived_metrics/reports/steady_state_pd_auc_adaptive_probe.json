@@ -1,0 +1,149 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "model_id": "indirect-response-inhibited-production",
+  "model_hash": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
+  "scenario_fingerprint": "7ec47417ea8b17cbcc2424573bbc5b929c9649ae346e60494f00dd45f82d488f",
+  "request_hash": "66a7b6d72bc41085c4fc47593b10470daa25d920192465ad6e096494f13e3853",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha1",
+    "target": {
+      "endpoint": "RESP"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after",
+      "end_event_side": "before"
+    },
+    "metrics": [
+      {
+        "id": "auc",
+        "kind": "integral"
+      },
+      {
+        "id": "twa",
+        "kind": "time_weighted_average"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "regimen": {
+      "cycle": [
+        {
+          "kind": "dose",
+          "offset": 0.0,
+          "administration": "iv",
+          "amount": 100.0
+        }
+      ],
+      "period": 24.0,
+      "burn_in": {
+        "kind": "periodic_convergence",
+        "absolute_tolerance": 1e-7,
+        "relative_tolerance": 1e-7,
+        "consecutive_cycles": 2,
+        "maximum_cycles": 400
+      }
+    }
+  },
+  "endpoint_id": "RESP",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after",
+      "end_event_side": "before"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 321.78017252403976,
+          "certificate": {
+            "evaluations": 77,
+            "refinements": 2,
+            "estimated_error": 0.00003304507859838897,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "twa",
+          "status": "ok",
+          "value": 13.407507188501656,
+          "certificate": {
+            "evaluations": 77,
+            "refinements": 2,
+            "estimated_error": 1.3768782749328739e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ],
+      "steady_state": {
+        "policy": "periodic_convergence",
+        "cycles_simulated": 7,
+        "analysed_cycle_start": 144.0,
+        "converged": true,
+        "criterion": {
+          "norm": "max over compartments of |s_k - s_(k-1)| / (atol + rtol * |s_k|), the pre-dose state at successive cycle starts",
+          "state_components": [
+            "Central",
+            "Response"
+          ],
+          "absolute_tolerance": 1e-7,
+          "relative_tolerance": 1e-7,
+          "consecutive_cycles": 2,
+          "maximum_cycles": 400,
+          "cycles_attempted": 6,
+          "final_residual": 0.00016959652925594578,
+          "residual_history": [
+            4514461.331076521,
+            37015.485784617544,
+            304.622384044432,
+            2.5069966931928276,
+            0.020631342335695673,
+            0.00016959652925594578
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -23,7 +23,7 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
 | 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
 | 3 | Periodic regimens and steady-state certification | **shipped**, evidence below |
-| 4 | diffsol output integration / cached traces | measured, not built (see below) |
+| 4 | diffsol output integration (`integration_method: ode_output_integral`) for `generic_ode` integrals | **shipped** behind a parity gate; dense-trace cache measured, not built |
 | 4 | Residual unexplained variability: `observed_outcome`, censoring policies, `linear_up_log_down` | **shipped**, evidence below |
 
 ## Figures
@@ -43,7 +43,7 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 ## Results by case
 
-**103/103 results across 16 scenarios agree with the independent reference.**
+**115/115 results across 16 scenarios agree with the independent reference.**
 
 ### One-compartment oral, continuous trajectory (`oral_continuous`)
 
@@ -361,6 +361,8 @@ independently from `solve_ivp` boundary states:
 | `steady_state_oral_bid` | periodic_convergence | True / True | 7 / 7 | 3 | 2.2e-12 |
 | `steady_state_two_compartment` | periodic_convergence | True / True | 48 / 48 | 30 | 2.8e-10 |
 | `steady_state_pd` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
+| `steady_state_pd_auc_adaptive_probe` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
+| `steady_state_pd_auc_ode_output_integral` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
 | `fixed_cycles_iv` | fixed_cycles | False / False | 4 / 4 | 0 | — |
 | `not_converged_iv` | periodic_convergence | False / False | 3 / 3 | 3 | 4.2e-15 |
 
@@ -479,28 +481,23 @@ Subject-1 statistics, `oral_observed` (4,000 noise draws):
 * **Not supported (explicit errors):** EBE-referenced individuals, `dose_values` models, smooth-imputed
   covariates, `iov_lumped`, occasion- and group-level random effects, and derivative-order paths.
 
-## Performance gate (stage 4)
+## Performance gate and diffsol output integration (stage 4)
 
-Stage 4 (diffsol `integrate_out` integrals, cached dense traces) was to be built only if measured
-to matter. Measured with the release CLI on the cases above (one run each, wall clock, so
-indicative rather than a committed benchmark):
+The common path integrates by adaptive Simpson refinement over batched trajectory probes, for every kernel, and stays the reference definition. `numerics.integration_method = "ode_output_integral"` is an opt-in replacement for `integral` and `time_weighted_average` of a **continuous** trajectory on `generic_ode`: the solver integrates the endpoint compartment itself (diffsol `integrate_out`, `out_atol` = `absolute_tolerance`, `out_rtol` = `relative_tolerance`, error-controlled with the state), one solver run per segment between dose/reset/covariate boundaries, seeded through the same vector field as the value-only path. It changes the quadrature, never the estimand: both paths read the same scenario, the same latent draws and the same scale, and the report names which one produced a value (`certificate.termination_reason`). It carries no error estimate (diffsol exposes none), so `estimated_error` is empty. Any other kernel, a `rodas4` value-only solver, a sampled or observed trajectory, and a request with no integral metric are explicit errors, never a silent fallback.
 
-| case | realisations | trajectory reads | wall time |
-|---|---:|---:|---:|
-| `oral_continuous` | 2 | 1,456 | 0.01 s |
-| `pd_response` (`generic_ode`, 7 metrics) | 1 | 469 | 0.02 s |
-| `oral_population` (2,000 draws x 2 subjects x 4 metrics) | 4,000 | 1,261,182 | 0.34 s |
-| `oral_parameter_uncertainty` (20 x 100 draws x 2 subjects) | 4,000 | 1,211,584 | 0.30 s |
-| `steady_state_two_compartment` (500-cycle cap) | 1 | 165 | 0.04 s |
-| `steady_state_pd` (`generic_ode`, 401-cycle scenario) | 1 | 353 | 5.1 s -> 0.7 s |
+**4/4 case pairs agree.** Each pair is two cases identical in model, scenario, metric list and latent draws, differing only in `integration_method`; the largest relative difference between any pair of reported values is the second-to-last column, against a declared tolerance of 1e-05. Both are also recomputed independently by `derived_metrics_oracle.py` (`solve_ivp` at `rtol = 1e-13`), which is what pins them to the truth rather than only to each other. Times are wall clock of the release CLI (best of 5 runs, process start-up included), so they are indicative, not a benchmark.
 
-The one hot spot the measurement found was structural, not numerical: every trajectory read
-re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401
-burn-in cycles on each of a metric's hundreds of reads. Truncating the metrics scenario to the
-analysed cycle (its state depends only on what came before) took it from 5.1 s to 0.7 s, with the
-results unchanged. Nothing else is slow enough to justify a second, unchecked definition of AUC, so
-the diffsol output-integral fast path and trace caches are **not built**; if a workload later needs
-them they must first agree exactly with this common adaptive path.
+| pair | values compared | max relative difference | `adaptive_probe` | `ode_output_integral` |
+|---|---:|---:|---:|---:|
+| `pd_response_auc` | 2 | 2.35e-08 | 0.006 s | 0.005 s |
+| `pd_concentration_auc` | 2 | 3.08e-08 | 0.006 s | 0.005 s |
+| `pd_population` | 4 | 2.27e-08 | 0.070 s | 0.033 s |
+| `steady_state_pd_auc` | 2 | 5.06e-08 | 0.044 s | 0.042 s |
+
+**What the measurement says.** Single-subject requests are dominated by process start-up, so the output integral is not measurably faster there; the `pd_population_auc` pair (500 keyed draws x 2 subjects x 2 metrics) is where the per-read cost shows. Earlier measurement (single runs) found one structural hot spot instead: every probe read re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401 burn-in cycles on each of a metric's hundreds of reads (5.1 s -> 0.7 s once the metrics scenario was truncated to the analysed cycle, results unchanged). The dense-trace cache is still **not built**: nothing measured needs it, and a cache would be a second, unchecked route to the same trajectory.
+
+Unit tests in `crates/mantra-engine/tests/derived_metrics.rs` add a Michaelis-Menten reference computed here from the implicit first integral (bisection, no ODE solver): a two-dose window and an interior window (both must split at the second bolus, which the reference is checked to be sensitive to), the declared scale, a tolerance sweep, all three diffsol-backed solvers, and every rejection path.
+
 
 ## Known limits
 
@@ -511,4 +508,5 @@ them they must first agree exactly with this common adaptive path.
   flat (an ODE solution converging to it) is measured as flat only if it agrees to
   `absolute_tolerance * 1e-4`.
 * Every trajectory read is one full subject execution; batching only happens within a grid. This is
-  the simplest correct path (stage 4 is where caching would be measured).
+  the reference path; `ode_output_integral` replaces it for `generic_ode` integrals only (see the
+  stage 4 section).

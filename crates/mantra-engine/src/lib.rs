@@ -4462,6 +4462,46 @@ pub(crate) fn evaluate_probes(
     }
 }
 
+/// The error-controlled integral of one endpoint's compartment over `integral`'s window, through
+/// diffsol's output integration (issue #64 stage 4). `subject` must already carry the
+/// `analysis_probe` records that put the window edges in the event stream. `generic_ode` only:
+/// every other kernel's trajectory is answered by `evaluate_probes` and integrated by the common
+/// adaptive-probe path.
+pub(crate) fn evaluate_ode_window_integral(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    integral: &mut ode::WindowIntegral,
+) -> Result<()> {
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    let CompiledComponent::GenericOde(_) = &model.kernel else {
+        return Err(MantraError::Unsupported(
+            "integration_method `ode_output_integral` needs a `generic_ode` component; every \
+             other kernel uses `adaptive_probe`"
+                .into(),
+        ));
+    };
+    let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+    ode::simulate_subject_ode_forward_integrating(
+        model,
+        subject,
+        &fixed,
+        &random,
+        true,
+        generic_ode_solver,
+        None,
+        Some(integral),
+    )?;
+    Ok(())
+}
+
 fn normal_cdf(z: f64) -> f64 {
     // Abramowitz-Stegun 7.1.26, used in log-space at the call boundary.
     let x = z.abs();

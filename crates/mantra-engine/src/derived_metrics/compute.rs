@@ -55,6 +55,33 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
                 .into(),
         ));
     }
+    if numerics.integration_method
+        == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
+    {
+        if !matches!(
+            request.trajectory,
+            TrajectorySpec::ContinuousPrediction { .. }
+        ) {
+            return Err(MantraError::Unsupported(
+                "integration_method `ode_output_integral` integrates the continuous trajectory; a \
+                 sampled or observed_outcome trajectory has none (its integral is a declared \
+                 interpolation rule over the samples)"
+                    .into(),
+            ));
+        }
+        if !request.metrics.iter().any(|metric| {
+            matches!(
+                metric.kind,
+                MetricKind::Integral | MetricKind::TimeWeightedAverage
+            )
+        }) {
+            return Err(MantraError::Validation(
+                "integration_method `ode_output_integral` only affects integral and \
+                 time_weighted_average; the request has neither"
+                    .into(),
+            ));
+        }
+    }
     if let Some(scale) = &request.target.scale {
         if !(scale.factor.is_finite() && scale.factor > 0.0) || scale.output_unit.trim().is_empty()
         {
@@ -168,7 +195,33 @@ fn validate_stochastic(
     Ok(())
 }
 
-fn validate_model(model: &ExecutableModelPlan) -> Result<()> {
+fn validate_model(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if request.numerics.integration_method
+        == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
+    {
+        if !matches!(model.kernel, mantra_model::CompiledComponent::GenericOde(_)) {
+            return Err(MantraError::Unsupported(
+                "integration_method `ode_output_integral` needs a `generic_ode` component; every \
+                 other kernel uses `adaptive_probe`"
+                    .into(),
+            ));
+        }
+        if matches!(
+            policy.generic_ode_solver.value_only,
+            mantra_model::GenericOdeSolverMethod::Rodas4
+                | mantra_model::GenericOdeSolverMethod::Rodas4Jet
+        ) {
+            return Err(MantraError::Unsupported(
+                "integration_method `ode_output_integral` needs a diffsol-backed generic_ode \
+                 solver (bdf, esdirk34 or tsit45); the rodas4 steppers have no output integration"
+                    .into(),
+            ));
+        }
+    }
     crate::reject_occasion_level_random_effects(model, "derived metrics")?;
     crate::reject_group_level_random_effects(model, "derived metrics")?;
     if !model.iov_lumped.is_empty() {
@@ -527,7 +580,7 @@ fn run(
     validate_request(request)?;
     for draw in draws {
         if let Ok(model) = &draw.model {
-            validate_model(model)?;
+            validate_model(model, request, policy)?;
         }
     }
     let first_model = draws

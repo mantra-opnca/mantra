@@ -1,0 +1,49 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "RESP"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after",
+    "end_event_side": "before"
+  },
+  "metrics": [
+    {
+      "id": "auc",
+      "kind": "integral"
+    },
+    {
+      "id": "twa",
+      "kind": "time_weighted_average"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  },
+  "numerics": {
+    "integration_method": "ode_output_integral"
+  },
+  "regimen": {
+    "cycle": [
+      {
+        "kind": "dose",
+        "offset": 0.0,
+        "administration": "iv",
+        "amount": 100.0
+      }
+    ],
+    "period": 24.0,
+    "burn_in": {
+      "kind": "periodic_convergence",
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-07,
+      "consecutive_cycles": 2,
+      "maximum_cycles": 400
+    }
+  }
+}

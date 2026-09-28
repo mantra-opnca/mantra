@@ -1,0 +1,27 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "CONC"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 48.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc",
+      "kind": "integral"
+    },
+    {
+      "id": "twa",
+      "kind": "time_weighted_average"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

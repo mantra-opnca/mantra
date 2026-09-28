@@ -24,6 +24,7 @@ derived-metrics:
     python3 validation/scripts/generate_derived_metrics_fixtures.py .
     python3 validation/scripts/run_derived_metrics_cases.py .
     python3 validation/scripts/derived_metrics_oracle.py .
+    python3 validation/scripts/derived_metrics_method_timing.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/derived_metrics_observed.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_metrics.py .
 

@@ -1,0 +1,102 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "model_id": "indirect-response-inhibited-production",
+  "model_hash": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
+  "scenario_fingerprint": "94011f4a55fe97bb068e0000b5ef5b9b90133554e0c6d7492848097c354b04d9",
+  "request_hash": "1eb7d17f8d94a296a27d85546a30448a9474155458e412b5a9e7aa4bc3b5d804",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha1",
+    "target": {
+      "endpoint": "RESP"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 48.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc",
+        "kind": "integral"
+      },
+      {
+        "id": "twa",
+        "kind": "time_weighted_average"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "RESP",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 48.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 798.7924253719539,
+          "certificate": {
+            "evaluations": 85,
+            "refinements": 3,
+            "estimated_error": 0.00013559279175664093,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "twa",
+          "status": "ok",
+          "value": 16.641508861915707,
+          "certificate": {
+            "evaluations": 85,
+            "refinements": 3,
+            "estimated_error": 2.8248498282633527e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

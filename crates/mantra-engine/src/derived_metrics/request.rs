@@ -289,6 +289,10 @@ pub struct NumericsPolicy {
     pub relative_tolerance: f64,
     #[serde(default = "default_maximum_refinements")]
     pub maximum_refinements: usize,
+    /// How a continuous-trajectory `integral` / `time_weighted_average` is quadratured (issue #64
+    /// stage 4). It changes the numerical method only, never the estimand; the report echoes it.
+    #[serde(default, skip_serializing_if = "IntegrationMethod::is_default")]
+    pub integration_method: IntegrationMethod,
 }
 
 impl Default for NumericsPolicy {
@@ -297,7 +301,30 @@ impl Default for NumericsPolicy {
             absolute_tolerance: default_absolute_tolerance(),
             relative_tolerance: default_relative_tolerance(),
             maximum_refinements: default_maximum_refinements(),
+            integration_method: IntegrationMethod::default(),
         }
+    }
+}
+
+/// The quadrature behind a continuous-trajectory integral.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IntegrationMethod {
+    /// Adaptive Simpson refinement over batched trajectory probes, for every kernel. The
+    /// reference definition: the other method must agree with it.
+    #[default]
+    AdaptiveProbe,
+    /// diffsol's own error-controlled output integration (`integrate_out`, `out_atol` =
+    /// `absolute_tolerance`, `out_rtol` = `relative_tolerance`) of the endpoint compartment,
+    /// per segment between event boundaries. `generic_ode` with a diffsol-backed solver only;
+    /// any other kernel, solver or metric is an explicit `Unsupported`. Not available for the
+    /// noisy `observed_outcome` trajectory (no continuous trajectory to integrate).
+    OdeOutputIntegral,
+}
+
+impl IntegrationMethod {
+    pub fn is_default(&self) -> bool {
+        *self == Self::AdaptiveProbe
     }
 }
 

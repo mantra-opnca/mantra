@@ -44,6 +44,28 @@
   "passed": true
  },
  {
+  "case": "steady_state_pd_auc_adaptive_probe",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 6,
+  "oracle_analysed_cycle": 6,
+  "max_relative_residual_difference": 3.823966961816201e-06,
+  "residuals_compared": 2,
+  "passed": true
+ },
+ {
+  "case": "steady_state_pd_auc_ode_output_integral",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 6,
+  "oracle_analysed_cycle": 6,
+  "max_relative_residual_difference": 3.823966961816201e-06,
+  "residuals_compared": 2,
+  "passed": true
+ },
+ {
   "case": "fixed_cycles_iv",
   "policy": "fixed_cycles",
   "mantra_converged": false,

@@ -1,0 +1,42 @@
+[
+ {
+  "probe_case": "pd_response_auc_adaptive_probe",
+  "output_case": "pd_response_auc_ode_output_integral",
+  "compared_values": 2,
+  "max_relative_difference": 2.3481353252384197e-08,
+  "tolerance": 1e-05,
+  "probe_seconds": 0.005945084000000003,
+  "output_seconds": 0.005112500000000006,
+  "passed": true
+ },
+ {
+  "probe_case": "pd_concentration_auc_adaptive_probe",
+  "output_case": "pd_concentration_auc_ode_output_integral",
+  "compared_values": 2,
+  "max_relative_difference": 3.0825333026230126e-08,
+  "tolerance": 1e-05,
+  "probe_seconds": 0.005662416999999989,
+  "output_seconds": 0.0051217499999999805,
+  "passed": true
+ },
+ {
+  "probe_case": "pd_population_adaptive_probe",
+  "output_case": "pd_population_ode_output_integral",
+  "compared_values": 4,
+  "max_relative_difference": 2.2709985823870657e-08,
+  "tolerance": 1e-05,
+  "probe_seconds": 0.07046233299999999,
+  "output_seconds": 0.033271750000000044,
+  "passed": true
+ },
+ {
+  "probe_case": "steady_state_pd_auc_adaptive_probe",
+  "output_case": "steady_state_pd_auc_ode_output_integral",
+  "compared_values": 2,
+  "max_relative_difference": 5.0556922996582565e-08,
+  "tolerance": 1e-05,
+  "probe_seconds": 0.04428979099999997,
+  "output_seconds": 0.04183312500000003,
+  "passed": true
+ }
+]

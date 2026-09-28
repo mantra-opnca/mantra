@@ -1,0 +1,37 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "RESP"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 48.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_response",
+      "kind": "integral"
+    },
+    {
+      "id": "twa_response",
+      "kind": "time_weighted_average"
+    }
+  ],
+  "population": {
+    "kind": "population",
+    "draws": 500,
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ],
+    "seed": 20260930
+  },
+  "numerics": {
+    "integration_method": "ode_output_integral"
+  }
+}
