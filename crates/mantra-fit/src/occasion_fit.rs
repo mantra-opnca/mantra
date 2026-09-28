@@ -450,6 +450,13 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     initial.reject_any_held("fit_trust_region_occasion_experimental")?;
+    // Issue #81 axis 3 phase 5: this experimental fitter has no engine-level closure/information-
+    // module support for a residual-effect binding at any level yet (phase 8 adds Occasion/Period).
+    // Without this guard a declared binding was silently unapplied rather than rejected.
+    mantra_engine::reject_residual_effect_bindings(
+        initial,
+        "fit_trust_region_occasion_experimental",
+    )?;
     let fit = &config.fit;
     crate::clear_closure_cache();
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
@@ -1237,6 +1244,80 @@ pub(crate) mod tests {
             .find(|p| p.id.0 == id)
             .unwrap()
             .value
+    }
+
+    /// [`iov_plan`]'s model with a Subject-level residual-effect binding added
+    /// (`SIGMA_ADD` bound to `ETA_CL`).
+    pub(crate) fn iov_plan_with_residual_binding(
+        cl: f64,
+        v: f64,
+        omega_variance: f64,
+        pi_variance: f64,
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "occasion-fit-residual-binding-test",
+                "parameters": [
+                    {"id": "CL", "value": cl, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega_variance]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi_variance]],
+                     "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}
+                        ]}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ],
+                "residual_effects": [
+                    {"id": "ROG_SIGMA_ADD", "scale": "SIGMA_ADD", "effect": "ETA_CL"}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+    /// Subject-level one) passed through this experimental fitter silently unapplied rather than
+    /// erroring, since no engine-level closure/information-module support exists for it here yet.
+    #[test]
+    fn a_residual_effect_binding_is_rejected_by_name() {
+        let plan = iov_plan_with_residual_binding(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&plan, 4);
+        let error = fit_trust_region_occasion_experimental(
+            &plan,
+            &population,
+            &policy(),
+            &fit_config(OccasionInnerTreatment::WarmStart),
+        )
+        .expect_err("a residual-effect binding must be rejected, not silently unapplied");
+        assert!(error.to_string().contains("residual-effect"), "{error}");
     }
 
     /// Every inner treatment is a different path to the same objective: all four converge, agree

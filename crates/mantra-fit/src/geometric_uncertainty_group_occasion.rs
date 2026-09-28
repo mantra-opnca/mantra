@@ -166,6 +166,10 @@ impl<'a> GroupOccasionMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
+        // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
+        // residual-effect binding at any level yet (phase 10 adds Group+Occasion). Without this
+        // guard a declared binding was silently unapplied rather than rejected.
+        mantra_engine::reject_residual_effect_bindings(model, "GroupOccasionMetricField::new")?;
         Ok(Self {
             model,
             population,
@@ -1009,6 +1013,35 @@ mod tests {
             eta_max_iterations: 200,
             ..RuntimePolicy::default()
         }
+    }
+
+    /// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+    /// Subject-level one) passed through this uncertainty metric field silently unapplied rather
+    /// than erroring, since no engine-level closure/information-module support exists for it here
+    /// yet.
+    #[test]
+    fn new_rejects_a_residual_effect_binding() {
+        let model = group_occasion_plan();
+        let mut value = serde_json::to_value(&model.model).unwrap();
+        value["residual_effects"] = json!([
+            {"id": "ROG_SIGMA_ADD", "scale": "SIGMA_ADD", "effect": "ETA_CL"}
+        ]);
+        let synthetic_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let bound_model = synthetic_model.compile().unwrap();
+        let population = fixture();
+        let policy = policy();
+        let error = GroupOccasionMetricField::new(
+            &bound_model,
+            &population,
+            &policy,
+            GroupOccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-4,
+            1e-6,
+        )
+        .err()
+        .unwrap();
+        assert!(error.to_string().contains("residual-effect"), "{error}");
     }
 
     /// The metric is symmetric, finite, and well-conditioned (a positive-definite `MetricTensor`

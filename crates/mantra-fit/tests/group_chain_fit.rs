@@ -531,3 +531,32 @@ fn a_forest_of_unrelated_root_tiers_is_rejected_by_name() {
             .expect_err("a forest of unrelated root tiers must be rejected, not silently fit");
     assert!(error.to_string().contains("forest"), "{error}");
 }
+
+/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+/// Subject-level one) passed through this experimental fitter silently unapplied rather than
+/// erroring, since no engine-level closure/information-module support exists for it here yet.
+#[test]
+fn a_residual_effect_binding_is_rejected_by_name() {
+    use mantra_model::{ExecutableModelPlan, ResidualEffectBinding, SemanticId as Sid};
+
+    let population = generate_population(1);
+    let mut model = group_chain_model(
+        TRUE_CL,
+        TRUE_V,
+        TRUE_SIGMA_ADD,
+        TRUE_OMEGA_VAR,
+        TRUE_SIGMA_SITE_VAR,
+        Some(TRUE_SIGMA_STUDY_VAR),
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: Sid("ROG_SIGMA".into()),
+        scale: Sid("SIGMA".into()),
+        effect: Sid("ETA_CL".into()),
+    });
+    let plan: ExecutableModelPlan = model.compile().unwrap();
+    let config = fit_config();
+    let error =
+        fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
+            .expect_err("a residual-effect binding must be rejected, not silently unapplied");
+    assert!(error.to_string().contains("residual-effect"), "{error}");
+}

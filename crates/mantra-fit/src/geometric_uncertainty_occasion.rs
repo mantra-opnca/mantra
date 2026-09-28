@@ -172,6 +172,10 @@ impl<'a> OccasionMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
+        // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
+        // residual-effect binding at any level yet (phase 8 adds Occasion/Period). Without this
+        // guard a declared binding was silently unapplied rather than rejected.
+        mantra_engine::reject_residual_effect_bindings(model, "OccasionMetricField::new")?;
         Ok(Self {
             model,
             population,
@@ -746,7 +750,9 @@ fn assemble_occasion_metric_dense(blocks: &OccasionExpectedInformationBlocks) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::occasion_fit::tests::{iov_plan, synthetic_cohort, START, TRUTH};
+    use crate::occasion_fit::tests::{
+        iov_plan, iov_plan_with_residual_binding, synthetic_cohort, START, TRUTH,
+    };
 
     fn policy() -> RuntimePolicy {
         RuntimePolicy {
@@ -855,6 +861,28 @@ mod tests {
             error.to_string().contains("period-level Rho block"),
             "{error}"
         );
+    }
+
+    /// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+    /// Subject-level one) passed through this uncertainty metric field silently unapplied rather
+    /// than erroring, since no engine-level closure/information-module support exists for it here
+    /// yet.
+    #[test]
+    fn new_rejects_a_residual_effect_binding() {
+        let model = iov_plan_with_residual_binding(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&model, 4);
+        let policy = policy();
+        let error = OccasionMetricField::new(
+            &model,
+            &population,
+            &policy,
+            OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-6,
+        )
+        .err()
+        .unwrap();
+        assert!(error.to_string().contains("residual-effect"), "{error}");
     }
 
     #[test]

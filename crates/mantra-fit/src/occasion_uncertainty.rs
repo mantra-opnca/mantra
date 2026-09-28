@@ -225,6 +225,14 @@ pub fn estimate_occasion_parameter_uncertainty(
                 .into(),
         ));
     }
+    // Issue #81 axis 3 phase 5: defense in depth alongside `OccasionMetricField::new`'s own guard
+    // (mirroring this module's existing pattern of re-checking invariants at more than one layer)
+    // — no engine-level closure/information-module support for a residual-effect binding at any
+    // level yet (phase 8 adds Occasion/Period).
+    mantra_engine::reject_residual_effect_bindings(
+        &model,
+        "estimate_occasion_parameter_uncertainty",
+    )?;
     // Issue #211: this function is always on the occasion-block path once the check above
     // passes — validate its rule's series/tag references against the event document's
     // declarations, mirroring the covariate check above (this recompiled plan bypasses

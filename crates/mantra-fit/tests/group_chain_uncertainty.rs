@@ -7,13 +7,51 @@
 #[path = "group_chain_fit.rs"]
 mod chain_fit;
 
+use mantra_fit::geometric_uncertainty_group_chain::{
+    GroupChainExperimentalMetricKind, GroupChainMetricField,
+};
 use mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental;
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
 use mantra_fit::uncertainty::{DofvQualificationPolicy, DrawConstruction, UncertaintyDrawRequest};
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, ExecutableModelPlan, ResidualEffectBinding, SemanticId};
 use serde_json::json;
+
+/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+/// Subject-level one) passed through this uncertainty metric field silently unapplied rather than
+/// erroring, since no engine-level closure/information-module support exists for it here yet.
+#[test]
+fn new_rejects_a_residual_effect_binding() {
+    let mut model = chain_fit::group_chain_model(
+        chain_fit::TRUE_CL,
+        chain_fit::TRUE_V,
+        chain_fit::TRUE_SIGMA_ADD,
+        chain_fit::TRUE_OMEGA_VAR,
+        chain_fit::TRUE_SIGMA_SITE_VAR,
+        Some(chain_fit::TRUE_SIGMA_STUDY_VAR),
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: SemanticId("ROG_SIGMA".into()),
+        scale: SemanticId("SIGMA".into()),
+        effect: SemanticId("ETA_CL".into()),
+    });
+    let plan: ExecutableModelPlan = model.compile().unwrap();
+    let population = chain_fit::generate_population(1);
+    let policy = chain_fit::eta_policy();
+    let error = GroupChainMetricField::new(
+        &plan,
+        &population,
+        &policy,
+        GroupChainExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+        1e-4,
+        1e-4,
+        1e-6,
+    )
+    .err()
+    .unwrap();
+    assert!(error.to_string().contains("residual-effect"), "{error}");
+}
 
 fn package_for(model: &mantra_model::ExecutableModelPlan) -> mantra_model::ModelPackage {
     load_model_package(

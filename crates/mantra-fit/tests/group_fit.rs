@@ -374,3 +374,34 @@ fn a_chained_group_model_is_rejected_by_name() {
         .expect_err("a chained/multi-tier group plan must be rejected, not silently fit");
     assert!(error.to_string().contains("unparented"), "{error}");
 }
+
+/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
+/// Subject-level one) passed through this experimental fitter silently unapplied rather than
+/// erroring, since no engine-level closure/information-module support exists for it here yet.
+#[test]
+fn a_residual_effect_binding_is_rejected_by_name() {
+    use mantra_model::{ExecutableModelPlan, ResidualEffectBinding};
+
+    let population = generate_population(1);
+    let mut model = group_model(
+        TRUE_CL,
+        TRUE_V,
+        TRUE_SIGMA_ADD,
+        TRUE_OMEGA_VAR,
+        TRUE_SIGMA_GROUP_VAR,
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: SemanticId("ROG_SIGMA".into()),
+        scale: SemanticId("SIGMA".into()),
+        effect: SemanticId("ETA_CL".into()),
+    });
+    let plan: ExecutableModelPlan = model.compile().unwrap();
+    let config = GroupFitConfig {
+        fit: FitConfig::default(),
+        logdet_step: 1e-4,
+    };
+    let policy = RuntimePolicy::default();
+    let error = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+        .expect_err("a residual-effect binding must be rejected, not silently unapplied");
+    assert!(error.to_string().contains("residual-effect"), "{error}");
+}
