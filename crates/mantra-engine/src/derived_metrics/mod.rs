@@ -5,6 +5,7 @@
 //! for the wire contract and this module's own doc comments (as they land, stage by stage) for
 //! the `TrajectoryEvaluator` this contract runs on.
 
+pub(crate) mod primitives;
 pub(crate) mod probe;
 pub mod report;
 pub mod request;
