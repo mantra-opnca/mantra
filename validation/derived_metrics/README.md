@@ -21,7 +21,7 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
-| 2 | Population draws and parameter-uncertainty composition | not started: accepted by the schema, rejected as `Unsupported` |
+| 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
 | 3 | Periodic regimens and steady-state certification | not started: accepted by the schema, rejected as `Unsupported` |
 | 4 | diffsol output integration / cached traces | deferred until measured |
 
@@ -42,7 +42,7 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 ## Results by case
 
-**72/72 results across 10 cases agree with the independent reference.**
+**72/72 results across 10 scenarios agree with the independent reference.**
 
 ### One-compartment oral, continuous trajectory (`oral_continuous`)
 
@@ -165,6 +165,110 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
 | `peak_amount` | maximum | ok | 100 | 100 | 0.0e+00 | 33 |
 | `fall_through_10` | first_crossing | ok | 11.51292567 | 11.51292546 | 1.8e-08 | 40 |
 
+## Population and parameter-uncertainty layers (stage 2)
+
+![Population layers](assets/populations.png)
+
+*Left and middle:* the per-realisation Cmax that MANTRA computes for each latent draw, against an
+independent reference sample (numpy draws from the model's Omega, closed-form Bateman Cmax); the
+mean of per-draw Cmax and the Cmax of the mean curve are different numbers and only the first is a
+population metric. *Right:* every summary statistic in standard errors of a MANTRA-sized sample of
+the reference (bootstrapped, hierarchically for the parameter-uncertainty case).
+
+**96/96 distribution statistics agree.**
+
+### Population layer: per-draw metric distributions (2000 keyed draws) (`oral_population`)
+
+Model `fixtures/one_compartment_oral.model.json`, events `fixtures/one_compartment_oral.events.json`, request `validation/derived_metrics/fixtures/oral_population.derived-metric-request.json`; seed 20260928, ChaCha8 keyed streams, quantiles by linear_interpolation_type_7. 48/48 summary statistics (mean and five quantiles, both subjects) are within 4.5 bootstrap standard errors of a MANTRA-sized sample of the independent reference. Mean of per-draw Cmax **3.5075** (reference 3.5532) versus Cmax of the mean curve **3.4405**: the maximum does not commute with averaging, so the shipped population metric is the former.
+
+Subject-1 statistics:
+
+| metric | statistic | MANTRA | reference | s.e. | z |
+|---|---|---:|---:|---:|---:|
+| `auc_0_24` | mean | 25.328 | 25.388 | 0.16 | -0.38 |
+| `auc_0_24` | q05 | 15.127 | 15.205 | 0.23 | -0.34 |
+| `auc_0_24` | q25 | 20.281 | 20.216 | 0.19 | +0.35 |
+| `auc_0_24` | q50 | 24.555 | 24.549 | 0.2 | +0.03 |
+| `auc_0_24` | q75 | 29.441 | 29.61 | 0.24 | -0.72 |
+| `auc_0_24` | q95 | 38.107 | 38.448 | 0.46 | -0.74 |
+| `cmax` | mean | 3.5075 | 3.5532 | 0.022 | -2.04 |
+| `cmax` | q05 | 2.1508 | 2.2071 | 0.029 | -1.95 |
+| `cmax` | q25 | 2.8089 | 2.8618 | 0.024 | -2.19 |
+| `cmax` | q50 | 3.3983 | 3.4273 | 0.028 | -1.04 |
+| `cmax` | q75 | 4.0749 | 4.1077 | 0.032 | -1.02 |
+| `cmax` | q95 | 5.3373 | 5.3153 | 0.068 | +0.32 |
+| `tmax` | mean | 1.8781 | 1.8488 | 0.013 | +2.32 |
+| `tmax` | q05 | 1.103 | 1.0876 | 0.016 | +0.96 |
+| `tmax` | q25 | 1.4776 | 1.4501 | 0.013 | +2.05 |
+| `tmax` | q50 | 1.7948 | 1.7735 | 0.015 | +1.44 |
+| `tmax` | q75 | 2.1822 | 2.1658 | 0.02 | +0.84 |
+| `tmax` | q95 | 2.936 | 2.8653 | 0.037 | +1.93 |
+| `time_above_2` | mean | 4.7836 | 4.8324 | 0.039 | -1.25 |
+| `time_above_2` | q05 | 2.0553 | 2.1501 | 0.13 | -0.75 |
+| `time_above_2` | q25 | 3.7526 | 3.7804 | 0.045 | -0.62 |
+| `time_above_2` | q50 | 4.7529 | 4.7552 | 0.043 | -0.05 |
+| `time_above_2` | q75 | 5.7995 | 5.8535 | 0.052 | -1.05 |
+| `time_above_2` | q95 | 7.67 | 7.7758 | 0.11 | -0.98 |
+
+Denominators (nothing is filtered before them):
+
+| subject | metric | requested | evaluated | failed | summarised | status counts |
+|---|---|---:|---:|---:|---:|---|
+| subject-1 | `auc_0_24` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `cmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `tmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `time_above_2` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `auc_0_24` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `cmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `tmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `time_above_2` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+
+### Parameter-uncertainty layer: 20 parameter draws x 100 variability draws (`oral_parameter_uncertainty`)
+
+Model `validation/geometric_uncertainty/fixtures/positive_initial.model.json`, events `fixtures/one_compartment_oral.events.json`, request `validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json`; seed 20260929, ChaCha8 keyed streams, quantiles by linear_interpolation_type_7. The outer axis is the 20 draws of `validation/simulation/reports/parameter_uncertainty_source.json` (Geometry, Affine, qualified=true); each draw supplies its own Omega. 48/48 summary statistics (mean and five quantiles, both subjects) are within 4.5 bootstrap standard errors of a MANTRA-sized sample of the independent reference. Mean of per-draw Cmax **4.8449** (reference 4.8309) versus Cmax of the mean curve **4.7978**: the maximum does not commute with averaging, so the shipped population metric is the former.
+
+Subject-1 statistics:
+
+| metric | statistic | MANTRA | reference | s.e. | z |
+|---|---|---:|---:|---:|---:|
+| `auc_0_24` | mean | 53.153 | 52.857 | 0.54 | +0.55 |
+| `auc_0_24` | q05 | 32.558 | 32.765 | 0.64 | -0.32 |
+| `auc_0_24` | q25 | 42.821 | 43.293 | 0.52 | -0.92 |
+| `auc_0_24` | q50 | 51.611 | 51.667 | 0.57 | -0.10 |
+| `auc_0_24` | q75 | 61.506 | 61.078 | 0.79 | +0.54 |
+| `auc_0_24` | q95 | 79.16 | 76.943 | 1.3 | +1.73 |
+| `cmax` | mean | 4.8449 | 4.8309 | 0.027 | +0.51 |
+| `cmax` | q05 | 3.5663 | 3.5741 | 0.042 | -0.18 |
+| `cmax` | q25 | 4.1887 | 4.2375 | 0.031 | -1.60 |
+| `cmax` | q50 | 4.7502 | 4.7593 | 0.031 | -0.30 |
+| `cmax` | q75 | 5.3853 | 5.3427 | 0.04 | +1.06 |
+| `cmax` | q95 | 6.4665 | 6.3277 | 0.081 | +1.70 |
+| `tmax` | mean | 2.4787 | 2.4759 | 0.013 | +0.22 |
+| `tmax` | q05 | 2.0174 | 2.0223 | 0.019 | -0.26 |
+| `tmax` | q25 | 2.2856 | 2.2843 | 0.015 | +0.09 |
+| `tmax` | q50 | 2.4673 | 2.4699 | 0.013 | -0.20 |
+| `tmax` | q75 | 2.6703 | 2.6602 | 0.015 | +0.67 |
+| `tmax` | q95 | 2.964 | 2.9505 | 0.024 | +0.56 |
+| `time_above_2` | mean | 11.408 | 11.346 | 0.15 | +0.43 |
+| `time_above_2` | q05 | 6.6301 | 6.6666 | 0.13 | -0.28 |
+| `time_above_2` | q25 | 8.8219 | 8.8812 | 0.12 | -0.49 |
+| `time_above_2` | q50 | 10.745 | 10.824 | 0.14 | -0.55 |
+| `time_above_2` | q75 | 13.382 | 13.228 | 0.22 | +0.70 |
+| `time_above_2` | q95 | 18.329 | 17.903 | 0.43 | +0.99 |
+
+Denominators (nothing is filtered before them):
+
+| subject | metric | requested | evaluated | failed | summarised | status counts |
+|---|---|---:|---:|---:|---:|---|
+| subject-1 | `auc_0_24` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `cmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `tmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-1 | `time_above_2` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `auc_0_24` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `cmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `tmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+| subject-2 | `time_above_2` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
+
 ## Design decisions made in this stage
 
 * **Discontinuities are segment boundaries.** The window is cut at every bolus/extravascular dose,
@@ -181,8 +285,16 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
   time at or below zero is 12 h, because it assumed the value only touched the threshold at a node.
 * **Scale** multiplies the trajectory before every metric, so thresholds and integrals are in the
   requested output unit; the unit label is recorded, never inferred.
-* **Not supported (explicit errors):** population and parameter-uncertainty layers (stage 2),
-  periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
+* **Population layer = a metric per draw, then a distribution.** Each subject's latent effect is
+  its own keyed ChaCha8 stream (`derived_metric_variability_draw:<draw>`, keyed by seed, subject
+  and the outer `replicate`), so results are thread-count invariant; a stochastic layer refuses to
+  run without an explicit seed. Summaries are per subject: requested / evaluated / failed /
+  summarised counts, a status histogram, type-7 quantiles and the mean and SD of the `ok` values.
+* **Parameter uncertainty keeps two axes.** The outer parameter draw (each draw's plan, with its
+  own fixed effects, Omega and residual point, from a supported uncertainty report) is the
+  stream's `replicate` key, shared by every subject; the inner variability draw is per subject.
+  A draw the provider could not evaluate stays as a failed draw in every denominator.
+* **Not supported (explicit errors):** periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
   covariates, `iov_lumped`, occasion- and group-level random effects, and derivative-order paths.
 
 ## Known limits

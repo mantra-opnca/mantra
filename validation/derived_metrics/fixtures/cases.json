@@ -105,6 +105,33 @@
       "tolerance": 0.0001,
       "request_path": "validation/derived_metrics/fixtures/pd_concentration.derived-metric-request.json",
       "report_path": "validation/derived_metrics/reports/pd_concentration.json"
+    },
+    {
+      "id": "oral_population",
+      "title": "Population layer: per-draw metric distributions (2000 keyed draws)",
+      "layer": "population",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_population.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_population.json"
+    },
+    {
+      "id": "oral_parameter_uncertainty",
+      "title": "Parameter-uncertainty layer: 20 parameter draws x 100 variability draws",
+      "layer": "parameter_uncertainty",
+      "model": "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "cli_args": [
+        "--parameter-uncertainty-report",
+        "validation/simulation/reports/parameter_uncertainty_source.json"
+      ],
+      "uncertainty_report": "validation/simulation/reports/parameter_uncertainty_source.json",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_parameter_uncertainty.json"
     }
   ]
 }

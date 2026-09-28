@@ -114,8 +114,37 @@
         "numerics": {
           "$ref": "#/$defs/NumericsPolicy"
         },
+        "parameter_uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterUncertaintyProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Number of outer parameter draws (`parameter_uncertainty` only) and how many of them could\nnot be evaluated upstream; the provider/chart/approximation the caller states about them."
+        },
         "population": {
           "$ref": "#/$defs/PopulationSpec"
+        },
+        "quantile_method": {
+          "description": "Quantile interpolation used by every [`PopulationSummary`].",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rng": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RngProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a stochastic layer: the keyed RNG algorithm and stream purposes, so draws are\nreproducible independent of thread count."
         },
         "rng_seed": {
           "format": "uint64",
@@ -652,6 +681,34 @@
       },
       "type": "object"
     },
+    "ParameterUncertaintyProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parameter_draws_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Caller-stated provenance of the draws (provider, chart, metric operator, qualification,\nsource model hash, ...), verbatim.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "parameter_draws",
+        "parameter_draws_failed",
+        "source"
+      ],
+      "type": "object"
+    },
     "PeriodicRegimen": {
       "additionalProperties": false,
       "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.",
@@ -788,17 +845,30 @@
     },
     "PopulationSummary": {
       "additionalProperties": false,
-      "description": "Stage 2.",
+      "description": "The distribution of one metric over one subject's realisations (issue #64 stage 2): the metric\nis computed separately for every draw and the *distribution of metrics* is summarised — never\na metric of an averaged curve, which extrema, crossing times and threshold durations do not\ncommute with.\n\nDenominators are explicit and nothing is filtered before them: `requested` counts every\nplanned realisation; `failed` those whose evaluation errored (an upstream failed parameter\ndraw included); `evaluated = requested - failed` produced a typed result; `status_counts`\nsplits those by [`MetricStatus`]; `summarised` is the `ok` ones with the summarised quantity.",
       "properties": {
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "failed": {
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
+        "mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "metric_id": {
           "type": "string"
         },
         "quantiles": {
+          "description": "`(probability, quantile)` pairs; empty when nothing could be summarised.",
           "items": {
             "maxItems": 2,
             "minItems": 2,
@@ -816,22 +886,48 @@
           },
           "type": "array"
         },
+        "quantity": {
+          "description": "Which field of the metric result is summarised: `value` or `time`.",
+          "type": "string"
+        },
         "requested": {
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
-        "successful": {
+        "standard_deviation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status_counts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "summarised": {
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         }
       },
       "required": [
+        "subject",
         "metric_id",
+        "quantity",
         "requested",
-        "successful",
+        "evaluated",
         "failed",
+        "summarised",
+        "status_counts",
         "quantiles"
       ],
       "type": "object"
@@ -954,6 +1050,27 @@
           "type": "object"
         }
       ]
+    },
+    "RngProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "parameter_draw_keying": {
+          "description": "How the outer parameter-draw index enters the stream key (`replicate`), if it does.",
+          "type": "string"
+        },
+        "variability_purpose": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "variability_purpose",
+        "parameter_draw_keying"
+      ],
+      "type": "object"
     },
     "SampleInterpolation": {
       "oneOf": [

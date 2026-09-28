@@ -12,12 +12,15 @@ pub mod report;
 pub mod request;
 mod trajectory;
 
-pub use compute::compute_derived_metrics;
+pub use compute::{
+    compute_derived_metrics, compute_derived_metrics_with_parameter_draws, ParameterDraw,
+    ParameterDraws,
+};
 
 pub use report::{
     DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricCertificate,
-    MetricResult, MetricStatus, PopulationSummary, RealisationResult, SteadyStateEvidence,
-    DERIVED_METRIC_REPORT_SCHEMA,
+    MetricResult, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
+    RealisationResult, RngProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
     BoundaryConvention, BurnInPolicy, CrossingDirection, DerivedMetricRequest, EndpointTarget,

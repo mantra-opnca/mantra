@@ -327,6 +327,8 @@ def compare(root):
     manifest = json.loads((root / "validation/derived_metrics/fixtures/cases.json").read_text())
     rows = []
     for case in manifest["cases"]:
+        if case.get("layer"):
+            continue
         request = json.loads((root / case["request_path"]).read_text())
         report = json.loads((root / case["report_path"]).read_text())
         p = params(root / case["model"])
@@ -364,17 +366,164 @@ def compare(root):
     return rows
 
 
+# --------------------------------------------------------------------------- distributions
+
+QUANTILE_PROBABILITIES = (0.05, 0.25, 0.5, 0.75, 0.95)
+WINDOW = 24.0
+THRESHOLD = 2.0
+
+
+def bateman_metrics(cl, v, ka, dose):
+    """Closed-form oral metrics over [0, WINDOW], vectorised over draws (arrays)."""
+    k = cl / v
+    coef = dose * ka / (v * (ka - k))
+    auc = coef * ((1 - np.exp(-k * WINDOW)) / k - (1 - np.exp(-ka * WINDOW)) / ka)
+    tmax = np.minimum(np.log(ka / k) / (ka - k), WINDOW)
+    conc = lambda t: coef * (np.exp(-k * t) - np.exp(-ka * t))  # noqa: E731
+    cmax = conc(tmax)
+    # time above the threshold: one rising and (if it falls back inside the window) one falling root
+    lo, hi = np.zeros_like(k), tmax.copy()
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        below = conc(mid) < THRESHOLD
+        lo = np.where(below, mid, lo)
+        hi = np.where(below, hi, mid)
+    rise = 0.5 * (lo + hi)
+    lo, hi = tmax.copy(), np.full_like(k, WINDOW)
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        above = conc(mid) > THRESHOLD
+        lo = np.where(above, mid, lo)
+        hi = np.where(above, hi, mid)
+    fall = np.where(conc(np.full_like(k, WINDOW)) > THRESHOLD, WINDOW, 0.5 * (lo + hi))
+    above_time = np.where(cmax > THRESHOLD, fall - rise, 0.0)
+    return {"auc_0_24": auc, "cmax": cmax, "tmax": tmax, "time_above_2": above_time}
+
+
+def statistics(values):
+    return {"mean": float(np.mean(values)),
+            **{f"q{int(p * 100):02d}": float(np.quantile(values, p)) for p in QUANTILE_PROBABILITIES}}
+
+
+def mantra_statistics(summary):
+    out = {"mean": summary["mean"]}
+    for probability, value in summary["quantiles"]:
+        out[f"q{int(round(probability * 100)):02d}"] = value
+    return out
+
+
+def population_sample(case, root, n=100_000, seed=1234):
+    """(cl, v, ka) arrays per subject-independent draw for the population layer."""
+    model = json.loads((root / case["model"]).read_text())["scientific_model"]
+    p = params(root / case["model"])
+    omega = np.array(model["random_effects"][0]["covariance"])
+    eta = np.random.default_rng(seed).multivariate_normal(np.zeros(len(omega)), omega, size=n)
+    ka = p.get("Ka", p.get("KA")) * (np.exp(eta[:, 2]) if eta.shape[1] > 2 else 1.0)
+    return [(p["CL"] * np.exp(eta[:, 0]), p["V"] * np.exp(eta[:, 1]), ka)]
+
+
+def uncertainty_samples(case, root, per_draw=20_000, seed=4321):
+    report = json.loads((root / case["uncertainty_report"]).read_text())
+    rng = np.random.default_rng(seed)
+    samples = []
+    for draw in report["draws"]:
+        cl, v, ka, _sa, _sp, var_cl, cov, var_v = draw["natural_values"]
+        eta = rng.multivariate_normal([0.0, 0.0], [[var_cl, cov], [cov, var_v]], size=per_draw)
+        samples.append((cl * np.exp(eta[:, 0]), v * np.exp(eta[:, 1]), np.full(per_draw, ka)))
+    return samples
+
+
+def bootstrap_se(groups, layer, size, replicates=300, seed=99):
+    """Standard error of each statistic for a MANTRA-sized sample, by resampling the oracle."""
+    rng = np.random.default_rng(seed)
+    collected = []
+    for _ in range(replicates):
+        if layer == "population":
+            sample = rng.choice(groups[0], size=size)
+        else:
+            draws = rng.integers(0, len(groups), size=len(groups))
+            inner = size // len(groups)
+            sample = np.concatenate([rng.choice(groups[d], size=inner) for d in draws])
+        collected.append(statistics(sample))
+    return {key: float(np.std([c[key] for c in collected], ddof=1)) for key in collected[0]}
+
+
+def distribution_rows(root):
+    root = Path(root)
+    manifest = json.loads((root / "validation/derived_metrics/fixtures/cases.json").read_text())
+    rows, controls = [], []
+    for case in manifest["cases"]:
+        layer = case.get("layer")
+        if not layer:
+            continue
+        report = json.loads((root / case["report_path"]).read_text())
+        records = subject_records(root / case["events"])
+        samples = population_sample(case, root) if layer == "population" else uncertainty_samples(case, root)
+        for summary in report["population_summaries"]:
+            (_, dose), = [(t, a) for t, a in
+                          [(r["time"], r["amount"]) for r in records[summary["subject"]]
+                           if r["kind"] == "dose"]]
+            groups = [bateman_metrics(cl, v, ka, dose)[summary["metric_id"]] for cl, v, ka in samples]
+            pooled = np.concatenate(groups)
+            oracle = statistics(pooled)
+            size = summary["summarised"]
+            se = bootstrap_se(groups if layer != "population" else [pooled], layer, size)
+            got = mantra_statistics(summary)
+            for key, value in got.items():
+                z = (value - oracle[key]) / se[key] if se[key] > 0 else 0.0
+                rows.append({"case": case["id"], "layer": layer, "subject": summary["subject"],
+                             "metric": summary["metric_id"], "statistic": key, "mantra": value,
+                             "oracle": oracle[key], "standard_error": se[key], "z": z,
+                             "requested": summary["requested"], "evaluated": summary["evaluated"],
+                             "failed": summary["failed"], "summarised": summary["summarised"],
+                             "passed": bool(abs(z) <= case["tolerance"]
+                                            and summary["summarised"] == summary["requested"])})
+        # the negative control: a metric of the mean curve is not the mean of per-draw metrics
+        # every parameter draw contributes, so the mean curve averages the same population the
+        # per-draw metrics were pooled over
+        per = max(1, 20000 // len(samples))
+        cl = np.concatenate([g[0][:per] for g in samples])
+        v = np.concatenate([g[1][:per] for g in samples])
+        ka = np.concatenate([g[2][:per] for g in samples])
+        idx = slice(0, len(cl))
+        t = np.linspace(0.0, WINDOW, 2401)[:, None]
+        k = cl[idx] / v[idx]
+        curve = (dose * ka[idx] / (v[idx] * (ka[idx] - k)) * (np.exp(-k * t) - np.exp(-ka[idx] * t))).mean(axis=1)
+        pooled_cmax = np.concatenate(
+            [bateman_metrics(c, vv, kk, dose)["cmax"] for c, vv, kk in samples])
+        subject_summary = next(s for s in report["population_summaries"]
+                               if s["metric_id"] == "cmax" and s["subject"] == "subject-1")
+        controls.append({"case": case["id"], "mean_of_per_draw_cmax_mantra": subject_summary["mean"],
+                         "mean_of_per_draw_cmax_oracle": float(pooled_cmax.mean()),
+                         "cmax_of_mean_curve": float(curve.max()),
+                         "difference": subject_summary["mean"] - float(curve.max())})
+    return rows, controls
+
+
 def main(root):
     rows = compare(root)
+    distributions, controls = distribution_rows(root)
     out = Path(root) / "validation/derived_metrics/reports"
     out.mkdir(parents=True, exist_ok=True)
     (out / "oracle_comparison.json").write_text(json.dumps(rows, indent=1, default=float) + "\n")
+    (out / "distribution_comparison.json").write_text(
+        json.dumps({"rows": distributions, "mean_curve_controls": controls}, indent=1) + "\n")
     failed = [r for r in rows if not r["passed"]]
+    bad = [r for r in distributions if not r["passed"]]
     print(f"{len(rows) - len(failed)}/{len(rows)} derived-metric rows agree with the oracle")
+    print(f"{len(distributions) - len(bad)}/{len(distributions)} distribution statistics within "
+          f"tolerance of the independent population reference")
+    for c in controls:
+        print("mean-curve control", c["case"], "mean per-draw Cmax %.4f vs Cmax of mean curve %.4f"
+              % (c["mean_of_per_draw_cmax_mantra"], c["cmax_of_mean_curve"]))
+        if c["difference"] <= 0.02:
+            bad.append(c)
     for r in failed:
         print("FAIL", r["case"], r["subject"], r["metric"], r["mantra_status"], r["oracle_status"],
               r["mantra_value"], r["oracle_value"], r["mantra_time"], r["oracle_time"], r["error"])
-    return 1 if failed else 0
+    for r in bad:
+        print("FAIL", r)
+    return 1 if failed or bad else 0
 
 
 if __name__ == "__main__":

@@ -145,7 +145,7 @@ fn unsupported_layers_and_missing_event_side_fail_with_an_explicit_message() {
     .unwrap();
     let (result, _) = metrics(ORAL_MODEL, ORAL_EVENTS, request.to_str().unwrap(), &[]);
     assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("not implemented"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("seed"));
     fs::remove_file(&request).unwrap();
 }
 
@@ -163,4 +163,58 @@ fn unknown_metric_kinds_and_fields_are_rejected_by_the_schema_types() {
     let (result, _) = metrics(ORAL_MODEL, ORAL_EVENTS, request.to_str().unwrap(), &[]);
     assert!(!result.status.success());
     fs::remove_file(&request).unwrap();
+}
+
+#[test]
+fn population_and_parameter_uncertainty_layers_write_summaries_with_denominators() {
+    let (result, path) = metrics(
+        ORAL_MODEL,
+        ORAL_EVENTS,
+        "validation/derived_metrics/fixtures/oral_population.derived-metric-request.json",
+        &[],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report = read(&path);
+    assert_eq!(report["provenance"]["rng"]["algorithm"], "ChaCha8");
+    let summary = &report["population_summaries"][0];
+    assert_eq!(summary["requested"], 2000);
+    assert_eq!(summary["failed"], 0);
+    assert_eq!(summary["quantiles"].as_array().unwrap().len(), 5);
+
+    let (result, path) = metrics(
+        "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+        ORAL_EVENTS,
+        "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
+        &[
+            "--parameter-uncertainty-report",
+            "validation/simulation/reports/parameter_uncertainty_source.json",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report = read(&path);
+    assert_eq!(
+        report["provenance"]["parameter_uncertainty"]["parameter_draws"],
+        20
+    );
+    assert_eq!(report["population_summaries"][0]["requested"], 2000);
+    let first = &report["results"][0];
+    assert!(first["parameter_draw"].is_u64() && first["variability_draw"].is_u64());
+
+    // Without the outer draws the request is refused, not defaulted.
+    let (result, _) = metrics(
+        "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+        ORAL_EVENTS,
+        "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
+        &[],
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("parameter draws"));
 }

@@ -309,33 +309,59 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
 }
 
 #[test]
-fn later_stage_layers_are_explicit_unsupported_errors_not_silent_fallbacks() {
+fn stage_three_and_unbuilt_layers_are_explicit_errors_not_silent_fallbacks() {
     let (model, population, hash) = fixture();
-    let mut draws = request(vec![("auc", MetricKind::Integral)], 24.0);
-    draws.population = PopulationSpec::Population {
-        draws: 10,
-        quantiles: vec![0.5],
-        seed: Some(1),
-    };
-    let mut uncertainty = request(vec![("auc", MetricKind::Integral)], 24.0);
-    uncertainty.population = PopulationSpec::ParameterUncertainty {
-        variability_draws: 5,
-        quantiles: vec![],
-        seed: None,
-    };
     let mut regimen = request(vec![("auc", MetricKind::Integral)], 24.0);
     regimen.regimen = Some(mantra_engine::derived_metrics::PeriodicRegimen {
         cycle: vec![],
         period: 12.0,
         burn_in: mantra_engine::derived_metrics::BurnInPolicy::FixedCycles { count: 3 },
     });
-    for bad in [draws, uncertainty, regimen] {
-        let error =
-            compute_derived_metrics(&model, &population, &bad, &RuntimePolicy::default(), &hash)
-                .unwrap_err()
-                .to_string();
-        assert!(error.contains("not implemented"), "{error}");
-    }
+    let error = compute_derived_metrics(
+        &model,
+        &population,
+        &regimen,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("not implemented"), "{error}");
+
+    // A stochastic layer without an explicit seed, and a parameter-uncertainty request without
+    // outer draws, are refused rather than defaulted.
+    let mut unseeded = request(vec![("auc", MetricKind::Integral)], 24.0);
+    unseeded.population = PopulationSpec::Population {
+        draws: 5,
+        quantiles: vec![],
+        seed: None,
+    };
+    let error = compute_derived_metrics(
+        &model,
+        &population,
+        &unseeded,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("seed"), "{error}");
+    let mut uncertainty = request(vec![("auc", MetricKind::Integral)], 24.0);
+    uncertainty.population = PopulationSpec::ParameterUncertainty {
+        variability_draws: 2,
+        quantiles: vec![],
+        seed: Some(1),
+    };
+    let error = compute_derived_metrics(
+        &model,
+        &population,
+        &uncertainty,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("parameter draws"), "{error}");
 }
 
 #[test]
@@ -393,4 +419,354 @@ fn a_request_document_round_trips_and_rejects_unknown_metric_fields() {
     assert!(serde_json::from_str::<DerivedMetricRequest>(&bad).is_err());
     let unknown_kind = json.replace("time_of_maximum", "auc_infinity");
     assert!(serde_json::from_str::<DerivedMetricRequest>(&unknown_kind).is_err());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stage 2: population and parameter-uncertainty layers
+// ---------------------------------------------------------------------------------------------
+
+use mantra_engine::derived_metrics::{
+    compute_derived_metrics_with_parameter_draws, ParameterDraw, ParameterDraws,
+};
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+use std::collections::BTreeMap;
+
+fn population_request(draws: usize, seed: u64) -> DerivedMetricRequest {
+    let mut request = request(
+        vec![
+            ("auc", MetricKind::Integral),
+            ("cmax", MetricKind::Maximum),
+            (
+                "tmax",
+                MetricKind::TimeOfMaximum {
+                    tie: TiePolicy::First,
+                },
+            ),
+        ],
+        24.0,
+    );
+    request.population = PopulationSpec::Population {
+        draws,
+        quantiles: vec![0.05, 0.5, 0.95],
+        seed: Some(seed),
+    };
+    request
+}
+
+fn summary<'a>(
+    report: &'a DerivedMetricReport,
+    subject: &str,
+    metric: &str,
+) -> &'a mantra_engine::derived_metrics::PopulationSummary {
+    report
+        .population_summaries
+        .iter()
+        .find(|s| s.subject.0 == subject && s.metric_id == metric)
+        .unwrap()
+}
+
+/// Box-Muller standard normals from an independent generator (not MANTRA's keyed streams).
+fn independent_etas(count: usize, seed: u64) -> Vec<[f64; 3]> {
+    let mut rng = ChaCha8Rng::seed_from_u64(seed);
+    let mut normal = || {
+        let (u1, u2): (f64, f64) = (rng.random_range(1e-12..1.0), rng.random());
+        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+    };
+    // Omega = [[0.09, 0.01, 0], [0.01, 0.09, 0], [0, 0, 0.16]] (the fixture's own IIV block).
+    let l11 = 0.09_f64.sqrt();
+    let l21 = 0.01 / l11;
+    let l22 = (0.09 - l21 * l21).sqrt();
+    (0..count)
+        .map(|_| {
+            let (z1, z2, z3) = (normal(), normal(), normal());
+            [l11 * z1, l21 * z1 + l22 * z2, 0.4 * z3]
+        })
+        .collect()
+}
+
+fn cmax_of(eta: &[f64; 3]) -> (f64, f64) {
+    let cl = CL * eta[0].exp();
+    let v = V * eta[1].exp();
+    let ka = KA * eta[2].exp();
+    let k = cl / v;
+    let tmax = (ka / k).ln() / (ka - k);
+    let c = |t: f64| DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp());
+    (c(tmax), tmax)
+}
+
+#[test]
+fn population_summaries_are_per_draw_metric_distributions_not_a_metric_of_the_mean_curve() {
+    let draws = 1500;
+    let report = run(&population_request(draws, 20260928));
+    assert_eq!(report.results.len(), 2 * draws);
+    assert!(report.failures.is_empty());
+    let cmax = summary(&report, "subject-1", "cmax");
+    assert_eq!(
+        (cmax.requested, cmax.evaluated, cmax.failed, cmax.summarised),
+        (draws, draws, 0, draws)
+    );
+
+    // Independent population: closed-form Cmax over 40 000 separately generated etas.
+    let etas = independent_etas(40_000, 7);
+    let mut reference: Vec<f64> = etas.iter().map(|e| cmax_of(e).0).collect();
+    reference.sort_by(f64::total_cmp);
+    let reference_median = reference[reference.len() / 2];
+    let reference_mean = reference.iter().sum::<f64>() / reference.len() as f64;
+    let sd = (reference
+        .iter()
+        .map(|v| (v - reference_mean).powi(2))
+        .sum::<f64>()
+        / reference.len() as f64)
+        .sqrt();
+    let median = cmax.quantiles.iter().find(|q| q.0 == 0.5).unwrap().1;
+    let standard_error = 1.25 * sd / (draws as f64).sqrt();
+    assert!(
+        (median - reference_median).abs() < 4.0 * standard_error,
+        "median Cmax {median} vs independent {reference_median} (4 SE = {})",
+        4.0 * standard_error
+    );
+    assert!((cmax.mean.unwrap() - reference_mean).abs() < 4.0 * sd / (draws as f64).sqrt());
+
+    // The negative control: Cmax of the *mean* concentration curve is a different, smaller number
+    // than the mean of per-draw Cmax, because a maximum does not commute with averaging.
+    let mean_curve_cmax = (1..=2400)
+        .map(|i| {
+            let t = i as f64 * 0.01;
+            etas.iter()
+                .take(4000)
+                .map(|e| {
+                    let (cl, v, ka) = (CL * e[0].exp(), V * e[1].exp(), KA * e[2].exp());
+                    let k = cl / v;
+                    DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+                })
+                .sum::<f64>()
+                / 4000.0
+        })
+        .fold(f64::MIN, f64::max);
+    assert!(
+        reference_mean > mean_curve_cmax + 0.05,
+        "mean of per-draw Cmax {reference_mean} vs Cmax of mean curve {mean_curve_cmax}"
+    );
+    assert!(cmax.mean.unwrap() > mean_curve_cmax + 0.02);
+}
+
+#[test]
+fn population_draws_are_reproducible_seed_dependent_and_thread_invariant() {
+    let (model, population, hash) = fixture();
+    let request = population_request(40, 11);
+    let policy = |threads| RuntimePolicy {
+        num_threads: Some(threads),
+        ..RuntimePolicy::default()
+    };
+    let one = compute_derived_metrics(&model, &population, &request, &policy(1), &hash).unwrap();
+    let again = compute_derived_metrics(&model, &population, &request, &policy(1), &hash).unwrap();
+    let four = compute_derived_metrics(&model, &population, &request, &policy(4), &hash).unwrap();
+    assert_eq!(one.results, again.results);
+    assert_eq!(one.results, four.results);
+    assert_eq!(one.population_summaries, four.population_summaries);
+    let other_seed = compute_derived_metrics(
+        &model,
+        &population,
+        &population_request(40, 12),
+        &policy(1),
+        &hash,
+    )
+    .unwrap();
+    assert_ne!(one.results, other_seed.results);
+    let rng = one.provenance.rng.as_ref().unwrap();
+    assert_eq!(rng.algorithm, "ChaCha8");
+    assert_eq!(one.provenance.rng_seed, Some(11));
+    assert_eq!(
+        one.provenance.quantile_method.as_deref(),
+        Some("linear_interpolation_type_7")
+    );
+}
+
+fn draw_models(base: &ExecutableModelPlan, omegas: &[f64]) -> Vec<ParameterDraw> {
+    omegas
+        .iter()
+        .enumerate()
+        .map(|(source_draw, &omega)| {
+            let mut matrix = vec![vec![0.0; 3]; 3];
+            for (i, row) in matrix.iter_mut().enumerate() {
+                row[i] = omega;
+            }
+            ParameterDraw {
+                source_draw,
+                model: base.with_omega(&matrix).map_err(|e| e.to_string()),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_parameter_draw_is_shared_across_subjects_while_latent_draws_are_subject_specific() {
+    let (model, population, hash) = fixture();
+    // Two subjects with the identical scenario: any difference between them within a parameter
+    // draw can only come from their own latent draws.
+    let mut twin = population.clone();
+    twin.subjects[1] = mantra_data::SubjectEvents {
+        subject: mantra_types::SubjectId("twin".into()),
+        events: twin.subjects[0]
+            .events
+            .iter()
+            .cloned()
+            .map(|mut record| {
+                record.subject = mantra_types::SubjectId("twin".into());
+                record
+            })
+            .collect(),
+    };
+    // Draw 0 has (numerically) negligible variability, draw 1 a large one.
+    let draws = ParameterDraws {
+        draws: draw_models(&model, &[1e-10, 0.5]),
+        source: BTreeMap::from([("provider".into(), "test".into())]),
+    };
+    let mut request = request(vec![("auc", MetricKind::Integral)], 24.0);
+    request.population = PopulationSpec::ParameterUncertainty {
+        variability_draws: 3,
+        quantiles: vec![0.5],
+        seed: Some(5),
+    };
+    let report = compute_derived_metrics_with_parameter_draws(
+        &draws,
+        &twin,
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    assert_eq!(report.results.len(), 2 * 2 * 3);
+    let auc = |parameter: usize, subject: &str, variability: usize| {
+        report
+            .results
+            .iter()
+            .find(|r| {
+                r.subject.0 == subject
+                    && r.parameter_draw == Some(parameter)
+                    && r.variability_draw == Some(variability)
+            })
+            .unwrap()
+            .metrics[0]
+            .value
+            .unwrap()
+    };
+    for variability in 0..3 {
+        // Shared parameter draw with no variability: identical scenario, identical result.
+        assert!((auc(0, "subject-1", variability) - auc(0, "twin", variability)).abs() < 1e-3);
+        // Large variability: the subjects' own latent streams differ.
+        assert!((auc(1, "subject-1", variability) - auc(1, "twin", variability)).abs() > 1e-2);
+    }
+    let provenance = report.provenance.parameter_uncertainty.as_ref().unwrap();
+    assert_eq!(
+        (
+            provenance.parameter_draws,
+            provenance.parameter_draws_failed
+        ),
+        (2, 0)
+    );
+    assert_eq!(provenance.source["provider"], "test");
+    let s = summary(&report, "subject-1", "auc");
+    assert_eq!(
+        (s.requested, s.evaluated, s.failed, s.summarised),
+        (6, 6, 0, 6)
+    );
+}
+
+#[test]
+fn a_failed_parameter_draw_stays_in_every_denominator() {
+    let (model, population, hash) = fixture();
+    let mut draws = draw_models(&model, &[0.1, 0.1, 0.1]);
+    draws[1].model = Err("upstream draw 1 did not converge".into());
+    let mut request = request(vec![("auc", MetricKind::Integral)], 24.0);
+    request.population = PopulationSpec::ParameterUncertainty {
+        variability_draws: 4,
+        quantiles: vec![0.5],
+        seed: Some(9),
+    };
+    let policy = RuntimePolicy {
+        capture_subject_failures: true,
+        ..RuntimePolicy::default()
+    };
+    let report = compute_derived_metrics_with_parameter_draws(
+        &ParameterDraws {
+            draws: draws.clone(),
+            source: BTreeMap::new(),
+        },
+        &population,
+        &request,
+        &policy,
+        &hash,
+    )
+    .unwrap();
+    let subjects = population.subjects.len();
+    assert_eq!(report.failures.len(), subjects * 4);
+    assert!(report.failures.iter().all(|f| f.parameter_draw == Some(1)));
+    assert!(report.failures[0].message.contains("did not converge"));
+    let s = summary(&report, "subject-1", "auc");
+    assert_eq!(
+        (s.requested, s.evaluated, s.failed, s.summarised),
+        (12, 8, 4, 8)
+    );
+    assert_eq!(
+        report
+            .provenance
+            .parameter_uncertainty
+            .as_ref()
+            .unwrap()
+            .parameter_draws_failed,
+        1
+    );
+    // Without capture the failure is an error, never a silent drop.
+    let error = compute_derived_metrics_with_parameter_draws(
+        &ParameterDraws {
+            draws,
+            source: BTreeMap::new(),
+        },
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("capture-failures"), "{error}");
+}
+
+#[test]
+fn quantile_probabilities_default_and_status_counts_split_typed_outcomes() {
+    let mut request = request(
+        vec![(
+            "never",
+            MetricKind::FirstCrossing {
+                threshold: 500.0,
+                direction: CrossingDirection::Either,
+            },
+        )],
+        24.0,
+    );
+    request.population = PopulationSpec::Population {
+        draws: 6,
+        quantiles: vec![],
+        seed: Some(2),
+    };
+    let report = run(&request);
+    let s = summary(&report, "subject-1", "never");
+    assert_eq!(s.status_counts["no_crossing"], 6);
+    assert_eq!((s.summarised, s.evaluated), (0, 6));
+    assert!(s.quantiles.is_empty() && s.mean.is_none());
+    let mut with_values = population_request(50, 3);
+    with_values.population = PopulationSpec::Population {
+        draws: 50,
+        quantiles: vec![],
+        seed: Some(3),
+    };
+    let report = run(&with_values);
+    let probabilities: Vec<f64> = summary(&report, "subject-1", "auc")
+        .quantiles
+        .iter()
+        .map(|q| q.0)
+        .collect();
+    assert_eq!(probabilities, vec![0.05, 0.25, 0.5, 0.75, 0.95]);
 }

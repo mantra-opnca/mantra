@@ -1,22 +1,24 @@
 //! Request validation and the population-level driver for derived metrics (issue #64).
 
 use crate::derived_metrics::report::{
-    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, RealisationResult,
+    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricResult, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
     DERIVED_METRIC_REPORT_SCHEMA,
 };
 use crate::derived_metrics::request::{
-    DerivedMetricRequest, IndividualEffectSource, PopulationSpec, TrajectorySpec,
+    DerivedMetricRequest, IndividualEffectSource, MetricKind, PopulationSpec, TrajectorySpec,
     DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use crate::derived_metrics::trajectory::{
     discontinuities, evaluate_continuous, evaluate_sampled, scenario_without_observations,
     segments_for, KernelSampler,
 };
+use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use rayon::prelude::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
     if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA {
@@ -82,13 +84,45 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
                     .into(),
             ))
         }
-        PopulationSpec::Population { .. } | PopulationSpec::ParameterUncertainty { .. } => {
-            return Err(MantraError::Unsupported(
-                "population and parameter-uncertainty layers are not implemented until issue #64 \
-                 stage 2"
-                    .into(),
-            ))
-        }
+        PopulationSpec::Population {
+            draws,
+            quantiles,
+            seed,
+        } => validate_stochastic(*draws, quantiles, *seed, "draws")?,
+        PopulationSpec::ParameterUncertainty {
+            variability_draws,
+            quantiles,
+            seed,
+        } => validate_stochastic(*variability_draws, quantiles, *seed, "variability_draws")?,
+    }
+    Ok(())
+}
+
+fn validate_stochastic(
+    draws: usize,
+    quantiles: &[f64],
+    seed: Option<u64>,
+    field: &str,
+) -> Result<()> {
+    if draws == 0 {
+        return Err(MantraError::Validation(format!(
+            "{field} must be at least 1"
+        )));
+    }
+    if seed.is_none() {
+        return Err(MantraError::Validation(
+            "a stochastic population layer needs an explicit `seed`: draws are keyed \
+             reproducibly and are never seeded implicitly"
+                .into(),
+        ));
+    }
+    if quantiles
+        .iter()
+        .any(|q| !q.is_finite() || !(0.0..=1.0).contains(q))
+    {
+        return Err(MantraError::Validation(
+            "quantile probabilities must be finite and within [0, 1]".into(),
+        ));
     }
     Ok(())
 }
@@ -170,12 +204,150 @@ fn evaluate_subject(
     })
 }
 
+/// One outer parameter draw: the plan with that draw's fixed effects, Omega and residual point
+/// applied, or the reason it could not be built upstream. A failed draw stays in every
+/// denominator instead of being replaced.
+#[derive(Debug, Clone)]
+pub struct ParameterDraw {
+    /// The draw's index in the provider's own report, echoed in failure messages.
+    pub source_draw: usize,
+    pub model: std::result::Result<ExecutableModelPlan, String>,
+}
+
+/// The outer axis of a `parameter_uncertainty` request (issue #24's replicate models), with the
+/// caller's own statement of where the draws came from.
+#[derive(Debug, Clone)]
+pub struct ParameterDraws {
+    pub draws: Vec<ParameterDraw>,
+    /// Provider, chart, metric operator, qualification, source model hash, ... verbatim.
+    pub source: BTreeMap<String, String>,
+}
+
+struct Task {
+    parameter_draw: Option<usize>,
+    subject: usize,
+    variability_draw: Option<usize>,
+}
+
+const VARIABILITY_PURPOSE: &str = "derived_metric_variability_draw";
+const QUANTILE_METHOD: &str = "linear_interpolation_type_7";
+const DEFAULT_QUANTILES: [f64; 5] = [0.05, 0.25, 0.5, 0.75, 0.95];
+
+fn status_key(status: MetricStatus) -> &'static str {
+    match status {
+        MetricStatus::Ok => "ok",
+        MetricStatus::NoCrossing => "no_crossing",
+        MetricStatus::FlatPlateau => "flat_plateau",
+        MetricStatus::EmptyWindow => "empty_window",
+        MetricStatus::NonFinite => "non_finite",
+        MetricStatus::NotConverged => "not_converged",
+    }
+}
+
+/// Type-7 (linear interpolation) quantile of an already sorted sample.
+fn quantile(sorted: &[f64], probability: f64) -> f64 {
+    let position = probability * (sorted.len() - 1) as f64;
+    let lower = position.floor() as usize;
+    let upper = position.ceil() as usize;
+    sorted[lower] + (position - lower as f64) * (sorted[upper] - sorted[lower])
+}
+
+fn summarised_quantity(kind: &MetricKind) -> &'static str {
+    match kind {
+        MetricKind::TimeOfMaximum { .. }
+        | MetricKind::TimeOfMinimum { .. }
+        | MetricKind::FirstCrossing { .. } => "time",
+        _ => "value",
+    }
+}
+
+fn summarise(
+    request: &DerivedMetricRequest,
+    population: &SegmentedPopulation,
+    results: &[RealisationResult],
+    failures: &[DerivedMetricFailure],
+    realisations_per_subject: usize,
+    probabilities: &[f64],
+) -> Vec<PopulationSummary> {
+    let mut summaries = Vec::new();
+    for subject in &population.subjects {
+        let own: Vec<&RealisationResult> = results
+            .iter()
+            .filter(|result| result.subject == subject.subject)
+            .collect();
+        let failed = failures
+            .iter()
+            .filter(|failure| failure.subject == subject.subject)
+            .count();
+        for spec in &request.metrics {
+            let quantity = summarised_quantity(&spec.kind);
+            let mut status_counts: BTreeMap<String, usize> = BTreeMap::new();
+            let mut sample = Vec::new();
+            for result in &own {
+                let metric: &MetricResult = result
+                    .metrics
+                    .iter()
+                    .find(|metric| metric.id == spec.id)
+                    .expect("every result carries every requested metric");
+                *status_counts
+                    .entry(status_key(metric.status).into())
+                    .or_insert(0) += 1;
+                let value = if quantity == "time" {
+                    metric.time
+                } else {
+                    metric.value
+                };
+                if metric.status == MetricStatus::Ok {
+                    sample.extend(value);
+                }
+            }
+            sample.sort_by(f64::total_cmp);
+            let (mean, standard_deviation) = if sample.is_empty() {
+                (None, None)
+            } else {
+                let n = sample.len() as f64;
+                let mean = sample.iter().sum::<f64>() / n;
+                let variance = if sample.len() > 1 {
+                    sample.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)
+                } else {
+                    0.0
+                };
+                (Some(mean), Some(variance.sqrt()))
+            };
+            summaries.push(PopulationSummary {
+                subject: subject.subject.clone(),
+                metric_id: spec.id.clone(),
+                quantity: quantity.into(),
+                requested: realisations_per_subject,
+                evaluated: own.len(),
+                failed,
+                summarised: sample.len(),
+                status_counts,
+                quantiles: if sample.is_empty() {
+                    Vec::new()
+                } else {
+                    probabilities
+                        .iter()
+                        .map(|&p| (p, quantile(&sample, p)))
+                        .collect()
+                },
+                mean,
+                standard_deviation,
+            });
+        }
+    }
+    summaries
+}
+
 /// Applies a [`DerivedMetricRequest`] to every subject's scenario of `population` on the compiled
 /// `model`, returning per-realisation results, typed statuses, certificates and provenance.
 ///
-/// The model and its hash are untouched by the request. A subject whose evaluation fails is a
+/// The model and its hash are untouched by the request. A realisation whose evaluation fails is a
 /// [`DerivedMetricFailure`] when `policy.capture_subject_failures` is set (it stays in the report
-/// and is never dropped before any aggregation) and an error otherwise.
+/// and in every denominator, never dropped before aggregation) and an error otherwise.
+///
+/// A `parameter_uncertainty` request needs outer draws: use
+/// [`compute_derived_metrics_with_parameter_draws`].
 pub fn compute_derived_metrics(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -183,33 +355,167 @@ pub fn compute_derived_metrics(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<DerivedMetricReport> {
+    if matches!(
+        request.population,
+        PopulationSpec::ParameterUncertainty { .. }
+    ) {
+        return Err(MantraError::Validation(
+            "a parameter_uncertainty request needs outer parameter draws (the replicate models of \
+             issue #24); supply a parameter-uncertainty report"
+                .into(),
+        ));
+    }
+    run(
+        &[ParameterDraw {
+            source_draw: 0,
+            model: Ok(model.clone()),
+        }],
+        None,
+        population,
+        request,
+        policy,
+        model_hash,
+    )
+}
+
+/// The `parameter_uncertainty` layer: every outer draw's plan is evaluated for every subject and
+/// every inner variability draw. The parameter draw is shared across subjects within a draw
+/// while each subject's latent draw is its own keyed stream — parameter uncertainty and
+/// population variability are separate axes, reported as `parameter_draw` and `variability_draw`.
+pub fn compute_derived_metrics_with_parameter_draws(
+    parameter_draws: &ParameterDraws,
+    population: &SegmentedPopulation,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<DerivedMetricReport> {
+    if !matches!(
+        request.population,
+        PopulationSpec::ParameterUncertainty { .. }
+    ) {
+        return Err(MantraError::Validation(
+            "outer parameter draws are only consumed by a `parameter_uncertainty` population layer"
+                .into(),
+        ));
+    }
+    if parameter_draws.draws.is_empty() {
+        return Err(MantraError::Validation(
+            "a parameter_uncertainty request needs at least one parameter draw".into(),
+        ));
+    }
+    run(
+        &parameter_draws.draws,
+        Some(&parameter_draws.source),
+        population,
+        request,
+        policy,
+        model_hash,
+    )
+}
+
+fn run(
+    draws: &[ParameterDraw],
+    source: Option<&BTreeMap<String, String>>,
+    population: &SegmentedPopulation,
+    request: &DerivedMetricRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<DerivedMetricReport> {
     validate_request(request)?;
-    validate_model(model)?;
-    let endpoint_index = model.endpoint_index(Some(&request.target.endpoint))?;
-    let eta: Vec<f64> = match &request.population {
+    for draw in draws {
+        if let Ok(model) = &draw.model {
+            validate_model(model)?;
+        }
+    }
+    let first_model = draws
+        .iter()
+        .find_map(|draw| draw.model.as_ref().ok())
+        .ok_or_else(|| {
+            MantraError::Validation("no parameter draw produced a usable model".into())
+        })?;
+    let endpoint_index = first_model.endpoint_index(Some(&request.target.endpoint))?;
+    let fixed_eta = match &request.population {
         PopulationSpec::Individual {
             source: IndividualEffectSource::Explicit { eta },
         } => {
-            if eta.len() != model.eta_dimension() || eta.iter().any(|v| !v.is_finite()) {
+            if eta.len() != first_model.eta_dimension() || eta.iter().any(|v| !v.is_finite()) {
                 return Err(MantraError::Validation(format!(
-                    "explicit eta has {} finite entries expected, got {} ({} finite)",
-                    model.eta_dimension(),
+                    "explicit eta needs {} finite entries, got {} ({} finite)",
+                    first_model.eta_dimension(),
                     eta.len(),
                     eta.iter().filter(|v| v.is_finite()).count()
                 )));
             }
-            eta.clone()
+            Some(eta.clone())
         }
-        _ => vec![0.0; model.eta_dimension()],
+        _ => None,
     };
+    let (variability_draws, seed, probabilities, parameter_axis) = match &request.population {
+        PopulationSpec::Population {
+            draws,
+            quantiles,
+            seed,
+        } => (Some(*draws), *seed, Some(quantiles), false),
+        PopulationSpec::ParameterUncertainty {
+            variability_draws,
+            quantiles,
+            seed,
+        } => (Some(*variability_draws), *seed, Some(quantiles), true),
+        _ => (None, None, None, false),
+    };
+    let probabilities: Option<Vec<f64>> = probabilities.map(|requested| {
+        let mut chosen = if requested.is_empty() {
+            DEFAULT_QUANTILES.to_vec()
+        } else {
+            requested.clone()
+        };
+        chosen.sort_by(f64::total_cmp);
+        chosen.dedup();
+        chosen
+    });
 
-    let run = || -> Vec<Result<RealisationResult>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| evaluate_subject(model, subject, &eta, request, endpoint_index, policy))
-            .collect()
+    let mut tasks = Vec::new();
+    for parameter in 0..draws.len() {
+        for subject in 0..population.subjects.len() {
+            for variability in 0..variability_draws.unwrap_or(1) {
+                tasks.push(Task {
+                    parameter_draw: parameter_axis.then_some(parameter),
+                    subject,
+                    variability_draw: variability_draws.map(|_| variability),
+                });
+            }
+        }
+    }
+
+    let evaluate = |task: &Task| -> Result<RealisationResult> {
+        let draw = &draws[task.parameter_draw.unwrap_or(0)];
+        let model = draw.model.as_ref().map_err(|message| {
+            MantraError::Numerical(format!(
+                "parameter draw {} could not be built upstream: {message}",
+                draw.source_draw
+            ))
+        })?;
+        let subject = &population.subjects[task.subject];
+        let eta = match (&fixed_eta, task.variability_draw) {
+            (Some(eta), _) => eta.clone(),
+            (None, Some(index)) => {
+                let mut rng = KeyedRng::new(
+                    seed.expect("validated: a stochastic layer carries a seed"),
+                    None,
+                    task.parameter_draw.unwrap_or(0),
+                    &subject.subject.0,
+                    &format!("{VARIABILITY_PURPOSE}:{index}"),
+                );
+                crate::simulate::sample_eta(&mantra_model::cholesky(&model.omega)?, &mut rng)
+            }
+            (None, None) => vec![0.0; model.eta_dimension()],
+        };
+        let mut result = evaluate_subject(model, subject, &eta, request, endpoint_index, policy)?;
+        result.parameter_draw = task.parameter_draw;
+        result.variability_draw = task.variability_draw;
+        Ok(result)
     };
+    let execute = || -> Vec<Result<RealisationResult>> { tasks.par_iter().map(evaluate).collect() };
     let outcomes = if let Some(threads) = policy.num_threads {
         rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
@@ -217,20 +523,21 @@ pub fn compute_derived_metrics(
             .map_err(|error| {
                 MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
             })?
-            .install(run)
+            .install(execute)
     } else {
-        run()
+        execute()
     };
 
     let mut results = Vec::new();
     let mut failures = Vec::new();
-    for (subject, outcome) in population.subjects.iter().zip(outcomes) {
+    for (task, outcome) in tasks.iter().zip(outcomes) {
+        let subject = &population.subjects[task.subject];
         match outcome {
             Ok(result) => results.push(result),
             Err(error) if policy.capture_subject_failures => failures.push(DerivedMetricFailure {
                 subject: subject.subject.clone(),
-                parameter_draw: None,
-                variability_draw: None,
+                parameter_draw: task.parameter_draw,
+                variability_draw: task.variability_draw,
                 message: error.to_string(),
             }),
             Err(error) => {
@@ -243,9 +550,22 @@ pub fn compute_derived_metrics(
         }
     }
 
+    let population_summaries = match &probabilities {
+        Some(probabilities) => summarise(
+            request,
+            population,
+            &results,
+            &failures,
+            draws.len().pow(u32::from(parameter_axis)) * variability_draws.unwrap_or(1),
+            probabilities,
+        ),
+        None => Vec::new(),
+    };
+    let stochastic = variability_draws.is_some();
+
     Ok(DerivedMetricReport {
         schema_version: DERIVED_METRIC_REPORT_SCHEMA.into(),
-        model_id: model.model.id.clone(),
+        model_id: first_model.model.id.clone(),
         model_hash: model_hash.into(),
         scenario_fingerprint: mantra_data::scenario_fingerprint(population)?,
         request_hash: mantra_data::canonical_hash(request)?,
@@ -257,14 +577,32 @@ pub fn compute_derived_metrics(
             population: request.population.clone(),
             solver: policy.generic_ode_solver,
             numerics: request.numerics,
-            rng_seed: None,
+            rng_seed: seed,
             run_id: None,
+            rng: stochastic.then(|| RngProvenance {
+                algorithm: "ChaCha8".into(),
+                variability_purpose: format!("{VARIABILITY_PURPOSE}:<variability_draw>"),
+                parameter_draw_keying: if parameter_axis {
+                    "the outer parameter-draw index is the stream's `replicate` key; the inner \
+                     draw index and the subject id complete it, so a parameter draw is shared \
+                     across subjects while every subject's latent draw is its own stream"
+                        .into()
+                } else {
+                    "not applicable: a single parameter point (replicate 0)".into()
+                },
+            }),
+            quantile_method: probabilities.is_some().then(|| QUANTILE_METHOD.into()),
+            parameter_uncertainty: parameter_axis.then(|| ParameterUncertaintyProvenance {
+                parameter_draws: draws.len(),
+                parameter_draws_failed: draws.iter().filter(|d| d.model.is_err()).count(),
+                source: source.cloned().unwrap_or_default(),
+            }),
             threads: policy
                 .num_threads
                 .unwrap_or_else(rayon::current_num_threads),
         },
         results,
-        population_summaries: Vec::new(),
+        population_summaries,
         steady_state: None,
         failures,
     })

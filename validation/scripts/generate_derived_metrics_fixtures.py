@@ -419,6 +419,51 @@ def main(root):
             ),
             "tolerance": 1e-4,
         },
+        {
+            "id": "oral_population",
+            "title": "Population layer: per-draw metric distributions (2000 keyed draws)",
+            "layer": "population",
+            "model": oral[0],
+            "events": oral[1],
+            "trajectory": "oral",
+            "request": request(
+                "DV",
+                continuous(0.0, 24.0),
+                [
+                    metric("integral", "auc_0_24"),
+                    metric("maximum", "cmax"),
+                    metric("time_of_maximum", "tmax", tie="first"),
+                    metric("duration_above", "time_above_2", threshold=2.0, boundary="strict"),
+                ],
+                population={"kind": "population", "draws": 2000,
+                            "quantiles": [0.05, 0.25, 0.5, 0.75, 0.95], "seed": 20260928},
+            ),
+            "tolerance": 4.5,
+        },
+        {
+            "id": "oral_parameter_uncertainty",
+            "title": "Parameter-uncertainty layer: 20 parameter draws x 100 variability draws",
+            "layer": "parameter_uncertainty",
+            "model": "validation/geometric_uncertainty/fixtures/positive_initial.model.json",
+            "events": oral[1],
+            "trajectory": "oral",
+            "cli_args": ["--parameter-uncertainty-report",
+                         "validation/simulation/reports/parameter_uncertainty_source.json"],
+            "uncertainty_report": "validation/simulation/reports/parameter_uncertainty_source.json",
+            "request": request(
+                "DV",
+                continuous(0.0, 24.0),
+                [
+                    metric("integral", "auc_0_24"),
+                    metric("maximum", "cmax"),
+                    metric("time_of_maximum", "tmax", tie="first"),
+                    metric("duration_above", "time_above_2", threshold=2.0, boundary="strict"),
+                ],
+                population={"kind": "parameter_uncertainty", "variability_draws": 100,
+                            "quantiles": [0.05, 0.25, 0.5, 0.75, 0.95], "seed": 20260929},
+            ),
+            "tolerance": 4.5,
+        },
     ]
     manifest = {"schema_version": "mantra.derived-metric-validation-cases/v1", "cases": []}
     for case in cases:

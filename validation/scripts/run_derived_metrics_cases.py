@@ -20,7 +20,7 @@ def main(root):
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [binary, "metrics", case["model"], case["events"], case["request_path"],
-             "--output", str(output)],
+             *case.get("cli_args", []), "--output", str(output)],
             check=True,
             cwd=root,
         )

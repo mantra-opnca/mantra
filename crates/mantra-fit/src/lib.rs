@@ -62,9 +62,9 @@ pub use simulate_occasion_uncertainty::{
     OCCASION_PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
 };
 pub use simulate_uncertainty::{
-    simulate_population_with_uncertainty_report, ConsumedUncertaintyDraw,
-    UncertaintySimulationConfig, UncertaintySimulationReport, UncertaintySimulationSource,
-    PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+    parameter_draws_from_uncertainty_report, simulate_population_with_uncertainty_report,
+    ConsumedUncertaintyDraw, UncertaintySimulationConfig, UncertaintySimulationReport,
+    UncertaintySimulationSource, PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
 };
 pub use uncertainty::{
     estimate_parameter_uncertainty, DofvQualification, DofvQualificationPolicy, DrawConstruction,

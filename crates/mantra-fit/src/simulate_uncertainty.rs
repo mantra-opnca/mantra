@@ -90,6 +90,101 @@ fn apply_uncertainty_coordinates(
     with_residual.with_omega(&omega.matrix)
 }
 
+/// The outer parameter-draw axis of a derived-metrics `parameter_uncertainty` request (issue #64
+/// stage 2) from a supported uncertainty report: each report draw becomes one plan with that
+/// draw's complete fixed/Omega/residual point applied, exactly as the simulation consumer above
+/// builds its replicate models. A draw the provider could not evaluate is kept as a failed
+/// [`ParameterDraw`] — never replaced or dropped — so it stays in every denominator.
+pub fn parameter_draws_from_uncertainty_report(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    uncertainty: &ParameterUncertaintyReport,
+    allow_unqualified_parameter_uncertainty: bool,
+) -> Result<mantra_engine::derived_metrics::ParameterDraws> {
+    use mantra_engine::derived_metrics::{ParameterDraw, ParameterDraws};
+    if uncertainty.schema_version != PARAMETER_UNCERTAINTY_REPORT_SCHEMA {
+        return Err(MantraError::Validation(format!(
+            "unsupported parameter uncertainty report schema {}",
+            uncertainty.schema_version
+        )));
+    }
+    let source_model_hash = package.semantic_hash()?;
+    if uncertainty.source_model_hash != source_model_hash {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report does not match the supplied model package".into(),
+        ));
+    }
+    if !uncertainty.qualification.qualified && !allow_unqualified_parameter_uncertainty {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report is unqualified; explicit caller opt-in is required"
+                .into(),
+        ));
+    }
+    let draw_request = uncertainty.request.draws.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "parameter uncertainty report contains covariance only; derived metrics need draws"
+                .into(),
+        )
+    })?;
+    if uncertainty.draws.is_empty() {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report has no draw records".into(),
+        ));
+    }
+    let base = package.compile()?;
+    let base =
+        mantra_engine::covariates::bind_series_backed_covariates(base, &population.declarations)?;
+    let mut draws = Vec::with_capacity(uncertainty.draws.len());
+    for draw in &uncertainty.draws {
+        let model = match (&draw.status, &draw.coordinates) {
+            (Status::Ok, Some(coordinates)) => {
+                apply_uncertainty_coordinates(&base, coordinates).map_err(|e| e.to_string())
+            }
+            _ => Err(draw
+                .error
+                .clone()
+                .unwrap_or_else(|| "the provider reported this draw as unsuccessful".into())),
+        };
+        draws.push(ParameterDraw {
+            source_draw: draw.draw,
+            model,
+        });
+    }
+    let source = std::collections::BTreeMap::from([
+        (
+            "report_schema_version".to_string(),
+            uncertainty.schema_version.clone(),
+        ),
+        (
+            "provider".to_string(),
+            format!("{:?}", uncertainty.request.provider),
+        ),
+        (
+            "metric_operator".to_string(),
+            format!("{:?}", uncertainty.request.metric_operator),
+        ),
+        (
+            "draw_construction".to_string(),
+            format!("{:?}", draw_request.construction),
+        ),
+        (
+            "qualified".to_string(),
+            uncertainty.qualification.qualified.to_string(),
+        ),
+        (
+            "accepted_unqualified".to_string(),
+            (!uncertainty.qualification.qualified && allow_unqualified_parameter_uncertainty)
+                .to_string(),
+        ),
+        ("source_model_hash".to_string(), source_model_hash),
+        (
+            "fitted_model_hash".to_string(),
+            uncertainty.fitted_model_hash.clone(),
+        ),
+    ]);
+    Ok(ParameterDraws { draws, source })
+}
+
 /// Consumes a supported uncertainty report without resampling: successful draw `i` supplies the
 /// complete population parameter vector for simulation replicate `i` exactly once.
 pub fn simulate_population_with_uncertainty_report(

@@ -34,13 +34,15 @@ def load(root):
         p = oracle.params(root / case["model"])
         records = oracle.subject_records(root / case["events"])
         first = report["results"][0]
-        traj = oracle.build_trajectory(case, first["subject"], records[first["subject"]], p, request)
+        traj = None if case.get("layer") else oracle.build_trajectory(
+            case, first["subject"], records[first["subject"]], p, request)
         cases[case["id"]] = {
             "case": case, "request": request, "report": report, "traj": traj,
             "metrics": {m["id"]: m for m in first["metrics"]},
         }
     rows = json.loads((root / "validation/derived_metrics/reports/oracle_comparison.json").read_text())
-    return manifest, cases, rows
+    distributions = json.loads((root / "validation/derived_metrics/reports/distribution_comparison.json").read_text())
+    return manifest, cases, rows, distributions
 
 
 def curve(traj, lo, hi, scale=1.0, n=2000):
@@ -157,6 +159,76 @@ def figure_agreement(rows, path):
     plt.close(fig)
 
 
+def figure_populations(root, cases, distributions, path):
+    style.use()
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+    controls = {c["case"]: c for c in distributions["mean_curve_controls"]}
+
+    # per-realisation Cmax histograms against the independent reference sample
+    for ax, cid, colour in ((axes[0], "oral_population", style.TEAL),
+                            (axes[1], "oral_parameter_uncertainty", style.ORANGE)):
+        case = cases[cid]
+        report = case["report"]
+        cmax = [next(m for m in r["metrics"] if m["id"] == "cmax")["value"]
+                for r in report["results"] if r["subject"] == "subject-1"]
+        ax.hist(cmax, bins=50, density=True, color=colour, alpha=0.55, label=f"MANTRA ({len(cmax)} realisations)")
+        model = case["case"]
+        records = oracle.subject_records(root / model["events"])
+        dose = next(r["amount"] for r in records["subject-1"] if r["kind"] == "dose")
+        samples = (oracle.population_sample(model, root) if cid == "oral_population"
+                   else oracle.uncertainty_samples(model, root, per_draw=4000))
+        reference = np.concatenate([oracle.bateman_metrics(c, v, k, dose)["cmax"] for c, v, k in samples])
+        ax.hist(reference, bins=50, density=True, histtype="step", color=style.TEXT_LIGHT, lw=1.4,
+                label="independent reference")
+        control = controls[cid]
+        ax.axvline(control["mean_of_per_draw_cmax_mantra"], color=style.PINK, lw=2,
+                   label=f"mean of per-draw Cmax {control['mean_of_per_draw_cmax_mantra']:.3f}")
+        ax.axvline(control["cmax_of_mean_curve"], color=style.PURPLE, lw=2, ls="--",
+                   label=f"Cmax of the mean curve {control['cmax_of_mean_curve']:.3f}")
+        title = ("Population variability" if cid == "oral_population"
+                 else "Parameter uncertainty x variability")
+        ax.set_title(f"{title}: Cmax, subject-1")
+        ax.set_xlabel("Cmax (mg/L)"); ax.set_ylabel("density")
+        ax.legend(fontsize=7); ax.grid(True)
+
+    # agreement of every summary statistic, in standard errors of a MANTRA-sized sample
+    ax = axes[2]
+    rows = distributions["rows"]
+    for cid, colour in (("oral_population", style.TEAL), ("oral_parameter_uncertainty", style.ORANGE)):
+        z = [r["z"] for r in rows if r["case"] == cid]
+        jitter = np.random.default_rng(0).uniform(-0.3, 0.3, len(z))
+        ax.scatter(np.full(len(z), 0 if cid == "oral_population" else 1) + jitter, z,
+                   color=colour, s=22, label=f"{cid} ({len(z)} statistics)")
+    ax.axhspan(-4.5, 4.5, color=style.TEAL, alpha=0.08)
+    ax.axhline(4.5, color=style.PINK, ls="--", lw=1); ax.axhline(-4.5, color=style.PINK, ls="--", lw=1)
+    ax.set_xticks([0, 1]); ax.set_xticklabels(["population", "parameter uncertainty"])
+    ax.set_ylabel("(MANTRA - reference) / bootstrap standard error")
+    ax.set_title("Every statistic vs reference (|z| <= 4.5)")
+    ax.set_ylim(-6, 6); ax.legend(fontsize=7); ax.grid(True)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def distribution_table(distributions, case_id):
+    lines = ["| metric | statistic | MANTRA | reference | s.e. | z |", "|---|---|---:|---:|---:|---:|"]
+    for r in distributions["rows"]:
+        if r["case"] == case_id and r["subject"] == "subject-1":
+            lines.append(f"| `{r['metric']}` | {r['statistic']} | {r['mantra']:.5g} | {r['oracle']:.5g} | "
+                         f"{r['standard_error']:.2g} | {r['z']:+.2f} |")
+    return "\n".join(lines)
+
+
+def denominators(cases, case_id):
+    report = cases[case_id]["report"]
+    rows = ["| subject | metric | requested | evaluated | failed | summarised | status counts |",
+            "|---|---|---:|---:|---:|---:|---|"]
+    for s in report["population_summaries"]:
+        rows.append(f"| {s['subject']} | `{s['metric_id']}` | {s['requested']} | {s['evaluated']} | "
+                    f"{s['failed']} | {s['summarised']} | {s['status_counts']} |")
+    return "\n".join(rows)
+
+
 def fmt(value):
     if value is None:
         return "—"
@@ -201,7 +273,7 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
-| 2 | Population draws and parameter-uncertainty composition | not started: accepted by the schema, rejected as `Unsupported` |
+| 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
 | 3 | Periodic regimens and steady-state certification | not started: accepted by the schema, rejected as `Unsupported` |
 | 4 | diffsol output integration / cached traces | deferred until measured |
 
@@ -224,6 +296,18 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 {cases}
 
+## Population and parameter-uncertainty layers (stage 2)
+
+![Population layers](assets/populations.png)
+
+*Left and middle:* the per-realisation Cmax that MANTRA computes for each latent draw, against an
+independent reference sample (numpy draws from the model's Omega, closed-form Bateman Cmax); the
+mean of per-draw Cmax and the Cmax of the mean curve are different numbers and only the first is a
+population metric. *Right:* every summary statistic in standard errors of a MANTRA-sized sample of
+the reference (bootstrapped, hierarchically for the parameter-uncertainty case).
+
+{layers}
+
 ## Design decisions made in this stage
 
 * **Discontinuities are segment boundaries.** The window is cut at every bolus/extravascular dose,
@@ -240,8 +324,16 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
   time at or below zero is 12 h, because it assumed the value only touched the threshold at a node.
 * **Scale** multiplies the trajectory before every metric, so thresholds and integrals are in the
   requested output unit; the unit label is recorded, never inferred.
-* **Not supported (explicit errors):** population and parameter-uncertainty layers (stage 2),
-  periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
+* **Population layer = a metric per draw, then a distribution.** Each subject's latent effect is
+  its own keyed ChaCha8 stream (`derived_metric_variability_draw:<draw>`, keyed by seed, subject
+  and the outer `replicate`), so results are thread-count invariant; a stochastic layer refuses to
+  run without an explicit seed. Summaries are per subject: requested / evaluated / failed /
+  summarised counts, a status histogram, type-7 quantiles and the mean and SD of the `ok` values.
+* **Parameter uncertainty keeps two axes.** The outer parameter draw (each draw's plan, with its
+  own fixed effects, Omega and residual point, from a supported uncertainty report) is the
+  stream's `replicate` key, shared by every subject; the inner variability draw is per subject.
+  A draw the provider could not evaluate stays as a failed draw in every denominator.
+* **Not supported (explicit errors):** periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
   covariates, `iov_lumped`, occasion- and group-level random effects, and derivative-order paths.
 
 ## Known limits
@@ -259,14 +351,17 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 def main(root):
     root = Path(root)
-    manifest, cases, rows = load(root)
+    manifest, cases, rows, distributions = load(root)
     assets = root / "validation/derived_metrics/assets"
     assets.mkdir(parents=True, exist_ok=True)
     figure_trajectories(cases, assets / "trajectories.png")
     figure_agreement(rows, assets / "oracle_agreement.png")
+    figure_populations(root, cases, distributions, assets / "populations.png")
     sections = []
     for case in manifest["cases"]:
         cid = case["id"]
+        if case.get("layer"):
+            continue
         subjects = sorted({r["subject"] for r in rows if r["case"] == cid})
         passed = sum(r["passed"] for r in rows if r["case"] == cid)
         total = sum(1 for r in rows if r["case"] == cid)
@@ -277,12 +372,50 @@ def main(root):
             f"{case['tolerance']:g} across subjects {', '.join(subjects)} (first subject shown).\n\n"
             + table([r for r in rows if r["subject"] == subjects[0]], cid)
         )
+    layered = []
+    controls = {c["case"]: c for c in distributions["mean_curve_controls"]}
+    for case in manifest["cases"]:
+        cid = case["id"]
+        if not case.get("layer"):
+            continue
+        stats = [r for r in distributions["rows"] if r["case"] == cid]
+        report = cases[cid]["report"]
+        control = controls[cid]
+        provenance = report["provenance"]
+        extra = ""
+        if case["layer"] == "parameter_uncertainty":
+            pu = provenance["parameter_uncertainty"]
+            extra = (f" The outer axis is the {pu['parameter_draws']} draws of "
+                     f"`{case['uncertainty_report']}` ({pu['source'].get('provider')}, "
+                     f"{pu['source'].get('draw_construction')}, qualified="
+                     f"{pu['source'].get('qualified')}); each draw supplies its own Omega.")
+        layered.append(
+            f"### {case['title']} (`{cid}`)\n\n"
+            f"Model `{case['model']}`, events `{case['events']}`, request `{case['request_path']}`; "
+            f"seed {provenance['rng_seed']}, {provenance['rng']['algorithm']} keyed streams, "
+            f"quantiles by {provenance['quantile_method']}.{extra} "
+            f"{sum(r['passed'] for r in stats)}/{len(stats)} summary statistics (mean and five "
+            f"quantiles, both subjects) are within 4.5 bootstrap standard errors of a MANTRA-sized "
+            f"sample of the independent reference. Mean of per-draw Cmax "
+            f"**{control['mean_of_per_draw_cmax_mantra']:.4f}** (reference "
+            f"{control['mean_of_per_draw_cmax_oracle']:.4f}) versus Cmax of the mean curve "
+            f"**{control['cmax_of_mean_curve']:.4f}**: the maximum does not commute with averaging, "
+            f"so the shipped population metric is the former.\n\n"
+            f"Subject-1 statistics:\n\n{distribution_table(distributions, cid)}\n\n"
+            f"Denominators (nothing is filtered before them):\n\n{denominators(cases, cid)}"
+        )
     total = len(rows)
     ok = sum(r["passed"] for r in rows)
-    body = README.replace("{cases}", f"**{ok}/{total} results across {len(manifest['cases'])} cases agree "
-                                      f"with the independent reference.**\n\n" + "\n\n".join(sections))
+    dstats = distributions["rows"]
+    body = (README.replace("{cases}", f"**{ok}/{total} results across "
+                                      f"{sum(1 for c in manifest['cases'] if not c.get('layer'))} "
+                                      f"scenarios agree with the independent reference.**\n\n"
+                                      + "\n\n".join(sections))
+                  .replace("{layers}", f"**{sum(r['passed'] for r in dstats)}/{len(dstats)} "
+                                       f"distribution statistics agree.**\n\n" + "\n\n".join(layered)))
     (root / "validation/derived_metrics/README.md").write_text(body)
-    print(f"wrote figures and README ({ok}/{total} agree)")
+    print(f"wrote figures and README ({ok}/{total} agree, "
+          f"{sum(r['passed'] for r in dstats)}/{len(dstats)} distribution statistics)")
 
 
 if __name__ == "__main__":

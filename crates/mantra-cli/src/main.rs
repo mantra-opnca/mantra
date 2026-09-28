@@ -149,6 +149,13 @@ enum Command {
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
+        /// The outer parameter-draw axis of a `parameter_uncertainty` request: a supported
+        /// parameter-uncertainty report (`mantra uncertainty`), whose draws become the replicate
+        /// plans (issue #24). Required by, and only valid with, that population layer.
+        #[arg(long)]
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -983,6 +990,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_sampled.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_individual.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_population.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/pd_response.derived-metric-request.json",
                 ],
             ),
@@ -992,6 +1001,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/reports/oral_continuous.json",
                     "validation/derived_metrics/reports/oral_sampled.json",
                     "validation/derived_metrics/reports/zero_order_revival.json",
+                    "validation/derived_metrics/reports/oral_population.json",
+                    "validation/derived_metrics/reports/oral_parameter_uncertainty.json",
                     "validation/derived_metrics/reports/pd_response.json",
                 ],
             ),
@@ -1542,11 +1553,17 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             request,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
             threads,
             capture_failures,
             held_request,
             output,
         } => {
+            anyhow::ensure!(
+                held_request.is_none() || parameter_uncertainty_report.is_none(),
+                "--held-request is not yet supported together with --parameter-uncertainty-report"
+            );
             let (package, population) = load(&source, &events)?;
             let plan = compile_checked(&package, &population)?;
             let (plan, _held_request_document) =
@@ -1560,13 +1577,31 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let report = engine::derived_metrics::compute_derived_metrics(
-                &plan,
-                &population,
-                &metric_request,
-                &policy,
-                &model_hash,
-            )
+            let report = if let Some(uncertainty_path) = parameter_uncertainty_report {
+                let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
+                let draws = fit::parameter_draws_from_uncertainty_report(
+                    &package,
+                    &population,
+                    &uncertainty,
+                    allow_unqualified_parameter_uncertainty,
+                )
+                .map_err(anyhow::Error::msg)?;
+                engine::derived_metrics::compute_derived_metrics_with_parameter_draws(
+                    &draws,
+                    &population,
+                    &metric_request,
+                    &policy,
+                    &model_hash,
+                )
+            } else {
+                engine::derived_metrics::compute_derived_metrics(
+                    &plan,
+                    &population,
+                    &metric_request,
+                    &policy,
+                    &model_hash,
+                )
+            }
             .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
         }
