@@ -728,6 +728,66 @@ mod tests {
         assert_eq!(group_theta_coordinates(&model).unwrap().len(), names.len());
     }
 
+    /// [`fixture`]'s model with `SIGMA` bound to the group-level `KAPPA_SITE` (issue #81 axis 3
+    /// phase 9b).
+    fn residual_bound_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let (base_model, population) = fixture();
+        let mut value = serde_json::to_value(&base_model.model).unwrap();
+        value["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA", "scale": "SIGMA", "effect": "KAPPA_SITE"
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let plan = model.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(0)
+        );
+        (plan, population)
+    }
+
+    /// Issue #81 axis 3 phase 9b: confirms `population_group_laplace_nll_closure` needs no code
+    /// changes of its own to support a Group-level residual-effect binding — it routes entirely
+    /// through phase 9a's two extended engine functions, mirroring phase 8c's identical finding
+    /// for the occasion closure.
+    #[test]
+    fn gradient_matches_finite_differences_of_the_closures_own_objective_with_a_residual_effect_binding(
+    ) {
+        let (model, population) = residual_bound_fixture();
+        let policy = policy();
+        let logdet_step = 1e-4;
+        let closure =
+            population_group_laplace_nll_closure(&model, &population, &policy, logdet_step, None)
+                .unwrap();
+        assert!(closure.group_closures.iter().all(|g| g.converged));
+
+        let objective_at = |point: &[f64]| -> f64 {
+            let perturbed = group_model_at_theta(&model, point).unwrap();
+            population_group_laplace_nll_closure(
+                &perturbed,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap()
+            .objective
+        };
+        let theta = group_theta_coordinates(&model).unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+            let exact = closure.gradient[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "theta[{c}]: exact {exact} vs fd {fd}"
+            );
+        }
+    }
+
     #[test]
     fn gradient_matches_finite_differences_of_the_closures_own_objective() {
         let (model, population) = fixture();

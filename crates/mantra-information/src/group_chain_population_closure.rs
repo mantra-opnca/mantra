@@ -813,6 +813,72 @@ mod tests {
         }
     }
 
+    /// [`fixture`]'s model with `SIGMA` bound to the *second-tier* `KAPPA_STUDY` (issue #81 axis 3
+    /// phase 9b): exercises the multi-tier flat-offset case `resolved_endpoint_residual` already
+    /// proved for `Group(1)` at the `mantra-model` level (phase 3), now through the full
+    /// multi-tier population closure.
+    fn residual_bound_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let (base_model, population) = fixture();
+        let mut value = serde_json::to_value(&base_model.model).unwrap();
+        value["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA", "scale": "SIGMA", "effect": "KAPPA_STUDY"
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let plan = model.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(1)
+        );
+        (plan, population)
+    }
+
+    /// Issue #81 axis 3 phase 9b: confirms `population_group_chain_laplace_nll_closure` needs no
+    /// code changes of its own for a Group-level residual-effect binding on a *multi-tier* chain,
+    /// mirroring phase 9b's identical finding for the single-tier group closure.
+    #[test]
+    fn gradient_matches_finite_differences_of_the_closures_own_objective_with_a_residual_effect_binding(
+    ) {
+        let (model, population) = residual_bound_fixture();
+        let policy = policy();
+        let logdet_step = 1e-4;
+        let closure = population_group_chain_laplace_nll_closure(
+            &model,
+            &population,
+            &policy,
+            logdet_step,
+            None,
+        )
+        .unwrap();
+        assert!(closure.unit_closures.iter().all(|u| u.converged));
+
+        let objective_at = |point: &[f64]| -> f64 {
+            let perturbed = group_chain_model_at_theta(&model, point).unwrap();
+            population_group_chain_laplace_nll_closure(
+                &perturbed,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap()
+            .objective
+        };
+        let theta = group_chain_theta_coordinates(&model).unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+            let exact = closure.gradient[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "theta[{c}]: exact {exact} vs fd {fd}"
+            );
+        }
+    }
+
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn conditional_hessian_matches_finite_differences_of_the_conditional_gradient() {
