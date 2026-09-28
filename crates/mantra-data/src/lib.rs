@@ -40,6 +40,16 @@ fn default_dose_administration_iv() -> DoseAdministration {
     DoseAdministration::Iv
 }
 
+/// Which side of a coincident dose/reset/infusion boundary an `EventKind::AnalysisProbe` reads
+/// (issue #64). `Before` sorts strictly ahead of every real record at the same timestamp under
+/// [`execution_order`]; `After` sorts strictly behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnalysisProbeSide {
+    Before,
+    After,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EventKind {
@@ -131,6 +141,18 @@ pub enum EventKind {
     #[schemars(skip)]
     OccasionSwitch {
         group: usize,
+    },
+    /// Runtime-only marker requesting the trajectory value at this time (issue #64), inserted only
+    /// by `mantra_engine::derived_metrics::probe::lower_probes_for_execution`. Carries no state
+    /// action, exactly like `OccasionSwitch`; unlike a `MissingObservation`, it never enters a
+    /// likelihood, diagnostics denominator, source-row lineage, or `SimulationReport` — a kernel's
+    /// forward loop answers it with an internal `TrajectoryPoint`, not a `Prediction`. `side`
+    /// resolves the `event_side` rule when the probe's time coincides with a dose/reset/infusion
+    /// boundary. Never in the deserializer's `kind` allow-list — any document naming it is
+    /// rejected with "unknown event kind", exactly like `OccasionSwitch`.
+    #[schemars(skip)]
+    AnalysisProbe {
+        side: AnalysisProbeSide,
     },
     Observation {
         value: f64,
@@ -1475,6 +1497,9 @@ impl EventPriorities {
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
             // lowering, well after any binding-derived event priority would apply.
             EventKind::OccasionSwitch { .. } => None,
+            // Never produced by CSV binding: AnalysisProbe is inserted by analysis-time lowering
+            // (issue #64), well after any binding-derived event priority would apply.
+            EventKind::AnalysisProbe { .. } => None,
         }
     }
 }
@@ -2359,6 +2384,7 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::CovariateValue { .. } => "covariate_value",
         EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
+        EventKind::AnalysisProbe { .. } => "analysis_probe",
     }
 }
 

@@ -225,6 +225,11 @@ one_compartment_michaelis_menten component"
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!("analysis probes are not yet lowered into Michaelis-Menten execution")
+            }
             EventKind::Reset { ref compartments } => {
                 for _ in crate::initial_state::reset_indices(model, compartments)? {
                     central = crate::initial_state::amount_or_zero(initial, 0, dimension);

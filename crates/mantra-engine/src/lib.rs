@@ -3992,6 +3992,13 @@ fn simulate_subject_forward<T: DualNumber>(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not yet lowered into one-compartment-linear execution"
+                )
+            }
             EventKind::Reset { ref compartments } => {
                 for index in initial_state::reset_indices(model, compartments)? {
                     let amount = initial_state::amount_or_zero(initial, index, dimension);

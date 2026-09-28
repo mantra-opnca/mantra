@@ -290,6 +290,14 @@ per occasion group, not per (occasion, period) pair"
                     | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
+                    // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
+                    // until `derived_metrics::probe::lower_probes_for_execution` starts injecting
+                    // these.
+                    EventKind::AnalysisProbe { .. } => {
+                        unreachable!(
+                            "analysis probes are not yet lowered into occasion-aware execution"
+                        )
+                    }
                     EventKind::Reset { compartments } => {
                         let baseline = model.initial_state_with_kappa_and_period_and_group_value(
                             eta,
@@ -1121,6 +1129,14 @@ per occasion group, not per (occasion, period) pair"
                     | EventKind::SeriesEvent { .. }
                     | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
+                    }
+                    // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
+                    // until `derived_metrics::probe::lower_probes_for_execution` starts injecting
+                    // these.
+                    EventKind::AnalysisProbe { .. } => {
+                        unreachable!(
+                            "analysis probes are not yet lowered into occasion-aware execution"
+                        )
                     }
                     EventKind::Reset { compartments } => {
                         let reset_baseline = baseline(active_group, active_period_group)?;
@@ -2299,6 +2315,14 @@ fn occasion_aware_directed_third_order_pass(
                     | EventKind::SeriesEvent { .. }
                     | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
+                    }
+                    // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
+                    // until `derived_metrics::probe::lower_probes_for_execution` starts injecting
+                    // these.
+                    EventKind::AnalysisProbe { .. } => {
+                        unreachable!(
+                            "analysis probes are not yet lowered into occasion-aware execution"
+                        )
                     }
                     EventKind::Reset { compartments } => {
                         let reset_baseline = baseline(active_group)?;

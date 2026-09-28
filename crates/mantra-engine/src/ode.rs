@@ -3077,6 +3077,9 @@ Direct-dosed generic_ode with its own depot compartment instead"
         | EventKind::AggregateObservation { .. }
         | EventKind::MissingObservation
         | EventKind::ExcludedObservation { .. } => Ok(()),
+        // A trajectory probe (issue #64) carries no state action, exactly like an observation
+        // record: it never mutates compartment state, only reads it elsewhere.
+        EventKind::AnalysisProbe { .. } => Ok(()),
     }
 }
 
@@ -3126,6 +3129,12 @@ fn push_forward_value_prediction(
         | EventKind::CovariateValue { .. }
         | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
+        }
+        // TODO(issue #64 stage 1): a probe pushes an internal `TrajectoryPoint`, never a
+        // `Prediction` — the caller diverts to that separate path before reaching this shared
+        // prediction-push helper, once `derived_metrics::probe` wiring lands.
+        EventKind::AnalysisProbe { .. } => {
+            unreachable!("analysis probes never push a Prediction through this helper")
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
@@ -3900,6 +3909,12 @@ fn value_only_prediction(
         | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
         }
+        // TODO(issue #64 stage 1): a probe never produces a `Prediction`; the caller diverts to
+        // a separate `TrajectoryPoint` push before reaching this helper once
+        // `derived_metrics::probe` wiring lands.
+        EventKind::AnalysisProbe { .. } => {
+            unreachable!("analysis probes never push a Prediction through this helper")
+        }
     };
     Some(Prediction {
         subject: subject.subject.clone(),
@@ -4342,7 +4357,8 @@ transit dosing has no continuous-infusion input"
             | EventKind::CensoredObservation { .. }
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
-            | EventKind::ExcludedObservation { .. } => {
+            | EventKind::ExcludedObservation { .. }
+            | EventKind::AnalysisProbe { .. } => {
                 unreachable!("observation-like records are handled above")
             }
         }
@@ -6310,6 +6326,14 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
+            // A metric probe (issue #64) only ever runs through the value-only forward path —
+            // `TrajectoryEvaluator` needs no derivative of the trajectory, so it never reaches a
+            // higher-order kernel evaluation like this one.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not evaluated through higher-order derivative paths"
+                )
+            }
             EventKind::Reset { ref compartments } => {
                 if is_transit {
                     if !compartments.is_empty() {
@@ -7131,6 +7155,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. } => {
                 unreachable!(
                     "unified doses, series events, and occasion switches are lowered before execution"
+                )
+            }
+            // A metric probe (issue #64) only ever runs through the value-only forward path —
+            // `TrajectoryEvaluator` needs no derivative of the trajectory, so it never reaches a
+            // higher-order kernel evaluation like this one.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not evaluated through higher-order derivative paths"
                 )
             }
             EventKind::Reset { compartments } => {
@@ -8347,6 +8379,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            // A metric probe (issue #64) only ever runs through the value-only forward path —
+            // `TrajectoryEvaluator` needs no derivative of the trajectory, so it never reaches a
+            // higher-order kernel evaluation like this one.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not evaluated through higher-order derivative paths"
+                )
             }
             EventKind::Reset { ref compartments } => {
                 if is_transit {

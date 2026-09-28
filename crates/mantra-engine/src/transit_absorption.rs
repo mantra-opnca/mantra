@@ -295,6 +295,13 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not yet lowered into transit-absorption execution"
+                )
+            }
             EventKind::Reset { ref compartments } => {
                 // The kernel is a dose-history superposition with no persistent state, so only a
                 // reset of *everything* is exact: it discards the history (unabsorbed transit stages
@@ -1142,6 +1149,13 @@ compartment names): absorption-stage state is dose history and cannot be partial
             | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses are deferred; series events and occasion switches are removed")
+            }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!(
+                    "analysis probes are not yet lowered into transit-absorption execution"
+                )
             }
         };
         let conc = concentration(record.time, &histories, &baseline)?;

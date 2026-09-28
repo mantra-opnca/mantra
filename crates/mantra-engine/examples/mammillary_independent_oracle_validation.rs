@@ -427,6 +427,9 @@ fn validate_three_compartment() -> FixtureReport {
                     "doses, series/covariate events, and occasion switches are lowered above"
                 )
             }
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!("this oracle validation never emits analysis probes")
+            }
             EventKind::Reset { .. } => {
                 unreachable!("this oracle validation declares no initial_state or reset")
             }
@@ -710,6 +713,9 @@ fn oracle_depot_state_trajectory(
                 unreachable!(
                     "doses, series/covariate events, and occasion switches are lowered above"
                 )
+            }
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!("this oracle validation never emits analysis probes")
             }
             EventKind::Reset { .. } => {
                 unreachable!("this oracle validation declares no initial_state or reset")

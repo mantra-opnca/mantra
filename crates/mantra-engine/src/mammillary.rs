@@ -1662,6 +1662,11 @@ zero-order-dosed depot"
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("series events and occasion switches are removed before execution")
             }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            EventKind::AnalysisProbe { .. } => {
+                unreachable!("analysis probes are not yet lowered into mammillary execution")
+            }
             EventKind::Dose { .. } => {
                 return Err(MantraError::Validation(
                     "dose administration is incompatible with the mammillary absorption model"

@@ -196,6 +196,11 @@ crate::simulate_subject_forward for a model without one"
             | mantra_data::EventKind::CovariateValue { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }
+            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
+            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
+            mantra_data::EventKind::AnalysisProbe { .. } => {
+                unreachable!("analysis probes are not yet lowered into iov_lumped execution")
+            }
             mantra_data::EventKind::Reset { compartments } => {
                 let reset_baseline = baseline(active_group)?;
                 for index in initial_state::reset_indices(model, compartments)? {

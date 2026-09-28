@@ -467,6 +467,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::CovariateValue { .. } => ("covariate_value", false),
         EventKind::Reset { .. } => ("reset", false),
         EventKind::OccasionSwitch { .. } => ("occasion_switch", false),
+        EventKind::AnalysisProbe { .. } => ("analysis_probe", false),
     }
 }
 
