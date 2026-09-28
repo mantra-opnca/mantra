@@ -44,10 +44,6 @@ pub(crate) struct TrajectoryPoint {
 /// (`mantra_data::lower_doses_for_execution` and friends): `AnalysisProbe` carries no state
 /// action, so every existing lowering pass already passes it through unchanged alongside the
 /// other observation-like record kinds it already forwards.
-// Called directly by this module's own tests today (exercising the one-compartment-linear kernel
-// end to end); wired into production dispatch starting with `derived_metrics::trajectory::
-// TrajectoryEvaluator` (issue #64 stage 1).
-#[allow(dead_code)]
 pub(crate) fn lower_probes_for_execution(
     subject: &SubjectEvents,
     endpoint: &SemanticId,

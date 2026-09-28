@@ -26,10 +26,6 @@
 //! [`sampled`] reduces an explicit list of `(time, value)` samples with linear interpolation
 //! between them, and is never labelled as the continuous-trajectory metric.
 
-// Wired into production by `derived_metrics::trajectory::TrajectoryEvaluator` (issue #64 stage 1);
-// exercised only by this module's tests until then.
-#![allow(dead_code)]
-
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::MetricStatus;
 use crate::derived_metrics::request::{
@@ -101,6 +97,10 @@ fn total_length(sampler: &dyn Sampler) -> f64 {
 }
 
 fn grid_times(segment: &Segment) -> Vec<(f64, AnalysisProbeSide)> {
+    if segment.length() <= 0.0 {
+        // A point segment: one read of the state at `start` on side `left` (issue #64).
+        return vec![(segment.start, segment.left)];
+    }
     (0..GRID_NODES)
         .map(|index| {
             let side = if index == 0 {
@@ -455,9 +455,6 @@ pub(crate) fn extremum(
     let mut candidates = Vec::new();
     let mut converged = true;
     for segment in &segments {
-        if segment.length() <= 0.0 {
-            continue;
-        }
         let nodes = eval_grid(sampler, segment)?;
         if !all_finite(nodes.iter().map(|node| node.1)) {
             return Ok(non_finite(sampler, start));
@@ -552,9 +549,6 @@ fn build_path(
     let mut points = Vec::new();
     let mut jump = Vec::new();
     for segment in &segments {
-        if segment.length() <= 0.0 {
-            continue;
-        }
         let nodes = eval_grid(sampler, segment)?;
         if !all_finite(nodes.iter().map(|node| node.1)) {
             return Ok(None);

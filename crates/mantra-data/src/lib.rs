@@ -2235,7 +2235,13 @@ fn profile_hash(profile: &DataBindingProfile) -> Result<String> {
 /// own construction. A `DerivedMetricReport` records this alongside the model's own semantic hash
 /// so a report states which scenario it evaluated, distinct from and orthogonal to which model.
 pub fn scenario_fingerprint(population: &SegmentedPopulation) -> Result<String> {
-    serde_json_canonicalizer::to_vec(population)
+    canonical_hash(population)
+}
+
+/// SHA-256 of any serializable value's canonical JSON (RFC 8785), the construction shared by
+/// [`profile_hash`], [`scenario_fingerprint`] and the derived-metric request hash (issue #64).
+pub fn canonical_hash<T: Serialize>(value: &T) -> Result<String> {
+    serde_json_canonicalizer::to_vec(value)
         .map(|bytes| sha256(&bytes))
         .map_err(|error| MantraError::Serialization(error.to_string()))
 }

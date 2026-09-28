@@ -5,10 +5,14 @@
 //! for the wire contract and this module's own doc comments (as they land, stage by stage) for
 //! the `TrajectoryEvaluator` this contract runs on.
 
+mod compute;
 pub(crate) mod primitives;
 pub(crate) mod probe;
 pub mod report;
 pub mod request;
+mod trajectory;
+
+pub use compute::compute_derived_metrics;
 
 pub use report::{
     DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricCertificate,

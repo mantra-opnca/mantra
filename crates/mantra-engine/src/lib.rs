@@ -4408,9 +4408,6 @@ fn evaluate_probes_transit_absorption(
 /// that kernel's own `simulate_subject_forward`. `subject` must already carry its
 /// `EventKind::AnalysisProbe` records, merged by
 /// `derived_metrics::probe::lower_probes_for_execution`.
-// Wired into production starting with `derived_metrics::trajectory::TrajectoryEvaluator`
-// (issue #64 stage 1); called only from tests until then.
-#[allow(dead_code)]
 pub(crate) fn evaluate_probes(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,

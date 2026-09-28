@@ -93,9 +93,12 @@ pub enum MetricStatus {
 pub struct MetricResult {
     pub id: String,
     pub status: MetricStatus,
+    /// The metric's value in the requested output unit. For `time_of_maximum`/`time_of_minimum`
+    /// it is the extremum value at `time`; a `flat_plateau` extremum still reports its value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
-    /// Populated for `time_of_maximum`/`time_of_minimum`/`first_crossing`.
+    /// The metric itself for `time_of_maximum`/`time_of_minimum`/`first_crossing`, in the
+    /// window's time unit; absent for a plateau or a missing crossing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<f64>,
     pub certificate: MetricCertificate,
