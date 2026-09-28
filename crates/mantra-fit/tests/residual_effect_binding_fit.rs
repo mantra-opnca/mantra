@@ -1,11 +1,11 @@
 //! Issue #81 axis 3 phases 4a/4b/6: `mantra_fit::fit_with_optimizer` reaches a Subject-level
-//! residual-effect-binding-bearing model end to end under `Rtr` (phase 4a) and, as of phase 6,
-//! every other `OptimizerKind` except `JointSimultaneous`. For three of those seven
-//! (`NaturalGradient`/`Fisher`/`Rbfgs`), lifting the guard also required a real fix in
-//! `mantra-information` (`subject_linearization`/`weighted_jacobian_decomposition` were reading
-//! the declared base residual scale instead of resolving the binding at each subject's own eta —
-//! discovered by audit before landing any guard-lift, not by a failing test after the fact).
-//! `JointSimultaneous` still rejects the binding by name pending its own cross-term audit.
+//! residual-effect-binding-bearing model end to end under every `OptimizerKind` (`Rtr` in phase
+//! 4a; the rest in phase 6). For three optimizers (`NaturalGradient`/`Fisher`/`Rbfgs`), lifting the
+//! guard also required a real fix in `mantra-information` (`subject_linearization`/
+//! `weighted_jacobian_decomposition` were reading the declared base residual scale instead of
+//! resolving the binding at each subject's own eta — discovered by audit before landing any
+//! guard-lift, not by a failing test after the fact). `JointSimultaneous`'s combination with a
+//! fitted `population_mixture` is checked separately in `residual_effect_binding_joint_simultaneous_mixture.rs`.
 //!
 //! Not a full parameter-recovery study (that evidence lives in
 //! `crates/mantra-fit/examples/residual_effect_binding_recovery_evidence.rs` and
@@ -21,7 +21,6 @@
 mod support;
 
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
-use mantra_types::MantraError;
 use support::fixture;
 
 /// Every optimizer with Subject-level residual-effect-binding support (phase 4a for `Rtr`, phase 6
@@ -55,6 +54,7 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         (OptimizerKind::Bfgs, &default_config, true),
         (OptimizerKind::Lbfgs, &default_config, true),
         (OptimizerKind::Rbfgs, &default_config, true),
+        (OptimizerKind::JointSimultaneous, &default_config, true),
     ] {
         let result = fit_with_optimizer(optimizer, &model, &population, &policy, config)
             .unwrap_or_else(|error| {
@@ -86,32 +86,5 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 last.gradient_norm
             );
         }
-    }
-}
-
-/// Issue #81 axis 3 phase 6: `JointSimultaneous` (the last remaining `OptimizerKind`) is not yet
-/// extended to a Subject-level residual-effect binding and still rejects it by name rather than
-/// silently fitting against a wrong objective — its combined weight-block/eta closure needs its
-/// own audit for a possible mixture-weight/residual-binding cross term (the same class of gap
-/// `population_mixture`, issue #175, found for its `d^2/d(w)d(eta)` term) before it can be
-/// guard-lifted like the other seven optimizers above.
-#[test]
-fn joint_simultaneous_rejects_a_subject_level_residual_effect_binding_by_name() {
-    let (model, population) = fixture();
-    let policy = mantra_model::RuntimePolicy::default();
-    let config = FitConfig::default();
-
-    let result = fit_with_optimizer(
-        OptimizerKind::JointSimultaneous,
-        &model,
-        &population,
-        &policy,
-        &config,
-    );
-    match result {
-        Err(MantraError::Unsupported(message)) => {
-            assert!(message.contains("issue #81"), "{message}");
-        }
-        other => panic!("JointSimultaneous must reject a residual-effect binding, got {other:?}"),
     }
 }

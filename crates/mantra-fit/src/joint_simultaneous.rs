@@ -1473,7 +1473,21 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_joint_simultaneous_experimental")?;
+    // Issue #81 axis 3 phase 6: `subject_joint_blocks_at` (the per-subject/per-class joint
+    // `[theta; eta]` block this optimizer's Newton step is built from) calls
+    // `conditional_nll_joint_gradient_hessian` directly — the same phase-4a-verified engine
+    // closure every other optimizer's Subject-level residual-effect-binding support rests on, with
+    // no separate residual-binding machinery of its own, for the mixture and non-mixture cases
+    // alike (a `population_mixture` plan calls this once per class, each an ordinary non-mixture
+    // plan from this closure's own point of view). The mixture-weight block's own gradient/Hessian
+    // are composed mechanically from each class's already-correct per-class quantities, so no new
+    // cross term is expected there either — verified below with an FD-oracle test on a fixture
+    // declaring both a fitted mixture and a residual-effect binding, per this project's rule that
+    // such a claim must be checked, not assumed by analogy with #175's own d^2/d(w)d(eta) finding.
+    mantra_engine::reject_non_subject_residual_effect_bindings(
+        initial,
+        "fit_joint_simultaneous_experimental",
+    )?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
@@ -2679,6 +2693,126 @@ mod tests {
                 assert!(
                     (analytic - fd).abs() < 1e-2 * (1.0 + fd.abs()),
                     "H[{r}][{c}] (theta_dim={theta_dim}, eta_dim={eta_dim}): analytic {analytic} vs FD {fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #81 axis 3 phase 6: the Cartesian combination of a fitted `population_mixture` with a
+    /// Subject-level residual-effect binding (`SIGMA_PROP` bound to `ETA_CL`) on the *same*
+    /// fixture/point `evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms`
+    /// already checks — same structural-novelty rationale (cross-class `eta_ik`-`eta_il` entries),
+    /// now also covering the residual log-coordinate's own row/column, including its cross term
+    /// against every class's `eta_ik`. Passing here is exactly the "no missed cross term" claim
+    /// this phase's guard-lift rests on for the mixture case; the plain (non-mixture) case is
+    /// already covered by `residual_effect_binding_fit.rs`'s convergence test.
+    #[test]
+    fn evaluate_mixture_model_hessian_matches_finite_differences_with_a_residual_effect_binding() {
+        let mut model = crate::rtr::tests::mixture_recovery_fixture(
+            crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
+            crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.4, 0.6],
+            },
+        )
+        .model;
+        model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: mantra_types::SemanticId("ROG_SIGMA_PROP".into()),
+                scale: mantra_types::SemanticId("SIGMA_PROP".into()),
+                effect: mantra_types::SemanticId("ETA_CL".into()),
+            });
+        let model = model.compile().unwrap();
+
+        let population = crate::rtr::tests::mixture_truth_population()
+            .filter_subjects(|s| s.subject.0 == "subject-00");
+        assert_eq!(population.subjects.len(), 1, "exactly one subject isolated");
+        let policy = RuntimePolicy::default();
+        let q = model.eta_dimension();
+        let num_classes = model.population_mixture.as_ref().unwrap().classes.len();
+        let etas: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|_| {
+                (0..num_classes * q)
+                    .map(|i| 0.05 * (i as f64 + 1.0))
+                    .collect()
+            })
+            .collect();
+
+        let coordinates = read_coordinates(&model).unwrap();
+        let theta0 = coordinates.to_theta_order_vec();
+
+        let gradient_at = |theta: &[f64], eta0: &[f64]| -> Vec<f64> {
+            let candidate = theta_order_to_coordinates(&coordinates, theta);
+            let candidate_model = apply_coordinates(&model, &candidate).unwrap();
+            let etas_trial = vec![eta0.to_vec()];
+            let evaluation = evaluate(
+                &candidate_model,
+                &population,
+                &policy,
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                LogDetCurvature::Exact,
+                &etas_trial,
+            )
+            .unwrap();
+            evaluation
+                .theta_gradient
+                .iter()
+                .chain(&evaluation.eta_gradients[0])
+                .copied()
+                .collect()
+        };
+
+        let base = evaluate(
+            &model,
+            &population,
+            &policy,
+            SimultaneousMerit::LaplaceAtCurrentEta,
+            LogDetCurvature::Exact,
+            &etas,
+        )
+        .unwrap();
+        let subject0_block = &base.model[0];
+        let theta_dim = base.theta_gradient.len();
+        let eta_dim = num_classes * q;
+        let d = theta_dim + eta_dim;
+
+        let h = 1e-5;
+        let grad_plus_minus = |c: usize| -> (Vec<f64>, Vec<f64>) {
+            let mut theta_plus = theta0.clone();
+            let mut theta_minus = theta0.clone();
+            let mut eta_plus = etas[0].clone();
+            let mut eta_minus = etas[0].clone();
+            if c < theta_dim {
+                theta_plus[c] += h;
+                theta_minus[c] -= h;
+            } else {
+                eta_plus[c - theta_dim] += h;
+                eta_minus[c - theta_dim] -= h;
+            }
+            (
+                gradient_at(&theta_plus, &eta_plus),
+                gradient_at(&theta_minus, &eta_minus),
+            )
+        };
+
+        for c in 0..d {
+            let (g_plus, g_minus) = grad_plus_minus(c);
+            for r in 0..d {
+                let fd = (g_plus[r] - g_minus[r]) / (2.0 * h);
+                let analytic = if r < theta_dim && c < theta_dim {
+                    subject0_block.theta_hessian[r][c]
+                } else if r < theta_dim {
+                    subject0_block.cross[r][c - theta_dim]
+                } else if c < theta_dim {
+                    subject0_block.cross[c][r - theta_dim]
+                } else {
+                    subject0_block.eta_hessian[r - theta_dim][c - theta_dim]
+                };
+                assert!(
+                    (analytic - fd).abs() < 1e-2 * (1.0 + fd.abs()),
+                    "H[{r}][{c}] (theta_dim={theta_dim}, eta_dim={eta_dim}) with a residual-effect \
+                     binding: analytic {analytic} vs FD {fd}"
                 );
             }
         }
