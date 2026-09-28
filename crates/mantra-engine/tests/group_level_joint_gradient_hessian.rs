@@ -193,6 +193,161 @@ fn nll_at(base: &ExecutableModelPlan, subject: &SubjectEvents, theta: &[f64]) ->
     .unwrap()
 }
 
+/// [`group_model`] with `SIGMA` bound to `effect` (issue #81 axis 3 phase 9): binding to
+/// `"ETA_CL"` gives a `Subject`-level binding, `"KAPPA_SITE"` a `Group`-level one.
+fn group_model_with_residual_binding(effect: &str) -> ExecutableModelPlan {
+    let mut model = group_model().model;
+    model
+        .residual_effects
+        .push(mantra_model::ResidualEffectBinding {
+            id: SemanticId("ROG_SIGMA".into()),
+            scale: SemanticId("SIGMA".into()),
+            effect: SemanticId(effect.into()),
+        });
+    model.compile().unwrap()
+}
+
+/// Issue #81 axis 3 phase 9: a Subject-level residual-effect binding through the joint gradient/
+/// Hessian and its finite-difference oracle — same structure as
+/// `joint_gradient_and_hessian_match_finite_differences`, on a plan whose `nll_at` (via
+/// `conditional_nll_with_group`) also needed the phase-9 fix to resolve the binding at all.
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn joint_gradient_and_hessian_match_finite_differences_with_a_subject_level_residual_effect_binding(
+) {
+    let plan = group_model_with_residual_binding("ETA_CL");
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Subject
+    );
+    let events = subject_events();
+    let eta = [0.15];
+    let group = [-0.2];
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    let q = eta.len();
+    let g = group.len();
+    let (nll, gradient, hessian) =
+        conditional_nll_with_group_joint_gradient_hessian(&plan, &events, &eta, &group, solver())
+            .unwrap();
+    assert_eq!(gradient.len(), p + r + q + g);
+
+    let mut center: Vec<f64> = plan.fixed_log_coordinates();
+    center.extend(plan.residual_log_coordinates());
+    center.extend(eta);
+    center.extend(group);
+    let n = center.len();
+    assert!((nll - nll_at(&plan, &events, &center)).abs() < 1e-10);
+
+    let step = 1e-5;
+    let shifted = |index: usize, delta: f64| {
+        let mut theta = center.clone();
+        theta[index] += delta;
+        theta
+    };
+    for i in 0..n {
+        let plus = nll_at(&plan, &events, &shifted(i, step));
+        let minus = nll_at(&plan, &events, &shifted(i, -step));
+        let fd = (plus - minus) / (2.0 * step);
+        assert!(
+            (gradient[i] - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+            "gradient[{i}] = {} vs finite difference {fd}",
+            gradient[i]
+        );
+    }
+    let step2 = 1e-4;
+    for i in 0..n {
+        for j in 0..n {
+            let mut values = [0.0; 4];
+            for (slot, (di, dj)) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)]
+                .into_iter()
+                .enumerate()
+            {
+                let mut theta = center.clone();
+                theta[i] += di * step2;
+                theta[j] += dj * step2;
+                values[slot] = nll_at(&plan, &events, &theta);
+            }
+            let fd = (values[0] - values[1] - values[2] + values[3]) / (4.0 * step2 * step2);
+            assert!(
+                (hessian[i][j] - fd).abs() < 2e-3 * (1.0 + fd.abs()),
+                "hessian[{i}][{j}] = {} vs finite difference {fd}",
+                hessian[i][j]
+            );
+        }
+    }
+}
+
+/// The `Group`-level sibling of the test above (`SIGMA` bound to `KAPPA_SITE`) — genuinely
+/// distinct code path (the bound coordinate's own target sits after the eta block, at
+/// `p + r + q + tier_offset`, not `p + r + effect_index`), so verified independently.
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn joint_gradient_and_hessian_match_finite_differences_with_a_group_level_residual_effect_binding()
+{
+    let plan = group_model_with_residual_binding("KAPPA_SITE");
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(0)
+    );
+    let events = subject_events();
+    let eta = [0.15];
+    let group = [-0.2];
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    let q = eta.len();
+    let g = group.len();
+    let (nll, gradient, hessian) =
+        conditional_nll_with_group_joint_gradient_hessian(&plan, &events, &eta, &group, solver())
+            .unwrap();
+    assert_eq!(gradient.len(), p + r + q + g);
+
+    let mut center: Vec<f64> = plan.fixed_log_coordinates();
+    center.extend(plan.residual_log_coordinates());
+    center.extend(eta);
+    center.extend(group);
+    let n = center.len();
+    assert!((nll - nll_at(&plan, &events, &center)).abs() < 1e-10);
+
+    let step = 1e-5;
+    let shifted = |index: usize, delta: f64| {
+        let mut theta = center.clone();
+        theta[index] += delta;
+        theta
+    };
+    for i in 0..n {
+        let plus = nll_at(&plan, &events, &shifted(i, step));
+        let minus = nll_at(&plan, &events, &shifted(i, -step));
+        let fd = (plus - minus) / (2.0 * step);
+        assert!(
+            (gradient[i] - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+            "gradient[{i}] = {} vs finite difference {fd}",
+            gradient[i]
+        );
+    }
+    let step2 = 1e-4;
+    for i in 0..n {
+        for j in 0..n {
+            let mut values = [0.0; 4];
+            for (slot, (di, dj)) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)]
+                .into_iter()
+                .enumerate()
+            {
+                let mut theta = center.clone();
+                theta[i] += di * step2;
+                theta[j] += dj * step2;
+                values[slot] = nll_at(&plan, &events, &theta);
+            }
+            let fd = (values[0] - values[1] - values[2] + values[3]) / (4.0 * step2 * step2);
+            assert!(
+                (hessian[i][j] - fd).abs() < 2e-3 * (1.0 + fd.abs()),
+                "hessian[{i}][{j}] = {} vs finite difference {fd}",
+                hessian[i][j]
+            );
+        }
+    }
+}
+
 #[test]
 #[allow(clippy::needless_range_loop)]
 fn joint_gradient_and_hessian_match_finite_differences() {

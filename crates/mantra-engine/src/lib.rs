@@ -4220,6 +4220,29 @@ pub(crate) fn observation_nll_for_plan_with_eta(
     Ok(nll + hidden_markov::value_for_plan(model, predictions)?)
 }
 
+/// `observation_nll_for_plan_with_eta`'s Group-aware sibling (issue #81 axis 3 phase 9):
+/// `conditional_nll_with_group` needs `resolved_endpoint_residual(row.endpoint, eta, group)`
+/// rather than `&[]` for `group`, since a residual-effect binding here may resolve to `Subject` or
+/// `Group`. A provable bitwise no-op versus `observation_nll_for_plan` whenever
+/// `model.residual_effect_bindings` is empty, for the identical reason
+/// `observation_nll_for_plan_with_eta` is.
+pub(crate) fn observation_nll_for_plan_with_eta_and_group(
+    predictions: &[Prediction],
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    group: &[f64],
+) -> Result<f64> {
+    let mut nll = 0.0;
+    for row in predictions {
+        let residual = model.resolved_endpoint_residual(row.endpoint, eta, group)?;
+        if hidden_markov::is_hidden_markov(&residual) {
+            continue;
+        }
+        nll += observation_nll(std::slice::from_ref(row), &residual)?;
+    }
+    Ok(nll + hidden_markov::value_for_plan(model, predictions)?)
+}
+
 /// Data-term NLL of `predictions` under one error model. Multi-endpoint callers use
 /// `observation_nll_for_plan`, which selects the error model per record.
 pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> Result<f64> {
@@ -4391,8 +4414,10 @@ pub fn conditional_nll_with_group(
     reject_occasion_level_random_effects(model, "conditional_nll_with_group")?;
     group_membership::require_single_group_tier(model, "conditional_nll_with_group")?;
     let predictions = simulate_subject_with_group(model, subject, eta, group, generic_ode_solver)?;
-    Ok(observation_nll_for_plan(&predictions, model)?
-        + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
+    Ok(
+        observation_nll_for_plan_with_eta_and_group(&predictions, model, eta, group)?
+            + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?,
+    )
 }
 
 /// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
@@ -5204,13 +5229,47 @@ group-aware yet"
         }
     };
     let pq = p + q + g;
+    // Issue #81 axis 3 phase 9: a Subject- or Group-level residual-effect binding (Occasion/Period
+    // can never reach this function — `reject_occasion_level_random_effects` above already
+    // guarantees no occasion block exists, so no binding can ever resolve to those levels here).
+    // `group`'s own target coordinate sits at `p + r + q + tier_offset + effect_index` — right
+    // after eta, mirroring `struct_index`'s own tail branch — using the existing
+    // `resolved_endpoint_residual` (already Group-aware since phase 3; no new resolution primitive
+    // needed, since `group` is constant across this whole subject, unlike an occasion/period
+    // group).
+    let target_for = |level: &ResidualEffectLevel, effect_index: usize| -> usize {
+        match level {
+            ResidualEffectLevel::Subject => p + r + effect_index,
+            ResidualEffectLevel::Group(tier) => {
+                let tier_offset: usize = model.group_chain[..*tier]
+                    .iter()
+                    .map(|t| t.group_effect_ids.len())
+                    .sum();
+                p + r + q + tier_offset + effect_index
+            }
+            ResidualEffectLevel::Occasion | ResidualEffectLevel::Period => {
+                unreachable!("no occasion block can exist here (rejected above)")
+            }
+        }
+    };
     for sensitivity in &sensitivities {
-        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx)
+            .collect();
+        let residual = if bindings.is_empty() {
+            endpoint.residual.clone()
+        } else {
+            model.resolved_endpoint_residual(endpoint_idx, eta, group)?
+        };
         let Some((record_nll, local_gradient, local_hessian)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
+            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
@@ -5224,23 +5283,78 @@ group-aware yet"
             }
         }
         let residual_start = endpoint.residual_range.start;
-        for la in 0..endpoint.residual_range.len() {
+        let r_local = endpoint.residual_range.len();
+        let mut mult = vec![1.0; r_local];
+        for binding in &bindings {
+            let effect_value = match binding.level {
+                ResidualEffectLevel::Subject => eta[binding.effect_index],
+                ResidualEffectLevel::Group(tier) => {
+                    let tier_offset: usize = model.group_chain[..tier]
+                        .iter()
+                        .map(|t| t.group_effect_ids.len())
+                        .sum();
+                    group[tier_offset + binding.effect_index]
+                }
+                ResidualEffectLevel::Occasion | ResidualEffectLevel::Period => {
+                    unreachable!("no occasion block can exist here (rejected above)")
+                }
+            };
+            mult[binding.scale_index] = effect_value.exp();
+        }
+        for la in 0..r_local {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..pq {
-                let cross = local_hessian[0][1 + la] * chart[a].0 * sensitivity.gradient[i];
+                let cross =
+                    local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for lb in 0..endpoint.residual_range.len() {
+            for lb in 0..r_local {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * chart[a].1
+                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * mult[la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
+            }
+        }
+        // Issue #81 axis 3 phase 9: each binding's own bound coordinate is a further, direct
+        // argument of `sigma_eff = sigma_base * exp(effect)` — mirrors
+        // `conditional_nll_joint_gradient_hessian`'s identical block.
+        for binding in &bindings {
+            let la0 = binding.scale_index;
+            let sv = residual.scale_value(la0);
+            let target = target_for(&binding.level, binding.effect_index);
+            gradient[target] += local_gradient[1 + la0] * sv;
+            hessian[target][target] +=
+                local_hessian[1 + la0][1 + la0] * sv * sv + local_gradient[1 + la0] * sv;
+            for i in 0..pq {
+                let cross = local_hessian[0][1 + la0] * sv * sensitivity.gradient[i];
+                hessian[struct_index(i)][target] += cross;
+                hessian[target][struct_index(i)] += cross;
+            }
+            for la in 0..r_local {
+                let a = residual_start + la;
+                let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * sv;
+                if la == la0 {
+                    cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
+                }
+                hessian[p + a][target] += cross;
+                hessian[target][p + a] += cross;
+            }
+        }
+        for (ta, binding_a) in bindings.iter().enumerate() {
+            for binding_b in bindings.iter().skip(ta + 1) {
+                let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
+                let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
+                let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
+                let target_a = target_for(&binding_a.level, binding_a.effect_index);
+                let target_b = target_for(&binding_b.level, binding_b.effect_index);
+                hessian[target_a][target_b] += cross;
+                hessian[target_b][target_a] += cross;
             }
         }
     }
