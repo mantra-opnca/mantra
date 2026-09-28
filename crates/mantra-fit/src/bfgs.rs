@@ -464,7 +464,11 @@ pub fn fit_bfgs(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_bfgs")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_bfgs")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_bfgs")?;
+    // Issue #81 axis 3 phase 6: `run_quasi_newton`/`full_gradient` already carry a Subject-level
+    // residual-effect binding's correct gradient (phase 4a's engine work); the BFGS curvature
+    // approximation is built entirely from gradient history, not any separate residual-aware
+    // machinery of its own.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_bfgs")?;
     crate::validate_fixed_effect_metric("fit_bfgs", config)?;
     run_quasi_newton(
         initial,
@@ -490,7 +494,9 @@ pub fn fit_lbfgs(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_lbfgs")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_lbfgs")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_lbfgs")?;
+    // Issue #81 axis 3 phase 6: same reasoning as `fit_bfgs` — the limited-memory curvature
+    // approximation is built entirely from gradient history.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_lbfgs")?;
     crate::validate_fixed_effect_metric("fit_lbfgs", config)?;
     run_quasi_newton(
         initial,

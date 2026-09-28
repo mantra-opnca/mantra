@@ -2895,7 +2895,11 @@ pub fn fit_euclidean(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_euclidean")?;
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_euclidean")?;
+    // Issue #81 axis 3 phase 6: `full_gradient` already carries a Subject-level residual-effect
+    // binding's correct gradient (phase 4a's engine work), and this comparator consumes that
+    // gradient directly with no separate curvature/metric machinery of its own — the exact
+    // `d2f5671`-style guard-lift precedent for `population_mixture`'s weight block.
+    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_euclidean")?;
     validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
