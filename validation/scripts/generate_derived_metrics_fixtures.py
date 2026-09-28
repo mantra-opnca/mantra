@@ -560,6 +560,62 @@ def main(root):
             "tolerance": 1e-7,
         },
     ]
+    schedule = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0]
+
+    def observed(noise_draws, seed, censoring=None, interpolation="linear_trapezoid"):
+        t = {"kind": "observed_outcome", "times": schedule, "interpolation": interpolation,
+             "event_side": "after", "noise_draws": noise_draws, "seed": seed}
+        if censoring:
+            t["censoring"] = censoring
+        return t
+
+    observed_metrics = [metric("integral", "auc_obs"), metric("maximum", "cmax_obs"),
+                        metric("time_of_maximum", "tmax_obs", tie="first"),
+                        metric("time_weighted_average", "twa_obs")]
+    cases += [
+        {
+            "id": "oral_observed",
+            "title": "Observed outcome: sampling schedule with combined residual error (4000 noise draws)",
+            "layer": "observed_outcome", "noise": "combined",
+            "model": oral[0], "events": oral[1], "trajectory": "oral",
+            "request": request("DV", observed(4000, 20260930), observed_metrics),
+            "tolerance": 4.5,
+        },
+        {
+            "id": "oral_observed_population",
+            "title": "Observed outcome under population variability (200 latent draws x 20 noise draws)",
+            "layer": "observed_outcome", "noise": "combined", "population_seed": 20260931,
+            "model": oral[0], "events": oral[1], "trajectory": "oral",
+            "request": request("DV", observed(20, 20260930), observed_metrics[:2],
+                               population={"kind": "population", "draws": 200,
+                                           "quantiles": [0.05, 0.5, 0.95], "seed": 20260931}),
+            "tolerance": 4.5,
+        },
+    ]
+    for policy in ("keep_value", "fail_realisation", "drop_flagged"):
+        cases.append({
+            "id": f"oral_observed_{policy}",
+            "title": f"Observed outcome, LLOQ 0.06 with censoring policy `{policy}`",
+            "layer": "observed_outcome", "noise": "combined", "policy": policy, "lloq": 0.06,
+            "model": oral[0], "events": oral[1], "trajectory": "oral",
+            "request": request("DV", observed(4000, 20260930,
+                                              {"lloq": 0.06, "policy": policy}),
+                               observed_metrics[:2] + observed_metrics[3:]),
+            "tolerance": 4.5,
+        })
+    cases.append({
+        "id": "oral_sampled_log_down",
+        "title": "Sampled schedule, linear-up/log-down AUC against the trapezoid rule",
+        "layer": "log_down",
+        "model": oral[0], "events": oral[1], "trajectory": "oral",
+        "request": request(
+            "DV",
+            {"kind": "sampled_prediction", "times": schedule,
+             "interpolation": "linear_up_log_down", "event_side": "after"},
+            [metric("integral", "auc_log_down"), metric("time_weighted_average", "twa_log_down"),
+             metric("maximum", "cmax_sampled")]),
+        "tolerance": 1e-9,
+    })
     manifest = {"schema_version": "mantra.derived-metric-validation-cases/v1", "cases": []}
     for case in cases:
         request_path = f"validation/derived_metrics/fixtures/{case['id']}.derived-metric-request.json"

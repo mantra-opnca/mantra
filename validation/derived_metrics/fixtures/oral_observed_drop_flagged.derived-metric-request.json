@@ -1,0 +1,43 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "observed_outcome",
+    "times": [
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0,
+      24.0
+    ],
+    "interpolation": "linear_trapezoid",
+    "event_side": "after",
+    "noise_draws": 4000,
+    "seed": 20260930,
+    "censoring": {
+      "lloq": 0.06,
+      "policy": "drop_flagged"
+    }
+  },
+  "metrics": [
+    {
+      "id": "auc_obs",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax_obs",
+      "kind": "maximum"
+    },
+    {
+      "id": "twa_obs",
+      "kind": "time_weighted_average"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

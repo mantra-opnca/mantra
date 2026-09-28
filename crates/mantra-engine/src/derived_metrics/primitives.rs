@@ -29,7 +29,7 @@
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::MetricStatus;
 use crate::derived_metrics::request::{
-    BoundaryConvention, CrossingDirection, NumericsPolicy, TiePolicy,
+    BoundaryConvention, CrossingDirection, NumericsPolicy, SampleInterpolation, TiePolicy,
 };
 use mantra_types::Result;
 
@@ -76,7 +76,12 @@ pub(crate) struct Outcome {
 }
 
 impl Outcome {
-    fn new(status: MetricStatus, value: Option<f64>, time: Option<f64>, effort: Effort) -> Self {
+    pub(crate) fn new(
+        status: MetricStatus,
+        value: Option<f64>,
+        time: Option<f64>,
+        effort: Effort,
+    ) -> Self {
         Self {
             status,
             value,
@@ -961,24 +966,53 @@ pub(crate) mod sampled {
         None
     }
 
+    #[cfg(test)]
     pub(crate) fn integral(samples: &[(f64, f64)]) -> Outcome {
+        integral_with(samples, SampleInterpolation::LinearTrapezoid)
+    }
+
+    /// Trapezoid integral under the declared rule. `LinearUpLogDown` integrates a falling segment
+    /// `y1 > y2` as `(y1 - y2) dt / ln(y1 / y2)`; that needs both endpoints positive, so a falling
+    /// segment with a non-positive endpoint makes the whole metric `non_finite` (typed, never a
+    /// substituted linear segment).
+    pub(crate) fn integral_with(
+        samples: &[(f64, f64)],
+        interpolation: SampleInterpolation,
+    ) -> Outcome {
         if let Some(outcome) = checked(samples) {
             return outcome;
         }
-        let value = samples
-            .windows(2)
-            .map(|pair| 0.5 * (pair[0].1 + pair[1].1) * (pair[1].0 - pair[0].0))
-            .sum();
-        Outcome::new(
-            MetricStatus::Ok,
-            Some(value),
-            None,
-            effort("trapezoid_rule"),
-        )
+        let mut value = 0.0;
+        for pair in samples.windows(2) {
+            let (dt, y1, y2) = (pair[1].0 - pair[0].0, pair[0].1, pair[1].1);
+            let log_down = interpolation == SampleInterpolation::LinearUpLogDown && y1 > y2;
+            value += if log_down {
+                if y2 <= 0.0 {
+                    return Outcome::new(
+                        MetricStatus::NonFinite,
+                        None,
+                        None,
+                        effort("non_positive_in_log_down"),
+                    );
+                }
+                (y1 - y2) * dt / (y1 / y2).ln()
+            } else {
+                0.5 * (y1 + y2) * dt
+            };
+        }
+        let reason = if interpolation == SampleInterpolation::LinearUpLogDown {
+            "linear_up_log_down_rule"
+        } else {
+            "trapezoid_rule"
+        };
+        Outcome::new(MetricStatus::Ok, Some(value), None, effort(reason))
     }
 
-    pub(crate) fn time_weighted_average(samples: &[(f64, f64)]) -> Outcome {
-        let mut outcome = integral(samples);
+    pub(crate) fn time_weighted_average_with(
+        samples: &[(f64, f64)],
+        interpolation: SampleInterpolation,
+    ) -> Outcome {
+        let mut outcome = integral_with(samples, interpolation);
         if let Some(value) = outcome.value {
             outcome.value = Some(value / (samples[samples.len() - 1].0 - samples[0].0));
         }

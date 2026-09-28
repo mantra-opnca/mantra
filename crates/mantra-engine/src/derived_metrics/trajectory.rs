@@ -28,8 +28,10 @@ use crate::derived_metrics::primitives::{self, Extremum, Outcome, Sampler, Segme
 use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
 use crate::derived_metrics::report::{MetricCertificate, MetricResult, MetricStatus};
 use crate::derived_metrics::request::{
-    EventSide, MetricKind, MetricSpec, NumericsPolicy, SampleInterpolation, TrajectorySpec,
+    CensoringPolicy, EventSide, MetricKind, MetricSpec, NumericsPolicy, ObservationCensoring,
+    SampleInterpolation, TrajectorySpec,
 };
+use crate::rng::KeyedRng;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SemanticId};
@@ -249,6 +251,8 @@ fn certificate(
         tolerance: numerics.absolute_tolerance,
         termination_reason: outcome.effort.reason.into(),
         discontinuities_considered: discontinuities.to_vec(),
+        censored_samples: None,
+        non_positive_samples: None,
     }
 }
 
@@ -360,6 +364,37 @@ fn value_at_time(
     })
 }
 
+fn validate_schedule(
+    times: &[f64],
+    event_side: Option<EventSide>,
+    discontinuities: &[f64],
+    kind: &str,
+) -> Result<AnalysisProbeSide> {
+    if times.len() < 2
+        || times.iter().any(|t| !t.is_finite())
+        || times.windows(2).any(|pair| pair[1] <= pair[0])
+    {
+        return Err(MantraError::Validation(format!(
+            "{kind} times must be at least two finite, strictly increasing values"
+        )));
+    }
+    if discontinuities.iter().any(|d| times.contains(d)) && event_side.is_none() {
+        return Err(MantraError::Validation(
+            "a sample time coincides with a dose, infusion, reset or covariate boundary; declare \
+             `event_side` (`before` or `after`) explicitly"
+                .into(),
+        ));
+    }
+    Ok(side_of(event_side).unwrap_or(AnalysisProbeSide::After))
+}
+
+/// Sample counts an `observed_outcome` realisation adds to every certificate.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NoiseCounts {
+    pub censored: usize,
+    pub non_positive: usize,
+}
+
 /// Sampled-schedule reduction: only the explicit sample times are evaluated, extrema are sample
 /// extrema, and integrals/crossings/durations use the declared interpolation rule.
 pub(crate) fn evaluate_sampled(
@@ -371,59 +406,175 @@ pub(crate) fn evaluate_sampled(
     numerics: &NumericsPolicy,
     discontinuities: &[f64],
 ) -> Result<Vec<MetricResult>> {
-    let SampleInterpolation::LinearTrapezoid = interpolation;
-    if times.len() < 2
-        || times.iter().any(|t| !t.is_finite())
-        || times.windows(2).any(|pair| pair[1] <= pair[0])
-    {
-        return Err(MantraError::Validation(
-            "sampled_prediction times must be at least two finite, strictly increasing values"
-                .into(),
-        ));
-    }
-    if discontinuities.iter().any(|d| times.contains(d)) && event_side.is_none() {
-        return Err(MantraError::Validation(
-            "a sample time coincides with a dose, infusion, reset or covariate boundary; declare \
-             `event_side` (`before` or `after`) explicitly"
-                .into(),
-        ));
-    }
-    let side = side_of(event_side).unwrap_or(AnalysisProbeSide::After);
+    let side = validate_schedule(times, event_side, discontinuities, "sampled_prediction")?;
     let before = sampler.evaluations();
     let points: Vec<(f64, AnalysisProbeSide)> = times.iter().map(|&t| (t, side)).collect();
     let values = sampler.read(&points)?;
     let evaluations = sampler.evaluations() - before;
     let samples: Vec<(f64, f64)> = times.iter().copied().zip(values).collect();
-    let inside: Vec<f64> = discontinuities
+    reduce_samples(
+        &samples,
+        times,
+        metrics,
+        interpolation,
+        numerics,
+        discontinuities,
+        evaluations,
+        None,
+    )
+}
+
+/// The `observed_outcome` reduction (issue #64): the noise-free predictions at the schedule are
+/// drawn through the endpoint's compiled error model on `rng`, censored against the declared
+/// reporting limits, scaled by the request's `scale.factor`, and reduced exactly like a sampled
+/// schedule. The noise is drawn on the *unscaled* prediction, on which the error model is stated.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn evaluate_observed(
+    sampler: &mut KernelSampler<'_>,
+    metrics: &[MetricSpec],
+    times: &[f64],
+    interpolation: SampleInterpolation,
+    event_side: Option<EventSide>,
+    censoring: Option<&ObservationCensoring>,
+    numerics: &NumericsPolicy,
+    discontinuities: &[f64],
+    rng: &mut KeyedRng,
+) -> Result<Vec<MetricResult>> {
+    let side = validate_schedule(times, event_side, discontinuities, "observed_outcome")?;
+    let before = sampler.evaluations();
+    let points: Vec<(f64, AnalysisProbeSide)> = times.iter().map(|&t| (t, side)).collect();
+    let factor = std::mem::replace(&mut sampler.factor, 1.0);
+    let predictions = sampler.read(&points);
+    sampler.factor = factor;
+    let predictions = predictions?;
+    let evaluations = sampler.evaluations() - before;
+    let residual =
+        sampler
+            .model
+            .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?;
+    let mut samples = Vec::with_capacity(times.len());
+    let (mut censored, mut non_positive) = (0, 0);
+    let mut any_censored = false;
+    for (&time, &prediction) in times.iter().zip(&predictions) {
+        let value = crate::simulate::sample_observation_noise(&residual, prediction, rng)?;
+        if value <= 0.0 {
+            non_positive += 1;
+        }
+        let outside = censoring.is_some_and(|limits| {
+            limits.lloq.is_some_and(|lloq| value < lloq)
+                || limits.uloq.is_some_and(|uloq| value > uloq)
+        });
+        if outside {
+            censored += 1;
+            any_censored = true;
+            if censoring.is_some_and(|limits| limits.policy == CensoringPolicy::DropFlagged) {
+                continue;
+            }
+        }
+        samples.push((time, value * factor));
+    }
+    let counts = NoiseCounts {
+        censored,
+        non_positive,
+    };
+    if any_censored
+        && censoring.is_some_and(|limits| limits.policy == CensoringPolicy::FailRealisation)
+    {
+        let inside = inside_window(discontinuities, times);
+        return Ok(metrics
+            .iter()
+            .map(|spec| {
+                let outcome = Outcome::new(
+                    MetricStatus::CensoredRealisation,
+                    None,
+                    None,
+                    primitives::Effort {
+                        evaluations,
+                        refinements: 0,
+                        estimated_error: None,
+                        reason: "censored_sample_fail_realisation",
+                    },
+                );
+                let mut result = result(spec, outcome, numerics, &inside);
+                result.certificate.censored_samples = Some(counts.censored);
+                result.certificate.non_positive_samples = Some(counts.non_positive);
+                result
+            })
+            .collect());
+    }
+    let kept: Vec<f64> = samples.iter().map(|s| s.0).collect();
+    reduce_samples(
+        &samples,
+        &kept,
+        metrics,
+        interpolation,
+        numerics,
+        discontinuities,
+        evaluations,
+        Some(counts),
+    )
+}
+
+fn inside_window(discontinuities: &[f64], times: &[f64]) -> Vec<f64> {
+    discontinuities
         .iter()
         .copied()
         .filter(|&t| t >= times[0] && t <= times[times.len() - 1])
-        .collect();
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn reduce_samples(
+    samples: &[(f64, f64)],
+    times: &[f64],
+    metrics: &[MetricSpec],
+    interpolation: SampleInterpolation,
+    numerics: &NumericsPolicy,
+    discontinuities: &[f64],
+    evaluations: usize,
+    counts: Option<NoiseCounts>,
+) -> Result<Vec<MetricResult>> {
+    let inside = if times.is_empty() {
+        Vec::new()
+    } else {
+        inside_window(discontinuities, times)
+    };
+    let log_down = interpolation == SampleInterpolation::LinearUpLogDown;
     let mut results = Vec::with_capacity(metrics.len());
     for spec in metrics {
+        if log_down
+            && matches!(
+                spec.kind,
+                MetricKind::FirstCrossing { .. }
+                    | MetricKind::DurationAbove { .. }
+                    | MetricKind::DurationBelow { .. }
+            )
+        {
+            return Err(MantraError::Validation(format!(
+                "metric {} is defined on the linear interpolant; linear_up_log_down applies to \
+                 integral and time_weighted_average only",
+                spec.id
+            )));
+        }
         let mut outcome = match &spec.kind {
-            MetricKind::Integral => primitives::sampled::integral(&samples),
-            MetricKind::TimeWeightedAverage => primitives::sampled::time_weighted_average(&samples),
+            MetricKind::Integral => primitives::sampled::integral_with(samples, interpolation),
+            MetricKind::TimeWeightedAverage => {
+                primitives::sampled::time_weighted_average_with(samples, interpolation)
+            }
             MetricKind::Maximum => {
-                primitives::sampled::extremum(&samples, Extremum::Maximum, None, numerics)
+                primitives::sampled::extremum(samples, Extremum::Maximum, None, numerics)
             }
             MetricKind::Minimum => {
-                primitives::sampled::extremum(&samples, Extremum::Minimum, None, numerics)
+                primitives::sampled::extremum(samples, Extremum::Minimum, None, numerics)
             }
             MetricKind::TimeOfMaximum { tie } => {
-                primitives::sampled::extremum(&samples, Extremum::Maximum, Some(*tie), numerics)
+                primitives::sampled::extremum(samples, Extremum::Maximum, Some(*tie), numerics)
             }
             MetricKind::TimeOfMinimum { tie } => {
-                primitives::sampled::extremum(&samples, Extremum::Minimum, Some(*tie), numerics)
+                primitives::sampled::extremum(samples, Extremum::Minimum, Some(*tie), numerics)
             }
-            MetricKind::ValueAtTime { time, .. } => {
-                let Some(sample) = samples.iter().find(|s| s.0 == *time) else {
-                    return Err(MantraError::Validation(format!(
-                        "value_at_time t={time} is not one of the sampled_prediction times; a \
-                         sampled trajectory has no value between its samples"
-                    )));
-                };
-                Outcome {
+            MetricKind::ValueAtTime { time, .. } => match samples.iter().find(|s| s.0 == *time) {
+                Some(sample) => Outcome {
                     status: MetricStatus::Ok,
                     value: Some(sample.1),
                     time: None,
@@ -433,23 +584,46 @@ pub(crate) fn evaluate_sampled(
                         estimated_error: None,
                         reason: "sample_value",
                     },
+                },
+                // A sample removed by `drop_flagged` is a missing value, not a substituted one.
+                None if counts.is_some_and(|c| c.censored > 0) => Outcome::new(
+                    MetricStatus::EmptyWindow,
+                    None,
+                    None,
+                    primitives::Effort {
+                        evaluations: 0,
+                        refinements: 0,
+                        estimated_error: None,
+                        reason: "sample_dropped_as_censored",
+                    },
+                ),
+                None => {
+                    return Err(MantraError::Validation(format!(
+                        "value_at_time t={time} is not one of the sampled times; a sampled \
+                         trajectory has no value between its samples"
+                    )))
                 }
-            }
+            },
             MetricKind::FirstCrossing {
                 threshold,
                 direction,
-            } => primitives::sampled::first_crossing(&samples, *threshold, *direction, numerics),
+            } => primitives::sampled::first_crossing(samples, *threshold, *direction, numerics),
             MetricKind::DurationAbove {
                 threshold,
                 boundary,
-            } => primitives::sampled::duration(&samples, *threshold, true, *boundary, numerics),
+            } => primitives::sampled::duration(samples, *threshold, true, *boundary, numerics),
             MetricKind::DurationBelow {
                 threshold,
                 boundary,
-            } => primitives::sampled::duration(&samples, *threshold, false, *boundary, numerics),
+            } => primitives::sampled::duration(samples, *threshold, false, *boundary, numerics),
         };
         outcome.effort.evaluations = evaluations;
-        results.push(result(spec, outcome, numerics, &inside));
+        let mut metric = result(spec, outcome, numerics, &inside);
+        if let Some(counts) = counts {
+            metric.certificate.censored_samples = Some(counts.censored);
+            metric.certificate.non_positive_samples = Some(counts.non_positive);
+        }
+        results.push(metric);
     }
     Ok(results)
 }
@@ -480,6 +654,8 @@ pub(crate) fn segments_for(
                 end_event_side.or(*event_side),
             )
         }
-        TrajectorySpec::SampledPrediction { .. } => Ok(Vec::new()),
+        TrajectorySpec::SampledPrediction { .. } | TrajectorySpec::ObservedOutcome { .. } => {
+            Ok(Vec::new())
+        }
     }
 }

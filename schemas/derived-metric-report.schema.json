@@ -68,6 +68,25 @@
         }
       ]
     },
+    "CensoringPolicy": {
+      "oneOf": [
+        {
+          "const": "keep_value",
+          "description": "Use the drawn value as if uncensored; the count is still reported.",
+          "type": "string"
+        },
+        {
+          "const": "fail_realisation",
+          "description": "Any censored sample makes the realisation's metrics `censored_realisation` (no value).",
+          "type": "string"
+        },
+        {
+          "const": "drop_flagged",
+          "description": "Remove censored samples from the schedule before reducing; the count is reported.",
+          "type": "string"
+        }
+      ]
+    },
     "ConvergenceCriterion": {
       "additionalProperties": false,
       "properties": {
@@ -142,6 +161,14 @@
       "properties": {
         "message": {
           "type": "string"
+        },
+        "noise_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "parameter_draw": {
           "format": "uint",
@@ -426,6 +453,15 @@
     "MetricCertificate": {
       "additionalProperties": false,
       "properties": {
+        "censored_samples": {
+          "description": "`observed_outcome` only: simulated samples outside the reporting limits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "discontinuities_considered": {
           "items": {
             "format": "double",
@@ -444,6 +480,15 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "non_positive_samples": {
+          "description": "`observed_outcome` only: simulated samples that are not strictly positive.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "refinements": {
           "format": "uint",
@@ -691,15 +736,24 @@
     },
     "MetricStatus": {
       "description": "Typed metric outcomes — never `NaN` or a silently missing value.",
-      "enum": [
-        "ok",
-        "no_crossing",
-        "flat_plateau",
-        "empty_window",
-        "non_finite",
-        "not_converged"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "ok",
+            "no_crossing",
+            "flat_plateau",
+            "empty_window",
+            "non_finite",
+            "not_converged"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "censored_realisation",
+          "description": "`observed_outcome` with `fail_realisation`: a simulated sample fell outside the reporting\nlimits. Typed, never a silent drop; stays in every denominator.",
+          "type": "string"
+        }
+      ]
     },
     "NumericsPolicy": {
       "additionalProperties": false,
@@ -721,6 +775,33 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "ObservationCensoring": {
+      "additionalProperties": false,
+      "description": "Reporting limits applied to simulated observations, in the endpoint's own (unscaled) units. A\nsimulated value below `lloq` or above `uloq` is a distinct censored state, counted in every\ncertificate; `policy` declares what the metric does with it. Absent limits mean no censoring.",
+      "properties": {
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CensoringPolicy"
+        },
+        "uloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "policy"
+      ],
       "type": "object"
     },
     "ParameterUncertaintyProvenance": {
@@ -983,6 +1064,15 @@
           },
           "type": "array"
         },
+        "noise_draw": {
+          "description": "`observed_outcome`: the residual-noise draw index.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "parameter_draw": {
           "description": "Stage 2 (`ParameterUncertainty`): the outer parameter-draw index.",
           "format": "uint",
@@ -1130,6 +1220,13 @@
         "algorithm": {
           "type": "string"
         },
+        "observation_noise_purpose": {
+          "description": "`observed_outcome` only: the residual-noise stream, separate from the latent draws.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "parameter_draw_keying": {
           "description": "How the outer parameter-draw index enters the stream key (`replicate`), if it does.",
           "type": "string"
@@ -1148,8 +1245,14 @@
     "SampleInterpolation": {
       "oneOf": [
         {
-          "const": "linear_trapezoid",
-          "description": "`linear_up_log_down` is deferred until an explicit non-positive-value policy is designed.",
+          "enum": [
+            "linear_trapezoid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "linear_up_log_down",
+          "description": "Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA\nconvention). It applies to `integral` and `time_weighted_average` only; a falling segment\nwith a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`\nstatus rather than a substituted value. Crossings and durations are defined on the\nlinear interpolant and a request combining them with this rule is rejected; sample extrema\nand `value_at_time` do not depend on the rule.",
           "type": "string"
         }
       ]
@@ -1297,6 +1400,68 @@
             "kind",
             "times",
             "interpolation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The *observable* estimand (issue #64, residual unexplained variability): at the explicit\nschedule each value is drawn through the target endpoint's own compiled error model — the\nsampler `mantra simulate` uses — and the sampled reducers then run on the noisy samples.\nA distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs\na `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.",
+          "properties": {
+            "censoring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObservationCensoring"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "observed_outcome",
+              "type": "string"
+            },
+            "noise_draws": {
+              "description": "Residual-noise draws per (parameter draw, subject, variability draw).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "description": "Required: the stream key of the noise draws.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation",
+            "noise_draws"
           ],
           "type": "object"
         }

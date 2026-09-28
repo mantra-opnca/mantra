@@ -78,6 +78,9 @@ pub struct RngProvenance {
     pub variability_purpose: String,
     /// How the outer parameter-draw index enters the stream key (`replicate`), if it does.
     pub parameter_draw_keying: String,
+    /// `observed_outcome` only: the residual-noise stream, separate from the latent draws.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_noise_purpose: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -100,6 +103,9 @@ pub struct RealisationResult {
     /// Stage 2 (`Population`/`ParameterUncertainty`): the inner variability-draw index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variability_draw: Option<usize>,
+    /// `observed_outcome`: the residual-noise draw index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_draw: Option<usize>,
     pub metrics: Vec<MetricResult>,
     /// Present when the request declares a periodic regimen: what was actually simulated and, for
     /// `periodic_convergence`, the evidence for or against convergence of this realisation.
@@ -117,6 +123,9 @@ pub enum MetricStatus {
     EmptyWindow,
     NonFinite,
     NotConverged,
+    /// `observed_outcome` with `fail_realisation`: a simulated sample fell outside the reporting
+    /// limits. Typed, never a silent drop; stays in every denominator.
+    CensoredRealisation,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -145,6 +154,12 @@ pub struct MetricCertificate {
     pub tolerance: f64,
     pub termination_reason: String,
     pub discontinuities_considered: Vec<f64>,
+    /// `observed_outcome` only: simulated samples outside the reporting limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub censored_samples: Option<usize>,
+    /// `observed_outcome` only: simulated samples that are not strictly positive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub non_positive_samples: Option<usize>,
 }
 
 /// The distribution of one metric over one subject's realisations (issue #64 stage 2): the metric
@@ -222,5 +237,7 @@ pub struct DerivedMetricFailure {
     pub parameter_draw: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variability_draw: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_draw: Option<usize>,
     pub message: String,
 }

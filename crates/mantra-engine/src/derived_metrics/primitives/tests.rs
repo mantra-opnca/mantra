@@ -510,3 +510,32 @@ fn a_flat_stretch_before_the_value_leaves_the_threshold_is_counted_symmetrically
         strictly_above.value
     );
 }
+
+#[test]
+fn linear_up_log_down_integrates_falling_segments_logarithmically() {
+    let rule = SampleInterpolation::LinearUpLogDown;
+    // Rising 0->4 over 1 h is linear (2); falling 4->2 over 1 h is (4-2)*1/ln 2.
+    let out = sampled::integral_with(&[(0.0, 0.0), (1.0, 4.0), (2.0, 2.0)], rule);
+    assert_eq!(out.status, MetricStatus::Ok);
+    assert!((out.value.unwrap() - (2.0 + 2.0 / std::f64::consts::LN_2)).abs() < 1e-12);
+    // The linear rule differs on the same samples.
+    let linear = sampled::integral(&[(0.0, 0.0), (1.0, 4.0), (2.0, 2.0)]);
+    assert!((linear.value.unwrap() - 5.0).abs() < 1e-12);
+    let average = sampled::time_weighted_average_with(&[(0.0, 4.0), (1.0, 2.0)], rule);
+    assert!((average.value.unwrap() - 2.0 / std::f64::consts::LN_2).abs() < 1e-12);
+}
+
+#[test]
+fn linear_up_log_down_with_a_non_positive_falling_endpoint_is_typed_not_substituted() {
+    let rule = SampleInterpolation::LinearUpLogDown;
+    for samples in [[(0.0, 1.0), (1.0, 0.0)], [(0.0, 1.0), (1.0, -0.5)]] {
+        let out = sampled::integral_with(&samples, rule);
+        assert_eq!(out.status, MetricStatus::NonFinite);
+        assert_eq!(out.value, None);
+        assert_eq!(out.effort.reason, "non_positive_in_log_down");
+    }
+    // A rising segment out of a non-positive value never takes a logarithm.
+    let rising = sampled::integral_with(&[(0.0, -1.0), (1.0, 1.0)], rule);
+    assert_eq!(rising.status, MetricStatus::Ok);
+    assert!(rising.value.unwrap().abs() < 1e-12);
+}

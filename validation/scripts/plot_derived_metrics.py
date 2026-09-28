@@ -349,7 +349,8 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
 | 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
 | 3 | Periodic regimens and steady-state certification | **shipped**, evidence below |
-| 4 | diffsol output integration / cached traces | deferred until measured (see below) |
+| 4 | diffsol output integration / cached traces | measured, not built (see below) |
+| 4 | Residual unexplained variability: `observed_outcome`, censoring policies, `linear_up_log_down` | **shipped**, evidence below |
 
 ## Figures
 
@@ -398,6 +399,8 @@ independently from `solve_ivp` boundary states:
 
 Each regimen case's metrics are in the tables above (`steady_state_*`, `fixed_cycles_iv`,
 `not_converged_iv`); times in them are relative to the start of the analysed cycle.
+
+{observed}
 
 ## Design decisions made in this stage
 
@@ -478,6 +481,65 @@ them they must first agree exactly with this common adaptive path.
 """
 
 
+def observed_section(root):
+    report = json.loads((root / "validation/derived_metrics/reports/observed_comparison.json").read_text())
+    rows, status, control, log = report["rows"], report["status"], report["controls"], report["log_down"]
+    passed = sum(r["passed"] for r in rows)
+    lines = [
+        "## Observed outcomes: residual unexplained variability\n",
+        "`trajectory.kind = observed_outcome` is a *different estimand* from `sampled_prediction` on "
+        "the same schedule: each schedule point is drawn through the target endpoint's own compiled "
+        "error model (the sampler `mantra simulate` uses, with subject-level residual-effect "
+        "bindings resolved), then reduced by the sampled reducers. It needs an explicit `seed`; the "
+        "noise stream (`derived_metric_observation_noise:<variability_draw>:<noise_draw>`, keyed by "
+        "parameter draw and subject) is separate from the latent draws, so enabling it never moves "
+        "them. `noise_draws` is an inner axis under any population layer, and every failed or "
+        "censored draw stays in the denominators. Hidden-Markov and observed-lag endpoints and "
+        "periodic regimens are explicit `Unsupported`.\n",
+        "![Observed outcomes](assets/observed_outcome.png)\n",
+        f"MANTRA's keyed stream cannot be reproduced in Python, so the reference "
+        f"(`derived_metrics_observed.py`) draws its own combined-error noise around the closed-form "
+        f"oral trajectory and compares distributions: **{passed}/{len(rows)} statistics** (mean, "
+        f"five quantiles, the probability mass of each Tmax schedule point, the fraction of "
+        f"realisations that summarise) are within 4.5 bootstrap standard errors of a MANTRA-sized "
+        f"sample; the population case resamples whole latent-draw clusters, since 200 latent draws "
+        f"(not 4,000 noise draws) limit its precision.\n",
+        "**Control (subject-1).** The maximum does not commute with either averaging or noise:\n",
+        "| quantity | value |", "|---|---:|",
+        f"| latent Cmax at the schedule (residual-free) | {control['cmax_latent_sample']:.4f} |",
+        f"| Cmax of the averaged noisy curve | {control['cmax_of_mean_noisy_curve']:.4f} |",
+        f"| mean of per-draw observed Cmax, MANTRA | **{control['cmax_observed_mantra_mean']:.4f}** |",
+        f"| mean of per-draw observed Cmax, independent | {control['cmax_observed_oracle_mean']:.4f} |\n",
+        "**Censoring policies (LLOQ 0.06, decided gate).** A simulated value below the limit is a "
+        "distinct, counted state (`certificate.censored_samples`), never silently dropped:\n",
+        "| case | subject | realisations | status counts (first metric) | independent censored fraction |",
+        "|---|---|---:|---|---:|",
+    ]
+    for s in status:
+        if s["case"].startswith("oral_observed_") and s["case"] != "oral_observed_population":
+            counts = ", ".join(f"{k}: {v}" for k, v in sorted(s["status_counts"].items()))
+            lines.append(f"| `{s['case']}` | {s['subject']} | {s['realisations']} | {counts} | "
+                         f"{s['oracle_censored_fraction']:.3f} |")
+    lines += ["", "`keep_value` uses the drawn value, `fail_realisation` returns the typed "
+              "`censored_realisation` status with no value, `drop_flagged` removes the point and "
+              "reduces the rest (fewer than two left is a typed `empty_window`).\n",
+              "**Linear-up/log-down (decided gate).** Applies to `integral` and "
+              "`time_weighted_average`; a falling segment with a non-positive endpoint is the typed "
+              "`non_finite` status (`non_positive_in_log_down`), never a substituted linear segment, "
+              "and crossings/durations are rejected with it. Against an independent recomputation:\n",
+              "| subject | metric | MANTRA | reference | linear trapezoid AUC |", "|---|---|---:|---:|---:|"]
+    for r in log:
+        lines.append(f"| {r['subject']} | `{r['metric']}` | {r['mantra']:.8g} | {r['oracle']:.8g} | "
+                     f"{r['linear_trapezoid']:.8g} |")
+    lines += ["", "Subject-1 statistics, `oral_observed` (4,000 noise draws):\n",
+              "| metric | statistic | MANTRA | reference | s.e. | z |", "|---|---|---:|---:|---:|---:|"]
+    for r in rows:
+        if r["case"] == "oral_observed" and r["subject"] == "subject-1" and r["statistic"] != "P(summarised)":
+            lines.append(f"| `{r['metric']}` | {r['statistic']} | {r['mantra']:.5g} | {r['oracle']:.5g} | "
+                         f"{r['standard_error']:.2g} | {r['z']:+.2f} |")
+    return "\n".join(lines)
+
+
 def main(root):
     root = Path(root)
     manifest, cases, rows, distributions, steady = load(root)
@@ -542,6 +604,7 @@ def main(root):
                                       f"scenarios agree with the independent reference.**\n\n"
                                       + "\n\n".join(sections))
                   .replace("{steady}", steady_table(steady, cases))
+                  .replace("{observed}", observed_section(root))
                   .replace("{layers}", f"**{sum(r['passed'] for r in dstats)}/{len(dstats)} "
                                        f"distribution statistics agree.**\n\n" + "\n\n".join(layered)))
     (root / "validation/derived_metrics/README.md").write_text(body)

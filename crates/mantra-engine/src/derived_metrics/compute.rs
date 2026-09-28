@@ -10,8 +10,8 @@ use crate::derived_metrics::request::{
     DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use crate::derived_metrics::trajectory::{
-    discontinuities, evaluate_continuous, evaluate_sampled, scenario_without_observations,
-    segments_for, KernelSampler,
+    discontinuities, evaluate_continuous, evaluate_observed, evaluate_sampled,
+    scenario_without_observations, segments_for, KernelSampler,
 };
 use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -65,6 +65,51 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
     }
     if let Some(regimen) = &request.regimen {
         crate::derived_metrics::periodic::validate(regimen)?;
+    }
+    if let TrajectorySpec::ObservedOutcome {
+        noise_draws,
+        censoring,
+        seed,
+        ..
+    } = &request.trajectory
+    {
+        if request.regimen.is_some() {
+            return Err(MantraError::Unsupported(
+                "observed_outcome with a periodic regimen is not implemented: a sampling schedule \
+                 relative to the steady-state cycle has no declared noise-draw contract yet"
+                    .into(),
+            ));
+        }
+        if *noise_draws == 0 {
+            return Err(MantraError::Validation(
+                "noise_draws must be at least 1".into(),
+            ));
+        }
+        if seed.is_none() {
+            return Err(MantraError::Validation(
+                "observed_outcome needs an explicit `seed`: noise draws are keyed reproducibly \
+                 and are never seeded implicitly"
+                    .into(),
+            ));
+        }
+        if let Some(limits) = censoring {
+            let finite = |bound: &Option<f64>| bound.is_none_or(f64::is_finite);
+            if !finite(&limits.lloq) || !finite(&limits.uloq) {
+                return Err(MantraError::Validation(
+                    "censoring limits must be finite".into(),
+                ));
+            }
+            if limits.lloq.is_none() && limits.uloq.is_none() {
+                return Err(MantraError::Validation(
+                    "censoring needs an lloq, a uloq or both; omit it for no censoring".into(),
+                ));
+            }
+            if let (Some(lloq), Some(uloq)) = (limits.lloq, limits.uloq) {
+                if lloq >= uloq {
+                    return Err(MantraError::Validation("lloq must be below uloq".into()));
+                }
+            }
+        }
     }
     match &request.population {
         PopulationSpec::Typical => {}
@@ -156,6 +201,7 @@ pub(super) fn evaluate_scenario(
     request: &DerivedMetricRequest,
     endpoint_index: usize,
     policy: &RuntimePolicy,
+    noise: Option<&mut KeyedRng>,
 ) -> Result<Vec<MetricResult>> {
     let cuts = discontinuities(model, scenario)?;
     let factor = request.target.scale.as_ref().map_or(1.0, |s| s.factor);
@@ -191,6 +237,25 @@ pub(super) fn evaluate_scenario(
             &request.numerics,
             &cuts,
         ),
+        TrajectorySpec::ObservedOutcome {
+            times,
+            interpolation,
+            event_side,
+            censoring,
+            ..
+        } => evaluate_observed(
+            &mut sampler,
+            &request.metrics,
+            times,
+            *interpolation,
+            *event_side,
+            censoring.as_ref(),
+            &request.numerics,
+            &cuts,
+            noise.ok_or_else(|| {
+                MantraError::Validation("observed_outcome needs a residual-noise stream".into())
+            })?,
+        ),
     }
 }
 
@@ -201,6 +266,7 @@ fn evaluate_subject(
     request: &DerivedMetricRequest,
     endpoint_index: usize,
     policy: &RuntimePolicy,
+    noise: Option<&mut KeyedRng>,
 ) -> Result<RealisationResult> {
     let (metrics, steady_state) = match &request.regimen {
         None => (
@@ -211,6 +277,7 @@ fn evaluate_subject(
                 request,
                 endpoint_index,
                 policy,
+                noise,
             )?,
             None,
         ),
@@ -231,6 +298,7 @@ fn evaluate_subject(
         subject: subject.subject.clone(),
         parameter_draw: None,
         variability_draw: None,
+        noise_draw: None,
         metrics,
         steady_state,
     })
@@ -259,8 +327,10 @@ struct Task {
     parameter_draw: Option<usize>,
     subject: usize,
     variability_draw: Option<usize>,
+    noise_draw: Option<usize>,
 }
 
+const NOISE_PURPOSE: &str = "derived_metric_observation_noise";
 const VARIABILITY_PURPOSE: &str = "derived_metric_variability_draw";
 const QUANTILE_METHOD: &str = "linear_interpolation_type_7";
 const DEFAULT_QUANTILES: [f64; 5] = [0.05, 0.25, 0.5, 0.75, 0.95];
@@ -273,6 +343,7 @@ fn status_key(status: MetricStatus) -> &'static str {
         MetricStatus::EmptyWindow => "empty_window",
         MetricStatus::NonFinite => "non_finite",
         MetricStatus::NotConverged => "not_converged",
+        MetricStatus::CensoredRealisation => "censored_realisation",
     }
 }
 
@@ -466,6 +537,31 @@ fn run(
             MantraError::Validation("no parameter draw produced a usable model".into())
         })?;
     let endpoint_index = first_model.endpoint_index(Some(&request.target.endpoint))?;
+    let observed = match &request.trajectory {
+        TrajectorySpec::ObservedOutcome {
+            noise_draws, seed, ..
+        } => Some((
+            *noise_draws,
+            seed.expect("validated: observed_outcome carries a seed"),
+        )),
+        _ => None,
+    };
+    if observed.is_some() {
+        if first_model.uses_observed_lag() {
+            return Err(MantraError::Unsupported(
+                "observed_outcome does not support observed-lag likelihoods: the lag chain needs \
+                 the previous simulated observation of a record stream, not a metric schedule"
+                    .into(),
+            ));
+        }
+        if crate::hidden_markov::chain(first_model.endpoint_residual(endpoint_index)).is_some() {
+            return Err(MantraError::Unsupported(
+                "observed_outcome does not support hidden-Markov endpoints: they draw a latent \
+                 path over a subject's records, not independent observations"
+                    .into(),
+            ));
+        }
+    }
     let fixed_eta = match &request.population {
         PopulationSpec::Individual {
             source: IndividualEffectSource::Explicit { eta },
@@ -495,6 +591,8 @@ fn run(
         } => (Some(*variability_draws), *seed, Some(quantiles), true),
         _ => (None, None, None, false),
     };
+    let default_quantiles = Vec::new();
+    let probabilities = probabilities.or(observed.map(|_| &default_quantiles));
     let probabilities: Option<Vec<f64>> = probabilities.map(|requested| {
         let mut chosen = if requested.is_empty() {
             DEFAULT_QUANTILES.to_vec()
@@ -510,11 +608,14 @@ fn run(
     for parameter in 0..draws.len() {
         for subject in 0..population.subjects.len() {
             for variability in 0..variability_draws.unwrap_or(1) {
-                tasks.push(Task {
-                    parameter_draw: parameter_axis.then_some(parameter),
-                    subject,
-                    variability_draw: variability_draws.map(|_| variability),
-                });
+                for noise in 0..observed.map_or(1, |(draws, _)| draws) {
+                    tasks.push(Task {
+                        parameter_draw: parameter_axis.then_some(parameter),
+                        subject,
+                        variability_draw: variability_draws.map(|_| variability),
+                        noise_draw: observed.map(|_| noise),
+                    });
+                }
             }
         }
     }
@@ -542,9 +643,32 @@ fn run(
             }
             (None, None) => vec![0.0; model.eta_dimension()],
         };
-        let mut result = evaluate_subject(model, subject, &eta, request, endpoint_index, policy)?;
+        let mut noise_rng = observed
+            .zip(task.noise_draw)
+            .map(|((_, noise_seed), noise)| {
+                KeyedRng::new(
+                    noise_seed,
+                    None,
+                    task.parameter_draw.unwrap_or(0),
+                    &subject.subject.0,
+                    &format!(
+                        "{NOISE_PURPOSE}:{}:{noise}",
+                        task.variability_draw.unwrap_or(0)
+                    ),
+                )
+            });
+        let mut result = evaluate_subject(
+            model,
+            subject,
+            &eta,
+            request,
+            endpoint_index,
+            policy,
+            noise_rng.as_mut(),
+        )?;
         result.parameter_draw = task.parameter_draw;
         result.variability_draw = task.variability_draw;
+        result.noise_draw = task.noise_draw;
         Ok(result)
     };
     let execute = || -> Vec<Result<RealisationResult>> { tasks.par_iter().map(evaluate).collect() };
@@ -570,6 +694,7 @@ fn run(
                 subject: subject.subject.clone(),
                 parameter_draw: task.parameter_draw,
                 variability_draw: task.variability_draw,
+                noise_draw: task.noise_draw,
                 message: error.to_string(),
             }),
             Err(error) => {
@@ -588,12 +713,14 @@ fn run(
             population,
             &results,
             &failures,
-            draws.len().pow(u32::from(parameter_axis)) * variability_draws.unwrap_or(1),
+            draws.len().pow(u32::from(parameter_axis))
+                * variability_draws.unwrap_or(1)
+                * observed.map_or(1, |(draws, _)| draws),
             probabilities,
         ),
         None => Vec::new(),
     };
-    let stochastic = variability_draws.is_some();
+    let stochastic = variability_draws.is_some() || observed.is_some();
 
     Ok(DerivedMetricReport {
         schema_version: DERIVED_METRIC_REPORT_SCHEMA.into(),
@@ -614,6 +741,8 @@ fn run(
             rng: stochastic.then(|| RngProvenance {
                 algorithm: "ChaCha8".into(),
                 variability_purpose: format!("{VARIABILITY_PURPOSE}:<variability_draw>"),
+                observation_noise_purpose: observed
+                    .map(|_| format!("{NOISE_PURPOSE}:<variability_draw>:<noise_draw>")),
                 parameter_draw_keying: if parameter_axis {
                     "the outer parameter-draw index is the stream's `replicate` key; the inner \
                      draw index and the subject id complete it, so a parameter draw is shared \

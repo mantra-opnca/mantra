@@ -209,6 +209,8 @@ fn shift_request(request: &DerivedMetricRequest, t0: f64) -> DerivedMetricReques
             interpolation: *interpolation,
             event_side: *event_side,
         },
+        // Rejected by request validation before a regimen is ever evaluated.
+        TrajectorySpec::ObservedOutcome { .. } => request.trajectory.clone(),
     };
     for metric in &mut shifted.metrics {
         if let MetricKind::ValueAtTime { time, .. } = &mut metric.kind {
@@ -252,6 +254,7 @@ pub(super) fn evaluate(
                     &shift_request(request, t0),
                     endpoint_index,
                     policy,
+                    None,
                 )?,
                 t0,
             );
@@ -353,6 +356,7 @@ pub(super) fn evaluate(
                     &shift_request(request, t0),
                     endpoint_index,
                     policy,
+                    None,
                 )?,
                 t0,
             );

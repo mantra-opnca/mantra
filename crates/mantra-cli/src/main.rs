@@ -994,6 +994,9 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/steady_state_oral_bid.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/pd_response.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_observed.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_observed_drop_flagged.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_sampled_log_down.derived-metric-request.json",
                 ],
             ),
             (
@@ -1007,6 +1010,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/reports/steady_state_oral_bid.json",
                     "validation/derived_metrics/reports/not_converged_iv.json",
                     "validation/derived_metrics/reports/pd_response.json",
+                    "validation/derived_metrics/reports/oral_observed_fail_realisation.json",
+                    "validation/derived_metrics/reports/oral_observed_population.json",
                 ],
             ),
             (

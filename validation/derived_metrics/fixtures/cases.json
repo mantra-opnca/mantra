@@ -205,6 +205,84 @@
       "tolerance": 1e-07,
       "request_path": "validation/derived_metrics/fixtures/not_converged_iv.derived-metric-request.json",
       "report_path": "validation/derived_metrics/reports/not_converged_iv.json"
+    },
+    {
+      "id": "oral_observed",
+      "title": "Observed outcome: sampling schedule with combined residual error (4000 noise draws)",
+      "layer": "observed_outcome",
+      "noise": "combined",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_observed.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_observed.json"
+    },
+    {
+      "id": "oral_observed_population",
+      "title": "Observed outcome under population variability (200 latent draws x 20 noise draws)",
+      "layer": "observed_outcome",
+      "noise": "combined",
+      "population_seed": 20260931,
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_observed_population.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_observed_population.json"
+    },
+    {
+      "id": "oral_observed_keep_value",
+      "title": "Observed outcome, LLOQ 0.06 with censoring policy `keep_value`",
+      "layer": "observed_outcome",
+      "noise": "combined",
+      "policy": "keep_value",
+      "lloq": 0.06,
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_observed_keep_value.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_observed_keep_value.json"
+    },
+    {
+      "id": "oral_observed_fail_realisation",
+      "title": "Observed outcome, LLOQ 0.06 with censoring policy `fail_realisation`",
+      "layer": "observed_outcome",
+      "noise": "combined",
+      "policy": "fail_realisation",
+      "lloq": 0.06,
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_observed_fail_realisation.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_observed_fail_realisation.json"
+    },
+    {
+      "id": "oral_observed_drop_flagged",
+      "title": "Observed outcome, LLOQ 0.06 with censoring policy `drop_flagged`",
+      "layer": "observed_outcome",
+      "noise": "combined",
+      "policy": "drop_flagged",
+      "lloq": 0.06,
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 4.5,
+      "request_path": "validation/derived_metrics/fixtures/oral_observed_drop_flagged.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_observed_drop_flagged.json"
+    },
+    {
+      "id": "oral_sampled_log_down",
+      "title": "Sampled schedule, linear-up/log-down AUC against the trapezoid rule",
+      "layer": "log_down",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 1e-09,
+      "request_path": "validation/derived_metrics/fixtures/oral_sampled_log_down.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_sampled_log_down.json"
     }
   ]
 }

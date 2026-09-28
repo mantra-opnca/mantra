@@ -72,8 +72,14 @@ pub enum EventSide {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SampleInterpolation {
-    /// `linear_up_log_down` is deferred until an explicit non-positive-value policy is designed.
     LinearTrapezoid,
+    /// Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA
+    /// convention). It applies to `integral` and `time_weighted_average` only; a falling segment
+    /// with a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`
+    /// status rather than a substituted value. Crossings and durations are defined on the
+    /// linear interpolant and a request combining them with this rule is rejected; sample extrema
+    /// and `value_at_time` do not depend on the rule.
+    LinearUpLogDown,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -111,6 +117,48 @@ pub enum TrajectorySpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
+    /// The *observable* estimand (issue #64, residual unexplained variability): at the explicit
+    /// schedule each value is drawn through the target endpoint's own compiled error model — the
+    /// sampler `mantra simulate` uses — and the sampled reducers then run on the noisy samples.
+    /// A distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs
+    /// a `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.
+    ObservedOutcome {
+        times: Vec<f64>,
+        interpolation: SampleInterpolation,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        event_side: Option<EventSide>,
+        /// Residual-noise draws per (parameter draw, subject, variability draw).
+        noise_draws: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        censoring: Option<ObservationCensoring>,
+        /// Required: the stream key of the noise draws.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seed: Option<u64>,
+    },
+}
+
+/// Reporting limits applied to simulated observations, in the endpoint's own (unscaled) units. A
+/// simulated value below `lloq` or above `uloq` is a distinct censored state, counted in every
+/// certificate; `policy` declares what the metric does with it. Absent limits mean no censoring.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationCensoring {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lloq: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uloq: Option<f64>,
+    pub policy: CensoringPolicy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CensoringPolicy {
+    /// Use the drawn value as if uncensored; the count is still reported.
+    KeepValue,
+    /// Any censored sample makes the realisation's metrics `censored_realisation` (no value).
+    FailRealisation,
+    /// Remove censored samples from the schedule before reducing; the count is reported.
+    DropFlagged,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

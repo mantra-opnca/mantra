@@ -23,7 +23,8 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
 | 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
 | 3 | Periodic regimens and steady-state certification | **shipped**, evidence below |
-| 4 | diffsol output integration / cached traces | deferred until measured (see below) |
+| 4 | diffsol output integration / cached traces | measured, not built (see below) |
+| 4 | Residual unexplained variability: `observed_outcome`, censoring policies, `linear_up_log_down` | **shipped**, evidence below |
 
 ## Figures
 
@@ -365,6 +366,75 @@ independently from `solve_ivp` boundary states:
 
 Each regimen case's metrics are in the tables above (`steady_state_*`, `fixed_cycles_iv`,
 `not_converged_iv`); times in them are relative to the start of the analysed cycle.
+
+## Observed outcomes: residual unexplained variability
+
+`trajectory.kind = observed_outcome` is a *different estimand* from `sampled_prediction` on the same schedule: each schedule point is drawn through the target endpoint's own compiled error model (the sampler `mantra simulate` uses, with subject-level residual-effect bindings resolved), then reduced by the sampled reducers. It needs an explicit `seed`; the noise stream (`derived_metric_observation_noise:<variability_draw>:<noise_draw>`, keyed by parameter draw and subject) is separate from the latent draws, so enabling it never moves them. `noise_draws` is an inner axis under any population layer, and every failed or censored draw stays in the denominators. Hidden-Markov and observed-lag endpoints and periodic regimens are explicit `Unsupported`.
+
+![Observed outcomes](assets/observed_outcome.png)
+
+MANTRA's keyed stream cannot be reproduced in Python, so the reference (`derived_metrics_observed.py`) draws its own combined-error noise around the closed-form oral trajectory and compares distributions: **212/212 statistics** (mean, five quantiles, the probability mass of each Tmax schedule point, the fraction of realisations that summarise) are within 4.5 bootstrap standard errors of a MANTRA-sized sample; the population case resamples whole latent-draw clusters, since 200 latent draws (not 4,000 noise draws) limit its precision.
+
+**Control (subject-1).** The maximum does not commute with either averaging or noise:
+
+| quantity | value |
+|---|---:|
+| latent Cmax at the schedule (residual-free) | 3.4776 |
+| Cmax of the averaged noisy curve | 3.4773 |
+| mean of per-draw observed Cmax, MANTRA | **3.5320** |
+| mean of per-draw observed Cmax, independent | 3.5370 |
+
+**Censoring policies (LLOQ 0.06, decided gate).** A simulated value below the limit is a distinct, counted state (`certificate.censored_samples`), never silently dropped:
+
+| case | subject | realisations | status counts (first metric) | independent censored fraction |
+|---|---|---:|---|---:|
+| `oral_observed_keep_value` | subject-1 | 4000 | ok: 4000 | 0.586 |
+| `oral_observed_keep_value` | subject-2 | 4000 | ok: 4000 | 0.585 |
+| `oral_observed_fail_realisation` | subject-1 | 4000 | censored_realisation: 2302, ok: 1698 | 0.586 |
+| `oral_observed_fail_realisation` | subject-2 | 4000 | censored_realisation: 2369, ok: 1631 | 0.585 |
+| `oral_observed_drop_flagged` | subject-1 | 4000 | ok: 4000 | 0.586 |
+| `oral_observed_drop_flagged` | subject-2 | 4000 | ok: 4000 | 0.585 |
+
+`keep_value` uses the drawn value, `fail_realisation` returns the typed `censored_realisation` status with no value, `drop_flagged` removes the point and reduces the rest (fewer than two left is a typed `empty_window`).
+
+**Linear-up/log-down (decided gate).** Applies to `integral` and `time_weighted_average`; a falling segment with a non-positive endpoint is the typed `non_finite` status (`non_positive_in_log_down`), never a substituted linear segment, and crossings/durations are rejected with it. Against an independent recomputation:
+
+| subject | metric | MANTRA | reference | linear trapezoid AUC |
+|---|---|---:|---:|---:|
+| subject-1 | `auc_log_down` | 23.84229 | 23.84229 | 25.513755 |
+| subject-1 | `twa_log_down` | 1.0145655 | 1.0145655 | 25.513755 |
+| subject-2 | `auc_log_down` | 23.84229 | 23.84229 | 25.513755 |
+| subject-2 | `twa_log_down` | 1.0145655 | 1.0145655 | 25.513755 |
+
+Subject-1 statistics, `oral_observed` (4,000 noise draws):
+
+| metric | statistic | MANTRA | reference | s.e. | z |
+|---|---|---:|---:|---:|---:|
+| `auc_obs` | mean | 25.533 | 25.508 | 0.02 | +1.22 |
+| `auc_obs` | q05 | 23.387 | 23.362 | 0.042 | +0.59 |
+| `auc_obs` | q25 | 24.644 | 24.628 | 0.028 | +0.57 |
+| `auc_obs` | q50 | 25.525 | 25.503 | 0.025 | +0.85 |
+| `auc_obs` | q75 | 26.391 | 26.394 | 0.027 | -0.12 |
+| `auc_obs` | q95 | 27.733 | 27.659 | 0.044 | +1.70 |
+| `cmax_obs` | mean | 3.532 | 3.5364 | 0.005 | -0.86 |
+| `cmax_obs` | q05 | 3.0483 | 3.0642 | 0.0093 | -1.71 |
+| `cmax_obs` | q25 | 3.3164 | 3.3251 | 0.0067 | -1.31 |
+| `cmax_obs` | q50 | 3.5183 | 3.5222 | 0.0061 | -0.64 |
+| `cmax_obs` | q75 | 3.7324 | 3.7332 | 0.0072 | -0.11 |
+| `cmax_obs` | q95 | 4.0588 | 4.0569 | 0.011 | +0.17 |
+| `tmax_obs` | P(t=0.5) | 0 | 2e-05 | 7.1e-05 | -0.28 |
+| `tmax_obs` | P(t=1) | 0.2015 | 0.20848 | 0.0064 | -1.09 |
+| `tmax_obs` | P(t=2) | 0.78325 | 0.77853 | 0.0066 | +0.72 |
+| `tmax_obs` | P(t=4) | 0.01525 | 0.01297 | 0.0018 | +1.27 |
+| `tmax_obs` | P(t=8) | 0 | 0 | 1.6e-08 | +0.00 |
+| `tmax_obs` | P(t=12) | 0 | 0 | 1.6e-08 | +0.00 |
+| `tmax_obs` | P(t=24) | 0 | 0 | 1.6e-08 | +0.00 |
+| `twa_obs` | mean | 1.0865 | 1.0855 | 0.00085 | +1.22 |
+| `twa_obs` | q05 | 0.99517 | 0.99412 | 0.0018 | +0.59 |
+| `twa_obs` | q25 | 1.0487 | 1.048 | 0.0012 | +0.57 |
+| `twa_obs` | q50 | 1.0861 | 1.0852 | 0.0011 | +0.85 |
+| `twa_obs` | q75 | 1.123 | 1.1231 | 0.0012 | -0.12 |
+| `twa_obs` | q95 | 1.1801 | 1.177 | 0.0019 | +1.70 |
 
 ## Design decisions made in this stage
 

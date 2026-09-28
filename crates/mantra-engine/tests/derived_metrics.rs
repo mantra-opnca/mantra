@@ -1142,3 +1142,265 @@ fn a_regimen_composes_with_the_population_layer() {
     assert!(aucs.iter().any(|a| (a - aucs[0]).abs() > 1e-3));
     assert_eq!(report.population_summaries[0].summarised, 30);
 }
+
+// ---- observed_outcome (residual unexplained variability) ----------------------------------------
+
+const SCHEDULE: [f64; 7] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
+
+fn observed_request(noise_draws: usize, seed: u64) -> DerivedMetricRequest {
+    let mut request = request(
+        vec![("auc", MetricKind::Integral), ("cmax", MetricKind::Maximum)],
+        24.0,
+    );
+    request.trajectory = TrajectorySpec::ObservedOutcome {
+        times: SCHEDULE.to_vec(),
+        interpolation: SampleInterpolation::LinearTrapezoid,
+        event_side: Some(EventSide::After),
+        noise_draws,
+        censoring: None,
+        seed: Some(seed),
+    };
+    request
+}
+
+fn observed_values(report: &DerivedMetricReport, id: &str) -> Vec<f64> {
+    report
+        .results
+        .iter()
+        .filter(|r| r.subject.0 == report.results[0].subject.0)
+        .map(|r| {
+            r.metrics
+                .iter()
+                .find(|m| m.id == id)
+                .unwrap()
+                .value
+                .unwrap()
+        })
+        .collect()
+}
+
+fn mean_sd(values: &[f64]) -> (f64, f64) {
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    (mean, variance.sqrt())
+}
+
+#[test]
+fn observed_auc_matches_the_analytic_noise_moments_and_cmax_is_biased_upward() {
+    let n = 4000;
+    let report = run(&observed_request(n, 11));
+    let auc = observed_values(&report, "auc");
+    assert_eq!(auc.len(), n);
+    let (mean, sd) = mean_sd(&auc);
+    // Independent closed form: the trapezoid AUC is linear in the samples, so with
+    // combined_normal variance sigma_add^2 + sigma_prop^2 * pred^2 its mean is the noise-free
+    // trapezoid and its variance sum(w_i^2 * var_i).
+    let mut weights = [0.0; 7];
+    for i in 0..6 {
+        let dt = SCHEDULE[i + 1] - SCHEDULE[i];
+        weights[i] += 0.5 * dt;
+        weights[i + 1] += 0.5 * dt;
+    }
+    let truth: f64 = (0..6)
+        .map(|i| {
+            0.5 * (conc(SCHEDULE[i]) + conc(SCHEDULE[i + 1])) * (SCHEDULE[i + 1] - SCHEDULE[i])
+        })
+        .sum();
+    let variance: f64 = SCHEDULE
+        .iter()
+        .zip(weights)
+        .map(|(&t, w)| w * w * (0.05f64.powi(2) + 0.1f64.powi(2) * conc(t).powi(2)))
+        .sum();
+    let standard_error = sd / (n as f64).sqrt();
+    assert!(
+        (mean - truth).abs() < 5.0 * standard_error,
+        "{mean} vs {truth}"
+    );
+    assert!(
+        (sd / variance.sqrt() - 1.0).abs() < 0.05,
+        "{sd} vs {}",
+        variance.sqrt()
+    );
+    // The observed sample extremum is not the latent one: the maximum of noisy samples is biased
+    // upward relative to the noise-free sample maximum.
+    let latent_cmax = SCHEDULE.iter().map(|&t| conc(t)).fold(f64::MIN, f64::max);
+    let (cmax_mean, _) = mean_sd(&observed_values(&report, "cmax"));
+    assert!(
+        cmax_mean > latent_cmax + 0.005,
+        "{cmax_mean} vs {latent_cmax}"
+    );
+    // Denominators and provenance state the noise axis.
+    let summary = &report.population_summaries[0];
+    assert_eq!(
+        (summary.requested, summary.evaluated, summary.summarised),
+        (n, n, n)
+    );
+    assert!(report
+        .provenance
+        .rng
+        .as_ref()
+        .unwrap()
+        .observation_noise_purpose
+        .is_some());
+}
+
+#[test]
+fn observed_noise_is_keyed_seed_dependent_and_thread_invariant() {
+    let (model, population, hash) = fixture();
+    let go = |request: &DerivedMetricRequest, threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        compute_derived_metrics(&model, &population, request, &policy, &hash).unwrap()
+    };
+    let base = go(&observed_request(3, 5), 1);
+    let wide = go(&observed_request(3, 5), 4);
+    assert_eq!(base.results, wide.results);
+    // Draw 0 of a larger request is the same stream as draw 0 of a smaller one.
+    let more = go(&observed_request(5, 5), 1);
+    assert_eq!(base.results[0].metrics, more.results[0].metrics);
+    assert_ne!(
+        base.results[0].metrics,
+        go(&observed_request(3, 6), 1).results[0].metrics
+    );
+}
+
+#[test]
+fn observed_outcome_needs_a_seed_and_rejects_regimens_and_bad_limits() {
+    let (model, population, hash) = fixture();
+    let attempt = |request: &DerivedMetricRequest| {
+        compute_derived_metrics(
+            &model,
+            &population,
+            request,
+            &RuntimePolicy::default(),
+            &hash,
+        )
+    };
+    let mut unseeded = observed_request(2, 1);
+    if let TrajectorySpec::ObservedOutcome { seed, .. } = &mut unseeded.trajectory {
+        *seed = None;
+    }
+    assert!(attempt(&unseeded).unwrap_err().to_string().contains("seed"));
+    let mut zero = observed_request(0, 1);
+    assert!(attempt(&zero).is_err());
+    zero = observed_request(2, 1);
+    if let TrajectorySpec::ObservedOutcome { censoring, .. } = &mut zero.trajectory {
+        *censoring = Some(mantra_engine::derived_metrics::ObservationCensoring {
+            lloq: Some(2.0),
+            uloq: Some(1.0),
+            policy: mantra_engine::derived_metrics::CensoringPolicy::KeepValue,
+        });
+    }
+    assert!(attempt(&zero).is_err());
+}
+
+#[test]
+fn censoring_policies_are_distinct_counted_and_never_silent() {
+    use mantra_engine::derived_metrics::{CensoringPolicy, ObservationCensoring};
+    let n = 200;
+    let with = |policy| {
+        let mut request = observed_request(n, 3);
+        request.metrics.push(MetricSpec {
+            id: "tmax".into(),
+            kind: MetricKind::TimeOfMaximum {
+                tie: TiePolicy::First,
+            },
+        });
+        if let TrajectorySpec::ObservedOutcome { censoring, .. } = &mut request.trajectory {
+            // The 24 h concentration is ~0.05 with SD ~0.05, so an LLOQ of 0.06 censors that
+            // sample in roughly 60% of realisations and no other.
+            *censoring = Some(ObservationCensoring {
+                lloq: Some(0.06),
+                uloq: None,
+                policy,
+            });
+        }
+        run(&request)
+    };
+    let keep = with(CensoringPolicy::KeepValue);
+    let fail = with(CensoringPolicy::FailRealisation);
+    let drop = with(CensoringPolicy::DropFlagged);
+    let baseline = run(&observed_request(n, 3));
+    // Keep: identical values to the uncensored run (same stream), with the count reported.
+    assert_eq!(
+        observed_values(&keep, "auc"),
+        observed_values(&baseline, "auc")
+    );
+    // Results are ordered subject by subject; the first `n` are subject-1's.
+    let censored_keep = keep
+        .results
+        .iter()
+        .take(n)
+        .filter(|r| r.metrics[0].certificate.censored_samples.unwrap() >= 1)
+        .count();
+    assert!(
+        censored_keep > n / 4 && censored_keep < n * 9 / 10,
+        "{censored_keep}"
+    );
+    // Fail: exactly the realisations `keep` counted as censored take the typed status with no
+    // value; the rest are ordinary; every one stays in the denominators.
+    for (kept, failed) in keep.results.iter().zip(&fail.results).take(n) {
+        let counted = kept.metrics[0].certificate.censored_samples.unwrap() >= 1;
+        for metric in &failed.metrics {
+            assert_eq!(metric.status == MetricStatus::CensoredRealisation, counted);
+            assert_eq!(metric.value.is_none(), counted);
+        }
+    }
+    let summary = &fail.population_summaries[0];
+    assert_eq!((summary.requested, summary.evaluated), (n, n));
+    assert_eq!(summary.status_counts["censored_realisation"], censored_keep);
+    assert_eq!(summary.summarised, n - censored_keep);
+    // Drop: fewer samples enter the trapezoid, so the AUC differs from the kept one.
+    let (kept_mean, _) = mean_sd(&observed_values(&keep, "auc"));
+    let (dropped_mean, _) = mean_sd(&observed_values(&drop, "auc"));
+    assert!(
+        (kept_mean - dropped_mean).abs() > 0.5,
+        "{kept_mean} vs {dropped_mean}"
+    );
+}
+
+#[test]
+fn linear_up_log_down_sampled_schedule_matches_the_closed_form_and_rejects_crossings() {
+    let mut request = request(vec![("auc", MetricKind::Integral)], 24.0);
+    request.trajectory = TrajectorySpec::SampledPrediction {
+        times: SCHEDULE.to_vec(),
+        interpolation: SampleInterpolation::LinearUpLogDown,
+        event_side: Some(EventSide::After),
+    };
+    let report = run(&request);
+    let expected: f64 = (0..6)
+        .map(|i| {
+            let (y1, y2) = (conc(SCHEDULE[i]), conc(SCHEDULE[i + 1]));
+            let dt = SCHEDULE[i + 1] - SCHEDULE[i];
+            if y1 > y2 {
+                (y1 - y2) * dt / (y1 / y2).ln()
+            } else {
+                0.5 * (y1 + y2) * dt
+            }
+        })
+        .sum();
+    let got = metric(&report, 0, "auc").value.unwrap();
+    assert!(
+        (got - expected).abs() < 1e-9 * expected.abs(),
+        "{got} vs {expected}"
+    );
+    request.metrics.push(MetricSpec {
+        id: "t".into(),
+        kind: MetricKind::DurationAbove {
+            threshold: 1.0,
+            boundary: BoundaryConvention::Strict,
+        },
+    });
+    let (model, population, hash) = fixture();
+    assert!(compute_derived_metrics(
+        &model,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &hash
+    )
+    .is_err());
+}

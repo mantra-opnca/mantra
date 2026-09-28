@@ -25,8 +25,8 @@ pub use report::{
     DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
-    BoundaryConvention, BurnInPolicy, CrossingDirection, DerivedMetricRequest, EndpointTarget,
-    EventSide, IndividualEffectSource, MetricKind, MetricSpec, NumericsPolicy, PeriodicRegimen,
-    PopulationSpec, RegimenAction, SampleInterpolation, Scale, TiePolicy, TrajectorySpec, Window,
-    DERIVED_METRIC_REQUEST_SCHEMA,
+    BoundaryConvention, BurnInPolicy, CensoringPolicy, CrossingDirection, DerivedMetricRequest,
+    EndpointTarget, EventSide, IndividualEffectSource, MetricKind, MetricSpec, NumericsPolicy,
+    ObservationCensoring, PeriodicRegimen, PopulationSpec, RegimenAction, SampleInterpolation,
+    Scale, TiePolicy, TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
 };
