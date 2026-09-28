@@ -678,6 +678,17 @@ group-hub-mbma-recovery-full:
     cargo run -q --release -p mantra-fit --example group_hub_mbma_recovery_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_hub_mbma_recovery.py . --mode full
 
+# Issue #81 axis 3's residual-effect-binding recovery evidence (Variant A dual-purpose and
+# Variant B independent-effect, each with a naive control). Not part of `just validation` --
+# crates/mantra-fit/tests/residual_effect_binding_recovery.rs (part of `just check`) already
+# asserts the same bias-tolerance recovery claims every commit on the identical
+# support/residual_effect_binding.rs code path (at reduced scale/seeds), so this on-demand
+# recipe only regenerates the README's evidence JSON/plot. Profiled: ~55s release-built (20
+# replicates x 2 variants, 200/300 subjects each) plus <1s for the plot script.
+residual-effect-binding-recovery-full:
+    cargo run -q --release -p mantra-fit --example residual_effect_binding_recovery_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_residual_effect_binding_recovery.py . --mode full
+
 # Issue #81 axis 1 item C, phase C-xii: the larger-scale, multi-seed group+occasion recovery run
 # (16 groups x 6 subjects, 6 seeds) -- costs on the order of a couple minutes even release-built, so
 # it stays on demand rather than in `just validation`'s own smoke-scale (2-seed) slice. Phase C-xvi
