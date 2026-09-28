@@ -116,6 +116,51 @@ struct GroupOccasionLinearization {
     /// Each member's own offset within the members' block (i.e. *excluding* the leading
     /// `group_dim` columns) and width, index-aligned with `member_of_row`'s values.
     member_offsets: Vec<usize>,
+    /// Issue #81 axis 3 phase 10: each included record's own active occasion/period group, needed
+    /// to resolve an `Occasion`/`Period`-level residual-effect binding at the right coordinate —
+    /// mirrors `OccasionSubjectLinearization`'s identical phase 8d fields.
+    included_occasion_groups: Vec<usize>,
+    included_period_groups: Vec<Option<usize>>,
+}
+
+/// Resolves one included record's own endpoint residual (a Subject/Occasion/Period/Group-level
+/// binding, or the plain declared scale when none is bound), at `mode`'s own segment for that
+/// record's member — shared between [`group_occasion_linearization_at_conditional_mode`]'s own
+/// covariance diagonal and [`group_occasion_expected_information_blocks_cached`]'s residual-log-
+/// coordinate finite differences, so both read the identical resolution logic (issue #81 axis 3
+/// phase 10). Takes raw member/endpoint/occasion/period arguments rather than a
+/// [`GroupOccasionLinearization`] so the first call site can use it before that struct exists yet.
+#[allow(clippy::too_many_arguments)]
+fn resolved_group_occasion_residual(
+    model: &ExecutableModelPlan,
+    schedules: &[MemberSchedule],
+    mode: &[f64],
+    group_dim: usize,
+    q: usize,
+    r: usize,
+    s: usize,
+    member_index: usize,
+    member_offset: usize,
+    endpoint: usize,
+    occasion_group: usize,
+    period_group: Option<usize>,
+) -> Result<mantra_model::ResidualError> {
+    let base = group_dim + member_offset;
+    let (occasion_schedule, period_schedule) = &schedules[member_index];
+    let period_base_local = base + q + r * occasion_schedule.group_count();
+    let period_group_count = period_schedule
+        .as_ref()
+        .map_or(0, SubjectPeriodSchedule::group_count);
+    let member_end = period_base_local + s * period_group_count;
+    model.resolved_endpoint_residual_occasion_aware(
+        endpoint,
+        &mode[base..base + q],
+        &mode[..group_dim],
+        &mode[base + q..period_base_local],
+        occasion_group,
+        &mode[period_base_local..member_end],
+        period_group,
+    )
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -143,6 +188,8 @@ fn group_occasion_linearization_at_conditional_mode(
     let mut included_endpoints = Vec::new();
     let mut included_lags = Vec::new();
     let mut included_summaries = Vec::new();
+    let mut included_occasion_groups = Vec::new();
+    let mut included_period_groups = Vec::new();
     let mut member_of_row = Vec::new();
     let mut group_columns: Vec<Vec<f64>> = Vec::new();
     let mut latent_columns: Vec<(usize, Vec<f64>)> = Vec::new();
@@ -161,6 +208,15 @@ fn group_occasion_linearization_at_conditional_mode(
             group,
             generic_ode_solver,
         )?;
+        // Issue #81 axis 3 phase 10: `record_group`/`record_period_group` are indexed by a
+        // record's *position* in `subject.events`, not by its own `source_row` field value — see
+        // the identical comment/fix in `occasion_information.rs`'s phase 8d linearization.
+        let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+            .events
+            .iter()
+            .enumerate()
+            .map(|(position, event)| (event.source_row, position))
+            .collect();
         for sensitivity in &sensitivities {
             if !matches!(
                 sensitivity.prediction.record_state,
@@ -170,10 +226,17 @@ fn group_occasion_linearization_at_conditional_mode(
             ) {
                 continue;
             }
+            let position = position_of_source_row[&sensitivity.prediction.source_row];
             included_predictions.push(sensitivity.prediction.prediction);
             included_endpoints.push(sensitivity.prediction.endpoint);
             included_lags.push(sensitivity.prediction.lag);
             included_summaries.push(sensitivity.prediction.summary.clone());
+            included_occasion_groups.push(occasion_schedule.record_group[position]);
+            included_period_groups.push(
+                period_schedule
+                    .as_ref()
+                    .map(|ps| ps.record_period_group[position]),
+            );
             member_of_row.push(member_index);
             group_columns.push(sensitivity.group_gradient.clone());
             latent_columns.push((member_index, sensitivity.latent_gradient.clone()));
@@ -248,9 +311,28 @@ fn group_occasion_linearization_at_conditional_mode(
                 }
             }
             if row == col {
+                // Issue #81 axis 3 phase 10: resolves a Subject-/Occasion-/Period-/Group-level
+                // residual-effect binding at this record's own member/occasion/period/group point
+                // (a no-op when no binding is declared) — mirrors `group_linearization_at_
+                // conditional_mode`'s phase 9c fix and `occasion_linearization_from_sensitivities`'s
+                // phase 8d fix, one axis further combined.
+                let resolved = resolved_group_occasion_residual(
+                    model,
+                    schedules,
+                    mode,
+                    group_dim,
+                    q,
+                    r,
+                    s,
+                    member_of_row[row],
+                    offsets[member_of_row[row]],
+                    included_endpoints[row],
+                    included_occasion_groups[row],
+                    included_period_groups[row],
+                )?;
                 value += 1.0
                     / fisher_weight(
-                        model.endpoint_residual(included_endpoints[row]),
+                        &resolved,
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
@@ -265,6 +347,8 @@ fn group_occasion_linearization_at_conditional_mode(
         included_endpoints,
         included_lags,
         included_summaries,
+        included_occasion_groups,
+        included_period_groups,
         latent_jacobian,
         covariance,
         member_of_row,
@@ -384,6 +468,22 @@ pub(crate) fn group_occasion_fixed_information_at_conditional_modes_decompositio
         model,
         "group_occasion_fixed_information_at_conditional_modes",
     )?;
+    // Issue #81 axis 3 phase 10: `fixed_effect_subject_record_decomposition` (shared with the
+    // occasion/group modules) reads the declared base residual scale — it has no per-record latent
+    // context to resolve a binding against, unlike `group_occasion_linearization_at_conditional_
+    // mode`'s phase 10 fix. Evaluated at each group's own nonzero conditional mode (unlike
+    // `group_occasion_fixed_information_at_zero`, where a binding resolves to a no-op at
+    // `latent = 0`), so a declared binding here would be silently scored against the wrong Fisher
+    // weight. Reject explicitly, mirroring `group_fixed_information_at_conditional_modes`'s
+    // identical phase 9c guard.
+    if !model.residual_effect_bindings.is_empty() {
+        return Err(MantraError::Unsupported(
+            "group_occasion_fixed_information_at_conditional_modes does not yet support a \
+residual-effect binding (issue #81 axis 3 phase 10); use the default Auto/EtaZeroExpected \
+fixed-effect metric instead"
+                .into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let group_dim = model.group_dimension();
 
@@ -796,23 +896,46 @@ pub fn group_occasion_expected_information_blocks_cached(
                 let model_minus = model.with_residual_log_coordinates(&minus)?;
                 let mut derivative = vec![vec![0.0; n]; n];
                 for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                    let endpoint = linearization.included_endpoints[row];
                     let lag = linearization.included_lags[row];
                     let summary = linearization.included_summaries[row].as_ref();
-                    let r_plus = 1.0
-                        / fisher_weight(
-                            model_plus.endpoint_residual(endpoint),
-                            prediction,
-                            lag,
-                            summary,
-                        );
-                    let r_minus = 1.0
-                        / fisher_weight(
-                            model_minus.endpoint_residual(endpoint),
-                            prediction,
-                            lag,
-                            summary,
-                        );
+                    let member_index = linearization.member_of_row[row];
+                    let member_offset = linearization.member_offsets[member_index];
+                    let endpoint = linearization.included_endpoints[row];
+                    let occasion_group = linearization.included_occasion_groups[row];
+                    let period_group = linearization.included_period_groups[row];
+                    // Issue #81 axis 3 phase 10: resolves the same binding as `group_occasion_
+                    // linearization_at_conditional_mode`'s covariance diagonal, evaluated against
+                    // each perturbed residual-log-coordinate model in turn.
+                    let resolved_plus = resolved_group_occasion_residual(
+                        &model_plus,
+                        &schedules,
+                        &mode,
+                        group_dim,
+                        q,
+                        r,
+                        s,
+                        member_index,
+                        member_offset,
+                        endpoint,
+                        occasion_group,
+                        period_group,
+                    )?;
+                    let resolved_minus = resolved_group_occasion_residual(
+                        &model_minus,
+                        &schedules,
+                        &mode,
+                        group_dim,
+                        q,
+                        r,
+                        s,
+                        member_index,
+                        member_offset,
+                        endpoint,
+                        occasion_group,
+                        period_group,
+                    )?;
+                    let r_plus = 1.0 / fisher_weight(&resolved_plus, prediction, lag, summary);
+                    let r_minus = 1.0 / fisher_weight(&resolved_minus, prediction, lag, summary);
                     derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                 }
                 derivatives.push(derivative);
@@ -1386,5 +1509,139 @@ mod tests {
         assert_eq!(at_modes, at_modes_decomposed);
         assert_eq!(subjects_modes.len(), population.subjects.len());
         assert!(!records_modes.is_empty());
+    }
+
+    /// Issue #81 axis 3 phase 10: `group_occasion_linearization_at_conditional_mode`'s covariance
+    /// diagonal resolves a `Subject`/`Occasion`/`Group`-level residual-effect binding, isolating
+    /// the residual contribution by re-deriving the Omega/Pi/Sigma_group structural sandwich
+    /// independently (from `latent_jacobian` directly, not by re-running the linearization) and
+    /// checking what remains against `resolved_group_occasion_residual` — mirrors
+    /// `group_information.rs`'s identical phase 9c isolation test one axis further combined.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn group_occasion_linearization_resolves_a_residual_effect_binding() {
+        for effect in ["ETA_CL", "KAPPA_CL", "KAPPA_SITE"] {
+            let (mut model, population) = fixture(0.04, 0.04, 1);
+            model
+                .model
+                .residual_effects
+                .push(mantra_model::ResidualEffectBinding {
+                    id: SemanticId("ROG_SIGMA".into()),
+                    scale: SemanticId("SIGMA_ADD".into()),
+                    effect: SemanticId(effect.into()),
+                });
+            let model = model.model.compile().unwrap();
+            let members: Vec<&SubjectEvents> = population.subjects.iter().collect();
+            assert_eq!(members.len(), 2, "need a genuinely multi-member group");
+            let schedules: Vec<MemberSchedule> = members
+                .iter()
+                .map(|subject| build_subject_schedules_with_period(&model, subject).unwrap())
+                .collect();
+            let policy = policy();
+            let mode = group_occasion_joint_mode_search(
+                &model,
+                &members,
+                &schedules,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                None,
+            )
+            .unwrap()
+            .mode;
+            let linearization = group_occasion_linearization_at_conditional_mode(
+                &model,
+                &members,
+                &schedules,
+                &mode,
+                policy.generic_ode_solver,
+            )
+            .unwrap();
+
+            let group_dim = model.group_dimension();
+            let q = model.eta_dimension();
+            let r = model.kappa_dimension();
+            let s = model.period_dimension();
+            let occasion_pi = model.occasion_block.as_ref().map(|block| &block.pi);
+            let period_rho = model.period_block.as_ref().map(|block| &block.rho);
+
+            for row in 0..linearization.included_predictions.len() {
+                let member_index = linearization.member_of_row[row];
+                let base = group_dim + linearization.member_offsets[member_index];
+                let mut structural_only = 0.0;
+                for k in 0..group_dim {
+                    for l in 0..group_dim {
+                        structural_only += linearization.latent_jacobian[row][k]
+                            * model.group_chain[0].sigma_group[k][l]
+                            * linearization.latent_jacobian[row][l];
+                    }
+                }
+                for k in 0..q {
+                    for l in 0..q {
+                        structural_only += linearization.latent_jacobian[row][base + k]
+                            * model.omega[k][l]
+                            * linearization.latent_jacobian[row][base + l];
+                    }
+                }
+                if let Some(pi) = occasion_pi {
+                    let (occasion_schedule, _) = &schedules[member_index];
+                    for g in 0..occasion_schedule.group_count() {
+                        let kbase = base + q + g * r;
+                        for k in 0..r {
+                            for l in 0..r {
+                                structural_only += linearization.latent_jacobian[row][kbase + k]
+                                    * pi[k][l]
+                                    * linearization.latent_jacobian[row][kbase + l];
+                            }
+                        }
+                    }
+                }
+                if let Some(rho) = period_rho {
+                    let (occasion_schedule, period_schedule) = &schedules[member_index];
+                    let period_base_local = base + q + r * occasion_schedule.group_count();
+                    let m = period_schedule
+                        .as_ref()
+                        .map_or(0, SubjectPeriodSchedule::group_count);
+                    for g in 0..m {
+                        let pbase = period_base_local + g * s;
+                        for k in 0..s {
+                            for l in 0..s {
+                                structural_only += linearization.latent_jacobian[row][pbase + k]
+                                    * rho[k][l]
+                                    * linearization.latent_jacobian[row][pbase + l];
+                            }
+                        }
+                    }
+                }
+                let expected = resolved_group_occasion_residual(
+                    &model,
+                    &schedules,
+                    &mode,
+                    group_dim,
+                    q,
+                    r,
+                    s,
+                    member_index,
+                    linearization.member_offsets[member_index],
+                    linearization.included_endpoints[row],
+                    linearization.included_occasion_groups[row],
+                    linearization.included_period_groups[row],
+                )
+                .unwrap();
+                let expected_r = 1.0
+                    / fisher_weight(
+                        &expected,
+                        linearization.included_predictions[row],
+                        linearization.included_lags[row],
+                        linearization.included_summaries[row].as_ref(),
+                    );
+                let observed = linearization.covariance[row][row] - structural_only;
+                assert!(
+                    (observed - expected_r).abs() < 1e-9,
+                    "effect {effect}, row {row}: residual contribution {observed} != expected \
+                     {expected_r}"
+                );
+            }
+        }
     }
 }

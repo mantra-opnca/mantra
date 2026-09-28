@@ -528,6 +528,212 @@ mod tests {
         }
     }
 
+    fn group_occasion_plan_with_residual_binding(effect: &str) -> ExecutableModelPlan {
+        let mut model = group_occasion_plan().model;
+        model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: mantra_model::SemanticId("ROG_SIGMA".into()),
+                scale: mantra_model::SemanticId("SIGMA_PROP".into()),
+                effect: mantra_model::SemanticId(effect.into()),
+            });
+        model.compile().unwrap()
+    }
+
+    /// An independent, value-only reconstruction of the group+occasion joint NLL at `point`,
+    /// built from primitives that never touch `conditional_nll_occasion_aware_with_group_joint_
+    /// gradient_hessian`'s own inline chain-rule code: `simulate_subject_occasion_aware_with_
+    /// period_and_group` for predictions (a plain simulator, no residual-effect-binding logic at
+    /// all), `resolved_endpoint_residual_occasion_aware` (independently unit-tested at phase 8a)
+    /// for the resolved scale, and the generic `observation_nll`/`LatentPrior` scoring primitives
+    /// every other likelihood path shares. This is deliberately *not* a self-consistency check —
+    /// a buggy joint carrier that silently ignores a binding is still internally self-consistent
+    /// with its own (wrong) finite differences, since the bound coordinate still drives `pred`
+    /// structurally; only comparing against a genuinely separate reconstruction of the *value* can
+    /// catch a missing residual-scale chain-rule term, mirroring `group_level_joint_gradient_
+    /// hessian.rs`'s own `nll_at`-via-`conditional_nll_with_group` cross-check one axis over.
+    fn independent_group_occasion_nll(
+        model: &ExecutableModelPlan,
+        members: &[&SubjectEvents],
+        schedules: &[MemberSchedule],
+        point: &[f64],
+    ) -> f64 {
+        let group_dim = model.group_dimension();
+        let group = &point[..group_dim];
+        let widths: Vec<usize> = schedules
+            .iter()
+            .map(|schedule| member_latent_width(model, schedule))
+            .collect();
+        let mut offsets = Vec::with_capacity(widths.len());
+        let mut acc = 0usize;
+        for &width in &widths {
+            offsets.push(acc);
+            acc += width;
+        }
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let q = model.eta_dimension();
+        let kappa_dim = model.kappa_dimension();
+        let mut total = 0.0;
+        for (member_index, subject) in members.iter().enumerate() {
+            let leaf_offset = group_dim + offsets[member_index];
+            let latent = &point[leaf_offset..leaf_offset + widths[member_index]];
+            let (occasion_schedule, period_schedule) = &schedules[member_index];
+            let predictions = simulate_subject_occasion_aware_with_period_and_group(
+                model,
+                subject,
+                occasion_schedule,
+                period_schedule.as_ref(),
+                latent,
+                group,
+                solver,
+            )
+            .unwrap();
+            let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+                .events
+                .iter()
+                .enumerate()
+                .map(|(position, event)| (event.source_row, position))
+                .collect();
+            let eta = &latent[..q];
+            let period_offset = q + kappa_dim * occasion_schedule.group_count();
+            let kappa_all = &latent[q..period_offset];
+            let rho_all = &latent[period_offset..];
+            for prediction in &predictions {
+                let position = position_of_source_row[&prediction.source_row];
+                let og = occasion_schedule.record_group[position];
+                let pg = period_schedule
+                    .as_ref()
+                    .map(|ps| ps.record_period_group[position]);
+                let residual = model
+                    .resolved_endpoint_residual_occasion_aware(
+                        prediction.endpoint,
+                        eta,
+                        group,
+                        kappa_all,
+                        og,
+                        rho_all,
+                        pg,
+                    )
+                    .unwrap();
+                total +=
+                    crate::observation_nll(std::slice::from_ref(prediction), &residual).unwrap();
+            }
+            let prior = crate::latent_prior::LatentPrior::new(
+                model,
+                occasion_schedule.group_count(),
+                period_schedule
+                    .as_ref()
+                    .map_or(0, SubjectPeriodSchedule::group_count),
+            )
+            .unwrap();
+            total += prior.nll(latent).unwrap();
+        }
+        let sigma_group_lower = cholesky(&model.group_chain[0].sigma_group).unwrap();
+        let sigma_group_inv_group = solve_cholesky(&sigma_group_lower, group).unwrap();
+        let quad: f64 = group
+            .iter()
+            .zip(&sigma_group_inv_group)
+            .map(|(a, b)| a * b)
+            .sum();
+        let logdet = logdet_from_cholesky(&sigma_group_lower);
+        total +=
+            0.5 * quad + 0.5 * logdet + 0.5 * group_dim as f64 * (2.0 * std::f64::consts::PI).ln();
+        total
+    }
+
+    /// Issue #81 axis 3 phase 10: a residual-effect binding at each of `Subject`/`Occasion`/
+    /// `Group` level through the group+occasion joint gradient/Hessian, checked against
+    /// `independent_group_occasion_nll`'s separate reconstruction (not just self-FD — see that
+    /// function's own doc comment for why self-FD alone cannot catch a missing binding term here).
+    /// `Period` is not re-covered here: its own chain-rule branch is byte-for-byte the phase 8
+    /// code this function reuses unchanged, already proven correct on the occasion/period-only
+    /// sibling; the combination genuinely new here is `Group`'s, plus `Subject`/`Occasion`
+    /// alongside a live group block (not previously exercised together).
+    #[test]
+    fn group_occasion_full_joint_gradient_hessian_matches_finite_differences_with_a_residual_effect_binding(
+    ) {
+        for effect in ["ETA_CL", "KAPPA_CL", "KAPPA_GROUP"] {
+            let model = group_occasion_plan_with_residual_binding(effect);
+            let member_a = member_a();
+            let member_b = member_b();
+            let members: Vec<&SubjectEvents> = vec![&member_a, &member_b];
+            let schedules = vec![
+                build_subject_schedules_with_period(&model, &member_a).unwrap(),
+                build_subject_schedules_with_period(&model, &member_b).unwrap(),
+            ];
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+
+            let point = vec![0.05, 0.10, -0.05, 0.03, -0.02, 0.04];
+            let (nll, gradient, hessian) = group_occasion_full_joint_gradient_hessian(
+                &model, &members, &schedules, &point, solver,
+            )
+            .unwrap_or_else(|error| panic!("effect {effect}: {error}"));
+            assert!(nll.is_finite(), "effect {effect}");
+            let theta_prefix =
+                model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+            assert_eq!(
+                gradient.len(),
+                theta_prefix + point.len(),
+                "effect {effect}"
+            );
+
+            assert!(
+                (nll - independent_group_occasion_nll(&model, &members, &schedules, &point)).abs()
+                    < 1e-8,
+                "effect {effect}: joint-carrier nll disagrees with the independent \
+                 reconstruction"
+            );
+
+            let step = 1e-6;
+            let nll_at =
+                |p: &[f64]| independent_group_occasion_nll(&model, &members, &schedules, p);
+            for i in 0..point.len() {
+                let mut plus = point.clone();
+                plus[i] += step;
+                let mut minus = point.clone();
+                minus[i] -= step;
+                let fd = (nll_at(&plus) - nll_at(&minus)) / (2.0 * step);
+                let analytic = gradient[theta_prefix + i];
+                assert!(
+                    (analytic - fd).abs() < 1e-4 * fd.abs().max(1.0),
+                    "effect {effect}: gradient[{}] (point coordinate {i}) = {analytic}, fd = {fd} \
+                     (independent reconstruction)",
+                    theta_prefix + i
+                );
+            }
+            // Second-order finite differences of the same independent reconstruction, not of the
+            // joint carrier's own returned gradient array -- so this also cannot be fooled by a
+            // self-consistent-but-wrong implementation.
+            let step2 = 1e-3;
+            for i in 0..point.len() {
+                for j in 0..point.len() {
+                    let mut pp = point.clone();
+                    pp[i] += step2;
+                    pp[j] += step2;
+                    let mut pm = point.clone();
+                    pm[i] += step2;
+                    pm[j] -= step2;
+                    let mut mp = point.clone();
+                    mp[i] -= step2;
+                    mp[j] += step2;
+                    let mut mm = point.clone();
+                    mm[i] -= step2;
+                    mm[j] -= step2;
+                    let fd = (nll_at(&pp) - nll_at(&pm) - nll_at(&mp) + nll_at(&mm))
+                        / (4.0 * step2 * step2);
+                    let analytic = hessian[theta_prefix + i][theta_prefix + j];
+                    assert!(
+                        (analytic - fd).abs() < 5e-2 * fd.abs().max(1.0),
+                        "effect {effect}: hessian[{}][{}] = {analytic}, fd = {fd} (independent \
+                         reconstruction)",
+                        theta_prefix + i,
+                        theta_prefix + j
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn group_occasion_joint_mode_search_converges_with_varying_leaf_widths() {
         let model = group_occasion_plan();

@@ -332,11 +332,11 @@ fn a_group_only_model_is_rejected_by_name() {
     assert!(error.to_string().contains("occasion-level"), "{error}");
 }
 
-/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
-/// Subject-level one) passed through this experimental fitter silently unapplied rather than
-/// erroring, since no engine-level closure/information-module support exists for it here yet.
+/// Issue #81 axis 3 phase 10: a Subject-level residual-effect binding now fits end to end through
+/// this experimental fitter (phase 5 only proved it was rejected rather than silently unapplied;
+/// phase 10 built the real support).
 #[test]
-fn a_residual_effect_binding_is_rejected_by_name() {
+fn fits_a_subject_level_residual_effect_binding() {
     let package = serde_json::json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
@@ -390,7 +390,98 @@ fn a_residual_effect_binding_is_rejected_by_name() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let error = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
-        .expect_err("a residual-effect binding must be rejected, not silently unapplied");
-    assert!(error.to_string().contains("residual-effect"), "{error}");
+    let result = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
+        .expect("a Subject-level residual-effect binding should fit end to end");
+    assert!(
+        result.converged,
+        "fit did not converge: {:?}",
+        result.iterations.last()
+    );
+}
+
+/// The `Group`-level (`KAPPA_SITE`) sibling of the test above — the genuinely new capability this
+/// phase adds, exercising `require_single_group_tier`'s tier-0-only case combined with a live
+/// occasion block on the real multi-group, multi-occasion fitter.
+#[test]
+fn fits_a_group_level_residual_effect_binding() {
+    let package = serde_json::json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "group-occasion-fit-group-residual-binding-test",
+            "parameters": [
+                {"id": "CL", "value": TRUE_CL, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": TRUE_V, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA", "value": TRUE_SIGMA_ADD, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV_CL", "effects": ["ETA_CL"], "covariance": [[TRUE_OMEGA_VAR]]},
+                {"id": "IOV_CL", "effects": ["KAPPA_CL"], "covariance": [[TRUE_PI_VAR]],
+                 "level": {"occasion": {
+                     "trigger": {"kind": "dose"},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}},
+                {"id": "IOG_SITE", "effects": ["KAPPA_SITE"], "covariance": [[TRUE_SIGMA_GROUP_VAR]],
+                 "level": {"group": {"covariate": "SITE"}}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}]},
+                        {"op": "random_effect", "id": "KAPPA_SITE"}]}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK",
+                "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}
+            ],
+            "residual_effects": [
+                {"id": "ROG_SIGMA", "scale": "SIGMA", "effect": "KAPPA_SITE"}
+            ]
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    });
+    let plan: ExecutableModelPlan =
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(0)
+    );
+    let population = generate_population(1);
+    // This identity-metric MVP fitter (see the module doc) is documented as needing many
+    // iterations on some cohorts; the bar here is material progress toward a stationary point, not
+    // `converged`, mirroring `group_chain_fit.rs`'s own bar for its Group-level second-tier test.
+    let config = GroupOccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            ..FitConfig::default()
+        },
+        logdet_step: 1e-4,
+    };
+    let policy = RuntimePolicy::default();
+    let result = fit_trust_region_group_occasion_experimental(&plan, &population, &policy, &config)
+        .expect("a Group-level residual-effect binding should fit end to end");
+    let first_gradient_norm = result
+        .iterations
+        .first()
+        .expect("at least one iteration")
+        .gradient_norm;
+    let last_gradient_norm = result
+        .iterations
+        .last()
+        .expect("at least one iteration")
+        .gradient_norm;
+    assert!(
+        result.converged || last_gradient_norm < 0.1 * first_gradient_norm,
+        "expected convergence or the gradient norm to shrink by an order of magnitude, went from \
+         {first_gradient_norm} to {last_gradient_norm}"
+    );
 }

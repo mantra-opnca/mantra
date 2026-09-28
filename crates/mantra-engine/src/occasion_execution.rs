@@ -1806,7 +1806,12 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
 /// the group-only sibling — its chain-rule contribution is not group-aware yet, so this function
 /// never builds the chain-handling `rows`/`joint_second_order` machinery
 /// `conditional_nll_occasion_aware_joint_gradient_hessian_and_period` has, rather than silently
-/// running it against a group-extended pass it was never verified against.
+/// running it against a group-extended pass it was never verified against. Issue #81 axis 3 phase
+/// 10: resolves a `Subject`/`Occasion`/`Period`/`Group`-level residual-effect binding at each
+/// record's own active latent draw, combining phase 8's occasion/period chain rule with phase 9a's
+/// `Group` arm — `Group`'s own bound coordinate is `group` itself (a plain argument here, not part
+/// of `latent`), so its pass-dual index is `p + n_latent + effect_index`, right after the entire
+/// latent block.
 #[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
     model: &ExecutableModelPlan,
@@ -1860,13 +1865,91 @@ yet"
     // it means by "latent" here without changing where the residual block itself sits.
     let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
     let pq = p + n_latent + group_dim;
+    // Issue #81 axis 3 phase 10: Subject/Occasion/Period/Group residual-effect binding support,
+    // the group+occasion-aware sibling of `conditional_nll_occasion_aware_joint_gradient_hessian_
+    // and_period`'s phase 8 chain rule, itself extended with `conditional_nll_with_group_joint_
+    // gradient_hessian`'s phase 9a `Group` arm — `og`/`pg` are a record's own active occasion/
+    // period group exactly as phase 8 resolves them; `group` is this subject's shared group-hub
+    // draw, already a plain argument of this function (unlike `Subject`/`Occasion`/`Period`, it is
+    // not part of `latent` at all, so its own pass-dual index is `p + n_latent + effect_index`,
+    // right after the entire latent block).
+    let q = model.eta_dimension();
+    let kappa_dim = model.kappa_dimension();
+    let period_dim = model.period_dimension();
+    let kappa_block_width = kappa_dim * schedule.group_count();
+    let period_offset = q + kappa_block_width;
+    let eta = &latent[..q];
+    let kappa_all = &latent[q..period_offset];
+    let rho_all = &latent[period_offset..];
+    // See the identical comment in `conditional_nll_occasion_aware_joint_gradient_hessian_and_
+    // period`: `record_group`/`record_period_group` are indexed by position in `subject.events`,
+    // not by a record's own (opaque, non-sequential) `source_row` field value.
+    let position_of_source_row: std::collections::HashMap<usize, usize> = subject
+        .events
+        .iter()
+        .enumerate()
+        .map(|(position, event)| (event.source_row, position))
+        .collect();
     for record in &pass.records {
-        let endpoint = &model.endpoints[record.prediction.endpoint];
+        let position = position_of_source_row[&record.prediction.source_row];
+        let og = schedule.record_group[position];
+        let pg = period_schedule.map(|ps| ps.record_period_group[position]);
+        let effect_value = |level: ResidualEffectLevel, effect_index: usize| -> Result<f64> {
+            match level {
+                ResidualEffectLevel::Subject => Ok(eta[effect_index]),
+                ResidualEffectLevel::Occasion => Ok(kappa_all[og * kappa_dim + effect_index]),
+                ResidualEffectLevel::Period => {
+                    let pg = pg.ok_or_else(|| {
+                        MantraError::Validation(
+                            "a Period-level residual-effect binding needs a period schedule".into(),
+                        )
+                    })?;
+                    Ok(rho_all[pg * period_dim + effect_index])
+                }
+                ResidualEffectLevel::Group(_) => Ok(group[effect_index]),
+            }
+        };
+        let target_for = |level: ResidualEffectLevel, effect_index: usize| -> Result<usize> {
+            let index = match level {
+                ResidualEffectLevel::Subject => p + effect_index,
+                ResidualEffectLevel::Occasion => p + q + og * kappa_dim + effect_index,
+                ResidualEffectLevel::Period => {
+                    let pg = pg.ok_or_else(|| {
+                        MantraError::Validation(
+                            "a Period-level residual-effect binding needs a period schedule".into(),
+                        )
+                    })?;
+                    p + period_offset + pg * period_dim + effect_index
+                }
+                ResidualEffectLevel::Group(_) => p + n_latent + effect_index,
+            };
+            Ok(struct_index(index))
+        };
+        let endpoint_idx = record.prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
         if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx)
+            .collect();
+        let residual = if bindings.is_empty() {
+            endpoint.residual.clone()
+        } else {
+            model.resolved_endpoint_residual_occasion_aware(
+                endpoint_idx,
+                eta,
+                group,
+                kappa_all,
+                og,
+                rho_all,
+                pg,
+            )?
+        };
         let Some((record_nll, local_gradient, local_hessian)) =
-            crate::record_nll_joint_derivatives(&record.prediction, &endpoint.residual)?
+            crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
             continue;
         };
@@ -1880,24 +1963,71 @@ yet"
                     local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
             }
         }
+        // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
+        // residual coordinates. `mult[la]` chains a bound scale's own resolved value back to its
+        // *base* coordinate, mirroring `conditional_nll_occasion_aware_joint_gradient_hessian_and_
+        // period`'s identical `mult` exactly.
         let residual_start = endpoint.residual_range.start;
-        for la in 0..endpoint.residual_range.len() {
+        let r_local = endpoint.residual_range.len();
+        let mut mult = vec![1.0; r_local];
+        for binding in &bindings {
+            mult[binding.scale_index] =
+                effect_value(binding.level.clone(), binding.effect_index)?.exp();
+        }
+        for la in 0..r_local {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..pq {
-                let cross = local_hessian[0][1 + la] * chart[a].0 * g[i];
+                let cross = local_hessian[0][1 + la] * mult[la] * chart[a].0 * g[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for lb in 0..endpoint.residual_range.len() {
+            for lb in 0..r_local {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * chart[a].1
+                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * mult[la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
+            }
+        }
+        // Issue #81 axis 3 phase 10: each binding's own bound coordinate is a further, direct
+        // argument of `sigma_eff = sigma_base * exp(effect)`, independent of the `pred`/`sigma_base`
+        // chain above — mirrors `conditional_nll_occasion_aware_joint_gradient_hessian_and_period`'s
+        // identical block, generalized with the `Group` arm.
+        for binding in &bindings {
+            let la0 = binding.scale_index;
+            let sv = residual.scale_value(la0);
+            let target = target_for(binding.level.clone(), binding.effect_index)?;
+            gradient[target] += local_gradient[1 + la0] * sv;
+            hessian[target][target] +=
+                local_hessian[1 + la0][1 + la0] * sv * sv + local_gradient[1 + la0] * sv;
+            for i in 0..pq {
+                let cross = local_hessian[0][1 + la0] * sv * g[i];
+                hessian[struct_index(i)][target] += cross;
+                hessian[target][struct_index(i)] += cross;
+            }
+            for la in 0..r_local {
+                let a = residual_start + la;
+                let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * sv;
+                if la == la0 {
+                    cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
+                }
+                hessian[p + a][target] += cross;
+                hessian[target][p + a] += cross;
+            }
+        }
+        for (ta, binding_a) in bindings.iter().enumerate() {
+            for binding_b in bindings.iter().skip(ta + 1) {
+                let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
+                let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
+                let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
+                let target_a = target_for(binding_a.level.clone(), binding_a.effect_index)?;
+                let target_b = target_for(binding_b.level.clone(), binding_b.effect_index)?;
+                hessian[target_a][target_b] += cross;
+                hessian[target_b][target_a] += cross;
             }
         }
     }

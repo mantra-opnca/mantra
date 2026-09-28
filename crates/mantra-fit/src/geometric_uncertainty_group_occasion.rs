@@ -166,10 +166,11 @@ impl<'a> GroupOccasionMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
-        // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
-        // residual-effect binding at any level yet (phase 10 adds Group+Occasion). Without this
-        // guard a declared binding was silently unapplied rather than rejected.
-        mantra_engine::reject_residual_effect_bindings(model, "GroupOccasionMetricField::new")?;
+        // Issue #81 axis 3 phase 10: no guard needed any more, mirroring `GroupMetricField::new`'s
+        // identical phase 9e change — `group_occasion_expected_information_blocks_cached` resolves
+        // a Subject/Occasion/Period/Group-level residual-effect binding correctly (phase 10); the
+        // conditional-mode fixed-effect fallback stays protected by `group_occasion_fixed_
+        // information_at_conditional_modes`'s own explicit phase 10 guard.
         Ok(Self {
             model,
             population,
@@ -1015,12 +1016,11 @@ mod tests {
         }
     }
 
-    /// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
-    /// Subject-level one) passed through this uncertainty metric field silently unapplied rather
-    /// than erroring, since no engine-level closure/information-module support exists for it here
-    /// yet.
+    /// Issue #81 axis 3 phase 10: a Subject-level residual-effect binding is now supported end to
+    /// end (phase 5 only proved it was rejected rather than silently unapplied; phase 10 built the
+    /// real support).
     #[test]
-    fn new_rejects_a_residual_effect_binding() {
+    fn new_supports_a_subject_level_residual_effect_binding() {
         let model = group_occasion_plan();
         let mut value = serde_json::to_value(&model.model).unwrap();
         value["residual_effects"] = json!([
@@ -1030,7 +1030,7 @@ mod tests {
         let bound_model = synthetic_model.compile().unwrap();
         let population = fixture();
         let policy = policy();
-        let error = GroupOccasionMetricField::new(
+        let field = GroupOccasionMetricField::new(
             &bound_model,
             &population,
             &policy,
@@ -1039,9 +1039,14 @@ mod tests {
             1e-4,
             1e-6,
         )
-        .err()
-        .unwrap();
-        assert!(error.to_string().contains("residual-effect"), "{error}");
+        .expect("a Subject-level residual-effect binding should be supported (issue #81 phase 10)");
+        let coordinates = field.coordinates().unwrap();
+        let metric = field.metric_at(&coordinates).unwrap();
+        for row in metric.values() {
+            for value in row {
+                assert!(value.is_finite());
+            }
+        }
     }
 
     /// The metric is symmetric, finite, and well-conditioned (a positive-definite `MetricTensor`

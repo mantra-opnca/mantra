@@ -245,13 +245,8 @@ pub fn estimate_group_occasion_parameter_uncertainty(
                 .into(),
         ));
     }
-    // Issue #81 axis 3 phase 5: defense in depth alongside `GroupOccasionMetricField::new`'s own
-    // guard — no engine-level closure/information-module support for a residual-effect binding at
-    // any level yet (phase 10 adds Group+Occasion).
-    mantra_engine::reject_residual_effect_bindings(
-        &model,
-        "estimate_group_occasion_parameter_uncertainty",
-    )?;
+    // Issue #81 axis 3 phase 10: no guard needed any more, mirroring `GroupOccasionMetricField::
+    // new`'s identical phase 10 change.
     let (field, metric, effective_ridge) =
         regularized_group_occasion_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;
@@ -817,6 +812,65 @@ mod tests {
             report.metric.values[sigma_group_index][omega_index]
         );
 
+        let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
+        for (i, row) in coordinate_covariance.iter().enumerate() {
+            assert!(
+                row[i].is_finite() && row[i] > 0.0,
+                "diagonal {i} not positive finite"
+            );
+        }
+    }
+
+    /// Issue #81 axis 3 phase 10: `estimate_group_occasion_parameter_uncertainty` now supports a
+    /// Group-level residual-effect binding end to end — a real fit-then-estimate-uncertainty round
+    /// trip, mirroring `group_uncertainty.rs`'s own phase 9e test one axis over.
+    #[test]
+    fn estimates_uncertainty_for_a_group_level_residual_effect_binding() {
+        let mut model = perturbed_start_plan().model;
+        model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: mantra_model::SemanticId("ROG_SIGMA".into()),
+                scale: mantra_model::SemanticId("SIGMA_ADD".into()),
+                effect: mantra_model::SemanticId("KAPPA_SITE".into()),
+            });
+        let model = model.compile().unwrap();
+        assert_eq!(
+            model.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(0)
+        );
+        let population = generate_population(0x1234_5678_9ABC_DEF0);
+        let policy = policy();
+        // This identity-metric MVP fitter is documented as needing many iterations on some
+        // cohorts; the bar here is material progress, not `converged`, mirroring `group_occasion_
+        // fit.rs`'s own bar for its Group-level test.
+        let fit = fit_trust_region_group_occasion_experimental(
+            &model,
+            &population,
+            &policy,
+            &GroupOccasionFitConfig {
+                fit: FitConfig {
+                    max_iterations: 500,
+                    ..FitConfig::default()
+                },
+                logdet_step: 1e-4,
+            },
+        )
+        .expect("a Group-level residual-effect binding should fit end to end");
+        let package = package_for(&model);
+        let report = estimate_group_occasion_parameter_uncertainty(
+            &package,
+            &fit,
+            &population,
+            &policy,
+            &GroupOccasionParameterUncertaintyRequest::default(),
+        )
+        .unwrap();
+        assert!(
+            matches!(report.status, Status::Ok | Status::Warning),
+            "{:?}",
+            report.diagnostics
+        );
         let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
         for (i, row) in coordinate_covariance.iter().enumerate() {
             assert!(
