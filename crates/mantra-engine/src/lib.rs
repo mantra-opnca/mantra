@@ -719,6 +719,32 @@ random-effect bindings yet (issue #81 axis 3 phase 4a covers Subject only)"
     Ok(())
 }
 
+/// Rejects a plan that declares a `Group`-level residual-effect binding (issue #81 axis 3 phase
+/// 8d). `Subject`, `Occasion`, and `Period` bindings are understood by every entry point that
+/// calls this narrower guard instead of `reject_non_subject_residual_effect_bindings` above —
+/// phase 8b/8d extended the occasion-aware joint carrier, its latent-only sibling, and the
+/// occasion-aware expected-information linearization to resolve a binding at whichever occasion/
+/// period group a record's own active latent draw belongs to. `Group` still needs its own
+/// block-elimination-aware closure structure (phase 9): a group draw is shared *across* subjects,
+/// unlike Occasion/Period, which live inside one subject's own record stream — so it is rejected
+/// here by name, not silently misread as a no-op.
+pub fn reject_group_residual_effect_bindings(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model
+        .residual_effect_bindings
+        .iter()
+        .any(|binding| matches!(binding.level, ResidualEffectLevel::Group(_)))
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support a Group-level residual-effect random-effect binding \
+yet (issue #81 axis 3 phase 8d covers Subject/Occasion/Period only)"
+        )));
+    }
+    Ok(())
+}
+
 /// Rejects a plan that declares `iov_lumped` on a path that evaluates individual parameters
 /// once per subject rather than once per occasion segment (issue #183). Without this guard, a
 /// caller unaware of `iov_lumped` would silently fall through to naive full-eta evaluation — the
@@ -8390,6 +8416,46 @@ mod tests {
                 .document;
         let population = mantra_data::compile_event_document(&document).unwrap();
         (model, population)
+    }
+
+    /// Issue #81 axis 3 phase 8d: `reject_group_residual_effect_bindings` permits Subject/
+    /// Occasion/Period but still rejects a `Group`-level binding by name (phase 9, not yet built).
+    #[test]
+    fn reject_group_residual_effect_bindings_permits_subject_but_rejects_group() {
+        let (subject_model, _) = residual_fixture();
+        assert_eq!(
+            subject_model.residual_effect_bindings[0].level,
+            crate::ResidualEffectLevel::Subject
+        );
+        assert!(reject_group_residual_effect_bindings(&subject_model, "test").is_ok());
+
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP", "scale": "SIGMA_PROP", "effect": "KAPPA_SITE"
+        }]);
+        let group_model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(
+            group_model.residual_effect_bindings[0].level,
+            crate::ResidualEffectLevel::Group(0)
+        );
+        let error = reject_group_residual_effect_bindings(&group_model, "test").unwrap_err();
+        assert!(error.to_string().contains("Group-level"), "{error}");
     }
 
     fn assert_residual_effect_binding_rejection<T: std::fmt::Debug>(

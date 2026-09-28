@@ -405,6 +405,22 @@ pub(crate) fn occasion_fixed_information_at_conditional_modes_decomposition(
                 .into(),
         ));
     }
+    // Issue #81 axis 3 phase 8d: `fixed_effect_subject_record_decomposition` (shared with the
+    // group/group-occasion modules) reads the declared base residual scale — it has no per-record
+    // latent context to resolve a binding against, unlike `weighted_jacobian_decomposition`'s
+    // eta-only fix in phase 6. Evaluated at each subject's own nonzero conditional mode (unlike
+    // `occasion_fixed_information_at_zero`, where a binding resolves to a no-op at `latent = 0`),
+    // so a declared binding here would be silently scored against the wrong Fisher weight. Reject
+    // explicitly rather than extend this shared function's signature piecemeal ahead of phase 9's
+    // group-level work, which will need the same extension anyway.
+    if !model.residual_effect_bindings.is_empty() {
+        return Err(MantraError::Unsupported(
+            "occasion_fixed_information_at_conditional_modes does not yet support a \
+residual-effect binding (issue #81 axis 3 phase 8d); use the default Auto/EtaZeroExpected \
+fixed-effect metric instead"
+                .into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let mut values = vec![vec![0.0; p]; p];
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
