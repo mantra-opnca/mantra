@@ -98,8 +98,8 @@ use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEve
 use mantra_model::{
     cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
     ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
-    HigherOrderDual, PopulationMixture, ResidualError, RuntimePolicy, SecondOrderDual,
-    UnidentifiableEtaPolicy,
+    HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError, RuntimePolicy,
+    SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -651,9 +651,10 @@ pub fn reject_group_level_random_effects(
 /// `reject_occasion_level_random_effects` already blocks), a residual-effect binding's `effect`
 /// may be plain `Subject`-level, which has no existing tripwire to piggyback on — so this guard,
 /// like `reject_group_level_random_effects` above, must be called explicitly at every entry
-/// point without real support. No production path understands a residual-effect binding yet
-/// (axis 3 phase 2 lands only compiled-plan structure); mirrors
-/// `reject_group_level_random_effects`'s own template exactly.
+/// point without real support. As of axis 3 phase 3, this blanket guard is retired from the
+/// stochastic-simulation entry points that now understand `Subject`/`Group` bindings for real
+/// (see `reject_occasion_or_period_residual_effect_bindings` below); every other production path
+/// still calls this one unchanged.
 pub fn reject_residual_effect_bindings(
     model: &ExecutableModelPlan,
     entry_point: &str,
@@ -661,6 +662,33 @@ pub fn reject_residual_effect_bindings(
     if !model.residual_effect_bindings.is_empty() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not support residual-effect random-effect bindings (issue #81 axis 3)"
+        )));
+    }
+    Ok(())
+}
+
+/// Rejects a plan that declares an `Occasion`- or `Period`-level residual-effect binding (issue
+/// #81 axis 3 phase 3). `Subject`/`Group` bindings are understood by every stochastic-simulation
+/// entry point that calls this narrower guard instead of the blanket
+/// `reject_residual_effect_bindings` above; `Occasion`/`Period` need per-occasion/period-instance
+/// value resolution `add_residual_noise` does not have yet (which occasion/period instance a
+/// given record falls in isn't available where residual noise is added), so they still reject
+/// explicitly and by name here rather than only failing deep inside
+/// `ExecutableModelPlan::resolved_endpoint_residual` the first time a matching record happens to
+/// sample noise.
+pub fn reject_occasion_or_period_residual_effect_bindings(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.residual_effect_bindings.iter().any(|binding| {
+        matches!(
+            binding.level,
+            ResidualEffectLevel::Occasion | ResidualEffectLevel::Period
+        )
+    }) {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support Occasion- or Period-level residual-effect random-\
+effect bindings yet (issue #81 axis 3 phase 3 covers Subject/Group only)"
         )));
     }
     Ok(())
@@ -770,6 +798,22 @@ pub fn simulate_subject(
     reject_occasion_level_random_effects(model, "simulate_subject")?;
     reject_group_level_random_effects(model, "simulate_subject")?;
     reject_residual_effect_bindings(model, "simulate_subject")?;
+    simulate_subject_predictions(model, subject, eta, generic_ode_solver)
+}
+
+/// The mean-prediction core of [`simulate_subject`], without its residual-effect-binding guard: a
+/// residual-effect binding only ever perturbs a downstream residual *scale* (issue #81 axis 3),
+/// never the mean prediction computed here, so `simulate::simulate_subject_stochastic` (phase 3)
+/// calls this directly to get predictions it then adds binding-aware noise to itself, rather than
+/// going through the public `simulate_subject`, which still rejects a binding-bearing plan
+/// outright — a deterministic-only caller would otherwise silently show no sign of the declared
+/// residual heterogeneity at all, so that guard stays on the public, no-noise entry point.
+pub(crate) fn simulate_subject_predictions(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Prediction>> {
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither.
@@ -8044,12 +8088,16 @@ mod tests {
         }
     }
 
-    /// Issue #81 axis 3 phase 2: eta-only entry points reject a residual-effect-binding-bearing
+    /// Issue #81 axis 3 phases 2-3: eta-only entry points reject a residual-effect-binding-bearing
     /// plan explicitly, mirroring `eta_only_entry_points_reject_group_level_random_effects`
     /// exactly. Unlike a group-level effect (subject-constant, so nothing fails on an unresolved
     /// kappa), a residual-effect binding's `effect` may be `Subject`-level, which has no existing
     /// tripwire to piggyback on — the risk this guards against is silently evaluating as if the
-    /// binding did not exist at all, ignoring the declared residual heterogeneity.
+    /// binding did not exist at all, ignoring the declared residual heterogeneity. As of phase 3,
+    /// `simulate::simulate_subject_stochastic`/`simulate_population_stochastic` no longer belong
+    /// in this list — they apply a `Subject`/`Group`-level binding for real now; see
+    /// `simulate::tests` (via `residual_effect_binding_stochastic_simulation.rs`) for their own
+    /// coverage instead.
     #[test]
     fn eta_only_entry_points_reject_residual_effect_bindings() {
         let (model, population) = residual_fixture();
@@ -8084,15 +8132,6 @@ mod tests {
         assert_residual_effect_binding_rejection(
             evaluate_population(&model, &population, &policy),
             "evaluate_population_with_predicted_seed",
-        );
-        let config = simulate::SimulationConfig::default();
-        assert_residual_effect_binding_rejection(
-            simulate::simulate_subject_stochastic(&model, subject, 0, &config),
-            "simulate_subject_stochastic",
-        );
-        assert_residual_effect_binding_rejection(
-            simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
-            "simulate_population_stochastic",
         );
     }
 

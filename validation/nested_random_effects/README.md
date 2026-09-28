@@ -92,9 +92,12 @@ via the real CLI, including a produced run bundle that `mantra verify-bundle` ac
 2-tier recovery test confirms `CL`/residual SD/subject variance/the **combined** site+study
 variance recover well; the *individual* site-vs-study split does not reliably recover, which is
 further evidence for (not a contradiction of) the RQ6-extension's own finding that this specific
-decomposition is poorly identified. Axis 3 (residual-error nesting/sharing) has
-landed grammar and compiled-plan structure (phases 1-2) — no execution/derivative/information/fit
-support yet. See the stage table for all three axes' own sub-phases.
+decomposition is poorly identified. Axis 3 (residual-error nesting/sharing) has landed grammar and
+compiled-plan structure (phases 1-2) plus, as of phase 3, real **stochastic-simulation** support
+for a `Subject`- or `Group`-level bound scale (`ExecutableModelPlan::resolved_endpoint_residual`,
+`scale_new = scale_base * exp(effect_value)`) — `Occasion`/`Period`-level bindings and every
+non-simulation path (conditional NLL, information, fit, geometry) still reject a binding-bearing
+plan explicitly. See the stage table for all three axes' own sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -163,7 +166,8 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b item D1, production phase 7 | Axis 1 multi-tier items A/B/`ConnectionAware`, ported from the single-tier module: `group_chain_fixed_information_at_conditional_modes` (item B, a conditional-mode fixed-effect fallback mirroring issues #190/#191/the single-tier item B), `monte_carlo_group_chain_score_information` (item A, scoring top-level units for a likelihood with no per-record Fisher weight), and `GroupChainMetricField::metric_jet`/`connection` (Riemannian-connection-corrected `ConnectionAware` uncertainty draws, built purely by finite-differencing `metric_at` — no analytic curvature/third-derivative code needed, same as every other metric field in `mantra-fit`) | **Complete** — item B verified to diverge from the `latent=0` block on a genuine 2-tier chain (not just re-confirming the single-tier function at depth 1); item A verified symmetric/correctly-dimensioned on a genuine 2-tier chain; `ConnectionAware` verified via a real fit-then-estimate-uncertainty round trip producing a populated, finite report — replacing the prior explicit-rejection test. No full 200-replicate Monte Carlo calibration cross-check was attempted for the chain (mirroring `validation/group_uncertainty/README.md`'s own on-demand recipe, added well after the single-tier items A/B first landed); left as a follow-up given the chain's own known per-fit cost (phase 4b-ii-F's minutes-per-fit finding) |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
-| 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
+| 2c phase 3 | Axis 3 stochastic-simulation support: `ExecutableModelPlan::resolved_endpoint_residual` reads a resolved `Subject`- or `Group`-level binding and applies `scale_new = scale_base * exp(effect_value)`, promoting `likelihood_derivatives.rs`'s own test-only `sigma_values`/`with_sigma` field-indexing convention to a production method. Wired into `add_residual_noise` (now taking a `group: &[f64]` parameter) from `simulate_subject_stochastic`/`simulate_subject_stochastic_with_group`/`simulate_subject_occasion_aware_stochastic_with_period`/`_with_group`; a new narrower `reject_occasion_or_period_residual_effect_bindings` replaces the blanket `reject_residual_effect_bindings` at every stochastic-simulation entry point, rejecting only an `Occasion`/`Period`-level binding by name. `Occasion`/`Period` support and every non-simulation entry point (conditional NLL, population closures, expected information, fit, geometry) are confirmed to need genuinely new derivative work — no existing code path anywhere differentiates a residual normalization term w.r.t. a latent coordinate today (checked `mixed_likelihood`/`sample_size_scaled`/`transform_both_sides`/`hidden_markov_likelihood`, none do either) — so they stay explicitly rejected, deferred to a later phase | **Complete** — `resolved_endpoint_residual`'s exact arithmetic is pinned down by dedicated `mantra-model` unit tests (Subject-level, and a two-tier `Group` chain proving the flat cross-tier offset, plus the `Occasion`/`Period` rejection); the stochastic-simulation wiring is proven by `crates/mantra-engine/tests/residual_effect_binding_stochastic_simulation.rs` — a subject-level z-score recovery check (standardizing each record's own noise by its own reported eta gives empirical variance ≈ 1.0, not the ≈1.65 a silently-ignored binding would produce) and a group-level regression test for a real pre-existing gap found while scoping this phase (see below) — a much larger `sigma_group` measurably inflates pooled residual variance (13.8x in the committed run) rather than leaving it unchanged. Verified end to end via the real CLI: `mantra simulate --with-variability` on a binding-bearing fixture now succeeds, while deterministic `simulate`/`fit`/`information`/`diagnostics`/`geometry` still reject it by name. `just check` passes clean across the whole workspace. **A real pre-existing gap found while scoping this phase**: `simulate_population_stochastic_with_replicate_models`'s guard loop only ever called `reject_residual_effect_bindings` when `group_chain` was empty, and the private group-aware stochastic path never threaded its own resolved `group` vector into residual-noise sampling at all — so a group-bound scale binding on a group-bearing model was silently dropped before this phase, not merely unsupported. Fixed by this phase's own real Group-level support (the regression test above locks it in) rather than only patching in a guard |
+| 2c | Axis 3: residual-error nesting prerequisite | In progress — grammar/compiled-plan (phases 1-2) and stochastic-simulation support for `Subject`/`Group` (phase 3) complete; `Occasion`/`Period` bindings and every derivative/information/fit path remain explicitly rejected, needing genuinely new derivative work (see phase 3's own note) |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
 `GroupedStream` gained a period-group lookup that every existing (period-blind) caller is unaffected
@@ -429,11 +433,63 @@ and `mantra-fit` get the guard wired in without a dedicated test each, matching 
 own coverage bar (no such per-crate tests exist for the group guard there either). `just check`
 (fmt/clippy/full workspace test suite) and `just schemas`/`just schemas-check` all pass clean.
 
-Not started: 2c phase 3+ (execution/derivative/information/fit support that actually varies a
-residual scale with the resolved effect value) — a separate, comparably-sized undertaking touching
-`resolve_likelihood()` (currently compile-time-only) and every one of the ~10 files that pattern-
-match `ResidualError`'s six closed-form variants (`variance()`/`variance_derivatives()`/
-`sample_observation_noise_with_lag` and their derivative/Jet siblings).
+**2c phase 3 completion note.** Stochastic-simulation support landed for `Subject`/`Group`-level
+bindings: `ExecutableModelPlan::resolved_endpoint_residual` (`crates/mantra-model/src/lib.rs`)
+applies `scale_new = scale_base * exp(effect_value)`, reading `eta[effect_index]` for `Subject` or
+`group`'s flat cross-tier offset for `Group(tier)`; `Occasion`/`Period` return an explicit
+`Unsupported` error rather than being silently skipped. Wired into `add_residual_noise`
+(`crates/mantra-engine/src/simulate.rs`, now taking a `group: &[f64]` parameter) from every
+stochastic-simulation entry point — `simulate_subject_stochastic`, `simulate_subject_stochastic_
+with_group`, and the occasion-aware siblings `simulate_subject_occasion_aware_stochastic_with_
+period`/`_with_group` (a `Subject`-level binding may combine with an occasion-bearing model even
+though `Occasion`/`Period`-level bindings themselves cannot yet). Deterministic `simulate_subject`
+keeps its own blanket rejection unchanged (a residual-effect binding is meaningless without
+noise), so a new `pub(crate) simulate_subject_predictions` factors out its mean-prediction core for
+the stochastic path to call directly.
+
+A **real pre-existing gap** was found while scoping this phase, not merely a missing capability:
+`simulate_population_stochastic_with_replicate_models`'s guard loop only ever called
+`reject_residual_effect_bindings` when `group_chain` was empty, and the private group-aware
+stochastic path never threaded its own already-resolved `group` vector into residual-noise
+sampling at all — so a group-bound scale binding on a group-bearing model was **silently dropped**
+before this phase (used the unbound base scale with no error), not merely rejected. This phase's
+real Group-level support closes that gap directly; a regression test locks in that a much larger
+`sigma_group` measurably changes pooled residual variance rather than leaving it identical.
+
+Verified: a subject-level z-score recovery check (standardizing each simulated record's own noise
+by the resolved scale computed from *that record's own reported `eta`* gives empirical variance
+≈1.0 over 4000 replicates; standardizing by the unbound base scale instead — what the pre-phase-3
+code effectively did — would give ≈1.65 given this fixture's `Var(ETA_CL) = 0.25`), a two-tier
+group-chain unit test proving the cross-tier flat-offset arithmetic (not just the single-tier case
+where that offset is trivially zero), and the group-level regression test above (13.8x variance
+inflation between a near-zero and a `sigma_group = 4.0` run on the same 60-subject/20-label
+population). Confirmed end to end via the real CLI: `mantra simulate --with-variability` succeeds
+on a binding-bearing fixture; deterministic `simulate`/`fit`/`information`/`diagnostics`/`geometry`
+still reject it by name, unchanged. `just check` (fmt/clippy/full workspace test suite) passes
+clean.
+
+**Not started: 2c phase 4+** (derivative/information/fit support that differentiates a residual
+scale with respect to the latent coordinate it's bound to — needed for conditional-mode search,
+population closures, expected information, and fitting). Confirmed **genuinely new** numerical
+work while scoping phase 3, not a generalization of anything existing: no code path anywhere in
+this codebase differentiates a residual normalization term (the `0.5*ln(variance)` piece of a
+Gaussian NLL) with respect to a latent (eta/kappa/group) coordinate today — checked exhaustively,
+including every likelihood `CLAUDE.md` flags as having unusual dependency structure
+(`mixed_likelihood`, `sample_size_scaled`, `transform_both_sides`, `hidden_markov_likelihood`);
+none of them do this either, since every one seeds its own residual/dispersion parameters as
+theta-only (never latent-coordinate-dependent) duals. The four population closures
+(`occasion_population_closure.rs`, `group_population_closure.rs`, and their siblings) bake in "the
+residual theta block has zero *direct* cross-dependence on the latent block" as a documented
+sparsity assumption a latent-dependent scale would break. Expected information for the normal
+family (`fisher_weight_inner`) only ever needs the scale's *value* at a record, never `d(scale)/
+d(latent coordinate)` — once that derivative is genuinely nonzero, this codebase's own precedent
+(axis 1's dedicated `group_information.rs` rather than generalizing `occasion_information.rs`; a
+Monte Carlo score fallback whenever a closed-form record-level Fisher weight breaks down) suggests
+a dedicated module rather than a patch to the existing closed-form arms — a design question for
+phase 4 to resolve, not assumed here. Touches `resolve_likelihood()` (currently compile-time-only)
+and every one of the ~10 files that pattern-match `ResidualError`'s six closed-form variants
+(`variance()`/`variance_derivatives()`/`sample_observation_noise_with_lag` and their derivative/Jet
+siblings).
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -738,9 +794,14 @@ plans without also rejecting this combination).
 - No log-determinant-corrected merit (`SimultaneousMerit::LaplaceAtCurrentEta` or its group-hub
   analogue) was attempted here — RQ2's finding that the bias direction matches issue #21 Q1 is
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
-- Axis 3 (residual nesting) has grammar and compiled-plan structure only as of 2c phase 2 (see the
-  phase 1/2 completion notes above) — no execution, derivative, information, or fit support, and
-  no recovery evidence of any kind yet.
+- Axis 3 (residual nesting) has grammar, compiled-plan structure, and, as of 2c phase 3, real
+  stochastic-simulation support for a `Subject`- or `Group`-level bound scale (see the phase 1-3
+  completion notes above) — `Occasion`/`Period`-level bindings and every derivative/information/
+  fit path (conditional NLL, population closures, expected information, fitting) still reject a
+  binding-bearing plan explicitly, confirmed to need genuinely new derivative work rather than a
+  generalization of anything existing. No parameter-recovery evidence exists yet (recovery needs
+  fitting, which phase 3 does not touch) — phase 3's own evidence is a value-only z-score/variance
+  check on stochastic simulation, not a fit.
 - A group-bearing plan combined with an occasion/period block is now supported for kernel
   execution, the per-subject joint conditional NLL, the cross-subject group-hub mode search, the
   population closure, the `fit_trust_region_group_occasion_experimental` fit entry point (via the

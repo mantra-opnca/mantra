@@ -3198,6 +3198,82 @@ impl ResidualError {
         }
     }
 
+    /// Rebuilds this error model with the scale parameter at `scale_index` (the same
+    /// `likelihood_residual_parameter_ids` ordering `CompiledResidualEffectBinding::scale_index`
+    /// and `ExecutableModelPlan::resolved_endpoint_residual` use) multiplied by
+    /// `effect_value.exp()` — the multiplicative-log-scale composition issue #81 axis 3 uses for
+    /// a residual-effect binding (`sigma_prop_i = sigma_prop * exp(kappa_study)`), the same
+    /// convention individual parameters already use for `eta`/`kappa`/a group draw. `scale_index`
+    /// must be one this variant actually declares (`Custom` never reaches here: axis 3 phase 1
+    /// validation restricts a binding's `scale` to one of the five closed-form kinds below, never
+    /// `custom`, which already has its own expression generality).
+    pub fn scaled_by_effect(&self, scale_index: usize, effect_value: f64) -> Self {
+        let multiplier = effect_value.exp();
+        match (self, scale_index) {
+            (Self::Additive { sigma_add }, 0) => Self::Additive {
+                sigma_add: sigma_add * multiplier,
+            },
+            (Self::Proportional { sigma_prop }, 0) => Self::Proportional {
+                sigma_prop: sigma_prop * multiplier,
+            },
+            (
+                Self::Combined {
+                    sigma_add,
+                    sigma_prop,
+                },
+                0,
+            ) => Self::Combined {
+                sigma_add: sigma_add * multiplier,
+                sigma_prop: *sigma_prop,
+            },
+            (
+                Self::Combined {
+                    sigma_add,
+                    sigma_prop,
+                },
+                1,
+            ) => Self::Combined {
+                sigma_add: *sigma_add,
+                sigma_prop: sigma_prop * multiplier,
+            },
+            (Self::Power { sigma_prop, power }, 0) => Self::Power {
+                sigma_prop: sigma_prop * multiplier,
+                power: *power,
+            },
+            (Self::Power { sigma_prop, power }, 1) => Self::Power {
+                sigma_prop: *sigma_prop,
+                power: power * multiplier,
+            },
+            (
+                Self::CombinedSd {
+                    sigma_add,
+                    sigma_prop,
+                },
+                0,
+            ) => Self::CombinedSd {
+                sigma_add: sigma_add * multiplier,
+                sigma_prop: *sigma_prop,
+            },
+            (
+                Self::CombinedSd {
+                    sigma_add,
+                    sigma_prop,
+                },
+                1,
+            ) => Self::CombinedSd {
+                sigma_add: *sigma_add,
+                sigma_prop: sigma_prop * multiplier,
+            },
+            (Self::LogNormal { sigma_log }, 0) => Self::LogNormal {
+                sigma_log: sigma_log * multiplier,
+            },
+            (other, index) => unreachable!(
+                "residual-effect binding named scale_index {index} on {other:?}, which axis 3 \
+phase 1 compile-time validation should have already rejected as out of range or `custom`-owned"
+            ),
+        }
+    }
+
     /// Fisher (expected) weight of a single continuous observation at `prediction`: the
     /// curvature a Gauss-Newton/Fisher-scoring step uses in place of the observed second
     /// derivative of the negative log-likelihood. For the heteroscedastic error models
@@ -3717,14 +3793,16 @@ pub enum ResidualEffectLevel {
     Group(usize),
 }
 
-/// One compiled residual-effect binding (issue #81 axis 3 phase 2): resolves a declared
+/// One compiled residual-effect binding (issue #81 axis 3 phases 2-3): resolves a declared
 /// `ResidualEffectBinding`'s `scale`/`effect` ids into index space against the owning plan.
 /// `endpoint`/`scale_index` locate the bound residual scale field exactly the way
 /// `likelihood_derivatives.rs`'s `sigma_values`/`with_sigma` convention already orders a closed-
 /// form endpoint's own residual parameters; `level`/`effect_index` locate the bound random
-/// effect. No execution/information/fit path reads this field yet — it exists so a
-/// binding-bearing model compiles and reports its structure, not so a residual scale actually
-/// varies with the resolved effect value (see `mantra_engine::reject_residual_effect_bindings`).
+/// effect. As of phase 3, `ExecutableModelPlan::resolved_endpoint_residual` reads this field to
+/// perturb a residual scale by the resolved `Subject`/`Group` effect value during stochastic
+/// simulation only — `Occasion`/`Period` and every non-simulation entry point (conditional NLL,
+/// information, fit, geometry) still reject a binding-bearing model outright (see
+/// `mantra_engine::reject_residual_effect_bindings`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledResidualEffectBinding {
     pub id: SemanticId,
@@ -3851,16 +3929,18 @@ pub struct ExecutableModelPlan {
     /// only carries the compiled block structure (effect ids, covariance, chain topology), never
     /// which subjects belong to which group.
     pub group_chain: Vec<CompiledGroupTier>,
-    /// Resolved `residual_effects` declarations (issue #81 axis 3 phase 2): one entry per
+    /// Resolved `residual_effects` declarations (issue #81 axis 3 phases 2-3): one entry per
     /// declared `ResidualEffectBinding`, empty for every model without one — a provable no-op
-    /// for every consumer, exactly like `group_chain`'s own empty case. Compiling this is the
-    /// only thing this phase does with a binding: no execution/information/fit path yet reads
-    /// this field to actually perturb a residual scale by the resolved effect value.
-    /// `mantra_engine::reject_residual_effect_bindings` is the single named helper every entry
-    /// point without real support calls, mirroring `reject_group_level_random_effects`'s own
-    /// template — required at every entry point rather than reusable via an existing tripwire,
-    /// since a binding's `effect` may be plain `Subject`-level, which has no existing occasion/
-    /// group guard to piggyback on.
+    /// for every consumer, exactly like `group_chain`'s own empty case. As of phase 3,
+    /// `resolved_endpoint_residual` reads this field to perturb a residual scale by a resolved
+    /// `Subject`/`Group` effect value during stochastic simulation; every other execution/
+    /// information/fit path still does not read it. `mantra_engine::
+    /// reject_residual_effect_bindings` is the named helper every entry point without real
+    /// support calls, mirroring `reject_group_level_random_effects`'s own template — required at
+    /// every entry point rather than reusable via an existing tripwire, since a binding's
+    /// `effect` may be plain `Subject`-level, which has no existing occasion/group guard to
+    /// piggyback on. The stochastic-simulation entry points that do understand `Subject`/`Group`
+    /// now instead call a narrower guard rejecting only `Occasion`/`Period`-level bindings.
     pub residual_effect_bindings: Vec<CompiledResidualEffectBinding>,
     /// The compiled population mixture (issue #175), resolved from either a directly authored
     /// `population_mixture` or a desugared `gauss_hermite_cohort`. Unlike `model.
@@ -4065,6 +4145,50 @@ impl ExecutableModelPlan {
 
     pub fn endpoint_residual(&self, endpoint: usize) -> &ResidualError {
         &self.endpoints[endpoint].residual
+    }
+
+    /// `endpoint_residual(endpoint)` with every declared `residual_effects` binding applied
+    /// against it (issue #81 axis 3 phase 3): a `Subject`-level binding reads `eta[effect_index]`,
+    /// a `Group(tier)`-level binding reads `group` at that tier's flat offset (`group` is laid
+    /// out exactly like `seed_joint_second_order`'s own `group_chain.iter().flat_map(|tier|
+    /// tier.group_effect_ids...)` convention — one contiguous slice per tier, in `group_chain`
+    /// order), and each resolved value is applied via `ResidualError::scaled_by_effect`. `eta`/
+    /// `group` need only be as long as `eta_dimension()`/`group_dimension()`; pass `&[]` for
+    /// `group` when the plan has no group chain. An `Occasion`/`Period`-level binding is
+    /// explicitly rejected here — no production path resolves occasion/period-instance values for
+    /// a residual scale yet, only the `Subject`/`Group` values already available to every
+    /// stochastic-simulation caller.
+    pub fn resolved_endpoint_residual(
+        &self,
+        endpoint: usize,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<ResidualError> {
+        let mut residual = self.endpoint_residual(endpoint).clone();
+        for binding in &self.residual_effect_bindings {
+            if binding.endpoint != endpoint {
+                continue;
+            }
+            let effect_value = match binding.level {
+                ResidualEffectLevel::Subject => eta[binding.effect_index],
+                ResidualEffectLevel::Group(tier) => {
+                    let tier_offset: usize = self.group_chain[..tier]
+                        .iter()
+                        .map(|t| t.group_effect_ids.len())
+                        .sum();
+                    group[tier_offset + binding.effect_index]
+                }
+                ResidualEffectLevel::Occasion | ResidualEffectLevel::Period => {
+                    return Err(MantraError::Unsupported(format!(
+                        "residual-effect binding {} is bound at {:?}, which resolved_endpoint_\
+residual does not yet support (issue #81 axis 3 phase 3 covers Subject/Group only)",
+                        binding.id.0, binding.level
+                    )));
+                }
+            };
+            residual = residual.scaled_by_effect(binding.scale_index, effect_value);
+        }
+        Ok(residual)
     }
 
     /// Resolves an observation record's endpoint id. An omitted id is legal only when the plan
@@ -21072,6 +21196,112 @@ mod tests {
         assert_eq!(binding.scale_index, 0);
         assert_eq!(binding.level, ResidualEffectLevel::Group(0));
         assert_eq!(binding.effect_index, 0);
+    }
+
+    /// Issue #81 axis 3 phase 3: `resolved_endpoint_residual` is the runtime consumer of the
+    /// compiled-plan-only structure phases 1-2 built; this pins down its exact arithmetic
+    /// (`scale_new = scale_base * exp(effect_value)`) rather than only checking "it runs" — the
+    /// bug this would catch is a resolved binding silently left unapplied, or applied on the
+    /// wrong scale field.
+    #[test]
+    fn resolved_endpoint_residual_scales_a_subject_level_bound_scale_by_the_resolved_eta() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_SIGMA_PROP", "SIGMA_PROP", "ETA_CL")],
+        );
+        let package = load_value(&value).unwrap().package;
+        let plan = package.scientific_model.compile().unwrap();
+        assert_eq!(
+            *plan.endpoint_residual(0),
+            ResidualError::Combined {
+                sigma_add: 0.05,
+                sigma_prop: 0.1
+            }
+        );
+        let eta = vec![0.3, -0.2, 0.05]; // ETA_CL, ETA_V, ETA_KA in that declared order
+        let resolved = plan.resolved_endpoint_residual(0, &eta, &[]).unwrap();
+        match resolved {
+            ResidualError::Combined {
+                sigma_add,
+                sigma_prop,
+            } => {
+                assert_eq!(
+                    sigma_add, 0.05,
+                    "the unbound scale field must stay untouched"
+                );
+                assert!(
+                    (sigma_prop - 0.1 * 0.3f64.exp()).abs() < 1e-12,
+                    "sigma_prop must scale by exp(ETA_CL) = exp(0.3), got {sigma_prop}"
+                );
+            }
+            other => panic!("expected Combined, got {other:?}"),
+        }
+        // The compiled plan's own base residual is never mutated by a resolve call.
+        assert_eq!(
+            *plan.endpoint_residual(0),
+            ResidualError::Combined {
+                sigma_add: 0.05,
+                sigma_prop: 0.1
+            }
+        );
+    }
+
+    /// A two-tier group chain (`SITE` -> `REGION`) proves `resolved_endpoint_residual` computes
+    /// the bound tier's *flat* offset across every earlier tier's own effect count, not just the
+    /// single-tier case where that offset happens to be zero.
+    #[test]
+    fn resolved_endpoint_residual_scales_a_group_level_bound_scale_using_the_tiers_flat_offset() {
+        let mut value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", None), ("REGION", Some("SITE"))],
+        );
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "KAPPA_REGION");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        let binding = &plan.residual_effect_bindings[0];
+        assert_eq!(binding.level, ResidualEffectLevel::Group(1));
+        assert_eq!(binding.effect_index, 0);
+        assert_eq!(plan.group_dimension(), 2);
+
+        let eta = vec![0.0; plan.eta_dimension()];
+        let group = vec![10.0, 0.4]; // flat [KAPPA_SITE (tier 0), KAPPA_REGION (tier 1)]
+        let resolved = plan.resolved_endpoint_residual(0, &eta, &group).unwrap();
+        match resolved {
+            ResidualError::Combined {
+                sigma_add,
+                sigma_prop,
+            } => {
+                assert!(
+                    (sigma_add - 0.05 * 0.4f64.exp()).abs() < 1e-12,
+                    "must read group[1] (tier 1's own offset, KAPPA_REGION), not group[0] \
+(KAPPA_SITE) or an unoffset index 0: got {sigma_add}"
+                );
+                assert_eq!(
+                    sigma_prop, 0.1,
+                    "the unbound scale field must stay untouched"
+                );
+            }
+            other => panic!("expected Combined, got {other:?}"),
+        }
+    }
+
+    /// An `Occasion`- or `Period`-level residual-effect binding is explicitly rejected by
+    /// `resolved_endpoint_residual` (issue #81 axis 3 phase 3 covers `Subject`/`Group` only) —
+    /// never silently skipped, which would leave the caller unaware the declared binding was
+    /// ignored.
+    #[test]
+    fn resolved_endpoint_residual_rejects_an_occasion_level_binding() {
+        let mut value = iov_fixture();
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "KAPPA_CL");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Occasion
+        );
+        let eta = vec![0.0; plan.eta_dimension()];
+        let error = plan.resolved_endpoint_residual(0, &eta, &[]).unwrap_err();
+        assert!(error.to_string().contains("phase 3"), "{error}");
     }
 
     #[test]

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::group_membership::{self, GroupMembership};
 use crate::rng::KeyedRng;
-use crate::{simulate_subject, simulate_subject_with_group, PredictionRecordState};
+use crate::{simulate_subject_predictions, simulate_subject_with_group, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord,
@@ -314,7 +314,10 @@ pub fn simulate_subject_stochastic(
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
-    crate::reject_residual_effect_bindings(model, "simulate_subject_stochastic")?;
+    // No `reject_residual_effect_bindings` call here (issue #81 axis 3 phase 3): the two guards
+    // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
+    // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
+    // `resolved_endpoint_residual`) now applies for real.
     let class_bound;
     let (model, mixture_class) = match &model.population_mixture {
         Some(mixture) => {
@@ -356,7 +359,8 @@ pub fn simulate_subject_stochastic(
         vec![0.0; model.eta_dimension()]
     };
 
-    let predictions = simulate_subject(model, subject, &eta, config.generic_ode_solver)?;
+    let predictions =
+        simulate_subject_predictions(model, subject, &eta, config.generic_ode_solver)?;
     add_residual_noise(
         model,
         subject,
@@ -364,6 +368,7 @@ pub fn simulate_subject_stochastic(
         config,
         predictions,
         &eta,
+        &[],
         mixture_class.as_ref(),
     )
 }
@@ -372,8 +377,10 @@ pub fn simulate_subject_stochastic(
 /// this subject's already-resolved, already-drawn flat group vector (see `draw_group_values`/
 /// `group_vector_for_subject`) — drawn once per distinct group label at the population level, not
 /// here, since a group draw is shared across every subject resolving to the same label. Otherwise
-/// identical to `simulate_subject_stochastic`: same mixture-class draw, same eta draw, same
-/// residual-noise handling.
+/// identical to `simulate_subject_stochastic`: same mixture-class draw, same eta draw. Unlike
+/// `simulate_subject_stochastic`, this sibling passes its resolved `group` vector through to
+/// `add_residual_noise` too, so a `Group`-level residual-effect binding (issue #81 axis 3 phase
+/// 3) is honored, not just a `Subject`-level one.
 fn simulate_subject_stochastic_with_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -436,6 +443,7 @@ fn simulate_subject_stochastic_with_group(
         config,
         predictions,
         &eta,
+        &group,
         mixture_class.as_ref(),
     )
 }
@@ -504,6 +512,7 @@ fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
 /// subject's `"residual_error"` stream (when enabled) and re-derives censoring against each
 /// record's LLOQ. Shared by the eta-only and occasion-aware stochastic simulators so both apply
 /// exactly the same record-state rules.
+#[allow(clippy::too_many_arguments)]
 fn add_residual_noise(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -511,6 +520,7 @@ fn add_residual_noise(
     config: &SimulationConfig,
     predictions: Vec<crate::Prediction>,
     eta: &[f64],
+    group: &[f64],
     mixture_class: Option<&SemanticId>,
 ) -> Result<Vec<SimulatedRecord>> {
     let mut residual_rng = if config.with_residual_noise {
@@ -569,8 +579,9 @@ fn add_residual_noise(
                         (Some(value), PredictionRecordState::Observed)
                     }
                 } else if let Some(rng) = residual_rng.as_mut() {
+                    let residual = model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
                     let noisy = sample_observation_noise_with_lag(
-                        model.endpoint_residual(pred.endpoint),
+                        &residual,
                         pred.prediction,
                         pred.lag,
                         rng,
@@ -590,15 +601,16 @@ fn add_residual_noise(
             // aggregate, and its declared statistics — design data, like a sampling time — are
             // carried over rather than redrawn.
             PredictionRecordState::Aggregate => {
-                let residual = model.endpoint_residual(pred.endpoint);
                 match (residual_rng.as_mut(), pred.observation) {
                     // A template record with no reported summary is a censored one: its summary was
                     // not observed by design, so a replicate does not invent one, the same way a
                     // missing record stays missing.
                     (_, None) => (None, PredictionRecordState::Aggregate),
                     (Some(rng), Some(_)) => {
+                        let residual =
+                            model.resolved_endpoint_residual(pred.endpoint, eta, group)?;
                         let value = sample_aggregate_summary(
-                            residual,
+                            &residual,
                             pred.prediction,
                             &pred.likelihood_record(),
                             rng,
@@ -679,6 +691,10 @@ pub fn simulate_subject_occasion_aware_stochastic_with_period(
     replicate: usize,
     config: &SimulationConfig,
 ) -> Result<OccasionAwareSimulatedSubject> {
+    crate::reject_occasion_or_period_residual_effect_bindings(
+        model,
+        "simulate_subject_occasion_aware_stochastic_with_period",
+    )?;
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "simulate_subject_occasion_aware_stochastic needs an occasion-level block".into(),
@@ -776,6 +792,7 @@ model has no period-level block"
         config,
         predictions,
         &latent[..q],
+        &[],
         None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
@@ -799,6 +816,10 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
     config: &SimulationConfig,
     group: &[f64],
 ) -> Result<OccasionAwareSimulatedSubject> {
+    crate::reject_occasion_or_period_residual_effect_bindings(
+        model,
+        "simulate_subject_occasion_aware_stochastic_with_group",
+    )?;
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "simulate_subject_occasion_aware_stochastic_with_group needs an occasion-level block"
@@ -907,6 +928,7 @@ schedule but the model has no period-level block"
         config,
         predictions,
         &latent[..q],
+        &group,
         None,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
@@ -974,11 +996,19 @@ pub fn simulate_population_stochastic_with_replicate_models(
     // structure) is assumed identical across every replicate model, exactly like `Omega`'s own
     // dimension is; only the compiled `sigma_group` values may vary per replicate, the same way
     // `omega` itself may.
+    //
+    // Issue #81 axis 3 phase 3: a `Subject`/`Group`-level residual-effect binding is likewise not
+    // rejected here regardless of `group_chain` — `simulate_subject_stochastic`/
+    // `simulate_subject_stochastic_with_group` (via `add_residual_noise`) now apply it for real.
+    // Only `Occasion`/`Period`-level bindings still reject explicitly.
     for model in replicate_models {
         crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
+        crate::reject_occasion_or_period_residual_effect_bindings(
+            model,
+            "simulate_population_stochastic",
+        )?;
         if model.group_chain.is_empty() {
             crate::reject_group_level_random_effects(model, "simulate_population_stochastic")?;
-            crate::reject_residual_effect_bindings(model, "simulate_population_stochastic")?;
         }
     }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
@@ -1170,6 +1200,13 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         // single, unparented group tier. `require_single_group_tier` is the same scope guard every
         // other item-C module uses, and a no-op when `group_chain` is empty.
         group_membership::require_single_group_tier(
+            model,
+            "simulate_population_occasion_aware_stochastic",
+        )?;
+        // Issue #81 axis 3 phase 3: `Subject`/`Group`-level residual-effect bindings are applied
+        // for real by `simulate_subject_occasion_aware_stochastic_with_period`/`_with_group`
+        // below; only `Occasion`/`Period`-level bindings still reject explicitly.
+        crate::reject_occasion_or_period_residual_effect_bindings(
             model,
             "simulate_population_occasion_aware_stochastic",
         )?;

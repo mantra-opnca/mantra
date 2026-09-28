@@ -709,15 +709,23 @@ parallel "fixed value per covariate label" mechanism
 (`validation/nested_random_effects/README.md` RQ4). Each `scale` and each `effect` may be claimed
 by at most one binding.
 
-As of axis 3 phase 2, a structurally valid `residual_effects` binding compiles: `compile()`
-resolves each binding into a `CompiledResidualEffectBinding` (`ExecutableModelPlan::
+A structurally valid `residual_effects` binding compiles (axis 3 phase 2): `compile()` resolves
+each binding into a `CompiledResidualEffectBinding` (`ExecutableModelPlan::
 residual_effect_bindings`), locating the bound residual scale (`endpoint`/`scale_index`, in
 `likelihood_residual_parameter_ids` order) and the bound effect (`level`/`effect_index`, searching
 `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier's
-`group_effect_ids` in turn — a `ResidualEffectLevel` tags which). No execution, derivative,
-information, or fit path reads a resolved binding yet: every one still explicitly rejects a
-binding-bearing plan via `mantra_engine::reject_residual_effect_bindings`, mirroring exactly how
-`reject_group_level_random_effects` guards a group-bearing plan before axis 1's own execution
+`group_effect_ids` in turn — a `ResidualEffectLevel` tags which).
+
+As of axis 3 phase 3, `ExecutableModelPlan::resolved_endpoint_residual` reads a resolved binding
+during **stochastic simulation only**, for a `Subject`- or `Group`-level effect:
+`scale_new = scale_base * exp(effect_value)`, the same multiplicative-log-scale composition an
+individual parameter already uses for `eta`/`kappa`/a group draw. `Occasion`/`Period`-level
+bindings, and every non-simulation entry point (conditional NLL value/gradient/Hessian,
+population closures, expected information, fit, geometry, deterministic `simulate`), still
+explicitly reject a binding-bearing plan — `mantra_engine::reject_residual_effect_bindings` for
+the latter group, and the narrower `reject_occasion_or_period_residual_effect_bindings` for the
+stochastic-simulation entry points that now understand `Subject`/`Group` — mirroring exactly how
+`reject_group_level_random_effects` guarded every entry point before axis 1's own execution
 support existed. See `validation/nested_random_effects/README.md`'s stage table for phase
 history.
 
