@@ -57,6 +57,7 @@ fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window { start: 0.0, end },
             event_side: Some(EventSide::After),
+            end_event_side: None,
         },
         metrics: metrics
             .into_iter()
@@ -199,6 +200,7 @@ fn a_window_edge_on_a_dose_requires_an_explicit_event_side() {
             end: 24.0,
         },
         event_side: None,
+        end_event_side: None,
     };
     let error = compute_derived_metrics(
         &model,
@@ -309,25 +311,8 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
 }
 
 #[test]
-fn stage_three_and_unbuilt_layers_are_explicit_errors_not_silent_fallbacks() {
+fn unseeded_layers_and_missing_parameter_draws_are_explicit_errors_not_defaults() {
     let (model, population, hash) = fixture();
-    let mut regimen = request(vec![("auc", MetricKind::Integral)], 24.0);
-    regimen.regimen = Some(mantra_engine::derived_metrics::PeriodicRegimen {
-        cycle: vec![],
-        period: 12.0,
-        burn_in: mantra_engine::derived_metrics::BurnInPolicy::FixedCycles { count: 3 },
-    });
-    let error = compute_derived_metrics(
-        &model,
-        &population,
-        &regimen,
-        &RuntimePolicy::default(),
-        &hash,
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("not implemented"), "{error}");
-
     // A stochastic layer without an explicit seed, and a parameter-uncertainty request without
     // outer draws, are refused rather than defaulted.
     let mut unseeded = request(vec![("auc", MetricKind::Integral)], 24.0);
@@ -769,4 +754,391 @@ fn quantile_probabilities_default_and_status_counts_split_typed_outcomes() {
         .map(|q| q.0)
         .collect();
     assert_eq!(probabilities, vec![0.05, 0.25, 0.5, 0.75, 0.95]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stage 3: periodic regimens and steady-state certification
+// ---------------------------------------------------------------------------------------------
+
+use mantra_engine::derived_metrics::{
+    BurnInPolicy, PeriodicRegimen, RegimenAction, SteadyStateEvidence,
+};
+
+/// A subject with no dosing of its own (a regimen replaces the scenario's doses): one
+/// observation record, which a metrics request ignores.
+fn bare_population() -> mantra_data::SegmentedPopulation {
+    mantra_data::compile_events(&[mantra_data::EventRecord {
+        subject: mantra_types::SubjectId("s".into()),
+        time: 1.0,
+        order: None,
+        source_row: 0,
+        endpoint: None,
+        event: mantra_data::EventKind::Observation { value: 1.0 },
+    }])
+    .unwrap()
+}
+
+fn compile(path_model: &[u8]) -> (ExecutableModelPlan, String) {
+    let package = load_model_package(path_model).unwrap().package;
+    let hash = package.semantic_hash().unwrap();
+    (package.compile().unwrap(), hash)
+}
+
+fn iv_dose(offset: f64, amount: f64) -> RegimenAction {
+    RegimenAction::Dose {
+        offset,
+        order: None,
+        administration: mantra_data::DoseAdministration::Iv,
+        amount: Some(amount),
+        rate: None,
+        duration: None,
+        lag: None,
+        bioavailability: None,
+    }
+}
+
+fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMetricRequest {
+    DerivedMetricRequest {
+        schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
+        target: EndpointTarget {
+            endpoint: SemanticId(endpoint.into()),
+            scale: None,
+        },
+        trajectory: TrajectorySpec::ContinuousPrediction {
+            window: Window {
+                start: 0.0,
+                end: tau,
+            },
+            event_side: Some(EventSide::After),
+            end_event_side: Some(EventSide::Before),
+        },
+        metrics: vec![
+            MetricSpec {
+                id: "auc_tau".into(),
+                kind: MetricKind::Integral,
+            },
+            MetricSpec {
+                id: "cmax_ss".into(),
+                kind: MetricKind::Maximum,
+            },
+            MetricSpec {
+                id: "cmin_ss".into(),
+                kind: MetricKind::Minimum,
+            },
+            MetricSpec {
+                id: "tmax_ss".into(),
+                kind: MetricKind::TimeOfMaximum {
+                    tie: TiePolicy::First,
+                },
+            },
+            MetricSpec {
+                id: "trough".into(),
+                kind: MetricKind::ValueAtTime {
+                    time: tau,
+                    event_side: Some(EventSide::Before),
+                },
+            },
+        ],
+        population: PopulationSpec::Typical,
+        numerics: NumericsPolicy::default(),
+        regimen: Some(PeriodicRegimen {
+            cycle: vec![iv_dose(0.0, 100.0)],
+            period: tau,
+            burn_in,
+        }),
+    }
+}
+
+fn convergence(atol: f64, rtol: f64, consecutive: usize, maximum: usize) -> BurnInPolicy {
+    BurnInPolicy::PeriodicConvergence {
+        absolute_tolerance: atol,
+        relative_tolerance: rtol,
+        consecutive_cycles: consecutive,
+        maximum_cycles: maximum,
+    }
+}
+
+fn evidence(report: &DerivedMetricReport) -> &SteadyStateEvidence {
+    report.results[0].steady_state.as_ref().unwrap()
+}
+
+#[test]
+fn repeated_iv_bolus_steady_state_matches_dose_over_clearance_and_the_geometric_series() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_iv_initial_state.model.json"
+    ));
+    let tau = 12.0;
+    let request = steady_request(convergence(1e-10, 1e-10, 2, 400), tau, "DV");
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    let ss = evidence(&report);
+    assert_eq!(ss.policy, "periodic_convergence");
+    assert!(ss.converged);
+    let criterion = ss.criterion.as_ref().unwrap();
+    assert_eq!(criterion.state_components, vec!["central".to_string()]);
+    assert!(criterion.final_residual <= 1.0);
+    assert_eq!(criterion.residual_history.len(), criterion.cycles_attempted);
+    assert!(
+        criterion.residual_history[0] > 1.0,
+        "the first boundary is far from steady state"
+    );
+
+    let k = CL / V;
+    let cmax = DOSE / V / (1.0 - (-k * tau).exp());
+    let cmin = cmax * (-k * tau).exp();
+    let m = |id: &str| metric(&report, 0, id);
+    assert!(
+        (m("auc_tau").value.unwrap() - DOSE / CL).abs() < 1e-7,
+        "AUC_tau = dose / CL"
+    );
+    assert!((m("cmax_ss").value.unwrap() - cmax).abs() < 1e-8);
+    assert!((m("cmin_ss").value.unwrap() - cmin).abs() < 1e-8);
+    assert!((m("trough").value.unwrap() - cmin).abs() < 1e-8);
+    // Times are relative to the start of the analysed cycle: the peak is at the dose.
+    assert_eq!(m("tmax_ss").time, Some(0.0));
+    assert_eq!(m("auc_tau").status, MetricStatus::Ok);
+    assert!((ss.analysed_cycle_start - (ss.cycles_simulated - 1) as f64 * tau).abs() < 1e-9);
+}
+
+#[test]
+fn non_convergence_is_a_typed_status_not_a_silently_returned_answer() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_iv_initial_state.model.json"
+    ));
+    let request = steady_request(convergence(1e-12, 1e-12, 2, 3), 1.0, "DV");
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    let ss = evidence(&report);
+    assert!(!ss.converged);
+    assert_eq!(ss.criterion.as_ref().unwrap().cycles_attempted, 3);
+    let auc = metric(&report, 0, "auc_tau");
+    assert_eq!(auc.status, MetricStatus::NotConverged);
+    assert_eq!(
+        auc.certificate.termination_reason,
+        "steady_state_not_reached"
+    );
+    assert!(auc.value.is_some(), "the value stays available, labelled");
+}
+
+#[test]
+fn fixed_cycles_is_a_finite_simulation_and_never_called_converged() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_iv_initial_state.model.json"
+    ));
+    let tau = 6.0;
+    let cycles = 5;
+    let request = steady_request(BurnInPolicy::FixedCycles { count: cycles }, tau, "DV");
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    let ss = evidence(&report);
+    assert_eq!(
+        (ss.policy.as_str(), ss.converged, ss.cycles_simulated),
+        ("fixed_cycles", false, cycles)
+    );
+    assert!(ss.criterion.is_none());
+    // Superposition of the five doses over the last cycle, plus the fixture's 60 mg initial
+    // amount decaying alongside (the declared baseline).
+    let k = CL / V;
+    let accumulation: f64 = (0..cycles).map(|j| (-k * j as f64 * tau).exp()).sum();
+    let from_doses = DOSE / V / k * (1.0 - (-k * tau).exp()) * accumulation;
+    let baseline = 60.0 / V / k * (-k * (cycles - 1) as f64 * tau).exp() * (1.0 - (-k * tau).exp());
+    assert!((metric(&report, 0, "auc_tau").value.unwrap() - (from_doses + baseline)).abs() < 1e-7);
+    assert_eq!(metric(&report, 0, "auc_tau").status, MetricStatus::Ok);
+}
+
+#[test]
+fn convergence_watches_hidden_compartments_not_just_the_endpoint() {
+    // Two-compartment IV bolus, endpoint = the central amount. AUC_tau over the central amount
+    // equals dose * (1/(k10)) only once the *peripheral* amount has also reached its periodic
+    // state, so a premature "converged" verdict would show up as a wrong AUC.
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/two_compartment_matrix_exponential.model.json"
+    ));
+    let tau = 8.0;
+    let request = steady_request(convergence(1e-9, 1e-9, 2, 500), tau, "DV");
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    let ss = evidence(&report);
+    assert!(ss.converged);
+    let criterion = ss.criterion.as_ref().unwrap();
+    assert_eq!(
+        criterion.state_components,
+        vec!["Central".to_string(), "Peripheral".to_string()]
+    );
+    // Integral of the central *amount* over a steady cycle is dose / k10 (k10 = CL/V1 = 0.2).
+    assert!((metric(&report, 0, "auc_tau").value.unwrap() - DOSE / 0.2).abs() < 1e-5);
+    assert!(
+        criterion.cycles_attempted > 8,
+        "the slow peripheral phase needs many cycles"
+    );
+}
+
+#[test]
+fn a_kernel_without_a_complete_finite_state_refuses_convergence_but_allows_fixed_cycles() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_transit_fixed_n.model.json"
+    ));
+    let oral = |burn_in| {
+        let mut request = steady_request(burn_in, 12.0, "DV");
+        request.regimen.as_mut().unwrap().cycle = vec![RegimenAction::Dose {
+            offset: 0.0,
+            order: None,
+            administration: mantra_data::DoseAdministration::Extravascular,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+        }];
+        request
+    };
+    let error = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &oral(convergence(1e-8, 1e-8, 2, 50)),
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("complete component state"), "{error}");
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &oral(BurnInPolicy::FixedCycles { count: 4 }),
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    assert!(!evidence(&report).converged);
+    assert_eq!(metric(&report, 0, "auc_tau").status, MetricStatus::Ok);
+}
+
+#[test]
+fn non_periodic_drivers_and_double_dosing_are_rejected_explicitly() {
+    // A time-varying series covariate is not periodic.
+    let package = load_model_package(include_bytes!(
+        "../../../validation/covariates_time_varying/fixtures/oracle_one_compartment_linear.model.json"
+    ))
+    .unwrap()
+    .package;
+    let hash = package.semantic_hash().unwrap();
+    let document = mantra_data::load_event_document(include_bytes!(
+        "../../../validation/covariates_time_varying/fixtures/oracle_series.events.json"
+    ))
+    .unwrap()
+    .document;
+    let population = compile_event_document(&document).unwrap();
+    let model = mantra_engine::covariates::bind_series_backed_covariates(
+        package.compile().unwrap(),
+        &population.declarations,
+    )
+    .unwrap();
+    let request = steady_request(convergence(1e-8, 1e-8, 2, 50), 12.0, "DV");
+    let error = compute_derived_metrics(
+        &model,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("periodic driver"), "{error}");
+
+    // A regimen replaces the scenario's dosing: an event document that also doses is refused.
+    let (model, population, hash) = fixture();
+    let mut oral = steady_request(BurnInPolicy::FixedCycles { count: 2 }, 12.0, "DV");
+    oral.regimen.as_mut().unwrap().cycle = vec![iv_dose(0.0, 100.0)];
+    let error =
+        compute_derived_metrics(&model, &population, &oral, &RuntimePolicy::default(), &hash)
+            .unwrap_err()
+            .to_string();
+    assert!(error.contains("replaces the scenario's dosing"), "{error}");
+}
+
+#[test]
+fn a_malformed_cycle_is_rejected_by_the_canonical_dose_rules() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_iv_initial_state.model.json"
+    ));
+    let mut request = steady_request(BurnInPolicy::FixedCycles { count: 2 }, 12.0, "DV");
+    request.regimen.as_mut().unwrap().cycle = vec![iv_dose(12.0, 100.0)];
+    let error = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("offset"), "{error}");
+    request.regimen.as_mut().unwrap().cycle = vec![iv_dose(0.0, -5.0)];
+    assert!(compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash
+    )
+    .is_err());
+}
+
+#[test]
+fn a_regimen_composes_with_the_population_layer() {
+    let (model, hash) = compile(include_bytes!(
+        "../../../fixtures/one_compartment_iv_initial_state.model.json"
+    ));
+    let mut request = steady_request(convergence(1e-9, 1e-9, 2, 400), 12.0, "DV");
+    request.population = PopulationSpec::Population {
+        draws: 30,
+        quantiles: vec![0.5],
+        seed: Some(4),
+    };
+    let report = compute_derived_metrics(
+        &model,
+        &bare_population(),
+        &request,
+        &RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap();
+    assert_eq!(report.results.len(), 30);
+    assert!(report
+        .results
+        .iter()
+        .all(|r| r.steady_state.as_ref().unwrap().converged));
+    // Each draw has its own CL, and AUC_tau = dose / CL_i differs between draws.
+    let aucs: Vec<f64> = report
+        .results
+        .iter()
+        .map(|r| r.metrics[0].value.unwrap())
+        .collect();
+    assert!(aucs.iter().any(|a| (a - aucs[0]).abs() > 1e-3));
+    assert_eq!(report.population_summaries[0].summarised, 30);
 }

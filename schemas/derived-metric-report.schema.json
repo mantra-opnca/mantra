@@ -68,6 +68,67 @@
         }
       ]
     },
+    "ConvergenceCriterion": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "consecutive_cycles": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cycles_attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "final_residual": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_cycles": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "norm": {
+          "type": "string"
+        },
+        "relative_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "residual_history": {
+          "description": "`residual_history[k - 1]` compares the pre-dose state at the start of cycle `k` with cycle\n`k - 1`'s.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "state_components": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "norm",
+        "state_components",
+        "absolute_tolerance",
+        "relative_tolerance",
+        "consecutive_cycles",
+        "maximum_cycles",
+        "cycles_attempted",
+        "final_residual",
+        "residual_history"
+      ],
+      "type": "object"
+    },
     "CrossingDirection": {
       "enum": [
         "rising",
@@ -241,25 +302,6 @@
         "extravascular"
       ],
       "type": "string"
-    },
-    "DoseTagValue": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "properties": {
-            "missing": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "missing"
-          ],
-          "type": "object"
-        }
-      ],
-      "description": "A dose tag's value: a declared level, or an explicit declared missing state."
     },
     "EndpointTarget": {
       "additionalProperties": false,
@@ -711,7 +753,7 @@
     },
     "PeriodicRegimen": {
       "additionalProperties": false,
-      "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.",
+      "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.\n\nThe regimen *replaces* the scenario's own dosing: an event document that also carries dose or\nreset records is rejected rather than merged, so which doses ran is never ambiguous. Every time\nin the trajectory window, `value_at_time` and a sampled schedule is then **relative to the start\nof the final cycle** (the steady-state cycle for `periodic_convergence`), and every reported\ntime (`time_of_maximum`, `first_crossing`, ...) is relative to it too.",
       "properties": {
         "burn_in": {
           "$ref": "#/$defs/BurnInPolicy"
@@ -950,6 +992,17 @@
             "null"
           ]
         },
+        "steady_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SteadyStateEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when the request declares a periodic regimen: what was actually simulated and, for\n`periodic_convergence`, the evidence for or against convergence of this realisation."
+        },
         "subject": {
           "type": "string"
         },
@@ -970,7 +1023,7 @@
       "type": "object"
     },
     "RegimenAction": {
-      "description": "The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration\nand a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields\nexactly. Deliberately not a raw `EventKind` reuse: `EventKind`'s own `#[derive(Deserialize)]`\ncarries no allow-list (only `EventRecord`'s custom `Deserialize` impl restricts which `kind`\nstrings a *document* may name), so embedding it here would let a request author an\n`occasion_switch` or `analysis_probe` record — exactly the authoring hole those variants are\ndesigned never to have.",
+      "description": "The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration\nand a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields\nexactly, plus where in the cycle it happens. Deliberately not a raw `EventKind` reuse:\n`EventKind`'s own `#[derive(Deserialize)]` carries no allow-list (only `EventRecord`'s custom\n`Deserialize` impl restricts which `kind` strings a *document* may name), so embedding it here\nwould let a request author an `occasion_switch` or `analysis_probe` record — exactly the\nauthoring hole those variants are designed never to have.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -1010,22 +1063,30 @@
                 "null"
               ]
             },
+            "offset": {
+              "description": "Time from the start of the cycle, in `[0, period)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "description": "Explicit order among records at the same instant (see `EventRecord::order`).",
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "rate": {
               "format": "double",
               "type": [
                 "number",
                 "null"
               ]
-            },
-            "tags": {
-              "additionalProperties": {
-                "$ref": "#/$defs/DoseTagValue"
-              },
-              "type": "object"
             }
           },
           "required": [
             "kind",
+            "offset",
             "administration"
           ],
           "type": "object"
@@ -1042,10 +1103,22 @@
             "kind": {
               "const": "reset",
               "type": "string"
+            },
+            "offset": {
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "offset"
           ],
           "type": "object"
         }
@@ -1101,34 +1174,42 @@
     },
     "SteadyStateEvidence": {
       "additionalProperties": false,
-      "description": "Stage 3.",
+      "description": "Steady-state evidence for one realisation (issue #64 stage 3). Steady state is a numerical\nclaim about the *complete component state*, never a label attached to a long simulation.",
       "properties": {
-        "absolute_tolerance": {
+        "analysed_cycle_start": {
           "format": "double",
           "type": "number"
         },
         "converged": {
+          "description": "Whether the periodic-convergence criterion was met; always `false` for `fixed_cycles`.",
           "type": "boolean"
         },
-        "cycles_attempted": {
+        "criterion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConvergenceCriterion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`periodic_convergence` only: the criterion, the state components compared, the residual\n(scaled infinity norm of the change in the pre-dose state between successive cycle\nboundaries; convergence needs `<= 1` for `consecutive_cycles` boundaries in a row) at every\nboundary, and the last one."
+        },
+        "cycles_simulated": {
+          "description": "Cycles simulated up to and including the analysed final cycle, and the absolute time\n(since the first dose) at which that cycle starts; every reported time is relative to it.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
-        "final_residual_norm": {
-          "format": "double",
-          "type": "number"
-        },
-        "relative_tolerance": {
-          "format": "double",
-          "type": "number"
+        "policy": {
+          "description": "`fixed_cycles` (a finite repeated-dose simulation, never reported as converged) or\n`periodic_convergence`.",
+          "type": "string"
         }
       },
       "required": [
-        "cycles_attempted",
-        "final_residual_norm",
-        "absolute_tolerance",
-        "relative_tolerance",
+        "policy",
+        "cycles_simulated",
+        "analysed_cycle_start",
         "converged"
       ],
       "type": "object"
@@ -1147,6 +1228,17 @@
           "additionalProperties": false,
           "description": "Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between\nevent boundaries.",
           "properties": {
+            "end_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *end* reads, when it differs from the\nstart: the usual steady-state window reads `after` the dose at its start and `before`\nthe next dose at its end."
+            },
             "event_side": {
               "anyOf": [
                 {
@@ -1155,7 +1247,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a coincident boundary the window *start* (and, unless\n`end_event_side` is given, the end) reads."
             },
             "kind": {
               "const": "continuous_prediction",
@@ -1289,17 +1382,6 @@
     },
     "schema_version": {
       "const": "mantra.derived-metric-report/v1alpha1"
-    },
-    "steady_state": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/SteadyStateEvidence"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "`None` until Stage 3."
     }
   },
   "required": [

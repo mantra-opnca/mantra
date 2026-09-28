@@ -237,6 +237,7 @@ one_compartment_michaelis_menten component"
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         side,
+                        state: Some(vec![central.value()]),
                     });
                 }
             }

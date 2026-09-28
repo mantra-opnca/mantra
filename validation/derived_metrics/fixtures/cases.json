@@ -132,6 +132,79 @@
       "tolerance": 4.5,
       "request_path": "validation/derived_metrics/fixtures/oral_parameter_uncertainty.derived-metric-request.json",
       "report_path": "validation/derived_metrics/reports/oral_parameter_uncertainty.json"
+    },
+    {
+      "id": "steady_state_iv_bolus",
+      "title": "Steady state: repeated IV bolus, AUC_tau = dose / CL",
+      "layer": "regimen",
+      "regimen_kind": "iv",
+      "model": "fixtures/one_compartment_iv_initial_state.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 1e-07,
+      "request_path": "validation/derived_metrics/fixtures/steady_state_iv_bolus.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/steady_state_iv_bolus.json"
+    },
+    {
+      "id": "steady_state_oral_bid",
+      "title": "Steady state: oral twice-daily dosing (a two-dose cycle, absorption depot)",
+      "layer": "regimen",
+      "regimen_kind": "oral",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 1e-06,
+      "request_path": "validation/derived_metrics/fixtures/steady_state_oral_bid.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/steady_state_oral_bid.json"
+    },
+    {
+      "id": "steady_state_two_compartment",
+      "title": "Steady state with a hidden peripheral compartment (endpoint = central amount)",
+      "layer": "regimen",
+      "regimen_kind": "two_comp",
+      "model": "fixtures/two_compartment_matrix_exponential.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 1e-06,
+      "request_path": "validation/derived_metrics/fixtures/steady_state_two_compartment.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/steady_state_two_compartment.json"
+    },
+    {
+      "id": "steady_state_pd",
+      "title": "Steady state of a PD endpoint: indirect-response nadir every cycle",
+      "layer": "regimen",
+      "regimen_kind": "pd",
+      "model": "validation/derived_metrics/fixtures/indirect_response.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 0.0001,
+      "request_path": "validation/derived_metrics/fixtures/steady_state_pd.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/steady_state_pd.json"
+    },
+    {
+      "id": "fixed_cycles_iv",
+      "title": "Fixed cycles: a finite repeated-dose simulation, never called converged",
+      "layer": "regimen",
+      "regimen_kind": "iv",
+      "model": "fixtures/one_compartment_iv_initial_state.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 1e-07,
+      "request_path": "validation/derived_metrics/fixtures/fixed_cycles_iv.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/fixed_cycles_iv.json"
+    },
+    {
+      "id": "not_converged_iv",
+      "title": "Non-convergence: the cycle cap is hit and every metric says so",
+      "layer": "regimen",
+      "regimen_kind": "iv",
+      "expect_not_converged": true,
+      "model": "fixtures/one_compartment_iv_initial_state.model.json",
+      "events": "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+      "trajectory": "regimen",
+      "tolerance": 1e-07,
+      "request_path": "validation/derived_metrics/fixtures/not_converged_iv.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/not_converged_iv.json"
     }
   ]
 }

@@ -632,6 +632,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         endpoint,
                         value,
                         side: *side,
+                        state: Some(amounts.iter().map(|amount| amount.value()).collect()),
                     });
                 }
             }

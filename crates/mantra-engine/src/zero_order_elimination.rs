@@ -176,6 +176,7 @@ one_compartment_zero_order_elimination component"
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         side,
+                        state: Some(vec![central.value()]),
                     });
                 }
             }

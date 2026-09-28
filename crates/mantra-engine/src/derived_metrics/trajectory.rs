@@ -126,6 +126,16 @@ pub(crate) struct KernelSampler<'a> {
 impl KernelSampler<'_> {
     /// One batched trajectory read at `(time, side)` points, in the order given.
     pub(crate) fn read(&mut self, points: &[(f64, AnalysisProbeSide)]) -> Result<Vec<f64>> {
+        Ok(self.read_full(points)?.0)
+    }
+
+    /// [`Self::read`] plus each point's complete component state (`None` for a kernel whose state
+    /// includes an absorption dose history).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn read_full(
+        &mut self,
+        points: &[(f64, AnalysisProbeSide)],
+    ) -> Result<(Vec<f64>, Vec<Option<Vec<f64>>>)> {
         self.evaluations += points.len();
         let mut order: Vec<usize> = (0..points.len()).collect();
         order.sort_by(|&a, &b| {
@@ -145,6 +155,7 @@ impl KernelSampler<'_> {
             )));
         }
         let mut values = vec![0.0; points.len()];
+        let mut states = vec![None; points.len()];
         for (rank, &original) in order.iter().enumerate() {
             if probes[rank].endpoint != self.endpoint_index {
                 return Err(MantraError::Numerical(
@@ -152,8 +163,9 @@ impl KernelSampler<'_> {
                 ));
             }
             values[original] = self.factor * probes[rank].value;
+            states[original] = probes[rank].state.clone();
         }
-        Ok(values)
+        Ok((values, states))
     }
 }
 
@@ -175,11 +187,12 @@ pub(crate) fn build_segments(
     start: f64,
     end: f64,
     discontinuities: &[f64],
-    event_side: Option<EventSide>,
+    start_side: Option<EventSide>,
+    end_side: Option<EventSide>,
 ) -> Result<Vec<Segment>> {
     let coincident = |time: f64| discontinuities.contains(&time);
-    for (edge, name) in [(start, "start"), (end, "end")] {
-        if coincident(edge) && event_side.is_none() {
+    for (edge, name, side) in [(start, "start", start_side), (end, "end", end_side)] {
+        if coincident(edge) && side.is_none() {
             return Err(MantraError::Validation(format!(
                 "trajectory window {name} t={edge} coincides with a dose, infusion, reset or \
                  covariate boundary, where the trajectory can differ before and after it; declare \
@@ -187,7 +200,7 @@ pub(crate) fn build_segments(
             )));
         }
     }
-    let side = side_of(event_side);
+    let (start_side, end_side) = (side_of(start_side), side_of(end_side));
     let mut edges = vec![start];
     edges.extend(
         discontinuities
@@ -197,7 +210,7 @@ pub(crate) fn build_segments(
     );
     edges.push(end);
     let mut segments = Vec::new();
-    if coincident(start) && side == Some(AnalysisProbeSide::Before) {
+    if coincident(start) && start_side == Some(AnalysisProbeSide::Before) {
         segments.push(Segment {
             start,
             end: start,
@@ -213,7 +226,7 @@ pub(crate) fn build_segments(
             right: AnalysisProbeSide::Before,
         });
     }
-    if coincident(end) && side == Some(AnalysisProbeSide::After) && end > start {
+    if coincident(end) && end_side == Some(AnalysisProbeSide::After) && end > start {
         segments.push(Segment {
             start: end,
             end,
@@ -448,14 +461,24 @@ pub(crate) fn segments_for(
     discontinuities: &[f64],
 ) -> Result<Vec<Segment>> {
     match trajectory {
-        TrajectorySpec::ContinuousPrediction { window, event_side } => {
+        TrajectorySpec::ContinuousPrediction {
+            window,
+            event_side,
+            end_event_side,
+        } => {
             if !window.start.is_finite() || !window.end.is_finite() || window.start > window.end {
                 return Err(MantraError::Validation(format!(
                     "trajectory window [{}, {}] must be finite with start <= end",
                     window.start, window.end
                 )));
             }
-            build_segments(window.start, window.end, discontinuities, *event_side)
+            build_segments(
+                window.start,
+                window.end,
+                discontinuities,
+                *event_side,
+                end_event_side.or(*event_side),
+            )
         }
         TrajectorySpec::SampledPrediction { .. } => Ok(Vec::new()),
     }

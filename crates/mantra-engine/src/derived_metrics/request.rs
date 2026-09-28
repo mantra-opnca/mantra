@@ -4,11 +4,10 @@
 //! complete now even though only `Typical`/`Individual` and no `regimen` are implemented in
 //! Stage 1, so later stages need no breaking schema change.
 
-use mantra_data::{DoseAdministration, DoseTagValue};
+use mantra_data::DoseAdministration;
 use mantra_types::SemanticId;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub const DERIVED_METRIC_REQUEST_SCHEMA: &str = "mantra.derived-metric-request/v1alpha1";
@@ -94,8 +93,15 @@ pub enum TrajectorySpec {
     /// event boundaries.
     ContinuousPrediction {
         window: Window,
+        /// Which side of a coincident boundary the window *start* (and, unless
+        /// `end_event_side` is given, the end) reads.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
+        /// Which side of a coincident boundary the window *end* reads, when it differs from the
+        /// start: the usual steady-state window reads `after` the dose at its start and `before`
+        /// the next dose at its end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_event_side: Option<EventSide>,
     },
     /// Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral
     /// must name its interpolation rule. Never labeled as the continuous-trajectory metric.
@@ -252,6 +258,12 @@ impl Default for NumericsPolicy {
 /// routes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any
 /// other canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not
 /// reimplemented.
+///
+/// The regimen *replaces* the scenario's own dosing: an event document that also carries dose or
+/// reset records is rejected rather than merged, so which doses ran is never ambiguous. Every time
+/// in the trajectory window, `value_at_time` and a sampled schedule is then **relative to the start
+/// of the final cycle** (the steady-state cycle for `periodic_convergence`), and every reported
+/// time (`time_of_maximum`, `first_crossing`, ...) is relative to it too.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PeriodicRegimen {
@@ -262,15 +274,20 @@ pub struct PeriodicRegimen {
 
 /// The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration
 /// and a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields
-/// exactly. Deliberately not a raw `EventKind` reuse: `EventKind`'s own `#[derive(Deserialize)]`
-/// carries no allow-list (only `EventRecord`'s custom `Deserialize` impl restricts which `kind`
-/// strings a *document* may name), so embedding it here would let a request author an
-/// `occasion_switch` or `analysis_probe` record — exactly the authoring hole those variants are
-/// designed never to have.
+/// exactly, plus where in the cycle it happens. Deliberately not a raw `EventKind` reuse:
+/// `EventKind`'s own `#[derive(Deserialize)]` carries no allow-list (only `EventRecord`'s custom
+/// `Deserialize` impl restricts which `kind` strings a *document* may name), so embedding it here
+/// would let a request author an `occasion_switch` or `analysis_probe` record — exactly the
+/// authoring hole those variants are designed never to have.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RegimenAction {
     Dose {
+        /// Time from the start of the cycle, in `[0, period)`.
+        offset: f64,
+        /// Explicit order among records at the same instant (see `EventRecord::order`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        order: Option<i32>,
         administration: DoseAdministration,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         amount: Option<f64>,
@@ -282,10 +299,11 @@ pub enum RegimenAction {
         lag: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bioavailability: Option<f64>,
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        tags: BTreeMap<String, DoseTagValue>,
     },
     Reset {
+        offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        order: Option<i32>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         compartments: Vec<String>,
     },

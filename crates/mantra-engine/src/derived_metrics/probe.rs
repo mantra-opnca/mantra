@@ -9,13 +9,19 @@ use mantra_types::SemanticId;
 /// An internal-only trajectory sample: never a [`crate::Prediction`], never scored, never present
 /// in a [`crate::simulate::SimulationReport`]. Produced by a kernel's forward loop when it answers
 /// an `EventKind::AnalysisProbe` record.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TrajectoryPoint {
     pub time: f64,
     /// Index into `ExecutableModelPlan::endpoints`.
     pub endpoint: usize,
     pub value: f64,
     pub side: AnalysisProbeSide,
+    /// The complete finite component state (compartment amounts, in
+    /// `CompiledComponent::compartment_names` order) at this read, for the kernels whose state is
+    /// exactly that; `None` for a kernel whose state includes an absorption dose history that no
+    /// amount vector captures (transit absorption, absorption-model mammillary, transit-dosed
+    /// `generic_ode`). Periodic-convergence certification compares this, never the endpoint alone.
+    pub state: Option<Vec<f64>>,
 }
 
 /// Inserts one runtime-only `EventKind::AnalysisProbe { side }` record per requested probe time

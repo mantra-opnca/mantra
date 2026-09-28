@@ -218,3 +218,35 @@ fn population_and_parameter_uncertainty_layers_write_summaries_with_denominators
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("parameter draws"));
 }
+
+#[test]
+fn a_periodic_regimen_reports_steady_state_evidence_per_realisation() {
+    let (result, path) = metrics(
+        "fixtures/one_compartment_iv_initial_state.model.json",
+        "validation/derived_metrics/fixtures/regimen_scenario.events.json",
+        "validation/derived_metrics/fixtures/steady_state_iv_bolus.derived-metric-request.json",
+        &[],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report = read(&path);
+    let steady = &report["results"][0]["steady_state"];
+    assert_eq!(steady["policy"], "periodic_convergence");
+    assert_eq!(steady["converged"], true);
+    assert_eq!(steady["criterion"]["state_components"][0], "central");
+    let auc = metric(&report, 0, "auc_tau")["value"].as_f64().unwrap();
+    assert!((auc - 25.0).abs() < 1e-7, "AUC_tau = dose / CL, got {auc}");
+
+    // The same regimen on an event document that also doses is refused, not merged.
+    let (result, _) = metrics(
+        "fixtures/one_compartment_iv_initial_state.model.json",
+        "fixtures/one_compartment_iv_initial_state.events.json",
+        "validation/derived_metrics/fixtures/steady_state_iv_bolus.derived-metric-request.json",
+        &[],
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("replaces the scenario's dosing"));
+}

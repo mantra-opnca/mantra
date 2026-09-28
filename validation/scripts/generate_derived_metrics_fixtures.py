@@ -210,6 +210,14 @@ def main(root):
     base = root / "validation" / "derived_metrics" / "fixtures"
     write(base / "indirect_response.model.json", pd_model())
     write(base / "indirect_response.events.json", pd_events())
+    # A regimen replaces the scenario's dosing, so its event document carries no dose records; the
+    # single observation is ignored by a metrics request.
+    write(base / "regimen_scenario.events.json", {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [{"subject": "subject-1", "time": 1.0, "order": None, "source_row": 0,
+                     "kind": "observation", "value": 1.0}],
+    })
 
     oral = ("fixtures/one_compartment_oral.model.json", "fixtures/one_compartment_oral.events.json")
     zero = (
@@ -463,6 +471,93 @@ def main(root):
                             "quantiles": [0.05, 0.25, 0.5, 0.75, 0.95], "seed": 20260929},
             ),
             "tolerance": 4.5,
+        },
+    ]
+    bare = "validation/derived_metrics/fixtures/regimen_scenario.events.json"
+
+    def dose(offset, amount, route="iv"):
+        return {"kind": "dose", "offset": offset, "administration": route, "amount": amount}
+
+    def steady(tau, endpoint, metrics, cycle, burn_in, side_end="before"):
+        traj = {"kind": "continuous_prediction", "window": {"start": 0.0, "end": tau},
+                "event_side": "after", "end_event_side": side_end}
+        r = request(endpoint, traj, metrics)
+        r["regimen"] = {"cycle": cycle, "period": tau, "burn_in": burn_in}
+        return r
+
+    converge = lambda a, r, c, m: {"kind": "periodic_convergence", "absolute_tolerance": a,  # noqa: E731
+                                   "relative_tolerance": r, "consecutive_cycles": c,
+                                   "maximum_cycles": m}
+    ss_metrics = lambda tau: [  # noqa: E731
+        metric("integral", "auc_tau"),
+        metric("maximum", "cmax_ss"),
+        metric("minimum", "cmin_ss"),
+        metric("time_of_maximum", "tmax_ss", tie="first"),
+        metric("value_at_time", "trough", time=tau, event_side="before"),
+    ]
+    iv_model = "fixtures/one_compartment_iv_initial_state.model.json"
+    cases += [
+        {
+            "id": "steady_state_iv_bolus",
+            "title": "Steady state: repeated IV bolus, AUC_tau = dose / CL",
+            "layer": "regimen", "regimen_kind": "iv",
+            "model": iv_model, "events": bare, "trajectory": "regimen",
+            "request": steady(12.0, "DV", ss_metrics(12.0), [dose(0.0, 100.0)],
+                              converge(1e-10, 1e-10, 2, 400)),
+            "tolerance": 1e-7,
+        },
+        {
+            "id": "steady_state_oral_bid",
+            "title": "Steady state: oral twice-daily dosing (a two-dose cycle, absorption depot)",
+            "layer": "regimen", "regimen_kind": "oral",
+            "model": oral[0], "events": bare, "trajectory": "regimen",
+            "request": steady(24.0, "DV", ss_metrics(24.0) + [
+                metric("duration_above", "time_above_2", threshold=2.0, boundary="strict")],
+                [dose(0.0, 50.0, "extravascular"), dose(12.0, 50.0, "extravascular")],
+                converge(1e-9, 1e-9, 2, 300)),
+            "tolerance": 1e-6,
+        },
+        {
+            "id": "steady_state_two_compartment",
+            "title": "Steady state with a hidden peripheral compartment (endpoint = central amount)",
+            "layer": "regimen", "regimen_kind": "two_comp",
+            "model": "fixtures/two_compartment_matrix_exponential.model.json", "events": bare,
+            "trajectory": "regimen",
+            "request": steady(8.0, "DV", ss_metrics(8.0), [dose(0.0, 100.0)],
+                              converge(1e-9, 1e-9, 2, 500)),
+            "tolerance": 1e-6,
+        },
+        {
+            "id": "steady_state_pd",
+            "title": "Steady state of a PD endpoint: indirect-response nadir every cycle",
+            "layer": "regimen", "regimen_kind": "pd",
+            "model": pd[0], "events": bare, "trajectory": "regimen",
+            "request": steady(24.0, "RESP", [
+                metric("minimum", "nadir"),
+                metric("time_of_minimum", "time_of_nadir", tie="first"),
+                metric("integral", "auc_response"),
+                metric("first_crossing", "fall_through_15", threshold=15.0, direction="falling"),
+                metric("duration_below", "time_below_15", threshold=15.0, boundary="strict"),
+            ], [dose(0.0, 100.0)], converge(1e-7, 1e-7, 2, 400)),
+            "tolerance": 1e-4,
+        },
+        {
+            "id": "fixed_cycles_iv",
+            "title": "Fixed cycles: a finite repeated-dose simulation, never called converged",
+            "layer": "regimen", "regimen_kind": "iv",
+            "model": iv_model, "events": bare, "trajectory": "regimen",
+            "request": steady(6.0, "DV", ss_metrics(6.0), [dose(0.0, 100.0)],
+                              {"kind": "fixed_cycles", "count": 5}),
+            "tolerance": 1e-7,
+        },
+        {
+            "id": "not_converged_iv",
+            "title": "Non-convergence: the cycle cap is hit and every metric says so",
+            "layer": "regimen", "regimen_kind": "iv", "expect_not_converged": True,
+            "model": iv_model, "events": bare, "trajectory": "regimen",
+            "request": steady(1.0, "DV", ss_metrics(1.0), [dose(0.0, 100.0)],
+                              converge(1e-12, 1e-12, 2, 3)),
+            "tolerance": 1e-7,
         },
     ]
     manifest = {"schema_version": "mantra.derived-metric-validation-cases/v1", "cases": []}

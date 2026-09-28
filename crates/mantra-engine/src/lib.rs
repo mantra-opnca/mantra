@@ -4054,6 +4054,11 @@ fn simulate_subject_forward<T: DualNumber>(
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         side,
+                        state: Some(if has_depot {
+                            vec![state.central.value(), state.gut.value()]
+                        } else {
+                            vec![state.central.value()]
+                        }),
                     });
                 }
             }

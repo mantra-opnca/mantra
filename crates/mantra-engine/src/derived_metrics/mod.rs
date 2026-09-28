@@ -6,6 +6,7 @@
 //! the `TrajectoryEvaluator` this contract runs on.
 
 mod compute;
+mod periodic;
 pub(crate) mod primitives;
 pub(crate) mod probe;
 pub mod report;
@@ -18,9 +19,10 @@ pub use compute::{
 };
 
 pub use report::{
-    DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport, MetricCertificate,
-    MetricResult, MetricStatus, ParameterUncertaintyProvenance, PopulationSummary,
-    RealisationResult, RngProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
+    ConvergenceCriterion, DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport,
+    MetricCertificate, MetricResult, MetricStatus, ParameterUncertaintyProvenance,
+    PopulationSummary, RealisationResult, RngProvenance, SteadyStateEvidence,
+    DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
     BoundaryConvention, BurnInPolicy, CrossingDirection, DerivedMetricRequest, EndpointTarget,

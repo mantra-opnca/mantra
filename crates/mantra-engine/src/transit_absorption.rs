@@ -317,6 +317,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: conc.value(),
                         side,
+                        state: None,
                     });
                 }
             }

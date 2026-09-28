@@ -37,9 +37,6 @@ pub struct DerivedMetricReport {
     /// Empty until Stage 2.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub population_summaries: Vec<PopulationSummary>,
-    /// `None` until Stage 3.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steady_state: Option<SteadyStateEvidence>,
     /// Never filtered before aggregation: a failed realisation stays in this list and in every
     /// denominator count that mentions it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -104,6 +101,10 @@ pub struct RealisationResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variability_draw: Option<usize>,
     pub metrics: Vec<MetricResult>,
+    /// Present when the request declares a periodic regimen: what was actually simulated and, for
+    /// `periodic_convergence`, the evidence for or against convergence of this realisation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steady_state: Option<SteadyStateEvidence>,
 }
 
 /// Typed metric outcomes — never `NaN` or a silently missing value.
@@ -175,15 +176,42 @@ pub struct PopulationSummary {
     pub standard_deviation: Option<f64>,
 }
 
-/// Stage 3.
+/// Steady-state evidence for one realisation (issue #64 stage 3). Steady state is a numerical
+/// claim about the *complete component state*, never a label attached to a long simulation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SteadyStateEvidence {
-    pub cycles_attempted: usize,
-    pub final_residual_norm: f64,
+    /// `fixed_cycles` (a finite repeated-dose simulation, never reported as converged) or
+    /// `periodic_convergence`.
+    pub policy: String,
+    /// Cycles simulated up to and including the analysed final cycle, and the absolute time
+    /// (since the first dose) at which that cycle starts; every reported time is relative to it.
+    pub cycles_simulated: usize,
+    pub analysed_cycle_start: f64,
+    /// Whether the periodic-convergence criterion was met; always `false` for `fixed_cycles`.
+    pub converged: bool,
+    /// `periodic_convergence` only: the criterion, the state components compared, the residual
+    /// (scaled infinity norm of the change in the pre-dose state between successive cycle
+    /// boundaries; convergence needs `<= 1` for `consecutive_cycles` boundaries in a row) at every
+    /// boundary, and the last one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criterion: Option<ConvergenceCriterion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConvergenceCriterion {
+    pub norm: String,
+    pub state_components: Vec<String>,
     pub absolute_tolerance: f64,
     pub relative_tolerance: f64,
-    pub converged: bool,
+    pub consecutive_cycles: usize,
+    pub maximum_cycles: usize,
+    pub cycles_attempted: usize,
+    pub final_residual: f64,
+    /// `residual_history[k - 1]` compares the pre-dose state at the start of cycle `k` with cycle
+    /// `k - 1`'s.
+    pub residual_history: Vec<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

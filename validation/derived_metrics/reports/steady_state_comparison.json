@@ -1,0 +1,68 @@
+[
+ {
+  "case": "steady_state_iv_bolus",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 13,
+  "oracle_analysed_cycle": 13,
+  "max_relative_residual_difference": 7.724831719531374e-10,
+  "residuals_compared": 8,
+  "passed": true
+ },
+ {
+  "case": "steady_state_oral_bid",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 7,
+  "oracle_analysed_cycle": 7,
+  "max_relative_residual_difference": 2.2089541957437617e-12,
+  "residuals_compared": 3,
+  "passed": true
+ },
+ {
+  "case": "steady_state_two_compartment",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 48,
+  "oracle_analysed_cycle": 48,
+  "max_relative_residual_difference": 2.844681405406415e-10,
+  "residuals_compared": 30,
+  "passed": true
+ },
+ {
+  "case": "steady_state_pd",
+  "policy": "periodic_convergence",
+  "mantra_converged": true,
+  "oracle_converged": true,
+  "mantra_analysed_cycle": 6,
+  "oracle_analysed_cycle": 6,
+  "max_relative_residual_difference": 3.823966961816201e-06,
+  "residuals_compared": 2,
+  "passed": true
+ },
+ {
+  "case": "fixed_cycles_iv",
+  "policy": "fixed_cycles",
+  "mantra_converged": false,
+  "oracle_converged": false,
+  "mantra_analysed_cycle": 4,
+  "oracle_analysed_cycle": 4,
+  "max_relative_residual_difference": null,
+  "residuals_compared": 0,
+  "passed": true
+ },
+ {
+  "case": "not_converged_iv",
+  "policy": "periodic_convergence",
+  "mantra_converged": false,
+  "oracle_converged": false,
+  "mantra_analysed_cycle": 3,
+  "oracle_analysed_cycle": 3,
+  "max_relative_residual_difference": 4.192338378247914e-15,
+  "residuals_compared": 3,
+  "passed": true
+ }
+]

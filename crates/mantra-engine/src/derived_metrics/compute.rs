@@ -63,12 +63,8 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
             ));
         }
     }
-    if request.regimen.is_some() {
-        return Err(MantraError::Unsupported(
-            "periodic regimens and steady-state certification are not implemented until issue \
-             #64 stage 3"
-                .into(),
-        ));
+    if let Some(regimen) = &request.regimen {
+        crate::derived_metrics::periodic::validate(regimen)?;
     }
     match &request.population {
         PopulationSpec::Typical => {}
@@ -152,20 +148,20 @@ fn validate_model(model: &ExecutableModelPlan) -> Result<()> {
     Ok(())
 }
 
-fn evaluate_subject(
+/// Reduces every requested metric on one already-built scenario (observation records stripped).
+pub(super) fn evaluate_scenario(
     model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
+    scenario: &SubjectEvents,
     eta: &[f64],
     request: &DerivedMetricRequest,
     endpoint_index: usize,
     policy: &RuntimePolicy,
-) -> Result<RealisationResult> {
-    let scenario = scenario_without_observations(subject);
-    let cuts = discontinuities(model, &scenario)?;
+) -> Result<Vec<MetricResult>> {
+    let cuts = discontinuities(model, scenario)?;
     let factor = request.target.scale.as_ref().map_or(1.0, |s| s.factor);
     let mut sampler = KernelSampler {
         model,
-        scenario: &scenario,
+        scenario,
         eta,
         solver: policy.generic_ode_solver,
         endpoint: request.target.endpoint.clone(),
@@ -174,14 +170,14 @@ fn evaluate_subject(
         segments: segments_for(&request.trajectory, &cuts)?,
         evaluations: 0,
     };
-    let metrics = match &request.trajectory {
+    match &request.trajectory {
         TrajectorySpec::ContinuousPrediction { window, .. } => evaluate_continuous(
             &mut sampler,
             &request.metrics,
             (window.start, window.end),
             &request.numerics,
             &cuts,
-        )?,
+        ),
         TrajectorySpec::SampledPrediction {
             times,
             interpolation,
@@ -194,13 +190,49 @@ fn evaluate_subject(
             *event_side,
             &request.numerics,
             &cuts,
-        )?,
+        ),
+    }
+}
+
+fn evaluate_subject(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    request: &DerivedMetricRequest,
+    endpoint_index: usize,
+    policy: &RuntimePolicy,
+) -> Result<RealisationResult> {
+    let (metrics, steady_state) = match &request.regimen {
+        None => (
+            evaluate_scenario(
+                model,
+                &scenario_without_observations(subject),
+                eta,
+                request,
+                endpoint_index,
+                policy,
+            )?,
+            None,
+        ),
+        Some(regimen) => {
+            let (metrics, evidence) = crate::derived_metrics::periodic::evaluate(
+                model,
+                subject,
+                eta,
+                request,
+                regimen,
+                endpoint_index,
+                policy,
+            )?;
+            (metrics, Some(evidence))
+        }
     };
     Ok(RealisationResult {
         subject: subject.subject.clone(),
         parameter_draw: None,
         variability_draw: None,
         metrics,
+        steady_state,
     })
 }
 
@@ -603,7 +635,6 @@ fn run(
         },
         results,
         population_summaries,
-        steady_state: None,
         failures,
     })
 }

@@ -22,8 +22,8 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 |---|---|---|
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
 | 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
-| 3 | Periodic regimens and steady-state certification | not started: accepted by the schema, rejected as `Unsupported` |
-| 4 | diffsol output integration / cached traces | deferred until measured |
+| 3 | Periodic regimens and steady-state certification | **shipped**, evidence below |
+| 4 | diffsol output integration / cached traces | deferred until measured (see below) |
 
 ## Figures
 
@@ -42,7 +42,7 @@ boundary (a jump), and the time at or below zero, which starts at the kink and n
 
 ## Results by case
 
-**72/72 results across 10 scenarios agree with the independent reference.**
+**103/103 results across 16 scenarios agree with the independent reference.**
 
 ### One-compartment oral, continuous trajectory (`oral_continuous`)
 
@@ -165,6 +165,79 @@ Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events
 | `peak_amount` | maximum | ok | 100 | 100 | 0.0e+00 | 33 |
 | `fall_through_10` | first_crossing | ok | 11.51292567 | 11.51292546 | 1.8e-08 | 40 |
 
+### Steady state: repeated IV bolus, AUC_tau = dose / CL (`steady_state_iv_bolus`)
+
+Model `fixtures/one_compartment_iv_initial_state.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/steady_state_iv_bolus.derived-metric-request.json`. 5/5 results agree with the reference to 1e-07 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_tau` | integral | ok | 25 | 25 | 5.7e-12 | 65 |
+| `cmax_ss` | maximum | ok | 5.49884386 | 5.49884386 | 1.4e-14 | 33 |
+| `cmin_ss` | minimum | ok | 0.4988438605 | 0.4988438605 | 7.9e-14 | 33 |
+| `tmax_ss` | time_of_maximum | ok | 5.49884386 | 5.49884386 | 1.4e-14 | 33 |
+| `trough` | value_at_time | ok | 0.4988438605 | 0.4988438605 | 7.9e-14 | 1 |
+
+### Steady state: oral twice-daily dosing (a two-dose cycle, absorption depot) (`steady_state_oral_bid`)
+
+Model `fixtures/one_compartment_oral.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/steady_state_oral_bid.derived-metric-request.json`. 6/6 results agree with the reference to 1e-06 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_tau` | integral | ok | 24.99999996 | 25 | 1.8e-09 | 178 |
+| `cmax_ss` | maximum | ok | 1.958264589 | 1.958264589 | 3.1e-13 | 126 |
+| `cmin_ss` | minimum | ok | 0.2993046441 | 0.2993046441 | 1.1e-16 | 66 |
+| `tmax_ss` | time_of_maximum | ok | 1.958264589 | 1.958264589 | 1.2e-07 | 126 |
+| `trough` | value_at_time | ok | 0.2993046441 | 0.2993046441 | 1.7e-16 | 1 |
+| `time_above_2` | duration_above | ok | 0 | 0 | 0.0e+00 | 126 |
+
+### Steady state with a hidden peripheral compartment (endpoint = central amount) (`steady_state_two_compartment`)
+
+Model `fixtures/two_compartment_matrix_exponential.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/steady_state_two_compartment.derived-metric-request.json`. 5/5 results agree with the reference to 1e-06 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_tau` | integral | ok | 499.9999998 | 499.9999997 | 2.9e-10 | 65 |
+| `cmax_ss` | maximum | ok | 139.6803442 | 139.6803442 | 1.4e-14 | 33 |
+| `cmin_ss` | minimum | ok | 39.68034419 | 39.68034419 | 5.0e-14 | 33 |
+| `tmax_ss` | time_of_maximum | ok | 139.6803442 | 139.6803442 | 1.4e-14 | 33 |
+| `trough` | value_at_time | ok | 39.68034419 | 39.68034419 | 5.0e-14 | 1 |
+
+### Steady state of a PD endpoint: indirect-response nadir every cycle (`steady_state_pd`)
+
+Model `validation/derived_metrics/fixtures/indirect_response.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/steady_state_pd.derived-metric-request.json`. 5/5 results agree with the reference to 0.0001 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `nadir` | minimum | ok | 8.098516352 | 8.098515621 | 9.0e-08 | 63 |
+| `time_of_nadir` | time_of_minimum | ok | 8.098516352 | 8.098515621 | 1.3e-06 | 63 |
+| `auc_response` | integral | ok | 321.7801725 | 321.7801674 | 1.6e-08 | 77 |
+| `fall_through_15` | first_crossing | ok | 0.6628338974 | 0.6628339395 | 4.2e-08 | 75 |
+| `time_below_15` | duration_below | ok | 14.32941342 | 14.3294132 | 1.5e-08 | 75 |
+
+### Fixed cycles: a finite repeated-dose simulation, never called converged (`fixed_cycles_iv`)
+
+Model `fixtures/one_compartment_iv_initial_state.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/fixed_cycles_iv.derived-metric-request.json`. 5/5 results agree with the reference to 1e-07 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_tau` | integral | ok | 25.02429612 | 25.02429612 | 4.5e-14 | 65 |
+| `cmax_ss` | maximum | ok | 7.162017415 | 7.162017415 | 2.9e-14 | 33 |
+| `cmin_ss` | minimum | ok | 2.157158191 | 2.157158191 | 9.3e-14 | 33 |
+| `tmax_ss` | time_of_maximum | ok | 7.162017415 | 7.162017415 | 2.9e-14 | 33 |
+| `trough` | value_at_time | ok | 2.157158191 | 2.157158191 | 9.5e-14 | 1 |
+
+### Non-convergence: the cycle cap is hit and every metric says so (`not_converged_iv`)
+
+Model `fixtures/one_compartment_iv_initial_state.model.json`, events `validation/derived_metrics/fixtures/regimen_scenario.events.json`, request `validation/derived_metrics/fixtures/not_converged_iv.derived-metric-request.json`. 5/5 results agree with the reference to 1e-07 across subjects subject-1 (first subject shown).
+
+| metric | kind | status | MANTRA | reference | rel. diff | evaluations |
+|---|---|---|---:|---:|---:|---:|
+| `auc_tau` | integral | not_converged | 15.25901598 | 15.25901598 | 8.7e-15 | 65 |
+| `cmax_ss` | maximum | not_converged | 16.83574708 | 16.83574708 | 3.8e-15 | 33 |
+| `cmin_ss` | minimum | not_converged | 13.78394389 | 13.78394389 | 7.2e-15 | 33 |
+| `tmax_ss` | time_of_maximum | not_converged | 16.83574708 | 16.83574708 | 3.8e-15 | 33 |
+| `trough` | value_at_time | not_converged | 13.78394389 | 13.78394389 | 7.1e-15 | 1 |
+
 ## Population and parameter-uncertainty layers (stage 2)
 
 ![Population layers](assets/populations.png)
@@ -269,6 +342,30 @@ Denominators (nothing is filtered before them):
 | subject-2 | `tmax` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
 | subject-2 | `time_above_2` | 2000 | 2000 | 0 | 2000 | {'ok': 2000} |
 
+## Periodic regimens and steady state (stage 3)
+
+![Steady state](assets/steady_state.png)
+
+*A.* The `periodic_convergence` criterion compares the **complete component state** just before the
+first dose of successive cycles (every compartment amount, not only the endpoint) under a declared
+scaled norm; the residuals are drawn for four models, one of them with a hidden peripheral
+compartment that keeps drifting long after the central amount has settled. *B.* An IV bolus
+accumulating to steady state with the analysed cycle marked. *C.* The relative-time steady cycles of
+an oral twice-daily regimen and of a PD endpoint. Convergence bookkeeping is recomputed
+independently from `solve_ivp` boundary states:
+
+| case | policy | converged (MANTRA / reference) | analysed cycle (MANTRA / reference) | residuals compared | max relative residual difference |
+|---|---|---|---|---:|---:|
+| `steady_state_iv_bolus` | periodic_convergence | True / True | 13 / 13 | 8 | 7.7e-10 |
+| `steady_state_oral_bid` | periodic_convergence | True / True | 7 / 7 | 3 | 2.2e-12 |
+| `steady_state_two_compartment` | periodic_convergence | True / True | 48 / 48 | 30 | 2.8e-10 |
+| `steady_state_pd` | periodic_convergence | True / True | 6 / 6 | 2 | 3.8e-06 |
+| `fixed_cycles_iv` | fixed_cycles | False / False | 4 / 4 | 0 | — |
+| `not_converged_iv` | periodic_convergence | False / False | 3 / 3 | 3 | 4.2e-15 |
+
+Each regimen case's metrics are in the tables above (`steady_state_*`, `fixed_cycles_iv`,
+`not_converged_iv`); times in them are relative to the start of the analysed cycle.
+
 ## Design decisions made in this stage
 
 * **Discontinuities are segment boundaries.** The window is cut at every bolus/extravascular dose,
@@ -294,8 +391,46 @@ Denominators (nothing is filtered before them):
   own fixed effects, Omega and residual point, from a supported uncertainty report) is the
   stream's `replicate` key, shared by every subject; the inner variability draw is per subject.
   A draw the provider could not evaluate stays as a failed draw in every denominator.
-* **Not supported (explicit errors):** periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
+* **Steady state is a numerical claim.** `fixed_cycles` simulates exactly `count` cycles, analyses
+  the last and is never reported as converged. `periodic_convergence` needs the residual
+  `max_i |s_k,i - s_(k-1),i| / (atol + rtol * |s_k,i|) <= 1` at `consecutive_cycles` boundaries in a
+  row; hitting `maximum_cycles` first labels every otherwise-`ok` metric `not_converged`
+  (`steady_state_not_reached`) while keeping its value visible. `AUC_tau`, `Cmax_ss`, `Tmax_ss` and
+  `Cmin_ss` are ordinary finite-window primitives over the analysed cycle.
+* **A regimen replaces the scenario's dosing** (an event document that also doses is rejected, not
+  merged), is lowered to ordinary `dose`/`reset` records through the canonical compiler, and all
+  window/sample/`value_at_time` times and reported times are relative to the analysed cycle's
+  start. `event_side` applies to the window start and `end_event_side` (default the same) to its
+  end, so the usual window reads after the dose at its start and before the next dose at its end.
+* **No partial certification.** A kernel whose state includes an absorption dose history that no
+  amount vector captures (transit absorption, absorption-model mammillary, transit-dosed
+  `generic_ode`) refuses `periodic_convergence` and still allows `fixed_cycles`; a scenario with a
+  time-varying series covariate is a non-periodic driver and is refused too.
+* **Not supported (explicit errors):** EBE-referenced individuals, `dose_values` models, smooth-imputed
   covariates, `iov_lumped`, occasion- and group-level random effects, and derivative-order paths.
+
+## Performance gate (stage 4)
+
+Stage 4 (diffsol `integrate_out` integrals, cached dense traces) was to be built only if measured
+to matter. Measured with the release CLI on the cases above (one run each, wall clock, so
+indicative rather than a committed benchmark):
+
+| case | realisations | trajectory reads | wall time |
+|---|---:|---:|---:|
+| `oral_continuous` | 2 | 1,456 | 0.01 s |
+| `pd_response` (`generic_ode`, 7 metrics) | 1 | 469 | 0.02 s |
+| `oral_population` (2,000 draws x 2 subjects x 4 metrics) | 4,000 | 1,261,182 | 0.34 s |
+| `oral_parameter_uncertainty` (20 x 100 draws x 2 subjects) | 4,000 | 1,211,584 | 0.30 s |
+| `steady_state_two_compartment` (500-cycle cap) | 1 | 165 | 0.04 s |
+| `steady_state_pd` (`generic_ode`, 401-cycle scenario) | 1 | 353 | 5.1 s -> 0.7 s |
+
+The one hot spot the measurement found was structural, not numerical: every trajectory read
+re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401
+burn-in cycles on each of a metric's hundreds of reads. Truncating the metrics scenario to the
+analysed cycle (its state depends only on what came before) took it from 5.1 s to 0.7 s, with the
+results unchanged. Nothing else is slow enough to justify a second, unchecked definition of AUC, so
+the diffsol output-integral fast path and trace caches are **not built**; if a workload later needs
+them they must first agree exactly with this common adaptive path.
 
 ## Known limits
 

@@ -42,7 +42,8 @@ def load(root):
         }
     rows = json.loads((root / "validation/derived_metrics/reports/oracle_comparison.json").read_text())
     distributions = json.loads((root / "validation/derived_metrics/reports/distribution_comparison.json").read_text())
-    return manifest, cases, rows, distributions
+    steady = json.loads((root / "validation/derived_metrics/reports/steady_state_comparison.json").read_text())
+    return manifest, cases, rows, distributions, steady
 
 
 def curve(traj, lo, hi, scale=1.0, n=2000):
@@ -229,6 +230,79 @@ def denominators(cases, case_id):
     return "\n".join(rows)
 
 
+def figure_steady_state(root, cases, path):
+    style.use()
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+    palette = {"steady_state_iv_bolus": style.TEAL, "steady_state_oral_bid": style.ORANGE,
+               "steady_state_two_compartment": style.PURPLE, "steady_state_pd": style.PINK}
+
+    # residual history of the complete-state criterion
+    ax = axes[0]
+    for cid, colour in palette.items():
+        crit = cases[cid]["report"]["results"][0]["steady_state"]["criterion"]
+        history = crit["residual_history"]
+        ax.plot(range(1, len(history) + 1), history, color=colour, lw=2, marker="o", ms=3,
+                label=f"{cid.replace('steady_state_', '')} ({len(history)} cycles, "
+                      f"state = {', '.join(crit['state_components'])})")
+    ax.axhline(1.0, color=style.TEXT_LIGHT, ls="--", lw=1, label="converged when <= 1 twice in a row")
+    ax.set_yscale("log"); ax.set_xlabel("cycle boundary k"); ax.set_ylabel("scaled state change")
+    ax.set_title("A. Complete-state periodic-convergence residual")
+    ax.legend(fontsize=6.5); ax.grid(True)
+
+    # accumulation to steady state (IV bolus) with the analysed cycle
+    ax = axes[1]
+    c = cases["steady_state_iv_bolus"]
+    request, report = c["request"], c["report"]
+    regimen = request["regimen"]
+    p = oracle.params(root / c["case"]["model"])
+    traj = oracle.ODERegimen(p, "iv", regimen, 16, "DV")
+    tau = regimen["period"]
+    ts = np.linspace(0.0, 16 * tau - 1e-9, 4000)
+    ys = [traj.value(t, "after") for t in ts]
+    ax.plot(ts, ys, color=style.TEAL, lw=1.6)
+    ss = report["results"][0]["steady_state"]
+    t0 = ss["analysed_cycle_start"]
+    ax.axvspan(t0, t0 + tau, color=style.ORANGE, alpha=0.2,
+               label=f"analysed cycle (converged after {ss['cycles_simulated']} cycles)")
+    m = c["metrics"]
+    for level, name in ((m["cmax_ss"]["value"], "Cmax,ss"), (m["cmin_ss"]["value"], "Cmin,ss")):
+        ax.axhline(level, color=style.PINK, ls=":", lw=1.2, label=f"{name} = {level:.4f}")
+    ax.set_xlabel("time since first dose (h)"); ax.set_ylabel("concentration (mg/L)")
+    ax.set_title(f"B. IV bolus every {tau:g} h: AUC_tau = {m['auc_tau']['value']:.4f} (= dose/CL = 25)")
+    ax.legend(fontsize=7); ax.grid(True)
+
+    # the steady-state cycle of the PD endpoint and the oral BID cycle, relative time
+    ax = axes[2]
+    for cid, colour, kind, endpoint in (("steady_state_oral_bid", style.ORANGE, "oral", "DV"),
+                                        ("steady_state_pd", style.PINK, "pd", "RESP")):
+        c = cases[cid]
+        regimen = c["request"]["regimen"]
+        pp = oracle.params(root / c["case"]["model"])
+        traj = oracle.ODERegimen(pp, kind, regimen, 40, endpoint)
+        tau = regimen["period"]
+        t0 = 39 * tau
+        rel = np.linspace(0.0, tau - 1e-9, 600)
+        ax.plot(rel, [traj.value(t0 + t, "after") for t in rel], color=colour, lw=2,
+                label=f"{cid.replace('steady_state_', '')}: relative time in the steady cycle")
+    m = cases["steady_state_pd"]["metrics"]
+    ax.set_xlabel("time within the cycle (h)"); ax.set_ylabel("oral: mg/L, pd: response U")
+    ax.set_title(f"C. Steady cycles; PD nadir {m['nadir']['value']:.3f} at {m['time_of_nadir']['time']:.2f} h")
+    ax.legend(fontsize=7); ax.grid(True)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def steady_table(steady, cases):
+    lines = ["| case | policy | converged (MANTRA / reference) | analysed cycle (MANTRA / reference) | residuals compared | max relative residual difference |",
+             "|---|---|---|---|---:|---:|"]
+    for r in steady:
+        diff = "—" if r["max_relative_residual_difference"] is None else f"{r['max_relative_residual_difference']:.1e}"
+        lines.append(f"| `{r['case']}` | {r['policy']} | {r['mantra_converged']} / {r['oracle_converged']} | "
+                     f"{r['mantra_analysed_cycle']} / {r['oracle_analysed_cycle']} | {r['residuals_compared']} | {diff} |")
+    return "\n".join(lines)
+
+
 def fmt(value):
     if value is None:
         return "—"
@@ -274,8 +348,8 @@ file. Nothing here was run in CI — the repository has none (issue #13).
 |---|---|---|
 | 1 | Contract, runtime probes, trajectory evaluator, eight finite-window primitives, `typical` and explicit `individual`, CLI + schemas | **shipped**, evidence below |
 | 2 | Population draws and parameter-uncertainty composition | **shipped**, evidence below |
-| 3 | Periodic regimens and steady-state certification | not started: accepted by the schema, rejected as `Unsupported` |
-| 4 | diffsol output integration / cached traces | deferred until measured |
+| 3 | Periodic regimens and steady-state certification | **shipped**, evidence below |
+| 4 | diffsol output integration / cached traces | deferred until measured (see below) |
 
 ## Figures
 
@@ -308,6 +382,23 @@ the reference (bootstrapped, hierarchically for the parameter-uncertainty case).
 
 {layers}
 
+## Periodic regimens and steady state (stage 3)
+
+![Steady state](assets/steady_state.png)
+
+*A.* The `periodic_convergence` criterion compares the **complete component state** just before the
+first dose of successive cycles (every compartment amount, not only the endpoint) under a declared
+scaled norm; the residuals are drawn for four models, one of them with a hidden peripheral
+compartment that keeps drifting long after the central amount has settled. *B.* An IV bolus
+accumulating to steady state with the analysed cycle marked. *C.* The relative-time steady cycles of
+an oral twice-daily regimen and of a PD endpoint. Convergence bookkeeping is recomputed
+independently from `solve_ivp` boundary states:
+
+{steady}
+
+Each regimen case's metrics are in the tables above (`steady_state_*`, `fixed_cycles_iv`,
+`not_converged_iv`); times in them are relative to the start of the analysed cycle.
+
 ## Design decisions made in this stage
 
 * **Discontinuities are segment boundaries.** The window is cut at every bolus/extravascular dose,
@@ -333,8 +424,46 @@ the reference (bootstrapped, hierarchically for the parameter-uncertainty case).
   own fixed effects, Omega and residual point, from a supported uncertainty report) is the
   stream's `replicate` key, shared by every subject; the inner variability draw is per subject.
   A draw the provider could not evaluate stays as a failed draw in every denominator.
-* **Not supported (explicit errors):** periodic regimens (stage 3), EBE-referenced individuals, `dose_values` models, smooth-imputed
+* **Steady state is a numerical claim.** `fixed_cycles` simulates exactly `count` cycles, analyses
+  the last and is never reported as converged. `periodic_convergence` needs the residual
+  `max_i |s_k,i - s_(k-1),i| / (atol + rtol * |s_k,i|) <= 1` at `consecutive_cycles` boundaries in a
+  row; hitting `maximum_cycles` first labels every otherwise-`ok` metric `not_converged`
+  (`steady_state_not_reached`) while keeping its value visible. `AUC_tau`, `Cmax_ss`, `Tmax_ss` and
+  `Cmin_ss` are ordinary finite-window primitives over the analysed cycle.
+* **A regimen replaces the scenario's dosing** (an event document that also doses is rejected, not
+  merged), is lowered to ordinary `dose`/`reset` records through the canonical compiler, and all
+  window/sample/`value_at_time` times and reported times are relative to the analysed cycle's
+  start. `event_side` applies to the window start and `end_event_side` (default the same) to its
+  end, so the usual window reads after the dose at its start and before the next dose at its end.
+* **No partial certification.** A kernel whose state includes an absorption dose history that no
+  amount vector captures (transit absorption, absorption-model mammillary, transit-dosed
+  `generic_ode`) refuses `periodic_convergence` and still allows `fixed_cycles`; a scenario with a
+  time-varying series covariate is a non-periodic driver and is refused too.
+* **Not supported (explicit errors):** EBE-referenced individuals, `dose_values` models, smooth-imputed
   covariates, `iov_lumped`, occasion- and group-level random effects, and derivative-order paths.
+
+## Performance gate (stage 4)
+
+Stage 4 (diffsol `integrate_out` integrals, cached dense traces) was to be built only if measured
+to matter. Measured with the release CLI on the cases above (one run each, wall clock, so
+indicative rather than a committed benchmark):
+
+| case | realisations | trajectory reads | wall time |
+|---|---:|---:|---:|
+| `oral_continuous` | 2 | 1,456 | 0.01 s |
+| `pd_response` (`generic_ode`, 7 metrics) | 1 | 469 | 0.02 s |
+| `oral_population` (2,000 draws x 2 subjects x 4 metrics) | 4,000 | 1,261,182 | 0.34 s |
+| `oral_parameter_uncertainty` (20 x 100 draws x 2 subjects) | 4,000 | 1,211,584 | 0.30 s |
+| `steady_state_two_compartment` (500-cycle cap) | 1 | 165 | 0.04 s |
+| `steady_state_pd` (`generic_ode`, 401-cycle scenario) | 1 | 353 | 5.1 s -> 0.7 s |
+
+The one hot spot the measurement found was structural, not numerical: every trajectory read
+re-simulates its whole scenario, so a `generic_ode` steady-state request re-integrated all 401
+burn-in cycles on each of a metric's hundreds of reads. Truncating the metrics scenario to the
+analysed cycle (its state depends only on what came before) took it from 5.1 s to 0.7 s, with the
+results unchanged. Nothing else is slow enough to justify a second, unchecked definition of AUC, so
+the diffsol output-integral fast path and trace caches are **not built**; if a workload later needs
+them they must first agree exactly with this common adaptive path.
 
 ## Known limits
 
@@ -351,16 +480,17 @@ the reference (bootstrapped, hierarchically for the parameter-uncertainty case).
 
 def main(root):
     root = Path(root)
-    manifest, cases, rows, distributions = load(root)
+    manifest, cases, rows, distributions, steady = load(root)
     assets = root / "validation/derived_metrics/assets"
     assets.mkdir(parents=True, exist_ok=True)
     figure_trajectories(cases, assets / "trajectories.png")
     figure_agreement(rows, assets / "oracle_agreement.png")
     figure_populations(root, cases, distributions, assets / "populations.png")
+    figure_steady_state(root, cases, assets / "steady_state.png")
     sections = []
     for case in manifest["cases"]:
         cid = case["id"]
-        if case.get("layer"):
+        if case.get("layer") and case.get("layer") != "regimen":
             continue
         subjects = sorted({r["subject"] for r in rows if r["case"] == cid})
         passed = sum(r["passed"] for r in rows if r["case"] == cid)
@@ -376,7 +506,7 @@ def main(root):
     controls = {c["case"]: c for c in distributions["mean_curve_controls"]}
     for case in manifest["cases"]:
         cid = case["id"]
-        if not case.get("layer"):
+        if case.get("layer") not in ("population", "parameter_uncertainty"):
             continue
         stats = [r for r in distributions["rows"] if r["case"] == cid]
         report = cases[cid]["report"]
@@ -408,9 +538,10 @@ def main(root):
     ok = sum(r["passed"] for r in rows)
     dstats = distributions["rows"]
     body = (README.replace("{cases}", f"**{ok}/{total} results across "
-                                      f"{sum(1 for c in manifest['cases'] if not c.get('layer'))} "
+                                      f"{sum(1 for c in manifest['cases'] if c.get('layer') in (None, 'regimen'))} "
                                       f"scenarios agree with the independent reference.**\n\n"
                                       + "\n\n".join(sections))
+                  .replace("{steady}", steady_table(steady, cases))
                   .replace("{layers}", f"**{sum(r['passed'] for r in dstats)}/{len(dstats)} "
                                        f"distribution statistics agree.**\n\n" + "\n\n".join(layered)))
     (root / "validation/derived_metrics/README.md").write_text(body)

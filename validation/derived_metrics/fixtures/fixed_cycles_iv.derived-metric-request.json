@@ -1,0 +1,58 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 6.0
+    },
+    "event_side": "after",
+    "end_event_side": "before"
+  },
+  "metrics": [
+    {
+      "id": "auc_tau",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax_ss",
+      "kind": "maximum"
+    },
+    {
+      "id": "cmin_ss",
+      "kind": "minimum"
+    },
+    {
+      "id": "tmax_ss",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    },
+    {
+      "id": "trough",
+      "kind": "value_at_time",
+      "time": 6.0,
+      "event_side": "before"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  },
+  "regimen": {
+    "cycle": [
+      {
+        "kind": "dose",
+        "offset": 0.0,
+        "administration": "iv",
+        "amount": 100.0
+      }
+    ],
+    "period": 6.0,
+    "burn_in": {
+      "kind": "fixed_cycles",
+      "count": 5
+    }
+  }
+}

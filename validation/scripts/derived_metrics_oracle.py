@@ -152,9 +152,111 @@ class IndirectResponse(Trajectory):
         return float(self.solution.sol(t)[self.index])
 
 
+class ODERegimen(Trajectory):
+    """A periodic regimen simulated with scipy `solve_ivp` (rtol 1e-12) — no MANTRA kernel."""
+
+    STATE = {"iv": ["central"], "oral": ["central", "depot"], "two_comp": ["Central", "Peripheral"],
+             "pd": ["Central", "Response"]}
+
+    def __init__(self, p, kind, regimen, cycles, endpoint):
+        self.kind, self.p, self.endpoint = kind, p, endpoint
+        self.tau = regimen["period"]
+        names = self.STATE[kind]
+        self.names = names
+        y0 = {"iv": [p.get("A0", 0.0)], "oral": [0.0, 0.0], "two_comp": [0.0, 0.0],
+              "pd": [0.0, p.get("KIN", 0.0) / p.get("KOUT", 1.0)]}[kind]
+        events = sorted(((k * self.tau + a["offset"], a) for k in range(cycles)
+                         for a in regimen["cycle"]), key=lambda e: e[0])
+        end = cycles * self.tau
+        times = sorted({t for t, _ in events})
+        self.intervals, self.y_initial = [], list(y0)
+        y, now = list(y0), 0.0
+        for t in times + [end]:
+            if t > now:
+                sol = integrate.solve_ivp(self.rhs, (now, t), y, method="DOP853", rtol=1e-12,
+                                          atol=1e-14, dense_output=True)
+                self.intervals.append((now, t, sol))
+                y = list(sol.y[:, -1])
+                now = t
+            for et, action in events:
+                if et == t and action["kind"] == "dose":
+                    y[self.dose_index(action)] += action["amount"]
+            if t < end:
+                self.starts = getattr(self, "starts", []) + [t]
+        # `now` intervals start post-event: rebuild post-event start states are implicit in sol
+        super().__init__(times)
+
+    def dose_index(self, action):
+        if self.kind == "oral":
+            return 1 if action["administration"] == "extravascular" else 0
+        return 0
+
+    def rhs(self, _t, y):
+        p = self.p
+        if self.kind == "iv":
+            return [-(p["CL"] / p["V"]) * y[0]]
+        if self.kind == "oral":
+            ka, k = p["Ka"], p["CL"] / p["V"]
+            return [ka * y[1] - k * y[0], -ka * y[1]]
+        if self.kind == "two_comp":
+            k10, k12, k21 = p["CL"] / p["V1"], p["Q"] / p["V1"], p["Q"] / p["V2"]
+            return [-(k10 + k12) * y[0] + k21 * y[1], k12 * y[0] - k21 * y[1]]
+        conc = y[0] / p["V"]
+        return [-(p["CL"] / p["V"]) * y[0],
+                p["KIN"] * (1 - p["IMAX"] * conc / (p["IC50"] + conc)) - p["KOUT"] * y[1]]
+
+    def state_at(self, t, side="after"):
+        last = len(self.intervals) - 1
+        for i, (a, b, sol) in enumerate(self.intervals):
+            # an interval starts post-event, so `after` at a shared boundary belongs to the next one
+            if a <= t < b or (i == last and t == b):
+                if t == a and side == "before":
+                    if i == 0:
+                        return list(self.y_initial)
+                    pa, pb, psol = self.intervals[i - 1]
+                    return list(psol.sol(pb))
+                return list(sol.sol(t))
+        raise ValueError(t)
+
+    def output(self, y):
+        p = self.p
+        if self.kind in ("iv", "oral"):
+            return y[0] / p["V"]
+        if self.kind == "two_comp":
+            return y[0]
+        return y[1] if self.endpoint == "RESP" else y[0]
+
+    def value(self, t, side="after"):
+        return self.output(self.state_at(t, side))
+
+
+def regimen_evidence(case, request, report, traj_factory):
+    """Independent convergence bookkeeping: own boundary states, own residuals, own analysed cycle."""
+    regimen = request["regimen"]
+    burn_in = regimen["burn_in"]
+    tau = regimen["period"]
+    if burn_in["kind"] == "fixed_cycles":
+        return burn_in["count"] - 1, None, False
+    cycles = burn_in["maximum_cycles"] + 1
+    traj = traj_factory(cycles)
+    atol, rtol = burn_in["absolute_tolerance"], burn_in["relative_tolerance"]
+    states = [traj.state_at(k * tau, "before") for k in range(cycles)]
+    history = [max(abs(a - b) / (atol + rtol * abs(a)) for a, b in zip(states[k], states[k - 1]))
+               for k in range(1, cycles)]
+    below, analysed = 0, burn_in["maximum_cycles"]
+    converged = False
+    for k, r in enumerate(history, start=1):
+        below = below + 1 if r <= 1.0 else 0
+        if below >= burn_in["consecutive_cycles"]:
+            analysed, converged = k, True
+            break
+    return analysed, history, converged
+
+
 # --------------------------------------------------------------------------- metric reference
 
-def segments(traj, start, end, side):
+def segments(traj, start, end, side, end_side=None):
+    end_side = end_side or side
     cuts = [t for t in traj.jumps + traj.kink_times if start < t < end]
     edges = [start] + sorted(set(cuts)) + [end]
     jumps = set(traj.jumps)
@@ -162,15 +264,15 @@ def segments(traj, start, end, side):
     points = []
     if start in jumps and side == "before":
         points.append((start, "before"))
-    if end in jumps and side == "after" and end > start:
+    if end in jumps and end_side == "after" and end > start:
         points.append((end, "after"))
     return segs, points
 
 
-def reference_metric(traj, spec, window, side, scale):
+def reference_metric(traj, spec, window, side, scale, end_side=None):
     """Returns dict(status, value, time) for one metric on a continuous trajectory."""
     start, end = window
-    segs, points = segments(traj, start, end, side)
+    segs, points = segments(traj, start, end, side, end_side)
     f = lambda t, s="after": scale * traj.value(t, s)  # noqa: E731
     kind = spec["kind"]
     if kind == "value_at_time":
@@ -326,8 +428,9 @@ def compare(root):
     root = Path(root)
     manifest = json.loads((root / "validation/derived_metrics/fixtures/cases.json").read_text())
     rows = []
+    steady_rows = []
     for case in manifest["cases"]:
-        if case.get("layer"):
+        if case.get("layer") not in (None, "regimen"):
             continue
         request = json.loads((root / case["request_path"]).read_text())
         report = json.loads((root / case["report_path"]).read_text())
@@ -335,12 +438,59 @@ def compare(root):
         records = subject_records(root / case["events"])
         scale = request["target"].get("scale", {}).get("factor", 1.0)
         trajectory = request["trajectory"]
+        regimen_info = None
+        if case.get("layer") == "regimen":
+            regimen = request["regimen"]
+            factory = lambda cycles: ODERegimen(  # noqa: E731
+                p, case["regimen_kind"], regimen, cycles, request["target"]["endpoint"])
+            analysed, history, converged = regimen_evidence(case, request, report, factory)
+            total_cycles = (regimen["burn_in"]["count"] if regimen["burn_in"]["kind"] == "fixed_cycles"
+                            else regimen["burn_in"]["maximum_cycles"] + 1)
+            regimen_info = {"t0": analysed * regimen["period"], "traj": factory(total_cycles),
+                            "history": history, "analysed": analysed, "converged": converged}
+        if regimen_info:
+            evidence = report["results"][0]["steady_state"]
+            criterion = evidence.get("criterion")
+            big = []
+            if criterion and regimen_info["history"]:
+                for mine, theirs in zip(criterion["residual_history"], regimen_info["history"]):
+                    if mine > 1e3:
+                        big.append(abs(mine - theirs) / abs(theirs))
+            expected_converged = regimen_info["converged"]
+            steady_rows.append({
+                "case": case["id"], "policy": evidence["policy"],
+                "mantra_converged": evidence["converged"], "oracle_converged": expected_converged,
+                "mantra_analysed_cycle": round(evidence["analysed_cycle_start"] / request["regimen"]["period"]),
+                "oracle_analysed_cycle": regimen_info["analysed"],
+                "max_relative_residual_difference": max(big) if big else None,
+                "residuals_compared": len(big),
+                "passed": bool(
+                    evidence["converged"] == expected_converged
+                    and abs(round(evidence["analysed_cycle_start"] / request["regimen"]["period"])
+                            - regimen_info["analysed"]) <= 1
+                    and (not big or max(big) < 1e-4)),
+            })
         for result in report["results"]:
-            traj = build_trajectory(case, result["subject"], records[result["subject"]], p, request)
+            if regimen_info:
+                traj = regimen_info["traj"]
+            else:
+                traj = build_trajectory(case, result["subject"], records[result["subject"]], p, request)
             for metric in result["metrics"]:
                 spec = next(m for m in request["metrics"] if m["id"] == metric["id"])
                 if trajectory["kind"] == "sampled_prediction":
                     ref = sampled_reference(traj, spec, request)
+                elif regimen_info:
+                    t0 = regimen_info["t0"]
+                    shifted = dict(spec)
+                    if spec["kind"] == "value_at_time":
+                        shifted["time"] = spec["time"] + t0
+                    ref = reference_metric(
+                        traj, shifted, (trajectory["window"]["start"] + t0, trajectory["window"]["end"] + t0),
+                        trajectory.get("event_side"), scale, trajectory.get("end_event_side"))
+                    if ref["time"] is not None:
+                        ref["time"] -= t0
+                    if case.get("expect_not_converged") and ref["status"] == "ok":
+                        ref["status"] = "not_converged"
                 else:
                     ref = reference_metric(
                         traj, spec, (trajectory["window"]["start"], trajectory["window"]["end"]),
@@ -363,7 +513,7 @@ def compare(root):
                     "evaluations": metric["certificate"]["evaluations"],
                     "passed": bool(metric["status"] == ref["status"] and error <= case["tolerance"]),
                 })
-    return rows
+    return rows, steady_rows
 
 
 # --------------------------------------------------------------------------- distributions
@@ -454,7 +604,7 @@ def distribution_rows(root):
     rows, controls = [], []
     for case in manifest["cases"]:
         layer = case.get("layer")
-        if not layer:
+        if layer not in ("population", "parameter_uncertainty"):
             continue
         report = json.loads((root / case["report_path"]).read_text())
         records = subject_records(root / case["events"])
@@ -501,16 +651,18 @@ def distribution_rows(root):
 
 
 def main(root):
-    rows = compare(root)
+    rows, steady_rows = compare(root)
     distributions, controls = distribution_rows(root)
     out = Path(root) / "validation/derived_metrics/reports"
     out.mkdir(parents=True, exist_ok=True)
     (out / "oracle_comparison.json").write_text(json.dumps(rows, indent=1, default=float) + "\n")
+    (out / "steady_state_comparison.json").write_text(json.dumps(steady_rows, indent=1) + "\n")
     (out / "distribution_comparison.json").write_text(
         json.dumps({"rows": distributions, "mean_curve_controls": controls}, indent=1) + "\n")
-    failed = [r for r in rows if not r["passed"]]
+    failed = [r for r in rows if not r["passed"]] + [r for r in steady_rows if not r["passed"]]
     bad = [r for r in distributions if not r["passed"]]
-    print(f"{len(rows) - len(failed)}/{len(rows)} derived-metric rows agree with the oracle")
+    print(f"{len(rows) - len([r for r in rows if not r['passed']])}/{len(rows)} derived-metric rows agree with the oracle; "
+          f"{sum(r['passed'] for r in steady_rows)}/{len(steady_rows)} steady-state convergence records agree")
     print(f"{len(distributions) - len(bad)}/{len(distributions)} distribution statistics within "
           f"tolerance of the independent population reference")
     for c in controls:
@@ -519,8 +671,7 @@ def main(root):
         if c["difference"] <= 0.02:
             bad.append(c)
     for r in failed:
-        print("FAIL", r["case"], r["subject"], r["metric"], r["mantra_status"], r["oracle_status"],
-              r["mantra_value"], r["oracle_value"], r["mantra_time"], r["oracle_time"], r["error"])
+        print("FAIL", r)
     for r in bad:
         print("FAIL", r)
     return 1 if failed or bad else 0

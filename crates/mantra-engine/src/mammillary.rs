@@ -1681,6 +1681,14 @@ zero-order-dosed depot"
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         side,
+                        state: absorption.is_none().then(|| {
+                            state
+                                .compartments
+                                .iter()
+                                .chain(state.depot_amounts.iter())
+                                .map(|amount| amount.value())
+                                .collect()
+                        }),
                     });
                 }
             }

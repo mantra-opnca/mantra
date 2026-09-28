@@ -3119,6 +3119,11 @@ fn push_value_prediction_or_probe(
                 endpoint,
                 value: state.compartments[endpoint_compartment(model, endpoint)?].value,
                 side: *side,
+                state: (!matches!(
+                    generic_ode_kernel(model)?.dosing,
+                    CompiledGenericOdeDosing::Transit { .. }
+                ))
+                .then(|| state.compartments.iter().map(|c| c.value).collect()),
             });
         }
         return Ok(());
