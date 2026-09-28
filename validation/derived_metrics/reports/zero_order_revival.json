@@ -1,0 +1,208 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "model_id": "one-compartment-zero-order-elimination-multi-dose",
+  "model_hash": "8441e19d21032aae1bd07622abb99ecbb1d556b35fb468e566b9ef6869788d1d",
+  "scenario_fingerprint": "cc497b3cfe91010f5a39a952d5e6f193fc9a3c0ae07ac15d34e15a443cd6dd42",
+  "request_hash": "0ad03df1008efc23d39dc284d8a338d910fd18713ba3e81a744b5a0bd39abb7c",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha1",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 20.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc_0_20",
+        "kind": "integral"
+      },
+      {
+        "id": "cmax",
+        "kind": "maximum"
+      },
+      {
+        "id": "tmax_first",
+        "kind": "time_of_maximum",
+        "tie": "first"
+      },
+      {
+        "id": "fall_through_0_5",
+        "kind": "first_crossing",
+        "threshold": 0.5,
+        "direction": "falling"
+      },
+      {
+        "id": "rise_through_0_5",
+        "kind": "first_crossing",
+        "threshold": 0.5,
+        "direction": "rising"
+      },
+      {
+        "id": "time_above_0_5",
+        "kind": "duration_above",
+        "threshold": 0.5,
+        "boundary": "strict"
+      },
+      {
+        "id": "time_at_or_below_0",
+        "kind": "duration_below",
+        "threshold": 0.0,
+        "boundary": "non_strict"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 20.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc_0_20",
+          "status": "ok",
+          "value": 6.799999999337726,
+          "certificate": {
+            "evaluations": 170,
+            "refinements": 11,
+            "estimated_error": 1.6556845776746927e-10,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "cmax",
+          "status": "ok",
+          "value": 2.0,
+          "certificate": {
+            "evaluations": 66,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "tmax_first",
+          "status": "ok",
+          "value": 2.0,
+          "time": 0.0,
+          "certificate": {
+            "evaluations": 66,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "fall_through_0_5",
+          "status": "ok",
+          "time": 3.75,
+          "certificate": {
+            "evaluations": 67,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "rise_through_0_5",
+          "status": "ok",
+          "time": 10.0,
+          "certificate": {
+            "evaluations": 67,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "time_above_0_5",
+          "status": "ok",
+          "value": 5.5,
+          "certificate": {
+            "evaluations": 139,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        },
+        {
+          "id": "time_at_or_below_0",
+          "status": "ok",
+          "value": 11.999999999998181,
+          "certificate": {
+            "evaluations": 137,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0,
+              10.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

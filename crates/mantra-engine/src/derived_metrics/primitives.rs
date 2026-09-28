@@ -667,6 +667,60 @@ fn locate_crossing(
     Ok(0.5 * (t0 + t1))
 }
 
+/// Locates events inside one continuous piece of a [`Path`].
+trait PieceSolver {
+    /// The time where `y - threshold` changes sign between two points of opposite sign.
+    fn crossing(&mut self, a: (f64, f64), b: (f64, f64)) -> Result<f64>;
+    /// Between a point off the threshold (`off`) and a point on it (`on`, `|y - threshold|` within
+    /// the snap tolerance), the boundary of the flat stretch at the threshold: a value can reach
+    /// the threshold at a kink and stay there (a depleted zero-order compartment), so time
+    /// between the kink and the node is *at* the threshold, not off it.
+    fn flat_boundary(&mut self, off: (f64, f64), on: (f64, f64)) -> Result<f64>;
+}
+
+struct SamplerPieces<'a> {
+    sampler: &'a mut dyn Sampler,
+    threshold: f64,
+    numerics: &'a NumericsPolicy,
+}
+
+impl PieceSolver for SamplerPieces<'_> {
+    fn crossing(&mut self, a: (f64, f64), b: (f64, f64)) -> Result<f64> {
+        locate_crossing(self.sampler, self.threshold, a, b, self.numerics)
+    }
+    fn flat_boundary(&mut self, off: (f64, f64), on: (f64, f64)) -> Result<f64> {
+        let (mut lo, mut hi) = (off.0, on.0);
+        for _ in 0..ROOT_MAX_ITERATIONS {
+            if (hi - lo).abs() <= 1e-12 * (1.0 + hi.abs().max(lo.abs())) {
+                break;
+            }
+            let mid = 0.5 * (lo + hi);
+            let value = self.sampler.eval(&[(mid, AnalysisProbeSide::After)])?[0];
+            // Far tighter than the node snap: the node snap decides *that* the value reached the
+            // threshold, this decides *where*, and a loose test would shift the kink by
+            // `snap / slope`.
+            if (value - self.threshold).abs() <= self.numerics.absolute_tolerance * 1e-4 {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        Ok(hi)
+    }
+}
+
+/// Linear interpolation between samples: a piece reaches the threshold only at its end node.
+struct LinearPieces;
+
+impl PieceSolver for LinearPieces {
+    fn crossing(&mut self, (t0, g0): (f64, f64), (t1, g1): (f64, f64)) -> Result<f64> {
+        Ok(t0 + (t1 - t0) * (-g0) / (g1 - g0))
+    }
+    fn flat_boundary(&mut self, _off: (f64, f64), on: (f64, f64)) -> Result<f64> {
+        Ok(on.0)
+    }
+}
+
 /// A sign-change crossing found on a path or sample list.
 struct Crossing {
     time: f64,
@@ -680,7 +734,7 @@ fn crossings(
     path: &Path,
     threshold: f64,
     snap: f64,
-    root: &mut dyn FnMut((f64, f64), (f64, f64)) -> Result<f64>,
+    solver: &mut dyn PieceSolver,
 ) -> Result<Vec<Crossing>> {
     let mut found = Vec::new();
     let mut last_nonzero: Option<usize> = None;
@@ -697,7 +751,7 @@ fn crossings(
                     if path.jump[previous] {
                         time
                     } else {
-                        root(
+                        solver.crossing(
                             (path.points[previous].0, path.points[previous].1 - threshold),
                             (time, value - threshold),
                         )?
@@ -733,9 +787,16 @@ pub(crate) fn first_crossing(
     };
     let scale = path.points.iter().fold(0.0_f64, |m, p| m.max(p.1.abs()));
     let snap = tolerance(numerics, scale);
-    let raw = crossings(&path, threshold, snap, &mut |a, b| {
-        locate_crossing(sampler, threshold, a, b, numerics)
-    })?;
+    let raw = crossings(
+        &path,
+        threshold,
+        snap,
+        &mut SamplerPieces {
+            sampler,
+            threshold,
+            numerics,
+        },
+    )?;
     let wanted = raw.into_iter().find(|crossing| match direction {
         CrossingDirection::Rising => crossing.rising,
         CrossingDirection::Falling => !crossing.rising,
@@ -785,9 +846,18 @@ pub(crate) fn duration(
     let scale = path.points.iter().fold(0.0_f64, |m, p| m.max(p.1.abs()));
     let snap = tolerance(numerics, scale);
     let flip = if above { 1.0 } else { -1.0 };
-    let total = piecewise_duration(&path, threshold, flip, snap, boundary, &mut |a, b| {
-        locate_crossing(sampler, threshold, a, b, numerics)
-    })?;
+    let total = piecewise_duration(
+        &path,
+        threshold,
+        flip,
+        snap,
+        boundary,
+        &mut SamplerPieces {
+            sampler,
+            threshold,
+            numerics,
+        },
+    )?;
     let effort = effort_since(sampler, start, "converged");
     Ok(Outcome::new(
         if converged {
@@ -809,8 +879,9 @@ fn piecewise_duration(
     flip: f64,
     snap: f64,
     boundary: BoundaryConvention,
-    root: &mut dyn FnMut((f64, f64), (f64, f64)) -> Result<f64>,
+    solver: &mut dyn PieceSolver,
 ) -> Result<f64> {
+    let counts_flat = boundary == BoundaryConvention::NonStrict;
     let mut total = 0.0;
     for index in 0..path.points.len().saturating_sub(1) {
         if path.jump[index] {
@@ -820,22 +891,34 @@ fn piecewise_duration(
         let (t1, y1) = path.points[index + 1];
         let s0 = sign_of(flip * (y0 - threshold), snap);
         let s1 = sign_of(flip * (y1 - threshold), snap);
-        let width = t1 - t0;
         total += match (s0, s1) {
-            (1, 1) => width,
+            (1, 1) => t1 - t0,
             (-1, -1) => 0.0,
-            (0, 0) => match boundary {
-                BoundaryConvention::NonStrict => width,
-                BoundaryConvention::Strict => 0.0,
-            },
-            (0, 1) | (1, 0) => width,
-            (0, -1) | (-1, 0) => 0.0,
+            (0, 0) => {
+                if counts_flat {
+                    t1 - t0
+                } else {
+                    0.0
+                }
+            }
+            // The value reaches the threshold at `c` and stays there until the node.
+            (nonzero, 0) => {
+                let c = solver.flat_boundary((t0, y0), (t1, y1))?;
+                let off = if nonzero == 1 { c - t0 } else { 0.0 };
+                off + if counts_flat { t1 - c } else { 0.0 }
+            }
+            // The value sits at the threshold from the node until `c`, then leaves it.
+            (0, nonzero) => {
+                let c = solver.flat_boundary((t1, y1), (t0, y0))?;
+                let off = if nonzero == 1 { t1 - c } else { 0.0 };
+                off + if counts_flat { c - t0 } else { 0.0 }
+            }
             (-1, 1) => {
-                let c = root((t0, y0 - threshold), (t1, y1 - threshold))?;
+                let c = solver.crossing((t0, y0 - threshold), (t1, y1 - threshold))?;
                 t1 - c
             }
             (1, -1) => {
-                let c = root((t0, y0 - threshold), (t1, y1 - threshold))?;
+                let c = solver.crossing((t0, y0 - threshold), (t1, y1 - threshold))?;
                 c - t0
             }
             _ => unreachable!("sign_of returns -1, 0 or 1"),
@@ -938,13 +1021,6 @@ pub(crate) mod sampled {
         }
     }
 
-    fn interpolate(threshold: f64) -> impl FnMut((f64, f64), (f64, f64)) -> Result<f64> {
-        move |(t0, g0), (t1, g1)| {
-            let _ = threshold;
-            Ok(t0 + (t1 - t0) * (-g0) / (g1 - g0))
-        }
-    }
-
     pub(crate) fn first_crossing(
         samples: &[(f64, f64)],
         threshold: f64,
@@ -957,7 +1033,7 @@ pub(crate) mod sampled {
         let path = path(samples);
         let scale = samples.iter().fold(0.0_f64, |m, s| m.max(s.1.abs()));
         let snap = tolerance(numerics, scale);
-        let found = crossings(&path, threshold, snap, &mut interpolate(threshold))
+        let found = crossings(&path, threshold, snap, &mut LinearPieces)
             .expect("linear interpolation cannot fail")
             .into_iter()
             .find(|crossing| match direction {
@@ -995,15 +1071,8 @@ pub(crate) mod sampled {
         let scale = samples.iter().fold(0.0_f64, |m, s| m.max(s.1.abs()));
         let snap = tolerance(numerics, scale);
         let flip = if above { 1.0 } else { -1.0 };
-        let total = piecewise_duration(
-            &path,
-            threshold,
-            flip,
-            snap,
-            boundary,
-            &mut interpolate(threshold),
-        )
-        .expect("linear interpolation cannot fail");
+        let total = piecewise_duration(&path, threshold, flip, snap, boundary, &mut LinearPieces)
+            .expect("linear interpolation cannot fail");
         Outcome::new(
             MetricStatus::Ok,
             Some(total),

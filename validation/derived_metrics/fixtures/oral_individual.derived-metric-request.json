@@ -1,0 +1,40 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_0_24",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax",
+      "kind": "maximum"
+    },
+    {
+      "id": "tmax",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    }
+  ],
+  "population": {
+    "kind": "individual",
+    "source": {
+      "kind": "explicit",
+      "eta": [
+        0.6931471805599453,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

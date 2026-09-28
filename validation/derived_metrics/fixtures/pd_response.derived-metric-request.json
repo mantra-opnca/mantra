@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "RESP"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 48.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "nadir",
+      "kind": "minimum"
+    },
+    {
+      "id": "time_of_nadir",
+      "kind": "time_of_minimum",
+      "tie": "first"
+    },
+    {
+      "id": "baseline_max",
+      "kind": "maximum"
+    },
+    {
+      "id": "fall_through_15",
+      "kind": "first_crossing",
+      "threshold": 15.0,
+      "direction": "falling"
+    },
+    {
+      "id": "recover_through_15",
+      "kind": "first_crossing",
+      "threshold": 15.0,
+      "direction": "rising"
+    },
+    {
+      "id": "time_below_15",
+      "kind": "duration_below",
+      "threshold": 15.0,
+      "boundary": "strict"
+    },
+    {
+      "id": "auc_response",
+      "kind": "integral"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

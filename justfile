@@ -16,6 +16,16 @@ schemas:
 schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
 
+# Derived-metrics evidence (issue #64): authors the fixtures, runs every case through the real
+# `mantra metrics` CLI, checks each result against an independent numpy/scipy reference and
+# regenerates the figures and validation/derived_metrics/README.md. A few seconds; needs the release
+# binary (`just validation` builds it first).
+derived-metrics:
+    python3 validation/scripts/generate_derived_metrics_fixtures.py .
+    python3 validation/scripts/run_derived_metrics_cases.py .
+    python3 validation/scripts/derived_metrics_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_metrics.py .
+
 validation:
     cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .
@@ -116,6 +126,7 @@ validation:
     ./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_predictions.json
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
+    just derived-metrics
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json

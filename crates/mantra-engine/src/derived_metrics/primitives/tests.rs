@@ -436,3 +436,77 @@ fn sampled_crossing_and_duration_use_linear_interpolation() {
     let above = sampled::duration(&samples, 2.0, true, BoundaryConvention::Strict, &numerics());
     assert!((above.value.unwrap() - 2.0).abs() < 1e-12);
 }
+
+#[test]
+fn a_value_that_reaches_the_threshold_at_a_kink_and_stays_counts_from_the_kink() {
+    // y = max(2.05 - t, 0): above 0 until the kink at 2.05, then exactly 0 (a depleted
+    // compartment). The kink is not a grid node, so the flat stretch begins strictly inside a piece.
+    let f = |t: f64| (2.05 - t).max(0.0);
+    let at_or_below = duration(
+        &mut one(0.0, 4.0, f),
+        0.0,
+        false,
+        BoundaryConvention::NonStrict,
+        &numerics(),
+    )
+    .unwrap();
+    let strictly_below = duration(
+        &mut one(0.0, 4.0, f),
+        0.0,
+        false,
+        BoundaryConvention::Strict,
+        &numerics(),
+    )
+    .unwrap();
+    let strictly_above = duration(
+        &mut one(0.0, 4.0, f),
+        0.0,
+        true,
+        BoundaryConvention::Strict,
+        &numerics(),
+    )
+    .unwrap();
+    assert!(
+        (at_or_below.value.unwrap() - (4.0 - 2.05)).abs() < 1e-9,
+        "{:?}",
+        at_or_below.value
+    );
+    assert_eq!(strictly_below.value.unwrap(), 0.0);
+    assert!(
+        (strictly_above.value.unwrap() - 2.05).abs() < 1e-9,
+        "{:?}",
+        strictly_above.value
+    );
+}
+
+#[test]
+fn a_flat_stretch_before_the_value_leaves_the_threshold_is_counted_symmetrically() {
+    // y = max(t - 1.95, 0): exactly 0 until the kink at 1.95, then rising.
+    let f = |t: f64| (t - 1.95).max(0.0);
+    let at_or_above = duration(
+        &mut one(0.0, 4.0, f),
+        0.0,
+        true,
+        BoundaryConvention::NonStrict,
+        &numerics(),
+    )
+    .unwrap();
+    let strictly_above = duration(
+        &mut one(0.0, 4.0, f),
+        0.0,
+        true,
+        BoundaryConvention::Strict,
+        &numerics(),
+    )
+    .unwrap();
+    assert!(
+        (at_or_above.value.unwrap() - 4.0).abs() < 1e-9,
+        "{:?}",
+        at_or_above.value
+    );
+    assert!(
+        (strictly_above.value.unwrap() - 2.05).abs() < 1e-9,
+        "{:?}",
+        strictly_above.value
+    );
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "sampled_prediction",
+    "times": [
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0,
+      24.0
+    ],
+    "interpolation": "linear_trapezoid",
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_sampled",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax_sampled",
+      "kind": "maximum"
+    },
+    {
+      "id": "tmax_sampled",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    },
+    {
+      "id": "rise_through_2",
+      "kind": "first_crossing",
+      "threshold": 2.0,
+      "direction": "rising"
+    },
+    {
+      "id": "time_above_2",
+      "kind": "duration_above",
+      "threshold": 2.0,
+      "boundary": "strict"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

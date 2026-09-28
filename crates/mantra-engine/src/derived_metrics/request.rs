@@ -168,8 +168,9 @@ pub enum MetricKind {
     TimeWeightedAverage,
 }
 
+// No `deny_unknown_fields` here: serde cannot combine it with `flatten`. Unknown keys are still
+// rejected — `MetricKind`'s own `deny_unknown_fields` sees every key `id` does not consume.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 pub struct MetricSpec {
     /// User-facing report key; CLI/R alias resolution (`auc`, `cmax`, ...) happens upstream of
     /// this type.

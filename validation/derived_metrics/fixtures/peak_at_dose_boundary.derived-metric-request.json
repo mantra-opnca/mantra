@@ -1,0 +1,40 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 4.0,
+      "end": 12.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "cmax_4_12",
+      "kind": "maximum"
+    },
+    {
+      "id": "tmax_4_12",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    },
+    {
+      "id": "c_just_before_dose",
+      "kind": "value_at_time",
+      "time": 10.0,
+      "event_side": "before"
+    },
+    {
+      "id": "c_just_after_dose",
+      "kind": "value_at_time",
+      "time": 10.0,
+      "event_side": "after"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

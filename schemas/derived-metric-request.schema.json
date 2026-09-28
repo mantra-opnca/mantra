@@ -1,0 +1,783 @@
+{
+  "$defs": {
+    "BoundaryConvention": {
+      "description": "Whether an exact-equality boundary counts as \"above\"/\"below\" a threshold: `Strict` requires\n`value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).",
+      "enum": [
+        "strict",
+        "non_strict"
+      ],
+      "type": "string"
+    },
+    "BurnInPolicy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A finite repeated-dose simulation, reported as such and never called converged steady\nstate.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "fixed_cycles",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares the complete component state at the same phase of successive cycles under a\ndeclared scaled norm; endpoint equality alone is insufficient because hidden compartments\ncan differ.",
+          "properties": {
+            "absolute_tolerance": {
+              "format": "double",
+              "type": "number"
+            },
+            "consecutive_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "periodic_convergence",
+              "type": "string"
+            },
+            "maximum_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "relative_tolerance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "absolute_tolerance",
+            "relative_tolerance",
+            "consecutive_cycles",
+            "maximum_cycles"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CrossingDirection": {
+      "enum": [
+        "rising",
+        "falling",
+        "either"
+      ],
+      "type": "string"
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "DoseTagValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A dose tag's value: a declared level, or an explicit declared missing state."
+    },
+    "EndpointTarget": {
+      "additionalProperties": false,
+      "description": "A declared compiled endpoint id, generic across PK and PD: a PD response must be declared as\nan endpoint before it can be analysed. No PK-specific concentration accessor exists anywhere\nin this module.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scale"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "type": "object"
+    },
+    "EventSide": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "IndividualEffectSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: supported.",
+          "properties": {
+            "eta": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "eta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: type exists; rejected as `MantraError::Unsupported` at compute time until a later\nstage wires an EBE lookup.",
+          "properties": {
+            "diagnostics_report": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "ebe",
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "diagnostics_report",
+            "subject"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MetricSpec": {
+      "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "maximum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "minimum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_maximum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_minimum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "value_at_time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "first_crossing",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_above",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_below",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral / (window.end - window.start)`.",
+          "properties": {
+            "kind": {
+              "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "User-facing report key; CLI/R alias resolution (`auc`, `cmax`, ...) happens upstream of\nthis type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "NumericsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_refinements": {
+          "default": 20,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_tolerance": {
+          "default": 1e-6,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "PeriodicRegimen": {
+      "additionalProperties": false,
+      "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.",
+      "properties": {
+        "burn_in": {
+          "$ref": "#/$defs/BurnInPolicy"
+        },
+        "cycle": {
+          "items": {
+            "$ref": "#/$defs/RegimenAction"
+          },
+          "type": "array"
+        },
+        "period": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cycle",
+        "period",
+        "burn_in"
+      ],
+      "type": "object"
+    },
+    "PopulationSpec": {
+      "description": "Stage 1 implements `Typical`/`Individual`; `Population`/`ParameterUncertainty` are accepted by\nthe schema now and rejected as `MantraError::Unsupported` at compute time until Stage 2 lands.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed population parameters at their supplied/fit values, all random effects exactly zero,\nno residual noise.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit typed latent-effect vector or a referenced EBE/mode result; the report states\nits source.",
+          "properties": {
+            "kind": {
+              "const": "individual",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/IndividualEffectSource"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Draws the supported subject/group/occasion/period effects, computes the metric separately\nfor every draw, then summarizes the *distribution of metrics* — never a metric of the mean\ncurve.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "population",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Uses per-replicate `ExecutableModelPlan`s (issue #24) as an outer draw axis, with the inner\nvariability axis kept separate: the report states `parameter_draw` and `variability_draw`\nids so epistemic parameter uncertainty is never conflated with population variability.",
+          "properties": {
+            "kind": {
+              "const": "parameter_uncertainty",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "variability_draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "variability_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RegimenAction": {
+      "description": "The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration\nand a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields\nexactly. Deliberately not a raw `EventKind` reuse: `EventKind`'s own `#[derive(Deserialize)]`\ncarries no allow-list (only `EventRecord`'s custom `Deserialize` impl restricts which `kind`\nstrings a *document* may name), so embedding it here would let a request author an\n`occasion_switch` or `analysis_probe` record — exactly the authoring hole those variants are\ndesigned never to have.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bioavailability": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rate": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "tags": {
+              "additionalProperties": {
+                "$ref": "#/$defs/DoseTagValue"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SampleInterpolation": {
+      "oneOf": [
+        {
+          "const": "linear_trapezoid",
+          "description": "`linear_up_log_down` is deferred until an explicit non-positive-value policy is designed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "description": "An explicit multiplicative factor plus resulting unit label, recorded verbatim in the report's\nprovenance and never inferred or silently converted (the current `Unit` type validates a\nnon-empty symbol but performs no dimensional algebra).",
+      "properties": {
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "output_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "factor",
+        "output_unit"
+      ],
+      "type": "object"
+    },
+    "TiePolicy": {
+      "enum": [
+        "first",
+        "last"
+      ],
+      "type": "string"
+    },
+    "TrajectorySpec": {
+      "description": "Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is\nrequired by validation when the answer can differ; existing source-record ordering remains\nauthoritative — no simultaneous record is dropped or reordered.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between\nevent boundaries.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "continuous_prediction",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/Window"
+            }
+          },
+          "required": [
+            "kind",
+            "window"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral\nmust name its interpolation rule. Never labeled as the continuous-trajectory metric.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "sampled_prediction",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.derived-metric-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricSpec"
+      },
+      "type": "array"
+    },
+    "numerics": {
+      "$ref": "#/$defs/NumericsPolicy",
+      "default": {
+        "absolute_tolerance": 1e-8,
+        "maximum_refinements": 20,
+        "relative_tolerance": 1e-6
+      }
+    },
+    "population": {
+      "$ref": "#/$defs/PopulationSpec",
+      "default": {
+        "kind": "typical"
+      }
+    },
+    "regimen": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PeriodicRegimen"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Stage 3 (issue #64): repeated-dosing steady-state certification. Accepted by the schema\nnow; rejected as `MantraError::Unsupported` at compute time until Stage 3 lands."
+    },
+    "schema_version": {
+      "const": "mantra.derived-metric-request/v1alpha1"
+    },
+    "target": {
+      "$ref": "#/$defs/EndpointTarget"
+    },
+    "trajectory": {
+      "$ref": "#/$defs/TrajectorySpec"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target",
+    "trajectory",
+    "metrics"
+  ],
+  "title": "MANTRA derived-metric analysis request (issue #64)",
+  "type": "object"
+}

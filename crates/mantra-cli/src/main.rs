@@ -140,6 +140,25 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Apply a derived-metric request (AUC, extrema and their times, threshold crossings and
+    /// durations, ...) to the residual-free endpoint trajectory of every subject's scenario
+    /// (issue #64). The request is a separate artifact from the model: it never changes the model
+    /// hash. Observation records in EVENTS are ignored — only doses, resets and covariates define
+    /// the scenario.
+    Metrics {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     EvaluatePopulation {
         model: PathBuf,
         events: PathBuf,
@@ -706,6 +725,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "derived-metric-request.schema.json",
+            contract_schema::<engine::derived_metrics::DerivedMetricRequest>(
+                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+                "MANTRA derived-metric analysis request (issue #64)",
+            )?,
+        ),
+        (
+            "derived-metric-report.schema.json",
+            contract_schema::<engine::derived_metrics::DerivedMetricReport>(
+                engine::derived_metrics::DERIVED_METRIC_REPORT_SCHEMA,
+                "MANTRA derived-metric analysis report with typed statuses and certificates",
+            )?,
+        ),
+        (
             "simulation-report.schema.json",
             contract_schema::<engine::SimulationReport>(
                 engine::SIMULATION_REPORT_SCHEMA,
@@ -888,7 +921,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 16] = [
+        let cases: [(&str, &[&str]); 18] = [
             (
                 "model-package.schema.json",
                 &[
@@ -943,6 +976,24 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "simulation-report.schema.json",
                 &["validation/simulation/reports/oral_simulation_replicates.json"],
+            ),
+            (
+                "derived-metric-request.schema.json",
+                &[
+                    "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_sampled.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/oral_individual.derived-metric-request.json",
+                    "validation/derived_metrics/fixtures/pd_response.derived-metric-request.json",
+                ],
+            ),
+            (
+                "derived-metric-report.schema.json",
+                &[
+                    "validation/derived_metrics/reports/oral_continuous.json",
+                    "validation/derived_metrics/reports/oral_sampled.json",
+                    "validation/derived_metrics/reports/zero_order_revival.json",
+                    "validation/derived_metrics/reports/pd_response.json",
+                ],
             ),
             (
                 "occasion-schedule-report.schema.json",
@@ -1486,6 +1537,38 @@ fn run(cli: Cli) -> Result<()> {
                 let rows = labeled;
                 write_json(&rows, output.as_deref())?;
             }
+        }
+        Command::Metrics {
+            model: source,
+            events,
+            request,
+            threads,
+            capture_failures,
+            held_request,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let metric_request: engine::derived_metrics::DerivedMetricRequest =
+                read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = engine::derived_metrics::compute_derived_metrics(
+                &plan,
+                &population,
+                &metric_request,
+                &policy,
+                &model_hash,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
         }
         Command::EvaluatePopulation {
             model: source,

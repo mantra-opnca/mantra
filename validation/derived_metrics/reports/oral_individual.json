@@ -1,0 +1,186 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "7d57be2fd6b62d2209f3818f9bda5b21920f07653071fcc6b14f74d982f6ae6a",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha1",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc_0_24",
+        "kind": "integral"
+      },
+      {
+        "id": "cmax",
+        "kind": "maximum"
+      },
+      {
+        "id": "tmax",
+        "kind": "time_of_maximum",
+        "tie": "first"
+      }
+    ],
+    "population": {
+      "kind": "individual",
+      "source": {
+        "kind": "explicit",
+        "eta": [
+          0.6931471805599453,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "individual",
+      "source": {
+        "kind": "explicit",
+        "eta": [
+          0.6931471805599453,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc_0_24",
+          "status": "ok",
+          "value": 12.498730077327101,
+          "certificate": {
+            "evaluations": 133,
+            "refinements": 4,
+            "estimated_error": 2.6122688016565837e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "cmax",
+          "status": "ok",
+          "value": 2.8867513459480714,
+          "certificate": {
+            "evaluations": 63,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "tmax",
+          "status": "ok",
+          "value": 2.8867513459480714,
+          "time": 1.3732656487334243,
+          "certificate": {
+            "evaluations": 63,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "metrics": [
+        {
+          "id": "auc_0_24",
+          "status": "ok",
+          "value": 12.498730077327101,
+          "certificate": {
+            "evaluations": 133,
+            "refinements": 4,
+            "estimated_error": 2.6122688016565837e-6,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "cmax",
+          "status": "ok",
+          "value": 2.8867513459480714,
+          "certificate": {
+            "evaluations": 63,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "tmax",
+          "status": "ok",
+          "value": 2.8867513459480714,
+          "time": 1.3732656487334243,
+          "certificate": {
+            "evaluations": 63,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "converged",
+            "discontinuities_considered": [
+              0.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

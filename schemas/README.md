@@ -3,7 +3,8 @@
 Run `just schemas` to regenerate the type-derived Draft 2020-12 JSON schemas, or
 `just schemas-check` to meta-validate them, detect checked-in drift, and validate
 the model, current event, standalone data-binding profile/report, geometry, explicit
-parameter-uncertainty request/report, and uncertainty-driven simulation artifacts. Legacy
+parameter-uncertainty request/report, derived-metric request/report (issue #64), and
+uncertainty-driven simulation artifacts. Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha4 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1, v1alpha2, and v1alpha3 model packages are likewise migration

@@ -1,0 +1,33 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "CONC"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 48.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_amount",
+      "kind": "integral"
+    },
+    {
+      "id": "peak_amount",
+      "kind": "maximum"
+    },
+    {
+      "id": "fall_through_10",
+      "kind": "first_crossing",
+      "threshold": 10.0,
+      "direction": "falling"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

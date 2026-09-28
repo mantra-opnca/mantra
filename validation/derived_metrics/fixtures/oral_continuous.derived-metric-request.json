@@ -1,0 +1,72 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_0_24",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax",
+      "kind": "maximum"
+    },
+    {
+      "id": "tmax",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    },
+    {
+      "id": "twa_0_24",
+      "kind": "time_weighted_average"
+    },
+    {
+      "id": "c_at_6",
+      "kind": "value_at_time",
+      "time": 6.0,
+      "event_side": "after"
+    },
+    {
+      "id": "rise_through_2",
+      "kind": "first_crossing",
+      "threshold": 2.0,
+      "direction": "rising"
+    },
+    {
+      "id": "fall_through_2",
+      "kind": "first_crossing",
+      "threshold": 2.0,
+      "direction": "falling"
+    },
+    {
+      "id": "time_above_2",
+      "kind": "duration_above",
+      "threshold": 2.0,
+      "boundary": "strict"
+    },
+    {
+      "id": "time_below_2",
+      "kind": "duration_below",
+      "threshold": 2.0,
+      "boundary": "strict"
+    },
+    {
+      "id": "never_reaches_50",
+      "kind": "first_crossing",
+      "threshold": 50.0,
+      "direction": "either"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

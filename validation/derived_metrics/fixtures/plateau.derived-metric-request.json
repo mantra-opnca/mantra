@@ -1,0 +1,40 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 5.0,
+      "end": 10.0
+    },
+    "event_side": "before"
+  },
+  "metrics": [
+    {
+      "id": "cmax_depleted",
+      "kind": "maximum"
+    },
+    {
+      "id": "tmax_depleted",
+      "kind": "time_of_maximum",
+      "tie": "first"
+    },
+    {
+      "id": "time_at_or_below_0",
+      "kind": "duration_below",
+      "threshold": 0.0,
+      "boundary": "non_strict"
+    },
+    {
+      "id": "time_strictly_below_0",
+      "kind": "duration_below",
+      "threshold": 0.0,
+      "boundary": "strict"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

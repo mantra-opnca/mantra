@@ -1,0 +1,110 @@
+{
+  "schema_version": "mantra.derived-metric-validation-cases/v1",
+  "cases": [
+    {
+      "id": "oral_continuous",
+      "title": "One-compartment oral, continuous trajectory",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 1e-06,
+      "request_path": "validation/derived_metrics/fixtures/oral_continuous.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_continuous.json"
+    },
+    {
+      "id": "oral_sampled",
+      "title": "Same scenario, sparse sampling schedule",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 1e-09,
+      "request_path": "validation/derived_metrics/fixtures/oral_sampled.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_sampled.json"
+    },
+    {
+      "id": "oral_scaled",
+      "title": "Explicit scale factor 1000 (mg/L to ug/L)",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "tolerance": 0.001,
+      "request_path": "validation/derived_metrics/fixtures/oral_scaled.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_scaled.json"
+    },
+    {
+      "id": "oral_individual",
+      "title": "Explicit individual eta (ETA_CL = ln 2)",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "events": "fixtures/one_compartment_oral.events.json",
+      "trajectory": "oral",
+      "eta": [
+        0.6931471805599453,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1e-06,
+      "request_path": "validation/derived_metrics/fixtures/oral_individual.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/oral_individual.json"
+    },
+    {
+      "id": "zero_order_revival",
+      "title": "Zero-order elimination: depletion, a second dose revives it",
+      "model": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+      "events": "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+      "trajectory": "zero_order",
+      "tolerance": 1e-08,
+      "request_path": "validation/derived_metrics/fixtures/zero_order_revival.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/zero_order_revival.json"
+    },
+    {
+      "id": "peak_at_dose_boundary",
+      "title": "Adversarial: the maximum sits on a dose boundary",
+      "model": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+      "events": "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+      "trajectory": "zero_order",
+      "tolerance": 1e-09,
+      "request_path": "validation/derived_metrics/fixtures/peak_at_dose_boundary.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/peak_at_dose_boundary.json"
+    },
+    {
+      "id": "plateau",
+      "title": "Adversarial: an exactly flat (depleted) window has no time of maximum",
+      "model": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+      "events": "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+      "trajectory": "zero_order",
+      "tolerance": 1e-09,
+      "request_path": "validation/derived_metrics/fixtures/plateau.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/plateau.json"
+    },
+    {
+      "id": "step_covariate",
+      "title": "Series covariate changes clearance inside the window",
+      "model": "validation/covariates_time_varying/fixtures/oracle_one_compartment_linear.model.json",
+      "events": "validation/covariates_time_varying/fixtures/oracle_series.events.json",
+      "trajectory": "step_covariate",
+      "tolerance": 1e-07,
+      "request_path": "validation/derived_metrics/fixtures/step_covariate.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/step_covariate.json"
+    },
+    {
+      "id": "pd_response",
+      "title": "PD endpoint: response nadir and recovery (indirect response)",
+      "model": "validation/derived_metrics/fixtures/indirect_response.model.json",
+      "events": "validation/derived_metrics/fixtures/indirect_response.events.json",
+      "trajectory": "indirect_response",
+      "tolerance": 0.0001,
+      "request_path": "validation/derived_metrics/fixtures/pd_response.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/pd_response.json"
+    },
+    {
+      "id": "pd_concentration",
+      "title": "Same model, PK endpoint selected instead (multi-endpoint)",
+      "model": "validation/derived_metrics/fixtures/indirect_response.model.json",
+      "events": "validation/derived_metrics/fixtures/indirect_response.events.json",
+      "trajectory": "indirect_response",
+      "tolerance": 0.0001,
+      "request_path": "validation/derived_metrics/fixtures/pd_concentration.derived-metric-request.json",
+      "report_path": "validation/derived_metrics/reports/pd_concentration.json"
+    }
+  ]
+}

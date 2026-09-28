@@ -1,0 +1,45 @@
+{
+  "schema_version": "mantra.derived-metric-request/v1alpha1",
+  "target": {
+    "endpoint": "DV"
+  },
+  "trajectory": {
+    "kind": "continuous_prediction",
+    "window": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "event_side": "after"
+  },
+  "metrics": [
+    {
+      "id": "auc_0_24",
+      "kind": "integral"
+    },
+    {
+      "id": "cmax",
+      "kind": "maximum"
+    },
+    {
+      "id": "fall_through_2",
+      "kind": "first_crossing",
+      "threshold": 2.0,
+      "direction": "falling"
+    },
+    {
+      "id": "c_at_6_1_after",
+      "kind": "value_at_time",
+      "time": 6.1,
+      "event_side": "after"
+    },
+    {
+      "id": "time_above_1",
+      "kind": "duration_above",
+      "threshold": 1.0,
+      "boundary": "strict"
+    }
+  ],
+  "population": {
+    "kind": "typical"
+  }
+}

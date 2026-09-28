@@ -1,0 +1,226 @@
+{
+  "schema_version": "mantra.derived-metric-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "abad426e18cc06595c8dac234a66cbcaedbfe72f539c9eb3e8cf83184380293e",
+  "request": {
+    "schema_version": "mantra.derived-metric-request/v1alpha1",
+    "target": {
+      "endpoint": "DV"
+    },
+    "trajectory": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.5,
+        1.0,
+        2.0,
+        4.0,
+        8.0,
+        12.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "metrics": [
+      {
+        "id": "auc_sampled",
+        "kind": "integral"
+      },
+      {
+        "id": "cmax_sampled",
+        "kind": "maximum"
+      },
+      {
+        "id": "tmax_sampled",
+        "kind": "time_of_maximum",
+        "tie": "first"
+      },
+      {
+        "id": "rise_through_2",
+        "kind": "first_crossing",
+        "threshold": 2.0,
+        "direction": "rising"
+      },
+      {
+        "id": "time_above_2",
+        "kind": "duration_above",
+        "threshold": 2.0,
+        "boundary": "strict"
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    }
+  },
+  "endpoint_id": "DV",
+  "provenance": {
+    "trajectory_semantics": {
+      "kind": "sampled_prediction",
+      "times": [
+        0.5,
+        1.0,
+        2.0,
+        4.0,
+        8.0,
+        12.0,
+        24.0
+      ],
+      "interpolation": "linear_trapezoid",
+      "event_side": "after"
+    },
+    "population": {
+      "kind": "typical"
+    },
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "threads": 14
+  },
+  "results": [
+    {
+      "subject": "subject-1",
+      "metrics": [
+        {
+          "id": "auc_sampled",
+          "status": "ok",
+          "value": 25.51375468920613,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "trapezoid_rule",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "cmax_sampled",
+          "status": "ok",
+          "value": 3.47761255647736,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "sample_extremum",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "tmax_sampled",
+          "status": "ok",
+          "value": 3.47761255647736,
+          "time": 2.0,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "sample_extremum",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "rise_through_2",
+          "status": "no_crossing",
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "no_bracket_found",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "time_above_2",
+          "status": "ok",
+          "value": 5.30157464039687,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "linear_interpolation",
+            "discontinuities_considered": []
+          }
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "metrics": [
+        {
+          "id": "auc_sampled",
+          "status": "ok",
+          "value": 25.51375468920613,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "trapezoid_rule",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "cmax_sampled",
+          "status": "ok",
+          "value": 3.47761255647736,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "sample_extremum",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "tmax_sampled",
+          "status": "ok",
+          "value": 3.47761255647736,
+          "time": 2.0,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "sample_extremum",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "rise_through_2",
+          "status": "no_crossing",
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "no_bracket_found",
+            "discontinuities_considered": []
+          }
+        },
+        {
+          "id": "time_above_2",
+          "status": "ok",
+          "value": 5.30157464039687,
+          "certificate": {
+            "evaluations": 7,
+            "refinements": 0,
+            "tolerance": 1e-8,
+            "termination_reason": "linear_interpolation",
+            "discontinuities_considered": []
+          }
+        }
+      ]
+    }
+  ]
+}

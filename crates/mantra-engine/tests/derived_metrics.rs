@@ -367,3 +367,30 @@ fn changing_only_the_request_never_changes_the_model_or_scenario_provenance() {
     assert_eq!(a.scenario_fingerprint, b.scenario_fingerprint);
     assert_ne!(a.request_hash, b.request_hash);
 }
+
+#[test]
+fn a_request_document_round_trips_and_rejects_unknown_metric_fields() {
+    let json = r#"{
+        "schema_version": "mantra.derived-metric-request/v1alpha1",
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction",
+                       "window": {"start": 0.0, "end": 24.0}, "event_side": "after"},
+        "metrics": [{"id": "tmax", "kind": "time_of_maximum", "tie": "first"}]
+    }"#;
+    let parsed: DerivedMetricRequest = serde_json::from_str(json).unwrap();
+    assert_eq!(parsed.population, PopulationSpec::Typical);
+    assert_eq!(
+        parsed.metrics[0].kind,
+        MetricKind::TimeOfMaximum {
+            tie: TiePolicy::First
+        }
+    );
+    let again: DerivedMetricRequest =
+        serde_json::from_str(&serde_json::to_string(&parsed).unwrap()).unwrap();
+    assert_eq!(parsed, again);
+
+    let bad = json.replace(r#""tie": "first""#, r#""tie": "first", "bogus": 1"#);
+    assert!(serde_json::from_str::<DerivedMetricRequest>(&bad).is_err());
+    let unknown_kind = json.replace("time_of_maximum", "auc_infinity");
+    assert!(serde_json::from_str::<DerivedMetricRequest>(&unknown_kind).is_err());
+}
