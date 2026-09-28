@@ -570,6 +570,26 @@ pub fn population_occasion_laplace_nll_closure(
             "population_occasion_laplace_nll_closure needs an occasion-level block".into(),
         )
     })?;
+    // Issue #81 axis 3 phase 8: the default CentralFiniteDifference logdet-gradient candidate
+    // routes entirely through evaluate_subject_occasion_aware_laplace_detailed_and_period and
+    // conditional_nll_occasion_aware_joint_gradient_hessian_and_period, both extended in phase 8b
+    // to resolve a residual-effect binding correctly. OccasionBlockDirectionalContraction (Gate A
+    // round 2, not the default and not CLI-reachable) still routes through
+    // conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse, which was
+    // not extended -- reject that specific combination explicitly rather than silently computing
+    // against the unresolved base residual scale.
+    if matches!(
+        settings.logdet_gradient,
+        LogdetGradientCandidate::OccasionBlockDirectionalContraction { .. }
+    ) && !model.residual_effect_bindings.is_empty()
+    {
+        return Err(MantraError::Unsupported(
+            "population_occasion_laplace_nll_closure's OccasionBlockDirectionalContraction logdet \
+gradient candidate does not support a residual-effect binding yet (issue #81 axis 3 phase 8); use \
+the default CentralFiniteDifference candidate instead"
+                .into(),
+        ));
+    }
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
@@ -1054,6 +1074,89 @@ mod tests {
             .subjects
             .iter()
             .any(|s| s.logdet_gradient.iter().any(|g| g.abs() > 1e-4)));
+    }
+
+    /// `fixture()`'s model with `SIGMA_ADD` bound to the occasion-level `KAPPA_CL` (issue #81 axis
+    /// 3 phase 8c): confirms `population_occasion_laplace_nll_closure`'s default
+    /// `CentralFiniteDifference` candidate needs no code changes of its own to support an
+    /// Occasion-level residual-effect binding, since it routes entirely through phase 8b's two
+    /// extended carriers — mirroring phase 4a's identical finding for the eta-only closure.
+    fn residual_bound_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let (base_model, population) = fixture();
+        let mut value = serde_json::to_value(&base_model.model).unwrap();
+        value["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_ADD", "scale": "SIGMA_ADD", "effect": "KAPPA_CL"
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let plan = model.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Occasion
+        );
+        (plan, population)
+    }
+
+    #[test]
+    fn gradient_matches_finite_differences_of_the_population_objective_with_a_residual_effect_binding(
+    ) {
+        let (model, population) = residual_bound_fixture();
+        let policy = policy();
+        let closure = population_occasion_laplace_nll_closure(
+            &model,
+            &population,
+            &policy,
+            &OccasionClosureSettings::default(),
+            None,
+        )
+        .unwrap();
+        assert!(closure.unconverged_subjects.is_empty());
+        let objective = population_objective(&model, &population);
+        assert!(
+            (closure.objective.unwrap() - objective).abs() < 1e-9,
+            "{:?} vs {objective}",
+            closure.objective
+        );
+        let theta = occasion_theta_coordinates(&model).unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let fd = (population_objective(
+                &occasion_model_at_theta(&model, &plus).unwrap(),
+                &population,
+            ) - population_objective(
+                &occasion_model_at_theta(&model, &minus).unwrap(),
+                &population,
+            )) / (2.0 * step);
+            let exact = closure.gradient.gradient.values[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "{}: {exact} vs fd {fd}",
+                closure.gradient.gradient.parameters[c]
+            );
+        }
+    }
+
+    /// The `OccasionBlockDirectionalContraction` logdet candidate is not extended for a residual-
+    /// effect binding (issue #81 axis 3 phase 8c) and must reject the combination explicitly.
+    #[test]
+    fn occasion_block_directional_contraction_rejects_a_residual_effect_binding() {
+        let (model, population) = residual_bound_fixture();
+        let policy = policy();
+        let settings = OccasionClosureSettings {
+            logdet_gradient: LogdetGradientCandidate::OccasionBlockDirectionalContraction {
+                fallback_step: 1e-4,
+            },
+        };
+        let error =
+            population_occasion_laplace_nll_closure(&model, &population, &policy, &settings, None)
+                .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.contains("issue #81")),
+            "{error}"
+        );
     }
 
     /// The conditional-term Hessian (implicit function theorem) is the derivative of the exact
