@@ -2230,6 +2230,16 @@ fn profile_hash(profile: &DataBindingProfile) -> Result<String> {
         .map_err(|error| MantraError::Serialization(error.to_string()))
 }
 
+/// A stable fingerprint of a compiled event scenario (issue #64): a canonical-JSON SHA-256 hash of
+/// every subject's own record stream plus the document's declarations, mirroring [`profile_hash`]'s
+/// own construction. A `DerivedMetricReport` records this alongside the model's own semantic hash
+/// so a report states which scenario it evaluated, distinct from and orthogonal to which model.
+pub fn scenario_fingerprint(population: &SegmentedPopulation) -> Result<String> {
+    serde_json_canonicalizer::to_vec(population)
+        .map(|bytes| sha256(&bytes))
+        .map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
 fn failed_outcome(
     profile_hash: String,
     source_hash: String,
@@ -3249,6 +3259,25 @@ mod tests {
         assert_eq!(compiled.subjects[0].events.len(), 2);
         assert_eq!(compiled.subjects[0].events[0].source_row, 3);
         assert_eq!(compiled.subjects[0].events[1].source_row, 4);
+    }
+
+    #[test]
+    fn scenario_fingerprint_is_deterministic_and_content_sensitive() {
+        let records = vec![
+            event(0.0, None, 0, EventKind::BolusDose { amount: 10.0 }),
+            event(1.0, None, 1, EventKind::Observation { value: 0.5 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let first = scenario_fingerprint(&population).unwrap();
+        let second = scenario_fingerprint(&population).unwrap();
+        assert_eq!(first, second);
+
+        let changed_records = vec![
+            event(0.0, None, 0, EventKind::BolusDose { amount: 20.0 }),
+            event(1.0, None, 1, EventKind::Observation { value: 0.5 }),
+        ];
+        let changed_population = compile_events(&changed_records).unwrap();
+        assert_ne!(first, scenario_fingerprint(&changed_population).unwrap());
     }
 
     #[test]
