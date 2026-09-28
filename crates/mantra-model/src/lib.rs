@@ -4177,9 +4177,10 @@ impl ExecutableModelPlan {
     /// order), and each resolved value is applied via `ResidualError::scaled_by_effect`. `eta`/
     /// `group` need only be as long as `eta_dimension()`/`group_dimension()`; pass `&[]` for
     /// `group` when the plan has no group chain. An `Occasion`/`Period`-level binding is
-    /// explicitly rejected here — no production path resolves occasion/period-instance values for
-    /// a residual scale yet, only the `Subject`/`Group` values already available to every
-    /// stochastic-simulation caller.
+    /// explicitly rejected here — this method has no per-record occasion/period-instance context
+    /// (its four plain-eta call sites, plus `diagnostics.rs`/`simulate.rs`, are all eta-only); use
+    /// [`Self::resolved_endpoint_residual_occasion_aware`] instead where that context exists
+    /// (issue #81 axis 3 phase 8).
     pub fn resolved_endpoint_residual(
         &self,
         endpoint: usize,
@@ -4203,9 +4204,67 @@ impl ExecutableModelPlan {
                 ResidualEffectLevel::Occasion | ResidualEffectLevel::Period => {
                     return Err(MantraError::Unsupported(format!(
                         "residual-effect binding {} is bound at {:?}, which resolved_endpoint_\
-residual does not yet support (issue #81 axis 3 phase 3 covers Subject/Group only)",
+residual does not support — use resolved_endpoint_residual_occasion_aware instead (issue #81 \
+axis 3 phase 8)",
                         binding.id.0, binding.level
                     )));
+                }
+            };
+            residual = residual.scaled_by_effect(binding.scale_index, effect_value);
+        }
+        Ok(residual)
+    }
+
+    /// [`Self::resolved_endpoint_residual`]'s occasion/period-aware sibling (issue #81 axis 3
+    /// phase 8), for a caller that already knows which occasion group/period group a record's own
+    /// active latent draw belongs to. `kappa` is the subject's *full* occasion-block vector,
+    /// flattened one `kappa_dimension()`-wide segment per occasion group in `SubjectOccasionSchedule::
+    /// groups` order (exactly `occasion_execution.rs`'s own per-subject kappa layout); `occasion_group`
+    /// selects which segment this record's own `Occasion`-level binding reads. `rho` is the
+    /// analogous full period-block vector, `period_group` selecting a segment for a `Period`-level
+    /// binding — `None` is only valid when the plan has no period block (or no binding ever
+    /// resolves to `Period`); a `Period`-level binding with `period_group: None` is a caller
+    /// error, not silently treated as "no period effect". `Subject`/`Group` resolve identically to
+    /// `resolved_endpoint_residual`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolved_endpoint_residual_occasion_aware(
+        &self,
+        endpoint: usize,
+        eta: &[f64],
+        group: &[f64],
+        kappa: &[f64],
+        occasion_group: usize,
+        rho: &[f64],
+        period_group: Option<usize>,
+    ) -> Result<ResidualError> {
+        let mut residual = self.endpoint_residual(endpoint).clone();
+        for binding in &self.residual_effect_bindings {
+            if binding.endpoint != endpoint {
+                continue;
+            }
+            let effect_value = match binding.level {
+                ResidualEffectLevel::Subject => eta[binding.effect_index],
+                ResidualEffectLevel::Group(tier) => {
+                    let tier_offset: usize = self.group_chain[..tier]
+                        .iter()
+                        .map(|t| t.group_effect_ids.len())
+                        .sum();
+                    group[tier_offset + binding.effect_index]
+                }
+                ResidualEffectLevel::Occasion => {
+                    let kappa_dimension = self.kappa_dimension();
+                    kappa[occasion_group * kappa_dimension + binding.effect_index]
+                }
+                ResidualEffectLevel::Period => {
+                    let period_group = period_group.ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "residual-effect binding {} is bound at Period, but no period group \
+was supplied to resolve it against",
+                            binding.id.0
+                        ))
+                    })?;
+                    let period_dimension = self.period_dimension();
+                    rho[period_group * period_dimension + binding.effect_index]
                 }
             };
             residual = residual.scaled_by_effect(binding.scale_index, effect_value);
@@ -21308,9 +21367,9 @@ mod tests {
     }
 
     /// An `Occasion`- or `Period`-level residual-effect binding is explicitly rejected by
-    /// `resolved_endpoint_residual` (issue #81 axis 3 phase 3 covers `Subject`/`Group` only) —
-    /// never silently skipped, which would leave the caller unaware the declared binding was
-    /// ignored.
+    /// `resolved_endpoint_residual` (it has no per-record occasion/period context; use
+    /// `resolved_endpoint_residual_occasion_aware` instead, issue #81 axis 3 phase 8) — never
+    /// silently skipped, which would leave the caller unaware the declared binding was ignored.
     #[test]
     fn resolved_endpoint_residual_rejects_an_occasion_level_binding() {
         let mut value = iov_fixture();
@@ -21323,7 +21382,104 @@ mod tests {
         );
         let eta = vec![0.0; plan.eta_dimension()];
         let error = plan.resolved_endpoint_residual(0, &eta, &[]).unwrap_err();
-        assert!(error.to_string().contains("phase 3"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("resolved_endpoint_residual_occasion_aware"),
+            "{error}"
+        );
+    }
+
+    /// `resolved_endpoint_residual_occasion_aware` reads an `Occasion`-level bound scale from the
+    /// caller-supplied `kappa`'s own `occasion_group` segment, not segment 0 regardless of which
+    /// group is active — proven with a subject who has two occasion groups (`kappa_dimension() ==
+    /// 1`, so each segment is a single scalar) with deliberately different values.
+    #[test]
+    fn resolved_endpoint_residual_occasion_aware_scales_by_the_records_own_occasion_group() {
+        let mut value = iov_fixture();
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "KAPPA_CL");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Occasion
+        );
+        assert_eq!(plan.kappa_dimension(), 1);
+
+        let eta = vec![0.0; plan.eta_dimension()];
+        let kappa = vec![0.3, -0.6]; // two occasion groups, one KAPPA_CL scalar each
+        let resolved_group_0 = plan
+            .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 0, &[], None)
+            .unwrap();
+        let resolved_group_1 = plan
+            .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 1, &[], None)
+            .unwrap();
+        match (resolved_group_0, resolved_group_1) {
+            (
+                ResidualError::Combined { sigma_add: a0, .. },
+                ResidualError::Combined { sigma_add: a1, .. },
+            ) => {
+                assert!(
+                    (a0 - 0.05 * 0.3f64.exp()).abs() < 1e-12,
+                    "group 0 must scale by exp(kappa[0]) = exp(0.3), got {a0}"
+                );
+                assert!(
+                    (a1 - 0.05 * (-0.6f64).exp()).abs() < 1e-12,
+                    "group 1 must scale by exp(kappa[1]) = exp(-0.6), not reuse group 0's value: \
+got {a1}"
+                );
+            }
+            other => panic!("expected two Combined results, got {other:?}"),
+        }
+    }
+
+    /// The `Period`-level sibling of the occasion-group test above, on a plan with both an
+    /// occasion and a nested period block: `resolved_endpoint_residual_occasion_aware` reads a
+    /// `Period`-level bound scale from `rho`'s own `period_group` segment, and a `Period`-level
+    /// binding with `period_group: None` is a caller error (not silently treated as unbound).
+    #[test]
+    fn resolved_endpoint_residual_occasion_aware_scales_by_the_records_own_period_group() {
+        let mut value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ));
+        push_residual_effect_binding(
+            &mut value,
+            "ROG_SIGMA_ADD",
+            "SIGMA_ADD",
+            "KAPPA_PERIOD_SYNTHETIC",
+        );
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Period
+        );
+        assert_eq!(plan.period_dimension(), 1);
+
+        let eta = vec![0.0; plan.eta_dimension()];
+        let kappa = vec![0.0; plan.kappa_dimension()];
+        let rho = vec![0.2, 0.7];
+        let resolved = plan
+            .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 0, &rho, Some(1))
+            .unwrap();
+        match resolved {
+            ResidualError::Combined { sigma_add, .. } => {
+                assert!(
+                    (sigma_add - 0.05 * 0.7f64.exp()).abs() < 1e-12,
+                    "must read rho[1] (period_group=1), not rho[0]: got {sigma_add}"
+                );
+            }
+            other => panic!("expected Combined, got {other:?}"),
+        }
+
+        let error = plan
+            .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 0, &rho, None)
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("no period group"),
+            "a Period-level binding with no supplied period group must error, not silently skip: \
+{error}"
+        );
     }
 
     #[test]
