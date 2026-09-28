@@ -120,6 +120,7 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         categorical_breakpoints,
         active_covariates,
         &recompute,
+        None,
     )?
     .into_iter()
     .map(

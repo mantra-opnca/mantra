@@ -4,13 +4,11 @@
 
 pub use mantra_data::AnalysisProbeSide;
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
+use mantra_types::SemanticId;
 
 /// An internal-only trajectory sample: never a [`crate::Prediction`], never scored, never present
 /// in a [`crate::simulate::SimulationReport`]. Produced by a kernel's forward loop when it answers
 /// an `EventKind::AnalysisProbe` record.
-// Wired in starting with the per-kernel batched probe entry points (issue #64 stage 1); unread
-// until then.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct TrajectoryPoint {
     pub time: f64,
@@ -36,15 +34,23 @@ pub(crate) struct TrajectoryPoint {
 /// tiebreak among same-time/same-side probes is deterministic and collision-free with every real
 /// record.
 ///
+/// Every injected probe carries `endpoint` in its own `EventRecord.endpoint` field, exactly like
+/// an `Observation` record — a kernel resolves it the same way, through
+/// `ExecutableModelPlan::endpoint_index`, so a kernel with more than one structural readout (e.g.
+/// `generic_ode`'s `endpoint_compartment`) answers a probe with the *same* per-endpoint accessor
+/// an observation of that endpoint would use.
+///
 /// Injection happens on the *raw* scenario, before any kernel-internal dose lowering
 /// (`mantra_data::lower_doses_for_execution` and friends): `AnalysisProbe` carries no state
 /// action, so every existing lowering pass already passes it through unchanged alongside the
 /// other observation-like record kinds it already forwards.
-// Wired in starting with `derived_metrics::trajectory::TrajectoryEvaluator` (issue #64 stage 1);
-// unread until then.
+// Called directly by this module's own tests today (exercising the one-compartment-linear kernel
+// end to end); wired into production dispatch starting with `derived_metrics::trajectory::
+// TrajectoryEvaluator` (issue #64 stage 1).
 #[allow(dead_code)]
 pub(crate) fn lower_probes_for_execution(
     subject: &SubjectEvents,
+    endpoint: &SemanticId,
     probes: &[(f64, AnalysisProbeSide)],
 ) -> SubjectEvents {
     if probes.is_empty() {
@@ -67,7 +73,7 @@ pub(crate) fn lower_probes_for_execution(
             time: *time,
             order: Some(order),
             source_row: next_source_row + index,
-            endpoint: None,
+            endpoint: Some(endpoint.clone()),
             event: EventKind::AnalysisProbe { side: *side },
         });
     }
@@ -82,6 +88,10 @@ pub(crate) fn lower_probes_for_execution(
 mod tests {
     use super::*;
     use mantra_types::SubjectId;
+
+    fn endpoint_id() -> SemanticId {
+        SemanticId("CONC".into())
+    }
 
     fn record(time: f64, order: Option<i32>, source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
@@ -109,7 +119,7 @@ mod tests {
             0,
             EventKind::Observation { value: 1.0 },
         )]);
-        let lowered = lower_probes_for_execution(&original, &[]);
+        let lowered = lower_probes_for_execution(&original, &endpoint_id(), &[]);
         assert_eq!(lowered, original);
     }
 
@@ -121,7 +131,11 @@ mod tests {
             0,
             EventKind::BolusDose { amount: 10.0 },
         )]);
-        let lowered = lower_probes_for_execution(&original, &[(1.0, AnalysisProbeSide::Before)]);
+        let lowered = lower_probes_for_execution(
+            &original,
+            &endpoint_id(),
+            &[(1.0, AnalysisProbeSide::Before)],
+        );
         assert_eq!(lowered.events.len(), 2);
         assert!(matches!(
             lowered.events[0].event,
@@ -129,6 +143,7 @@ mod tests {
                 side: AnalysisProbeSide::Before
             }
         ));
+        assert_eq!(lowered.events[0].endpoint, Some(endpoint_id()));
         assert!(matches!(
             lowered.events[1].event,
             EventKind::BolusDose { .. }
@@ -143,7 +158,11 @@ mod tests {
             0,
             EventKind::BolusDose { amount: 10.0 },
         )]);
-        let lowered = lower_probes_for_execution(&original, &[(1.0, AnalysisProbeSide::After)]);
+        let lowered = lower_probes_for_execution(
+            &original,
+            &endpoint_id(),
+            &[(1.0, AnalysisProbeSide::After)],
+        );
         assert_eq!(lowered.events.len(), 2);
         assert!(matches!(
             lowered.events[0].event,
@@ -165,6 +184,7 @@ mod tests {
         ]);
         let lowered = lower_probes_for_execution(
             &original,
+            &endpoint_id(),
             &[
                 (0.5, AnalysisProbeSide::After),
                 (1.5, AnalysisProbeSide::After),
@@ -190,6 +210,7 @@ mod tests {
         let original = subject(vec![]);
         let lowered = lower_probes_for_execution(
             &original,
+            &endpoint_id(),
             &[
                 (2.0, AnalysisProbeSide::After),
                 (0.5, AnalysisProbeSide::After),

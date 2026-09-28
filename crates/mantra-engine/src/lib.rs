@@ -1094,6 +1094,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1140,6 +1141,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1192,6 +1194,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -1247,6 +1250,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1302,6 +1306,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(
@@ -1361,6 +1366,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(
@@ -1443,6 +1449,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
+            None,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
@@ -3905,6 +3912,11 @@ fn simulate_subject_forward<T: DualNumber>(
     mut categorical_breakpoints: Vec<covariates::CategoricalCovariateBreakpoint>,
     mut active_covariates: ActiveCovariates,
     recompute: &RecomputeClearanceVolume<'_, T>,
+    // Issue #64 stage 1: when `Some`, an `EventKind::AnalysisProbe` record (injected only by
+    // `derived_metrics::probe::lower_probes_for_execution`) pushes a `TrajectoryPoint` here
+    // instead of a `Prediction`, using the exact same `state.central.divide(&v)` readout an
+    // `Observation` of the same endpoint would use. Every existing caller passes `None`.
+    mut probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
@@ -3993,12 +4005,19 @@ fn simulate_subject_forward<T: DualNumber>(
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!(
-                    "analysis probes are not yet lowered into one-compartment-linear execution"
-                )
+            // Issue #64 stage 1: the exact same readout `EventKind::Observation` uses below,
+            // pushed to the caller's probe sink instead of a `Prediction` — never scored, never
+            // in a `SimulationReport`.
+            EventKind::AnalysisProbe { side } => {
+                let ratio = state.central.divide(&v);
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: ratio.value(),
+                        side,
+                    });
+                }
             }
             EventKind::Reset { ref compartments } => {
                 for index in initial_state::reset_indices(model, compartments)? {
@@ -4167,6 +4186,65 @@ instantaneous extravascular dose"
         predictions.iter_mut().map(|(prediction, _)| prediction),
     )?;
     Ok(predictions)
+}
+
+/// Batched trajectory-probe evaluation for `one_compartment_linear` (issue #64 stage 1): the
+/// value-only analogue of `OneCompartmentLinearDispatch::simulate_subject` (this file's own
+/// `KernelDispatch` impl), returning every probe in `subject`'s own event stream — already merged
+/// by `derived_metrics::probe::lower_probes_for_execution` — instead of predictions. Shares the
+/// exact same `simulate_subject_forward` call every other one-compartment-linear entry point
+/// uses, so a probe's readout can never drift from a real prediction's.
+// Called directly by this module's own tests today; wired into production dispatch starting with
+// `derived_metrics::trajectory::TrajectoryEvaluator` (issue #64 stage 1).
+#[allow(dead_code)]
+pub(crate) fn evaluate_probes_one_compartment_linear(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let (breakpoints, categorical_breakpoints, active_covariates) =
+        initial_series_covariate_state(model, subject)?;
+    let bound;
+    let covariate_model = if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
+    {
+        model
+    } else {
+        bound = model
+            .with_covariates(&active_covariates.numeric)?
+            .with_categorical_covariates(&active_covariates.categorical)?;
+        &bound
+    };
+    let individual = covariate_model.individual_values(eta)?;
+    let initial = initial_state::value_style(model, eta)?;
+    let recompute = |covariate_values: &ActiveCovariates| -> Result<(
+        ForwardValue,
+        ForwardValue,
+        Option<ForwardValue>,
+    )> {
+        let individual = model
+            .with_covariates(&covariate_values.numeric)?
+            .with_categorical_covariates(&covariate_values.categorical)?
+            .individual_values(eta)?;
+        Ok((individual.clearance, individual.volume, individual.absorption_rate))
+    };
+    let mut probes = Vec::new();
+    simulate_subject_forward(
+        model,
+        subject,
+        individual.clearance,
+        individual.volume,
+        individual.absorption_rate,
+        &initial,
+        dose_events::styles::value_style(model, eta).as_ref(),
+        breakpoints,
+        categorical_breakpoints,
+        active_covariates,
+        &recompute,
+        Some(&mut probes),
+    )?;
+    Ok(probes)
 }
 
 fn normal_cdf(z: f64) -> f64 {
@@ -8578,6 +8656,81 @@ mod tests {
         );
         let error = reject_group_residual_effect_bindings(&group_model, "test").unwrap_err();
         assert!(error.to_string().contains("Group-level"), "{error}");
+    }
+
+    /// Issue #64 stage 1: `EventKind::AnalysisProbe` on `one_compartment_linear` reads out the
+    /// exact same `state.central.divide(&v)` an `Observation` uses, and matches the closed-form
+    /// oral (Bateman) solution independently computed here rather than by calling into any
+    /// production formula. `fixtures/one_compartment_oral.model.json` has
+    /// `CL=4.0, V=20.0, Ka=1.2` and a single 100 mg extravascular dose at `t=0`
+    /// (`fixtures/one_compartment_oral.events.json`), so at `eta = 0` (the typical/population
+    /// values) `C(t) = Dose*Ka/(V*(Ka-k)) * (exp(-k*t) - exp(-Ka*t))` with `k = CL/V`.
+    #[test]
+    fn analysis_probe_matches_the_closed_form_bateman_solution() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let subject = population
+            .subjects
+            .iter()
+            .find(|subject| subject.subject.0 == "subject-1")
+            .unwrap();
+        let endpoint = model.endpoints[0].id.clone();
+
+        let probe_times = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
+        let with_probes = derived_metrics::probe::lower_probes_for_execution(
+            subject,
+            &endpoint,
+            &probe_times
+                .iter()
+                .map(|&time| (time, derived_metrics::probe::AnalysisProbeSide::After))
+                .collect::<Vec<_>>(),
+        );
+
+        let eta = vec![0.0, 0.0, 0.0];
+        let probes = evaluate_probes_one_compartment_linear(&model, &with_probes, &eta).unwrap();
+        assert_eq!(probes.len(), probe_times.len());
+
+        let dose = 100.0_f64;
+        let cl = 4.0_f64;
+        let v = 20.0_f64;
+        let ka = 1.2_f64;
+        let k = cl / v;
+        for point in &probes {
+            let expected =
+                dose * ka / (v * (ka - k)) * ((-k * point.time).exp() - (-ka * point.time).exp());
+            assert!(
+                (point.value - expected).abs() < 1e-9,
+                "time {}: probe {} vs closed-form {}",
+                point.time,
+                point.value,
+                expected
+            );
+            assert_eq!(point.endpoint, 0);
+        }
+
+        // A probe at an existing observation's own time reads the identical value a real
+        // prediction would — same formula, not a second one.
+        let predictions =
+            simulate_subject_predictions(&model, subject, &eta, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let observation_at_one = predictions
+            .iter()
+            .find(|prediction| prediction.time == 1.0)
+            .unwrap()
+            .prediction;
+        let probe_at_one = probes.iter().find(|point| point.time == 1.0).unwrap().value;
+        assert!((observation_at_one - probe_at_one).abs() < 1e-12);
     }
 
     fn assert_residual_effect_binding_rejection<T: std::fmt::Debug>(
