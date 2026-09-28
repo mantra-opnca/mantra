@@ -1,6 +1,7 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod covariates;
+pub mod derived_metrics;
 pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;

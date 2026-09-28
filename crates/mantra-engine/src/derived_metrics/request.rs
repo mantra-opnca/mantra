@@ -1,0 +1,308 @@
+//! The `mantra.derived-metric-request/v1alpha1` request contract (issue #64): target endpoint,
+//! trajectory semantics, the metric list, the population layer, and numerical policy. Schema-
+//! stable across all four of the issue's staged phases — `PopulationSpec` and `regimen` are
+//! complete now even though only `Typical`/`Individual` and no `regimen` are implemented in
+//! Stage 1, so later stages need no breaking schema change.
+
+use mantra_data::{DoseAdministration, DoseTagValue};
+use mantra_types::SemanticId;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+pub const DERIVED_METRIC_REQUEST_SCHEMA: &str = "mantra.derived-metric-request/v1alpha1";
+
+fn default_absolute_tolerance() -> f64 {
+    1e-8
+}
+
+fn default_relative_tolerance() -> f64 {
+    1e-6
+}
+
+fn default_maximum_refinements() -> usize {
+    20
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DerivedMetricRequest {
+    pub schema_version: String,
+    pub target: EndpointTarget,
+    pub trajectory: TrajectorySpec,
+    pub metrics: Vec<MetricSpec>,
+    #[serde(default)]
+    pub population: PopulationSpec,
+    #[serde(default)]
+    pub numerics: NumericsPolicy,
+    /// Stage 3 (issue #64): repeated-dosing steady-state certification. Accepted by the schema
+    /// now; rejected as `MantraError::Unsupported` at compute time until Stage 3 lands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regimen: Option<PeriodicRegimen>,
+}
+
+/// A declared compiled endpoint id, generic across PK and PD: a PD response must be declared as
+/// an endpoint before it can be analysed. No PK-specific concentration accessor exists anywhere
+/// in this module.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndpointTarget {
+    pub endpoint: SemanticId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<Scale>,
+}
+
+/// An explicit multiplicative factor plus resulting unit label, recorded verbatim in the report's
+/// provenance and never inferred or silently converted (the current `Unit` type validates a
+/// non-empty symbol but performs no dimensional algebra).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Scale {
+    pub factor: f64,
+    pub output_unit: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventSide {
+    Before,
+    After,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SampleInterpolation {
+    /// `linear_up_log_down` is deferred until an explicit non-positive-value policy is designed.
+    LinearTrapezoid,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Window {
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is
+/// required by validation when the answer can differ; existing source-record ordering remains
+/// authoritative — no simultaneous record is dropped or reordered.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TrajectorySpec {
+    /// Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between
+    /// event boundaries.
+    ContinuousPrediction {
+        window: Window,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        event_side: Option<EventSide>,
+    },
+    /// Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral
+    /// must name its interpolation rule. Never labeled as the continuous-trajectory metric.
+    SampledPrediction {
+        times: Vec<f64>,
+        interpolation: SampleInterpolation,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        event_side: Option<EventSide>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TiePolicy {
+    First,
+    Last,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CrossingDirection {
+    Rising,
+    Falling,
+    Either,
+}
+
+/// Whether an exact-equality boundary counts as "above"/"below" a threshold: `Strict` requires
+/// `value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BoundaryConvention {
+    Strict,
+    NonStrict,
+}
+
+/// The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,
+/// `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains
+/// only the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally
+/// absent from v1.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MetricKind {
+    Integral,
+    Maximum,
+    Minimum,
+    TimeOfMaximum {
+        tie: TiePolicy,
+    },
+    TimeOfMinimum {
+        tie: TiePolicy,
+    },
+    ValueAtTime {
+        time: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        event_side: Option<EventSide>,
+    },
+    FirstCrossing {
+        threshold: f64,
+        direction: CrossingDirection,
+    },
+    DurationAbove {
+        threshold: f64,
+        boundary: BoundaryConvention,
+    },
+    DurationBelow {
+        threshold: f64,
+        boundary: BoundaryConvention,
+    },
+    /// `integral / (window.end - window.start)`.
+    TimeWeightedAverage,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MetricSpec {
+    /// User-facing report key; CLI/R alias resolution (`auc`, `cmax`, ...) happens upstream of
+    /// this type.
+    pub id: String,
+    #[serde(flatten)]
+    pub kind: MetricKind,
+}
+
+/// Stage 1 implements `Typical`/`Individual`; `Population`/`ParameterUncertainty` are accepted by
+/// the schema now and rejected as `MantraError::Unsupported` at compute time until Stage 2 lands.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PopulationSpec {
+    /// Fixed population parameters at their supplied/fit values, all random effects exactly zero,
+    /// no residual noise.
+    #[default]
+    Typical,
+    /// An explicit typed latent-effect vector or a referenced EBE/mode result; the report states
+    /// its source.
+    Individual { source: IndividualEffectSource },
+    /// Draws the supported subject/group/occasion/period effects, computes the metric separately
+    /// for every draw, then summarizes the *distribution of metrics* — never a metric of the mean
+    /// curve.
+    Population {
+        draws: usize,
+        #[serde(default)]
+        quantiles: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seed: Option<u64>,
+    },
+    /// Uses per-replicate `ExecutableModelPlan`s (issue #24) as an outer draw axis, with the inner
+    /// variability axis kept separate: the report states `parameter_draw` and `variability_draw`
+    /// ids so epistemic parameter uncertainty is never conflated with population variability.
+    ParameterUncertainty {
+        variability_draws: usize,
+        #[serde(default)]
+        quantiles: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seed: Option<u64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum IndividualEffectSource {
+    /// Stage 1: supported.
+    Explicit { eta: Vec<f64> },
+    /// Stage 1: type exists; rejected as `MantraError::Unsupported` at compute time until a later
+    /// stage wires an EBE lookup.
+    Ebe {
+        diagnostics_report: PathBuf,
+        subject: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NumericsPolicy {
+    #[serde(default = "default_absolute_tolerance")]
+    pub absolute_tolerance: f64,
+    #[serde(default = "default_relative_tolerance")]
+    pub relative_tolerance: f64,
+    #[serde(default = "default_maximum_refinements")]
+    pub maximum_refinements: usize,
+}
+
+impl Default for NumericsPolicy {
+    fn default() -> Self {
+        Self {
+            absolute_tolerance: default_absolute_tolerance(),
+            relative_tolerance: default_relative_tolerance(),
+            maximum_refinements: default_maximum_refinements(),
+        }
+    }
+}
+
+/// Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one
+/// canonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose
+/// routes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any
+/// other canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not
+/// reimplemented.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PeriodicRegimen {
+    pub cycle: Vec<RegimenAction>,
+    pub period: f64,
+    pub burn_in: BurnInPolicy,
+}
+
+/// The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration
+/// and a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields
+/// exactly. Deliberately not a raw `EventKind` reuse: `EventKind`'s own `#[derive(Deserialize)]`
+/// carries no allow-list (only `EventRecord`'s custom `Deserialize` impl restricts which `kind`
+/// strings a *document* may name), so embedding it here would let a request author an
+/// `occasion_switch` or `analysis_probe` record — exactly the authoring hole those variants are
+/// designed never to have.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RegimenAction {
+    Dose {
+        administration: DoseAdministration,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        amount: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rate: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lag: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<f64>,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        tags: BTreeMap<String, DoseTagValue>,
+    },
+    Reset {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        compartments: Vec<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum BurnInPolicy {
+    /// A finite repeated-dose simulation, reported as such and never called converged steady
+    /// state.
+    FixedCycles { count: usize },
+    /// Compares the complete component state at the same phase of successive cycles under a
+    /// declared scaled norm; endpoint equality alone is insufficient because hidden compartments
+    /// can differ.
+    PeriodicConvergence {
+        absolute_tolerance: f64,
+        relative_tolerance: f64,
+        consecutive_cycles: usize,
+        maximum_cycles: usize,
+    },
+}
