@@ -85,13 +85,10 @@ pub fn fit_trust_region_group_chain_experimental(
         "fit_trust_region_group_chain_experimental",
     )?;
     initial.reject_any_held("fit_trust_region_group_chain_experimental")?;
-    // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
-    // residual-effect binding at any level yet (phase 9 adds Group). Without this guard a declared
-    // binding was silently unapplied rather than rejected.
-    mantra_engine::reject_residual_effect_bindings(
-        initial,
-        "fit_trust_region_group_chain_experimental",
-    )?;
+    // Issue #81 axis 3 phase 9d: no guard needed any more, mirroring `fit_trust_region_group_
+    // experimental`'s identical phase 9d change — this fitter's identity metric uses gradient/
+    // Hessian from `population_group_chain_laplace_nll_closure`, already confirmed to need zero
+    // changes for a Subject- or Group-level residual-effect binding (phase 9b).
     let fit = &config.fit;
 
     let mut model = initial.clone();

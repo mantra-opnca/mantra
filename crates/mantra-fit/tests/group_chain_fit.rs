@@ -532,11 +532,11 @@ fn a_forest_of_unrelated_root_tiers_is_rejected_by_name() {
     assert!(error.to_string().contains("forest"), "{error}");
 }
 
-/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
-/// Subject-level one) passed through this experimental fitter silently unapplied rather than
-/// erroring, since no engine-level closure/information-module support exists for it here yet.
+/// Issue #81 axis 3 phase 9d: a Subject-level residual-effect binding now fits end to end through
+/// this experimental fitter (phase 5 only proved it was rejected rather than silently unapplied;
+/// phase 9a/9c built the real support).
 #[test]
-fn a_residual_effect_binding_is_rejected_by_name() {
+fn fits_a_subject_level_residual_effect_binding() {
     use mantra_model::{ExecutableModelPlan, ResidualEffectBinding, SemanticId as Sid};
 
     let population = generate_population(1);
@@ -555,8 +555,70 @@ fn a_residual_effect_binding_is_rejected_by_name() {
     });
     let plan: ExecutableModelPlan = model.compile().unwrap();
     let config = fit_config();
-    let error =
+    let result =
         fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
-            .expect_err("a residual-effect binding must be rejected, not silently unapplied");
-    assert!(error.to_string().contains("residual-effect"), "{error}");
+            .expect("a Subject-level residual-effect binding should fit end to end");
+    assert!(
+        result.converged,
+        "fit did not converge: {:?}",
+        result.iterations.last()
+    );
+}
+
+/// The `Group`-level (second-tier, `KAPPA_STUDY`) sibling of the test above — exercises the
+/// multi-tier flat-offset case on the real multi-tier fitter, not just the single-tier one.
+#[test]
+fn fits_a_group_level_residual_effect_binding_on_the_second_tier() {
+    use mantra_model::{ExecutableModelPlan, ResidualEffectBinding, SemanticId as Sid};
+
+    let population = generate_population(1);
+    let mut model = group_chain_model(
+        TRUE_CL,
+        TRUE_V,
+        TRUE_SIGMA_ADD,
+        TRUE_OMEGA_VAR,
+        TRUE_SIGMA_SITE_VAR,
+        Some(TRUE_SIGMA_STUDY_VAR),
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: Sid("ROG_SIGMA".into()),
+        scale: Sid("SIGMA".into()),
+        effect: Sid("KAPPA_STUDY".into()),
+    });
+    let plan: ExecutableModelPlan = model.compile().unwrap();
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(1)
+    );
+    // This identity-metric MVP fitter (see the module doc) is documented as needing many
+    // iterations on some cohorts (phase 4b-ii-F's own "minutes-per-fit" finding); the bar here is
+    // material progress toward a stationary point, not `converged`, mirroring how this project's
+    // own Euclidean-comparator tests treat plain-gradient trust-region convergence on a hard
+    // landscape.
+    let config = GroupChainFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            ..fit_config().fit
+        },
+        ..fit_config()
+    };
+    let result =
+        fit_trust_region_group_chain_experimental(&plan, &population, &eta_policy(), &config)
+            .expect("a Group-level residual-effect binding should fit end to end");
+    let first_gradient_norm = result
+        .iterations
+        .first()
+        .expect("at least one iteration")
+        .gradient_norm;
+    let last_gradient_norm = result
+        .iterations
+        .last()
+        .expect("at least one iteration")
+        .gradient_norm;
+    assert!(
+        result.converged || last_gradient_norm < 0.1 * first_gradient_norm,
+        "expected convergence or the gradient norm to shrink by an order of magnitude, went from \
+{first_gradient_norm} to {last_gradient_norm}: {:?}",
+        result.iterations.last()
+    );
 }

@@ -152,10 +152,11 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         ));
     }
     initial.reject_any_held("fit_trust_region_group_experimental")?;
-    // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
-    // residual-effect binding at any level yet (phase 9 adds Group). Without this guard a declared
-    // binding was silently unapplied rather than rejected.
-    mantra_engine::reject_residual_effect_bindings(initial, "fit_trust_region_group_experimental")?;
+    // Issue #81 axis 3 phase 9d: no guard needed any more. This fitter uses an identity metric
+    // (see the module doc) with gradient/Hessian from `population_group_laplace_nll_closure`,
+    // already confirmed to need zero changes for a Subject- or Group-level residual-effect binding
+    // (phase 9b) — the only two levels a group-only (no occasion/period block) model could ever
+    // declare.
     let fit = &config.fit;
 
     let mut model = initial.clone();

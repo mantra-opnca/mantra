@@ -375,11 +375,11 @@ fn a_chained_group_model_is_rejected_by_name() {
     assert!(error.to_string().contains("unparented"), "{error}");
 }
 
-/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
-/// Subject-level one) passed through this experimental fitter silently unapplied rather than
-/// erroring, since no engine-level closure/information-module support exists for it here yet.
+/// Issue #81 axis 3 phase 9d: a Subject-level residual-effect binding now fits end to end through
+/// this experimental fitter (phase 5 only proved it was rejected rather than silently unapplied;
+/// phase 9a/9c built the real support).
 #[test]
-fn a_residual_effect_binding_is_rejected_by_name() {
+fn fits_a_subject_level_residual_effect_binding() {
     use mantra_model::{ExecutableModelPlan, ResidualEffectBinding};
 
     let population = generate_population(1);
@@ -401,7 +401,49 @@ fn a_residual_effect_binding_is_rejected_by_name() {
         logdet_step: 1e-4,
     };
     let policy = RuntimePolicy::default();
-    let error = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
-        .expect_err("a residual-effect binding must be rejected, not silently unapplied");
-    assert!(error.to_string().contains("residual-effect"), "{error}");
+    let result = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+        .expect("a Subject-level residual-effect binding should fit end to end");
+    assert!(
+        result.converged,
+        "fit did not converge: {:?}",
+        result.iterations.last()
+    );
+}
+
+/// The `Group`-level sibling of the test above (`SIGMA` bound to the group-level `KAPPA_SITE`) —
+/// the genuinely new capability this phase adds, verified end to end through the real fitter.
+#[test]
+fn fits_a_group_level_residual_effect_binding() {
+    use mantra_model::{ExecutableModelPlan, ResidualEffectBinding};
+
+    let population = generate_population(1);
+    let mut model = group_model(
+        TRUE_CL,
+        TRUE_V,
+        TRUE_SIGMA_ADD,
+        TRUE_OMEGA_VAR,
+        TRUE_SIGMA_GROUP_VAR,
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: SemanticId("ROG_SIGMA".into()),
+        scale: SemanticId("SIGMA".into()),
+        effect: SemanticId("KAPPA_SITE".into()),
+    });
+    let plan: ExecutableModelPlan = model.compile().unwrap();
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(0)
+    );
+    let config = GroupFitConfig {
+        fit: FitConfig::default(),
+        logdet_step: 1e-4,
+    };
+    let policy = RuntimePolicy::default();
+    let result = fit_trust_region_group_experimental(&plan, &population, &policy, &config)
+        .expect("a Group-level residual-effect binding should fit end to end");
+    assert!(
+        result.converged,
+        "fit did not converge: {:?}",
+        result.iterations.last()
+    );
 }
