@@ -351,6 +351,8 @@ stops), the directional/adjoint sensitivity primitives, and every non-plain stru
 A plain `fixed` read of a residual id outside its own likelihood remains a constant (the pre-#97
 behaviour); use `sigma` to differentiate it.
 
+*Worked examples.* `validation/omega_sigma_leaves/fixtures/` has runnable packages and cohorts using each leaf in each form (a mean-scale rate constant reading a covariance in variance and SD/correlation spellings, a mean-scale volume reading `sigma`), each beside its leaf-free control.
+
 *Interop.* The PharmPy adapter maps an `omega` leaf to the covariance parameter of its cell
 (`variance`), or to its exact algebraic function (`sd`: `sqrt(omega_ii)`; off the diagonal
 `omega_ij / sqrt(omega_ii omega_jj)`, and a structural zero for an off-diagonal cell of a diagonal
