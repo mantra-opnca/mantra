@@ -61,4 +61,6 @@ decision can bind into it).
 A candidate that moves event times must not land on another dose/reset without explicit `order`:
 that candidate fails, it is never silently reordered.
 
-Evidence: `validation/decision/README.md`.
+Evidence: `validation/decision/README.md` (enumeration, multi-target, joint attainment, bands) and
+`validation/pediatric_ads/README.md` (the pediatric accurate-dose-selection workflow: an openly authored analogue
+of Zou et al. 2025, six fixed weight groups, simulated-trial re-estimation and the 60-140 % accuracy rule).

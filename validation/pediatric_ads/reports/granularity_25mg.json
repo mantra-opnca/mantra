@@ -1,0 +1,343 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "pediatric-ads-oral",
+  "model_hash": "d5433bf2d69cf8e11b0d80aa1e26ab224ad0150ec5fef8a50258cacabf30ecc4",
+  "template_fingerprint": "19b2492ef313d89063afc44277419fb94dcdd893613ce558c26de6e0f4447923",
+  "request_hash": "ae9a595da65dfadcaa3801f25636a0a59e8dd660d5fa51157c5e02d1a24cbaec",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            25.0,
+            50.0,
+            75.0,
+            100.0,
+            125.0,
+            150.0,
+            175.0,
+            200.0
+          ]
+        },
+        "unit": "mg",
+        "bands": {
+          "covariate": "WT",
+          "cutpoints": [
+            6.0,
+            8.0,
+            12.0,
+            20.0,
+            40.0
+          ]
+        }
+      }
+    ],
+    "criteria": [
+      {
+        "id": "log_auc_rmse",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 50.9,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "population",
+      "draws": 1,
+      "quantiles": [],
+      "seed": 20260928
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": true
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate_separable",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Population { draws: 1, quantiles: [], seed: Some(20260928) }",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          25.0,
+          50.0,
+          50.0,
+          75.0,
+          100.0,
+          175.0
+        ]
+      },
+      "fingerprint": "048172a465eeb29c5987e5cf00c6ed07e3c202e8291ac865932ef4f7068f3d10",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 600,
+          "subjects": 600,
+          "source_rows": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            36,
+            38,
+            40,
+            42,
+            44,
+            46,
+            48,
+            50,
+            52,
+            54,
+            56,
+            58,
+            60,
+            62
+          ],
+          "truncated": true
+        }
+      ],
+      "criteria": [
+        {
+          "id": "log_auc_rmse",
+          "role": "objective",
+          "value": 0.34850591287391924,
+          "denominators": {
+            "requested": 600,
+            "evaluated": 600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.34850591287391924,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "rule": "per-band argmin of the band's Rmse over the additive per-subject loss (first value on an exact tie); the assembled candidate is re-evaluated by the ordinary evaluator. A band with no subject takes the first domain value and is marked `selected_value: null` in its group table."
+  },
+  "group_tables": [
+    {
+      "decision": "dose",
+      "band": 0,
+      "subjects": 73,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        0.3321229088389039,
+        0.6884500850715272,
+        1.0640200658633119,
+        1.3410918837017747,
+        1.5586552370835518,
+        1.7374684499169366,
+        1.8891761636641395,
+        2.0208902467137984
+      ],
+      "selected_value": 25.0
+    },
+    {
+      "decision": "dose",
+      "band": 1,
+      "subjects": 45,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        0.4875424379171311,
+        0.43200763822280064,
+        0.7760201368007751,
+        1.0471244424765889,
+        1.26247245571368,
+        1.4401875725996853,
+        1.5912569017921998,
+        1.7225604849808251
+      ],
+      "selected_value": 50.0
+    },
+    {
+      "decision": "dose",
+      "band": 2,
+      "subjects": 67,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        0.6804381742972174,
+        0.30846629350107824,
+        0.5704604065689273,
+        0.8295859372289645,
+        1.0409612447939331,
+        1.2167910426551334,
+        1.3667808096217466,
+        1.4973911406530451
+      ],
+      "selected_value": 50.0
+    },
+    {
+      "decision": "dose",
+      "band": 3,
+      "subjects": 95,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        1.0205864766019834,
+        0.409309933413468,
+        0.31888869519748525,
+        0.5043595094725856,
+        0.6977108081677142,
+        0.866387838170908,
+        1.0126985213456032,
+        1.1411084242245866
+      ],
+      "selected_value": 75.0
+    },
+    {
+      "decision": "dose",
+      "band": 4,
+      "subjects": 157,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        1.4692035478041583,
+        0.8119092648876034,
+        0.47704802660557294,
+        0.34747700899014117,
+        0.3896927023723392,
+        0.5012109636229968,
+        0.6221581765556286,
+        0.7370141904872282
+      ],
+      "selected_value": 100.0
+    },
+    {
+      "decision": "dose",
+      "band": 5,
+      "subjects": 163,
+      "values": [
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        150.0,
+        175.0,
+        200.0
+      ],
+      "loss": [
+        1.995062182372778,
+        1.3194529810870839,
+        0.9362097421286825,
+        0.6801067966882519,
+        0.5054238149245441,
+        0.40021464223567943,
+        0.3626014981505077,
+        0.3808416578316003
+      ],
+      "selected_value": 175.0
+    }
+  ]
+}

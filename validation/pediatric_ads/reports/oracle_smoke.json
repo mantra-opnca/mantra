@@ -1,0 +1,79 @@
+{
+ "tier": "smoke",
+ "typical": {
+  "candidates_compared": 240,
+  "worst_relative_deviation": 2.5504957606590828e-08,
+  "engine_doses": [
+   30.0,
+   35.0,
+   45.0,
+   65.0,
+   105.0,
+   175.0
+  ],
+  "oracle_doses": [
+   30.0,
+   35.0,
+   45.0,
+   65.0,
+   105.0,
+   175.0
+  ],
+  "ok": true
+ },
+ "population": {
+  "reference_draws_per_child": 400,
+  "rows": [
+   {
+    "band": "4-6",
+    "engine_dose": 25.0,
+    "reference_dose": 30.0,
+    "excess_loss": 0.017105647576748817,
+    "max_curve_deviation": 0.04814849347353197,
+    "ok": true
+   },
+   {
+    "band": "6-8",
+    "engine_dose": 35.0,
+    "reference_dose": 35.0,
+    "excess_loss": 0.0,
+    "max_curve_deviation": 0.02745620891802638,
+    "ok": true
+   },
+   {
+    "band": "8-12",
+    "engine_dose": 45.0,
+    "reference_dose": 45.0,
+    "excess_loss": 0.0,
+    "max_curve_deviation": 0.04260489532692233,
+    "ok": true
+   },
+   {
+    "band": "12-20",
+    "engine_dose": 65.0,
+    "reference_dose": 65.0,
+    "excess_loss": 0.0,
+    "max_curve_deviation": 0.0673725240473539,
+    "ok": true
+   },
+   {
+    "band": "20-40",
+    "engine_dose": 105.0,
+    "reference_dose": 105.0,
+    "excess_loss": 0.0,
+    "max_curve_deviation": 0.06456300623373669,
+    "ok": true
+   },
+   {
+    "band": "40+",
+    "engine_dose": 180.0,
+    "reference_dose": 175.0,
+    "excess_loss": 0.00029532214799621315,
+    "max_curve_deviation": 0.10394048400766313,
+    "ok": true
+   }
+  ],
+  "ok": true,
+  "note": "MANTRA draws one random-effect vector per child; the reference draws 400. A selection is accepted if it costs at most 5% more than the reference optimum; the curve deviation is Monte Carlo noise, not a tolerance."
+ }
+}

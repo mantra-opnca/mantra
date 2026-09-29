@@ -38,6 +38,20 @@ decision:
     python3 validation/scripts/decision_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_decision.py .
 
+# Pediatric accurate-dose-selection workflow (issue #66, stage 2), smoke tier: virtual population, per-group
+# dose selection with `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the
+# 60-140 % accuracy rule, an independent closed-form/Monte Carlo reference, and the README. Needs the release binary.
+pediatric-ads:
+    python3 validation/scripts/pediatric_ads_workflow.py . --tier smoke
+    python3 validation/scripts/pediatric_ads_oracle.py . --tier smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier smoke
+
+# On demand (not part of `just validation`): the paper-scale run, 30,000 virtual children and 500 trials.
+pediatric-ads-full:
+    python3 validation/scripts/pediatric_ads_workflow.py . --tier full --workers 8
+    python3 validation/scripts/pediatric_ads_oracle.py . --tier full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier full
+
 validation:
     cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .
@@ -140,6 +154,7 @@ validation:
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
     just decision
+    just pediatric-ads
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json

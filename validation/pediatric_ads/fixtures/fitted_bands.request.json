@@ -1,0 +1,147 @@
+{
+ "schema_version": "mantra.decision-request/v1alpha1",
+ "decisions": [
+  {
+   "id": "dose",
+   "kind": "event_amount",
+   "selector": {
+    "kind": "all_doses"
+   },
+   "domain": {
+    "kind": "discrete",
+    "values": [
+     5.0,
+     10.0,
+     15.0,
+     20.0,
+     25.0,
+     30.0,
+     35.0,
+     40.0,
+     45.0,
+     50.0,
+     55.0,
+     60.0,
+     65.0,
+     70.0,
+     75.0,
+     80.0,
+     85.0,
+     90.0,
+     95.0,
+     100.0,
+     105.0,
+     110.0,
+     115.0,
+     120.0,
+     125.0,
+     130.0,
+     135.0,
+     140.0,
+     145.0,
+     150.0,
+     155.0,
+     160.0,
+     165.0,
+     170.0,
+     175.0,
+     180.0,
+     185.0,
+     190.0,
+     195.0,
+     200.0
+    ]
+   },
+   "unit": "mg",
+   "bands": {
+    "covariate": "WT",
+    "cutpoints": [
+     6.0,
+     8.0,
+     12.0,
+     20.0,
+     40.0
+    ]
+   }
+  }
+ ],
+ "criteria": [
+  {
+   "id": "log_auc_rmse",
+   "role": "objective",
+   "statistic": {
+    "kind": "target_loss",
+    "metric": {
+     "target": {
+      "endpoint": "DV"
+     },
+     "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+       "start": 0.0,
+       "end": 24.0
+      },
+      "event_side": "after"
+     },
+     "metric": {
+      "kind": "integral"
+     }
+    },
+    "error": "log_ratio",
+    "target": 50.9,
+    "reduction": "rmse"
+   }
+  }
+ ],
+ "population": {
+  "kind": "population",
+  "draws": 1,
+  "seed": 20260928
+ },
+ "strategy": {
+  "kind": "ordered_band_dp",
+  "decision": "dose",
+  "min_group_size": 10,
+  "cutpoint_candidates": [
+   4.318,
+   4.702,
+   5.261,
+   5.583,
+   6.167,
+   6.745,
+   7.273,
+   8.098,
+   8.973,
+   9.929,
+   10.535,
+   11.521,
+   12.508,
+   13.684,
+   14.87,
+   16.043,
+   18.017,
+   19.19,
+   20.499,
+   21.781,
+   23.264,
+   24.816,
+   26.445,
+   28.055,
+   30.37,
+   32.306,
+   34.318,
+   36.849,
+   39.63,
+   41.223,
+   43.761,
+   47.445,
+   49.843,
+   54.598,
+   58.461,
+   63.584,
+   67.671,
+   72.059,
+   77.04
+  ]
+ }
+}

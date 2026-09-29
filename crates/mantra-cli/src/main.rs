@@ -1039,6 +1039,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/decision/fixtures/interval.decision-request.json",
                     "validation/decision/fixtures/banded_separable.decision-request.json",
                     "validation/decision/fixtures/band_dp.decision-request.json",
+                    "validation/pediatric_ads/fixtures/reference.request.json",
+                    "validation/pediatric_ads/fixtures/fitted_bands.request.json",
                 ],
             ),
             (
@@ -1051,6 +1053,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/decision/reports/banded_separable.json",
                     "validation/decision/reports/band_dp.json",
                     "validation/decision/reports/collision.json",
+                    "validation/pediatric_ads/reports/reference.json",
+                    "validation/pediatric_ads/reports/fitted_bands.json",
                 ],
             ),
             (
