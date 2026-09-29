@@ -3,7 +3,7 @@
   "model_id": "decision-oral-allometric",
   "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
   "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
-  "request_hash": "0202e93f79a13964f2cc241bd1ba13f59bfb6e9fe928508b83e158d411b93c4f",
+  "request_hash": "c0f394ce74ea6714b5716326faca04eec0e8d3459e9db503454c388cecc44f3c",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -80,7 +80,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": false
+      "reoptimize_per_world": false,
+      "decision_covariance": false
     }
   },
   "provenance": {

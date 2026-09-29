@@ -3,7 +3,7 @@
   "model_id": "decision-oral-allometric",
   "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
   "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
-  "request_hash": "45ef300826a20579da03e9c8430f333918d68af495e6e5eb76d95fa6bfe66dd2",
+  "request_hash": "81fd173aced446b8f43f8b9fabed3a252219e33433e8d5fbd776d5ec2bf6f8ae",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -36,11 +36,19 @@
               "endpoint": "DV"
             },
             "trajectory": {
-              "kind": "continuous_prediction",
-              "window": {
-                "start": 0.0,
-                "end": 24.0
-              },
+              "kind": "sampled_prediction",
+              "times": [
+                0.5,
+                1.0,
+                2.0,
+                4.0,
+                8.0,
+                12.0,
+                13.0,
+                16.0,
+                24.0
+              ],
+              "interpolation": "linear_trapezoid",
               "event_side": "after"
             },
             "metric": {
@@ -81,7 +89,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": false
+      "reoptimize_per_world": false,
+      "decision_covariance": false
     }
   },
   "provenance": {
@@ -144,7 +153,7 @@
         {
           "id": "tmax",
           "role": "objective",
-          "value": 13.588696912519415,
+          "value": 13.0,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -155,7 +164,7 @@
         }
       ],
       "feasible": true,
-      "cost": 13.588696912519415,
+      "cost": 13.0,
       "relative_violation": 0.0
     }
   ],
@@ -189,11 +198,11 @@
           ]
         },
         "candidate": 0,
-        "cost": 13.588696912519415,
-        "recheck_cost": 13.588696912519415,
+        "cost": 13.0,
+        "recheck_cost": 13.0,
         "converged": false,
         "reason": "not_differentiable",
-        "detail": "criterion `tmax` is not differentiable: subject child-01: the time of an extremum needs the trajectory's second derivative, which is not implemented",
+        "detail": "criterion `tmax` is not differentiable: subject child-01: the time of a sample extremum is piecewise constant in the decision",
         "gradient_norm": null,
         "evaluations": 1,
         "hessian_model_used": "gauss_newton",

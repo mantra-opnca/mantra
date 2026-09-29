@@ -69,7 +69,7 @@ closed-form loss to 1e-8.
 
 ## F. Refusal
 
-A `time_of_maximum` objective has no first-order gradient here; the run stops with reason
-`not_differentiable` (`criterion `tmax` is not differentiable: subject child-01: the time of an extremum needs the trajectory's second derivative, which is not implemented`) instead of smoothing or picking a branch.
+A `time_of_maximum` objective on a sampled schedule (piecewise constant in the decision) has no first-order gradient; the run stops with reason
+`not_differentiable` (`criterion `tmax` is not differentiable: subject child-01: the time of a sample extremum is piecewise constant in the decision`) instead of smoothing or picking a branch.
 
 ![optimization](assets/optimization.png)

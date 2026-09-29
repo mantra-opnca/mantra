@@ -29,11 +29,19 @@
             "endpoint": "DV"
           },
           "trajectory": {
-            "kind": "continuous_prediction",
-            "window": {
-              "start": 0.0,
-              "end": 24.0
-            },
+            "kind": "sampled_prediction",
+            "times": [
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              12.0,
+              13.0,
+              16.0,
+              24.0
+            ],
+            "interpolation": "linear_trapezoid",
             "event_side": "after"
           },
           "metric": {

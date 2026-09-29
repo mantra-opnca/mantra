@@ -181,7 +181,11 @@ def main(root):
     # F. nonsmooth objective
     tmax = {"id": "tmax", "role": "objective", "direction": "minimize",
             "statistic": {"kind": "metric_summary", "summary": "mean",
-                          "metric": {**metric("integral"), "metric": {"kind": "time_of_maximum", "tie": "first"}}}}
+                          "metric": {"target": {"endpoint": "DV"},
+                                     "trajectory": {"kind": "sampled_prediction",
+                                                    "times": [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 13.0, 16.0, 24.0],
+                                                    "interpolation": "linear_trapezoid", "event_side": "after"},
+                                     "metric": {"kind": "time_of_maximum", "tie": "first"}}}}
     rep = run(root, "nonsmooth", request(decision(5.0, 500.0, 20.0), [tmax], {"kind": "optimize"}))
     sf = rep["optimization"]["starts"][0]
     ok_f = sf["reason"] == "not_differentiable" and not sf["converged"]
@@ -269,7 +273,7 @@ closed-form loss to 1e-8.
 
 ## F. Refusal
 
-A `time_of_maximum` objective has no first-order gradient here; the run stops with reason
+A `time_of_maximum` objective on a sampled schedule (piecewise constant in the decision) has no first-order gradient; the run stops with reason
 `{sf["reason"]}` (`{sf["detail"]}`) instead of smoothing or picking a branch.
 
 ![optimization](assets/optimization.png)
