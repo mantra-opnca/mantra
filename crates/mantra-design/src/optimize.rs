@@ -711,6 +711,62 @@ its curvature."
     }
 }
 
+/// The natural-coordinate derivatives of the request's combined cost at one point (issue #66, the
+/// delta covariance): the full gradient (`None` when some criterion is not differentiable there) and
+/// the central-difference Hessian over the free coordinates.
+pub(crate) struct CostDerivatives {
+    /// Index of each free coordinate in the full coordinate vector.
+    pub free: Vec<usize>,
+    pub gradient: Option<Vec<f64>>,
+    pub hessian: Option<Vec<Vec<f64>>>,
+}
+
+impl Context<'_> {
+    /// The combined cost's gradient (and, with `with_hessian`, its finite-difference Hessian) at
+    /// `assignment` in this context, over a request with no discrete branch. The same
+    /// `DesignObjective` arithmetic the optimizer itself steps with, so nothing is re-derived.
+    pub(crate) fn cost_derivatives(
+        &self,
+        spec: &OptimizeSpec,
+        assignment: &Assignment,
+        with_hessian: bool,
+    ) -> Result<CostDerivatives> {
+        let layout = self.free_layout()?;
+        let (branches, requests) = self.branches(spec)?;
+        if branches.len() != 1 || requests.iter().any(Option::is_some) {
+            return Err(unsupported(
+                "cost derivatives need one branch: no discrete decision and no fitted cutpoints",
+            ));
+        }
+        let objective = DesignObjective {
+            ctx: self,
+            spec,
+            layout: &layout,
+            frozen: &branches[0].frozen,
+            mode: Mode::Combined,
+            evaluations: 0,
+            fallback: false,
+        };
+        let natural = self.natural_of(assignment)?;
+        let data = objective.cost_data(&natural);
+        let gradient = (!data.gradient.is_empty()).then(|| data.gradient.clone());
+        let hessian = if with_hessian {
+            gradient.as_ref().and_then(|full| {
+                let free_values = self.free_of_start(assignment).ok()?;
+                let free_gradient: Vec<f64> = layout.free.iter().map(|i| full[*i]).collect();
+                objective.central_hessian(&free_values, &free_gradient)
+            })
+        } else {
+            None
+        };
+        Ok(CostDerivatives {
+            free: layout.free.clone(),
+            gradient,
+            hessian,
+        })
+    }
+}
+
 struct DesignObjective<'a, 'b> {
     ctx: &'a Context<'b>,
     spec: &'a OptimizeSpec,

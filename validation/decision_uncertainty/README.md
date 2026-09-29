@@ -42,9 +42,32 @@ re-optimized separately: the worst relative deviation from the per-draw optimum 
 First-order reference: the delta method on the draws' own log-covariance of (CL, V, Ka) gives
 SD(ln D*) = 0.0384; the empirical SD over the 20 draws is 0.0383
 (0.2% apart; tolerance 15 %, the delta method being a
-first-order approximation of a 20-draw sample). MANTRA itself reports **no** decision covariance
-(`decision_covariance` is null): it would be valid only for an isolated interior optimum with a
-nonsingular decision Hessian and a stable active set.
+first-order approximation of a 20-draw sample).
+
+### B2. MANTRA's implicit-function (delta) covariance of the optimum
+
+`robustness.decision_covariance` asks for `Sigma_z = J Sigma_theta J^T` with `J = -H^-1 dg/dtheta`
+at the **fitted-point** optimum (the request's own plan, not the aggregated selection): `g` is the
+optimizer's natural-coordinate cost gradient, `H` its central difference in the decision and
+`dg/dtheta` its central difference under a perturbed fixed-effect coordinate, `Sigma_theta` the
+covariance of the 20 draws' fixed-effect coordinates. Valid only for an isolated interior optimum
+with a positive-definite decision Hessian and a stable active set; otherwise the report carries the
+reasons it was refused (section C, and the tests) and never a matrix.
+
+| quantity | MANTRA | independent reference | note |
+|---|---|---|---|
+| fitted-point optimum D* (mg) | 79.7979 | 79.7979 | T / A(theta_hat) |
+| dD*/d ln CL | 63.4506 | 63.4506 | -D* d ln A / d ln CL |
+| dD*/d ln V | 16.3473 | 16.3473 |  |
+| dD*/d ln Ka | -0.788229 | -0.788229 |  |
+| Var(D*) (mg^2) | 9.63545 | 9.63546 | J Sigma J^T, Sigma = draws' log-covariance |
+| SD(D*) (mg) | 3.1041 | 3.1041 | empirical SD of the 20 re-optimized optima: 2.9278 mg |
+| Hessian condition | 1 |  | one free coordinate |
+
+The reference differentiates the closed-form AUC written in this script; MANTRA differentiates its
+own decision gradient. They agree to 2e-3 relative in `J` and 5e-3 in the variance, and the delta SD
+is within 10 % of the empirical SD of the re-optimized optima (a first-order statement about a
+20-draw sample).
 
 ## C. Draw-and-reoptimize, discrete decision (5 mg tablet grid, 5-120 mg)
 
@@ -57,7 +80,9 @@ Selection frequencies against the independent per-draw best grid value:
 | 80.0 | 9 | 9 |
 
 Main (aggregate) selection: 75 mg; it violates no hard constraint (none declared) and its
-regret per draw is in `reoptimization.worlds`. No covariance is fabricated for a grid.
+regret per draw is in `reoptimization.worlds`. No covariance is fabricated for a grid: with
+`decision_covariance` requested the report says `refused` with the reason
+"the strategy is `enumerate`, not `optimize`: a delta covariance is defined for a continuous optimum, not for a search over a finite set or a scan" (a tablet grid has no derivative).
 
 ## D. Scenario set
 

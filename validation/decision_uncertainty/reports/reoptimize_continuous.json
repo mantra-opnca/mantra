@@ -3,7 +3,7 @@
   "model_id": "geometric-uncertainty-positive-initial",
   "model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
   "template_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
-  "request_hash": "4b989ad77b7a9680dd10ed3ce7573626003d2097ba49e52f4f730a7948a6f98e",
+  "request_hash": "2616946b10749259efb81e527904458e65b757049d5a6496c5695128dde107ac",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -81,7 +81,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": true
+      "reoptimize_per_world": true,
+      "decision_covariance": true
     }
   },
   "provenance": {
@@ -894,7 +895,85 @@
       "worst_world": "draw_13"
     },
     "main_selection_infeasible_fraction": 0.0,
-    "decision_covariance": null,
-    "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. No covariance of the optimum is reported: a delta/implicit covariance is valid only for an isolated interior optimum with a nonsingular decision Hessian and a stable active set, and never for a tablet grid, a moving active bound or tied optima."
+    "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. The empirical spread of the selected coordinates is the uncertainty of the optimizer; `robustness.decision_covariance` adds a delta covariance where one is valid."
+  },
+  "decision_covariance": {
+    "status": "computed",
+    "result": {
+      "optimum": {
+        "dose": [
+          79.79788341190634
+        ]
+      },
+      "cost": 4.499455971117746e-24,
+      "coordinates": [
+        {
+          "index": 0,
+          "decision": "dose",
+          "component": "value"
+        }
+      ],
+      "covariance": [
+        [
+          9.635452601915098
+        ]
+      ],
+      "standard_deviation": [
+        3.1041025437177647
+      ],
+      "jacobian": [
+        [
+          63.450590745495184,
+          16.347283485825063,
+          -0.7882290637272952
+        ]
+      ],
+      "hessian": [
+        [
+          0.00031408507625105286
+        ]
+      ],
+      "hessian_condition": 1.0,
+      "gradient_max_abs": 5.316411965207788e-14,
+      "parameter_coordinates": [
+        "log_CL",
+        "log_V",
+        "log_Ka"
+      ],
+      "parameter_covariance": [
+        [
+          0.002408538228677059,
+          -0.00009173821886494351,
+          0.000051416457332358124
+        ],
+        [
+          -0.00009173821886494351,
+          0.0005059420881806175,
+          0.000042907861003858285
+        ],
+        [
+          0.000051416457332358124,
+          0.000042907861003858285,
+          0.00013841348813613445
+        ]
+      ],
+      "parameter_step": 0.001,
+      "draws": 20,
+      "held_fixed": [
+        "omega",
+        "residual error scales"
+      ],
+      "uncertainty_source": {
+        "accepted_unqualified": "false",
+        "draw_construction": "Affine",
+        "fitted_model_hash": "5e188fd0f927f18e7699ffd51183a1ac094a7bd3aa5d70b4a04e6260e2f3401e",
+        "metric_operator": "FullObservedLaplaceHessian",
+        "provider": "Geometry",
+        "qualified": "true",
+        "report_schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+        "source_model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5"
+      }
+    },
+    "note": "Sigma_z = J Sigma_theta J^T with J = -H^-1 dg/dtheta at the fitted-point optimum (not at the aggregated selection). Sigma_theta is the covariance of the draws' fixed-effect coordinates about their weighted mean; omega and residual scales are held at the fitted point, so the covariance is that of the decision's dependence on the fixed effects. A local linearisation: it is not a statement about a tablet grid, a moving active bound or tied optima."
   }
 }

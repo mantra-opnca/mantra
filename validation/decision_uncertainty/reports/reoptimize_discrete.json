@@ -3,7 +3,7 @@
   "model_id": "geometric-uncertainty-positive-initial",
   "model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
   "template_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
-  "request_hash": "55d375cc9b3a457887aa764b5dea584ba02bf3b0fc559cdeb94f4a89b06a2282",
+  "request_hash": "17d808ac0eb5ab978fe50add642ade4efc00136061cf88ecedbca78b9a77730e",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -98,7 +98,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": true
+      "reoptimize_per_world": true,
+      "decision_covariance": true
     }
   },
   "provenance": {
@@ -4358,7 +4359,14 @@
       "worst_world": "draw_1"
     },
     "main_selection_infeasible_fraction": 0.0,
-    "decision_covariance": null,
-    "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. No covariance of the optimum is reported: a delta/implicit covariance is valid only for an isolated interior optimum with a nonsingular decision Hessian and a stable active set, and never for a tablet grid, a moving active bound or tied optima."
+    "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. The empirical spread of the selected coordinates is the uncertainty of the optimizer; `robustness.decision_covariance` adds a delta covariance where one is valid."
+  },
+  "decision_covariance": {
+    "status": "refused",
+    "reasons": [
+      "the strategy is `enumerate`, not `optimize`: a delta covariance is defined for a continuous optimum, not for a search over a finite set or a scan",
+      "a discrete decision (a tablet grid) has no derivative: its uncertainty is the selection frequency of `reoptimize_per_world`"
+    ],
+    "note": "No covariance is reported: a delta/implicit covariance is valid only for an isolated interior continuous optimum with a positive-definite decision Hessian, a stable active set and parameter draws that all evaluated. The empirical distribution of `reoptimize_per_world` is the uncertainty of the optimizer there."
   }
 }

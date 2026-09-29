@@ -60,6 +60,12 @@ pub struct RobustnessSpec {
     /// the selected decisions, their regret and constraint failures (draw-and-reoptimize).
     #[serde(default)]
     pub reoptimize_per_world: bool,
+    /// Also report the implicit-function (delta) covariance of the fitted-point optimum under the
+    /// parameter draws' covariance, when the optimum is an isolated interior one (positive-definite
+    /// decision Hessian, no active bound or constraint, one converged optimum among the starts).
+    /// Otherwise the report carries the reasons it was refused, never a fabricated matrix.
+    #[serde(default)]
+    pub decision_covariance: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

@@ -355,7 +355,7 @@ fn draw_and_reoptimize_recovers_each_worlds_closed_form_optimum() {
     assert!((summary.mean - mean).abs() < 1e-4 * mean);
     assert!((summary.standard_deviation - sd).abs() < 1e-3 * sd);
     assert!(re.regret.mean.unwrap() > 0.0);
-    assert!(re.decision_covariance.is_none());
+    assert!(report.decision_covariance.is_none(), "not requested");
 }
 
 #[test]
@@ -396,7 +396,7 @@ fn a_discrete_reoptimization_reports_selection_frequencies_and_no_covariance() {
         let dose = f.assignment["dose"][0];
         assert_eq!(want[&dose.to_bits()], f.count, "dose {dose}");
     }
-    assert!(re.decision_covariance.is_none());
+    assert!(report.decision_covariance.is_none(), "not requested");
 }
 
 #[test]
@@ -482,4 +482,191 @@ fn a_scenario_set_weights_structural_alternatives_and_minimax_takes_the_worst() 
             "{rule}: {value} vs {expected}"
         );
     }
+}
+
+/// The fitted point's natural `[CL, V, ka]`: each fixed effect is a positive parameter in the log
+/// chart, so it is the exponential of the plan's coordinates.
+fn fitted_natural() -> [f64; 3] {
+    let plan = package(MODEL).compile().unwrap();
+    let coordinates = plan.fixed_coordinates();
+    assert_eq!(
+        coordinates.len(),
+        3,
+        "the fixture's fixed effects are CL, V, ka"
+    );
+    [
+        coordinates[0].exp(),
+        coordinates[1].exp(),
+        coordinates[2].exp(),
+    ]
+}
+
+fn covariance_request(strategy: Value, domain: Value, robustness: Value) -> DecisionRequest {
+    request(
+        "expected_over_parameter_draws",
+        robustness,
+        strategy,
+        domain,
+        json!([loss("mean_squared_error")]),
+    )
+}
+
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn the_delta_covariance_matches_the_closed_form_implicit_function_and_the_empirical_spread() {
+    let (draws, natural) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let report = run(
+        &covariance_request(
+            json!({"kind": "optimize"}),
+            json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 50.0}),
+            json!({"reoptimize_per_world": true, "decision_covariance": true}),
+        ),
+        &inputs,
+        None,
+    )
+    .unwrap();
+    let covariance = report.decision_covariance.as_ref().unwrap();
+    assert_eq!(covariance.status, "computed", "{:?}", covariance.reasons);
+    let result = covariance.result.as_ref().unwrap();
+
+    // Independent reference. With one shared dose and the squared log-ratio loss the fitted-point
+    // optimum solves ln(D A(theta)) = ln T, so D* = T / A(theta) and, in the log chart of each
+    // fixed effect, dD*/dcoordinate_k = -D* d ln A / d coordinate_k (a central difference of the
+    // closed-form AUC written here, never of MANTRA's own gradient).
+    let fitted = fitted_natural();
+    let optimum = TARGET / cum_auc(24.0, fitted);
+    assert!((result.optimum["dose"][0] - optimum).abs() < 1e-4 * optimum);
+    let log_auc = |shift: [f64; 3]| {
+        cum_auc(
+            24.0,
+            [
+                fitted[0] * shift[0].exp(),
+                fitted[1] * shift[1].exp(),
+                fitted[2] * shift[2].exp(),
+            ],
+        )
+        .ln()
+    };
+    let h = 1e-5;
+    let jacobian: Vec<f64> = (0..3)
+        .map(|k| {
+            let mut up = [0.0; 3];
+            let mut down = [0.0; 3];
+            up[k] = h;
+            down[k] = -h;
+            -optimum * (log_auc(up) - log_auc(down)) / (2.0 * h)
+        })
+        .collect();
+    let logs: Vec<[f64; 3]> = natural
+        .iter()
+        .map(|p| [p[0].ln(), p[1].ln(), p[2].ln()])
+        .collect();
+    let n = logs.len() as f64;
+    let mean: Vec<f64> = (0..3)
+        .map(|k| logs.iter().map(|l| l[k]).sum::<f64>() / n)
+        .collect();
+    let mut expected = 0.0;
+    for a in 0..3 {
+        for b in 0..3 {
+            let sigma = logs
+                .iter()
+                .map(|l| (l[a] - mean[a]) * (l[b] - mean[b]))
+                .sum::<f64>()
+                / n;
+            expected += jacobian[a] * sigma * jacobian[b];
+        }
+    }
+    for k in 0..3 {
+        let got = result.jacobian[0][k];
+        assert!(
+            (got - jacobian[k]).abs() <= 2e-3 * (1.0 + jacobian[k].abs()),
+            "dD*/dcoordinate_{k}: MANTRA {got} vs closed form {}",
+            jacobian[k]
+        );
+    }
+    let got = result.covariance[0][0];
+    assert!(
+        (got - expected).abs() <= 5e-3 * expected,
+        "Var(D*): MANTRA {got} vs closed form {expected}"
+    );
+    assert!((result.standard_deviation[0] - expected.sqrt()).abs() <= 3e-3 * expected.sqrt());
+    assert_eq!(result.draws, 20);
+    assert!(result.hessian_condition >= 1.0);
+
+    // The linearisation agrees with the empirical spread of the re-optimized optima.
+    let empirical =
+        report.reoptimization.as_ref().unwrap().coordinate_summaries[0].standard_deviation;
+    assert!(
+        (result.standard_deviation[0] - empirical).abs() <= 0.1 * empirical,
+        "delta SD {} vs empirical SD {empirical}",
+        result.standard_deviation[0]
+    );
+}
+
+#[test]
+fn the_delta_covariance_is_refused_where_a_local_expansion_is_not_valid() {
+    let inputs = |fail| {
+        let (draws, _) = draws(fail);
+        UncertaintyInputs {
+            draws: Some(draws),
+            scenarios: Vec::new(),
+        }
+    };
+    let robustness = json!({"decision_covariance": true});
+    let refusal = |report: DecisionReport| {
+        let covariance = report.decision_covariance.expect("requested");
+        assert_eq!(covariance.status, "refused");
+        assert!(covariance.result.is_none(), "no fabricated matrix");
+        covariance.reasons.join(" | ")
+    };
+    // A tablet grid has no derivative.
+    let grid: Vec<f64> = (1..=24).map(|k| f64::from(k) * 5.0).collect();
+    let reasons = refusal(
+        run(
+            &covariance_request(
+                json!({"kind": "enumerate"}),
+                discrete(&grid),
+                robustness.clone(),
+            ),
+            &inputs(None),
+            None,
+        )
+        .unwrap(),
+    );
+    assert!(reasons.contains("tablet grid"), "{reasons}");
+    assert!(reasons.contains("not `optimize`"), "{reasons}");
+    // An optimum on a decision bound: the active set changes the derivative.
+    let fitted_optimum = TARGET / cum_auc(24.0, fitted_natural());
+    let reasons = refusal(
+        run(
+            &covariance_request(
+                json!({"kind": "optimize"}),
+                json!({"kind": "continuous", "lower": 1.0, "upper": 0.5 * fitted_optimum,
+                       "initial": 0.25 * fitted_optimum}),
+                robustness.clone(),
+            ),
+            &inputs(None),
+            None,
+        )
+        .unwrap(),
+    );
+    assert!(reasons.contains("bound"), "{reasons}");
+    // A failed draw stays in the denominator: no covariance is estimated from the rest.
+    let reasons = refusal(
+        run(
+            &covariance_request(
+                json!({"kind": "optimize"}),
+                json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 50.0}),
+                robustness.clone(),
+            ),
+            &inputs(Some(3)),
+            None,
+        )
+        .unwrap(),
+    );
+    assert!(reasons.contains("failed draw"), "{reasons}");
 }

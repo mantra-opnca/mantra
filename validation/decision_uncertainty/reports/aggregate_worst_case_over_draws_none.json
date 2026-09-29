@@ -3,7 +3,7 @@
   "model_id": "geometric-uncertainty-positive-initial",
   "model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
   "template_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
-  "request_hash": "466e63c407de5694ba550086f09df39a735042e57bf187a35f8e0ef3423be492",
+  "request_hash": "7a336e9681ce0f4984bb5e20825539631e69517d37503f3286b91b788494a60e",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -75,7 +75,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": false
+      "reoptimize_per_world": false,
+      "decision_covariance": false
     }
   },
   "provenance": {

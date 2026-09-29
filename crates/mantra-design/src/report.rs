@@ -40,6 +40,9 @@ pub struct DecisionReport {
     /// `robustness.reoptimize_per_world` only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reoptimization: Option<ReoptimizationResult>,
+    /// `robustness.decision_covariance` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_covariance: Option<DecisionCovariance>,
     /// `pareto` combination only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pareto: Option<ParetoFront>,
@@ -90,11 +93,56 @@ pub struct ReoptimizationResult {
     pub regret: RegretSummary,
     /// Fraction of evaluated worlds in which the main selection violates a hard constraint.
     pub main_selection_infeasible_fraction: f64,
-    /// An implicit/delta covariance of the optimum is valid only for an isolated interior optimum
-    /// with a nonsingular decision Hessian and a stable active set, and is not computed here; the
-    /// empirical distribution above is the uncertainty of the optimizer. Never fabricated.
-    pub decision_covariance: Option<String>,
     pub note: String,
+}
+
+/// The implicit-function (delta) covariance of the selected decision under parameter uncertainty
+/// (issue #66), or the reasons it was refused. Valid only for an isolated interior optimum with a
+/// positive-definite decision Hessian and a stable active set; never fabricated for a tablet grid,
+/// a moving active bound, tied optima or fitted bands, where the empirical distribution of
+/// `reoptimize_per_world` is the uncertainty of the optimizer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionCovariance {
+    /// `computed` or `refused`.
+    pub status: String,
+    /// Why it was refused (empty when computed).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<DeltaCovariance>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeltaCovariance {
+    /// The fitted-point optimum the covariance is taken around (not the aggregated selection).
+    pub optimum: Assignment,
+    pub cost: f64,
+    /// The free decision coordinates, in matrix order (natural units).
+    pub coordinates: Vec<crate::sensitivity::Coordinate>,
+    /// `J Sigma_theta J^T` in natural decision units.
+    pub covariance: Vec<Vec<f64>>,
+    pub standard_deviation: Vec<f64>,
+    /// `d z* / d theta = -H^-1 d(grad)/d theta`, decision coordinates by parameter coordinates.
+    pub jacobian: Vec<Vec<f64>>,
+    /// The finite-difference Hessian of the combined cost over the free coordinates, and its
+    /// condition number (`lambda_max / lambda_min`).
+    pub hessian: Vec<Vec<f64>>,
+    pub hessian_condition: f64,
+    /// The largest absolute natural gradient component at the optimum.
+    pub gradient_max_abs: f64,
+    /// The parameter coordinates (each fixed effect in the chart of its own domain) and their
+    /// covariance across the supplied draws (divisor = number of draws, weights as declared).
+    pub parameter_coordinates: Vec<String>,
+    pub parameter_covariance: Vec<Vec<f64>>,
+    pub parameter_step: f64,
+    pub draws: usize,
+    /// Parameters the perturbation and the covariance leave at the fitted point.
+    pub held_fixed: Vec<String>,
+    /// The draw provider's own statement (provider, chart, covariance approximation, ...).
+    pub uncertainty_source: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

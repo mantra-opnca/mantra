@@ -6,9 +6,9 @@
 //! variability draws, and the report summarises the selected decisions: their empirical distribution
 //! (selection frequencies for a discrete choice, the weighted distribution of each coordinate for a
 //! continuous one), the regret of the main selection in each world and how often it violates a hard
-//! constraint. No covariance of the optimum is fabricated: an implicit/delta covariance is valid only
-//! for an isolated interior optimum with a nonsingular decision Hessian and a stable active set, and
-//! is not computed.
+//! constraint. Its empirical spread is the uncertainty of the optimizer for every decision kind; the
+//! implicit/delta covariance (`covariance.rs`) is a separate, opt-in statement about an isolated
+//! interior optimum only.
 
 use crate::evaluate::{enumerate_assignments, select, Aggregation, Context};
 use crate::report::{
@@ -27,6 +27,14 @@ fn quantile(sorted: &[f64], p: f64) -> f64 {
 
 impl<'a> Context<'a> {
     fn single_world(&self, index: usize) -> Context<'a> {
+        self.in_world(crate::evaluate::World {
+            weight: 1.0,
+            ..self.worlds[index].clone()
+        })
+    }
+
+    /// This request evaluated in exactly one world.
+    pub(crate) fn in_world(&self, world: crate::evaluate::World) -> Context<'a> {
         Context {
             plan: self.plan,
             template: self.template,
@@ -36,10 +44,7 @@ impl<'a> Context<'a> {
             binding: self.binding.clone(),
             groups: self.groups.clone(),
             criteria: self.criteria.clone(),
-            worlds: vec![crate::evaluate::World {
-                weight: 1.0,
-                ..self.worlds[index].clone()
-            }],
+            worlds: vec![world],
             aggregation: Aggregation::WeightedMean,
             uncertainty_source: self.uncertainty_source.clone(),
         }
@@ -232,14 +237,12 @@ against; the main strategy found none"
             } else {
                 infeasible as f64 / evaluated as f64
             },
-            decision_covariance: None,
             note:
                 "Each world re-ran the request's strategy over the same keyed variability draws. \
 A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a \
-world minus that world's own optimum; costs are per world, not aggregated. No covariance of the \
-optimum is reported: a delta/implicit covariance is valid only for an isolated interior optimum \
-with a nonsingular decision Hessian and a stable active set, and never for a tablet grid, a moving \
-active bound or tied optima."
+world minus that world's own optimum; costs are per world, not aggregated. The empirical spread of \
+the selected coordinates is the uncertainty of the optimizer; `robustness.decision_covariance` \
+adds a delta covariance where one is valid."
                     .into(),
         })
     }

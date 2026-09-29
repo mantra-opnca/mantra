@@ -8,6 +8,7 @@
 //! failures.
 
 mod bind;
+mod covariance;
 mod evaluate;
 mod factor;
 mod optimize;
@@ -158,6 +159,10 @@ pub fn run_decision_with(
     } else {
         None
     };
+    let decision_covariance = request
+        .robustness
+        .decision_covariance
+        .then(|| ctx.decision_covariance());
     let pareto = pareto_report(&ctx, &candidates, &selection);
     let failed = candidates
         .iter()
@@ -190,6 +195,7 @@ declared scenario and the declared population treatment; not a prescribing recom
         band_dp,
         optimization,
         reoptimization,
+        decision_covariance,
         pareto,
     })
 }

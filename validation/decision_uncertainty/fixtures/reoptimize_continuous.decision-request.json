@@ -46,7 +46,8 @@
   ],
   "parameter_treatment": "expected_over_parameter_draws",
   "robustness": {
-    "reoptimize_per_world": true
+    "reoptimize_per_world": true,
+    "decision_covariance": true
   },
   "strategy": {
     "kind": "optimize"

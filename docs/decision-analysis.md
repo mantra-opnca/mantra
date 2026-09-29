@@ -187,9 +187,25 @@ use are an error. The separable and DP strategies need exactly one world.
 `robustness.reoptimize_per_world` re-runs the request's strategy (`enumerate`, `optimize`, `scan`)
 separately in every world and reports the optimizer's uncertainty: selection frequencies (discrete),
 the weighted distribution of each selected coordinate (continuous), the regret of the main selection
-in each world, and how often it violates a hard constraint. No covariance of the optimum is
-computed - it would be valid only for an isolated interior optimum with a nonsingular decision
-Hessian and a stable active set, never for a tablet grid.
+in each world, and how often it violates a hard constraint. That empirical spread is the uncertainty
+of the optimizer for every decision kind.
+
+`robustness.decision_covariance` adds an implicit-function (delta) covariance where one is valid: at
+the **fitted-point** optimum (the request's own plan, found by the same `optimize` strategy) it
+solves `g(z*, theta) = 0` for `z*`, so `dz*/dtheta = -H^-1 dg/dtheta` and
+`Sigma_z = J Sigma_theta J^T`. `g` is the optimizer's natural-coordinate combined-cost gradient,
+`H` its central difference in the decision and `dg/dtheta` its central difference under a perturbed
+fixed-effect coordinate (step 1e-3 in each coordinate's own chart); `Sigma_theta` is the covariance
+of the draws' fixed-effect coordinates about their weighted mean (divisor = number of draws), with
+omega and the residual scales held at the fitted point. It is **refused, with the reasons and no
+matrix**, for a discrete decision or tablet grid, a non-`optimize` strategy, a lexicographic or
+Pareto combination, fitted cutpoints, a treatment without parameter draws, any failed draw (which
+stays in the denominator rather than being dropped), an optimum that did not converge, a decision
+bound or constraint active at the optimum, tied optima among the starts, a criterion that is not
+differentiable at (or near) the optimum, and a decision Hessian that is not positive definite or is
+more ill-conditioned than 1e10. Evidence: `validation/decision_uncertainty/README.md` section B2
+(MANTRA's `J` and variance against a reference that differentiates the closed-form AUC written
+independently, and the delta SD against the empirical SD of the re-optimized optima).
 
 Under an epistemic treatment the decision gradient is the aggregate's gradient (the weighted mean of
 the members' gradients; a worst-case tie is `non_differentiable`), and the Gauss-Newton curvature

@@ -14,6 +14,7 @@ mantra-fit = { path = "../mantra-fit" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+nalgebra.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

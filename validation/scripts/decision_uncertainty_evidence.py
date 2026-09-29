@@ -102,7 +102,8 @@ def main(root):
     rep = run(root, "reoptimize_continuous",
               request("expected_over_parameter_draws",
                       {"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 50.0},
-                      {"kind": "optimize"}, {"reoptimize_per_world": True}, [loss("mean_squared_error")]), uq)
+                      {"kind": "optimize"}, {"reoptimize_per_world": True, "decision_covariance": True},
+                      [loss("mean_squared_error")]), uq)
     re = rep["reoptimization"]
     wants = [TARGET / cum_auc(24.0, p) for p in natural]
     got = [w["selected"]["dose"][0] for w in re["worlds"]]
@@ -123,6 +124,35 @@ def main(root):
     delta_sd_ln = math.sqrt(float(grad @ cov @ grad))
     emp_sd_ln = math.sqrt(sum((math.log(w) - sum(math.log(x) for x in wants) / len(wants)) ** 2 for w in wants) / len(wants))
     ok_delta = abs(delta_sd_ln - emp_sd_ln) <= 0.15 * emp_sd_ln
+    # MANTRA's own implicit-function covariance of the *fitted-point* optimum, against an independent
+    # reference: D* = T / A(theta_hat), dD*/dcoordinate_k = -D* d ln A / d coordinate_k in the log
+    # chart of each fixed effect, Sigma_D = J Sigma J^T with Sigma the draws' log-covariance.
+    dc = rep["decision_covariance"]
+    pfit = {p["id"]: p["value"] for p in json.loads((root / MODEL).read_text())["scientific_model"]["parameters"]}
+    fitted = [pfit["CL"], pfit["V"], pfit["Ka"]]
+    d_fit = TARGET / cum_auc(24.0, fitted)
+
+    def ln_auc(shift):
+        return math.log(cum_auc(24.0, [f * math.exp(x) for f, x in zip(fitted, shift)]))
+
+    jac_ref = np.array([-d_fit * (ln_auc(e) - ln_auc(-e)) / 2e-6 for e in np.eye(3) * 1e-6])
+    var_ref = float(jac_ref @ cov @ jac_ref)
+    if dc["status"] != "computed":
+        sys.exit(f"decision covariance was refused for the smooth interior fixture: {dc['reasons']}")
+    ok_cov = True
+    if ok_cov:
+        res = dc["result"]
+        jac_got = np.array(res["jacobian"][0])
+        var_got = res["covariance"][0][0]
+        ok_cov = (np.max(np.abs(jac_got - jac_ref) / (1.0 + np.abs(jac_ref))) <= 2e-3
+                  and abs(var_got - var_ref) <= 5e-3 * var_ref
+                  and abs(res["optimum"]["dose"][0] - d_fit) <= 1e-4 * d_fit)
+        cov_sd, cov_dstar = math.sqrt(var_got), res["optimum"]["dose"][0]
+        emp_sd_nat = emp["standard_deviation"]
+        ok_cov = ok_cov and abs(cov_sd - emp_sd_nat) <= 0.10 * emp_sd_nat
+    if not ok_cov:
+        failures.append(f"decision covariance: status {dc['status']} {dc.get('reasons')}, "
+                        f"var {dc['result']['covariance'][0][0] if dc.get('result') else None} vs {var_ref}")
     if not ok_b:
         failures.append(f"reoptimize: worst rel {worst_rel}, main {main_got} vs {main_want}")
     if not ok_delta:
@@ -132,14 +162,16 @@ def main(root):
     grid = [5.0 * k for k in range(1, 25)]
     rep = run(root, "reoptimize_discrete",
               request("expected_over_parameter_draws", {"kind": "discrete", "values": grid}, {"kind": "enumerate"},
-                      {"reoptimize_per_world": True}), uq)
+                      {"reoptimize_per_world": True, "decision_covariance": True}), uq)
     reo = rep["reoptimization"]
     want_counts = {}
     for p in natural:
         best = min(grid, key=lambda d: abs(math.log(d * cum_auc(24.0, p) / TARGET)))
         want_counts[best] = want_counts.get(best, 0) + 1
     got_counts = {f["assignment"]["dose"][0]: f["count"] for f in reo["selection_frequencies"]}
-    ok_c = got_counts == want_counts and reo["decision_covariance"] is None
+    dcd = rep["decision_covariance"]
+    ok_c = (got_counts == want_counts and dcd["status"] == "refused" and "result" not in dcd
+            and any("tablet grid" in r for r in dcd["reasons"]))
     if not ok_c:
         failures.append(f"selection frequencies {got_counts} vs {want_counts}")
     main_sel = rep["candidates"][rep["selection"]["selected"]]["assignment"]["dose"][0]
@@ -220,9 +252,32 @@ re-optimized separately: the worst relative deviation from the per-draw optimum 
 First-order reference: the delta method on the draws' own log-covariance of (CL, V, Ka) gives
 SD(ln D*) = {delta_sd_ln:.4f}; the empirical SD over the 20 draws is {emp_sd_ln:.4f}
 ({abs(delta_sd_ln - emp_sd_ln) / emp_sd_ln:.1%} apart; tolerance 15 %, the delta method being a
-first-order approximation of a 20-draw sample). MANTRA itself reports **no** decision covariance
-(`decision_covariance` is null): it would be valid only for an isolated interior optimum with a
-nonsingular decision Hessian and a stable active set.
+first-order approximation of a 20-draw sample).
+
+### B2. MANTRA's implicit-function (delta) covariance of the optimum
+
+`robustness.decision_covariance` asks for `Sigma_z = J Sigma_theta J^T` with `J = -H^-1 dg/dtheta`
+at the **fitted-point** optimum (the request's own plan, not the aggregated selection): `g` is the
+optimizer's natural-coordinate cost gradient, `H` its central difference in the decision and
+`dg/dtheta` its central difference under a perturbed fixed-effect coordinate, `Sigma_theta` the
+covariance of the 20 draws' fixed-effect coordinates. Valid only for an isolated interior optimum
+with a positive-definite decision Hessian and a stable active set; otherwise the report carries the
+reasons it was refused (section C, and the tests) and never a matrix.
+
+{md_table(["quantity", "MANTRA", "independent reference", "note"], [
+    ["fitted-point optimum D* (mg)", f"{res['optimum']['dose'][0]:.6g}", f"{d_fit:.6g}", "T / A(theta_hat)"],
+    ["dD*/d ln CL", f"{jac_got[0]:.6g}", f"{jac_ref[0]:.6g}", "-D* d ln A / d ln CL"],
+    ["dD*/d ln V", f"{jac_got[1]:.6g}", f"{jac_ref[1]:.6g}", ""],
+    ["dD*/d ln Ka", f"{jac_got[2]:.6g}", f"{jac_ref[2]:.6g}", ""],
+    ["Var(D*) (mg^2)", f"{var_got:.6g}", f"{var_ref:.6g}", "J Sigma J^T, Sigma = draws' log-covariance"],
+    ["SD(D*) (mg)", f"{cov_sd:.5g}", f"{math.sqrt(var_ref):.5g}", f"empirical SD of the 20 re-optimized optima: {emp_sd_nat:.5g} mg"],
+    ["Hessian condition", f"{res['hessian_condition']:.3g}", "", "one free coordinate"],
+])}
+
+The reference differentiates the closed-form AUC written in this script; MANTRA differentiates its
+own decision gradient. They agree to 2e-3 relative in `J` and 5e-3 in the variance, and the delta SD
+is within 10 % of the empirical SD of the re-optimized optima (a first-order statement about a
+20-draw sample).
 
 ## C. Draw-and-reoptimize, discrete decision (5 mg tablet grid, 5-120 mg)
 
@@ -231,7 +286,9 @@ Selection frequencies against the independent per-draw best grid value:
 {md_table(["selected dose (mg)", "draws (MANTRA)", "draws (independent)"], [[g, got_counts[g], want_counts.get(g, 0)] for g in sorted(got_counts)])}
 
 Main (aggregate) selection: {main_sel:g} mg; it violates no hard constraint (none declared) and its
-regret per draw is in `reoptimization.worlds`. No covariance is fabricated for a grid.
+regret per draw is in `reoptimization.worlds`. No covariance is fabricated for a grid: with
+`decision_covariance` requested the report says `refused` with the reason
+"{dcd['reasons'][0]}" (a tablet grid has no derivative).
 
 ## D. Scenario set
 

@@ -1354,6 +1354,11 @@
       "additionalProperties": false,
       "description": "Aggregation over parameter draws or structural scenarios (issue #66 stage 5). The\naleatory population variability (`population`) and the epistemic worlds are separate axes: each\nworld is evaluated over the same declared subjects and keyed variability draws (common random\nnumbers across worlds and across candidates), the criterion is reduced within the world, and the\nper-world values are aggregated here.",
       "properties": {
+        "decision_covariance": {
+          "default": false,
+          "description": "Also report the implicit-function (delta) covariance of the fitted-point optimum under the\nparameter draws' covariance, when the optimum is an isolated interior one (positive-definite\ndecision Hessian, no active bound or constraint, one converged optimum among the starts).\nOtherwise the report carries the reasons it was refused, never a fabricated matrix.",
+          "type": "boolean"
+        },
         "reoptimize_per_world": {
           "default": false,
           "description": "After the main strategy, re-run it separately in every world and report the distribution of\nthe selected decisions, their regret and constraint failures (draw-and-reoptimize).",
@@ -2080,6 +2085,7 @@
     "robustness": {
       "$ref": "#/$defs/RobustnessSpec",
       "default": {
+        "decision_covariance": false,
         "reoptimize_per_world": false,
         "scenario_rule": "weighted_mean"
       },
