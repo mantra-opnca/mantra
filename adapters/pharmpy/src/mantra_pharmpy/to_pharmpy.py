@@ -408,7 +408,22 @@ def to_pharmpy(
         # Arbitrary ODE component
         compartments = comp.properties.get("compartments", [])
         derivatives = comp.properties.get("derivatives", [])
-        dose_compartment = comp.properties.get("dose_compartment", compartments[0] if compartments else "Central")
+        dosing = comp.properties.get("dosing")
+        dosing_mode = dosing.get("mode") if isinstance(dosing, dict) else None
+        if dosing_mode != "direct":
+            if dosing_mode == "transit":
+                explanation = "generic_ode transit dosing has no PharmPy CompartmentalSystem equivalent"
+            else:
+                explanation = f"generic_ode dosing mode {dosing_mode!r} is missing or not supported"
+            certificate_entries.append(
+                {
+                    "construct": "component.generic_ode",
+                    "class": "unsupported",
+                    "explanation": explanation,
+                }
+            )
+            raise ValueError(f"unsupported generic_ode dosing: {explanation}")
+        dose_compartment = dosing["dose_compartment"]
 
         t = sympy.Symbol("t")
         names = {}

@@ -648,7 +648,7 @@ def _parent_metabolite_package():
                      "left": {"op": "multiply", "args": [individual("k12"), state("Parent")]},
                      "right": {"op": "multiply", "args": [individual("km"), state("Metabolite")]}},
                 ],
-                "dose_compartment": "Parent",
+                "dosing": {"mode": "direct", "dose_compartment": "Parent"},
             }],
             "endpoints": [
                 {"id": "DV_Parent", "component": "PK",
@@ -740,6 +740,23 @@ def test_multi_dv_pharmpy_model_is_never_read_as_one_endpoint():
     short = model.replace(description=prefix + json.dumps(meta))
     with pytest.raises(ValueError, match="1 endpoints for 2 dependent variables"):
         from_pharmpy(short)
+
+
+def test_generic_ode_dosing_other_than_direct_is_an_explicit_unsupported():
+    import pytest
+
+    for dosing in (
+        {"mode": "transit", "target_compartment": "Parent", "rate": "k12", "n": {"fixed": 3.0}, "bioavailability": "km"},
+        None,
+    ):
+        package = _parent_metabolite_package()
+        component = package["scientific_model"]["components"][0]
+        if dosing is None:
+            del component["dosing"]
+        else:
+            component["dosing"] = dosing
+        with pytest.raises(ValueError, match="unsupported generic_ode dosing"):
+            to_pharmpy(package)
 
 
 def test_two_endpoint_predictions_match_mantra_per_endpoint(tmp_path):
