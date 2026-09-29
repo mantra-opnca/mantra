@@ -50,6 +50,12 @@ decision-sensitivity:
 decision-optimize:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_optimize_evidence.py .
 
+# Fresh-draw verification of an optimized decision (issue #66): the selected dose re-evaluated and
+# re-optimized on independent variability-draw seeds, against Gauss-Hermite / Monte Carlo references;
+# regenerates validation/decision_fresh_draws/README.md. Seconds; needs the release binary.
+decision-fresh-draws:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_fresh_draws_evidence.py .
+
 # Uncertainty-aware decisions (issue #66, stage 5): parameter-draw / scenario aggregation and
 # draw-and-reoptimize through `mantra design` against closed forms; regenerates
 # validation/decision_uncertainty/README.md. A few seconds; needs the release binary.
@@ -181,6 +187,7 @@ validation:
     just decision-sensitivity
     just decision-optimize
     just decision-uncertainty
+    just decision-fresh-draws
     just decision-multiobjective
     just pediatric-ads
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json

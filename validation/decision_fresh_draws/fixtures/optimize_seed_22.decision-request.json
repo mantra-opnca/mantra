@@ -1,0 +1,104 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "dose",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 1.0,
+        "upper": 2000.0,
+        "initial": 50.0
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "mean_squared_error"
+      }
+    },
+    {
+      "id": "attainment",
+      "role": "report",
+      "statistic": {
+        "kind": "attainment",
+        "conditions": [
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 24.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "integral"
+              }
+            },
+            "relation": ">=",
+            "value": 32.0
+          },
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 24.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "integral"
+              }
+            },
+            "relation": "<=",
+            "value": 50.0
+          }
+        ]
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  },
+  "population": {
+    "kind": "population",
+    "draws": 250,
+    "seed": 22
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "request_hash": "6358ccdb1182dd8fbb4874a9b13b4cd49bfd9b7d6a248a3a26f55bf919bc1a3f",
+  "candidate_fingerprint": "1028d46ce838471b4c08cd09418a6261ea370433d57d260c0fe93aa7d0490071",
+  "point": {
+    "dose": [
+      41.15398168425349
+    ]
+  },
+  "coordinates": [
+    {
+      "index": 0,
+      "decision": "dose",
+      "component": "value"
+    }
+  ],
+  "topology": [],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "value": 0.444846327730474,
+      "status": "differentiable",
+      "gradient": [
+        0.0002547174335221606
+      ],
+      "denominators": {
+        "requested": 3000,
+        "evaluated": 3000,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 3000
+      }
+    },
+    {
+      "id": "attainment",
+      "value": 0.20066666666666666,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "an indicator-based target-attainment rate is piecewise constant in the decision",
+      "denominators": {
+        "requested": 3000,
+        "evaluated": 3000,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 3000
+      }
+    }
+  ],
+  "note": "Gradients are exact forward-mode derivatives of the declared criteria with respect to the decision coordinates at the stated point, valid within a neighbourhood whose event order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+}
