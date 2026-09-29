@@ -126,7 +126,20 @@ inside the tangent columns' own right-hand side. Its time derivative is bounded 
 through a smaller shape is refused; an amount decision needs no time derivative and is exact at
 any shape. There is no finite infusion into transit dosing to differentiate: the engine itself has
 no continuous-infusion input there (#93), for values as for gradients.
-Limits: `ode_output_integral` is not decision-seeded.
+`integration_method: ode_output_integral` changes the quadrature of an integral's *value* only (diffsol's
+own output integration on a `generic_ode` kernel); the decision gradient of the same integral is the
+adaptive quadrature of each gradient component, so a decision-seeded request reports the value of the
+unseeded run (the value run strips the seeds and is bitwise the unseeded value) with that gradient.
+Still refused, each with a typed reason and never approximated: ties, plateaus, tangential
+crossings and indicator (attainment) rates; a read, extremum, or **sample** sitting on an event a
+decision moves (a sample there reads the state before or after the event depending on where the
+moved event lands, so the sampled value is not continuous in the decision); a near-collision of
+events; the time of a boundary extremum and of a sampled-schedule extremum; the zero-order-elimination
+AUC (its dose-dependent depletion kink stops the gradient quadrature converging); a censored
+`observed_outcome` and a discrete residual family; a moved transit-dose time or lag below shape 2; a
+periodic regimen with a series covariate, a near-collision inside the regimen, or a gradient that is
+never periodic; and a generic_ode with series-backed covariates. The sampled `linear_up_log_down`
+integral is differentiated with the exact partials of its log mean.
 
 ## Geometry-aware optimization and the scan comparator (stage 4)
 

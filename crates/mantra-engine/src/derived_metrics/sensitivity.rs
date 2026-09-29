@@ -104,6 +104,29 @@ fn events_move(sampler: &KernelSampler<'_>) -> bool {
     })
 }
 
+/// The reason a sampled schedule has no decision gradient because a sample sits on an event a
+/// decision moves (issue #66), or `None`. Such a sample reads the state before or after the event
+/// depending on which side of the sample the moved event lands, so the sampled value is not
+/// continuous in the decision there and no derivative exists; it is refused, not reported one-sided.
+pub(crate) fn sample_on_moved_event(
+    sampler: &KernelSampler<'_>,
+    times: &[f64],
+) -> Result<Option<String>> {
+    let moving = moving_event_times(sampler)?;
+    for &time in times {
+        if let Some((at, _)) = moving
+            .iter()
+            .find(|(at, gradient)| on_cut(*at, &[time]) && gradient.iter().any(|g| *g != 0.0))
+        {
+            return Ok(Some(format!(
+                "the sample at t = {time} sits on an event (t = {at}) whose time is a decision: the \
+sampled value is not continuous in the decision there"
+            )));
+        }
+    }
+    Ok(None)
+}
+
 /// Whether a decision moves an event that sits at `time`: a read there depends on the decision
 /// through the event's own position. An event no decision moves (a fixed dose while another dose's
 /// lag is decided) does not.
@@ -662,19 +685,30 @@ pub(crate) fn sampled(
     let nd = gradients.first().map_or(0, Vec::len);
     match kind {
         MetricKind::Integral | MetricKind::TimeWeightedAverage => {
-            if interpolation != SampleInterpolation::LinearTrapezoid {
-                return nondifferentiable(
-                    quantity,
-                    "the log-down interpolation's gradient is not implemented",
-                );
-            }
             let span = samples[samples.len() - 1].0 - samples[0].0;
+            let log_down = interpolation == SampleInterpolation::LinearUpLogDown;
             let gradient = (0..nd)
                 .map(|k| {
                     let integral: f64 = samples
                         .windows(2)
                         .zip(gradients.windows(2))
-                        .map(|(s, g)| 0.5 * (g[0][k] + g[1][k]) * (s[1].0 - s[0].0))
+                        .map(|(s, g)| {
+                            let (dt, y1, y2) = (s[1].0 - s[0].0, s[0].1, s[1].1);
+                            let (g1, g2) = (g[0][k], g[1][k]);
+                            // A falling segment under the log-down rule is the log mean
+                            // `(y1 - y2) dt / ln(y1 / y2)`; its partials are the exact ones of that
+                            // expression. Where the endpoints agree to 1e-4 the expression cancels
+                            // catastrophically, and the log mean equals the arithmetic mean to
+                            // `O(delta^2)`, so the trapezoid partials (each `dt / 2`) apply.
+                            if log_down && y1 > y2 && y1 - y2 >= 1e-4 * y1 {
+                                let l = (y1 / y2).ln();
+                                let d1 = dt * (l - (y1 - y2) / y1) / (l * l);
+                                let d2 = dt * ((y1 - y2) / y2 - l) / (l * l);
+                                d1 * g1 + d2 * g2
+                            } else {
+                                0.5 * (g1 + g2) * dt
+                            }
+                        })
                         .sum();
                     if matches!(kind, MetricKind::TimeWeightedAverage) {
                         integral / span
@@ -759,6 +793,11 @@ pub(crate) fn sampled(
             sampled_duration(samples, gradients, *threshold, false, numerics)
         }
     }
+}
+
+/// A sampled metric's typed refusal (issue #66) for a reason that applies to the whole schedule.
+pub(crate) fn refused_sampled(kind: &MetricKind, reason: &str) -> MetricSensitivity {
+    nondifferentiable(quantity_of(kind), reason)
 }
 
 /// The gradient of a linearly interpolated threshold duration: an interval inside the region adds

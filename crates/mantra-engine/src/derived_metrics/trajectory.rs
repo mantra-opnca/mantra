@@ -258,8 +258,21 @@ impl KernelSampler<'_> {
             value: 0.0,
             segments: 0,
         };
+        // The value is diffsol's own output integral of the unseeded trajectory. A decision-seeded
+        // plan carries a gradient block this integrator has no use for (the decision gradient of
+        // the same integral is the adaptive quadrature of each gradient component, `Tracked`), so
+        // the value run strips the seeds and is bitwise the value an unseeded request reports.
+        let unseeded;
+        let model = if self.model.decision_seeds.is_some() {
+            let mut plain = self.model.clone();
+            plain.decision_seeds = None;
+            unseeded = plain;
+            &unseeded
+        } else {
+            self.model
+        };
         crate::evaluate_ode_window_integral(
-            self.model,
+            model,
             &with_probes,
             self.eta,
             self.solver,
@@ -550,6 +563,11 @@ pub(crate) fn evaluate_sampled(
         (sampler.read(&points)?, None)
     };
     let evaluations = sampler.evaluations() - before;
+    let blocked = if sampler.track {
+        crate::derived_metrics::sensitivity::sample_on_moved_event(sampler, times)?
+    } else {
+        None
+    };
     let samples: Vec<(f64, f64)> = times.iter().copied().zip(values).collect();
     reduce_samples(
         &samples,
@@ -561,6 +579,7 @@ pub(crate) fn evaluate_sampled(
         evaluations,
         None,
         gradients.as_deref(),
+        blocked.as_deref(),
     )
 }
 
@@ -603,6 +622,11 @@ pub(crate) fn evaluate_observed(
     };
     sampler.factor = factor;
     let (predictions, prediction_gradients) = read?;
+    let blocked = if track {
+        crate::derived_metrics::sensitivity::sample_on_moved_event(sampler, times)?
+    } else {
+        None
+    };
     let evaluations = sampler.evaluations() - before;
     let residual =
         sampler
@@ -693,6 +717,7 @@ pub(crate) fn evaluate_observed(
         evaluations,
         Some(counts),
         prediction_gradients.map(|_| sample_gradients.as_slice()),
+        blocked.as_deref(),
     )
 }
 
@@ -715,6 +740,8 @@ fn reduce_samples(
     evaluations: usize,
     counts: Option<NoiseCounts>,
     gradients: Option<&[Vec<f64>]>,
+    // Why no sample gradient can be trusted (a sample on a decision-moved event), if so.
+    blocked: Option<&str>,
 ) -> Result<Vec<MetricResult>> {
     let inside = if times.is_empty() {
         Vec::new()
@@ -801,15 +828,18 @@ fn reduce_samples(
             } => primitives::sampled::duration(samples, *threshold, false, *boundary, numerics),
         };
         outcome.effort.evaluations = evaluations;
-        let sensitivity = gradients.map(|gradients| {
-            crate::derived_metrics::sensitivity::sampled(
+        let sensitivity = gradients.map(|gradients| match blocked {
+            Some(reason) => {
+                crate::derived_metrics::sensitivity::refused_sampled(&spec.kind, reason)
+            }
+            None => crate::derived_metrics::sensitivity::sampled(
                 &spec.kind,
                 samples,
                 gradients,
                 &outcome,
                 interpolation,
                 numerics,
-            )
+            ),
         });
         let mut metric = result(spec, outcome, numerics, &inside);
         metric.sensitivity = sensitivity;

@@ -236,16 +236,6 @@ fn validate_model(
         let mut without = model.clone();
         without.decision_seeds = None;
         resolves = crate::dose_events::resolves_doses_at_execution(&without);
-        if request.numerics.integration_method
-            == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
-        {
-            return Err(MantraError::Unsupported(
-                "decision sensitivities cover continuous, sampled and observed_outcome \
-                 trajectories with adaptive_probe integration; ode_output_integral has no \
-                 gradient path"
-                    .into(),
-            ));
-        }
     }
     if resolves {
         return Err(MantraError::Unsupported(

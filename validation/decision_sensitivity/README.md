@@ -88,9 +88,11 @@ crossing on a window edge, a run of samples on the threshold, coincident moving 
 jump crossing, an extremum sitting on an event or window edge (a boundary value, as an IV bolus
 peak is) and a sampled-schedule extremum time.
 
+Also refused: a sampled or observed sample sitting on an event a decision moves (the sample flips between the states before and after the event, so its value is not continuous in the decision). The sampled `linear_up_log_down` integral is differentiated with the exact partials of its log mean (checked against central differences in `decision_sensitivity_fd.rs`).
+
 Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
 quadrature of its AUC does not converge and is reported as not differentiable;
-`ode_output_integral` has no gradient path. A transit-dosed `generic_ode` carries the decision
+`ode_output_integral` changes only the quadrature of an integral's value; its decision gradient is the adaptive quadrature of each gradient component. A transit-dosed `generic_ode` carries the decision
 through its dose history's time-varying input-rate forcing (checked against central differences of
 the document in `decision_sensitivity_fd.rs`; moving a dose time or lag needs shape `n >= 2`). An `observed_outcome` trajectory is differentiated
 pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked against central

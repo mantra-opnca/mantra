@@ -163,6 +163,29 @@ fn read_all(
     trajectory: TrajectorySpec,
     regimen: Option<PeriodicRegimen>,
 ) -> Reading {
+    read_numerics(
+        model,
+        document,
+        layout,
+        threshold,
+        metric_list,
+        trajectory,
+        regimen,
+        NumericsPolicy::default(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn read_numerics(
+    model: &str,
+    document: &str,
+    layout: Option<DecisionSeedLayout>,
+    threshold: f64,
+    metric_list: Vec<(&'static str, MetricKind)>,
+    trajectory: TrajectorySpec,
+    regimen: Option<PeriodicRegimen>,
+    numerics: NumericsPolicy,
+) -> Reading {
     let package = load_model_package(&model_bytes(model)).unwrap().package;
     let hash = package.semantic_hash().unwrap();
     let mut plan = package.compile().unwrap();
@@ -189,7 +212,7 @@ fn read_all(
             })
             .collect(),
         population: PopulationSpec::Typical,
-        numerics: NumericsPolicy::default(),
+        numerics,
         regimen,
     };
     let report = compute_derived_metrics(
@@ -1260,4 +1283,199 @@ fn transit_dosed_generic_ode_refusals_are_explicit() {
         DoseSeedField::Amount,
         "no continuous-infusion input",
     );
+}
+
+/// `ode_output_integral` (issue #66): the value is diffsol's own output integral, the decision
+/// gradient of the same functional the adaptive quadrature of each gradient component. Against
+/// central differences of the value the same method reports, on the `generic_ode` kernels.
+#[test]
+fn ode_output_integral_decision_gradients_match_finite_differences() {
+    use mantra_engine::derived_metrics::IntegrationMethod;
+    let numerics = || NumericsPolicy {
+        integration_method: IntegrationMethod::OdeOutputIntegral,
+        ..NumericsPolicy::default()
+    };
+    let metric_list = || {
+        vec![
+            ("auc", MetricKind::Integral),
+            ("twa", MetricKind::TimeWeightedAverage),
+        ]
+    };
+    for model in [
+        "two_compartment_iv_bolus",
+        "one_compartment_iv_bolus_michaelis_menten",
+    ] {
+        for (field, seed, base) in [
+            (
+                "amount",
+                DoseSeedField::Amount,
+                dose("iv", 0.0, json!({"amount": 100.0})),
+            ),
+            (
+                "time",
+                DoseSeedField::Time,
+                dose("iv", 0.5, json!({"amount": 100.0})),
+            ),
+        ] {
+            let layout = DecisionSeedLayout {
+                dimension: 1,
+                fields: BTreeMap::from([((0, seed), vec![1.0])]),
+                regimen: None,
+            };
+            let read = |layout: Option<DecisionSeedLayout>, document: Value| {
+                read_numerics(
+                    model,
+                    &events(document),
+                    layout,
+                    1.0,
+                    metric_list(),
+                    continuous_window(),
+                    None,
+                    numerics(),
+                )
+            };
+            let analytic = read(Some(layout), base.clone());
+            let bumped = |delta: f64| {
+                let mut record = base.clone();
+                record[field] = json!(record[field].as_f64().unwrap_or(0.0) + delta);
+                read(None, record)
+            };
+            let (up, down) = (bumped(1e-2), bumped(-1e-2));
+            for (index, id) in ["auc", "twa"].iter().enumerate() {
+                let expected = (up.values[index].unwrap() - down.values[index].unwrap()) / 2e-2;
+                assert_eq!(
+                    analytic.statuses[index],
+                    SensitivityStatus::Differentiable,
+                    "{model} {field} {id}: {:?}",
+                    analytic.reasons[index]
+                );
+                let got = analytic.gradients[index][0];
+                assert!(
+                    (got - expected).abs() <= 2e-4 * (1.0 + expected.abs()),
+                    "{model} d{id}/d{field}: {got} vs {expected}"
+                );
+            }
+        }
+    }
+}
+
+/// The log-down interpolation rule (issue #66): a falling sampled segment integrates as the log
+/// mean `(y1 - y2) dt / ln(y1 / y2)`, and its decision gradient must be the exact partials of that
+/// expression, checked against central differences of the value the same rule reports.
+#[test]
+fn log_down_sampled_integral_gradient_matches_finite_differences() {
+    // No sample sits on the moved dose (t = 0.5): that case is refused, below.
+    let times = vec![0.75, 1.0, 2.0, 4.0, 8.0, 12.0, 16.0, 24.0];
+    let trajectory = || TrajectorySpec::SampledPrediction {
+        times: times.clone(),
+        interpolation: mantra_engine::derived_metrics::SampleInterpolation::LinearUpLogDown,
+        event_side: Some(EventSide::After),
+    };
+    let kinds = || {
+        vec![
+            ("auc", MetricKind::Integral),
+            ("twa", MetricKind::TimeWeightedAverage),
+        ]
+    };
+    for model in ["one_compartment_oral", "mammillary_k0ka"] {
+        for (field, seed, base) in [
+            (
+                "amount",
+                DoseSeedField::Amount,
+                dose("extravascular", 0.0, json!({"amount": 100.0})),
+            ),
+            (
+                "time",
+                DoseSeedField::Time,
+                dose("extravascular", 0.5, json!({"amount": 100.0})),
+            ),
+        ] {
+            let layout = DecisionSeedLayout {
+                dimension: 1,
+                fields: BTreeMap::from([((0, seed), vec![1.0])]),
+                regimen: None,
+            };
+            let analytic = read_traj(
+                model,
+                &events(base.clone()),
+                Some(layout),
+                1.0,
+                kinds(),
+                trajectory(),
+            );
+            let bumped = |delta: f64| {
+                let mut record = base.clone();
+                record[field] = json!(record[field].as_f64().unwrap_or(0.0) + delta);
+                read_traj(model, &events(record), None, 1.0, kinds(), trajectory())
+            };
+            let (up, down) = (bumped(1e-3), bumped(-1e-3));
+            for (index, id) in ["auc", "twa"].iter().enumerate() {
+                let expected = (up.values[index].unwrap() - down.values[index].unwrap()) / 2e-3;
+                assert_eq!(
+                    analytic.statuses[index],
+                    SensitivityStatus::Differentiable,
+                    "{model} {field} {id}: {:?}",
+                    analytic.reasons[index]
+                );
+                let got = analytic.gradients[index][0];
+                assert!(
+                    (got - expected).abs() <= 1e-6 * (1.0 + expected.abs()),
+                    "{model} d{id}/d{field}: {got} vs {expected}"
+                );
+            }
+        }
+    }
+}
+
+/// A sample that sits on an event a decision moves reads the state before or after the event
+/// depending on which side the moved event lands, so its value is not continuous in the decision:
+/// every sampled and observed metric is refused rather than given a one-sided derivative.
+#[test]
+fn a_sample_on_a_moved_event_has_no_decision_gradient() {
+    let base = dose("extravascular", 0.5, json!({"amount": 100.0}));
+    let layout = || DecisionSeedLayout {
+        dimension: 1,
+        fields: BTreeMap::from([((0, DoseSeedField::Time), vec![1.0])]),
+        regimen: None,
+    };
+    let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+    for trajectory in [
+        TrajectorySpec::SampledPrediction {
+            times: times.to_vec(),
+            interpolation: mantra_engine::derived_metrics::SampleInterpolation::LinearTrapezoid,
+            event_side: Some(EventSide::After),
+        },
+        observed(&times, None),
+    ] {
+        let reading = read_traj(
+            "one_compartment_oral",
+            &events(base.clone()),
+            Some(layout()),
+            1.0,
+            vec![("auc", MetricKind::Integral)],
+            trajectory,
+        );
+        assert_eq!(reading.statuses[0], SensitivityStatus::NonDifferentiable);
+        let reason = reading.reasons[0].clone().unwrap_or_default();
+        assert!(reason.contains("sits on an event"), "{reason}");
+    }
+    // The same dose with its amount decided is unaffected: its time is not moved.
+    let amount_layout = DecisionSeedLayout {
+        dimension: 1,
+        fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+        regimen: None,
+    };
+    let reading = read_traj(
+        "one_compartment_oral",
+        &events(base),
+        Some(amount_layout),
+        1.0,
+        vec![("auc", MetricKind::Integral)],
+        TrajectorySpec::SampledPrediction {
+            times: times.to_vec(),
+            interpolation: mantra_engine::derived_metrics::SampleInterpolation::LinearTrapezoid,
+            event_side: Some(EventSide::After),
+        },
+    );
+    assert_eq!(reading.statuses[0], SensitivityStatus::Differentiable);
 }
