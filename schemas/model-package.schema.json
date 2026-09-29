@@ -601,6 +601,17 @@
         },
         "prediction": {
           "$ref": "#/$defs/PredictionSource"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit of this endpoint's observations and predictions (issue #71): a concentration for\n`central_concentration`, an amount for a compartment prediction, whatever the likelihood\nscores otherwise. Optional so every existing package keeps its canonical form and semantic\nhash; when present, `validate_plan_against_units` checks it against the event document."
         }
       },
       "required": [

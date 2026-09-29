@@ -1,0 +1,563 @@
+//! Dimensional type-check of the model graph (issue #71).
+//!
+//! Units are inferred through every individual-parameter expression and compared with the
+//! declared unit; built-in structural components have their parameter roles checked. The check is
+//! *gradual*: a leaf whose unit the model does not declare (a covariate without a unit, a
+//! generic-ODE state, a likelihood's prediction/observation) is `Free`, unifies with anything and
+//! is reported in `UnitReport::unverified` rather than silently counted as verified. A definite
+//! conflict between known units is always an error, including a pure scale mismatch (`mL` where
+//! `L` is declared), because the numerical kernels run on raw scalars and no conversion is
+//! inserted for the author.
+//!
+//! Numeric literals adapt to their additive context (`WT - 70` is in the unit of `WT`) and are
+//! dimensionless elsewhere. The one idiom accepted for a fractional power of a dimensioned value
+//! is normalization by a literal, `(WT / 70) ^ 0.75`, which is reported as unverified.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_types::units::{UnitDimension, UnitSignature};
+use mantra_types::{MantraError, Result, SemanticId, Unit};
+
+use crate::{Expression, ScientificModel, StructuralComponent};
+
+/// What the unit check could and could not establish.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UnitReport {
+    /// Human-readable notes for every place the check could not verify a unit.
+    pub unverified: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Ty {
+    /// Unit not declared anywhere the model can see; unifies with anything.
+    Free,
+    /// A numeric literal: adapts to additive context, dimensionless otherwise.
+    Scalar,
+    Known(UnitSignature),
+}
+
+fn same_unit(a: &UnitSignature, b: &UnitSignature) -> bool {
+    a.dimension() == b.dimension() && (a.scale() / b.scale() - 1.0).abs() <= 1e-12
+}
+
+struct Checker<'a> {
+    fixed: BTreeMap<&'a SemanticId, UnitSignature>,
+    individual: BTreeMap<&'a SemanticId, UnitSignature>,
+    /// The parameter currently being checked, for messages.
+    subject: String,
+    notes: BTreeSet<String>,
+}
+
+impl Checker<'_> {
+    fn err(&self, message: impl std::fmt::Display) -> MantraError {
+        MantraError::Validation(format!("unit check, {}: {message}", self.subject))
+    }
+
+    fn describe(ty: &Ty) -> String {
+        match ty {
+            Ty::Free => "unknown".into(),
+            Ty::Scalar => "a number".into(),
+            Ty::Known(s) => format!("{} (scale {:e})", s.dimension(), s.scale()),
+        }
+    }
+
+    fn dimensionless() -> Ty {
+        Ty::Known(UnitSignature::dimensionless())
+    }
+
+    /// Unify operands that must agree (add, subtract, min, max, comparison, select branches).
+    fn unify(&self, op: &str, tys: &[Ty]) -> Result<Ty> {
+        let mut known: Option<UnitSignature> = None;
+        let mut any_free = false;
+        for ty in tys {
+            match ty {
+                Ty::Free => any_free = true,
+                Ty::Scalar => {}
+                Ty::Known(s) => match &known {
+                    None => known = Some(*s),
+                    Some(k) if same_unit(k, s) => {}
+                    Some(k) => {
+                        let hint = if k.is_commensurable(s) {
+                            " (same dimension, different scale: convert explicitly)"
+                        } else {
+                            ""
+                        };
+                        return Err(self.err(format!(
+                            "{op} mixes {} and {}{hint}",
+                            Self::describe(&Ty::Known(*k)),
+                            Self::describe(&Ty::Known(*s))
+                        )));
+                    }
+                },
+            }
+        }
+        Ok(match (known, any_free) {
+            (Some(k), _) => Ty::Known(k),
+            (None, true) => Ty::Free,
+            (None, false) => Ty::Scalar,
+        })
+    }
+
+    fn require_dimensionless(&self, op: &str, ty: Ty) -> Result<()> {
+        match ty {
+            Ty::Known(s) if !s.is_dimensionless() => Err(self.err(format!(
+                "{op} needs a dimensionless argument, found {}",
+                Self::describe(&ty)
+            ))),
+            Ty::Known(s) if !same_unit(&s, &UnitSignature::dimensionless()) => Err(self.err(
+                format!("{op} needs a plain dimensionless argument, found a scaled unit"),
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    fn product(&self, a: Ty, b: Ty, divide: bool) -> Result<Ty> {
+        // A literal is a plain number: multiplying by it never changes the unit, dividing by it
+        // leaves the unit, and dividing it by a unit inverts the unit.
+        Ok(match (a, b) {
+            (Ty::Scalar, Ty::Scalar) => Ty::Scalar,
+            (Ty::Free, _) | (_, Ty::Free) => Ty::Free,
+            // A literal times a pure number (`2.0 * exp(eta)`) is still an adaptable literal
+            // quantity: its unit is whatever the surrounding context declares.
+            (Ty::Known(x), Ty::Scalar) | (Ty::Scalar, Ty::Known(x))
+                if !divide && same_unit(&x, &UnitSignature::dimensionless()) =>
+            {
+                Ty::Scalar
+            }
+            (Ty::Known(x), Ty::Scalar) => Ty::Known(x),
+            (Ty::Scalar, Ty::Known(y)) if !divide => Ty::Known(y),
+            (Ty::Scalar, Ty::Known(y)) => Ty::Known(y.powi(-1).map_err(|e| self.err(e))?),
+            (Ty::Known(x), Ty::Known(y)) => {
+                Ty::Known(if divide { x.div(&y) } else { x.mul(&y) }.map_err(|e| self.err(e))?)
+            }
+        })
+    }
+
+    fn infer(&mut self, expression: &Expression) -> Result<Ty> {
+        use Expression as E;
+        let dimensionless = Self::dimensionless();
+        Ok(match expression {
+            E::Constant { .. } => Ty::Scalar,
+            E::Fixed { id } => self.fixed.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
+            E::Individual { id } => self.individual.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
+            // An eta is a plain number: the exponent of `CL * exp(eta)` or an additive shift in
+            // the parameter's own unit (`THETA + eta`), so it adapts like a literal.
+            E::RandomEffect { .. } => Ty::Scalar,
+            E::HasLag
+            | E::HasSummary { .. }
+            | E::HasCovariateOccurred { .. }
+            | E::CategoricalCovariateEquals { .. }
+            | E::MixtureClassEquals { .. } => dimensionless,
+            E::State { .. }
+            | E::Prediction
+            | E::Observation
+            | E::Lloq
+            | E::Uloq
+            | E::Lag
+            | E::Dt
+            | E::Summary { .. }
+            | E::Covariate { .. } => {
+                if let E::Covariate { id } = expression {
+                    self.notes.insert(format!(
+                        "{}: covariate `{}` has no declared unit",
+                        self.subject, id.0
+                    ));
+                }
+                Ty::Free
+            }
+            E::Add { args } => {
+                let tys = args
+                    .iter()
+                    .map(|a| self.infer(a))
+                    .collect::<Result<Vec<_>>>()?;
+                self.unify("sum", &tys)?
+            }
+            E::Logsumexp { args } => {
+                for a in args {
+                    let t = self.infer(a)?;
+                    self.require_dimensionless("logsumexp", t)?;
+                }
+                dimensionless
+            }
+            E::Subtract { left, right } | E::Min { left, right } | E::Max { left, right } => {
+                let (l, r) = (self.infer(left)?, self.infer(right)?);
+                self.unify("difference/extremum", &[l, r])?
+            }
+            E::Multiply { args } => {
+                let mut acc = Ty::Scalar;
+                for a in args {
+                    let t = self.infer(a)?;
+                    acc = self.product(acc, t, false)?;
+                }
+                acc
+            }
+            E::Divide {
+                numerator,
+                denominator,
+            } => {
+                let (n, d) = (self.infer(numerator)?, self.infer(denominator)?);
+                self.product(n, d, true)?
+            }
+            E::Pow { base, exponent } => self.infer_pow(base, exponent)?,
+            E::Sqrt { arg } => match self.infer(arg)? {
+                Ty::Known(s) => Ty::Known(s.sqrt().map_err(|e| self.err(e))?),
+                other => other,
+            },
+            E::Abs { arg } | E::Negate { arg } | E::Relu { arg } => self.infer(arg)?,
+            E::Select {
+                lhs,
+                rhs,
+                then,
+                otherwise,
+                ..
+            } => {
+                let (l, r) = (self.infer(lhs)?, self.infer(rhs)?);
+                self.unify("select comparison", &[l, r])?;
+                let (t, o) = (self.infer(then)?, self.infer(otherwise)?);
+                self.unify("select branches", &[t, o])?
+            }
+            E::TransformedRandomEffect { transformed, .. } => self.infer(transformed)?,
+            E::BoxCox { lambda, arg } => {
+                for (name, e) in [("box_cox lambda", lambda), ("box_cox argument", arg)] {
+                    let t = self.infer(e)?;
+                    self.require_dimensionless(name, t)?;
+                }
+                dimensionless
+            }
+            E::Lbeta { left, right } => {
+                for e in [left, right] {
+                    let t = self.infer(e)?;
+                    self.require_dimensionless("lbeta", t)?;
+                }
+                dimensionless
+            }
+            E::LgammaP { a, x }
+            | E::LgammaQ { a, x }
+            | E::LnLgammaP { a, x }
+            | E::LnLgammaQ { a, x } => {
+                for e in [a, x] {
+                    let t = self.infer(e)?;
+                    self.require_dimensionless("incomplete gamma", t)?;
+                }
+                dimensionless
+            }
+            E::LgammaIx { x, a, b } | E::LnLgammaIx { x, a, b } => {
+                for e in [x, a, b] {
+                    let t = self.infer(e)?;
+                    self.require_dimensionless("incomplete beta", t)?;
+                }
+                dimensionless
+            }
+            E::Exp { arg }
+            | E::Log { arg }
+            | E::Sin { arg }
+            | E::Cos { arg }
+            | E::Tan { arg }
+            | E::Asin { arg }
+            | E::Acos { arg }
+            | E::Atan { arg }
+            | E::Sinh { arg }
+            | E::Cosh { arg }
+            | E::Tanh { arg }
+            | E::Asinh { arg }
+            | E::Acosh { arg }
+            | E::Atanh { arg }
+            | E::Logit { arg }
+            | E::Expit { arg }
+            | E::Lgamma { arg }
+            | E::Digamma { arg }
+            | E::Trigamma { arg }
+            | E::Log1p { arg }
+            | E::Expm1 { arg }
+            | E::Erf { arg }
+            | E::LogNdtr { arg }
+            | E::Softplus { arg } => {
+                let t = self.infer(arg)?;
+                self.require_dimensionless(transcendental_name(expression), t)?;
+                // The result is a plain number, so `CL = exp(LOG_CL + eta)` — a log-scale
+                // parameterization whose reference unit is the declared one — is accepted and
+                // reported as an assumed-unit literal, while `exp(CL)` is still rejected above.
+                Ty::Scalar
+            }
+            // Sugar that `compile()` lowers before this pass; nothing to establish here.
+            E::Condition { .. }
+            | E::CategoricalSelect { .. }
+            | E::CategoricalCondition { .. }
+            | E::MixtureSelect { .. }
+            | E::MixtureCondition { .. } => Ty::Free,
+        })
+    }
+
+    fn infer_pow(&mut self, base: &Expression, exponent: &Expression) -> Result<Ty> {
+        let b = self.infer(base)?;
+        let e = self.infer(exponent)?;
+        self.require_dimensionless("power exponent", e)?;
+        let s = match b {
+            Ty::Known(s) if !s.is_dimensionless() => s,
+            Ty::Known(_) | Ty::Scalar => return Ok(Self::dimensionless()),
+            Ty::Free => return Ok(Ty::Free),
+        };
+        let Expression::Constant { value } = exponent else {
+            return Err(self.err(format!(
+                "a power of {} needs a literal exponent",
+                Self::describe(&b)
+            )));
+        };
+        if value.fract() == 0.0 && value.abs() <= 8.0 {
+            return Ok(Ty::Known(s.powi(*value as i8).map_err(|e| self.err(e))?));
+        }
+        // Normalization idiom (x / literal) ^ p: the literal is taken to carry x's unit.
+        if let Expression::Divide { denominator, .. } = base {
+            if matches!(**denominator, Expression::Constant { .. }) {
+                self.notes.insert(format!(
+                    "{}: normalizing literal in a fractional power is assumed to carry the unit of its numerator",
+                    self.subject
+                ));
+                return Ok(Self::dimensionless());
+            }
+        }
+        // Exact rational exponents with a small denominator, e.g. 0.5 on m2.
+        for q in 2..=4i8 {
+            let p = value * f64::from(q);
+            if (p - p.round()).abs() < 1e-12 && p.abs() <= 8.0 {
+                if let Ok(root) = s.dimension().checked_root(q) {
+                    let scale = s.scale().powf(1.0 / f64::from(q));
+                    let rooted = UnitSignature::new(root, scale).map_err(|e| self.err(e))?;
+                    return Ok(Ty::Known(
+                        rooted.powi(p.round() as i8).map_err(|e| self.err(e))?,
+                    ));
+                }
+            }
+        }
+        Err(self.err(format!(
+            "fractional power {value} of {} is not dimensionally valid",
+            Self::describe(&b)
+        )))
+    }
+
+    fn require_role(
+        &self,
+        component: &str,
+        role: &str,
+        id: &SemanticId,
+        expected: UnitDimension,
+    ) -> Result<()> {
+        let Some(sig) = self.individual.get(id).or_else(|| self.fixed.get(id)) else {
+            return Ok(()); // unresolved ids are reported by the reference pass
+        };
+        if sig.dimension() != expected {
+            return Err(MantraError::Validation(format!(
+                "unit check, component {component}: {role} `{}` has {} but must have {expected}",
+                id.0,
+                Self::describe(&Ty::Known(*sig))
+            )));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "unit_check_tests.rs"]
+mod tests;
+
+fn transcendental_name(e: &Expression) -> &'static str {
+    use Expression as E;
+    match e {
+        E::Exp { .. } => "exp",
+        E::Log { .. } => "log",
+        E::Sin { .. } | E::Cos { .. } | E::Tan { .. } => "trigonometric function",
+        E::Asin { .. } | E::Acos { .. } | E::Atan { .. } => "inverse trigonometric function",
+        E::Sinh { .. } | E::Cosh { .. } | E::Tanh { .. } => "hyperbolic function",
+        E::Asinh { .. } | E::Acosh { .. } | E::Atanh { .. } => "inverse hyperbolic function",
+        E::Logit { .. } => "logit",
+        E::Expit { .. } => "expit",
+        E::Log1p { .. } | E::Expm1 { .. } => "log1p/expm1",
+        E::Softplus { .. } => "softplus",
+        _ => "special function",
+    }
+}
+
+fn parse(unit: &Unit, what: &str) -> Result<UnitSignature> {
+    unit.signature()
+        .map_err(|e| MantraError::Validation(format!("{what}: {e}")))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Calculus tests apply arbitrary operators to a fixture's clearance and compare derivatives
+    /// against finite differences; the expressions are dimensionally meaningless by design. This
+    /// per-thread switch (test builds only, never reachable from a release build) lets those
+    /// tests skip the check; every test of the check itself leaves it off.
+    pub(crate) static SKIP_UNIT_CHECK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Check the units of a (desugared) model. Errors are definite dimensional conflicts; the report
+/// lists what could not be verified.
+pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
+    #[cfg(test)]
+    if SKIP_UNIT_CHECK.with(|skip| skip.get()) {
+        return Ok(UnitReport::default());
+    }
+    let mut fixed = BTreeMap::new();
+    for p in &model.parameters {
+        fixed.insert(&p.id, parse(&p.unit, &format!("parameter {}", p.id.0))?);
+    }
+    let mut individual = BTreeMap::new();
+    for p in &model.individual_parameters {
+        individual.insert(
+            &p.id,
+            parse(&p.unit, &format!("individual parameter {}", p.id.0))?,
+        );
+    }
+    let mut checker = Checker {
+        fixed,
+        individual,
+        subject: String::new(),
+        notes: BTreeSet::new(),
+    };
+    for p in &model.individual_parameters {
+        checker.subject = format!("individual parameter {}", p.id.0);
+        let declared = checker.individual[&p.id];
+        match checker.infer(&p.expression)? {
+            Ty::Known(inferred) if !same_unit(&inferred, &declared) => {
+                let hint = if inferred.is_commensurable(&declared) {
+                    " (same dimension, different scale: convert explicitly)"
+                } else {
+                    ""
+                };
+                return Err(checker.err(format!(
+                    "declared {} but the expression has {}{hint}",
+                    Checker::describe(&Ty::Known(declared)),
+                    Checker::describe(&Ty::Known(inferred))
+                )));
+            }
+            Ty::Scalar if !declared.is_dimensionless() => {
+                checker.notes.insert(format!(
+                    "{}: a numeric literal is taken to be in the declared unit",
+                    checker.subject
+                ));
+            }
+            Ty::Free => {
+                checker.notes.insert(format!(
+                    "{}: declared unit not verified (expression depends on undeclared units)",
+                    checker.subject
+                ));
+            }
+            _ => {}
+        }
+    }
+    for component in &model.components {
+        check_component(&checker, component)?;
+    }
+    Ok(UnitReport {
+        unverified: checker.notes.into_iter().collect(),
+    })
+}
+
+fn dim(exps: [i8; 8]) -> UnitDimension {
+    // Compose from base signatures so the layout stays owned by `mantra_types::units`.
+    let bases = ["m", "s", "g", "rad", "K", "C", "cd", "mol"];
+    let mut out = UnitDimension::DIMENSIONLESS;
+    for (b, e) in bases.iter().zip(exps) {
+        if e != 0 {
+            if let Ok(sig) = mantra_types::units::engine().signature(b) {
+                if let Ok(d) = sig.dimension().checked_powi(e) {
+                    if let Ok(next) = out.checked_mul(d) {
+                        out = next;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn check_component(c: &Checker, component: &StructuralComponent) -> Result<()> {
+    use StructuralComponent as S;
+    let volume = dim([3, 0, 0, 0, 0, 0, 0, 0]);
+    let time_inv = dim([0, -1, 0, 0, 0, 0, 0, 0]);
+    let flow = dim([3, -1, 0, 0, 0, 0, 0, 0]);
+    let name = |id: &SemanticId| id.0.clone();
+    match component {
+        S::OneCompartmentLinear {
+            id,
+            clearance,
+            volume: v,
+            absorption_rate,
+            ..
+        } => {
+            let n = name(id);
+            c.require_role(&n, "clearance", clearance, flow)?;
+            c.require_role(&n, "volume", v, volume)?;
+            if let Some(ka) = absorption_rate {
+                c.require_role(&n, "absorption rate", ka, time_inv)?;
+            }
+        }
+        S::MammillaryLinear {
+            id,
+            central_clearance,
+            central_volume,
+            peripherals,
+            ..
+        }
+        | S::TransitAbsorptionLinear {
+            id,
+            central_clearance,
+            central_volume,
+            peripherals,
+            ..
+        } => {
+            let n = name(id);
+            c.require_role(&n, "central clearance", central_clearance, flow)?;
+            c.require_role(&n, "central volume", central_volume, volume)?;
+            for p in peripherals {
+                c.require_role(&n, "peripheral clearance", &p.clearance, flow)?;
+                c.require_role(&n, "peripheral volume", &p.volume, volume)?;
+            }
+        }
+        S::OneCompartmentMichaelisMenten {
+            id,
+            vmax,
+            km,
+            volume: v,
+            ..
+        } => {
+            let n = name(id);
+            c.require_role(&n, "volume", v, volume)?;
+            // The kernel is dA/dt = -Vmax*A/(Km + A): Km is an amount and Vmax an amount rate, so
+            // Vmax/Km is a first-order rate whichever amount unit the model uses.
+            if let (Some(vm), Some(k)) = (
+                c.individual.get(vmax).or_else(|| c.fixed.get(vmax)),
+                c.individual.get(km).or_else(|| c.fixed.get(km)),
+            ) {
+                let ratio = vm
+                    .div(k)
+                    .map_err(|e| MantraError::Validation(e.to_string()))?;
+                if ratio.dimension() != time_inv {
+                    return Err(MantraError::Validation(format!(
+                        "unit check, component {n}: vmax/km has {} but must have {time_inv}",
+                        ratio.dimension()
+                    )));
+                }
+            }
+        }
+        S::MatrixExponential {
+            id,
+            transfers,
+            eliminations,
+            ..
+        } => {
+            let n = name(id);
+            for t in transfers {
+                c.require_role(&n, "transfer rate", &t.rate, time_inv)?;
+            }
+            for e in eliminations {
+                c.require_role(&n, "elimination rate", &e.rate, time_inv)?;
+            }
+        }
+        // Zero-order elimination (amount/time), generic-ODE derivatives and absorption dose
+        // sources need state, dose and endpoint units the model does not yet declare.
+        _ => {}
+    }
+    Ok(())
+}

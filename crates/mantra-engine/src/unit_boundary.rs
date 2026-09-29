@@ -1,0 +1,384 @@
+//! The model/data unit boundary (issue #71).
+//!
+//! A model package and an event document are separate artifacts, so neither can prove the other's
+//! scale. The numerical kernels run on raw scalars: a model whose clearance is `L/h` fed events
+//! recorded in minutes evaluates without complaint and returns the wrong concentrations. This
+//! function is the single place that compares the unit contract the *model* implies with the
+//! canonical units the *events* declare, and rejects a mismatch instead of converting silently.
+//! Conversion is the binding profile's job (`mantra_data::MultiplicativeUnitConversion`, whose
+//! factor is itself checked against the units); by the time an event document exists its
+//! canonical units are the ones the numbers are in.
+//!
+//! What the model can imply:
+//! - **time**, from every first-order rate the components read (`absorption_rate`, transfer and
+//!   elimination rates, `CL/V`, `Vmax/Km`): a rate in `1/h` fixes the time unit to `h`;
+//! - **amount**, from a Michaelis–Menten `Km` and from `endpoint.unit * volume` for a concentration
+//!   endpoint;
+//! - **concentration**, from the declared `endpoint.unit` of a `central_concentration` endpoint.
+//!
+//! Anything the model does not declare is listed in the report rather than passed silently.
+
+use mantra_data::CanonicalEventUnits;
+use mantra_model::{ExecutableModelPlan, PredictionSource, StructuralComponent};
+use mantra_types::units::{engine, UnitSignature};
+use mantra_types::{MantraError, Result, SemanticId, Unit};
+
+/// What the boundary check verified and what it could not.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UnitBoundaryReport {
+    pub verified: Vec<String>,
+    pub unverified: Vec<String>,
+}
+
+fn signature(symbol: &str, what: &str) -> Result<UnitSignature> {
+    engine()
+        .signature(symbol)
+        .map_err(|e| MantraError::Validation(format!("event document {what} unit: {e}")))
+}
+
+fn same(a: &UnitSignature, b: &UnitSignature) -> bool {
+    a.is_commensurable(b) && (a.scale() / b.scale() - 1.0).abs() <= 1e-9
+}
+
+struct Boundary<'a> {
+    plan: &'a ExecutableModelPlan,
+    time: UnitSignature,
+    amount: UnitSignature,
+    concentration: UnitSignature,
+    units: &'a CanonicalEventUnits,
+    report: UnitBoundaryReport,
+}
+
+impl Boundary<'_> {
+    fn declared(&self, id: &SemanticId) -> Option<UnitSignature> {
+        let model = &self.plan.model;
+        let unit = model
+            .individual_parameters
+            .iter()
+            .find(|p| &p.id == id)
+            .map(|p| &p.unit)
+            .or_else(|| {
+                model
+                    .parameters
+                    .iter()
+                    .find(|p| &p.id == id)
+                    .map(|p| &p.unit)
+            })?;
+        unit.signature().ok()
+    }
+
+    fn model_err(&self, message: String) -> MantraError {
+        MantraError::Validation(format!("model/data unit mismatch: {message}"))
+    }
+
+    /// `rate` is a per-time quantity: its inverse must be the events' time unit.
+    fn check_rate(&mut self, role: &str, rate: UnitSignature) -> Result<()> {
+        let implied = rate
+            .powi(-1)
+            .map_err(|e| MantraError::Validation(e.to_string()))?;
+        if !same(&implied, &self.time) {
+            return Err(self.model_err(format!(
+                "{role} implies a time unit of scale {:e} s but the events use `{}` (scale {:e} s); \
+convert the events (data binding) or re-declare the model",
+                implied.scale(),
+                self.units.time,
+                self.time.scale()
+            )));
+        }
+        self.report.verified.push(format!(
+            "{role}: time unit agrees with `{}`",
+            self.units.time
+        ));
+        Ok(())
+    }
+
+    fn flow_over_volume(&self, cl: &SemanticId, v: &SemanticId) -> Option<UnitSignature> {
+        self.declared(cl)?.div(&self.declared(v)?).ok()
+    }
+
+    fn check_component(&mut self, component: &StructuralComponent) -> Result<()> {
+        use StructuralComponent as S;
+        match component {
+            S::OneCompartmentLinear {
+                clearance,
+                volume,
+                absorption_rate,
+                ..
+            } => {
+                if let Some(rate) = self.flow_over_volume(clearance, volume) {
+                    self.check_rate("clearance/volume", rate)?;
+                }
+                if let Some(ka) = absorption_rate.as_ref().and_then(|id| self.declared(id)) {
+                    self.check_rate("absorption rate", ka)?;
+                }
+            }
+            S::MammillaryLinear {
+                central_clearance,
+                central_volume,
+                peripherals,
+                ..
+            }
+            | S::TransitAbsorptionLinear {
+                central_clearance,
+                central_volume,
+                peripherals,
+                ..
+            } => {
+                if let Some(rate) = self.flow_over_volume(central_clearance, central_volume) {
+                    self.check_rate("central clearance/volume", rate)?;
+                }
+                for p in peripherals {
+                    if let Some(rate) = self.flow_over_volume(&p.clearance, &p.volume) {
+                        self.check_rate("peripheral clearance/volume", rate)?;
+                    }
+                }
+            }
+            S::OneCompartmentMichaelisMenten { vmax, km, .. } => {
+                if let (Some(vm), Some(k)) = (self.declared(vmax), self.declared(km)) {
+                    if !same(&k, &self.amount) {
+                        return Err(self.model_err(format!(
+                            "Michaelis-Menten Km is an amount but its unit differs from the \
+events' amount unit `{}`",
+                            self.units.amount
+                        )));
+                    }
+                    let rate = vm
+                        .div(&k)
+                        .map_err(|e| MantraError::Validation(e.to_string()))?;
+                    self.check_rate("Vmax/Km", rate)?;
+                }
+            }
+            S::MatrixExponential {
+                transfers,
+                eliminations,
+                ..
+            } => {
+                for t in transfers {
+                    if let Some(rate) = self.declared(&t.rate) {
+                        self.check_rate("transfer rate", rate)?;
+                    }
+                }
+                for e in eliminations {
+                    if let Some(rate) = self.declared(&e.rate) {
+                        self.check_rate("elimination rate", rate)?;
+                    }
+                }
+            }
+            S::OneCompartmentZeroOrderElimination { k0, .. } => {
+                if let Some(k) = self.declared(k0) {
+                    let per_time = self
+                        .amount
+                        .div(&self.time)
+                        .map_err(|e| MantraError::Validation(e.to_string()))?;
+                    if !same(&k, &per_time) {
+                        return Err(self.model_err(format!(
+                            "zero-order elimination rate k0 must be `{}`/`{}`",
+                            self.units.amount, self.units.time
+                        )));
+                    }
+                    self.report
+                        .verified
+                        .push("k0: amount/time agrees with the events".into());
+                }
+            }
+            S::GenericOde { .. } => self.report.unverified.push(
+                "generic_ode: states and derivatives declare no units, so their scale against the \
+events is not verified"
+                    .into(),
+            ),
+        }
+        Ok(())
+    }
+
+    fn volume_of(&self, component: &StructuralComponent) -> Option<UnitSignature> {
+        match component {
+            StructuralComponent::OneCompartmentLinear { volume, .. }
+            | StructuralComponent::OneCompartmentMichaelisMenten { volume, .. }
+            | StructuralComponent::OneCompartmentZeroOrderElimination { volume, .. } => {
+                self.declared(volume)
+            }
+            StructuralComponent::MammillaryLinear { central_volume, .. }
+            | StructuralComponent::TransitAbsorptionLinear { central_volume, .. } => {
+                self.declared(central_volume)
+            }
+            _ => None,
+        }
+    }
+
+    fn check_endpoints(&mut self) -> Result<()> {
+        for endpoint in &self.plan.model.endpoints {
+            let Some(unit) = &endpoint.unit else {
+                self.report.unverified.push(format!(
+                    "endpoint {} declares no unit, so its observations are not checked against the \
+events' concentration/amount units",
+                    endpoint.id.0
+                ));
+                continue;
+            };
+            let sig = Unit::signature(unit).map_err(|e| {
+                MantraError::Validation(format!("endpoint {} unit: {e}", endpoint.id.0))
+            })?;
+            match &endpoint.prediction {
+                PredictionSource::CentralConcentration => {
+                    if !same(&sig, &self.concentration) {
+                        return Err(self.model_err(format!(
+                            "endpoint {} is a concentration declared in `{}` but the events' \
+concentration unit is `{}`",
+                            endpoint.id.0, unit.symbol, self.units.concentration
+                        )));
+                    }
+                    if let Some(volume) = self
+                        .plan
+                        .model
+                        .components
+                        .first()
+                        .and_then(|c| self.volume_of(c))
+                    {
+                        let implied_amount = sig
+                            .mul(&volume)
+                            .map_err(|e| MantraError::Validation(e.to_string()))?;
+                        if !same(&implied_amount, &self.amount) {
+                            return Err(self.model_err(format!(
+                                "endpoint {} concentration `{}` times the model volume is not the \
+events' amount unit `{}`",
+                                endpoint.id.0, unit.symbol, self.units.amount
+                            )));
+                        }
+                    }
+                }
+                PredictionSource::Compartment { .. } => {
+                    if !same(&sig, &self.amount) {
+                        return Err(self.model_err(format!(
+                            "endpoint {} predicts a compartment amount declared in `{}` but the \
+events' amount unit is `{}`",
+                            endpoint.id.0, unit.symbol, self.units.amount
+                        )));
+                    }
+                }
+            }
+            self.report.verified.push(format!(
+                "endpoint {}: `{}` agrees with the events",
+                endpoint.id.0, unit.symbol
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Compare the unit contract of `plan` with the canonical units of an event document.
+///
+/// Errors are definite scale or dimension conflicts; the report lists what the model does not
+/// declare. Call this wherever a compiled plan meets a bound event document.
+pub fn validate_plan_against_units(
+    plan: &ExecutableModelPlan,
+    units: &CanonicalEventUnits,
+) -> Result<UnitBoundaryReport> {
+    let mut boundary = Boundary {
+        plan,
+        time: signature(&units.time, "time")?,
+        amount: signature(&units.amount, "amount")?,
+        concentration: signature(&units.concentration, "concentration")?,
+        units,
+        report: UnitBoundaryReport::default(),
+    };
+    let time_dimension = engine()
+        .signature("s")
+        .map_err(|e| MantraError::Validation(e.to_string()))?;
+    if !boundary.time.is_commensurable(&time_dimension) {
+        return Err(MantraError::Validation(format!(
+            "event document time unit `{}` is not a unit of time",
+            units.time
+        )));
+    }
+    for component in &plan.model.components {
+        boundary.check_component(component)?;
+    }
+    boundary.check_endpoints()?;
+    Ok(boundary.report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::load_model_package;
+
+    const ORAL: &[u8] = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+
+    fn plan(bytes: &[u8]) -> ExecutableModelPlan {
+        load_model_package(bytes)
+            .expect("fixture loads")
+            .package
+            .compile()
+            .expect("fixture compiles")
+    }
+
+    fn units(time: &str, amount: &str, concentration: &str) -> CanonicalEventUnits {
+        CanonicalEventUnits {
+            time: time.into(),
+            amount: amount.into(),
+            concentration: concentration.into(),
+        }
+    }
+
+    fn with_endpoint_unit(symbol: &str) -> ExecutableModelPlan {
+        let text = std::str::from_utf8(ORAL).unwrap().replace(
+            r#""prediction": "central_concentration", "#,
+            &format!(
+                r#""prediction": "central_concentration", "unit": {{"symbol": "{symbol}"}}, "#
+            ),
+        );
+        plan(text.as_bytes())
+    }
+
+    #[test]
+    fn consistent_events_are_verified() {
+        let report =
+            validate_plan_against_units(&with_endpoint_unit("mg/L"), &units("h", "mg", "mg/L"))
+                .expect("consistent");
+        assert!(report
+            .verified
+            .iter()
+            .any(|v| v.contains("absorption rate")));
+        assert!(report.verified.iter().any(|v| v.contains("endpoint DV")));
+        assert!(report.unverified.is_empty(), "{report:?}");
+    }
+
+    #[test]
+    fn events_in_minutes_against_an_hourly_model_are_rejected() {
+        // The motivating failure of issue #71: the raw numbers would evaluate without complaint.
+        let error = validate_plan_against_units(&plan(ORAL), &units("min", "mg", "mg/L"))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("time unit"), "{error}");
+    }
+
+    #[test]
+    fn concentration_and_amount_scale_mismatches_are_rejected() {
+        let p = with_endpoint_unit("mg/L");
+        let concentration = validate_plan_against_units(&p, &units("h", "mg", "ng/mL"))
+            .unwrap_err()
+            .to_string();
+        assert!(concentration.contains("concentration"), "{concentration}");
+        // mg/L * L = mg, so events in ug against a mg/L endpoint are inconsistent.
+        let amount = validate_plan_against_units(&p, &units("h", "ug", "mg/L"))
+            .unwrap_err()
+            .to_string();
+        assert!(amount.contains("amount"), "{amount}");
+        // Mass and amount-of-substance are not interchangeable.
+        assert!(validate_plan_against_units(&p, &units("h", "mmol", "mg/L")).is_err());
+        // A non-time unit as the time unit.
+        assert!(validate_plan_against_units(&p, &units("L", "mg", "mg/L")).is_err());
+    }
+
+    #[test]
+    fn equivalent_spellings_of_the_same_units_pass() {
+        let p = with_endpoint_unit("mg/L");
+        assert!(validate_plan_against_units(&p, &units("3600.s", "mg", "ug/mL")).is_ok());
+    }
+
+    #[test]
+    fn an_undeclared_endpoint_unit_is_reported_not_assumed() {
+        let report = validate_plan_against_units(&plan(ORAL), &units("h", "mg", "mg/L")).unwrap();
+        assert!(report.unverified.iter().any(|u| u.contains("endpoint DV")));
+    }
+}

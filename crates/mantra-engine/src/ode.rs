@@ -9339,6 +9339,7 @@ mod tests {
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -9484,6 +9485,7 @@ mod tests {
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -9612,6 +9614,7 @@ mod tests {
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -10128,6 +10131,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -10422,6 +10426,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -10633,6 +10638,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -11393,6 +11399,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -11503,6 +11510,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -11603,6 +11611,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -12122,6 +12131,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -12343,6 +12353,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {

@@ -3,8 +3,8 @@
   "scientific_model": {
     "id": "tier0-normal-normal-random-intercept",
     "parameters": [
-      {"id": "THETA", "value": 10.0, "unit": {"symbol": "au"}, "domain": "real", "role": "structural"},
-      {"id": "SIGMA_ADD", "value": 1.0, "unit": {"symbol": "au"}, "domain": "nonnegative", "role": "residual"}
+      {"id": "THETA", "value": 10.0, "unit": {"symbol": "{au}"}, "domain": "real", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 1.0, "unit": {"symbol": "{au}"}, "domain": "nonnegative", "role": "residual"}
     ],
     "random_effects": [
       {"id": "IIV", "effects": ["ETA_THETA"], "covariance": [[4.0]]}
@@ -12,7 +12,7 @@
     "individual_parameters": [
       {
         "id": "Theta_i",
-        "unit": {"symbol": "au"},
+        "unit": {"symbol": "{au}"},
         "expression": {"op": "add", "args": [{"op": "fixed", "id": "THETA"}, {"op": "random_effect", "id": "ETA_THETA"}]}
       }
     ],

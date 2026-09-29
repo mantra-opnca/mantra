@@ -178,7 +178,7 @@ fn f_and_lag_parameters() -> Vec<Value> {
     vec![
         param("C50", 2.0, "mg/L"),
         param("LAG0", 0.3, "h"),
-        param("LAGC", 1.2, "h*L/mg"),
+        param("LAGC", 1.2, "h.L/mg"),
     ]
 }
 
@@ -390,7 +390,7 @@ fn infusion_document(duration_from_state: bool) -> Value {
         .remove("absorption_rate");
     let mut params = f_and_lag_parameters();
     params.push(param("D0", 1.0, "h"));
-    params.push(param("DC", 0.5, "h*L/mg"));
+    params.push(param("DC", 0.5, "h.L/mg"));
     let duration = add(vec![
         fixed("D0"),
         multiply(vec![
@@ -660,7 +660,7 @@ fn nonlinear_document(kind: &str) -> Value {
     for (id, value, unit) in [
         ("C50", C50, "mg/L"),
         ("LAG0", LAG0, "h"),
-        ("LAGC", LAGC, "h*L/mg"),
+        ("LAGC", LAGC, "h.L/mg"),
     ] {
         scientific["parameters"]
             .as_array_mut()

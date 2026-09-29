@@ -186,3 +186,11 @@ caller to this standalone artifact.
 A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly in a
 `mantra.events/v1alpha5` document, but CSV binding does not lower a `RESET` column: `RESET` stays an
 unsupported semantic column and is rejected rather than interpreted.
+
+## Units are executable (issue #71)
+
+`source_unit` and `canonical_unit` are UCUM codes. Each conversion must be commensurable and its
+`factor` must equal the ratio the two units imply (`h` to `min` is `60`, not `1`); a contradicting
+factor is rejected. The canonical rate unit must equal amount/time in dimension **and** scale, and
+the canonical concentration must be amount per volume. See `docs/model-ir.md#units-issue-71` for
+the model side and the model/data boundary check.

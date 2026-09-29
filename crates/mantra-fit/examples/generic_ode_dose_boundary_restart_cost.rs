@@ -145,6 +145,7 @@ fn base_model() -> ScientificModel {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {
@@ -458,7 +459,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for result in [&short_result, &long_result, &interleaved_result] {
         let order = dominant_order(&result.evaluate_population_telemetry);
         if result.solves_per_conditional_mode_pass == 0
-            || order.solves % result.solves_per_conditional_mode_pass != 0
+            || !order
+                .solves
+                .is_multiple_of(result.solves_per_conditional_mode_pass)
         {
             return Err(format!(
                 "{}: {} solves in the dominant bucket [{}] is not an exact multiple of \

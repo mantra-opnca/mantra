@@ -35,7 +35,7 @@ pub fn reference_simpson_normal_expectation_on_interval<F: Fn(f64) -> f64>(
     hi: f64,
     intervals: usize,
 ) -> f64 {
-    let n = if intervals % 2 != 0 {
+    let n = if !intervals.is_multiple_of(2) {
         intervals + 1
     } else {
         intervals

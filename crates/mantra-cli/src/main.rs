@@ -1161,7 +1161,26 @@ fn load(
         .package;
     let events = load_events(events_path)?;
     let population = data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
+    check_event_units(&package, &events.document)?;
     Ok((package, population))
+}
+
+/// The model/data unit boundary (issue #71): the event document's canonical units are compared
+/// with the unit contract the compiled model implies, so `L/h` clearance against events recorded
+/// in minutes is an error rather than a silently wrong scale. `load` is the one place every
+/// command that combines a model with events funnels through, so the check runs once here.
+/// A document that declares no units has nothing to compare and is passed through.
+fn check_event_units(
+    package: &model::ModelPackage,
+    document: &data::CanonicalEventDocument,
+) -> Result<()> {
+    let Some(units) = document.units.as_ref() else {
+        return Ok(());
+    };
+    let plan = package.compile().map_err(anyhow::Error::msg)?;
+    engine::unit_boundary::validate_plan_against_units(&plan, units)
+        .map(drop)
+        .map_err(anyhow::Error::msg)
 }
 
 /// Compiles `package` and validates every covariate id the resulting plan reads, and (issue

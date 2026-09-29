@@ -106,7 +106,7 @@ fn document(spec: &Spec) -> Value {
     for (id, value, unit) in [
         ("C50", spec.c50, "mg/L"),
         ("LAG0", spec.lag0, "h"),
-        ("LAGC", spec.lagc, "h*L/mg"),
+        ("LAGC", spec.lagc, "h.L/mg"),
     ] {
         scientific["parameters"].as_array_mut().unwrap().insert(
             3,

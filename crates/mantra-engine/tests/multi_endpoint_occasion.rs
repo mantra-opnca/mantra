@@ -27,8 +27,19 @@ use serde_json::{json, Value};
 const SIGMA_A: f64 = 0.5;
 const SIGMA_P: f64 = 0.12;
 
+/// The unit a fixture parameter must carry for its individual parameter's declared unit to check
+/// dimensionally (issue #71); everything else in these fixtures is a plain number.
+fn param_unit(id: &str) -> &'static str {
+    match id {
+        "CL" => "L/h",
+        "V" => "L",
+        "K12" | "KM" => "1/h",
+        _ => "1",
+    }
+}
+
 fn param(id: &str, value: f64, role: &str, domain: &str) -> Value {
-    json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": domain, "role": role})
+    json!({"id": id, "value": value, "unit": {"symbol": param_unit(id)}, "domain": domain, "role": role})
 }
 
 fn random_effects() -> Value {
@@ -98,7 +109,8 @@ fn analytical(endpoints: Vec<Value>, sigmas: &[&str]) -> ExecutableModelPlan {
 fn chain(endpoints: Vec<Value>, sigmas: &[&str]) -> ExecutableModelPlan {
     let mut parameters = vec![
         param("K12", 0.35, "structural", "positive"),
-        param("CL", 0.25, "structural", "positive"),
+        // In this chain model `CL` is a first-order elimination rate, not a clearance.
+        json!({"id": "CL", "value": 0.25, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}),
         param("KM", 0.12, "structural", "positive"),
     ];
     for id in sigmas {

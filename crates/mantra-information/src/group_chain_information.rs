@@ -774,6 +774,7 @@ mod tests {
                 initial_state: std::collections::BTreeMap::new(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: ModelSemanticId("DV".into()),
                 component: ModelSemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -1102,6 +1103,7 @@ mod tests {
                 initial_state: std::collections::BTreeMap::new(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: ModelSemanticId("DV".into()),
                 component: ModelSemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -1219,6 +1221,7 @@ mod tests {
                 initial_state: std::collections::BTreeMap::new(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: ModelSemanticId("DV".into()),
                 component: ModelSemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,

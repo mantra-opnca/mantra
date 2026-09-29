@@ -218,6 +218,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
             initial_state: BTreeMap::new(),
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::CentralConcentration,

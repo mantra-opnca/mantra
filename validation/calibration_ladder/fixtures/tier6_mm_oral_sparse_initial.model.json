@@ -5,7 +5,7 @@
     "parameters": [
       {"id": "KA", "value": 0.7, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
       {"id": "V", "value": 6.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-      {"id": "VMAX", "value": 3.5, "unit": {"symbol": "mg/(L*h)"}, "domain": "positive", "role": "structural"},
+      {"id": "VMAX", "value": 3.5, "unit": {"symbol": "mg/(L.h)"}, "domain": "positive", "role": "structural"},
       {"id": "KM", "value": 3.0, "unit": {"symbol": "mg/L"}, "domain": "positive", "role": "structural"},
       {"id": "SIGMA_ADD", "value": 0.2, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
     ],
@@ -15,7 +15,7 @@
     "individual_parameters": [
       {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "KA"}},
       {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
-      {"id": "Vmax_i", "unit": {"symbol": "mg/(L*h)"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
+      {"id": "Vmax_i", "unit": {"symbol": "mg/(L.h)"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
       {"id": "Km_i", "unit": {"symbol": "mg/L"}, "expression": {"op": "fixed", "id": "KM"}}
     ],
     "components": [

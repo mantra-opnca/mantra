@@ -7,7 +7,7 @@
         "id": "LOG_CL",
         "value": 0.6151856390902335,
         "unit": {
-          "symbol": "L/h"
+          "symbol": "1"
         },
         "domain": "real",
         "role": "structural"

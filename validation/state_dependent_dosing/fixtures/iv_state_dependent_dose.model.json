@@ -52,7 +52,7 @@
         "id": "LAGC",
         "value": 1.5,
         "unit": {
-          "symbol": "h*L/mg"
+          "symbol": "h.L/mg"
         },
         "domain": "positive",
         "role": "structural"

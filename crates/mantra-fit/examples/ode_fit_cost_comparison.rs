@@ -74,7 +74,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
             PopulationParameter {
                 id: SemanticId("CL".into()),
                 value: cl,
-                unit: Unit::new("1/h").unwrap(),
+                unit: Unit::new("L/h").unwrap(),
                 domain: ParameterDomain::Positive,
                 role: ParameterRole::Structural,
             },
@@ -95,7 +95,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),
-            unit: Unit::new("1/h").unwrap(),
+            unit: Unit::new("L/h").unwrap(),
             expression: Expression::Multiply {
                 args: vec![
                     Expression::Fixed {
@@ -111,6 +111,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
         }],
         components: Vec::new(),
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {

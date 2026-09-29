@@ -229,6 +229,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {
@@ -343,6 +344,7 @@ fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {

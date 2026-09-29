@@ -1607,6 +1607,7 @@ mod tests {
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("cp".into()),
                 component: SemanticId("central".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -1775,6 +1776,7 @@ mod tests {
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("cp".into()),
                 component: SemanticId("central".into()),
                 prediction: PredictionSource::CentralConcentration,

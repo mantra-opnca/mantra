@@ -1317,6 +1317,7 @@ mod tests {
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: sid("DV"),
                 component: sid("PK"),
                 prediction: PredictionSource::Compartment { id: sid("S1") },

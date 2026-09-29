@@ -11,3 +11,4 @@ publish.workspace = true
 schemars.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+ucum-units.workspace = true

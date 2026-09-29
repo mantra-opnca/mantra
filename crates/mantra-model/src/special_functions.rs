@@ -70,7 +70,7 @@ pub(crate) fn polygamma(n: u32, x0: f64) -> f64 {
     let mut correction = 0.0;
     let fact_n = factorial(n);
     // (-1)^(n+1)
-    let sign_shift = if n % 2 == 0 { -1.0 } else { 1.0 };
+    let sign_shift = if n.is_multiple_of(2) { -1.0 } else { 1.0 };
     while x < SHIFT_THRESHOLD {
         correction += sign_shift * fact_n / x.powi(n as i32 + 1);
         x += 1.0;
@@ -84,7 +84,7 @@ pub(crate) fn polygamma(n: u32, x0: f64) -> f64 {
         series + correction
     } else {
         // (-1)^(n-1)
-        let sign = if (n - 1) % 2 == 0 { 1.0 } else { -1.0 };
+        let sign = if (n - 1).is_multiple_of(2) { 1.0 } else { -1.0 };
         let mut series =
             sign * (factorial(n - 1) / x.powi(n as i32) + fact_n / (2.0 * x.powi(n as i32 + 1)));
         for &(order, coefficient) in &BERNOULLI_EVEN {

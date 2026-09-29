@@ -42,6 +42,7 @@ pub mod structural_marginalization;
 pub mod summary_statistics;
 pub mod telemetry;
 mod transit_absorption;
+pub mod unit_boundary;
 pub mod variability;
 mod zero_order_elimination;
 
@@ -8633,6 +8634,7 @@ mod tests {
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -12505,6 +12507,7 @@ mod tests {
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -12656,6 +12659,7 @@ mod tests {
                 initial_state: Default::default(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,

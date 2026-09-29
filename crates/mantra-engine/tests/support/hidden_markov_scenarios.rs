@@ -661,8 +661,19 @@ pub mod occasion {
         }
     }
 
+    /// The unit a fixture parameter must carry for its individual parameter's declared unit to
+    /// check dimensionally (issue #71); everything else in these fixtures is a plain number.
+    pub fn param_unit(id: &str) -> &'static str {
+        match id {
+            "CL" => "L/h",
+            "V" => "L",
+            "K12" => "1/h",
+            _ => "1",
+        }
+    }
+
     pub fn param(id: &str, value: f64, role: &str, domain: &str) -> Value {
-        json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": domain, "role": role})
+        json!({"id": id, "value": value, "unit": {"symbol": param_unit(id)}, "domain": domain, "role": role})
     }
 
     pub fn residual(id: &str) -> Value {

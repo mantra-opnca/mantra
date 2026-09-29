@@ -1286,3 +1286,53 @@ arbitrary-ODE structural component, but the grammar still does not execute Lua,
 arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
+
+## Units (issue #71)
+
+Every `unit.symbol` in a model package and every canonical unit in an event document is an
+executable [UCUM](https://ucum.org) code (case-sensitive form). A code that does not parse is a
+structural error, not a display string: `L*h`, `week`, `half-hour` and the empty string are all
+rejected (write `L.h`, `wk`, `30.min`). The authored spelling is preserved on the wire; the
+dimension and scale are derived from it by the unit engine behind `mantra_types::units::UnitEngine`
+(currently `ucum-units`). Dependency types never appear in the model package or the
+`ExecutableModelPlan`, so the engine can be replaced without a schema migration.
+
+MANTRA is stricter than UCUM in three places:
+
+- **Amount of substance is a dimension.** UCUM treats the mole as a dimensionless number, so `mmol`,
+  `1` and `10*6` would be interchangeable; here `mmol/L` is not commensurable with `mg/L` or with a
+  count. Mass to moles needs a declared molar mass, which a unit code cannot supply.
+- **Offset and logarithmic units** (`Cel`, `[degF]`, `dB`, `[pH]`, `[arb'U]`) are rejected: an affine
+  map is not a scale factor and cannot be applied to a rate, a covariance or a derivative.
+  Arbitrary units are written with the annotation `{au}` on `1`.
+- **Scale is part of agreement.** `mL` where `L` is declared is an error even though the dimension
+  matches, because the kernels run on raw scalars and nothing inserts a conversion.
+
+### What `compile()` checks
+
+Units are inferred through every individual-parameter expression and compared with the declared
+unit: `add`, `subtract`, `min`, `max` and `select` branches need equal units, `multiply`/`divide`
+compose, `sqrt` and integer or rational `pow` take exact roots, and `exp`, `log`, trigonometric and
+special functions need a dimensionless argument. Numeric literals and random effects adapt to
+additive context. The check is *gradual*: a covariate, `generic_ode` state or likelihood leaf
+carries no declared unit, is treated as unknown, and is listed in
+`ExecutableModelPlan::unit_report.unverified` rather than counted as verified. Built-in components
+have their roles checked (clearance is volume/time, volume is a volume, rates are `1/time`,
+Michaelis–Menten `Vmax/Km` is `1/time`).
+
+`endpoints[].unit` optionally declares the unit of an endpoint's observations and predictions.
+
+### Model/data boundary
+
+`mantra_engine::unit_boundary::validate_plan_against_units` compares the unit contract a compiled
+plan implies (time from its rates, amount from `Km` and `endpoint.unit * volume`, concentration from
+`endpoint.unit`) with an event document's `units`. The CLI runs it in `load`, so every command that
+combines a model with events goes through it. A mismatch is an error; conversion is the data binding
+profile's job, whose `factor` is itself checked against the units it names.
+
+Evidence: `crates/mantra-engine/tests/unit_reparameterization.rs` authors one model in
+`h`/`mg`/`L` and in `min`/`ng`/`mL`, shows identical physical predictions after exact conversion,
+and rejects each model against the other's events.
+
+Not yet covered: `generic_ode` state/derivative units, absorption dose-source units, likelihood
+expression units, and adapter (PharmPy) unit certification.

@@ -46,7 +46,7 @@ def package(identifier, values, omega, mixed=False):
         "scientific_model": {
             "id": identifier,
             "parameters": [
-                {"id": cl_id, "value": cl_value, "unit": {"symbol": "L/h"}, "domain": "real" if mixed else "positive", "role": "structural"},
+                {"id": cl_id, "value": cl_value, "unit": {"symbol": "1" if mixed else "L/h"}, "domain": "real" if mixed else "positive", "role": "structural"},
                 {"id": "V", "value": values["V"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
                 {"id": "Ka", "value": values["Ka"], "unit": {"symbol": "1/h"}, "domain": {"bounded": {"lower": 0.05, "upper": 3.0}} if mixed else "positive", "role": "structural"},
                 {"id": "SIGMA_ADD", "value": values["SIGMA_ADD"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},

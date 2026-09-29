@@ -159,6 +159,7 @@ fn subject_level_model() -> ExecutableModelPlan {
             initial_state: BTreeMap::new(),
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::CentralConcentration,
@@ -348,6 +349,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
             initial_state: BTreeMap::new(),
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::CentralConcentration,

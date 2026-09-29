@@ -442,7 +442,7 @@ pub fn build_subject_schedule(
                 let ordinal = dose_ordinal;
                 dose_ordinal += 1;
                 if let Some(n) = every_nth {
-                    if ordinal % *n as usize == 0 {
+                    if ordinal.is_multiple_of(*n as usize) {
                         triggers.push((index, None));
                     }
                 } else if *administration_change {

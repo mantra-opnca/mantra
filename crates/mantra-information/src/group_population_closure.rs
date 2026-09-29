@@ -615,6 +615,7 @@ mod tests {
                 initial_state: std::collections::BTreeMap::new(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,

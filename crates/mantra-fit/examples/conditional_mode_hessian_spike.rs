@@ -149,6 +149,7 @@ fn mm_stiff_model() -> ScientificModel {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {

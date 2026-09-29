@@ -370,39 +370,58 @@ mod tests {
         .collect();
         let model = ScientificModel {
             id: SemanticId("group-membership-test".into()),
-            parameters: vec![PopulationParameter {
-                id: SemanticId("CL".into()),
-                value: 4.0,
-                unit: Unit::new("L/h").unwrap(),
-                domain: ParameterDomain::Positive,
-                role: ParameterRole::Structural,
-            }],
-            random_effects,
-            individual_parameters: vec![IndividualParameter {
-                id: SemanticId("CL_i".into()),
-                unit: Unit::new("L/h").unwrap(),
-                expression: Expression::Multiply {
-                    args: vec![
-                        Expression::Fixed {
-                            id: SemanticId("CL".into()),
-                        },
-                        Expression::Exp {
-                            arg: Box::new(Expression::RandomEffect {
-                                id: SemanticId("ETA_CL".into()),
-                            }),
-                        },
-                    ],
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
                 },
-            }],
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+            ],
+            random_effects,
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
             components: vec![StructuralComponent::OneCompartmentLinear {
                 id: SemanticId("PK".into()),
                 administration: mantra_model::AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),
-                volume: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
                 absorption_rate: None,
                 initial_state: BTreeMap::new(),
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,

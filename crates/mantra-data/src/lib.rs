@@ -1427,6 +1427,30 @@ impl MultiplicativeUnitConversion {
                 "{quantity} conversion factor must be positive and finite"
             )));
         }
+        // Both codes must be executable UCUM units, commensurable, and the declared factor must
+        // agree with the units themselves: a factor the units contradict is a scale error the
+        // raw-scalar kernels would otherwise carry silently (issue #71).
+        let signature = |symbol: &str, role: &str| {
+            mantra_types::units::engine()
+                .signature(symbol)
+                .map_err(|e| {
+                    MantraError::Validation(format!("{quantity} conversion {role} unit: {e}"))
+                })
+        };
+        let source = signature(&self.source_unit, "source")?;
+        let canonical = signature(&self.canonical_unit, "canonical")?;
+        let implied = source.factor_to(&canonical).map_err(|e| {
+            MantraError::Validation(format!(
+                "{quantity} conversion `{}` -> `{}`: {e}",
+                self.source_unit, self.canonical_unit
+            ))
+        })?;
+        if (self.factor / implied - 1.0).abs() > 1e-9 {
+            return Err(MantraError::Validation(format!(
+                "{quantity} conversion `{}` -> `{}` declares factor {} but the units imply {implied}",
+                self.source_unit, self.canonical_unit, self.factor
+            )));
+        }
         Ok(())
     }
 
@@ -1921,6 +1945,49 @@ pub struct DataBindingProfile {
 }
 
 impl DataBindingProfile {
+    /// Dimensional relations between the canonical units: rate is amount per time (same scale,
+    /// not merely the same dimension) and concentration is amount per volume. Replaces the
+    /// former literal-string comparison, which rejected `mg/min` for `mg` and `min` spelt
+    /// differently and accepted nothing about scale (issue #71).
+    fn validate_canonical_unit_relations(&self) -> Result<()> {
+        let sig = |symbol: &str, what: &str| {
+            mantra_types::units::engine()
+                .signature(symbol)
+                .map_err(|e| MantraError::Validation(format!("canonical {what} unit: {e}")))
+        };
+        let time = sig(&self.units.time.canonical_unit, "time")?;
+        let amount = sig(&self.units.amount.canonical_unit, "amount")?;
+        let concentration = sig(&self.units.concentration.canonical_unit, "concentration")?;
+        let rate = sig(&self.units.rate.canonical_unit, "rate")?;
+        let expected_rate = amount
+            .div(&time)
+            .map_err(|e| MantraError::Validation(e.to_string()))?;
+        match rate.factor_to(&expected_rate) {
+            Ok(f) if (f - 1.0).abs() <= 1e-9 => {}
+            _ => {
+                return Err(MantraError::Validation(format!(
+                    "canonical rate unit `{}` must equal canonical amount/time (`{}`/`{}`) in dimension and scale",
+                    self.units.rate.canonical_unit,
+                    self.units.amount.canonical_unit,
+                    self.units.time.canonical_unit
+                )))
+            }
+        }
+        let per_volume = concentration
+            .div(&amount)
+            .map_err(|e| MantraError::Validation(e.to_string()))?;
+        let volume_inverse = sig("L", "volume")?
+            .powi(-1)
+            .map_err(|e| MantraError::Validation(e.to_string()))?;
+        if per_volume.dimension() != volume_inverse.dimension() {
+            return Err(MantraError::Validation(format!(
+                "canonical concentration unit `{}` must be canonical amount `{}` per volume",
+                self.units.concentration.canonical_unit, self.units.amount.canonical_unit
+            )));
+        }
+        Ok(())
+    }
+
     pub fn declarations(&self) -> EventDeclarations {
         EventDeclarations {
             series: self
@@ -2072,16 +2139,7 @@ mantra.data-binding/v1alpha2"
         self.units.amount.validate("amount")?;
         self.units.concentration.validate("concentration")?;
         self.units.rate.validate("rate")?;
-        if self.units.rate.canonical_unit
-            != format!(
-                "{}/{}",
-                self.units.amount.canonical_unit, self.units.time.canonical_unit
-            )
-        {
-            return Err(MantraError::Validation(
-                "canonical rate unit must be canonical amount/time".into(),
-            ));
-        }
+        self.validate_canonical_unit_relations()?;
         if self.event_codes.keys().any(|code| code.is_empty()) {
             return Err(MantraError::Validation(
                 "event code mappings cannot contain an empty code".into(),
@@ -4616,11 +4674,11 @@ s2,1,0,,1.8,0,0,,2,
         profile.columns.exclusion_reason = Some("EXCL".into());
         profile.default_route = Some(BindingRoute::Infusion);
         profile.units.time.factor = 0.5;
-        profile.units.time.source_unit = "half-hour".into();
+        profile.units.time.source_unit = "30.min".into();
         profile.units.amount.factor = 1000.0;
         profile.units.amount.source_unit = "g".into();
         profile.units.rate.factor = 2000.0;
-        profile.units.rate.source_unit = "g/half-hour".into();
+        profile.units.rate.source_unit = "g/(30.min)".into();
         profile.event_priorities.observation = Some(2);
         let source = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER,EXCL\n\
 s1,0,1,0.1,0.05,,,1,0,,0,\n\
@@ -4723,6 +4781,49 @@ s1,0,1,100,40,2,,0,0,,0\n";
     }
 
     #[test]
+    fn binding_units_are_checked_dimensionally_not_by_spelling() {
+        // Equivalent spelling of the same canonical rate is accepted (the old check compared
+        // `format!("{amount}/{time}")` literally).
+        let mut ok = oral_profile();
+        ok.units.rate.canonical_unit = "mg/(h)".into();
+        ok.units.rate.source_unit = "mg/(h)".into();
+        assert!(ok.validate().is_ok(), "{:?}", ok.validate());
+
+        // Same dimension, wrong scale: rate in mg/min while time is hours.
+        let mut wrong_scale = oral_profile();
+        wrong_scale.units.rate.canonical_unit = "mg/min".into();
+        wrong_scale.units.rate.source_unit = "mg/min".into();
+        assert!(wrong_scale
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("dimension and scale"));
+
+        // A declared factor the units contradict (h -> min is 60, not 1).
+        let mut bad_factor = oral_profile();
+        bad_factor.units.time.source_unit = "h".into();
+        bad_factor.units.time.canonical_unit = "min".into();
+        assert!(bad_factor
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("units imply"));
+
+        // Incommensurable conversion and unparseable codes.
+        let mut mass_vs_volume = oral_profile();
+        mass_vs_volume.units.amount.source_unit = "L".into();
+        assert!(mass_vs_volume.validate().is_err());
+        let mut nonsense = oral_profile();
+        nonsense.units.amount.source_unit = "flurble".into();
+        assert!(nonsense.validate().is_err());
+
+        // mass amount is not amount of substance.
+        let mut molar = oral_profile();
+        molar.units.amount.source_unit = "mmol".into();
+        assert!(molar.validate().is_err());
+    }
+
+    #[test]
     fn rejects_unknown_routes_and_nonfinite_conversions_but_allows_model_resolved_dose() {
         let mut route_profile = oral_profile();
         route_profile.columns.route = Some("ROUTE".into());
@@ -4757,9 +4858,10 @@ s1,0,1,100,,,,0,0,,0\n";
         ));
 
         let mut overflowing_profile = oral_profile();
-        overflowing_profile.units.amount.factor = f64::MAX;
+        overflowing_profile.units.amount.source_unit = "kg".into();
+        overflowing_profile.units.amount.factor = 1.0e6;
         let overflowing = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\n\
-s1,0,1,2,,0,0,,0\n";
+s1,0,1,1e305,,0,0,,0\n";
         let outcome = bind_csv(&overflowing_profile, overflowing);
         assert_eq!(outcome.report.status, BindingReportStatus::Failed);
         assert!(outcome.report.diagnostics[0]

@@ -167,7 +167,7 @@
         },
         "id": "R0_i",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         }
       },
       {
@@ -177,7 +177,7 @@
         },
         "id": "K_i",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         }
       },
       {
@@ -187,7 +187,7 @@
         },
         "id": "RINF_i",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         }
       }
     ],
@@ -197,7 +197,7 @@
         "id": "R0",
         "role": "structural",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         },
         "value": 6.0
       },
@@ -206,7 +206,7 @@
         "id": "K",
         "role": "structural",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         },
         "value": 0.15
       },
@@ -215,7 +215,7 @@
         "id": "RINF",
         "role": "structural",
         "unit": {
-          "symbol": "1/week"
+          "symbol": "1/wk"
         },
         "value": 2.5
       },

@@ -365,6 +365,7 @@ pub fn synthetic_chain_model_with_residual(
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: sid("DV"),
             component: sid("PK"),
             prediction: PredictionSource::Compartment {

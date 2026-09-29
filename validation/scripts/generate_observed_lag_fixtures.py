@@ -120,18 +120,18 @@ def seizure_model(rho):
         "scientific_model": {
             "id": "weekly-seizure-clustering-fixture",
             "parameters": [
-                {"id": "R0", "value": R0, "unit": {"symbol": "1/week"}, "domain": "positive", "role": "structural"},
-                {"id": "K", "value": K, "unit": {"symbol": "1/week"}, "domain": "positive", "role": "structural"},
-                {"id": "RINF", "value": RINF, "unit": {"symbol": "1/week"}, "domain": "positive", "role": "structural"},
+                {"id": "R0", "value": R0, "unit": {"symbol": "1/wk"}, "domain": "positive", "role": "structural"},
+                {"id": "K", "value": K, "unit": {"symbol": "1/wk"}, "domain": "positive", "role": "structural"},
+                {"id": "RINF", "value": RINF, "unit": {"symbol": "1/wk"}, "domain": "positive", "role": "structural"},
                 {"id": "RHO", "value": rho, "unit": {"symbol": "1"}, "domain": "real", "role": "residual"},
             ],
             "random_effects": [{"id": "IIV", "effects": ["ETA_R0"], "covariance": [[OMEGA]]}],
             "individual_parameters": [
-                {"id": "R0_i", "unit": {"symbol": "1/week"}, "expression": {"op": "multiply", "args": [
+                {"id": "R0_i", "unit": {"symbol": "1/wk"}, "expression": {"op": "multiply", "args": [
                     {"op": "fixed", "id": "R0"},
                     {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_R0"}}]}},
-                {"id": "K_i", "unit": {"symbol": "1/week"}, "expression": {"op": "fixed", "id": "K"}},
-                {"id": "RINF_i", "unit": {"symbol": "1/week"}, "expression": {"op": "fixed", "id": "RINF"}},
+                {"id": "K_i", "unit": {"symbol": "1/wk"}, "expression": {"op": "fixed", "id": "K"}},
+                {"id": "RINF_i", "unit": {"symbol": "1/wk"}, "expression": {"op": "fixed", "id": "RINF"}},
             ],
             "components": [{
                 "kind": "generic_ode", "id": "TREND", "compartments": ["Rate"],
@@ -180,7 +180,7 @@ def seizure_events(subjects=60, seed=11):
                 previous = count
             records.append(record)
     return {"schema_version": "mantra.events/v1alpha5",
-            "units": {"time": "week", "amount": "1", "concentration": "1"}, "records": records}
+            "units": {"time": "wk", "amount": "1", "concentration": "1"}, "records": records}
 
 
 (OUT / "seizure_clustering.events.json").write_text(json.dumps(seizure_events(), indent=2) + "\n")

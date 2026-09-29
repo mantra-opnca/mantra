@@ -9,6 +9,8 @@ pub mod mbma;
 mod seeding;
 mod special_functions;
 mod tensor;
+mod unit_check;
+pub use unit_check::UnitReport;
 
 pub use distributions::hidden_markov::{
     HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenState, HiddenTarget,
@@ -1900,6 +1902,12 @@ pub struct Endpoint {
     pub component: SemanticId,
     pub prediction: PredictionSource,
     pub likelihood: ObservationLikelihood,
+    /// The unit of this endpoint's observations and predictions (issue #71): a concentration for
+    /// `central_concentration`, an amount for a compartment prediction, whatever the likelihood
+    /// scores otherwise. Optional so every existing package keeps its canonical form and semantic
+    /// hash; when present, `validate_plan_against_units` checks it against the event document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
 }
 
 /// How a series-backed covariate resolves at a query time between (or outside) its own declared
@@ -3942,6 +3950,9 @@ pub struct RegimenSeeds {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
+    /// What the dimensional check (issue #71) could not verify; definite conflicts already failed
+    /// compilation.
+    pub unit_report: UnitReport,
     pub kernel: CompiledComponent,
     pub eta_ids: Vec<SemanticId>,
     pub omega: Vec<Vec<f64>>,
@@ -13243,6 +13254,7 @@ the endpoint's structural prediction would never enter the likelihood"
             &state_scope,
             &event_scoped_parameters,
         )?;
+        let unit_report = unit_check::check_model_units(self)?;
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
         if occasion.is_some() && !iov_lumped.is_empty() {
@@ -14109,6 +14121,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         }
         let plan = ExecutableModelPlan {
             model: self.clone(),
+            unit_report,
             kernel,
             eta_ids: block.effects.clone(),
             omega: block.covariance.clone(),
@@ -20549,6 +20562,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
                 absorption_rate,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -22387,6 +22401,7 @@ got {a1}"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -22497,6 +22512,7 @@ got {a1}"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -22549,6 +22565,7 @@ got {a1}"
 
     #[test]
     fn compiled_expression_sensitivities_follow_semantic_coordinate_orders() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         package.scientific_model.individual_parameters[0].expression = Expression::Exp {
             arg: Box::new(Expression::Add {
@@ -22595,6 +22612,7 @@ got {a1}"
 
     #[test]
     fn second_order_individual_sensitivities_match_hand_derived_eta_hessian() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         // Same fixture as `compiled_expression_sensitivities_follow_semantic_coordinate_orders`:
         // CL_i = CL * exp(eta_CL) (only depends on eta[0]), V_i = V + CL_i/2 - 1.
         // Both are elementary enough to hand-differentiate twice as a closed-form oracle,
@@ -22666,6 +22684,7 @@ got {a1}"
 
     #[test]
     fn joint_second_order_individual_values_decomposes_into_first_and_eta_only_second_order() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         // Same escalated fixture as `second_order_individual_sensitivities_match_hand_derived_eta_hessian`:
         // CL_i = CL * exp(eta_CL), V_i = V + CL_i/2 - 1. Rather than re-deriving a closed form for
         // the joint [fixed_log; eta] Hessian by hand, this cross-checks the joint evaluator against
@@ -22762,6 +22781,7 @@ got {a1}"
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn joint_second_order_individual_values_matches_finite_differences() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         // Independent FD oracle over the full joint [fixed_log; eta] coordinate, complementing
         // the structural decomposition check above (which only pins down the fixed-only and
         // eta-only sub-blocks, not the fixed/eta cross Hessian).
@@ -22822,6 +22842,7 @@ got {a1}"
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn joint_higher_order_individual_values_matches_second_order_at_orders_zero_one_two() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         // Regression/structural check (mirrors `joint_second_order_individual_values_decomposes_into_first_and_eta_only_second_order`):
         // `HigherOrderDual`'s value/gradient/Hessian must agree bit-for-bit with the already-shipped,
         // already-validated `SecondOrderDual` result — the new fourth-order machinery must not
@@ -22872,6 +22893,7 @@ got {a1}"
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn joint_higher_order_individual_values_third_derivative_matches_finite_differences() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         // Independent FD oracle on the *third*-order tensor, complementing the order-0/1/2
         // regression check above. Uses the same nonlinear (non-quadratic-in-log) expression as
         // `joint_second_order_individual_values_matches_finite_differences` so the third
@@ -23150,6 +23172,7 @@ got {a1}"
     fn assert_new_operator_matches_finite_differences(
         expression: Expression,
     ) -> IndividualValues<HigherOrderDual> {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         package.scientific_model.individual_parameters[0].expression = expression;
         let plan = package.compile().unwrap();
@@ -23389,6 +23412,7 @@ got {a1}"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -23610,6 +23634,7 @@ got {a1}"
                 },
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::Compartment {
@@ -25592,6 +25617,7 @@ got {a1}"
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,
@@ -28440,6 +28466,7 @@ but the order-{} entry is {}",
     /// before this issue).
     #[test]
     fn condition_preserves_select_domain_error_suppression_in_individual_parameters() {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
         let base = load_model_package(legacy_fixture()).unwrap().package;
         let mut package = base;
         // WT >= 40 -> fixed(CL); otherwise -> log(-1), a domain error that must never be reached.
@@ -29048,6 +29075,7 @@ but the order-{} entry is {}",
                 absorption_rate: None,
             }],
             endpoints: vec![Endpoint {
+                unit: None,
                 id: SemanticId("DV".into()),
                 component: SemanticId("PK".into()),
                 prediction: PredictionSource::CentralConcentration,

@@ -225,6 +225,7 @@ fn linear_twin_fixture() -> Fixture {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {
@@ -340,6 +341,7 @@ fn mm_stiff_fixture() -> Fixture {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {
@@ -447,6 +449,7 @@ fn wide_carrier_fixture() -> Fixture {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {
@@ -656,6 +659,7 @@ fn mammillary_carrier_fixture() -> Fixture {
             },
         }],
         endpoints: vec![Endpoint {
+            unit: None,
             id: SemanticId("DV".into()),
             component: SemanticId("PK".into()),
             prediction: PredictionSource::Compartment {

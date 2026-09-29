@@ -193,7 +193,7 @@ fn audit_tier(
                 )
             };
             let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
-            if finished % 25 == 0 {
+            if finished.is_multiple_of(25) {
                 println!("    {finished}/{audited} replicates audited");
             }
             record

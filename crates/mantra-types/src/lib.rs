@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
+pub mod units;
+
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
@@ -24,14 +26,21 @@ pub struct Unit {
 }
 
 impl Unit {
+    /// A unit from its authored UCUM code. The code must parse as a multiplicative UCUM unit;
+    /// the authored spelling is kept verbatim.
     pub fn new(symbol: impl Into<String>) -> Result<Self> {
-        let symbol = symbol.into();
-        if symbol.trim().is_empty() {
-            return Err(MantraError::Validation(
-                "unit symbol cannot be empty".into(),
-            ));
-        }
-        Ok(Self { symbol })
+        let unit = Self {
+            symbol: symbol.into(),
+        };
+        unit.signature()?;
+        Ok(unit)
+    }
+
+    /// The dimension and scale of this unit under the default engine.
+    pub fn signature(&self) -> Result<units::UnitSignature> {
+        units::engine()
+            .signature(&self.symbol)
+            .map_err(|e| MantraError::Validation(e.to_string()))
     }
 }
 
