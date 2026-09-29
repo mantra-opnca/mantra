@@ -30,11 +30,13 @@ schemas-check:
 # (8 seeds); `omega-sigma-leaves-full` runs 24. Needs the release example (`just validation` builds it).
 omega-sigma-leaves:
     python3 validation/scripts/generate_omega_sigma_fixtures.py .
+    python3 validation/scripts/run_omega_sigma_fixture_fits.py .
     ./target/release/examples/omega_sigma_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_sigma_leaves.py . --mode smoke
 
 omega-sigma-leaves-full:
     python3 validation/scripts/generate_omega_sigma_fixtures.py .
+    python3 validation/scripts/run_omega_sigma_fixture_fits.py .
     cargo run -q --release -p mantra-fit --example omega_sigma_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_sigma_leaves.py . --mode full
 

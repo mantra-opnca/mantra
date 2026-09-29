@@ -71,6 +71,23 @@ mantra fit fixtures/omega_standardized_covariate_effect.B_at_0.6.model.json fixt
     --held-request fixtures/omega_standardized_covariate_effect.held-request.json
 ```
 
+### Results of running these fixtures
+
+Produced by `validation/scripts/run_omega_sigma_fixture_fits.py` through the real `mantra` CLI
+(`evaluate-population` and default `Rtr` `fit`), one cohort each:
+
+| fixture pair | estimated parameter | leaf model | no-leaf model | maximized objective |
+|---|---|---|---|---|
+| omega, mean-scale rate constant | `K` (leaf: mean of k; naive: median of k) | 0.2144 | 0.1799 | 159.2533 vs 159.2533 |
+| sigma, mean-scale volume | `V` (leaf: mean; naive: median) | 20.744 | 23.669 | 377.8808 vs 377.8808 |
+| omega, standardized weight effect | leaf `B` (SDs per SD) vs naive `b` (log-CL per z) | 0.5531 | 0.2660 (= B x 0.4809, the fitted SD) | 224.6226 vs 224.6226 |
+| same, `B` held at 0.6 (`--held-request`) | `B` | 0.6000 (held) | not expressible | 224.6938 |
+
+`evaluate-population` at the fixtures' declared start values: variance-form objective 246.605443, SD/correlation-form 246.605443 (identical), naive 257.169457. All fits converged: True.
+
+Both models in a pair reach the same maximized objective -- they are one model -- but they estimate
+different quantities, and the held fit shows what only the leaf model can do.
+
 A leaf is one JSON node, `form` always present:
 
 ```json

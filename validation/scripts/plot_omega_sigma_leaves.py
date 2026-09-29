@@ -8,6 +8,7 @@ can never drift from the numbers.
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -26,6 +27,7 @@ ROOT = Path(args.root).resolve()
 OUT = ROOT / "validation" / "omega_sigma_leaves"
 (OUT / "assets").mkdir(parents=True, exist_ok=True)
 report = json.loads((OUT / "reports" / f"evidence_{args.mode}.json").read_text())
+fixture_fits = json.loads((OUT / "reports" / "fixture_fits.json").read_text())
 style.use()
 
 COLOURS = {
@@ -113,6 +115,38 @@ def figure_derivatives():
     fig.tight_layout()
     fig.savefig(OUT / "assets" / "derivative_checks.png", dpi=150)
     plt.close(fig)
+
+
+def fixture_table():
+    f = fixture_fits
+    def var(fit):
+        return fit["omega"][0][0]
+    om, sg, cv = f["omega"], f["sigma"], f["covariate"]
+    ev = f["evaluate"]
+    sd = math.sqrt(var(cv["leaf"]))
+    lines = [
+        "| fixture pair | estimated parameter | leaf model | no-leaf model | maximized objective |",
+        "|---|---|---|---|---|",
+        f"| omega, mean-scale rate constant | `K` (leaf: mean of k; naive: median of k) | "
+        f"{om['leaf']['parameters']['K']:.4f} | {om['naive']['parameters']['K']:.4f} | "
+        f"{om['leaf']['objective']:.4f} vs {om['naive']['objective']:.4f} |",
+        f"| sigma, mean-scale volume | `V` (leaf: mean; naive: median) | "
+        f"{sg['leaf']['parameters']['V']:.3f} | {sg['naive']['parameters']['V']:.3f} | "
+        f"{sg['leaf']['objective']:.4f} vs {sg['naive']['objective']:.4f} |",
+        f"| omega, standardized weight effect | leaf `B` (SDs per SD) vs naive `b` (log-CL per z) | "
+        f"{cv['leaf']['parameters']['B']:.4f} | {cv['naive']['parameters']['b']:.4f} "
+        f"(= B x {sd:.4f}, the fitted SD) | "
+        f"{cv['leaf']['objective']:.4f} vs {cv['naive']['objective']:.4f} |",
+        f"| same, `B` held at 0.6 (`--held-request`) | `B` | "
+        f"{cv['held']['parameters']['B']:.4f} (held) | not expressible | {cv['held']['objective']:.4f} |",
+    ]
+    lines.append("")
+    lines.append(
+        f"`evaluate-population` at the fixtures' declared start values: variance-form objective "
+        f"{ev['omega_variance_form']:.6f}, SD/correlation-form {ev['omega_sd_form']:.6f} (identical), "
+        f"naive {ev['omega_naive']:.6f}. All fits converged: "
+        f"{all(x['converged'] for g in (om, sg, cv) for x in g.values())}.")
+    return "\n".join(lines)
 
 
 def derivative_table():
@@ -228,6 +262,16 @@ mantra fit fixtures/omega_standardized_covariate_effect.B_at_0.6.model.json fixt
     --held-request fixtures/omega_standardized_covariate_effect.held-request.json
 ```
 
+### Results of running these fixtures
+
+Produced by `validation/scripts/run_omega_sigma_fixture_fits.py` through the real `mantra` CLI
+(`evaluate-population` and default `Rtr` `fit`), one cohort each:
+
+{fixture_table}
+
+Both models in a pair reach the same maximized objective -- they are one model -- but they estimate
+different quantities, and the held fit shows what only the leaf model can do.
+
 A leaf is one JSON node, `form` always present:
 
 ```json
@@ -339,6 +383,7 @@ def main():
         v_median=v_median,
         v_shift=100 * (v_median - sigma["V_mean"]) / sigma["V_mean"],
         derivative_table=derivative_table(),
+        fixture_table=fixture_table(),
         omega_table=recovery_table(report["recovery"]["omega"], "K", "K_MEAN"),
         sigma_table=recovery_table(report["recovery"]["sigma"], "V", "V"),
         equivalence_table=equivalence_table(),
