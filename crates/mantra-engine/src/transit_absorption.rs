@@ -246,6 +246,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             bioavailability,
             initial,
             dose_context,
+            probes,
         );
     }
 
@@ -316,6 +317,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         time: record.time,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: conc.value(),
+                        gradient: conc.gradient_vector(),
                         side,
                         state: None,
                     });
@@ -797,7 +799,7 @@ dose_values.{name}; a quantity has exactly one source and there is no override p
         };
         match source {
             None | Some(mantra_model::DoseValueSource::Event) => {
-                Ok(recorded.map(|value| T::constant(value, dimension)))
+                crate::dose_events::event_supplied(self.model, record, name, recorded, dimension)
             }
             Some(mantra_model::DoseValueSource::Literal { value }) => {
                 reject_recorded()?;
@@ -957,6 +959,7 @@ fn simulate_subject_resolving<T: DualNumber>(
     bioavailability: Option<T>,
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let CompiledComponent::TransitAbsorptionLinear(kernel) = &model.kernel else {
         return Err(MantraError::Unsupported(
@@ -1084,6 +1087,15 @@ fn simulate_subject_resolving<T: DualNumber>(
                 if let Some(f) = &model_bioavailability {
                     delivered = delivered.multiply(f);
                 }
+                // A dose in a superposition kernel starts at `time + lag`, so a decision that
+                // moves the nominal time (issue #66 stage 3) is exactly a shift of the lag: the
+                // scheduler's dual time carries the decision derivative, and its excess over the
+                // nominal value joins the lag's own.
+                let dose_lag = match &step.time.dual {
+                    Some(dual) => dose_lag
+                        .add(&dual.subtract(&T::constant(step.time.value, dual.dimension()))),
+                    None => dose_lag,
+                };
                 histories.push(ResolvedTransitDose {
                     time: record.time,
                     lag: dose_lag,
@@ -1169,10 +1181,21 @@ compartment names): absorption-stage state is dose history and cannot be partial
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses are deferred; series events and occasion switches are removed")
             }
-            // The occasion/dose-values execution path never receives probes: `TrajectoryEvaluator`
-            // routes a probe request only through the plain forward loop above (issue #64).
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!("analysis probes are not evaluated through this execution path")
+            // A trajectory probe (issue #64) reads the same concentration an observation does;
+            // a decision-seeded plan (issue #66 stage 3) routes here to carry its gradient.
+            EventKind::AnalysisProbe { side } => {
+                let conc = concentration(record.time, &histories, &baseline)?;
+                if let Some(sink) = probes.as_mut() {
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: conc.value(),
+                        gradient: conc.gradient_vector(),
+                        side: *side,
+                        state: None,
+                    });
+                }
+                continue;
             }
         };
         let conc = concentration(record.time, &histories, &baseline)?;

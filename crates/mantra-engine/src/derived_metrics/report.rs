@@ -142,6 +142,42 @@ pub struct MetricResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<f64>,
     pub certificate: MetricCertificate,
+    /// Present only for a decision-seeded plan (issue #66 stage 3): the exact gradient of the
+    /// reported quantity with respect to the decision coordinates, or the reason there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensitivity: Option<MetricSensitivity>,
+}
+
+/// Whether a metric is differentiable with respect to the decision coordinates at this point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SensitivityStatus {
+    Differentiable,
+    /// A tie, plateau, tangency, event-boundary extremum, near-collision of events or a metric
+    /// with no derivative path. The gradient is empty; it is never a chosen branch or a
+    /// smoothed surrogate.
+    NonDifferentiable,
+}
+
+/// The differentiability certificate and gradient of one metric (issue #66 stage 3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MetricSensitivity {
+    /// The reported quantity `gradient` differentiates: `value` or `time`.
+    pub quantity: String,
+    pub status: SensitivityStatus,
+    /// `d quantity / d decision coordinate`, one entry per coordinate; empty when not
+    /// differentiable.
+    pub gradient: Vec<f64>,
+    /// Why the metric is not differentiable here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The local margin behind the certificate: the extremum's runner-up gap or the crossing's
+    /// `|dy/dt|`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin_kind: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

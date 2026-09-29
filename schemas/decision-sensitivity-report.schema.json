@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "Coordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "description": "`value`, `band_<k>` or a policy coefficient name.",
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "decision",
+        "component"
+      ],
+      "type": "object"
+    },
+    "CriterionSensitivity": {
+      "additionalProperties": false,
+      "properties": {
+        "denominators": {
+          "$ref": "#/$defs/Denominators"
+        },
+        "gradient": {
+          "description": "`d value / d coordinate`; empty when not differentiable.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SensitivityStatus"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "gradient",
+        "denominators"
+      ],
+      "type": "object"
+    },
+    "Denominators": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "description": "Realisations that produced a typed result.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Realisations whose evaluation errored.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_ok": {
+          "description": "Evaluated realisations whose metric status was not `ok` (no value).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "description": "Every planned realisation in the criterion's scope.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "summarised": {
+          "description": "Realisations that entered the statistic (`requested` for an attainment fraction).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "evaluated",
+        "failed",
+        "not_ok",
+        "summarised"
+      ],
+      "type": "object"
+    },
+    "SensitivityStatus": {
+      "description": "Whether a metric is differentiable with respect to the decision coordinates at this point.",
+      "oneOf": [
+        {
+          "enum": [
+            "differentiable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "non_differentiable",
+          "description": "A tie, plateau, tangency, event-boundary extremum, near-collision of events or a metric\nwith no derivative path. The gradient is empty; it is never a chosen branch or a\nsmoothed surrogate.",
+          "type": "string"
+        }
+      ]
+    },
+    "TopologyFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "required_gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "kind",
+        "times",
+        "gap",
+        "required_gap"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.decision-sensitivity-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "candidate_fingerprint": {
+      "description": "The candidate scenario the gradient is taken at.",
+      "type": "string"
+    },
+    "coordinates": {
+      "description": "One entry per decision coordinate, in gradient order.",
+      "items": {
+        "$ref": "#/$defs/Coordinate"
+      },
+      "type": "array"
+    },
+    "criteria": {
+      "items": {
+        "$ref": "#/$defs/CriterionSensitivity"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "point": {
+      "additionalProperties": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.decision-sensitivity-report/v1alpha1"
+    },
+    "topology": {
+      "description": "Near-collisions found; a subject listed here has every gradient touching it disabled.",
+      "items": {
+        "$ref": "#/$defs/TopologyFinding"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_hash",
+    "request_hash",
+    "candidate_fingerprint",
+    "point",
+    "coordinates",
+    "topology",
+    "criteria",
+    "note"
+  ],
+  "title": "MANTRA decision sensitivities: criterion gradients with differentiability certificates",
+  "type": "object"
+}

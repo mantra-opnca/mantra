@@ -179,6 +179,15 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
+        /// Instead of a search, report the gradient of every criterion with respect to the
+        /// decision coordinates at a point, with a differentiability certificate (issue #66
+        /// stage 3). The point is `--point`, or the `initial` of a single continuous decision.
+        #[arg(long)]
+        sensitivities: bool,
+        /// A JSON object mapping each decision id to its coordinate values (with
+        /// `--sensitivities`).
+        #[arg(long, requires = "sensitivities")]
+        point: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -773,6 +782,14 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<design::DecisionReport>(
                 design::DECISION_REPORT_SCHEMA,
                 "MANTRA decision-analysis report with candidates, criteria and selection",
+            )?,
+        ),
+        (
+            "decision-sensitivity-report.schema.json",
+            contract_schema::<design::DecisionSensitivityReport>(
+                design::DECISION_SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA decision sensitivities: criterion gradients with differentiability \
+certificates",
             )?,
         ),
         (
@@ -1677,6 +1694,8 @@ fn run(cli: Cli) -> Result<()> {
             request,
             threads,
             capture_failures,
+            sensitivities,
+            point,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
@@ -1690,10 +1709,27 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let report =
-                design::run_decision(&plan, &template, &decision_request, &policy, &model_hash)
-                    .map_err(anyhow::Error::msg)?;
-            write_json(&report, output.as_deref())?;
+            if sensitivities {
+                let point: Option<design::Assignment> = match &point {
+                    Some(path) => Some(read_json(path)?),
+                    None => None,
+                };
+                let report = design::decision_sensitivities(
+                    &plan,
+                    &template,
+                    &decision_request,
+                    point.as_ref(),
+                    &policy,
+                    &model_hash,
+                )
+                .map_err(anyhow::Error::msg)?;
+                write_json(&report, output.as_deref())?;
+            } else {
+                let report =
+                    design::run_decision(&plan, &template, &decision_request, &policy, &model_hash)
+                        .map_err(anyhow::Error::msg)?;
+                write_json(&report, output.as_deref())?;
+            }
         }
         Command::EvaluatePopulation {
             model: source,

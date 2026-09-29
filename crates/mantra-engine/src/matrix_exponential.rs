@@ -137,6 +137,14 @@ pub fn matrix_exp_sens(a: &DMatrix<f64>, da: &[DMatrix<f64>]) -> (DMatrix<f64>, 
     (exp_a, d_exp_a)
 }
 
+/// Whether a carrier is exactly zero *including* its first-order gradient. A zero value can still
+/// carry a nonzero derivative (a decision-moved dose at exactly the read time has an elapsed time
+/// of value 0 and derivative `-t'`, issue #66 stage 3), so a sparsity skip must not drop it.
+/// Carriers without a first-order gradient report an empty one and keep the value-only test.
+fn is_exact_zero<T: DualNumber>(value: &T) -> bool {
+    value.value() == 0.0 && value.gradient_vector().iter().all(|g| *g == 0.0)
+}
+
 /// Generic matrix-matrix multiplication for 2D vectors over any `T: DualNumber`.
 fn matmul_generic<T: DualNumber>(a: &[Vec<T>], b: &[Vec<T>], dim: usize) -> Vec<Vec<T>> {
     let n = a.len();
@@ -147,7 +155,7 @@ fn matmul_generic<T: DualNumber>(a: &[Vec<T>], b: &[Vec<T>], dim: usize) -> Vec<
     for i in 0..n {
         for l in 0..k_len {
             let a_il = &a[i][l];
-            if a_il.value() == 0.0 {
+            if is_exact_zero(a_il) {
                 continue;
             }
             for j in 0..m {
@@ -279,7 +287,10 @@ pub fn expm_generic<T: DualNumber>(a: &[Vec<T>], t: f64) -> Result<Vec<Vec<T>>> 
         for i in 0..n {
             if i != k {
                 let factor = q[i][k].clone();
-                if factor.value() != 0.0 {
+                // A zero *value* can still carry a nonzero derivative (a decision-moved dose at
+                // exactly the read time has an elapsed time of value 0 and derivative -t'), so
+                // the elimination is skipped only for a derivative-free carrier (issue #66).
+                if !is_exact_zero(&factor) {
                     for j in 0..n {
                         let q_sub = factor.multiply(&q[k][j]);
                         q[i][j] = q[i][j].subtract(&q_sub);
@@ -631,6 +642,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         time: record.time,
                         endpoint,
                         value,
+                        gradient: amounts[endpoint_compartments[endpoint]].gradient_vector(),
                         side: *side,
                         state: Some(amounts.iter().map(|amount| amount.value()).collect()),
                     });
@@ -791,7 +803,13 @@ pub(crate) fn evaluate_probes(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
-    let (fixed, random) = crate::ode::seed_fixed_and_random(model, eta);
+    // A decision-seeded plan (issue #66 stage 3) reads its trajectory in the decision block's
+    // coordinates: every model parameter is a zero-gradient constant of that width.
+    let (fixed, random) = if model.decision_seeds.is_some() {
+        model.seed_value(eta, None, None, None, &[])
+    } else {
+        crate::ode::seed_fixed_and_random(model, eta)
+    };
     let mut probes = Vec::new();
     simulate_subject_forward(
         model,

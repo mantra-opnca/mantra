@@ -3367,6 +3367,9 @@ fn push_value_prediction_or_probe(
                 time: record.time,
                 endpoint,
                 value: state.compartments[endpoint_compartment(model, endpoint)?].value,
+                gradient: state.compartments[endpoint_compartment(model, endpoint)?]
+                    .derivatives
+                    .clone(),
                 side: *side,
                 state: (!matches!(
                     generic_ode_kernel(model)?.dosing,
@@ -3514,6 +3517,9 @@ fn solve_ode_segment_directional(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    // The derivative of the constant infusion forcing in each tangent column (issue #66 stage 3):
+    // empty unless a decision seeds an infusion's rate. It is the `dr/dv` of `f + r * e_dose`.
+    forcing_gradient: &[f64],
 ) -> Result<OdeState> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -3569,6 +3575,7 @@ fn solve_ode_segment_directional(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_forcing = forcing_gradient.to_vec();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
@@ -3598,6 +3605,9 @@ fn solve_ode_segment_directional(
             let mut packed = pack_first_order(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
+                for (column, gradient) in rhs_forcing.iter().enumerate() {
+                    packed[1 + column] += gradient;
+                }
             }
             let base = i * chunk_len;
             for (k, value) in packed.into_iter().enumerate() {
@@ -4149,6 +4159,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             fixed,
             random,
             solver.first_order,
+            &[],
         )?;
         apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
         i += 1;
@@ -4159,6 +4170,200 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         predictions.iter_mut().map(|(prediction, _)| prediction),
     )?;
     Ok(predictions)
+}
+
+/// The right-hand side `f(y) + r * e_dose` at plain values (no derivative columns), for the
+/// event-boundary corrections of [`simulate_subject_ode_decision_probes`].
+fn ode_rhs_values(
+    plan: &ExecutableModelPlan,
+    ode: &CompiledOdeComponent,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    compartments: &[ForwardValue],
+    infusion_rate: f64,
+    dose_index: usize,
+) -> Result<Vec<f64>> {
+    let constant =
+        |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, ForwardValue> {
+            map.iter()
+                .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 0)))
+                .collect()
+        };
+    let state: BTreeMap<SemanticId, ForwardValue> = ode
+        .compartments
+        .iter()
+        .cloned()
+        .zip(
+            compartments
+                .iter()
+                .map(|compartment| ForwardValue::constant(compartment.value, 0)),
+        )
+        .collect();
+    let mut scratch = Vec::new();
+    plan.ode_tape_forward(&constant(fixed), &constant(random), &state, &mut scratch)?;
+    (0..ode.compartments.len())
+        .map(|index| {
+            let value = plan.ode_tape_compartment(&scratch, index)?.value;
+            Ok(value
+                + if index == dose_index {
+                    infusion_rate
+                } else {
+                    0.0
+                })
+        })
+        .collect()
+}
+
+/// Trajectory probes of a decision-seeded plan on a `Direct`-dosed `generic_ode` component
+/// (issue #66 stage 3): the decision block rides the first-order tangent columns of the
+/// directional solver, and the scheduler resolves every dose (lag, infusion stop, moved nominal
+/// time) with derivative-carrying event times.
+///
+/// # Event-boundary calculus
+///
+/// Between events the tangent columns hold `P = dS/dδ` at *fixed* time. An event at a time
+/// `t_j(δ)` that a decision moves (`t' = dt_j/dδ`) changes the state's total derivative along the
+/// moving boundary, `D = P + f t'`, and the action's own jump adds `dA`; the partial at fixed time
+/// afterwards is `P⁺ = P + (f⁻ − f⁺) t' + dA e_dose`, with `f⁻`/`f⁺` the right-hand side before and
+/// after the action. A moved infusion's rate adds the constant forcing derivative `dr` to the
+/// dosed compartment's tangent columns for as long as it runs (`forcing_gradient`).
+pub(crate) fn simulate_subject_ode_decision_probes(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    solver: GenericOdeSolverPolicy,
+    probes: &mut Vec<crate::derived_metrics::probe::TrajectoryPoint>,
+) -> Result<()> {
+    let ode = generic_ode_kernel(model)?;
+    let dose_index = dosed_compartment_index(ode)?;
+    if !model.series_backed_covariates.is_empty()
+        || !model.series_backed_categorical_covariates.is_empty()
+    {
+        return Err(MantraError::Unsupported(
+            "decision sensitivities on a generic_ode component do not support series-backed \
+covariates"
+                .into(),
+        ));
+    }
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let n = ode.compartments.len();
+    let plan = Rc::new(model.clone());
+    let initial = model.initial_state_forward(fixed, random, dimension)?;
+    let mut state = OdeState {
+        compartments: (0..n)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .collect(),
+        infusion_rate: 0.0,
+        transit_history: Vec::new(),
+        time: 0.0,
+    };
+    let mut forcing = vec![0.0; dimension];
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let mut scheduler =
+        crate::dose_events::EventScheduler::new(model, &events, dose_context.as_ref())?;
+    let mut sink = Vec::new();
+    while let Some(step) = scheduler.pop() {
+        state = solve_ode_segment_directional(
+            ode,
+            &plan,
+            &state,
+            step.time.value,
+            fixed,
+            random,
+            solver.first_order,
+            &forcing,
+        )?;
+        let moving = step.time.dual.as_ref().map(|dual| dual.derivatives.clone());
+        let before = match &moving {
+            Some(_) => Some(ode_rhs_values(
+                model,
+                ode,
+                fixed,
+                random,
+                &state.compartments,
+                state.infusion_rate,
+                dose_index,
+            )?),
+            None => None,
+        };
+        let slot = scheduler.settle(step.slot, &step.time, &mut || {
+            crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
+        })?;
+        let Some(slot) = slot else {
+            // A dose queued for its shifted start: the state has only advanced to its nominal time.
+            continue;
+        };
+        match slot {
+            crate::dose_events::Slot::Action(action) => match action {
+                crate::dose_events::Action::Bolus { amount } => {
+                    state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
+                }
+                crate::dose_events::Action::InfusionStart { rate, .. } => {
+                    state.infusion_rate += rate.value;
+                    for (total, column) in forcing.iter_mut().zip(&rate.derivatives) {
+                        *total += column;
+                    }
+                }
+                crate::dose_events::Action::InfusionStop { rate, .. } => {
+                    state.infusion_rate = (state.infusion_rate - rate.value).max(0.0);
+                    for (total, column) in forcing.iter_mut().zip(&rate.derivatives) {
+                        *total -= column;
+                    }
+                }
+                crate::dose_events::Action::Extravascular { .. } => {
+                    return Err(MantraError::Validation(
+                        "extravascular dose used with a generic_ode model; declare a depot \
+compartment and dose it with bolus/infusion instead"
+                            .into(),
+                    ));
+                }
+            },
+            crate::dose_events::Slot::Record(record) => match &record.event {
+                EventKind::Reset { compartments } => {
+                    for index in crate::initial_state::reset_indices(model, compartments)? {
+                        state.compartments[index] =
+                            crate::initial_state::amount_or_zero(&initial, index, dimension);
+                    }
+                }
+                EventKind::AnalysisProbe { .. } => {
+                    push_value_prediction_or_probe(
+                        &mut sink,
+                        Some(&mut *probes),
+                        subject,
+                        record,
+                        &state,
+                        model,
+                    )?;
+                }
+                _ => {}
+            },
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are settled before the action match")
+            }
+        }
+        if let (Some(gradient), Some(before)) = (moving, before) {
+            let after = ode_rhs_values(
+                model,
+                ode,
+                fixed,
+                random,
+                &state.compartments,
+                state.infusion_rate,
+                dose_index,
+            )?;
+            for (index, compartment) in state.compartments.iter_mut().enumerate() {
+                for (column, t_prime) in gradient.iter().enumerate() {
+                    compartment.derivatives[column] += (before[index] - after[index]) * t_prime;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Builds a `Prediction` from a plain (non-`ForwardValue`) compartment value — the value-only

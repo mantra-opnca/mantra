@@ -389,8 +389,12 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             } else {
                 Slot::Record(record)
             };
+            let time = match (&slot, model.decision_seeds.as_ref()) {
+                (Slot::Deferred(_), Some(layout)) => decision_time(layout, record),
+                _ => EventTime::fixed(record.time),
+            };
             heap.push(Reverse(Entry {
-                time: EventTime::fixed(record.time),
+                time,
                 order: i64::from(record.order.unwrap_or(0)),
                 source_row: record.source_row,
                 rank: rank_of(&record.event),
@@ -571,7 +575,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
          -> Result<Option<T>> {
             let value = match source {
                 None | Some(DoseValueSource::Event) => {
-                    return Ok(recorded.map(|value| T::constant(value, dimension)))
+                    return event_supplied(self.model, record, name, recorded, dimension)
                 }
                 Some(DoseValueSource::Literal { value }) => {
                     reject_recorded(name, recorded, record)?;
@@ -611,8 +615,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             extras.insert(id.clone(), context.evaluate(self.model, id, state)?);
         }
 
+        let lag_seeded = self.model.decision_seeds.as_ref().is_some_and(|layout| {
+            layout
+                .fields
+                .contains_key(&(record.source_row, mantra_model::DoseSeedField::Lag))
+        });
         let shift = match (&sources.lag, lag) {
             (Some(DoseValueSource::Individual { .. }), Some(lag)) => Shift::Dual(lag),
+            (_, Some(lag)) if lag_seeded => Shift::Dual(lag),
             (_, Some(lag)) => Shift::Fixed(lag.value()),
             (_, None) => Shift::Fixed(0.0),
         };
@@ -699,6 +709,59 @@ iov_lumped execution cannot represent (record the duration instead; issue #99)",
     }
 }
 
+/// The nominal time of a dose record, carrying its decision gradient when a decision moves it
+/// (issue #66 stage 3).
+fn decision_time<T: DualNumber>(
+    layout: &mantra_model::DecisionSeedLayout,
+    record: &EventRecord,
+) -> EventTime<T> {
+    match layout
+        .fields
+        .get(&(record.source_row, mantra_model::DoseSeedField::Time))
+        .and_then(|gradient| T::with_gradient(record.time, gradient))
+    {
+        Some(dual) => EventTime::from_dual(dual),
+        None => EventTime::fixed(record.time),
+    }
+}
+
+/// An event-supplied dose quantity (issue #66 stage 3): the recorded value, carrying the decision
+/// gradient when a decision seeds this `(source row, field)`. A seeded field the record does not
+/// carry is an error, never a silently invented value.
+pub(crate) fn event_supplied<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    record: &EventRecord,
+    name: &str,
+    recorded: Option<f64>,
+    dimension: usize,
+) -> Result<Option<T>> {
+    let field = match name {
+        "amount" => mantra_model::DoseSeedField::Amount,
+        "rate" => mantra_model::DoseSeedField::Rate,
+        "duration" => mantra_model::DoseSeedField::Duration,
+        "lag" => mantra_model::DoseSeedField::Lag,
+        _ => return Ok(recorded.map(|value| T::constant(value, dimension))),
+    };
+    let seeded = model
+        .decision_seeds
+        .as_ref()
+        .and_then(|layout| layout.fields.get(&(record.source_row, field)));
+    match (recorded, seeded) {
+        (Some(value), Some(gradient)) => {
+            T::with_gradient(value, gradient).map(Some).ok_or_else(|| {
+                MantraError::Unsupported(
+                    "decision sensitivities require a first-order dual carrier".into(),
+                )
+            })
+        }
+        (None, Some(_)) => Err(MantraError::Validation(format!(
+            "a decision seeds dose {name} at source row {}, which records none",
+            record.source_row
+        ))),
+        (recorded, None) => Ok(recorded.map(|value| T::constant(value, dimension))),
+    }
+}
+
 fn rank_of(event: &EventKind) -> u8 {
     match event {
         EventKind::InfusionStop { .. } => 0,
@@ -767,6 +830,10 @@ pub(crate) mod styles {
         if !resolves_doses_at_execution(model) {
             return None;
         }
+        let dimension = model
+            .decision_seeds
+            .as_ref()
+            .map_or(0, |layout| layout.dimension);
         let fixed = model
             .model
             .parameters
@@ -774,7 +841,7 @@ pub(crate) mod styles {
             .map(|parameter| {
                 (
                     parameter.id.clone(),
-                    ForwardValue::constant(parameter.value, 0),
+                    ForwardValue::constant(parameter.value, dimension),
                 )
             })
             .collect();
@@ -782,9 +849,12 @@ pub(crate) mod styles {
             .eta_ids
             .iter()
             .cloned()
-            .zip(eta.iter().map(|value| ForwardValue::constant(*value, 0)))
+            .zip(
+                eta.iter()
+                    .map(|value| ForwardValue::constant(*value, dimension)),
+            )
             .collect();
-        Some(DoseContext::new(fixed, random, 0))
+        Some(DoseContext::new(fixed, random, dimension))
     }
 
     pub fn first_order(

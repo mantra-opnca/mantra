@@ -563,7 +563,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Accepted by the schema, rejected at run time until decision sensitivities and the\ngeometry-aware optimizer exist (issue #66, stages 3-4).",
+          "description": "A continuous interval: evaluated by `decision_sensitivities` and searched by `optimize`;\nrejected by the exact-enumeration strategies, which need a finite set.",
           "properties": {
             "initial": {
               "format": "double",
@@ -597,12 +597,6 @@
     "DecisionKind": {
       "oneOf": [
         {
-          "enum": [
-            "infusion_duration"
-          ],
-          "type": "string"
-        },
-        {
           "const": "event_amount",
           "description": "The `amount` of each matched dose record.",
           "type": "string"
@@ -624,8 +618,62 @@
         },
         {
           "const": "infusion_rate",
-          "description": "Continuous-only kinds (rate/duration consistency rules, fractions, policy coefficients)\nbelong to the decision-sensitivity stage and are rejected explicitly.",
+          "description": "The `rate` of each matched dose record. A record carrying amount and duration drops its\namount (`rate x duration` implied); one carrying amount alone keeps it and derives the\nduration `amount / rate`.",
           "type": "string"
+        },
+        {
+          "const": "infusion_duration",
+          "description": "The `duration` of each matched dose record. The amount is kept and the rate derived\n(`amount / duration`); a record carrying only a rate keeps that rate.",
+          "type": "string"
+        }
+      ]
+    },
+    "DecisionPolicy": {
+      "description": "A typed covariate policy over two decision coefficients (a safe arithmetic subset, never a\ncallback). The chain rule from coefficients to the resolved event value is explicit:\n`linear`: `a + b (x - ref)`, gradient `(1, x - ref)`; `power`: `c (x / ref)^e`, gradient\n`((x/ref)^e, c (x/ref)^e ln(x/ref))`. `x` is the subject's declared, time-invariant covariate.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "power",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "reference"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -720,6 +768,13 @@
         "schema_version": {
           "type": "string"
         },
+        "sensitivity": {
+          "$ref": "#/$defs/SensitivitySpec",
+          "default": {
+            "event_order_margin": 1e-6
+          },
+          "description": "Differentiability policy for `decision_sensitivities` and the gradient optimizer."
+        },
         "strategy": {
           "$ref": "#/$defs/Strategy"
         }
@@ -755,6 +810,17 @@
         },
         "kind": {
           "$ref": "#/$defs/DecisionKind"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When present the variable is a deployable covariate policy whose two coefficients are the\ndecision coordinates and whose value at each matched record is a typed function of that\nrecord's subject's declared covariate. Exclusive with `bands`."
         },
         "selector": {
           "$ref": "#/$defs/DoseSelector"
@@ -1838,6 +1904,19 @@
           "type": "string"
         }
       ]
+    },
+    "SensitivitySpec": {
+      "additionalProperties": false,
+      "description": "How a gradient in the decision coordinates is certified (issue #66 stage 3).",
+      "properties": {
+        "event_order_margin": {
+          "default": 1e-6,
+          "description": "A gradient is valid only in a neighbourhood whose event order is unchanged. Two events\ncloser than `margin * (1 + |t|)`, at least one of which a decision moves, disable the\ngradient of that subject's scenario (a near-collision), instead of reporting a derivative\nacross a topology change.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Statistic": {
       "description": "The scalar a criterion reduces its scope's realisations to.",

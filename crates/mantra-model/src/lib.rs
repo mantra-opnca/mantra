@@ -3903,6 +3903,29 @@ pub struct CompiledEndpoint {
     /// set makes execution attach `Prediction::summary`, so every other report is unchanged.
     pub summary_statistic_ids: BTreeSet<SemanticId>,
 }
+/// A dose quantity a decision can seed (issue #66 stage 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DoseSeedField {
+    Amount,
+    Rate,
+    Duration,
+    Lag,
+    /// The nominal time of the dose record.
+    Time,
+}
+
+/// Analysis-only layout of the decision-coordinate block (issue #66 stage 3): for each
+/// `(source_row, field)` of a dose record, the exact gradient of that field's value with respect
+/// to the decision coordinates. It is never part of a scientific model: it exists only on a plan
+/// produced by [`ExecutableModelPlan::with_decision_seeds`], so a request's decisions cannot
+/// change the model hash, and every derivative of a metric with respect to a decision flows
+/// through the kernels' own event-boundary machinery (issue #99).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DecisionSeedLayout {
+    pub dimension: usize,
+    pub fields: BTreeMap<(usize, DoseSeedField), Vec<f64>>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -4024,6 +4047,9 @@ pub struct ExecutableModelPlan {
     /// `ExecutableModelPlan::evaluate_event_scoped` produces their values. Empty for every model
     /// without one — a provable no-op for every consumer.
     pub event_scoped_parameters: BTreeSet<SemanticId>,
+    /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
+    /// `compile()` produces. Set only by `with_decision_seeds`.
+    pub decision_seeds: Option<DecisionSeedLayout>,
     /// Structural parameter ids held at their declared value during estimation (issue #199).
     /// Always a subset of `fixed_parameter_ids`. Empty for every plan `compile()` produces — set
     /// only by `with_held_parameters`, itself a provable no-op for every existing consumer that
@@ -5537,10 +5563,12 @@ fitter never touches"
     /// compartment amounts (issue #99): a declared `dose_values` block, or an event-scoped depot
     /// `dose_fraction`. Every other model keeps the static lowering, bit for bit.
     pub fn resolves_doses_at_execution(&self) -> bool {
-        self.model
-            .dose_values
-            .as_ref()
-            .is_some_and(|values| !values.is_empty())
+        self.decision_seeds.is_some()
+            || self
+                .model
+                .dose_values
+                .as_ref()
+                .is_some_and(|values| !values.is_empty())
             || match &self.kernel {
                 CompiledComponent::MammillaryLinear(mammillary) => {
                     !mammillary.event_scoped_fractions.is_empty()
@@ -5551,6 +5579,14 @@ fitter never touches"
                 }
                 _ => false,
             }
+    }
+
+    /// A copy of this plan that seeds the given decision coordinates through every dose record
+    /// (issue #66 stage 3). The scientific `model` is untouched, so its hash is unchanged.
+    pub fn with_decision_seeds(&self, layout: DecisionSeedLayout) -> Self {
+        let mut plan = self.clone();
+        plan.decision_seeds = Some(layout);
+        plan
     }
 
     /// Evaluates one individual parameter with the current compartment amounts in scope
@@ -8345,6 +8381,16 @@ matrix_exponential_values family instead (see issue #37)"
 /// unchanged.
 pub trait DualNumber: Clone {
     fn constant(value: f64, dimension: usize) -> Self;
+    /// A value carrying an explicit first-order gradient, for the analysis-only decision block
+    /// (issue #66 stage 3). Only first-order carriers implement it; every other implementor
+    /// returns `None`, and a decision-seeded plan then fails explicitly.
+    fn with_gradient(_value: f64, _gradient: &[f64]) -> Option<Self> {
+        None
+    }
+    /// The first-order gradient of this value, `[]` for a carrier that has none.
+    fn gradient_vector(&self) -> Vec<f64> {
+        Vec::new()
+    }
     fn value(&self) -> f64;
     fn dimension(&self) -> usize;
     fn add(&self, other: &Self) -> Self;
@@ -8695,6 +8741,17 @@ impl DualNumber for ForwardValue {
             value,
             derivatives: vec![0.0; dimension],
         }
+    }
+
+    fn with_gradient(value: f64, gradient: &[f64]) -> Option<Self> {
+        Some(Self {
+            value,
+            derivatives: gradient.to_vec(),
+        })
+    }
+
+    fn gradient_vector(&self) -> Vec<f64> {
+        self.derivatives.clone()
     }
 
     fn value(&self) -> f64 {
@@ -14058,6 +14115,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             chart_scale: None,
             individual_parameter_definitions,
             event_scoped_parameters,
+            decision_seeds: None,
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
             omega_held: Vec::new(),

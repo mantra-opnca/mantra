@@ -12,6 +12,7 @@ mod evaluate;
 mod factor;
 pub mod report;
 pub mod request;
+pub mod sensitivity;
 
 pub use report::{
     Assignment, BandDpResult, BindingSummary, CandidateResult, CandidateStatus, CriterionResult,
@@ -19,10 +20,15 @@ pub use report::{
     DECISION_REPORT_SCHEMA,
 };
 pub use request::{
-    BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionRequest,
-    DecisionVariable, Direction, DoseSelector, ErrorKind, ErrorReduction, MetricRef, OrderedBands,
-    ParameterTreatment, Relation, Role, Scope, Statistic, Strategy, Summary,
-    DECISION_REQUEST_SCHEMA,
+    BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionPolicy,
+    DecisionRequest, DecisionVariable, Direction, DoseSelector, ErrorKind, ErrorReduction,
+    MetricRef, OrderedBands, ParameterTreatment, Relation, Role, Scope, SensitivitySpec, Statistic,
+    Strategy, Summary, DECISION_REQUEST_SCHEMA,
+};
+
+pub use sensitivity::{
+    Coordinate, CriterionSensitivity, DecisionSensitivityReport, TopologyFinding,
+    DECISION_SENSITIVITY_REPORT_SCHEMA,
 };
 
 use evaluate::{enumerate_assignments, select, Context};
@@ -31,6 +37,21 @@ use mantra_data::{
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::Result;
+
+/// The gradient of every criterion of `request` with respect to its decision coordinates at
+/// `point` (default: the `initial` of a single continuous decision), with a differentiability
+/// certificate per criterion (issue #66 stage 3).
+pub fn decision_sensitivities(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    point: Option<&Assignment>,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<DecisionSensitivityReport> {
+    Context::build_for_sensitivity(plan, template, request, policy, model_hash)?
+        .sensitivities(point)
+}
 
 /// Runs a decision request against a compiled plan and a template event scenario.
 ///

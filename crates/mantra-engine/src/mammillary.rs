@@ -1680,6 +1680,7 @@ zero-order-dosed depot"
                         time: record.time,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
+                        gradient: ratio.gradient_vector(),
                         side,
                         state: absorption.is_none().then(|| {
                             state

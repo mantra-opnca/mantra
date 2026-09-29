@@ -229,7 +229,27 @@ fn validate_model(
             "derived metrics do not support iov_lumped models".into(),
         ));
     }
-    if crate::dose_events::resolves_doses_at_execution(model) {
+    // A decision-seeded plan resolves doses at execution only to carry the decision block through
+    // them (issue #66 stage 3); its dose times are still data, so its discontinuities are known.
+    let mut resolves = crate::dose_events::resolves_doses_at_execution(model);
+    if model.decision_seeds.is_some() {
+        let mut without = model.clone();
+        without.decision_seeds = None;
+        resolves = crate::dose_events::resolves_doses_at_execution(&without);
+        if request.regimen.is_some()
+            || request.numerics.integration_method
+                == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
+            || matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. })
+        {
+            return Err(MantraError::Unsupported(
+                "decision sensitivities cover continuous and sampled prediction trajectories \
+                 with adaptive_probe integration; a periodic regimen, an observed_outcome and \
+                 ode_output_integral have no gradient path"
+                    .into(),
+            ));
+        }
+    }
+    if resolves {
         return Err(MantraError::Unsupported(
             "derived metrics do not support models whose doses are resolved at execution time \
              (dose_values, issue #99): the discontinuity times depend on the state"
@@ -268,6 +288,8 @@ pub(super) fn evaluate_scenario(
         factor,
         segments: segments_for(&request.trajectory, &cuts)?,
         evaluations: 0,
+        track: model.decision_seeds.is_some(),
+        cache: Default::default(),
     };
     match &request.trajectory {
         TrajectorySpec::ContinuousPrediction { window, .. } => evaluate_continuous(

@@ -38,6 +38,12 @@ decision:
     python3 validation/scripts/decision_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_decision.py .
 
+# Decision sensitivities (issue #66, stage 3): gradients of criteria with respect to decision
+# coordinates through the real `mantra design --sensitivities`, against an independent closed form,
+# plus the refusals; regenerates validation/decision_sensitivity/README.md. A few seconds.
+decision-sensitivity:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_sensitivity_evidence.py .
+
 # Pediatric accurate-dose-selection workflow (issue #66, stage 2), smoke tier: virtual population, per-group
 # dose selection with `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the
 # 60-140 % accuracy rule, an independent closed-form/Monte Carlo reference, and the README. Needs the release binary.
@@ -154,6 +160,7 @@ validation:
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
     just decision
+    just decision-sensitivity
     just pediatric-ads
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json

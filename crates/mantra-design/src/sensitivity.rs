@@ -1,0 +1,483 @@
+//! Decision sensitivities (issue #66, stage 3): the gradient of every criterion with respect to the
+//! decision coordinates, with a differentiability certificate.
+//!
+//! The decision coordinates are analysis-only. Each resolved dose record's bound field carries the
+//! explicit chain-rule gradient from the coordinates (`ResolvedDecision::resolve_value`) into a
+//! [`DecisionSeedLayout`]; the seeded plan runs the #64 metrics with the decision block riding the
+//! kernels' own event-boundary machinery (`mantra-engine::dose_events`), so no kernel formula is
+//! duplicated here. Population reduction then applies the chain rule of the declared statistic to
+//! each realisation's metric gradient — `E[loss(metric_i)]`, never `loss(metric(mean curve))`.
+//!
+//! Nothing smooths a nonsmooth criterion: an attainment rate, a tie, a plateau, a tangential
+//! crossing, an extremum on a moved event, and a near-collision of events are
+//! `non_differentiable` with a reason.
+
+use crate::bind::ResolvedDecision;
+use crate::evaluate::{error_of, CCriterion, CStat, Context, GroupOutput, Key, Slot};
+use crate::report::{Assignment, Denominators};
+use crate::request::{ErrorKind, ErrorReduction, Summary};
+use mantra_data::{canonical_hash, compile_event_document, scenario_fingerprint, EventKind};
+use mantra_engine::derived_metrics::{MetricSensitivity, SensitivityStatus};
+use mantra_model::{DecisionSeedLayout, DoseSeedField};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const DECISION_SENSITIVITY_REPORT_SCHEMA: &str = "mantra.decision-sensitivity-report/v1alpha1";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionSensitivityReport {
+    pub schema_version: String,
+    pub model_hash: String,
+    pub request_hash: String,
+    /// The candidate scenario the gradient is taken at.
+    pub candidate_fingerprint: String,
+    pub point: Assignment,
+    /// One entry per decision coordinate, in gradient order.
+    pub coordinates: Vec<Coordinate>,
+    /// Near-collisions found; a subject listed here has every gradient touching it disabled.
+    pub topology: Vec<TopologyFinding>,
+    pub criteria: Vec<CriterionSensitivity>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Coordinate {
+    pub index: usize,
+    pub decision: String,
+    /// `value`, `band_<k>` or a policy coefficient name.
+    pub component: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TopologyFinding {
+    pub subject: SubjectId,
+    pub kind: String,
+    pub times: [f64; 2],
+    pub gap: f64,
+    pub required_gap: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CriterionSensitivity {
+    pub id: String,
+    pub value: Option<f64>,
+    pub status: SensitivityStatus,
+    /// `d value / d coordinate`; empty when not differentiable.
+    pub gradient: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub denominators: Denominators,
+}
+
+fn coordinate_names(decision: &ResolvedDecision, bands: bool) -> Vec<String> {
+    match &decision.policy {
+        Some(policy) => policy
+            .coefficient_names()
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect(),
+        None if bands => (0..decision.arity).map(|k| format!("band_{k}")).collect(),
+        None => vec!["value".into()],
+    }
+}
+
+impl Context<'_> {
+    /// The default evaluation point: each unbanded, policy-free continuous decision's `initial`.
+    fn default_point(&self) -> Result<Assignment> {
+        let mut point = Assignment::new();
+        for decision in &self.binding.decisions {
+            match (decision.continuous, decision.arity, &decision.policy) {
+                (Some((_, _, Some(initial))), 1, None) => {
+                    point.insert(decision.id.clone(), vec![initial]);
+                }
+                _ => {
+                    return Err(MantraError::Validation(format!(
+                        "decision `{}` needs an explicit point: only a single continuous \
+decision with an `initial` has a default",
+                        decision.id
+                    )))
+                }
+            }
+        }
+        Ok(point)
+    }
+
+    /// The seed layout of `point`: every resolved record's bound field with its chain-rule
+    /// gradient over the full coordinate vector.
+    pub(crate) fn seed_layout(&self, point: &Assignment) -> Result<DecisionSeedLayout> {
+        let (total, offsets) = self.binding.coordinate_layout();
+        let mut fields: BTreeMap<(usize, DoseSeedField), Vec<f64>> = BTreeMap::new();
+        let mut row_subject: BTreeMap<usize, &SubjectId> = BTreeMap::new();
+        for (decision, offset) in self.binding.decisions.iter().zip(offsets) {
+            let values = point.get(&decision.id).ok_or_else(|| {
+                MantraError::Validation(format!("point misses decision `{}`", decision.id))
+            })?;
+            if values.len() != decision.arity {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}` needs {} coordinate(s), the point has {}",
+                    decision.id,
+                    decision.arity,
+                    values.len()
+                )));
+            }
+            for record in &decision.records {
+                let document_record = &self.template.records[record.index];
+                if let Some(other) =
+                    row_subject.insert(document_record.source_row, &document_record.subject)
+                {
+                    if other != &document_record.subject {
+                        return Err(MantraError::Validation(format!(
+                            "source row {} is used by subjects {} and {}: decision seeds are \
+keyed by source row, which must be unique across the decided subjects",
+                            document_record.source_row, other.0, document_record.subject.0
+                        )));
+                    }
+                }
+                let (_, local) = decision.resolve_value(record, values);
+                if local.iter().all(|g| *g == 0.0) {
+                    continue;
+                }
+                let mut gradient = vec![0.0; total];
+                gradient[offset..offset + decision.arity].copy_from_slice(&local);
+                fields.insert((document_record.source_row, decision.field()), gradient);
+            }
+        }
+        Ok(DecisionSeedLayout {
+            dimension: total,
+            fields,
+        })
+    }
+
+    /// Near-collisions in the candidate scenario: two events of one subject closer than the
+    /// declared margin with at least one moved by a decision. A gradient across a topology change
+    /// (an event order that flips inside the neighbourhood) is not a derivative.
+    fn topology_findings(
+        &self,
+        document: &mantra_data::CanonicalEventDocument,
+        layout: &DecisionSeedLayout,
+    ) -> Vec<TopologyFinding> {
+        let margin = self.request.sensitivity.event_order_margin;
+        let mut per_subject: BTreeMap<&SubjectId, Vec<(f64, bool)>> = BTreeMap::new();
+        for record in &document.records {
+            let moves =
+                |field: DoseSeedField| layout.fields.contains_key(&(record.source_row, field));
+            match &record.event {
+                EventKind::Dose {
+                    amount,
+                    rate,
+                    duration,
+                    lag,
+                    ..
+                } => {
+                    let start = record.time + lag.unwrap_or(0.0);
+                    let start_moves = moves(DoseSeedField::Time) || moves(DoseSeedField::Lag);
+                    per_subject
+                        .entry(&record.subject)
+                        .or_default()
+                        .push((start, start_moves));
+                    let length = match (duration, amount, rate) {
+                        (Some(d), _, _) => Some(*d),
+                        (None, Some(a), Some(r)) => Some(a / r),
+                        _ => None,
+                    };
+                    if let Some(length) = length {
+                        let stop_moves = start_moves
+                            || moves(DoseSeedField::Duration)
+                            || moves(DoseSeedField::Amount)
+                            || moves(DoseSeedField::Rate);
+                        per_subject
+                            .entry(&record.subject)
+                            .or_default()
+                            .push((start + length, stop_moves));
+                    }
+                }
+                EventKind::Reset { .. } => {
+                    per_subject
+                        .entry(&record.subject)
+                        .or_default()
+                        .push((record.time, false));
+                }
+                _ => {}
+            }
+        }
+        let mut findings = Vec::new();
+        for (subject, mut times) in per_subject {
+            times.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for pair in times.windows(2) {
+                let required = margin * (1.0 + pair[0].0.abs().max(pair[1].0.abs()));
+                let gap = pair[1].0 - pair[0].0;
+                if (pair[0].1 || pair[1].1) && gap < required {
+                    findings.push(TopologyFinding {
+                        subject: subject.clone(),
+                        kind: "near_collision".into(),
+                        times: [pair[0].0, pair[1].0],
+                        gap,
+                        required_gap: required,
+                    });
+                }
+            }
+        }
+        findings
+    }
+
+    /// Criterion values and gradients at `point` (default: the continuous decisions' `initial`).
+    pub fn sensitivities(&self, point: Option<&Assignment>) -> Result<DecisionSensitivityReport> {
+        let point = match point {
+            Some(point) => point.clone(),
+            None => self.default_point()?,
+        };
+        let (document, _bindings) = self.binding.apply(self.template, &point)?;
+        let population = compile_event_document(&document)?;
+        let fingerprint = scenario_fingerprint(&population)?;
+        let layout = self.seed_layout(&point)?;
+        let topology = self.topology_findings(&document, &layout);
+        let disabled: BTreeSet<SubjectId> = topology.iter().map(|f| f.subject.clone()).collect();
+        let seeded = self.plan.with_decision_seeds(layout.clone());
+        let outputs = self.run_groups_on(&seeded, &population)?;
+        let criteria = self
+            .criteria
+            .iter()
+            .map(|criterion| {
+                let result = self.evaluate_criterion(criterion, &outputs);
+                let (status, gradient, reason) = match result.value {
+                    None => (
+                        SensitivityStatus::NonDifferentiable,
+                        Vec::new(),
+                        result.not_evaluable.clone(),
+                    ),
+                    Some(value) => self.criterion_gradient(
+                        criterion,
+                        &outputs,
+                        layout.dimension,
+                        &disabled,
+                        value,
+                    ),
+                };
+                CriterionSensitivity {
+                    id: criterion.spec.id.clone(),
+                    value: result.value,
+                    status,
+                    gradient,
+                    reason,
+                    denominators: result.denominators,
+                }
+            })
+            .collect();
+        let mut coordinates = Vec::new();
+        for decision in &self.binding.decisions {
+            let banded = self
+                .request
+                .decisions
+                .iter()
+                .any(|d| d.id == decision.id && d.bands.is_some());
+            for name in coordinate_names(decision, banded) {
+                coordinates.push(Coordinate {
+                    index: coordinates.len(),
+                    decision: decision.id.clone(),
+                    component: name,
+                });
+            }
+        }
+        Ok(DecisionSensitivityReport {
+            schema_version: DECISION_SENSITIVITY_REPORT_SCHEMA.into(),
+            model_hash: self.model_hash.to_string(),
+            request_hash: canonical_hash(self.request)?,
+            candidate_fingerprint: fingerprint,
+            point,
+            coordinates,
+            topology,
+            criteria,
+            note: "Gradients are exact forward-mode derivatives of the declared criteria with \
+respect to the decision coordinates at the stated point, valid within a neighbourhood whose event \
+order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+                .into(),
+        })
+    }
+
+    fn realisation_gradient(
+        &self,
+        outputs: &[GroupOutput],
+        slot: Slot,
+        key: &Key,
+        dimension: usize,
+        disabled: &BTreeSet<SubjectId>,
+    ) -> std::result::Result<(f64, Vec<f64>), String> {
+        if disabled.contains(&SubjectId(key.0.clone())) {
+            return Err(format!("subject {} has a near-collision of events", key.0));
+        }
+        let value = self
+            .slot_value(outputs, slot, key)
+            .ok_or_else(|| format!("realisation of subject {} is not ok", key.0))?;
+        let id = &self.groups[slot.group].specs[slot.index].id;
+        let sensitivity: &MetricSensitivity = outputs[slot.group]
+            .sensitivities
+            .get(key)
+            .and_then(|metrics| metrics.get(id))
+            .ok_or_else(|| "the metric carries no sensitivity".to_string())?;
+        if sensitivity.status != SensitivityStatus::Differentiable
+            || sensitivity.gradient.len() != dimension
+        {
+            return Err(format!(
+                "subject {}: {}",
+                key.0,
+                sensitivity
+                    .reason
+                    .clone()
+                    .unwrap_or_else(|| "not differentiable".into())
+            ));
+        }
+        Ok((value, sensitivity.gradient.clone()))
+    }
+
+    fn criterion_gradient(
+        &self,
+        criterion: &CCriterion,
+        outputs: &[GroupOutput],
+        dimension: usize,
+        disabled: &BTreeSet<SubjectId>,
+        value: f64,
+    ) -> (SensitivityStatus, Vec<f64>, Option<String>) {
+        let nondiff = |reason: String| {
+            (
+                SensitivityStatus::NonDifferentiable,
+                Vec::new(),
+                Some(reason),
+            )
+        };
+        let slots = Self::criterion_slots(criterion);
+        let keys: Vec<Key> = {
+            let mut keys = BTreeSet::new();
+            for slot in &slots {
+                keys.extend(outputs[slot.group].values.keys().cloned());
+                keys.extend(outputs[slot.group].failed.iter().cloned());
+            }
+            keys.into_iter()
+                .filter(|key| {
+                    criterion
+                        .scope
+                        .as_ref()
+                        .is_none_or(|scope| scope.contains(&SubjectId(key.0.clone())))
+                })
+                .collect()
+        };
+        if keys.is_empty() {
+            return nondiff("the scope has no realisations".into());
+        }
+        let count = keys.len() as f64;
+        match &criterion.stat {
+            CStat::Attainment { .. } => nondiff(
+                "an indicator-based target-attainment rate is piecewise constant in the decision"
+                    .into(),
+            ),
+            CStat::TargetLoss {
+                slot,
+                error,
+                target,
+                reduction,
+            } => {
+                let mut sum = vec![0.0; dimension];
+                for key in &keys {
+                    let (metric, gradient) =
+                        match self.realisation_gradient(outputs, *slot, key, dimension, disabled) {
+                            Ok(pair) => pair,
+                            Err(reason) => return nondiff(reason),
+                        };
+                    let Some(e) = error_of(*error, metric, *target) else {
+                        return nondiff("the error is not defined for a realisation".into());
+                    };
+                    let d_error = match error {
+                        ErrorKind::Absolute => 1.0,
+                        ErrorKind::Relative => 1.0 / target,
+                        ErrorKind::LogRatio => 1.0 / metric,
+                    };
+                    let weight = match reduction {
+                        ErrorReduction::Rmse => {
+                            if value <= 0.0 {
+                                return nondiff("an RMSE of exactly zero has no derivative".into());
+                            }
+                            e * d_error / (count * value)
+                        }
+                        ErrorReduction::MeanSquaredError => 2.0 * e * d_error / count,
+                        ErrorReduction::MeanAbsoluteError => {
+                            if e.abs() <= 1e-12 {
+                                return nondiff(
+                                    "an absolute error of exactly zero is a kink".into(),
+                                );
+                            }
+                            e.signum() * d_error / count
+                        }
+                    };
+                    for (total, g) in sum.iter_mut().zip(&gradient) {
+                        *total += weight * g;
+                    }
+                }
+                (SensitivityStatus::Differentiable, sum, None)
+            }
+            CStat::Summary { slot, summary } => {
+                let mut rows: Vec<(f64, Vec<f64>)> = Vec::new();
+                for key in &keys {
+                    match self.realisation_gradient(outputs, *slot, key, dimension, disabled) {
+                        Ok(pair) => rows.push(pair),
+                        Err(reason) => return nondiff(reason),
+                    }
+                }
+                let strictly_apart =
+                    |a: f64, b: f64| (a - b).abs() > 1e-9 * (1.0 + a.abs().max(b.abs()));
+                match summary {
+                    Summary::Mean => {
+                        let mut sum = vec![0.0; dimension];
+                        for (_, gradient) in &rows {
+                            for (total, g) in sum.iter_mut().zip(gradient) {
+                                *total += g / count;
+                            }
+                        }
+                        (SensitivityStatus::Differentiable, sum, None)
+                    }
+                    Summary::Minimum | Summary::Maximum => {
+                        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        let (best, next) = if matches!(summary, Summary::Minimum) {
+                            (0, 1)
+                        } else {
+                            (rows.len() - 1, rows.len().wrapping_sub(2))
+                        };
+                        if rows.len() > 1 && !strictly_apart(rows[best].0, rows[next].0) {
+                            return nondiff("two realisations tie for the extremum".into());
+                        }
+                        (
+                            SensitivityStatus::Differentiable,
+                            rows[best].1.clone(),
+                            None,
+                        )
+                    }
+                    Summary::Median => {
+                        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        let n = rows.len();
+                        let (lo, hi) = if n % 2 == 1 {
+                            (n / 2, n / 2)
+                        } else {
+                            (n / 2 - 1, n / 2)
+                        };
+                        let below = lo.checked_sub(1);
+                        let above = (hi + 1 < n).then_some(hi + 1);
+                        let tied = below.is_some_and(|b| !strictly_apart(rows[b].0, rows[lo].0))
+                            || above.is_some_and(|a| !strictly_apart(rows[a].0, rows[hi].0))
+                            || (lo != hi && !strictly_apart(rows[lo].0, rows[hi].0));
+                        if tied {
+                            return nondiff("the median sits on a tie between realisations".into());
+                        }
+                        let gradient = (0..dimension)
+                            .map(|k| 0.5 * (rows[lo].1[k] + rows[hi].1[k]))
+                            .collect();
+                        (SensitivityStatus::Differentiable, gradient, None)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -4053,6 +4053,7 @@ fn simulate_subject_forward<T: DualNumber>(
                         time: record.time,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
+                        gradient: ratio.gradient_vector(),
                         side,
                         state: Some(if has_depot {
                             vec![state.central.value(), state.gut.value()]
@@ -4446,17 +4447,31 @@ pub(crate) fn evaluate_probes(
             matrix_exponential::evaluate_probes(model, subject, eta)
         }
         CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
             let mut probes = Vec::new();
-            ode::simulate_subject_ode_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                true,
-                generic_ode_solver,
-                Some(&mut probes),
-            )?;
+            if model.decision_seeds.is_some() {
+                // Issue #66 stage 3: the decision block rides the directional solver's tangent
+                // columns, in the decision block's own coordinates.
+                let (fixed, random) = model.seed_value(eta, None, None, None, &[]);
+                ode::simulate_subject_ode_decision_probes(
+                    model,
+                    subject,
+                    &fixed,
+                    &random,
+                    generic_ode_solver,
+                    &mut probes,
+                )?;
+            } else {
+                let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+                ode::simulate_subject_ode_forward(
+                    model,
+                    subject,
+                    &fixed,
+                    &random,
+                    true,
+                    generic_ode_solver,
+                    Some(&mut probes),
+                )?;
+            }
             Ok(probes)
         }
     }

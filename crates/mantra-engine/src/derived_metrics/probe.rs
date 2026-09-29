@@ -15,6 +15,9 @@ pub(crate) struct TrajectoryPoint {
     /// Index into `ExecutableModelPlan::endpoints`.
     pub endpoint: usize,
     pub value: f64,
+    /// The first-order gradient of `value` with respect to the decision coordinates of a
+    /// decision-seeded plan (issue #66 stage 3); empty for every other plan.
+    pub gradient: Vec<f64>,
     pub side: AnalysisProbeSide,
     /// The complete finite component state (compartment amounts, in
     /// `CompiledComponent::compartment_names` order) at this read, for the kernels whose state is

@@ -30,6 +30,33 @@ pub struct DecisionRequest {
     #[serde(default)]
     pub combination: Combination,
     pub strategy: Strategy,
+    /// Differentiability policy for `decision_sensitivities` and the gradient optimizer.
+    #[serde(default)]
+    pub sensitivity: SensitivitySpec,
+}
+
+/// How a gradient in the decision coordinates is certified (issue #66 stage 3).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SensitivitySpec {
+    /// A gradient is valid only in a neighbourhood whose event order is unchanged. Two events
+    /// closer than `margin * (1 + |t|)`, at least one of which a decision moves, disable the
+    /// gradient of that subject's scenario (a near-collision), instead of reporting a derivative
+    /// across a topology change.
+    #[serde(default = "default_event_order_margin")]
+    pub event_order_margin: f64,
+}
+
+impl Default for SensitivitySpec {
+    fn default() -> Self {
+        Self {
+            event_order_margin: default_event_order_margin(),
+        }
+    }
+}
+
+fn default_event_order_margin() -> f64 {
+    1e-6
 }
 
 /// Which epistemic treatment of the fitted parameters the criteria use. Only the conditional
@@ -60,6 +87,55 @@ pub struct DecisionVariable {
     /// cutpoints that are `<=` its covariate value (band `k` is `[cutpoint[k-1], cutpoint[k])`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bands: Option<OrderedBands>,
+    /// When present the variable is a deployable covariate policy whose two coefficients are the
+    /// decision coordinates and whose value at each matched record is a typed function of that
+    /// record's subject's declared covariate. Exclusive with `bands`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<DecisionPolicy>,
+}
+
+/// A typed covariate policy over two decision coefficients (a safe arithmetic subset, never a
+/// callback). The chain rule from coefficients to the resolved event value is explicit:
+/// `linear`: `a + b (x - ref)`, gradient `(1, x - ref)`; `power`: `c (x / ref)^e`, gradient
+/// `((x/ref)^e, c (x/ref)^e ln(x/ref))`. `x` is the subject's declared, time-invariant covariate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DecisionPolicy {
+    Linear { covariate: String, reference: f64 },
+    Power { covariate: String, reference: f64 },
+}
+
+impl DecisionPolicy {
+    pub fn covariate(&self) -> &str {
+        match self {
+            Self::Linear { covariate, .. } | Self::Power { covariate, .. } => covariate,
+        }
+    }
+
+    pub fn coefficient_names(&self) -> [&'static str; 2] {
+        match self {
+            Self::Linear { .. } => ["intercept", "slope"],
+            Self::Power { .. } => ["coefficient", "exponent"],
+        }
+    }
+
+    /// The policy's value and its gradient in the two coefficients at covariate value `x`.
+    pub fn value_and_gradient(&self, coefficients: &[f64], x: f64) -> (f64, [f64; 2]) {
+        match self {
+            Self::Linear { reference, .. } => {
+                let dx = x - reference;
+                (coefficients[0] + coefficients[1] * dx, [1.0, dx])
+            }
+            Self::Power { reference, .. } => {
+                let ratio = x / reference;
+                let power = ratio.powf(coefficients[1]);
+                (
+                    coefficients[0] * power,
+                    [power, coefficients[0] * power * ratio.ln()],
+                )
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -74,9 +150,12 @@ pub enum DecisionKind {
     /// The dosing interval: the k-th matched dose of a subject (in execution order) is placed at
     /// `time_0 + k * interval`, `time_0` being the subject's first matched dose.
     DoseInterval,
-    /// Continuous-only kinds (rate/duration consistency rules, fractions, policy coefficients)
-    /// belong to the decision-sensitivity stage and are rejected explicitly.
+    /// The `rate` of each matched dose record. A record carrying amount and duration drops its
+    /// amount (`rate x duration` implied); one carrying amount alone keeps it and derives the
+    /// duration `amount / rate`.
     InfusionRate,
+    /// The `duration` of each matched dose record. The amount is kept and the rate derived
+    /// (`amount / duration`); a record carrying only a rate keeps that rate.
     InfusionDuration,
 }
 
@@ -99,8 +178,8 @@ pub enum DecisionDomain {
     /// An explicit set of admissible values (tablet strengths, intervals, ...). A discrete
     /// choice is never relaxed to a continuous value and rounded.
     Discrete { values: Vec<f64> },
-    /// Accepted by the schema, rejected at run time until decision sensitivities and the
-    /// geometry-aware optimizer exist (issue #66, stages 3-4).
+    /// A continuous interval: evaluated by `decision_sensitivities` and searched by `optimize`;
+    /// rejected by the exact-enumeration strategies, which need a finite set.
     Continuous {
         lower: f64,
         upper: f64,

@@ -62,6 +62,10 @@ pub(crate) fn value_style(
     if model.initial_state.is_empty() {
         return Ok(Vec::new());
     }
+    let dimension = model
+        .decision_seeds
+        .as_ref()
+        .map_or(0, |layout| layout.dimension);
     let fixed = model
         .model
         .parameters
@@ -69,7 +73,7 @@ pub(crate) fn value_style(
         .map(|parameter| {
             (
                 parameter.id.clone(),
-                ForwardValue::constant(parameter.value, 0),
+                ForwardValue::constant(parameter.value, dimension),
             )
         })
         .collect();
@@ -77,9 +81,12 @@ pub(crate) fn value_style(
         .eta_ids
         .iter()
         .cloned()
-        .zip(eta.iter().map(|value| ForwardValue::constant(*value, 0)))
+        .zip(
+            eta.iter()
+                .map(|value| ForwardValue::constant(*value, dimension)),
+        )
         .collect();
-    model.initial_state_forward(&fixed, &random, 0)
+    model.initial_state_forward(&fixed, &random, dimension)
 }
 
 /// First-order style over the joint `[fixed_log; eta]` coordinate.

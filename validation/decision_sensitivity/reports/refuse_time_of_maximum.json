@@ -1,0 +1,36 @@
+{
+  "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "request_hash": "42e92c862d82a8ca580c7427092c946216042dffddddba770b4568fa39ec8667",
+  "candidate_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "point": {
+    "d": [
+      100.0
+    ]
+  },
+  "coordinates": [
+    {
+      "index": 0,
+      "decision": "d",
+      "component": "value"
+    }
+  ],
+  "topology": [],
+  "criteria": [
+    {
+      "id": "tmax",
+      "value": 13.588696912519415,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "subject child-01: the time of an extremum needs the trajectory's second derivative, which is not implemented",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    }
+  ],
+  "note": "Gradients are exact forward-mode derivatives of the declared criteria with respect to the decision coordinates at the stated point, valid within a neighbourhood whose event order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+}

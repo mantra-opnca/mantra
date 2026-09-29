@@ -21,7 +21,7 @@ with a population distribution; a decision is chosen). The model hash in the rep
 on the request. Each candidate is materialised into an ordinary event document, validated by the
 existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
 
-## What is implemented (stages 1-2 and the band-DP extension)
+## What is implemented (stages 1-3 and the band-DP extension)
 
 * Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval` with **discrete**
   domains. A discrete choice is never relaxed and rounded.
@@ -49,13 +49,50 @@ existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
   not an additive per-subject loss is rejected, or — with `fallback_max_candidates` — searched by
   brute force through the full evaluator).
 
+## Decision sensitivities (stage 3)
+
+`mantra design MODEL EVENTS REQUEST --sensitivities [--point POINT.json]` reports, instead of a
+search, the gradient of every criterion with respect to the **decision coordinates** at a point
+(`mantra.decision-sensitivity-report/v1alpha1`), with a differentiability certificate.
+
+* Coordinates are analysis-only: `[model; latent; decision]` where the compiled model consumes only
+  the first two. The model hash never changes; each bound dose field carries the explicit chain-rule
+  gradient from the coordinates into a `DecisionSeedLayout`, and the kernels' own event-boundary
+  machinery (issue #99) propagates it - a moved bolus time contributes a jump term, a moved infusion
+  its constant forcing derivative, a moved nominal time the total-derivative correction
+  `(f- - f+) t'`. No kernel formula is duplicated in `mantra-design`.
+* Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval`, `infusion_rate`,
+  `infusion_duration` with continuous or discrete domains, per-band values, or a typed covariate
+  `policy` (`linear`: `a + b (x - ref)`; `power`: `c (x/ref)^e`) whose two coefficients are the
+  coordinates.
+* Amount/rate/duration consistency: an amount decision on a record with rate and duration keeps the
+  duration and derives the rate; a rate decision on a record with amount and duration drops the
+  amount (`rate x duration`); a duration decision keeps the amount (or, for a rate-only record, the
+  rate). One field is decided; the others are derived, never independently free.
+* Metric gradients: `integral`/`time_weighted_average` (adaptive quadrature of each gradient
+  component plus the Dirac mass of a moving jump), `value_at_time`, unique interior/edge
+  `maximum`/`minimum` (envelope theorem), transversal `first_crossing` (implicit function theorem).
+  Sampled trajectories support trapezoid integrals, sample extrema, `value_at_time` and linear
+  crossings.
+* Certificate: ties, plateaus, tangential crossings, an extremum or crossing on a decision-moved
+  event, a moving jump on a window edge, the time of an extremum, threshold durations, an
+  indicator-based attainment rate, a near-collision of events (`sensitivity.event_order_margin`),
+  and any metric whose gradient quadrature does not converge are `non_differentiable` with a
+  reason. Nothing is smoothed and no branch of a tie is chosen.
+* Criterion gradients apply the declared statistic's chain rule to each realisation
+  (`E[loss(metric_i)]`); `median`/`minimum`/`maximum` summaries need a strict, tie-free order.
+
+Evidence: `validation/decision_sensitivity/README.md` (closed-form reference to 1e-8, refusals) and the
+engine tests `decision_sensitivity*.rs` (finite differences of the event document on every kernel).
+Limits: generic_ode finite infusions need `Direct` dosing; absorption-model `mammillary_linear`
+dosing, `observed_outcome`, periodic regimens and `ode_output_integral` are not decision-seeded.
+
 ## Explicit rejections
 
-Continuous domains and `optimize` (decision sensitivities and the geometry-aware optimizer are
-issue #66 stages 3-4), `scan` (#65), any `parameter_treatment` but `conditional_point_estimate`
-and a `parameter_uncertainty` population (stage 5), infusion rate/duration decisions and changing
-the amount of a record that fixes both rate and duration (the amount/rate/duration consistency
-rule is stage 3), periodic `regimen` metrics (a regimen replaces the scenario's dosing, so no
+Continuous domains under the exact enumeration strategies, `optimize` (the geometry-aware
+optimizer is issue #66 stage 4), `scan` (#65), any `parameter_treatment` but
+`conditional_point_estimate` and a `parameter_uncertainty` population (stage 5), periodic `regimen`
+metrics (a regimen replaces the scenario's dosing, so no
 decision can bind into it).
 
 A candidate that moves event times must not land on another dose/reset without explicit `order`:

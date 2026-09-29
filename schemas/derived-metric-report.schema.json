@@ -536,6 +536,17 @@
         "id": {
           "type": "string"
         },
+        "sensitivity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSensitivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present only for a decision-seeded plan (issue #66 stage 3): the exact gradient of the\nreported quantity with respect to the decision coordinates, or the reason there is none."
+        },
         "status": {
           "$ref": "#/$defs/MetricStatus"
         },
@@ -560,6 +571,54 @@
         "id",
         "status",
         "certificate"
+      ],
+      "type": "object"
+    },
+    "MetricSensitivity": {
+      "additionalProperties": false,
+      "description": "The differentiability certificate and gradient of one metric (issue #66 stage 3).",
+      "properties": {
+        "gradient": {
+          "description": "`d quantity / d decision coordinate`, one entry per coordinate; empty when not\ndifferentiable.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "margin": {
+          "description": "The local margin behind the certificate: the extremum's runner-up gap or the crossing's\n`|dy/dt|`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "margin_kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "description": "The reported quantity `gradient` differentiates: `value` or `time`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the metric is not differentiable here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SensitivityStatus"
+        }
+      },
+      "required": [
+        "quantity",
+        "status",
+        "gradient"
       ],
       "type": "object"
     },
@@ -1293,6 +1352,22 @@
         "output_unit"
       ],
       "type": "object"
+    },
+    "SensitivityStatus": {
+      "description": "Whether a metric is differentiable with respect to the decision coordinates at this point.",
+      "oneOf": [
+        {
+          "enum": [
+            "differentiable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "non_differentiable",
+          "description": "A tie, plateau, tangency, event-boundary extremum, near-collision of events or a metric\nwith no derivative path. The gradient is empty; it is never a chosen branch or a\nsmoothed surrogate.",
+          "type": "string"
+        }
+      ]
     },
     "SteadyStateEvidence": {
       "additionalProperties": false,

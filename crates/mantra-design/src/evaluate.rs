@@ -74,6 +74,10 @@ pub(crate) struct GroupOutput {
     /// metric id -> value when `ok`, `None` otherwise.
     pub values: BTreeMap<Key, BTreeMap<String, Option<f64>>>,
     pub failed: BTreeSet<Key>,
+    /// Decision sensitivities per realisation and metric id, present only when the metrics ran on
+    /// a decision-seeded plan (issue #66 stage 3).
+    pub sensitivities:
+        BTreeMap<Key, BTreeMap<String, mantra_engine::derived_metrics::MetricSensitivity>>,
 }
 
 fn unsupported(message: impl Into<String>) -> MantraError {
@@ -101,6 +105,29 @@ impl<'a> Context<'a> {
         policy: &'a RuntimePolicy,
         model_hash: &'a str,
     ) -> Result<Self> {
+        Self::build_inner(plan, template, request, policy, model_hash, false)
+    }
+
+    /// A context for `decision_sensitivities`: continuous domains and policies are legal, and the
+    /// strategy is irrelevant.
+    pub fn build_for_sensitivity(
+        plan: &'a ExecutableModelPlan,
+        template: &'a CanonicalEventDocument,
+        request: &'a DecisionRequest,
+        policy: &'a RuntimePolicy,
+        model_hash: &'a str,
+    ) -> Result<Self> {
+        Self::build_inner(plan, template, request, policy, model_hash, true)
+    }
+
+    fn build_inner(
+        plan: &'a ExecutableModelPlan,
+        template: &'a CanonicalEventDocument,
+        request: &'a DecisionRequest,
+        policy: &'a RuntimePolicy,
+        model_hash: &'a str,
+        for_sensitivity: bool,
+    ) -> Result<Self> {
         if request.schema_version != DECISION_REQUEST_SCHEMA_ID {
             return Err(invalid(format!(
                 "decision request schema_version must be `{DECISION_REQUEST_SCHEMA_ID}`"
@@ -124,6 +151,27 @@ expected/worst-case/scenario treatments are issue #66 stage 5",
             return Err(invalid("a decision request needs at least one criterion"));
         }
         let binding = resolve(template, &request.decisions)?;
+        if !for_sensitivity
+            && matches!(
+                request.strategy,
+                Strategy::Enumerate { .. } | Strategy::OrderedBandDp(_)
+            )
+        {
+            if let Some(decision) = binding.decisions.iter().find(|d| d.continuous.is_some()) {
+                return Err(unsupported(format!(
+                    "decision `{}`: continuous domains cannot be searched by the exact enumeration \
+strategies; use a discrete domain, `optimize`, or `--sensitivities`",
+                    decision.id
+                )));
+            }
+            if let Some(decision) = binding.decisions.iter().find(|d| d.policy.is_some()) {
+                return Err(unsupported(format!(
+                    "decision `{}` is a covariate policy over continuous coefficients; exact \
+enumeration cannot search it (use `optimize`)",
+                    decision.id
+                )));
+            }
+        }
 
         let mut groups: Vec<MetricGroup> = Vec::new();
         let mut group_keys: Vec<String> = Vec::new();
@@ -228,7 +276,7 @@ into it; decisions binding into regimen cycles are not implemented",
         }
         validate_combination(request)?;
         match &request.strategy {
-            Strategy::Optimize | Strategy::Scan => {
+            Strategy::Optimize | Strategy::Scan if !for_sensitivity => {
                 return Err(unsupported(
                     "`optimize` needs certified decision sensitivities and `scan` is issue #65; \
 only `enumerate` and `ordered_band_dp` are implemented",
@@ -269,6 +317,15 @@ only `enumerate` and `ordered_band_dp` are implemented",
 
     /// Run every metric group of the request on `population` (already restricted, if wanted).
     pub fn run_groups(&self, population: &SegmentedPopulation) -> Result<Vec<GroupOutput>> {
+        self.run_groups_on(self.plan, population)
+    }
+
+    /// [`Self::run_groups`] on `plan`, which may be the request's plan with decision seeds.
+    pub fn run_groups_on(
+        &self,
+        plan: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+    ) -> Result<Vec<GroupOutput>> {
         let mut outputs = Vec::new();
         for group in &self.groups {
             let request = DerivedMetricRequest {
@@ -280,13 +337,8 @@ only `enumerate` and `ordered_band_dp` are implemented",
                 numerics: self.request.numerics,
                 regimen: None,
             };
-            let report = compute_derived_metrics(
-                self.plan,
-                population,
-                &request,
-                self.policy,
-                self.model_hash,
-            )?;
+            let report =
+                compute_derived_metrics(plan, population, &request, self.policy, self.model_hash)?;
             let mut output = GroupOutput::default();
             for result in &report.results {
                 let key: Key = (
@@ -308,6 +360,13 @@ only `enumerate` and `ordered_band_dp` are implemented",
                         }
                     });
                     metrics.insert(spec.id.clone(), value.filter(|v| v.is_finite()));
+                    if let Some(sensitivity) = found.and_then(|m| m.sensitivity.clone()) {
+                        output
+                            .sensitivities
+                            .entry(key.clone())
+                            .or_default()
+                            .insert(spec.id.clone(), sensitivity);
+                    }
                 }
                 output.values.insert(key, metrics);
             }

@@ -73,6 +73,30 @@ pub(crate) struct Outcome {
     pub value: Option<f64>,
     pub time: Option<f64>,
     pub effort: Effort,
+    /// Where the reducer landed, for the decision-sensitivity certificate (issue #66 stage 3).
+    pub detail: Option<Detail>,
+}
+
+/// The location facts a differentiability certificate needs; never part of a metric's value.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Detail {
+    Extremum {
+        time: f64,
+        side: AnalysisProbeSide,
+        /// Distinct locations within the tie tolerance of the best score.
+        tied_locations: usize,
+        plateau: bool,
+        /// `best - runner_up` of the score, `INFINITY` when there is only one candidate.
+        runner_up_gap: f64,
+    },
+    Crossing {
+        /// The crossing is a jump of the trajectory across a discontinuity, not a root.
+        at_jump: bool,
+        /// The crossing begins at a run of samples sitting on the threshold.
+        from_flat: bool,
+        /// The bracket the root was located in (`None` for a jump or a flat run).
+        bracket: Option<(f64, f64)>,
+    },
 }
 
 impl Outcome {
@@ -87,7 +111,13 @@ impl Outcome {
             value,
             time,
             effort,
+            detail: None,
         }
+    }
+
+    pub(crate) fn with_detail(mut self, detail: Detail) -> Self {
+        self.detail = Some(detail);
+        self
     }
 }
 
@@ -332,6 +362,7 @@ impl Extremum {
 #[derive(Debug, Clone, Copy)]
 struct Candidate {
     time: f64,
+    side: AnalysisProbeSide,
     /// The value with the extremum's sign folded in, so a larger `score` is always better.
     score: f64,
     plateau: bool,
@@ -379,6 +410,17 @@ fn golden(
     })
 }
 
+/// The side a grid node of `segment` is read on (see [`grid_times`]).
+fn node_side(segment: &Segment, nodes: usize, index: usize) -> AnalysisProbeSide {
+    if index == 0 {
+        segment.left
+    } else if index + 1 == nodes {
+        segment.right
+    } else {
+        AnalysisProbeSide::After
+    }
+}
+
 /// Every local-extremum candidate of one segment's grid for `kind`, refined.
 fn segment_candidates(
     sampler: &mut dyn Sampler,
@@ -414,12 +456,14 @@ fn segment_candidates(
                 let best = (index..=run_end).map(|i| score[i]).fold(f64::MIN, f64::max);
                 candidates.push(Candidate {
                     time: 0.5 * (nodes[index].0 + nodes[run_end].0),
+                    side: AnalysisProbeSide::After,
                     score: best,
                     plateau: run_end - index >= 2,
                 });
             } else if index == 0 || index == nodes.len() - 1 {
                 candidates.push(Candidate {
                     time: nodes[index].0,
+                    side: node_side(segment, nodes.len(), index),
                     score: score[index],
                     plateau: false,
                 });
@@ -435,6 +479,7 @@ fn segment_candidates(
                 let best = best.max(score[index]);
                 candidates.push(Candidate {
                     time,
+                    side: AnalysisProbeSide::After,
                     score: best,
                     plateau: false,
                 });
@@ -449,6 +494,7 @@ fn segment_candidates(
             .expect("nonempty grid");
         candidates.push(Candidate {
             time: nodes[best].0,
+            side: node_side(segment, nodes.len(), best),
             score: score[best],
             plateau: false,
         });
@@ -493,6 +539,31 @@ pub(crate) fn extremum(
         .filter(|candidate| (candidate.score - best).abs() <= tie_tolerance)
         .collect();
     let value = kind.sign() * best;
+    let detail = {
+        let same_place = |a: f64, b: f64| (a - b).abs() <= 1e-9 * (1.0 + a.abs().max(b.abs()));
+        let mut locations: Vec<f64> = Vec::new();
+        for candidate in &tied {
+            if !locations.iter().any(|&t| same_place(t, candidate.time)) {
+                locations.push(candidate.time);
+            }
+        }
+        let lead = tied
+            .iter()
+            .min_by(|a, b| a.time.total_cmp(&b.time))
+            .expect("at least one candidate attains the best score");
+        let runner_up = candidates
+            .iter()
+            .filter(|candidate| (candidate.score - best).abs() > tie_tolerance)
+            .map(|candidate| candidate.score)
+            .fold(f64::NEG_INFINITY, f64::max);
+        Detail::Extremum {
+            time: lead.time,
+            side: lead.side,
+            tied_locations: locations.len(),
+            plateau: tied.iter().any(|candidate| candidate.plateau),
+            runner_up_gap: best - runner_up,
+        }
+    };
     let effort = Effort {
         evaluations: sampler.evaluations() - start,
         refinements: 0,
@@ -511,22 +582,17 @@ pub(crate) fn extremum(
         }
     };
     let Some(tie) = tie else {
-        return Ok(Outcome::new(
-            status(MetricStatus::Ok),
-            Some(value),
-            None,
-            effort,
-        ));
+        return Ok(
+            Outcome::new(status(MetricStatus::Ok), Some(value), None, effort).with_detail(detail),
+        );
     };
     if tied.iter().any(|candidate| candidate.plateau) {
         let mut effort = effort;
         effort.reason = "flat_within_tolerance";
-        return Ok(Outcome::new(
-            status(MetricStatus::FlatPlateau),
-            Some(value),
-            None,
-            effort,
-        ));
+        return Ok(
+            Outcome::new(status(MetricStatus::FlatPlateau), Some(value), None, effort)
+                .with_detail(detail),
+        );
     }
     let chosen = match tie {
         TiePolicy::First => tied.iter().map(|c| c.time).fold(f64::INFINITY, f64::min),
@@ -535,12 +601,10 @@ pub(crate) fn extremum(
             .map(|c| c.time)
             .fold(f64::NEG_INFINITY, f64::max),
     };
-    Ok(Outcome::new(
-        status(MetricStatus::Ok),
-        Some(value),
-        Some(chosen),
-        effort,
-    ))
+    Ok(
+        Outcome::new(status(MetricStatus::Ok), Some(value), Some(chosen), effort)
+            .with_detail(detail),
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -740,6 +804,9 @@ impl PieceSolver for LinearPieces {
 struct Crossing {
     time: f64,
     rising: bool,
+    at_jump: bool,
+    from_flat: bool,
+    bracket: Option<(f64, f64)>,
 }
 
 /// Walks `path` for the crossings of `threshold`; `root` locates a crossing inside a continuous
@@ -762,10 +829,15 @@ fn crossings(
             let previous_sign = sign_of(path.points[previous].1 - threshold, snap);
             if previous_sign != sign {
                 let rising = sign > 0;
+                let mut at_jump = false;
+                let mut from_flat = false;
+                let mut bracket = None;
                 let crossing_time = if index == previous + 1 {
                     if path.jump[previous] {
+                        at_jump = true;
                         time
                     } else {
+                        bracket = Some((path.points[previous].0, time));
                         solver.crossing(
                             (path.points[previous].0, path.points[previous].1 - threshold),
                             (time, value - threshold),
@@ -773,11 +845,15 @@ fn crossings(
                     }
                 } else {
                     // A run of exact-threshold samples: the crossing begins at its first sample.
+                    from_flat = true;
                     path.points[previous + 1].0
                 };
                 found.push(Crossing {
                     time: crossing_time,
                     rising,
+                    at_jump,
+                    from_flat,
+                    bracket,
                 });
             }
         }
@@ -836,7 +912,12 @@ pub(crate) fn first_crossing(
             None,
             Some(crossing.time),
             effort,
-        ),
+        )
+        .with_detail(Detail::Crossing {
+            at_jump: crossing.at_jump,
+            from_flat: crossing.from_flat,
+            bracket: crossing.bracket,
+        }),
         None => Outcome::new(MetricStatus::NoCrossing, None, None, effort),
     })
 }

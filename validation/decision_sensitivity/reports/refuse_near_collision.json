@@ -1,0 +1,157 @@
+{
+  "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "request_hash": "4052af07cbd5c66bf901d293036cb7d34429a1c92899c7b2aae088c6af6681ac",
+  "candidate_fingerprint": "622a57bb18153bf71f34d81064fec649ec1d9f9ce7ab8926624ba88f7ca02a58",
+  "point": {
+    "d": [
+      1e-9
+    ]
+  },
+  "coordinates": [
+    {
+      "index": 0,
+      "decision": "d",
+      "component": "value"
+    }
+  ],
+  "topology": [
+    {
+      "subject": "child-01",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-02",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-03",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-04",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-05",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-06",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-07",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-08",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-09",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-10",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-11",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    },
+    {
+      "subject": "child-12",
+      "kind": "near_collision",
+      "times": [
+        0.0,
+        1e-9
+      ],
+      "gap": 1e-9,
+      "required_gap": 1.000000001e-6
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "value": 1.1146257188805508,
+      "status": "non_differentiable",
+      "gradient": [],
+      "reason": "subject child-01 has a near-collision of events",
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    }
+  ],
+  "note": "Gradients are exact forward-mode derivatives of the declared criteria with respect to the decision coordinates at the stated point, valid within a neighbourhood whose event order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+}

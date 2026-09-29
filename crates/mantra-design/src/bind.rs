@@ -5,7 +5,9 @@
 //! unresolved ever reaches the engine, and selectors never depend on array position.
 
 use crate::report::{Assignment, BindingSummary};
-use crate::request::{DecisionDomain, DecisionKind, DecisionVariable, DoseSelector};
+use crate::request::{
+    DecisionDomain, DecisionKind, DecisionPolicy, DecisionVariable, DoseSelector,
+};
 use mantra_data::{CanonicalEventDocument, DoseTagValue, EventKind, SeriesValue};
 use mantra_types::{MantraError, Result, SubjectId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,8 +19,12 @@ pub(crate) struct ResolvedDecision {
     pub id: String,
     pub kind: DecisionKind,
     pub values: Vec<f64>,
-    /// Number of values a candidate must supply: 1, or the band count.
+    /// Number of values a candidate must supply: 1, the band count, or 2 policy coefficients.
     pub arity: usize,
+    /// The resolved covariate policy, when the variable is one.
+    pub policy: Option<DecisionPolicy>,
+    /// `Some` for a continuous domain: `(lower, upper, initial)`.
+    pub continuous: Option<(f64, f64, Option<f64>)>,
     /// `(record index, band, rank within the subject's matched doses, subject first time)`.
     pub records: Vec<ResolvedRecord>,
 }
@@ -29,6 +35,45 @@ pub(crate) struct ResolvedRecord {
     pub band: usize,
     pub rank: usize,
     pub first_time: f64,
+    /// The subject's declared value of the policy covariate (`NaN` when there is no policy).
+    pub covariate: f64,
+}
+
+impl ResolvedDecision {
+    /// The resolved event quantity of `record` at coordinates `values`, and its gradient in this
+    /// decision's coordinates (length `arity`): the explicit chain rule from a coordinate to the
+    /// event field it binds to.
+    pub fn resolve_value(&self, record: &ResolvedRecord, values: &[f64]) -> (f64, Vec<f64>) {
+        let mut gradient = vec![0.0; self.arity];
+        if let Some(policy) = &self.policy {
+            let (value, g) = policy.value_and_gradient(values, record.covariate);
+            gradient.copy_from_slice(&g);
+            return (value, gradient);
+        }
+        gradient[record.band] = match self.kind {
+            DecisionKind::DoseInterval => record.rank as f64,
+            _ => 1.0,
+        };
+        let value = match self.kind {
+            DecisionKind::DoseInterval => {
+                record.first_time + record.rank as f64 * values[record.band]
+            }
+            _ => values[record.band],
+        };
+        (value, gradient)
+    }
+
+    /// Which event field this decision writes.
+    pub fn field(&self) -> mantra_model::DoseSeedField {
+        use mantra_model::DoseSeedField as F;
+        match self.kind {
+            DecisionKind::EventAmount => F::Amount,
+            DecisionKind::EventLag => F::Lag,
+            DecisionKind::EventTime | DecisionKind::DoseInterval => F::Time,
+            DecisionKind::InfusionRate => F::Rate,
+            DecisionKind::InfusionDuration => F::Duration,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -38,6 +83,21 @@ pub(crate) struct BindingPlan {
     pub subject_bands: BTreeMap<String, BTreeMap<SubjectId, usize>>,
     /// Whether any decision moves event times (needs the simultaneity check).
     moves_times: bool,
+    /// Human-readable coordinate names, for resolved-value errors.
+    decision_labels: Vec<String>,
+}
+
+impl BindingPlan {
+    /// Total number of decision coordinates and each decision's first coordinate.
+    pub fn coordinate_layout(&self) -> (usize, Vec<usize>) {
+        let mut offsets = Vec::new();
+        let mut total = 0;
+        for decision in &self.decisions {
+            offsets.push(total);
+            total += decision.arity;
+        }
+        (total, offsets)
+    }
 }
 
 fn numeric_covariate(
@@ -111,25 +171,48 @@ pub(crate) fn resolve(
                 }
                 values.clone()
             }
-            DecisionDomain::Continuous { .. } => {
-                return Err(MantraError::Unsupported(format!(
-                    "decision `{}`: continuous domains need decision sensitivities and the \
-geometry-aware optimizer (issue #66, stages 3-4); use a discrete domain",
-                    decision.id
-                )))
+            DecisionDomain::Continuous {
+                lower,
+                upper,
+                initial,
+            } => {
+                if !(lower.is_finite() && upper.is_finite() && lower < upper) {
+                    return Err(MantraError::Validation(format!(
+                        "decision `{}`: a continuous domain needs finite lower < upper",
+                        decision.id
+                    )));
+                }
+                if let Some(initial) = initial {
+                    if !(initial >= lower && initial <= upper) {
+                        return Err(MantraError::Validation(format!(
+                            "decision `{}`: initial lies outside [lower, upper]",
+                            decision.id
+                        )));
+                    }
+                }
+                Vec::new()
             }
         };
+        let continuous = match &decision.domain {
+            DecisionDomain::Continuous {
+                lower,
+                upper,
+                initial,
+            } => Some((*lower, *upper, *initial)),
+            DecisionDomain::Discrete { .. } => None,
+        };
+        if decision.policy.is_some() && decision.bands.is_some() {
+            return Err(MantraError::Validation(format!(
+                "decision `{}`: `policy` and `bands` are exclusive",
+                decision.id
+            )));
+        }
         let field = match decision.kind {
             DecisionKind::EventAmount => "amount",
             DecisionKind::EventLag => "lag",
             DecisionKind::EventTime | DecisionKind::DoseInterval => "time",
-            DecisionKind::InfusionRate | DecisionKind::InfusionDuration => {
-                return Err(MantraError::Unsupported(format!(
-                    "decision `{}`: infusion rate/duration decisions need the amount/rate/duration \
-consistency rule (issue #66, stage 3)",
-                    decision.id
-                )))
-            }
+            DecisionKind::InfusionRate => "rate",
+            DecisionKind::InfusionDuration => "duration",
         };
         moves_times |= field == "time";
 
@@ -171,6 +254,24 @@ consistency rule (issue #66, stage 3)",
             subject_bands.insert(decision.id.clone(), map);
         }
 
+        let policy_values = match &decision.policy {
+            Some(policy) => {
+                if !template
+                    .covariates
+                    .iter()
+                    .any(|declaration| declaration.id == policy.covariate())
+                {
+                    return Err(MantraError::Validation(format!(
+                        "decision `{}`: covariate `{}` is not declared in the event document",
+                        decision.id,
+                        policy.covariate()
+                    )));
+                }
+                Some(subject_covariate_values(template, policy.covariate())?)
+            }
+            None => None,
+        };
+
         // Matched dose records, grouped per subject in execution order.
         let mut per_subject: BTreeMap<SubjectId, Vec<usize>> = BTreeMap::new();
         for (index, record) in template.records.iter().enumerate() {
@@ -204,23 +305,14 @@ consistency rule (issue #66, stage 3)",
                         decision.id, template.records[index].source_row
                     )));
                 }
-                if let EventKind::Dose { rate, duration, .. } = &template.records[index].event {
-                    if matches!(decision.kind, DecisionKind::EventAmount)
-                        && rate.is_some()
-                        && duration.is_some()
-                    {
-                        return Err(MantraError::Unsupported(format!(
-                            "decision `{}`: source row {} carries both rate and duration, so \
-changing its amount needs the amount/rate/duration consistency rule (issue #66, stage 3)",
-                            decision.id, template.records[index].source_row
-                        )));
-                    }
-                }
                 records.push(ResolvedRecord {
                     index,
                     band,
                     rank,
                     first_time,
+                    covariate: policy_values
+                        .as_ref()
+                        .map_or(f64::NAN, |values| values[&subject]),
                 });
             }
         }
@@ -228,22 +320,32 @@ changing its amount needs the amount/rate/duration consistency rule (issue #66, 
             id: decision.id.clone(),
             kind: decision.kind,
             values,
-            arity: bands.map(|b| b.band_count()).unwrap_or(1),
+            arity: match (&decision.policy, bands) {
+                (Some(_), _) => 2,
+                (None, Some(bands)) => bands.band_count(),
+                (None, None) => 1,
+            },
+            policy: decision.policy.clone(),
+            continuous,
             records,
         });
     }
+    let decision_labels = resolved.iter().map(|d| d.id.clone()).collect();
     Ok(BindingPlan {
         decisions: resolved,
         subject_bands,
         moves_times,
+        decision_labels,
     })
 }
 
 fn check_value(decision: &DecisionVariable, value: f64) -> Result<()> {
     let ok = match decision.kind {
-        DecisionKind::EventAmount | DecisionKind::DoseInterval => value.is_finite() && value > 0.0,
+        DecisionKind::EventAmount
+        | DecisionKind::DoseInterval
+        | DecisionKind::InfusionRate
+        | DecisionKind::InfusionDuration => value.is_finite() && value > 0.0,
         DecisionKind::EventTime | DecisionKind::EventLag => value.is_finite() && value >= 0.0,
-        _ => true,
     };
     if ok {
         Ok(())
@@ -251,6 +353,35 @@ fn check_value(decision: &DecisionVariable, value: f64) -> Result<()> {
         Err(MantraError::Validation(format!(
             "decision `{}`: value {value} is outside the natural domain of {:?}",
             decision.id, decision.kind
+        )))
+    }
+}
+
+/// A policy's resolved value must be admissible for the field it writes (a dose, a rate, a
+/// duration are positive; a lag or time non-negative); a candidate that resolves outside fails.
+fn check_resolved(
+    decision: &ResolvedDecision,
+    record: &ResolvedRecord,
+    value: f64,
+    _labels: &[String],
+) -> Result<()> {
+    // A resolved interval is a dose *time* (the first dose stays at its own time); the interval
+    // coordinate itself is checked on assignment.
+    let ok = match decision.kind {
+        DecisionKind::EventAmount | DecisionKind::InfusionRate | DecisionKind::InfusionDuration => {
+            value.is_finite() && value > 0.0
+        }
+        DecisionKind::DoseInterval | DecisionKind::EventTime | DecisionKind::EventLag => {
+            value.is_finite() && value >= 0.0
+        }
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(MantraError::Validation(format!(
+            "decision `{}` resolves to {value} for the subject at record {}, outside the natural \
+domain of {:?}",
+            decision.id, record.index, decision.kind
         )))
     }
 }
@@ -276,20 +407,85 @@ impl BindingPlan {
                     values.len()
                 )));
             }
+            if decision.policy.is_none() {
+                for coordinate in values {
+                    let ok = match decision.kind {
+                        DecisionKind::EventAmount
+                        | DecisionKind::DoseInterval
+                        | DecisionKind::InfusionRate
+                        | DecisionKind::InfusionDuration => {
+                            coordinate.is_finite() && *coordinate > 0.0
+                        }
+                        DecisionKind::EventTime | DecisionKind::EventLag => {
+                            coordinate.is_finite() && *coordinate >= 0.0
+                        }
+                    };
+                    if !ok {
+                        return Err(MantraError::Validation(format!(
+                            "decision `{}`: value {coordinate} is outside the natural domain of \
+{:?}",
+                            decision.id, decision.kind
+                        )));
+                    }
+                }
+            }
             let mut subjects = BTreeSet::new();
             let mut source_rows = Vec::new();
             for record in &decision.records {
-                let value = values[record.band];
+                let (value, _) = decision.resolve_value(record, values);
+                check_resolved(decision, record, value, &self.decision_labels)?;
                 let target = &mut document.records[record.index];
                 match (&decision.kind, &mut target.event) {
-                    (DecisionKind::EventAmount, EventKind::Dose { amount, .. }) => {
-                        *amount = Some(value)
+                    (
+                        DecisionKind::EventAmount,
+                        EventKind::Dose {
+                            amount,
+                            rate,
+                            duration,
+                            ..
+                        },
+                    ) => {
+                        *amount = Some(value);
+                        // Rate and duration fix the amount: keep the duration, derive the rate.
+                        if rate.is_some() && duration.is_some() {
+                            *rate = None;
+                        }
+                    }
+                    (
+                        DecisionKind::InfusionRate,
+                        EventKind::Dose {
+                            amount,
+                            rate,
+                            duration,
+                            ..
+                        },
+                    ) => {
+                        *rate = Some(value);
+                        // Amount and duration fix the rate: drop the amount (`rate x duration`).
+                        if amount.is_some() && duration.is_some() {
+                            *amount = None;
+                        }
+                    }
+                    (
+                        DecisionKind::InfusionDuration,
+                        EventKind::Dose {
+                            amount,
+                            rate,
+                            duration,
+                            ..
+                        },
+                    ) => {
+                        *duration = Some(value);
+                        // Keep the amount and derive the rate; a rate-only record keeps its rate.
+                        if amount.is_some() && rate.is_some() {
+                            *rate = None;
+                        }
                     }
                     (DecisionKind::EventLag, EventKind::Dose { lag, .. }) => *lag = Some(value),
-                    (DecisionKind::EventTime, EventKind::Dose { .. }) => target.time = value,
-                    (DecisionKind::DoseInterval, EventKind::Dose { .. }) => {
-                        target.time = record.first_time + record.rank as f64 * value
-                    }
+                    (
+                        DecisionKind::EventTime | DecisionKind::DoseInterval,
+                        EventKind::Dose { .. },
+                    ) => target.time = value,
                     _ => {
                         return Err(MantraError::Validation(format!(
                             "decision `{}` resolved to a record that is not a dose",

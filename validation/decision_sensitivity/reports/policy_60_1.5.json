@@ -1,0 +1,44 @@
+{
+  "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "request_hash": "23e971140ee8e1e28cb234568689d7e8c585f40022edebf5d7d963084b02651c",
+  "candidate_fingerprint": "abcf34016bdce84537c9930f9c5ab494f984ed3c89361b042e56ac4ebb29a28b",
+  "point": {
+    "d": [
+      60.0,
+      1.5
+    ]
+  },
+  "coordinates": [
+    {
+      "index": 0,
+      "decision": "d",
+      "component": "intercept"
+    },
+    {
+      "index": 1,
+      "decision": "d",
+      "component": "slope"
+    }
+  ],
+  "topology": [],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "value": 0.17823654193635527,
+      "status": "differentiable",
+      "gradient": [
+        -0.029747904444053144,
+        1.167380062669994
+      ],
+      "denominators": {
+        "requested": 12,
+        "evaluated": 12,
+        "failed": 0,
+        "not_ok": 0,
+        "summarised": 12
+      }
+    }
+  ],
+  "note": "Gradients are exact forward-mode derivatives of the declared criteria with respect to the decision coordinates at the stated point, valid within a neighbourhood whose event order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+}

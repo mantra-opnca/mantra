@@ -123,9 +123,38 @@ pub(crate) struct KernelSampler<'a> {
     pub factor: f64,
     pub segments: Vec<Segment>,
     pub evaluations: usize,
+    /// Decision-sensitivity mode (issue #66 stage 3): the model is decision-seeded, every read
+    /// also returns the gradient of the (scaled) trajectory with respect to the decision
+    /// coordinates, memoised per `(time, side)` so that the reducers run once per gradient
+    /// component without re-running the kernel at nodes they share.
+    pub track: bool,
+    pub cache: std::collections::HashMap<(u64, u8), (f64, Vec<f64>)>,
 }
 
 impl KernelSampler<'_> {
+    /// [`Self::read`] with each point's decision gradient; only valid in `track` mode.
+    pub(crate) fn read_tracked(
+        &mut self,
+        points: &[(f64, AnalysisProbeSide)],
+    ) -> Result<Vec<(f64, Vec<f64>)>> {
+        let key = |point: &(f64, AnalysisProbeSide)| (point.0.to_bits(), side_rank(point.1));
+        let missing: Vec<(f64, AnalysisProbeSide)> = points
+            .iter()
+            .filter(|point| !self.cache.contains_key(&key(point)))
+            .copied()
+            .collect();
+        if !missing.is_empty() {
+            let (values, _, gradients) = self.read_full(&missing)?;
+            for ((point, value), gradient) in missing.iter().zip(values).zip(gradients) {
+                self.cache.insert(key(point), (value, gradient));
+            }
+        }
+        Ok(points
+            .iter()
+            .map(|point| self.cache[&key(point)].clone())
+            .collect())
+    }
+
     /// One batched trajectory read at `(time, side)` points, in the order given.
     pub(crate) fn read(&mut self, points: &[(f64, AnalysisProbeSide)]) -> Result<Vec<f64>> {
         Ok(self.read_full(points)?.0)
@@ -137,7 +166,7 @@ impl KernelSampler<'_> {
     pub(crate) fn read_full(
         &mut self,
         points: &[(f64, AnalysisProbeSide)],
-    ) -> Result<(Vec<f64>, Vec<Option<Vec<f64>>>)> {
+    ) -> Result<(Vec<f64>, Vec<Option<Vec<f64>>>, Vec<Vec<f64>>)> {
         self.evaluations += points.len();
         let mut order: Vec<usize> = (0..points.len()).collect();
         order.sort_by(|&a, &b| {
@@ -158,6 +187,7 @@ impl KernelSampler<'_> {
         }
         let mut values = vec![0.0; points.len()];
         let mut states = vec![None; points.len()];
+        let mut gradients = vec![Vec::new(); points.len()];
         for (rank, &original) in order.iter().enumerate() {
             if probes[rank].endpoint != self.endpoint_index {
                 return Err(MantraError::Numerical(
@@ -166,8 +196,13 @@ impl KernelSampler<'_> {
             }
             values[original] = self.factor * probes[rank].value;
             states[original] = probes[rank].state.clone();
+            gradients[original] = probes[rank]
+                .gradient
+                .iter()
+                .map(|g| self.factor * g)
+                .collect();
         }
-        Ok((values, states))
+        Ok((values, states, gradients))
     }
 }
 
@@ -323,6 +358,7 @@ fn result(
         value: outcome.value,
         time: outcome.time,
         certificate: certificate(&outcome, numerics, discontinuities),
+        sensitivity: None,
     }
 }
 
@@ -387,7 +423,16 @@ pub(crate) fn evaluate_continuous(
                 boundary,
             } => primitives::duration(sampler, *threshold, false, *boundary, numerics)?,
         };
-        results.push(result(spec, outcome, numerics, &inside));
+        let sensitivity = if sampler.track {
+            Some(crate::derived_metrics::sensitivity::continuous(
+                sampler, &spec.kind, &outcome, numerics, &inside, window,
+            )?)
+        } else {
+            None
+        };
+        let mut metric = result(spec, outcome, numerics, &inside);
+        metric.sensitivity = sensitivity;
+        results.push(metric);
     }
     Ok(results)
 }
@@ -429,6 +474,7 @@ fn value_at_time(
             estimated_error: None,
             reason: "single_evaluation",
         },
+        detail: None,
     })
 }
 
@@ -477,7 +523,13 @@ pub(crate) fn evaluate_sampled(
     let side = validate_schedule(times, event_side, discontinuities, "sampled_prediction")?;
     let before = sampler.evaluations();
     let points: Vec<(f64, AnalysisProbeSide)> = times.iter().map(|&t| (t, side)).collect();
-    let values = sampler.read(&points)?;
+    let (values, gradients) = if sampler.track {
+        let read = sampler.read_tracked(&points)?;
+        let (values, gradients): (Vec<f64>, Vec<Vec<f64>>) = read.into_iter().unzip();
+        (values, Some(gradients))
+    } else {
+        (sampler.read(&points)?, None)
+    };
     let evaluations = sampler.evaluations() - before;
     let samples: Vec<(f64, f64)> = times.iter().copied().zip(values).collect();
     reduce_samples(
@@ -489,6 +541,7 @@ pub(crate) fn evaluate_sampled(
         discontinuities,
         evaluations,
         None,
+        gradients.as_deref(),
     )
 }
 
@@ -580,6 +633,7 @@ pub(crate) fn evaluate_observed(
         discontinuities,
         evaluations,
         Some(counts),
+        None,
     )
 }
 
@@ -601,6 +655,7 @@ fn reduce_samples(
     discontinuities: &[f64],
     evaluations: usize,
     counts: Option<NoiseCounts>,
+    gradients: Option<&[Vec<f64>]>,
 ) -> Result<Vec<MetricResult>> {
     let inside = if times.is_empty() {
         Vec::new()
@@ -652,6 +707,7 @@ fn reduce_samples(
                         estimated_error: None,
                         reason: "sample_value",
                     },
+                    detail: None,
                 },
                 // A sample removed by `drop_flagged` is a missing value, not a substituted one.
                 None if counts.is_some_and(|c| c.censored > 0) => Outcome::new(
@@ -686,7 +742,18 @@ fn reduce_samples(
             } => primitives::sampled::duration(samples, *threshold, false, *boundary, numerics),
         };
         outcome.effort.evaluations = evaluations;
+        let sensitivity = gradients.map(|gradients| {
+            crate::derived_metrics::sensitivity::sampled(
+                &spec.kind,
+                samples,
+                gradients,
+                &outcome,
+                interpolation,
+                numerics,
+            )
+        });
         let mut metric = result(spec, outcome, numerics, &inside);
+        metric.sensitivity = sensitivity;
         if let Some(counts) = counts {
             metric.certificate.censored_samples = Some(counts.censored);
             metric.certificate.non_positive_samples = Some(counts.non_positive);

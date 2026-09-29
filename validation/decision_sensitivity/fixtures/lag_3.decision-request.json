@@ -1,0 +1,49 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "d",
+      "kind": "event_lag",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 0.0,
+        "upper": 6.0
+      },
+      "unit": "h"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "rmse"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}

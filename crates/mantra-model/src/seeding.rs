@@ -63,6 +63,12 @@ impl ExecutableModelPlan {
         BTreeMap<SemanticId, ForwardValue>,
         BTreeMap<SemanticId, ForwardValue>,
     ) {
+        // Zero-derivative constants of the decision block's width (issue #66 stage 3): `0` for
+        // every plan without decision seeds, so every existing consumer is bit-for-bit unchanged.
+        let dimension = self
+            .decision_seeds
+            .as_ref()
+            .map_or(0, |layout| layout.dimension);
         let mut fixed: BTreeMap<SemanticId, ForwardValue> = self
             .model
             .parameters
@@ -70,7 +76,7 @@ impl ExecutableModelPlan {
             .map(|parameter| {
                 (
                     parameter.id.clone(),
-                    ForwardValue::constant(parameter.value, 0),
+                    ForwardValue::constant(parameter.value, dimension),
                 )
             })
             .collect();
@@ -86,7 +92,7 @@ impl ExecutableModelPlan {
                 } else {
                     eta[index]
                 };
-                (id, ForwardValue::constant(value, 0))
+                (id, ForwardValue::constant(value, dimension))
             })
             .collect();
         if let (Some(kappa), Some(occasion_block)) = (kappa, &self.occasion_block) {
@@ -95,7 +101,7 @@ impl ExecutableModelPlan {
                     .kappa_ids
                     .iter()
                     .cloned()
-                    .zip(kappa.iter().map(|&k| ForwardValue::constant(k, 0))),
+                    .zip(kappa.iter().map(|&k| ForwardValue::constant(k, dimension))),
             );
         }
         if let (Some(period), Some(period_block)) = (period, &self.period_block) {
@@ -104,7 +110,7 @@ impl ExecutableModelPlan {
                     .kappa_ids
                     .iter()
                     .cloned()
-                    .zip(period.iter().map(|&k| ForwardValue::constant(k, 0))),
+                    .zip(period.iter().map(|&k| ForwardValue::constant(k, dimension))),
             );
         }
         if let Some(group) = group {
@@ -112,7 +118,7 @@ impl ExecutableModelPlan {
                 self.group_chain
                     .iter()
                     .flat_map(|tier| tier.group_effect_ids.iter().cloned())
-                    .zip(group.iter().map(|&k| ForwardValue::constant(k, 0))),
+                    .zip(group.iter().map(|&k| ForwardValue::constant(k, dimension))),
             );
         }
         (fixed, random)

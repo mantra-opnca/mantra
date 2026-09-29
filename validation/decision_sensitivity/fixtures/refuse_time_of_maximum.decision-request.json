@@ -1,0 +1,49 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "d",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 10.0,
+        "upper": 500.0
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "tmax",
+      "role": "objective",
+      "direction": "minimize",
+      "statistic": {
+        "kind": "metric_summary",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "time_of_maximum",
+            "tie": "first"
+          }
+        },
+        "summary": "mean"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}

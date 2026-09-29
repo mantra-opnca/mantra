@@ -11,6 +11,7 @@ pub(crate) mod primitives;
 pub(crate) mod probe;
 pub mod report;
 pub mod request;
+mod sensitivity;
 mod trajectory;
 
 pub use compute::{
@@ -20,9 +21,9 @@ pub use compute::{
 
 pub use report::{
     ConvergenceCriterion, DerivedMetricFailure, DerivedMetricProvenance, DerivedMetricReport,
-    MetricCertificate, MetricResult, MetricStatus, ParameterUncertaintyProvenance,
-    PopulationSummary, RealisationResult, RngProvenance, SteadyStateEvidence,
-    DERIVED_METRIC_REPORT_SCHEMA,
+    MetricCertificate, MetricResult, MetricSensitivity, MetricStatus,
+    ParameterUncertaintyProvenance, PopulationSummary, RealisationResult, RngProvenance,
+    SensitivityStatus, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
     BoundaryConvention, BurnInPolicy, CensoringPolicy, CrossingDirection, DerivedMetricRequest,

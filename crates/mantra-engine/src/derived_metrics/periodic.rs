@@ -298,11 +298,13 @@ pub(super) fn evaluate(
                 factor: 1.0,
                 segments: Vec::new(),
                 evaluations: 0,
+                track: false,
+                cache: Default::default(),
             };
             let points: Vec<(f64, AnalysisProbeSide)> = (0..=maximum)
                 .map(|k| (k as f64 * period, AnalysisProbeSide::Before))
                 .collect();
-            let (_, states) = sampler.read_full(&points)?;
+            let (_, states, _) = sampler.read_full(&points)?;
             let mut boundaries = Vec::with_capacity(states.len());
             for state in states {
                 match state {

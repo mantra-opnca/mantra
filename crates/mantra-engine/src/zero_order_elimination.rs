@@ -175,6 +175,7 @@ one_compartment_zero_order_elimination component"
                         time: record.time,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
+                        gradient: ratio.gradient_vector(),
                         side,
                         state: Some(vec![central.value()]),
                     });
