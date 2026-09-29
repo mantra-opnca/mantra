@@ -317,13 +317,33 @@ variance and SD scales are never conflated):
   sugar for `fixed` (and `multiply` of it by itself) and never reaches an evaluator. There is no
   off-diagonal sigma: residual parameters have no covariance structure.
 
-*Current derivative contract.* The leaves are evaluated exactly (simulation, `evaluate-population`,
-diagnostics) but seeded as constants, so the gradient/Hessian/information machinery would omit
-`d(prediction)/d(omega, sigma)`. Every fitting and information entry point therefore rejects a plan
-that reads a **free** `omega` cell or a free `sigma` outside its own endpoint's likelihood
-(`mantra_engine::reject_free_omega_sigma_reads`); a cell inside one held group, a held `sigma`, and a
-`sigma` inside its own likelihood (already dual-seeded with the residual coordinates) are accepted.
-Differentiating the free case is tracked on #97.
+*Derivative contract.* Both leaves are differentiated exactly through the default `Rtr` (dense and
+implicit-adjoint Laplace gradient backends, every optimizer built on them, the exact Laplace
+Hessian, and the third/fourth-order tensors behind the log-determinant), on the plain
+single-level Laplace chain: one subject-level random-effect block, no occasion/period/group tier,
+no `iov_lumped`, no `population_mixture`, no `hidden_markov_likelihood` endpoint.
+
+- A `sigma` read is a function of the residual coordinate. The structural kernels seed
+  `[fixed; eta]`, so the engine's joint derivative functions run them on a copy of the plan with one
+  shadow `fixed` coordinate per read (`ExecutableModelPlan::with_structural_sigma_coordinates`),
+  seeded through the residual coordinate's own chart, and fold each shadow axis onto the residual
+  coordinate it shadows at every order (`HigherOrderDual::fold`, a plain sum).
+- An `omega` read is a function of the covariance's log-Cholesky chart. Each free cell is promoted to
+  an ordinary fixed coordinate on the identity chart (`with_omega_cell_coordinates`); the unchanged
+  Laplace closures then return the exact partial gradient `g` and Hessian `H` in
+  `[fixed; cells; residual; omega]`, and `mantra-information`'s `omega_cell_fold` composes them with
+  the cell functions of the covariance, `grad F = T' g`, `Hess F = T' H T + sum_k g[cell k] Hess c_k`.
+  Only first and second chart derivatives of a cell are needed. `same` replicas alias their source
+  through the chart's expansion, and a cell inside a held group is a constant.
+
+What is *not* differentiated is rejected by name rather than treated as a constant: any information
+report (the expected-information kinds assume the mean is free of `omega` and `sigma`; the
+`omega`/`residual` blocks of the fit's trust-region metric accept a read but omit the
+`d(prediction)/d(omega, sigma)` term, exactly as the metric already omits every cross-block term,
+and only shape the trust region, not where a fit stops), the simultaneous optimizer's joint blocks
+for an `omega` read, the matrix-free Hessian-vector operator, and every non-plain structure listed
+above (`mantra_engine::reject_free_omega_sigma_reads`). A plain `fixed` read of a residual id outside
+its own likelihood remains a constant (the pre-#97 behaviour); use `sigma` to differentiate it.
 
 **Observed lag (issue #82, stage 6).** A likelihood expression may condition a record on the previous
 observed value of the same subject and endpoint through three data leaves: `lag` (that value), `dt`

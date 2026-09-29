@@ -70,14 +70,88 @@ fn omega_leaf_evaluates_like_the_literal_cell_and_differs_by_form() {
     assert_ne!(by_sd, by_leaf);
 }
 
+fn fit(model: &str, extra: &[&str]) -> std::process::Output {
+    let mut args = vec!["fit", model, EVENTS];
+    args.extend_from_slice(extra);
+    run(&args)
+}
+
+fn last_gradient_norm(out: &std::process::Output) -> f64 {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["converged"], json!(true));
+    report["iterations"].as_array().unwrap().last().unwrap()["gradient_norm"]
+        .as_f64()
+        .unwrap()
+}
+
+/// A fit through a free omega cell converges to a stationary point of the objective that carries
+/// `d(prediction)/d(omega)`. Were the cell seeded as a constant the gradient would omit that term
+/// and the reported gradient norm (computed from the same gradient) could not be trusted; the
+/// derivative check against finite differences lives in `mantra-information`'s tests.
 #[test]
-fn fitting_through_a_free_omega_leaf_is_rejected() {
+fn fitting_through_a_free_omega_leaf_reaches_a_stationary_point() {
     let model = model_with(
-        "fit",
+        "fit-omega",
         json!({"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
     );
-    let out = run(&["fit", &model, EVENTS]);
+    assert!(last_gradient_norm(&fit(&model, &[])) < 1e-6);
+    // The Laplace gradient backend that never forms the Hessian differentiates the same leaf.
+    let adjoint = fit(
+        &model,
+        &[
+            "--optimizer",
+            "bfgs",
+            "--laplace-gradient-backend",
+            "implicit-adjoint",
+        ],
+    );
+    assert!(last_gradient_norm(&adjoint) < 1e-2);
+}
+
+#[test]
+fn fitting_through_a_sigma_leaf_reaches_a_stationary_point() {
+    let model = model_with(
+        "fit-sigma",
+        json!({"op": "sigma", "id": "SIGMA_PROP", "form": "scale"}),
+    );
+    assert!(last_gradient_norm(&fit(&model, &[])) < 1e-6);
+}
+
+/// An entry point that would differentiate the leaf as a constant says so instead of returning a
+/// number: the simultaneous optimizer's joint blocks are not folded onto the covariance chart.
+#[test]
+fn an_optimizer_that_cannot_differentiate_an_omega_leaf_rejects_it_by_name() {
+    let model = model_with(
+        "js-omega",
+        json!({"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
+    );
+    let out = fit(&model, &["--optimizer", "joint-simultaneous"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("omega[ETA_CL, ETA_CL]"), "{stderr}");
+    assert!(stderr.contains("free omega cell"), "{stderr}");
+}
+
+/// Information reports state a quantity's treatment; one that assumes the mean is free of
+/// `omega`/`sigma` refuses a model that reads either instead of reporting it.
+#[test]
+fn an_information_report_rejects_a_model_that_reads_sigma() {
+    let model = model_with(
+        "info-sigma",
+        json!({"op": "sigma", "id": "SIGMA_PROP", "form": "scale"}),
+    );
+    let out = run(&[
+        "information",
+        &model,
+        EVENTS,
+        "--kind",
+        "omega_expected_information_log_cholesky",
+    ]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("sigma SIGMA_PROP"), "{stderr}");
 }

@@ -4198,6 +4198,10 @@ pub struct ExecutableModelPlan {
     /// seeded evaluation until the omega leaf is differentiated; empty for every model that reads
     /// no cell, a provable no-op for every consumer.
     pub omega_leaf_values: BTreeMap<SemanticId, f64>,
+    /// Residual parameter ids read through a `sigma` leaf in an individual-parameter or component
+    /// expression (issue #97, stage 2), computed once by `compile()` so the derivative producers
+    /// can ask cheaply. Empty for every model that reads none.
+    pub sigma_leaf_reads: Vec<SemanticId>,
     /// Covariate ids resolved against a declared **event series** rather than a time-invariant
     /// declaration (issue #60, Stage 2), mapping covariate id to the underlying series id. Empty
     /// for every plan `compile()` produces and for every subject with only time-invariant
@@ -12107,6 +12111,28 @@ cell(s)"
     }
 }
 
+/// Residual parameter ids an individual-parameter or component expression reads through a `sigma`
+/// leaf (issue #97), deduplicated and sorted.
+fn sigma_leaf_reads_of(model: &ScientificModel) -> Vec<SemanticId> {
+    let Ok(value) = serde_json::to_value(model) else {
+        return Vec::new();
+    };
+    let mut ids = BTreeSet::new();
+    for section in ["individual_parameters", "components"] {
+        let Some(part) = value.get(section) else {
+            continue;
+        };
+        let mut sigmas = Vec::new();
+        collect_op_objects(part, "sigma", &mut sigmas);
+        for object in sigmas {
+            if let Some(id) = object.get("id").and_then(serde_json::Value::as_str) {
+                ids.insert(SemanticId(id.to_owned()));
+            }
+        }
+    }
+    ids.into_iter().collect()
+}
+
 /// Values of every `omega` cell the model reads, from `block`'s covariance (issue #97).
 fn omega_leaf_values_for(
     model: &ScientificModel,
@@ -13017,6 +13043,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
         plan.model = self.clone();
+        plan.sigma_leaf_reads = sigma_leaf_reads_of(self);
         plan.random_effect_transforms = resolve_random_effect_transform_reporting(
             self,
             &plan.eta_ids,
@@ -14465,6 +14492,9 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             resolved_covariates: BTreeMap::new(),
             resolved_mixture_class: BTreeMap::new(),
             omega_leaf_values,
+            // Set by `compile()` from the authored model: by here `sigma` has desugared into a
+            // plain `fixed` read.
+            sigma_leaf_reads: Vec::new(),
             series_backed_covariates: BTreeMap::new(),
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
@@ -19323,6 +19353,9 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
     /// Fitting and information entry points reject a non-empty result rather than differentiate
     /// through a constant.
     pub fn free_omega_sigma_reads(&self) -> Vec<String> {
+        if self.omega_leaf_values.is_empty() && self.sigma_leaf_reads.is_empty() {
+            return Vec::new();
+        }
         let Ok(value) = serde_json::to_value(&self.model) else {
             return Vec::new();
         };
@@ -19366,6 +19399,151 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
         reads
     }
 
+    /// Every `omega` cell an expression reads that is free to move (not fully inside a held
+    /// group), deduplicated, in synthetic-id order (issue #97, stage 3). `row`/`col` index the
+    /// plan's `eta_ids`, i.e. the rows of `omega`.
+    pub fn free_omega_cell_reads(&self) -> Vec<OmegaCellRead> {
+        if self.omega_leaf_values.is_empty() {
+            return Vec::new();
+        }
+        let Ok(value) = serde_json::to_value(&self.model) else {
+            return Vec::new();
+        };
+        let mut omegas = Vec::new();
+        collect_op_objects(&value, "omega", &mut omegas);
+        let mut cells: BTreeMap<SemanticId, OmegaCellRead> = BTreeMap::new();
+        for object in omegas {
+            let Ok((block, row, col, form)) = omega_leaf_fields(object) else {
+                continue;
+            };
+            let index = |effect: &SemanticId| self.eta_ids.iter().position(|e| e == effect);
+            let (Some(i), Some(j)) = (index(&row), index(&col)) else {
+                continue;
+            };
+            let held = self
+                .omega_held
+                .iter()
+                .any(|group| group.indices.contains(&i) && group.indices.contains(&j));
+            if held {
+                continue;
+            }
+            let id = omega_leaf_synthetic_id(&block, &row, &col, form);
+            cells.insert(
+                id.clone(),
+                OmegaCellRead {
+                    id,
+                    row: i,
+                    col: j,
+                    form,
+                },
+            );
+        }
+        cells.into_values().collect()
+    }
+
+    /// A copy of this plan in which each free `omega` cell read by an expression is an ordinary
+    /// structural `fixed` coordinate on the identity chart, appended after the declared fixed
+    /// parameters (issue #97, stage 3). Every derivative closure then differentiates
+    /// `d(prediction)/d(cell)` exactly like any fixed effect; the cell's own dependence on the
+    /// covariance is composed afterwards by the caller (`mantra-information`), which owns the
+    /// covariance chart. `None` when no free cell is read.
+    ///
+    /// Only derivative producers use this plan. The cell coordinates are not independent
+    /// parameters: their values are the plan's current `omega`, and a caller folds their
+    /// derivatives back onto the covariance coordinates.
+    pub fn with_omega_cell_coordinates(&self) -> Option<OmegaCellCoordinates> {
+        let cells = self.free_omega_cell_reads();
+        if cells.is_empty() {
+            return None;
+        }
+        let p = self.fixed_parameter_ids.len();
+        let mut plan = self.clone();
+        for cell in &cells {
+            let value = self.omega_leaf_values.get(&cell.id).copied()?;
+            plan.omega_leaf_values.remove(&cell.id);
+            plan.model.parameters.push(PopulationParameter {
+                id: cell.id.clone(),
+                value,
+                unit: Unit {
+                    symbol: "1".to_owned(),
+                },
+                domain: ParameterDomain::Real,
+                role: ParameterRole::Structural,
+            });
+            plan.fixed_parameter_ids.push(cell.id.clone());
+        }
+        if let Some(scale) = &self.chart_scale {
+            let mut widened = scale[..p].to_vec();
+            widened.extend(std::iter::repeat_n(1.0, cells.len()));
+            widened.extend_from_slice(&scale[p..]);
+            plan.chart_scale = Some(widened);
+        }
+        Some(OmegaCellCoordinates { plan, cells })
+    }
+
+    /// Indices (into [`Self::residual_parameter_ids`]) of every residual parameter an individual-
+    /// parameter or component expression reads through a `sigma` leaf (issue #97). Such a read is
+    /// a function of the residual coordinate that the structural AD kernel never sees, because the
+    /// kernel's seed layout is `[fixed; eta]`; [`Self::with_structural_sigma_coordinates`] gives it
+    /// one.
+    pub fn structural_sigma_reads(&self) -> Vec<usize> {
+        if self.sigma_leaf_reads.is_empty() {
+            return Vec::new();
+        }
+        let residual_ids = self.residual_parameter_ids();
+        let mut indices: Vec<usize> = self
+            .sigma_leaf_reads
+            .iter()
+            .filter_map(|id| residual_ids.iter().position(|r| r == id))
+            .collect();
+        indices.sort_unstable();
+        indices.dedup();
+        indices
+    }
+
+    /// A copy of this plan whose structural seed layout gains one trailing `fixed` coordinate per
+    /// residual parameter in [`Self::structural_sigma_reads`] — `[fixed; sigma_shadow; eta]`,
+    /// with each shadow seeded through the same domain chart as its residual coordinate — so the
+    /// unchanged structural kernels differentiate `d(prediction)/d(sigma)` (issue #97, stage 2).
+    /// `None` when no expression reads a `sigma` leaf, which is every model before #97.
+    ///
+    /// The shadow is not an independent parameter: a caller folds the shadow's derivative onto the
+    /// residual coordinate it shadows (a plain sum, the chart being identical), so nothing outside
+    /// the fold ever sees the extra coordinate. Only derivative producers use this plan.
+    pub fn with_structural_sigma_coordinates(&self) -> Option<StructuralSigmaCoordinates> {
+        let residual_indices = self.structural_sigma_reads();
+        if residual_indices.is_empty() {
+            return None;
+        }
+        let residual_ids = self.residual_parameter_ids();
+        let p = self.fixed_parameter_ids.len();
+        let mut plan = self.clone();
+        for &index in &residual_indices {
+            plan.fixed_parameter_ids.push(residual_ids[index].clone());
+            // A residual coordinate is on `residual_chart_domain`'s chart (a `nonnegative` scale
+            // is on the log chart, not the square-root chart a fixed effect of that domain uses),
+            // and the shadow must be seeded through the chart of the coordinate it shadows.
+            if let Some(parameter) = plan
+                .model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == residual_ids[index])
+            {
+                parameter.domain = residual_chart_domain(parameter.domain);
+            }
+        }
+        if let Some(scale) = &self.chart_scale {
+            let mut widened = scale[..p].to_vec();
+            widened.extend(residual_indices.iter().map(|&a| scale[p + a]));
+            widened.extend_from_slice(&scale[p..]);
+            plan.chart_scale = Some(widened);
+        }
+        Some(StructuralSigmaCoordinates {
+            plan,
+            residual_indices,
+        })
+    }
+
     /// Merges `self.resolved_covariates` and `self.resolved_mixture_class` (issue #175) into a
     /// `fixed`-shaped value map, at the same derivative width the map already carries (issue #60,
     /// Stage 1) — every "individual values" entry point's own `fixed` assembly from
@@ -19393,6 +19571,32 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
                 .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
         );
     }
+}
+
+/// One `omega` cell an expression reads (issue #97): the synthetic leaf id it is seeded under, its
+/// position in the plan's covariance, and the form it is read in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OmegaCellRead {
+    pub id: SemanticId,
+    pub row: usize,
+    pub col: usize,
+    pub form: OmegaForm,
+}
+
+/// [`ExecutableModelPlan::with_omega_cell_coordinates`]'s result: the plan carrying one fixed
+/// coordinate per cell, in `cells` order, at fixed positions `p..p + cells.len()`.
+#[derive(Debug, Clone)]
+pub struct OmegaCellCoordinates {
+    pub plan: ExecutableModelPlan,
+    pub cells: Vec<OmegaCellRead>,
+}
+
+/// [`ExecutableModelPlan::with_structural_sigma_coordinates`]'s result: the plan carrying the
+/// shadow coordinates and, for shadow `j` (coordinate `p + j`), the residual index it shadows.
+#[derive(Debug, Clone)]
+pub struct StructuralSigmaCoordinates {
+    pub plan: ExecutableModelPlan,
+    pub residual_indices: Vec<usize>,
 }
 
 pub fn resolve_likelihood(

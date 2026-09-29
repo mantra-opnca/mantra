@@ -416,6 +416,80 @@ impl HigherOrderDual {
         out
     }
 
+    /// The dual of `x -> self(x_local)` where local coordinate `i` *is* global coordinate
+    /// `slot_map[i]` — [`Self::embed`] without the injectivity requirement (issue #97, stage 2).
+    /// When several local coordinates share a global slot, every derivative sums over all the
+    /// local index tuples that land on it (the multilinear chain rule for a coordinate identified
+    /// with another), so `d/dy` of `f(x, x)` is `f_1 + f_2` and `d²/dy²` is `f_11 + 2 f_12 + f_22`.
+    /// With an injective `slot_map` it equals `embed`.
+    ///
+    /// The retained/dropped grading partition must be preserved by the map (a theta-typed local
+    /// slot must land on a theta-typed global slot, and likewise for eta), which is what the
+    /// caller's `theta_count` re-tag encodes.
+    #[allow(clippy::needless_range_loop)]
+    pub fn fold(&self, slot_map: &[usize], n: usize, theta_count: usize) -> Self {
+        debug_assert_eq!(slot_map.len(), self.d1.len());
+        let mut preimage: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for (local, &global) in slot_map.iter().enumerate() {
+            preimage[global].push(local);
+        }
+        let mut out = Self::dimension_zeros_graded(
+            n,
+            self.max_order,
+            self.d3.grading().with_theta_count(theta_count),
+            self.d4.grading().with_theta_count(theta_count),
+        );
+        out.value = self.value;
+        for g in 0..n {
+            for &i in &preimage[g] {
+                out.d1[g] += self.d1[i];
+            }
+        }
+        for g in 0..n {
+            for h in g..n {
+                let mut total = 0.0;
+                for &i in &preimage[g] {
+                    for &j in &preimage[h] {
+                        total += self.d2[i][j];
+                    }
+                }
+                out.d2[g][h] = total;
+                out.d2[h][g] = total;
+            }
+        }
+        for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
+            let mut total = 0.0;
+            for &i in &preimage[idx[0]] {
+                for &j in &preimage[idx[1]] {
+                    for &k in &preimage[idx[2]] {
+                        if self.d3.retains([i, j, k]) {
+                            total += self.d3[[i, j, k]];
+                        }
+                    }
+                }
+            }
+            out.d3[idx] = total;
+        }
+        if self.max_order >= 4 {
+            for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
+                let mut total = 0.0;
+                for &i in &preimage[idx[0]] {
+                    for &j in &preimage[idx[1]] {
+                        for &k in &preimage[idx[2]] {
+                            for &l in &preimage[idx[3]] {
+                                if self.d4.retains([i, j, k, l]) {
+                                    total += self.d4[[i, j, k, l]];
+                                }
+                            }
+                        }
+                    }
+                }
+                out.d4[idx] = total;
+            }
+        }
+        out
+    }
+
     pub fn constant_through_order(value: f64, dimension: usize, max_order: u8) -> Self {
         assert!(max_order <= 4);
         let mut out = Self::dimension_zeros(dimension, max_order);

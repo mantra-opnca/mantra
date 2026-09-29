@@ -2,6 +2,7 @@
 
 #![allow(clippy::type_complexity)]
 
+mod omega_cell_fold;
 mod population_conditional_nll_closure;
 use population_conditional_nll_closure::all_subjects_failed_error;
 pub use population_conditional_nll_closure::{
@@ -509,7 +510,7 @@ fn weighted_jacobian_decomposition<F>(
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
 {
-    mantra_engine::reject_population_mixture_for_information(
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "weighted_jacobian_decomposition",
     )?;
@@ -1387,10 +1388,36 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
-    mantra_engine::reject_population_mixture_for_information(
-        model,
-        "expected_information_omega_log_cholesky_decomposition_cached",
-    )?;
+    expected_information_omega_log_cholesky_decomposition_impl(
+        model, population, policy, step, cache, true,
+    )
+}
+
+/// `strict` rejects a plan whose expressions read the covariance through an `omega` leaf or a
+/// residual parameter through a `sigma` leaf (issue #97): this block linearizes at `V = J*Omega*J^T
+/// + R` and takes the mean prediction to be independent of both, so as a reported information
+/// quantity it would silently omit `d(prediction)/d(omega, sigma)`. The fit's trust-region metric
+/// ([`expected_information_omega_log_cholesky_metric_cached`]) is the one caller passing `false`.
+#[allow(clippy::needless_range_loop)]
+fn expected_information_omega_log_cholesky_decomposition_impl(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+    strict: bool,
+) -> Result<InformationDecomposition> {
+    if strict {
+        mantra_engine::reject_population_mixture_for_information(
+            model,
+            "expected_information_omega_log_cholesky_decomposition_cached",
+        )?;
+    } else {
+        mantra_engine::reject_population_mixture_for_laplace_derivatives(
+            model,
+            "expected_information_omega_log_cholesky_metric_cached",
+        )?;
+    }
     validate_step(step)?;
     let q = model.eta_dimension();
     // Issues #98/#186: the log-Cholesky chart is built on the *free* (non-replica) sub-matrix, at
@@ -1610,6 +1637,25 @@ pub fn expected_information_omega_log_cholesky(
     )
 }
 
+/// The Omega block of the fit's block-diagonal trust-region metric: identical to
+/// [`expected_information_omega_log_cholesky_cached`] except that a plan reading the covariance or a
+/// residual parameter through `omega`/`sigma` leaves is accepted. The block then omits the mean
+/// term `d(prediction)/d(omega, sigma)` and `J`'s dependence on them, exactly as the metric already
+/// omits every cross-block term; it only shapes the trust region's norm, while the objective's
+/// gradient and Hessian carry the dependence exactly (issue #97). Not an information report.
+pub fn expected_information_omega_log_cholesky_metric_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<InformationMatrix> {
+    Ok(expected_information_omega_log_cholesky_decomposition_impl(
+        model, population, policy, step, cache, false,
+    )?
+    .information)
+}
+
 /// Same as [`expected_information_omega_log_cholesky`], but warm-starts each subject's
 /// conditional-mode search from `cache`.
 pub fn expected_information_omega_log_cholesky_cached(
@@ -1660,10 +1706,37 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
-    mantra_engine::reject_population_mixture_for_information(
-        model,
-        "expected_information_residual_log_positive_decomposition_cached",
-    )?;
+    expected_information_residual_log_positive_decomposition_impl(
+        model, population, policy, step, cache, true,
+    )
+}
+
+/// `strict` rejects a plan whose individual-parameter or component expressions read a residual
+/// parameter through a `sigma` leaf (issue #97): this block assumes the residual parameters "do
+/// not affect the mean prediction itself, only its weighting", which such a read breaks, so as a
+/// reported information quantity it would silently omit `d(prediction)/d(sigma)`. The fit's
+/// trust-region metric ([`expected_information_residual_log_positive_metric_cached`]) is the one
+/// caller that passes `false`.
+#[allow(clippy::needless_range_loop)]
+fn expected_information_residual_log_positive_decomposition_impl(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+    strict: bool,
+) -> Result<InformationDecomposition> {
+    if strict {
+        mantra_engine::reject_population_mixture_for_information(
+            model,
+            "expected_information_residual_log_positive_decomposition_cached",
+        )?;
+    } else {
+        mantra_engine::reject_population_mixture_for_laplace_derivatives(
+            model,
+            "expected_information_residual_log_positive_metric_cached",
+        )?;
+    }
     model.require_expected_information("residual expected information")?;
     validate_step(step)?;
     // Issue #199: a held-nonzero residual parameter has no fitting coordinate — perturb and size
@@ -1888,6 +1961,28 @@ pub fn expected_information_residual_log_positive_cached(
     Ok(
         expected_information_residual_log_positive_decomposition_cached(
             model, population, policy, step, cache,
+        )?
+        .information,
+    )
+}
+
+/// The residual block of the fit's block-diagonal trust-region metric. Identical to
+/// [`expected_information_residual_log_positive_cached`] except that a plan reading a residual
+/// parameter through a `sigma` leaf is accepted: the block then omits the mean-prediction term
+/// `d(prediction)/d(sigma)` (and the `J`-dependence of `V` on sigma), exactly as the metric
+/// already omits every cross-block term. The metric only shapes the trust region's norm; the
+/// objective's gradient and Hessian, which decide where a fit stops, carry the sigma dependence
+/// exactly (issue #97). Not an information report, so nothing labelled "information" uses it.
+pub fn expected_information_residual_log_positive_metric_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<InformationMatrix> {
+    Ok(
+        expected_information_residual_log_positive_decomposition_impl(
+            model, population, policy, step, cache, false,
         )?
         .information,
     )
@@ -5707,5 +5802,278 @@ mod tests {
         let residual =
             expected_information_residual_log_positive(&model, &population, &policy, 1e-4).unwrap();
         assert!(residual.values.iter().flatten().all(|v| v.is_finite()));
+    }
+
+    /// `iv_model_combined_residual` whose `CL_i` and `V_i` also read the endpoint's residual
+    /// parameters through `sigma` leaves (issue #97, stage 2): the structural prediction is then a
+    /// function of the residual coordinates, and only a derivative chain that carries the sigma
+    /// coordinate through the structural sensitivities gets the residual rows right.
+    fn iv_model_sigma_reads() -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "Ka");
+        package
+            .scientific_model
+            .individual_parameters
+            .retain(|parameter| parameter.id.0 != "Ka_i");
+        package.scientific_model.random_effects[0].effects.pop();
+        package.scientific_model.random_effects[0].covariance.pop();
+        for row in &mut package.scientific_model.random_effects[0].covariance {
+            row.pop();
+        }
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0]
+        else {
+            unreachable!()
+        };
+        *administration = AdministrationRoute::IvBolus;
+        *absorption_rate = None;
+        for parameter in &mut package.scientific_model.parameters {
+            if parameter.id.0 == "SIGMA_PROP" {
+                parameter.value = 0.2;
+            }
+            if parameter.id.0 == "SIGMA_ADD" {
+                parameter.value = 0.15;
+            }
+        }
+        for individual in &mut package.scientific_model.individual_parameters {
+            let extra = match individual.id.0.as_str() {
+                "CL_i" => serde_json::json!({"op": "exp", "arg": {"op": "multiply", "args": [
+                    {"op": "constant", "value": 1.5},
+                    {"op": "sigma", "id": "SIGMA_PROP", "form": "scale"}]}}),
+                "V_i" => serde_json::json!({"op": "add", "args": [
+                    {"op": "constant", "value": 1.0},
+                    {"op": "multiply", "args": [
+                        {"op": "constant", "value": 2.0},
+                        {"op": "sigma", "id": "SIGMA_PROP", "form": "variance"}]}]}),
+                _ => continue,
+            };
+            let mut current = serde_json::to_value(&individual.expression).unwrap();
+            current = serde_json::json!({"op": "multiply", "args": [current, extra]});
+            individual.expression = serde_json::from_value(current).unwrap();
+        }
+        package.compile().unwrap()
+    }
+
+    #[test]
+    fn laplace_closure_matches_finite_differences_when_expressions_read_sigma() {
+        // Independent oracle (as the sibling tests): re-optimizes the conditional mode at every
+        // perturbed theta and reads `laplace_nll` from `evaluate_subject`, so it never touches the
+        // closure's own H_i / third / fourth-order machinery. A closure that seeded the sigma reads
+        // as constants would be wrong exactly on the residual rows/columns.
+        let model = iv_model_sigma_reads();
+        assert_eq!(model.structural_sigma_reads(), vec![1]);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let laplace_nll = |theta: &[f64]| -> f64 {
+            evaluate_subject(&apply_theta(&model, theta), subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+        let n = theta0.len();
+        let h = 1e-4;
+        for c in 0..n {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&plus) - laplace_nll(&minus)) / (2.0 * h);
+            let analytic = closure.gradient[c];
+            assert!(
+                (analytic - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                "gradient c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+        // Full Hessian by mixed central differences: every fixed x residual, residual x residual
+        // and residual x omega entry is a place a dropped sigma term would show.
+        let h2 = 1e-3;
+        for a in 0..n {
+            for b in a..n {
+                let at = |da: f64, db: f64| {
+                    let mut x = theta0.clone();
+                    x[a] += da;
+                    x[b] += db;
+                    laplace_nll(&x)
+                };
+                let fd = if a == b {
+                    (at(h2, 0.0) - 2.0 * at(0.0, 0.0) + at(-h2, 0.0)) / (h2 * h2)
+                } else {
+                    (at(h2, h2) - at(h2, -h2) - at(-h2, h2) + at(-h2, -h2)) / (4.0 * h2 * h2)
+                };
+                let analytic = closure.hessian[a][b];
+                assert!(
+                    (analytic - fd).abs() < 2e-2 * fd.abs().max(1.0),
+                    "hessian [{a}][{b}]: analytic={analytic}, fd={fd}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn implicit_adjoint_gradient_reads_sigma_like_the_full_closure() {
+        let model = iv_model_sigma_reads();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let full =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let adjoint = subject_laplace_implicit_adjoint_gradient(&model, subject, &policy).unwrap();
+        for (a, b) in full.gradient.iter().zip(&adjoint.gradient) {
+            assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn information_reports_reject_a_sigma_read_but_the_fit_metric_accepts_it() {
+        let model = iv_model_sigma_reads();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let reported =
+            expected_information_residual_log_positive(&model, &population, &policy, 1e-4);
+        assert!(
+            format!("{:?}", reported.unwrap_err()).contains("sigma"),
+            "the residual information report must name the sigma read it cannot differentiate"
+        );
+        let metric = expected_information_residual_log_positive_metric_cached(
+            &model,
+            &population,
+            &policy,
+            1e-4,
+            None,
+        )
+        .unwrap();
+        assert!(metric.values.iter().flatten().all(|v| v.is_finite()));
+    }
+
+    /// `iv_model_combined_residual` with a correlated 2x2 covariance whose cells `CL_i` and `V_i`
+    /// read through `omega` leaves in every form: a variance, an SD, and a correlation (issue #97,
+    /// stage 3). A derivative chain that seeded the cells as constants, or folded them through the
+    /// wrong form's derivative, is wrong on the Omega rows.
+    fn iv_model_omega_reads() -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "Ka");
+        package
+            .scientific_model
+            .individual_parameters
+            .retain(|parameter| parameter.id.0 != "Ka_i");
+        package.scientific_model.random_effects[0].effects.pop();
+        package.scientific_model.random_effects[0].covariance =
+            vec![vec![0.09, 0.03], vec![0.03, 0.05]];
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0]
+        else {
+            unreachable!()
+        };
+        *administration = AdministrationRoute::IvBolus;
+        *absorption_rate = None;
+        let block = package.scientific_model.random_effects[0].id.0.clone();
+        let effects: Vec<String> = package.scientific_model.random_effects[0]
+            .effects
+            .iter()
+            .map(|e| e.0.clone())
+            .collect();
+        let cell = |row: usize, col: usize, form: &str| serde_json::json!({"op": "omega", "block": block, "row": effects[row], "col": effects[col], "form": form});
+        for individual in &mut package.scientific_model.individual_parameters {
+            let extra = match individual.id.0.as_str() {
+                "CL_i" => serde_json::json!({"op": "exp", "arg": {"op": "multiply", "args": [
+                    {"op": "constant", "value": -0.5}, cell(0, 0, "variance")]}}),
+                "V_i" => serde_json::json!({"op": "multiply", "args": [
+                    {"op": "exp", "arg": {"op": "multiply", "args": [
+                        {"op": "constant", "value": 0.7}, cell(0, 1, "sd")]}},
+                    {"op": "add", "args": [
+                        {"op": "constant", "value": 1.0},
+                        {"op": "multiply", "args": [{"op": "constant", "value": 0.5}, cell(1, 1, "sd")]}]}]}),
+                _ => continue,
+            };
+            let mut current = serde_json::to_value(&individual.expression).unwrap();
+            current = serde_json::json!({"op": "multiply", "args": [current, extra]});
+            individual.expression = serde_json::from_value(current).unwrap();
+        }
+        package.compile().unwrap()
+    }
+
+    #[test]
+    fn laplace_closure_matches_finite_differences_when_expressions_read_omega() {
+        let model = iv_model_omega_reads();
+        assert_eq!(model.free_omega_cell_reads().len(), 3);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let n = theta0.len();
+        assert_eq!(closure.gradient.len(), n);
+        let laplace_nll = |theta: &[f64]| -> f64 {
+            evaluate_subject(&apply_theta(&model, theta), subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+        let h = 1e-4;
+        for c in 0..n {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&plus) - laplace_nll(&minus)) / (2.0 * h);
+            let analytic = closure.gradient[c];
+            assert!(
+                (analytic - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                "gradient c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+        let h2 = 1e-3;
+        for a in 0..n {
+            for b in a..n {
+                let at = |da: f64, db: f64| {
+                    let mut x = theta0.clone();
+                    x[a] += da;
+                    x[b] += db;
+                    laplace_nll(&x)
+                };
+                let fd = if a == b {
+                    (at(h2, 0.0) - 2.0 * at(0.0, 0.0) + at(-h2, 0.0)) / (h2 * h2)
+                } else {
+                    (at(h2, h2) - at(h2, -h2) - at(-h2, h2) + at(-h2, -h2)) / (4.0 * h2 * h2)
+                };
+                let analytic = closure.hessian[a][b];
+                assert!(
+                    (analytic - fd).abs() < 2e-2 * fd.abs().max(1.0),
+                    "hessian [{a}][{b}]: analytic={analytic}, fd={fd}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn adjoint_gradient_reads_omega_like_the_full_closure() {
+        let model = iv_model_omega_reads();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let full =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let adjoint = subject_laplace_implicit_adjoint_gradient(&model, subject, &policy).unwrap();
+        assert_eq!(full.gradient.len(), adjoint.gradient.len());
+        for (a, b) in full.gradient.iter().zip(&adjoint.gradient) {
+            assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
+        }
     }
 }

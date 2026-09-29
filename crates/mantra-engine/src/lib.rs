@@ -792,23 +792,99 @@ support it for point evaluation, diagnostics, and simulation"
     Ok(())
 }
 
-/// Rejects a plan that reads a *free* `omega`/`sigma` leaf (issue #97) at a fitting or
-/// information entry point. The leaves are seeded as constants, so a gradient, Hessian or
-/// information computed through one would silently omit `d(prediction)/d(omega, sigma)`; a
-/// plan whose reads are all held (or a sigma read inside its own likelihood) passes. Called by
-/// [`reject_population_mixture_for_fitting`] and [`reject_population_mixture_for_information`],
-/// which every such entry point already calls.
-pub fn reject_free_omega_sigma_reads(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
-    let reads = model.free_omega_sigma_reads();
+/// Rejects a plan that reads a free `omega` cell or a `sigma` leaf at a path that does not
+/// differentiate it (issue #97). Either read makes the structural prediction a function of the
+/// covariance or of a residual parameter, so a gradient, Hessian or information computed with the
+/// read seeded as a constant would silently omit `d(prediction)/d(omega, sigma)`. A plan whose
+/// omega reads are all held passes; a `sigma` inside an endpoint's own likelihood is dual-seeded
+/// with the residual coordinates and never counts.
+///
+/// `differentiated` says the calling entry point sits on the plain single-level Laplace derivative
+/// chain, which does differentiate both: a `sigma` read is folded onto its residual coordinate
+/// inside the engine's joint derivative functions (stage 2), and an `omega` cell is promoted to a
+/// fixed coordinate whose derivatives the information crate folds onto the covariance chart
+/// (stage 3, `mantra-information::omega_cell_fold`). That chain is only defined for one
+/// subject-level random-effect block with continuous endpoints, so a read next to anything else
+/// is rejected by name.
+fn reject_unsupported_omega_sigma_reads(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+    differentiated: bool,
+) -> Result<()> {
+    let mut reads = model.free_omega_sigma_reads();
+    reads.sort();
+    reads.dedup();
     if reads.is_empty() {
         return Ok(());
     }
+    if differentiated {
+        let unsupported_structure =
+            if model.occasion_block.is_some() || model.period_block.is_some() {
+                Some("occasion/period-level random effects")
+            } else if !model.group_chain.is_empty() {
+                Some("group-level random effects")
+            } else if !model.iov_lumped.is_empty() {
+                Some("iov_lumped")
+            } else if model.population_mixture.is_some() {
+                Some("a population_mixture")
+            } else if model
+                .endpoints
+                .iter()
+                .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+            {
+                Some("a hidden_markov_likelihood endpoint")
+            } else {
+                None
+            };
+        let Some(structure) = unsupported_structure else {
+            return Ok(());
+        };
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not yet differentiate {} together with {structure} (issue #97): \
+only the plain single-level Laplace derivative chain carries the omega/sigma coordinates",
+            reads.join(", ")
+        )));
+    }
     Err(MantraError::Unsupported(format!(
         "{entry_point} does not yet differentiate through omega/sigma leaves (issue #97): {} \
-is read by an expression but seeded as a constant, so its gradient/information would omit \
+is read by an expression but seeded as a constant here, so its gradient/information would omit \
 d(prediction)/d(omega, sigma). Hold the referenced parameter(s) or evaluate/simulate only",
         reads.join(", ")
     )))
+}
+
+/// The joint derivative functions below fold a `sigma` read themselves, but an `omega` cell read
+/// needs the covariance chart, which lives downstream: the information crate promotes each cell to
+/// a fixed coordinate before calling here. A plan that still carries a free cell read reached this
+/// function unfolded, so it is rejected instead of differentiated as a constant.
+fn reject_unfolded_omega_reads(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.free_omega_cell_reads().is_empty() {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(format!(
+        "{entry_point} was given a plan that reads a free omega cell (issue #97): promote the cell \
+to a fixed coordinate with ExecutableModelPlan::with_omega_cell_coordinates and fold the result \
+onto the covariance chart, or its gradient would silently omit d(prediction)/d(omega)"
+    )))
+}
+
+/// The guard for a fitting entry point and for the Laplace gradient/Hessian closures a fit is built
+/// on: the plain Laplace chain differentiates a `sigma` read (see
+/// [`reject_unsupported_omega_sigma_reads`]); a free `omega` read is still rejected.
+pub fn reject_free_omega_sigma_reads(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    reject_unsupported_omega_sigma_reads(model, entry_point, true)
+}
+
+/// As [`reject_population_mixture_for_information`], for the exact Laplace gradient/Hessian
+/// closures (`mantra-information::population_conditional_nll_closure`), which a fit consumes and
+/// which differentiate a `sigma` read; the expected-information kinds do not, and keep the
+/// stricter guard.
+pub fn reject_population_mixture_for_laplace_derivatives(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    reject_free_omega_sigma_reads(model, entry_point)?;
+    reject_population_mixture_for_information_core(model, entry_point)
 }
 
 /// Rejects a `population_mixture`-bearing plan at an *information/Fisher* entry point (issue
@@ -826,7 +902,14 @@ pub fn reject_population_mixture_for_information(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
-    reject_free_omega_sigma_reads(model, entry_point)?;
+    reject_unsupported_omega_sigma_reads(model, entry_point, false)?;
+    reject_population_mixture_for_information_core(model, entry_point)
+}
+
+fn reject_population_mixture_for_information_core(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not yet support information/Fisher computation for a \
@@ -5353,6 +5436,35 @@ pub fn omega_inverse_natural_second_derivatives(
     Ok(result)
 }
 
+/// The joint `[fixed; residual; eta]` coordinate each axis of a structural sensitivity lands on
+/// (issue #97, stage 2): the `p` fixed axes and the `q` eta axes as usual, with one shadow axis per
+/// `sigma`-leaf read folded onto the residual coordinate it shadows. The fold is a plain sum
+/// because a shadow is seeded through the same chart as the coordinate it shadows.
+fn structural_coordinates(p: usize, r: usize, q: usize, shadow_residuals: &[usize]) -> Vec<usize> {
+    (0..p)
+        .chain(shadow_residuals.iter().map(|&a| p + a))
+        .chain((0..q).map(|k| p + r + k))
+        .collect()
+}
+
+fn reject_hidden_markov_with_structural_sigma(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model
+        .endpoints
+        .iter()
+        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support a sigma leaf in an individual-parameter or component \
+expression together with a hidden_markov_likelihood endpoint (issue #97): the forward-algorithm \
+chain rule does not carry the sigma coordinate"
+        )));
+    }
+    Ok(())
+}
+
 /// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
 /// with respect to the joint `[fixed_log; residual_log; eta]` coordinate — the population-level
 /// (issue #25) closure's core, extending `conditional_nll_gradient_hessian` (eta-only) up the
@@ -5379,6 +5491,7 @@ pub fn conditional_nll_joint_gradient_hessian(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
+    reject_unfolded_omega_reads(model, "conditional_nll_joint_gradient_hessian")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_gradient_hessian")?;
     let p = model.fixed_parameter_ids.len();
@@ -5395,8 +5508,27 @@ pub fn conditional_nll_joint_gradient_hessian(
     // effects at the AD-seeding step, just applied post hoc since residual parameters never flow
     // through the AD kernel.
     let chart = model.residual_chart_derivatives();
+    // Issue #97 stage 2: a `sigma` leaf in an individual-parameter/component expression makes the
+    // structural prediction a function of a residual coordinate, which the `[fixed; eta]` kernel
+    // seeds cannot express. The kernel runs on a plan with one shadow coordinate per such read and
+    // `coords` folds each shadow axis onto the residual coordinate it shadows (an identity map
+    // when nothing is read).
+    let shadow = model.with_structural_sigma_coordinates();
+    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
+    let coords = structural_coordinates(
+        p,
+        r,
+        q,
+        shadow.as_ref().map_or(&[][..], |s| &s.residual_indices),
+    );
+    if shadow.is_some() {
+        reject_hidden_markov_with_structural_sigma(
+            model,
+            "conditional_nll_joint_gradient_hessian",
+        )?;
+    }
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
-        model,
+        structural_model,
         subject,
         eta,
         generic_ode_solver,
@@ -5404,7 +5536,6 @@ pub fn conditional_nll_joint_gradient_hessian(
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
-    let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
     for sensitivity in &sensitivities {
         let endpoint_idx = sensitivity.prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
@@ -5425,10 +5556,10 @@ pub fn conditional_nll_joint_gradient_hessian(
             continue;
         };
         observation_nll_val += record_nll;
-        for i in 0..(p + q) {
-            gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
-            for j in 0..(p + q) {
-                hessian[struct_index(i)][struct_index(j)] +=
+        for i in 0..coords.len() {
+            gradient[coords[i]] += local_gradient[0] * sensitivity.gradient[i];
+            for j in 0..coords.len() {
+                hessian[coords[i]][coords[j]] +=
                     local_hessian[0][0] * sensitivity.gradient[i] * sensitivity.gradient[j]
                         + local_gradient[0] * sensitivity.hessian[i][j];
             }
@@ -5448,11 +5579,11 @@ pub fn conditional_nll_joint_gradient_hessian(
         for la in 0..r_local {
             let a = residual_start + la;
             gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
-            for i in 0..(p + q) {
+            for i in 0..coords.len() {
                 let cross =
                     local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
-                hessian[struct_index(i)][p + a] += cross;
-                hessian[p + a][struct_index(i)] += cross;
+                hessian[coords[i]][p + a] += cross;
+                hessian[p + a][coords[i]] += cross;
             }
             for lb in 0..r_local {
                 let b = residual_start + lb;
@@ -5475,10 +5606,10 @@ pub fn conditional_nll_joint_gradient_hessian(
             gradient[target] += local_gradient[1 + la0] * s;
             hessian[target][target] +=
                 local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
-            for i in 0..(p + q) {
+            for i in 0..coords.len() {
                 let cross = local_hessian[0][1 + la0] * s * sensitivity.gradient[i];
-                hessian[struct_index(i)][target] += cross;
-                hessian[target][struct_index(i)] += cross;
+                hessian[coords[i]][target] += cross;
+                hessian[target][coords[i]] += cross;
             }
             // Cross with every one of this endpoint's own residual coordinates, not only the
             // bound one: `nll` depends jointly on all of the endpoint's residual parameters, so a
@@ -5800,6 +5931,27 @@ group-aware yet"
 /// exist in `dual`'s domain) is left at its zero-initialized default, which is exactly correct
 /// (any mixed partial with a residual direction is zero, since `pred` doesn't depend on residual
 /// parameters at any order).
+/// [`widen_structural`] for a structural dual seeded on `[fixed; sigma_shadow; eta]`
+/// ([`ExecutableModelPlan::with_structural_sigma_coordinates`]): each shadow axis is folded onto
+/// the residual coordinate it shadows ([`HigherOrderDual::fold`]). With no shadows it is
+/// `widen_structural`.
+fn widen_structural_folded(
+    dual: &HigherOrderDual,
+    p: usize,
+    r: usize,
+    q: usize,
+    shadow_residuals: &[usize],
+) -> HigherOrderDual {
+    if shadow_residuals.is_empty() {
+        return widen_structural(dual, p, r, q);
+    }
+    dual.fold(
+        &structural_coordinates(p, r, q, shadow_residuals),
+        p + r + q,
+        p + r,
+    )
+}
+
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
     let slot_map: Vec<usize> = (0..p).chain((p..p + q).map(|k| p + r + (k - p))).collect();
     dual.embed(&slot_map, p + r + q, p + r)
@@ -6006,6 +6158,7 @@ fn conditional_nll_joint_derivatives_through_order(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
+    reject_unfolded_omega_reads(model, "conditional_nll_joint_derivatives")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -6016,9 +6169,16 @@ fn conditional_nll_joint_derivatives_through_order(
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    // Issue #97 stage 2: see `conditional_nll_joint_gradient_hessian`.
+    let shadow = model.with_structural_sigma_coordinates();
+    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
+    let shadow_residuals: &[usize] = shadow.as_ref().map_or(&[][..], |s| &s.residual_indices);
+    if shadow.is_some() {
+        reject_hidden_markov_with_structural_sigma(model, "conditional_nll_joint_derivatives")?;
+    }
     let sensitivities = if max_order >= 4 {
         simulate_subject_with_joint_higher_order_sensitivities(
-            model,
+            structural_model,
             subject,
             eta,
             policy,
@@ -6026,7 +6186,7 @@ fn conditional_nll_joint_derivatives_through_order(
         )?
     } else {
         simulate_subject_with_joint_third_order_sensitivities(
-            model,
+            structural_model,
             subject,
             eta,
             policy,
@@ -6097,7 +6257,7 @@ fn conditional_nll_joint_derivatives_through_order(
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
-        let pred = widen_structural(&sensitivity.dual, p, r, q);
+        let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,
@@ -6135,6 +6295,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
+    reject_unfolded_omega_reads(model, "conditional_nll_joint_hessian_vector_jet")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
     // Issue #81 axis 3 phase 4b: consistency pass, mirroring `conditional_nll_joint_derivatives_
     // through_order`'s own binding patch below — not independently validated for the (rare)
@@ -6161,13 +6322,33 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    // Issue #97 stage 2: see `conditional_nll_joint_gradient_hessian`. A shadow axis is seeded
+    // along the direction component of the residual coordinate it shadows.
+    let shadow = model.with_structural_sigma_coordinates();
+    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
+    let shadow_residuals: &[usize] = shadow.as_ref().map_or(&[][..], |s| &s.residual_indices);
+    if shadow.is_some() {
+        reject_hidden_markov_with_structural_sigma(
+            model,
+            "conditional_nll_joint_hessian_vector_jet",
+        )?;
+    }
+    let structural_direction: Vec<f64> = fixed_residual_direction[..p]
+        .iter()
+        .copied()
+        .chain(
+            shadow_residuals
+                .iter()
+                .map(|&a| fixed_residual_direction[p + a]),
+        )
+        .collect();
     let sensitivities = simulate_subject_with_joint_derivatives_through_order_directed(
-        model,
+        structural_model,
         subject,
         eta,
         4,
         GradingPolicy::HessianVector,
-        Some(&fixed_residual_direction[..p]),
+        Some(&structural_direction),
         generic_ode_solver,
     )?;
     let mut total = match sensitivities.first() {
@@ -6237,7 +6418,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
-        let pred = widen_structural(&sensitivity.dual, p, r, q + 1);
+        let pred = widen_structural_folded(&sensitivity.dual, p, r, q + 1, shadow_residuals);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,

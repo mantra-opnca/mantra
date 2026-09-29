@@ -84,8 +84,8 @@ use mantra_engine::{
 };
 use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
-    expected_information_omega_log_cholesky_cached,
-    expected_information_residual_log_positive_cached, monte_carlo_score_information,
+    expected_information_omega_log_cholesky_metric_cached,
+    expected_information_residual_log_positive_metric_cached, monte_carlo_score_information,
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
@@ -1345,8 +1345,9 @@ pub(crate) fn omega_expected_information_metric(
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.omega);
     }
-    let info =
-        expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?;
+    let info = expected_information_omega_log_cholesky_metric_cached(
+        model, population, policy, step, cache,
+    )?;
     record_damped_metric_block("Omega expected-information metric", info.regularization);
     // Issue #81 axis 3 phase 11: a random effect referenced only by a residual-effect binding has
     // zero mean sensitivity, so `expected_information_omega_log_cholesky_cached`'s `J * dOmega *
@@ -1465,8 +1466,9 @@ pub(crate) fn residual_expected_information_metric(
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.residual);
     }
-    let info =
-        expected_information_residual_log_positive_cached(model, population, policy, step, cache)?;
+    let info = expected_information_residual_log_positive_metric_cached(
+        model, population, policy, step, cache,
+    )?;
     record_damped_metric_block(
         "residual-error expected-information metric",
         info.regularization,

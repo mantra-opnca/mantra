@@ -42,6 +42,7 @@ use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::omega_cell_fold::OmegaCellFold;
 use crate::{
     add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
     InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
@@ -897,6 +898,12 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    // Issue #97, stage 3: the conditional-nll-only closure is not folded; the Laplace closures
+    // that build on it hand it a plan whose omega reads are already fixed coordinates.
+    reject_omega_cell_reads(
+        model,
+        "subject_implicit_function_theorem_closure_with_precomputed_cached",
+    )?;
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither. `precomputed` (Omega
@@ -1121,8 +1128,31 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed(
 /// Same as [`subject_laplace_implicit_adjoint_gradient_with_precomputed`], but warm-starts the
 /// subject's conditional-mode search from `cache`. See
 /// [`subject_implicit_function_theorem_closure_with_precomputed_cached`].
-#[allow(clippy::needless_range_loop)]
 pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectLaplaceAdjointGradient> {
+    // Issue #97, stage 3: see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`.
+    // Every theta-shaped field is linear in the derivative vector over `theta'`, so each folds like
+    // a gradient.
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return adjoint_gradient_without_omega_reads(model, subject, policy, precomputed, cache);
+    };
+    let inner =
+        adjoint_gradient_without_omega_reads(&fold.plan, subject, policy, precomputed, cache)?;
+    Ok(SubjectLaplaceAdjointGradient {
+        gradient: fold.fold_vector(&inner.gradient)?,
+        stop_gradient: fold.fold_vector(&inner.stop_gradient)?,
+        ebe_sensitivity_correction: fold.fold_vector(&inner.ebe_sensitivity_correction)?,
+        ..inner
+    })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn adjoint_gradient_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -1309,8 +1339,34 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
 /// Same as [`subject_laplace_implicit_function_theorem_closure_with_precomputed`], but warm-starts
 /// the subject's conditional-mode search from `cache`. See
 /// [`subject_implicit_function_theorem_closure_with_precomputed_cached`].
-#[allow(clippy::needless_range_loop)]
 pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
+    // Issue #97, stage 3: an `omega` leaf read makes the prediction a function of the covariance.
+    // The closure below takes Omega to enter only through the eta prior, so each read cell is
+    // differentiated as an ordinary fixed coordinate and the result is folded onto the covariance
+    // chart (see `omega_cell_fold`).
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return laplace_closure_without_omega_reads(model, subject, policy, precomputed, cache);
+    };
+    let inner =
+        laplace_closure_without_omega_reads(&fold.plan, subject, policy, precomputed, cache)?;
+    Ok(SubjectLaplaceImplicitFunctionTheoremClosure {
+        eta_hat: inner.eta_hat,
+        hessian: fold.fold_hessian(&inner.gradient, &inner.hessian)?,
+        gradient: fold.fold_vector(&inner.gradient)?,
+        eta_theta_sensitivity: fold.fold_rows(&inner.eta_theta_sensitivity)?,
+        converged: inner.converged,
+        eta_hessian_damping: inner.eta_hessian_damping,
+    })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn laplace_closure_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -1887,7 +1943,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     Vec<SubjectId>,
     Vec<SubjectId>,
 )> {
-    mantra_engine::reject_population_mixture_for_information(
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached",
     )?;
@@ -2109,7 +2165,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationLaplaceAdjointGradient> {
-    mantra_engine::reject_population_mixture_for_information(
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_cached",
     )?;
@@ -2251,7 +2307,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Result<PopulationLaplaceAdjointGradient>>> {
-    mantra_engine::reject_population_mixture_for_information(
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_batched_cached",
     )?;
@@ -2319,6 +2375,21 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
 /// these closures — everything below forces genuine non-convergence via a `eta_max_iterations: 1`
 /// policy (verified empirically to leave the mode search's gradient norm well above tolerance on
 /// this fixture, not assumed) and checks it is flagged rather than trusted.
+/// Rejects a plan with a free `omega` cell read at a derivative producer that does not fold it
+/// (issue #97, stage 3): its gradient would silently omit `d(prediction)/d(omega)`.
+pub(crate) fn reject_omega_cell_reads(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.free_omega_cell_reads().is_empty() {
+        return Ok(());
+    }
+    Err(mantra_types::MantraError::Unsupported(format!(
+        "{entry_point} does not yet differentiate through an omega leaf (issue #97): the Laplace \
+gradient/Hessian closures fold it; this entry point does not"
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
