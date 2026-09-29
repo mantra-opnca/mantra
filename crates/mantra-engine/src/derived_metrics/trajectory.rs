@@ -583,20 +583,60 @@ pub(crate) fn evaluate_observed(
     let side = validate_schedule(times, event_side, discontinuities, "observed_outcome")?;
     let before = sampler.evaluations();
     let points: Vec<(f64, AnalysisProbeSide)> = times.iter().map(|&t| (t, side)).collect();
+    let track = sampler.track;
+    if track && censoring.is_some() {
+        return Err(MantraError::Unsupported(
+            "decision sensitivities of an observed_outcome do not support reporting-limit \
+             censoring: which samples are censored is piecewise in the decision, so a pathwise \
+             derivative at fixed noise draws would miss the boundary mass"
+                .into(),
+        ));
+    }
     let factor = std::mem::replace(&mut sampler.factor, 1.0);
-    let predictions = sampler.read(&points);
+    let read = if track {
+        sampler.read_tracked(&points).map(|read| {
+            let (values, gradients): (Vec<f64>, Vec<Vec<f64>>) = read.into_iter().unzip();
+            (values, Some(gradients))
+        })
+    } else {
+        sampler.read(&points).map(|values| (values, None))
+    };
     sampler.factor = factor;
-    let predictions = predictions?;
+    let (predictions, prediction_gradients) = read?;
     let evaluations = sampler.evaluations() - before;
     let residual =
         sampler
             .model
             .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?;
     let mut samples = Vec::with_capacity(times.len());
+    let mut sample_gradients: Vec<Vec<f64>> = Vec::new();
     let (mut censored, mut non_positive) = (0, 0);
     let mut any_censored = false;
-    for (&time, &prediction) in times.iter().zip(&predictions) {
-        let value = crate::simulate::sample_observation_noise(&residual, prediction, rng)?;
+    for (index, (&time, &prediction)) in times.iter().zip(&predictions).enumerate() {
+        let value = if let Some(gradients) = &prediction_gradients {
+            // The reparameterisation gradient: the draw is held fixed, so the sample moves with
+            // the prediction by `dy/d prediction`, and the decision reaches it through the
+            // prediction's own gradient (scaled like the sample).
+            let (value, slope) =
+                crate::simulate::sample_observation_noise_pathwise(&residual, prediction, rng)?;
+            let slope = slope.ok_or_else(|| {
+                MantraError::Unsupported(
+                    "decision sensitivities of an observed_outcome need a residual family with a \
+                     pathwise derivative (Gaussian-family and lognormal errors); a discrete or \
+                     rejection-sampled draw is not differentiable in its mean"
+                        .into(),
+                )
+            })?;
+            sample_gradients.push(
+                gradients[index]
+                    .iter()
+                    .map(|g| g * slope * factor)
+                    .collect(),
+            );
+            value
+        } else {
+            crate::simulate::sample_observation_noise(&residual, prediction, rng)?
+        };
         if value <= 0.0 {
             non_positive += 1;
         }
@@ -652,7 +692,7 @@ pub(crate) fn evaluate_observed(
         discontinuities,
         evaluations,
         Some(counts),
-        None,
+        prediction_gradients.map(|_| sample_gradients.as_slice()),
     )
 }
 

@@ -43,6 +43,7 @@ fn dose(administration: &str, time: f64, extra: Value) -> Value {
     record
 }
 
+#[derive(Debug)]
 struct Reading {
     values: Vec<Option<f64>>,
     times: Vec<Option<f64>>,
@@ -667,4 +668,129 @@ fn boundary_time_of_extremum_is_refused() {
     );
     assert_eq!(reading.statuses[0], SensitivityStatus::NonDifferentiable);
     assert!(reading.reasons[0].as_deref().unwrap().contains("boundary"));
+}
+
+fn observed(
+    times: &[f64],
+    censoring: Option<mantra_engine::derived_metrics::ObservationCensoring>,
+) -> TrajectorySpec {
+    TrajectorySpec::ObservedOutcome {
+        times: times.to_vec(),
+        interpolation: mantra_engine::derived_metrics::SampleInterpolation::LinearTrapezoid,
+        event_side: Some(EventSide::After),
+        noise_draws: 1,
+        censoring,
+        seed: Some(20260929),
+    }
+}
+
+/// `observed_outcome` (issue #66): with the keyed noise draws held fixed, the sample moves with
+/// the prediction by the reparameterisation derivative, so the metric gradient must match central
+/// differences of the *document* recomputed on the same stream. Additive (`mammillary_k0ka`) and
+/// combined (`one_compartment_oral`) errors; the noise is large enough that a gradient that ignored
+/// the proportional part of the draw (`1 + sigma z`) would fail.
+#[test]
+fn observed_outcome_gradients_match_finite_differences_at_fixed_draws() {
+    let times = [0.5, 1.0, 2.0, 4.0, 5.0, 8.0, 12.0, 16.0, 24.0];
+    let kinds = |threshold: f64| {
+        vec![
+            ("auc", MetricKind::Integral),
+            ("cmax", MetricKind::Maximum),
+            (
+                "c5",
+                MetricKind::ValueAtTime {
+                    time: 5.0,
+                    event_side: None,
+                },
+            ),
+            (
+                "above",
+                MetricKind::DurationAbove {
+                    threshold,
+                    boundary: BoundaryConvention::Strict,
+                },
+            ),
+        ]
+    };
+    for model in ["mammillary_k0ka", "one_compartment_oral"] {
+        let base = dose("extravascular", 0.0, json!({"amount": 100.0}));
+        let plain = read_traj(
+            model,
+            &events(base.clone()),
+            None,
+            0.0,
+            vec![("cmax", MetricKind::Maximum)],
+            observed(&times, None),
+        );
+        let threshold = 0.5 * plain.values[0].unwrap();
+        let layout = DecisionSeedLayout {
+            dimension: 1,
+            fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+        };
+        let analytic = read_traj(
+            model,
+            &events(base.clone()),
+            Some(layout),
+            threshold,
+            kinds(threshold),
+            observed(&times, None),
+        );
+        let bumped = |delta: f64| {
+            let mut record = base.clone();
+            record["amount"] = json!(100.0 + delta);
+            read_traj(
+                model,
+                &events(record),
+                None,
+                threshold,
+                kinds(threshold),
+                observed(&times, None),
+            )
+        };
+        let (up, down) = (bumped(1e-3), bumped(-1e-3));
+        for (index, (id, _)) in kinds(threshold).iter().enumerate() {
+            let expected = (up.values[index].unwrap() - down.values[index].unwrap()) / 2e-3;
+            assert_eq!(
+                analytic.statuses[index],
+                SensitivityStatus::Differentiable,
+                "{model} {id}: {:?}",
+                analytic.reasons[index]
+            );
+            let got = analytic.gradients[index][0];
+            assert!(
+                (got - expected).abs() <= 1e-6 * (1.0 + expected.abs()),
+                "{model} observed {id}: forward-mode {got} vs finite difference {expected}"
+            );
+        }
+    }
+}
+
+/// Reporting-limit censoring makes the retained set piecewise in the decision, so a pathwise
+/// derivative would miss the boundary mass: refused, not approximated.
+#[test]
+fn observed_outcome_with_censoring_has_no_decision_gradient() {
+    let censoring = Some(mantra_engine::derived_metrics::ObservationCensoring {
+        lloq: Some(0.06),
+        uloq: None,
+        policy: mantra_engine::derived_metrics::CensoringPolicy::KeepValue,
+    });
+    let outcome = std::panic::catch_unwind(|| {
+        read_traj(
+            "mammillary_k0ka",
+            &events(dose("extravascular", 0.0, json!({"amount": 100.0}))),
+            Some(DecisionSeedLayout {
+                dimension: 1,
+                fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+            }),
+            1.0,
+            vec![("auc", MetricKind::Integral)],
+            observed(&[1.0, 2.0, 4.0, 8.0], censoring),
+        )
+    });
+    let payload = outcome.expect_err("a censored observed_outcome must be refused");
+    let message = payload
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(message.contains("censoring"), "{message}");
 }

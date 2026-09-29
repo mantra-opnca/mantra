@@ -94,7 +94,15 @@ dose history, and a moved dose time enters as an extra lag. The response is cont
 and zero-order phase end but a moved dose's sensitivity jumps there, so those times are quadrature
 cuts and reads at one are taken as one-sided limits. An event-scoped (state-dependent) absorption
 source has no known phase times and is refused.
-Limits: generic_ode finite infusions need `Direct` dosing; `observed_outcome`, periodic regimens and
+An `observed_outcome` (residual-noise) trajectory is differentiated pathwise: the keyed standard-
+normal draws are held fixed, so a sample moves with its prediction by `dy/d prediction` (`1` for
+additive error, `1 + sigma z` for proportional and combined, the power/SD-additive noise-scale terms,
+`y/p` for lognormal) and the decision reaches it through the prediction's own gradient. This is the
+gradient of the realisation, at that draw; the population expectation is the mean over draws. A
+discrete or rejection-sampled family (Poisson, Bernoulli, library distributions) has no pathwise
+derivative, and reporting-limit censoring makes the retained sample set piecewise in the decision
+(a pathwise derivative would miss the boundary mass): both are explicit refusals.
+Limits: generic_ode finite infusions need `Direct` dosing; periodic regimens and
 `ode_output_integral` are not decision-seeded.
 
 ## Geometry-aware optimization and the scan comparator (stage 4)

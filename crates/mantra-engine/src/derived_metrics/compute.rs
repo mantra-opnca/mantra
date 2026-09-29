@@ -239,11 +239,10 @@ fn validate_model(
         if request.regimen.is_some()
             || request.numerics.integration_method
                 == crate::derived_metrics::request::IntegrationMethod::OdeOutputIntegral
-            || matches!(request.trajectory, TrajectorySpec::ObservedOutcome { .. })
         {
             return Err(MantraError::Unsupported(
-                "decision sensitivities cover continuous and sampled prediction trajectories \
-                 with adaptive_probe integration; a periodic regimen, an observed_outcome and \
+                "decision sensitivities cover continuous, sampled and observed_outcome \
+                 trajectories with adaptive_probe integration; a periodic regimen and \
                  ode_output_integral have no gradient path"
                     .into(),
             ));

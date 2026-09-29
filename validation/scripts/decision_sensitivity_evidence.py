@@ -392,8 +392,11 @@ jump crossing, an extremum sitting on an event or window edge (a boundary value,
 peak is) and a sampled-schedule extremum time.
 
 Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
-quadrature of its AUC does not converge and is reported as not differentiable; `observed_outcome`
-trajectories, periodic regimens and `ode_output_integral` have no gradient path.
+quadrature of its AUC does not converge and is reported as not differentiable; periodic regimens
+and `ode_output_integral` have no gradient path. An `observed_outcome` trajectory is differentiated
+pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked against central
+differences of the document on the same stream in `decision_sensitivity_fd.rs`); censoring and
+discrete residual families are refused.
 """
     (root / "validation/decision_sensitivity/README.md").write_text(readme)
     if failures:

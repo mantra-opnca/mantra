@@ -162,6 +162,76 @@ pub fn sample_observation_noise(
     sample_observation_noise_with_lag(residual, prediction, None, rng)
 }
 
+/// [`sample_observation_noise`] together with the pathwise derivative `dy/d prediction` of the
+/// drawn value at the *same, fixed* standard-normal draws (issue #66): the reparameterisation
+/// gradient that carries a decision through an observed-outcome sample. `None` when the family
+/// has no such derivative (a discrete or rejection-sampled draw is not differentiable in its
+/// mean); the value is then still the ordinary draw. The draws are consumed in exactly the order
+/// [`sample_observation_noise_with_lag`] consumes them, and the tests pin the two to the same
+/// values.
+pub fn sample_observation_noise_pathwise(
+    residual: &ResidualError,
+    prediction: f64,
+    rng: &mut KeyedRng,
+) -> Result<(f64, Option<f64>)> {
+    Ok(match residual {
+        ResidualError::Additive { sigma_add } => {
+            let z = rng.sample_standard_normal();
+            (prediction + sigma_add * z, Some(1.0))
+        }
+        ResidualError::Proportional { sigma_prop } => {
+            let z = rng.sample_standard_normal();
+            (
+                prediction * (1.0 + sigma_prop * z),
+                Some(1.0 + sigma_prop * z),
+            )
+        }
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let z_prop = rng.sample_standard_normal();
+            let z_add = rng.sample_standard_normal();
+            (
+                prediction * (1.0 + sigma_prop * z_prop) + sigma_add * z_add,
+                Some(1.0 + sigma_prop * z_prop),
+            )
+        }
+        ResidualError::Power { sigma_prop, power } => {
+            let z = rng.sample_standard_normal();
+            let sigma = sigma_prop * prediction.abs().powf(*power);
+            // d sigma / d prediction = sigma_prop * power * |p|^(power - 1) * sign(p); the noise
+            // scale has a kink (or a singularity) at zero, where no derivative is claimed.
+            let slope = (prediction != 0.0).then(|| {
+                let d_sigma =
+                    sigma_prop * power * prediction.abs().powf(power - 1.0) * prediction.signum();
+                1.0 + d_sigma * z
+            });
+            (prediction + sigma * z, slope)
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let z = rng.sample_standard_normal();
+            let sigma = sigma_add + sigma_prop * prediction.abs();
+            let slope = (prediction != 0.0).then(|| 1.0 + sigma_prop * prediction.signum() * z);
+            (prediction + sigma * z, slope)
+        }
+        ResidualError::LogNormal { sigma_log } => {
+            if prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal residual error requires strictly positive prediction".into(),
+                ));
+            }
+            let z = rng.sample_standard_normal();
+            let value = (prediction.ln() + sigma_log * z).exp();
+            (value, Some(value / prediction))
+        }
+        other => (sample_observation_noise(other, prediction, rng)?, None),
+    })
+}
+
 /// Draws an *aggregate* record's reported summary (issue #206).
 ///
 /// A summary is not one draw from the per-observation residual model; it is a draw from the
@@ -2946,6 +3016,47 @@ mod tests {
                     .collect::<Vec<_>>(),
                 "a different seed must draw a different period latent, changing predictions"
             );
+        }
+    }
+
+    /// The pathwise sampler (issue #66) draws exactly what the ordinary sampler draws, and its
+    /// derivative is the derivative of the drawn value in the prediction at fixed draws.
+    #[test]
+    fn pathwise_noise_matches_the_sampler_and_its_own_finite_difference() {
+        let families = [
+            ResidualError::Additive { sigma_add: 0.4 },
+            ResidualError::Proportional { sigma_prop: 0.3 },
+            ResidualError::Combined {
+                sigma_add: 0.2,
+                sigma_prop: 0.25,
+            },
+            ResidualError::Power {
+                sigma_prop: 0.3,
+                power: 0.7,
+            },
+            ResidualError::CombinedSd {
+                sigma_add: 0.2,
+                sigma_prop: 0.25,
+            },
+            ResidualError::LogNormal { sigma_log: 0.3 },
+        ];
+        let stream = || crate::rng::KeyedRng::new(11, None, 0, "s1", "pathwise-test");
+        for family in &families {
+            for prediction in [0.8_f64, 3.5, 12.0] {
+                let (value, slope) =
+                    sample_observation_noise_pathwise(family, prediction, &mut stream()).unwrap();
+                let plain = sample_observation_noise(family, prediction, &mut stream()).unwrap();
+                assert_eq!(value, plain, "{family:?} at {prediction}: draws diverged");
+                let h = 1e-6 * prediction;
+                let up = sample_observation_noise(family, prediction + h, &mut stream()).unwrap();
+                let down = sample_observation_noise(family, prediction - h, &mut stream()).unwrap();
+                let expected = (up - down) / (2.0 * h);
+                let slope = slope.expect("a Gaussian-family draw has a pathwise derivative");
+                assert!(
+                    (slope - expected).abs() <= 1e-6 * (1.0 + expected.abs()),
+                    "{family:?} at {prediction}: {slope} vs finite difference {expected}"
+                );
+            }
         }
     }
 }
