@@ -693,6 +693,54 @@ pub struct CategoricalConditionTarget {
     pub not_equal_to: Option<String>,
 }
 
+/// Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never
+/// interchangeable defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OmegaForm {
+    /// `Omega_ij`: variance on the diagonal, covariance off it.
+    Variance,
+    /// `sqrt(Omega_ii)` on the diagonal, correlation off it.
+    Sd,
+}
+
+/// Form of an `Expression::Sigma` read (issue #97).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SigmaForm {
+    /// The residual parameter as declared.
+    Scale,
+    /// The declared parameter squared.
+    Variance,
+}
+
+/// The cell an `Expression::Omega` reads (boxed in the variant to keep `Expression` small).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OmegaCell {
+    pub block: SemanticId,
+    pub row: SemanticId,
+    pub col: SemanticId,
+    pub form: OmegaForm,
+}
+
+/// Synthetic `fixed`-map key an `Expression::Omega` leaf resolves through (issue #97).
+pub fn omega_leaf_synthetic_id(
+    block: &SemanticId,
+    row: &SemanticId,
+    col: &SemanticId,
+    form: OmegaForm,
+) -> SemanticId {
+    let form = match form {
+        OmegaForm::Variance => "variance",
+        OmegaForm::Sd => "sd",
+    };
+    SemanticId(format!(
+        "__omega::{}::{}::{}::{form}",
+        block.0, row.0, col.0
+    ))
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Expression {
@@ -819,6 +867,21 @@ pub enum Expression {
     MixtureClassEquals {
         mixture: SemanticId,
         class: SemanticId,
+    },
+    /// A random-effect covariance cell, read as a number (issue #97). `block` names a
+    /// subject-level `random_effects` block and `row`/`col` two of its effects (not indices).
+    /// `form` is mandatory (no default): `variance` is `Omega_ij` (the variance on the diagonal,
+    /// the covariance off it); `sd` is `sqrt(Omega_ii)` on the diagonal and the correlation
+    /// `Omega_ij / sqrt(Omega_ii * Omega_jj)` off it. Resolves through the runtime `fixed` map
+    /// under `omega_leaf_synthetic_id`, like `MixtureClassEquals`.
+    Omega(Box<OmegaCell>),
+    /// A residual parameter read in an explicit form (issue #97): `scale` is the parameter as
+    /// declared, `variance` its square. Sugar: `compile()` rewrites it to `fixed` (and
+    /// `multiply` for `variance`) after validating that `id` is a residual parameter, so it never
+    /// reaches an evaluator.
+    Sigma {
+        id: SemanticId,
+        form: SigmaForm,
     },
     Add {
         args: Vec<Expression>,
@@ -4129,6 +4192,12 @@ pub struct ExecutableModelPlan {
     /// evaluation pass within the same subject, and `with_covariates` *replaces* its map wholesale
     /// — reusing it here would silently wipe a subject's already-bound covariate values).
     pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
+    /// Values of every `Expression::Omega` cell the model reads, keyed by
+    /// `omega_leaf_synthetic_id` (issue #97). Computed by `compile()` from the plan's own Omega, so
+    /// `with_omega` (which recompiles) keeps it current. Constants (zero derivative row) in every
+    /// seeded evaluation until the omega leaf is differentiated; empty for every model that reads
+    /// no cell, a provable no-op for every consumer.
+    pub omega_leaf_values: BTreeMap<SemanticId, f64>,
     /// Covariate ids resolved against a declared **event series** rather than a time-invariant
     /// declaration (issue #60, Stage 2), mapping covariate id to the underlying series id. Empty
     /// for every plan `compile()` produces and for every subject with only time-invariant
@@ -6156,7 +6225,11 @@ fitter never touches"
         // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
-        for (id, value) in &self.resolved_covariates {
+        for (id, value) in self
+            .resolved_covariates
+            .iter()
+            .chain(&self.omega_leaf_values)
+        {
             fixed.insert(
                 id.clone(),
                 HigherOrderDual::constant_through_order_graded(
@@ -6278,7 +6351,11 @@ fitter never touches"
         // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
-        for (id, value) in &self.resolved_covariates {
+        for (id, value) in self
+            .resolved_covariates
+            .iter()
+            .chain(&self.omega_leaf_values)
+        {
             fixed.insert(
                 id.clone(),
                 HigherOrderDual::constant_through_order_graded(
@@ -6414,7 +6491,11 @@ fitter never touches"
         // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
         // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
         // `SecondOrderDual`, which have no grading concept to mismatch.
-        for (id, value) in &self.resolved_covariates {
+        for (id, value) in self
+            .resolved_covariates
+            .iter()
+            .chain(&self.omega_leaf_values)
+        {
             fixed.insert(
                 id.clone(),
                 HigherOrderDual::constant_through_order_graded(
@@ -9998,6 +10079,21 @@ fn lower_tape_expression(
                 slot
             }
         }
+        Expression::Omega(cell) => {
+            let synthetic = omega_leaf_synthetic_id(&cell.block, &cell.row, &cell.col, cell.form);
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
+        Expression::Sigma { .. } => {
+            return Err(MantraError::Validation(
+                "sigma leaf must be desugared before tape lowering".into(),
+            ))
+        }
         Expression::RandomEffect { id } => {
             if let Some(&slot) = random_slot.get(id) {
                 slot
@@ -10682,6 +10778,20 @@ fn evaluate_expression_forward<T: DualNumber>(
                 ))
             })?
         }
+        Expression::Omega(cell) => {
+            let synthetic = omega_leaf_synthetic_id(&cell.block, &cell.row, &cell.col, cell.form);
+            fixed.get(&synthetic).cloned().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
+        Expression::Sigma { .. } => {
+            return Err(MantraError::Validation(
+                "sigma leaf must be desugared before evaluation".into(),
+            ))
+        }
         Expression::RandomEffect { id } => random
             .get(id)
             .cloned()
@@ -11114,6 +11224,20 @@ fn evaluate_expression(
                     synthetic.0
                 ))
             })?
+        }
+        Expression::Omega(cell) => {
+            let synthetic = omega_leaf_synthetic_id(&cell.block, &cell.row, &cell.col, cell.form);
+            *fixed.get(&synthetic).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
+        Expression::Sigma { .. } => {
+            return Err(MantraError::Validation(
+                "sigma leaf must be desugared before evaluation".into(),
+            ))
         }
         Expression::RandomEffect { id } => *random
             .get(id)
@@ -11836,6 +11960,182 @@ pub fn categorical_covariate_equality_synthetic_id(id: &SemanticId, value: &str)
 /// running, never a data binding.
 pub fn mixture_class_equality_synthetic_id(mixture: &SemanticId, class: &SemanticId) -> SemanticId {
     SemanticId(format!("__mixture_eq::{}::{}", mixture.0, class.0))
+}
+
+/// Every JSON object in `value` whose `op` tag is `op` (used to find leaves without threading a
+/// new walker through every expression-bearing structure).
+fn collect_op_objects<'a>(
+    value: &'a serde_json::Value,
+    op: &str,
+    out: &mut Vec<&'a serde_json::Map<String, serde_json::Value>>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some(op) {
+                out.push(object);
+            }
+            for child in object.values() {
+                collect_op_objects(child, op, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_op_objects(item, op, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn omega_leaf_fields(
+    object: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(SemanticId, SemanticId, SemanticId, OmegaForm)> {
+    let text = |key: &str| {
+        object
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(|v| SemanticId(v.to_owned()))
+            .ok_or_else(|| MantraError::Validation(format!("omega leaf is missing `{key}`")))
+    };
+    let form = match object.get("form").and_then(serde_json::Value::as_str) {
+        Some("variance") => OmegaForm::Variance,
+        Some("sd") => OmegaForm::Sd,
+        _ => {
+            return Err(MantraError::Validation(
+                "omega leaf `form` must be `variance` or `sd`".into(),
+            ))
+        }
+    };
+    Ok((text("block")?, text("row")?, text("col")?, form))
+}
+
+/// Validates every `omega`/`sigma` leaf against the authored model (issue #97). An `omega` leaf
+/// must name the subject-level block and two of its effects, and is rejected where its value would
+/// be ambiguous or wrong (a block with per-class covariance overrides). A `sigma` leaf must name
+/// a residual parameter.
+fn validate_omega_sigma_leaves(model: &ScientificModel) -> Result<()> {
+    let value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    let mut omegas = Vec::new();
+    collect_op_objects(&value, "omega", &mut omegas);
+    for object in omegas {
+        let (block_id, row, col, _) = omega_leaf_fields(object)?;
+        let block = model
+            .random_effects
+            .iter()
+            .find(|block| block.id == block_id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "omega leaf names unknown random-effect block {}",
+                    block_id.0
+                ))
+            })?;
+        if !block.level.is_subject() {
+            return Err(MantraError::Unsupported(format!(
+                "omega leaf on non-subject block {} is not supported (only the subject-level \
+block's covariance can be read) — issue #97",
+                block_id.0
+            )));
+        }
+        for effect in [&row, &col] {
+            if !block.effects.contains(effect) {
+                return Err(MantraError::Validation(format!(
+                    "omega leaf effect {} is not in block {}",
+                    effect.0, block_id.0
+                )));
+            }
+        }
+        if model.population_mixture.as_ref().is_some_and(|mixture| {
+            mixture.classes.iter().any(|class| {
+                class
+                    .random_effect_covariance_overrides
+                    .contains_key(&block_id)
+            })
+        }) {
+            return Err(MantraError::Unsupported(format!(
+                "omega leaf on block {} with per-class covariance overrides is not supported — \
+the cell would be class-dependent (issue #97)",
+                block_id.0
+            )));
+        }
+    }
+    let mut sigmas = Vec::new();
+    collect_op_objects(&value, "sigma", &mut sigmas);
+    for object in sigmas {
+        let id = object
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let parameter = model.parameters.iter().find(|p| p.id.0 == id);
+        match parameter {
+            Some(p) if p.role == ParameterRole::Residual => {}
+            Some(_) => {
+                return Err(MantraError::Validation(format!(
+                    "sigma leaf names structural parameter {id}; use `fixed` for a structural \
+parameter"
+                )))
+            }
+            None => {
+                return Err(MantraError::Validation(format!(
+                    "sigma leaf names unknown parameter {id}"
+                )))
+            }
+        }
+    }
+    Ok(())
+}
+
+/// One cell of `covariance` in `form`. `sd` on a non-positive diagonal is an explicit error.
+fn omega_cell_value(covariance: &[Vec<f64>], i: usize, j: usize, form: OmegaForm) -> Result<f64> {
+    match form {
+        OmegaForm::Variance => Ok(covariance[i][j]),
+        OmegaForm::Sd => {
+            let (vi, vj) = (covariance[i][i], covariance[j][j]);
+            if vi <= 0.0 || vj <= 0.0 {
+                return Err(MantraError::Validation(
+                    "omega `sd` form requires a positive variance on the referenced diagonal \
+cell(s)"
+                        .into(),
+                ));
+            }
+            Ok(if i == j {
+                vi.sqrt()
+            } else {
+                covariance[i][j] / (vi * vj).sqrt()
+            })
+        }
+    }
+}
+
+/// Values of every `omega` cell the model reads, from `block`'s covariance (issue #97).
+fn omega_leaf_values_for(
+    model: &ScientificModel,
+    block: &RandomEffectBlock,
+) -> Result<BTreeMap<SemanticId, f64>> {
+    let value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    let mut omegas = Vec::new();
+    collect_op_objects(&value, "omega", &mut omegas);
+    let mut out = BTreeMap::new();
+    for object in omegas {
+        let (block_id, row, col, form) = omega_leaf_fields(object)?;
+        if block_id != block.id {
+            continue;
+        }
+        let position = |effect: &SemanticId| {
+            block
+                .effects
+                .iter()
+                .position(|e| e == effect)
+                .ok_or_else(|| MantraError::Validation("omega leaf effect not in block".into()))
+        };
+        let (i, j) = (position(&row)?, position(&col)?);
+        out.insert(
+            omega_leaf_synthetic_id(&block_id, &row, &col, form),
+            omega_cell_value(&block.covariance, i, j, form)?,
+        );
+    }
+    Ok(out)
 }
 
 /// Every `(mixture, class)` pair a `mixture_class_equals` node anywhere in `model`'s serialized
@@ -12692,6 +12992,9 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
+        // desugars away.
+        validate_omega_sigma_leaves(self)?;
         // `gauss_hermite_cohort` desugars into `population_mixture` first, since it emits
         // `MixtureSelect` nodes the very next pass eliminates (issue #175).
         let desugared_gauss_hermite_cohort = self.desugar_gauss_hermite_cohort()?;
@@ -13175,6 +13478,10 @@ the endpoint's structural prediction would never enter the likelihood"
             }
         }
         validate_covariance(&block.covariance, block.effects.len(), true)?;
+        // Issue #97: resolve every `omega` cell the model reads, so the compile-time self-check
+        // sees real values and every seeded evaluation resolves the leaf.
+        let omega_leaf_values = omega_leaf_values_for(self, block)?;
+        fixed.extend(omega_leaf_values.iter().map(|(id, v)| (id.clone(), *v)));
         let omega_replicas = resolve_covariance_replication(block)?;
         // The occasion block's own id/effects are registered for global uniqueness here (issue
         // #52 Stage 2); `occasion_block()` already validated its rule, covariance, and likelihood
@@ -14157,6 +14464,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             rho_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
             resolved_mixture_class: BTreeMap::new(),
+            omega_leaf_values,
             series_backed_covariates: BTreeMap::new(),
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
@@ -15082,6 +15390,8 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
+        | Expression::Sigma { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -15286,6 +15596,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -15295,6 +15606,15 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Dt
         | Expression::Summary { .. }
         | Expression::HasSummary { .. } => expression.clone(),
+        Expression::Sigma { id, form } => match form {
+            SigmaForm::Scale => Expression::Fixed { id: id.clone() },
+            SigmaForm::Variance => Expression::Multiply {
+                args: vec![
+                    Expression::Fixed { id: id.clone() },
+                    Expression::Fixed { id: id.clone() },
+                ],
+            },
+        },
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -15710,6 +16030,8 @@ fn resolve_categorical_selects(
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
+        | Expression::Sigma { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -16001,6 +16323,8 @@ fn mask_transformed_random_effects(
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
+        | Expression::Sigma { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -16264,6 +16588,8 @@ fn substitute_random_effect_transforms(
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
+        | Expression::Sigma { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -16412,6 +16738,8 @@ fn substitute_fixed_parameters(
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. }
+        | Expression::Omega(_)
+        | Expression::Sigma { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -17453,7 +17781,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
         | Expression::MixtureClassEquals { .. } => true,
-        Expression::Fixed { .. }
+        // Omega/sigma cells are parameter-dependent (issue #97): a `select` may not compare them.
+        Expression::Omega(_)
+        | Expression::Sigma { .. }
+        | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
@@ -17601,6 +17932,9 @@ fn visit_expression_references(
         // pass), while class names are still available; by the time this leaf exists at all, it
         // has already been validated (issue #175).
         Expression::MixtureClassEquals { .. } => Ok(()),
+        // Block/effect names are checked model-wide before desugaring
+        // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
+        Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -18981,6 +19315,57 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
         Ok(scoped)
     }
 
+    /// Descriptions of every `omega`/`sigma` leaf read whose value is a *free* estimated quantity
+    /// but is seeded as a constant (zero derivative) by the current evaluators (issue #97): an
+    /// `omega` cell not fully inside one held group, and a `sigma` read in an individual-parameter
+    /// or component expression whose residual parameter is not held. (A `sigma` inside an
+    /// endpoint's own likelihood is dual-seeded with the residual coordinates and is not listed.)
+    /// Fitting and information entry points reject a non-empty result rather than differentiate
+    /// through a constant.
+    pub fn free_omega_sigma_reads(&self) -> Vec<String> {
+        let Ok(value) = serde_json::to_value(&self.model) else {
+            return Vec::new();
+        };
+        let mut reads = Vec::new();
+        let mut omegas = Vec::new();
+        collect_op_objects(&value, "omega", &mut omegas);
+        for object in omegas {
+            let Ok((_, row, col, _)) = omega_leaf_fields(object) else {
+                continue;
+            };
+            let index = |effect: &SemanticId| self.eta_ids.iter().position(|e| e == effect);
+            let (Some(i), Some(j)) = (index(&row), index(&col)) else {
+                continue;
+            };
+            let held = self
+                .omega_held
+                .iter()
+                .any(|group| group.indices.contains(&i) && group.indices.contains(&j));
+            if !held {
+                reads.push(format!("omega[{}, {}]", row.0, col.0));
+            }
+        }
+        for section in ["individual_parameters", "components"] {
+            let Some(part) = value.get(section) else {
+                continue;
+            };
+            let mut sigmas = Vec::new();
+            collect_op_objects(part, "sigma", &mut sigmas);
+            for object in sigmas {
+                let id = object
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
+                if !self.held_residual_parameter_ids.iter().any(|h| h.0 == id) {
+                    reads.push(format!("sigma {id} (outside its likelihood)"));
+                }
+            }
+        }
+        reads.sort();
+        reads.dedup();
+        reads
+    }
+
     /// Merges `self.resolved_covariates` and `self.resolved_mixture_class` (issue #175) into a
     /// `fixed`-shaped value map, at the same derivative width the map already carries (issue #60,
     /// Stage 1) — every "individual values" entry point's own `fixed` assembly from
@@ -18993,7 +19378,10 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
     /// zero-point self-check, or a model that reads neither) — a provable no-op for every existing
     /// caller until `with_covariates`/`with_mixture_class` is used.
     fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
-        if self.resolved_covariates.is_empty() && self.resolved_mixture_class.is_empty() {
+        if self.resolved_covariates.is_empty()
+            && self.resolved_mixture_class.is_empty()
+            && self.omega_leaf_values.is_empty()
+        {
             return;
         }
         let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
@@ -19001,6 +19389,7 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
             self.resolved_covariates
                 .iter()
                 .chain(self.resolved_mixture_class.iter())
+                .chain(self.omega_leaf_values.iter())
                 .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
         );
     }
@@ -29404,5 +29793,131 @@ but the order-{} entry is {}",
         });
         let error = model.compile().unwrap_err().to_string();
         assert!(error.contains("mutually exclusive"), "{error}");
+    }
+
+    // ---- Issue #97: omega / sigma leaves --------------------------------------------------
+
+    fn omega_leaf(row: &str, col: &str, form: OmegaForm) -> Expression {
+        Expression::Omega(Box::new(OmegaCell {
+            block: SemanticId("OMEGA".into()),
+            row: SemanticId(row.into()),
+            col: SemanticId(col.into()),
+            form,
+        }))
+    }
+
+    /// `CL_i = TCL * leaf`, `V_i = V * sigma_leaf`, correlated omega with variances .04/.09, cov .03.
+    fn omega_sigma_model(cl_leaf: Expression, v_leaf: Expression) -> ScientificModel {
+        let mut model = mixture_base_model();
+        model.random_effects[0].covariance = vec![vec![0.04, 0.03], vec![0.03, 0.09]];
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![fixed("TCL"), cl_leaf],
+        };
+        model.individual_parameters[1].expression = Expression::Multiply {
+            args: vec![fixed("V"), v_leaf],
+        };
+        model
+    }
+
+    fn cl_and_v(model: &ScientificModel) -> (f64, f64) {
+        let values = model
+            .compile()
+            .expect("compiles")
+            .individual_values(&[0.0, 0.0])
+            .expect("evaluates");
+        (values.clearance.value, values.volume.value)
+    }
+
+    #[test]
+    fn omega_leaf_reads_variance_sd_covariance_and_correlation_distinctly() {
+        let cases = [
+            (omega_leaf("ETA_CL", "ETA_CL", OmegaForm::Variance), 0.04),
+            (omega_leaf("ETA_CL", "ETA_CL", OmegaForm::Sd), 0.2),
+            (omega_leaf("ETA_CL", "ETA_V", OmegaForm::Variance), 0.03),
+            (omega_leaf("ETA_V", "ETA_CL", OmegaForm::Variance), 0.03),
+            (omega_leaf("ETA_CL", "ETA_V", OmegaForm::Sd), 0.5),
+            (omega_leaf("ETA_V", "ETA_V", OmegaForm::Sd), 0.3),
+        ];
+        for (leaf, expected) in cases {
+            let (cl, _) = cl_and_v(&omega_sigma_model(
+                leaf.clone(),
+                Expression::Constant { value: 1.0 },
+            ));
+            assert!((cl - 4.0 * expected).abs() < 1e-12, "{leaf:?}: {cl}");
+        }
+    }
+
+    #[test]
+    fn sigma_leaf_reads_scale_and_variance_distinctly() {
+        for (form, expected) in [(SigmaForm::Scale, 0.1), (SigmaForm::Variance, 0.01)] {
+            let sigma = Expression::Sigma {
+                id: SemanticId("SIGMA_PROP".into()),
+                form,
+            };
+            let (_, v) = cl_and_v(&omega_sigma_model(
+                Expression::Constant { value: 1.0 },
+                sigma,
+            ));
+            assert!((v - 20.0 * expected).abs() < 1e-12, "{form:?}: {v}");
+        }
+    }
+
+    #[test]
+    fn omega_leaf_follows_with_omega_recompilation() {
+        let model = omega_sigma_model(
+            omega_leaf("ETA_CL", "ETA_CL", OmegaForm::Variance),
+            Expression::Constant { value: 1.0 },
+        );
+        let plan = model.compile().unwrap();
+        let updated = plan
+            .with_omega(&[vec![0.16, 0.0], vec![0.0, 0.09]])
+            .unwrap();
+        let cl = updated
+            .individual_values(&[0.0, 0.0])
+            .unwrap()
+            .clearance
+            .value;
+        assert!((cl - 4.0 * 0.16).abs() < 1e-12, "{cl}");
+    }
+
+    #[test]
+    fn omega_sigma_leaves_reject_invalid_references() {
+        let ok = Expression::Constant { value: 1.0 };
+        let bad_effect = omega_sigma_model(
+            omega_leaf("ETA_CL", "NOPE", OmegaForm::Variance),
+            ok.clone(),
+        );
+        assert!(bad_effect
+            .compile()
+            .unwrap_err()
+            .to_string()
+            .contains("NOPE"));
+        let mut bad_block = omega_sigma_model(
+            omega_leaf("ETA_CL", "ETA_CL", OmegaForm::Variance),
+            ok.clone(),
+        );
+        bad_block.individual_parameters[0].expression = Expression::Omega(Box::new(OmegaCell {
+            block: SemanticId("MISSING".into()),
+            row: SemanticId("ETA_CL".into()),
+            col: SemanticId("ETA_CL".into()),
+            form: OmegaForm::Variance,
+        }));
+        assert!(bad_block.compile().is_err());
+        let structural_sigma = omega_sigma_model(
+            ok.clone(),
+            Expression::Sigma {
+                id: SemanticId("TCL".into()),
+                form: SigmaForm::Scale,
+            },
+        );
+        assert!(structural_sigma
+            .compile()
+            .unwrap_err()
+            .to_string()
+            .contains("structural"));
+        // sd form of a zero-variance diagonal is an explicit error, not NaN/inf.
+        let mut zero = omega_sigma_model(omega_leaf("ETA_CL", "ETA_V", OmegaForm::Sd), ok);
+        zero.random_effects[0].covariance = vec![vec![0.04, 0.0], vec![0.0, 0.0]];
+        assert!(zero.compile().is_err());
     }
 }

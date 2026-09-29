@@ -301,6 +301,30 @@ right and interval records the same way, pointing at the `distribution` family `
 all three. `exponential_tte` right-censors on `uloq` (`-ln S(t) = h * uloq`); it no longer reads
 `lloq`.
 
+**Omega and sigma leaves (issue #97).** Two numeric leaves read the model's own variability
+parameters, legal wherever an expression is legal, each with a mandatory `form` (no default, so the
+variance and SD scales are never conflated):
+
+- `{"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_V", "form": "variance" | "sd"}` reads
+  one cell of the **subject-level** block's covariance, named by effect (not index). `variance` is
+  `Omega_ij` (variance on the diagonal, covariance off it, symmetric in `row`/`col`); `sd` is
+  `sqrt(Omega_ii)` on the diagonal and the correlation `Omega_ij / sqrt(Omega_ii Omega_jj)` off it,
+  and is an explicit error where a diagonal it needs is not positive. An occasion/period/group block,
+  a block with per-class `random_effect_covariance_overrides`, and an unknown block or effect are
+  explicit errors. The value follows `with_omega` (which recompiles). A `select` may not compare it.
+- `{"op": "sigma", "id": "SIGMA_ADD", "form": "scale" | "variance"}` reads a **residual** parameter as
+  declared (`scale`) or squared (`variance`); a structural parameter is an error (use `fixed`). It is
+  sugar for `fixed` (and `multiply` of it by itself) and never reaches an evaluator. There is no
+  off-diagonal sigma: residual parameters have no covariance structure.
+
+*Current derivative contract.* The leaves are evaluated exactly (simulation, `evaluate-population`,
+diagnostics) but seeded as constants, so the gradient/Hessian/information machinery would omit
+`d(prediction)/d(omega, sigma)`. Every fitting and information entry point therefore rejects a plan
+that reads a **free** `omega` cell or a free `sigma` outside its own endpoint's likelihood
+(`mantra_engine::reject_free_omega_sigma_reads`); a cell inside one held group, a held `sigma`, and a
+`sigma` inside its own likelihood (already dual-seeded with the residual coordinates) are accepted.
+Differentiating the free case is tracked on #97.
+
 **Observed lag (issue #82, stage 6).** A likelihood expression may condition a record on the previous
 observed value of the same subject and endpoint through three data leaves: `lag` (that value), `dt`
 (the time elapsed since it) and `has_lag` (1 when the record has a lag, else 0). The lag rule is strict:

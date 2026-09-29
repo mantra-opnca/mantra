@@ -780,6 +780,7 @@ pub fn reject_population_mixture_for_fitting(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
+    reject_free_omega_sigma_reads(model, entry_point)?;
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not yet support fitting a population_mixture model (issue #175): \
@@ -789,6 +790,25 @@ support it for point evaluation, diagnostics, and simulation"
         )));
     }
     Ok(())
+}
+
+/// Rejects a plan that reads a *free* `omega`/`sigma` leaf (issue #97) at a fitting or
+/// information entry point. The leaves are seeded as constants, so a gradient, Hessian or
+/// information computed through one would silently omit `d(prediction)/d(omega, sigma)`; a
+/// plan whose reads are all held (or a sigma read inside its own likelihood) passes. Called by
+/// [`reject_population_mixture_for_fitting`] and [`reject_population_mixture_for_information`],
+/// which every such entry point already calls.
+pub fn reject_free_omega_sigma_reads(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    let reads = model.free_omega_sigma_reads();
+    if reads.is_empty() {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(format!(
+        "{entry_point} does not yet differentiate through omega/sigma leaves (issue #97): {} \
+is read by an expression but seeded as a constant, so its gradient/information would omit \
+d(prediction)/d(omega, sigma). Hold the referenced parameter(s) or evaluate/simulate only",
+        reads.join(", ")
+    )))
 }
 
 /// Rejects a `population_mixture`-bearing plan at an *information/Fisher* entry point (issue
@@ -806,6 +826,7 @@ pub fn reject_population_mixture_for_information(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
+    reject_free_omega_sigma_reads(model, entry_point)?;
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point} does not yet support information/Fisher computation for a \

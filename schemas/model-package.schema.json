@@ -927,6 +927,58 @@
         },
         {
           "additionalProperties": false,
+          "description": "A random-effect covariance cell, read as a number (issue #97). `block` names a\nsubject-level `random_effects` block and `row`/`col` two of its effects (not indices).\n`form` is mandatory (no default): `variance` is `Omega_ij` (the variance on the diagonal,\nthe covariance off it); `sd` is `sqrt(Omega_ii)` on the diagonal and the correlation\n`Omega_ij / sqrt(Omega_ii * Omega_jj)` off it. Resolves through the runtime `fixed` map\nunder `omega_leaf_synthetic_id`, like `MixtureClassEquals`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "col": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/OmegaForm"
+            },
+            "op": {
+              "const": "omega",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "block",
+            "row",
+            "col",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A residual parameter read in an explicit form (issue #97): `scale` is the parameter as\ndeclared, `variance` its square. Sugar: `compile()` rewrites it to `fixed` (and\n`multiply` for `variance`) after validating that `id` is a residual parameter, so it never\nreaches an evaluator.",
+          "properties": {
+            "form": {
+              "$ref": "#/$defs/SigmaForm"
+            },
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "sigma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -3610,6 +3662,21 @@
         }
       ]
     },
+    "OmegaForm": {
+      "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
+      "oneOf": [
+        {
+          "const": "variance",
+          "description": "`Omega_ij`: variance on the diagonal, covariance off it.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "`sqrt(Omega_ii)` on the diagonal, correlation off it.",
+          "type": "string"
+        }
+      ]
+    },
     "ParallelAbsorptionPathway": {
       "oneOf": [
         {
@@ -4436,6 +4503,21 @@
             "smooth"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "SigmaForm": {
+      "description": "Form of an `Expression::Sigma` read (issue #97).",
+      "oneOf": [
+        {
+          "const": "scale",
+          "description": "The residual parameter as declared.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "The declared parameter squared.",
+          "type": "string"
         }
       ]
     },

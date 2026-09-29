@@ -161,6 +161,10 @@ impl Checker<'_> {
             // An eta is a plain number: the exponent of `CL * exp(eta)` or an additive shift in
             // the parameter's own unit (`THETA + eta`), so it adapts like a literal.
             E::RandomEffect { .. } => Ty::Scalar,
+            // Etas are plain numbers, so their covariance cells adapt like literals (issue #97).
+            E::Omega(_) => Ty::Scalar,
+            // Desugared to `fixed` before the check runs; never seen here.
+            E::Sigma { .. } => Ty::Free,
             E::HasLag
             | E::HasSummary { .. }
             | E::HasCovariateOccurred { .. }
