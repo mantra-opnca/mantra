@@ -29,7 +29,7 @@ positive tolerance because its feasible set would otherwise be one point. The lo
 | quantity | MANTRA | closed form |
 |---|---|---|
 | dose (mg) | 18.0046 | 18.0046 |
-| level 1 stopped | objective_plateau | gradient tolerance |
+| level 1 stopped | objective_plateau | converged (gradient or plateau) |
 | level 2 stopped | radius_collapsed | on the cap (constraint-limited) |
 | level 2 cap (level-1 cost + tol) | 0.4573273 | 0.4573273 |
 

@@ -3,7 +3,7 @@
   "model_id": "decision-oral-allometric",
   "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
   "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
-  "request_hash": "bc3b62e02fa3a973eaac2b1d6a8b228f1f13f0542e2b7efd3c0300b68da3dce0",
+  "request_hash": "de5fafee6ec6cca897b6d3d32485fd7ef957d49c8f4532639a6d768a9cc883ba",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -74,6 +74,13 @@
       "kind": "enumerate",
       "max_candidates": 100000,
       "separable": false
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false
     }
   },
   "provenance": {
@@ -83,6 +90,8 @@
     "population": "Typical",
     "candidates_attempted": 6,
     "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
     "threads": 0,
     "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
   },

@@ -48,7 +48,8 @@ nonsingular decision Hessian and a stable active set.
 
 ## C. Draw-and-reoptimize, discrete decision (5 mg tablet grid, 5-120 mg)
 
-Selection frequencies (independent per-draw best grid value in parentheses):
+Selection frequencies against the independent per-draw best grid value:
+
 | selected dose (mg) | draws (MANTRA) | draws (independent) |
 |---|---|---|
 | 70.0 | 2 | 2 |

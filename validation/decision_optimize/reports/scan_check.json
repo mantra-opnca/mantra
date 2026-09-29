@@ -3,7 +3,7 @@
   "model_id": "decision-oral-allometric",
   "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
   "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
-  "request_hash": "9395b471b52b8c56039994e86e917d747b5b9611bb146a51d9f1c091c2beb26d",
+  "request_hash": "488aacd4d42e8e3fa743681adb091ebf7fb4b41befd6c5db6cf680cd8a1b38f8",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -77,10 +77,15 @@
       "verify_scan": {
         "points_per_axis": 200,
         "max_candidates": 100000
-      }
+      },
+      "max_branches": 1000
     },
     "sensitivity": {
       "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false
     }
   },
   "provenance": {
@@ -90,6 +95,8 @@
     "population": "Typical",
     "candidates_attempted": 1,
     "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
     "threads": 0,
     "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
   },
@@ -309,6 +316,6 @@
       "optimum_at_least_as_good": true,
       "feasible_points": 200
     },
-    "note": "Riemannian trust region in the chart of a product manifold built from the declared domains; the gradient is the certified forward-mode decision gradient (stage 3); a hard constraint is a trial-acceptance condition, never a hidden penalty."
+    "note": "Riemannian trust region in the chart of a product manifold built from the declared domains; discrete decisions are outer branches, every one attempted and reported; the gradient is the certified forward-mode decision gradient (stage 3); a hard constraint is a trial-acceptance condition, never a hidden penalty."
   }
 }
