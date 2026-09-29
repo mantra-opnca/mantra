@@ -4,11 +4,19 @@ fmt:
     cargo fmt --all
 
 # Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
-# It must stay cheaper than `just validation` (~6 min); keep heavy runs in their own recipes.
+# It must stay cheaper than `just validation` (~6 min); keep heavy runs in their own recipes
+# (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
 check:
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
+
+# On demand (issue #234): the recovery, uncertainty and Laplace-exactness tests that take over ~10 s each
+# in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
+# Release build; run it before closing anything that touches mantra-fit's population-mixture, group/period
+# chain, likelihood-library, MBMA or TTE code paths.
+check-heavy:
+    cargo test --workspace --release -- --ignored
 
 schemas:
     cargo run -p mantra-cli -- schema

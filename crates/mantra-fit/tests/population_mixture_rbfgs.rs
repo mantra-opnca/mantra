@@ -20,6 +20,7 @@ use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
 /// conditional-mode search to a non-positive-definite failure partway through the fit; `±0.05` is
 /// still a materially wrong, shared-looking guess relative to the true 6.0 separation.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_rbfgs() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.05;
@@ -53,6 +54,7 @@ at {fast_start}, fitted to {high}"
 /// identity placeholder) makes the trust-region-free R-BFGS step behave sensibly, not just that
 /// the metric is FD-exact in isolation (`mixture_information.rs`'s own tests cover that).
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_rbfgs() {
     let initial = two_class_mixture_model(
         CL_SLOW,

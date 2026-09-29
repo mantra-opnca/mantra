@@ -19,11 +19,13 @@ fn median(mut values: Vec<f64>) -> f64 {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn library_distributions_recover_their_residual_parameters() {
     recover(scenarios(), &SEEDS);
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn count_mixtures_recover_their_weight_and_component_parameters() {
     let counts = mixed_scenarios()
         .into_iter()
@@ -33,6 +35,7 @@ fn count_mixtures_recover_their_weight_and_component_parameters() {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn a_continuous_mixture_recovers_through_the_quadrature_metric() {
     // The zero-inflated beta's Fisher weight is a quadrature per record, so it runs on three
     // datasets here (the validation README reports all nine).
@@ -44,6 +47,7 @@ fn a_continuous_mixture_recovers_through_the_quadrature_metric() {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn observed_lag_chains_recover_their_transition_parameters() {
     // Issue #82, stage 6: data simulated by the chain sampler, refit through the default `Rtr`.
     // A lag-blind likelihood cannot recover the persistence or autoregression it never sees. Five
@@ -59,6 +63,7 @@ fn observed_lag_chains_recover_their_transition_parameters() {
 /// linearization) got all the way to the validation run before anything said so. Three datasets
 /// here keeps `just check` quick; the validation README reports all nine.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn residual_models_recover_their_residual_parameters() {
     recover(residual_model_scenarios(), &SEEDS[..3]);
 }

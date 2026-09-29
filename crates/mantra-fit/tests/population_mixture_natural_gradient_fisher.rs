@@ -20,6 +20,7 @@ use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
 /// Omega/residual curvature blocks have no negative-curvature escape mechanism at the exact
 /// symmetric saddle).
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_natural_gradient() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -51,6 +52,7 @@ at {fast_start}, fitted to {high}"
 /// `NaturalGradient` + `MixtureWeights::Fit`: recovers the unbalanced 0.3/0.7 split, exercising the
 /// weight-block direction through `omega_and_residual_diagonal_curvature`'s dense-block sibling.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_natural_gradient() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -83,6 +85,7 @@ fn population_mixture_recovery_weights_natural_gradient() {
 /// extension of `eta_predictor` beyond `Rtr`) — same `±0.2` start as
 /// `population_mixture_recovery_natural_gradient`'s own predictor-`Off` test.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_natural_gradient_with_eta_predictor() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -131,6 +134,7 @@ at {fast_start}, fitted to {high}"
 /// #175's further extension, beyond `Rtr`) — same unbalanced-split recovery as
 /// `population_mixture_recovery_weights_natural_gradient`'s own predictor-`Off` test.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_natural_gradient_with_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -183,6 +187,7 @@ fn population_mixture_recovery_weights_natural_gradient_with_eta_predictor() {
 /// (the same class of instability `rbfgs.rs`'s own recovery test hit for the same reason); `±0.05`
 /// is still a materially wrong, shared-looking guess relative to the true 6.0 separation.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_fisher() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.05;
@@ -213,6 +218,7 @@ at {fast_start}, fitted to {high}"
 
 /// `Fisher` + `MixtureWeights::Fit`: recovers the unbalanced 0.3/0.7 split.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_fisher() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -245,6 +251,7 @@ fn population_mixture_recovery_weights_fisher() {
 /// `eta_predictor` beyond `Rtr`) — same `±0.05` start as `population_mixture_recovery_fisher`'s
 /// own predictor-`Off` test, for the same Monte Carlo-metric instability reason documented there.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_fisher_with_eta_predictor() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.05;
@@ -310,6 +317,7 @@ at {fast_start}, fitted to {high}"
 /// (iterations 1-14 all converge; 15+ fails deterministically) demonstrates the capability
 /// robustly rather than papering over the fragility with an unrelated starting-point change.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_fisher_with_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,

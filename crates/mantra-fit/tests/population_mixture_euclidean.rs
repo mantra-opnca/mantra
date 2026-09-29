@@ -17,6 +17,7 @@ use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
 /// `Euclidean` separates `CL_SLOW`/`CL_FAST` from a slightly asymmetric start, with fixed 50/50
 /// weights — mirrors `population_mixture_recovery_lbfgs`'s own starting-point rationale.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_euclidean() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -49,6 +50,7 @@ at {fast_start}, fitted to {high}"
 /// 0.5/0.5 starting guess — exercises `full_gradient`'s weight block through `fit_euclidean`'s
 /// `direction_of` closure and `joint_norm`/`joint_dot`'s weight-aware Armijo check end to end.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_euclidean() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -81,6 +83,7 @@ fn population_mixture_recovery_weights_euclidean() {
 /// `eta_predictor` beyond `Rtr`) — same slightly-asymmetric start as
 /// `population_mixture_recovery_euclidean`'s own predictor-`Off` test.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_euclidean_with_eta_predictor() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -129,6 +132,7 @@ at {fast_start}, fitted to {high}"
 /// further extension, beyond `Rtr`) — same unbalanced-split recovery as
 /// `population_mixture_recovery_weights_euclidean`'s own predictor-`Off` test.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_euclidean_with_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,

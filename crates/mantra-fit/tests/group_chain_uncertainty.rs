@@ -80,6 +80,7 @@ fn package_for(model: &mantra_model::ExecutableModelPlan) -> mantra_model::Model
 /// the sandwich-derived blocks (omega x sigma_tier_0) survives into the reported metric, and that
 /// the qualification/report machinery produces a well-formed report for a genuine 2-tier chain.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn round_trip_reports_uncertainty_with_a_nonzero_cross_term() {
     let population = chain_fit::generate_population(0x81_0081_0081_0D51);
     let start = chain_fit::group_chain_model(
@@ -149,6 +150,7 @@ fn round_trip_reports_uncertainty_with_a_nonzero_cross_term() {
 /// sibling of `group_uncertainty.rs`'s own round-trip test, and the harder of the two cases since
 /// it exercises the flat cross-tier offset rather than the single-tier one.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn estimates_uncertainty_for_a_group_level_residual_effect_binding_on_the_second_tier() {
     let population = chain_fit::generate_population(1);
     let mut model = chain_fit::group_chain_model(
@@ -216,6 +218,7 @@ fn estimates_uncertainty_for_a_group_level_residual_effect_binding_on_the_second
 /// request produces a populated, well-formed report rather than the `Unsupported` rejection this
 /// path used to return by name.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn connection_aware_draws_produce_a_populated_report() {
     let population = chain_fit::generate_population(0x81_0081_0081_0D51);
     let start = chain_fit::group_chain_model(

@@ -204,7 +204,7 @@ Before considering any change to `mantra-model`, `mantra-engine`,
 `mantra-information`, `mantra-fit`, `mantra-geometry`, or the schemas done, run
 `just check` and, if the change touches the model grammar, wire format, or
 fixtures, `just schemas-check` and `just validation` too. `just check` is only a check: like `just validation`
-it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`.
+it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release, ~26 min); run it before closing work on the paths it covers.
 If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
 (`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 

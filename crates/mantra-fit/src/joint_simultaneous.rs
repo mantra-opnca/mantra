@@ -3672,6 +3672,7 @@ mod tests {
     /// hard invariant checked is that both metrics reach the same fixed point whenever both
     /// converge.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn schur_corrected_trust_region_metric_on_tier2_known_slow_replicates() {
         use std::collections::BTreeSet;
 
@@ -3811,6 +3812,7 @@ mod tests {
     /// needed to look. Diagnostic-only: the outcome is not known a priori, so this asserts nothing
     /// beyond "it ran," and its result is written up in the README either way.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn joint_specific_tier2_failures_show_whether_eta_stays_off_mode_through_rejected_steps() {
         use std::collections::BTreeSet;
 
@@ -3966,6 +3968,7 @@ mod tests {
     /// `SubjectStepDisagreement` rejection reason showing up in the trace and the runaway no longer
     /// happening — no new instrumentation needed beyond what round 4 already exposed.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn per_subject_safeguard_prevents_tier2_replicate_0_runaway() {
         use std::collections::BTreeSet;
 
@@ -4134,6 +4137,7 @@ mod tests {
     /// state instead of an astronomical one. That is a real robustness property (no more runaway
     /// to non-physical values), not a complete fix for Tier 2's convergence gap.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls() {
         use std::collections::BTreeSet;
 

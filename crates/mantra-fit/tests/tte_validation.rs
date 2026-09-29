@@ -126,6 +126,7 @@ fn median(mut values: Vec<f64>) -> f64 {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn right_censored_data_recover_the_family_parameters() {
     // Nine independently simulated right-censored datasets per family, each refit from a perturbed
     // start (structural prediction 1.5x off, shape parameter 2x off). The median estimate must be
@@ -165,6 +166,7 @@ fn right_censored_data_recover_the_family_parameters() {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn rtr_and_lbfgs_reach_the_same_optimum_on_every_family() {
     // Issue #200: `Rtr` froze the prediction-bound parameter at its start for `weibull_ph` and
     // `gompertz` and ended at a worse objective than `Lbfgs`. Two optimizers that share no step

@@ -568,6 +568,7 @@ fn fits_a_subject_level_residual_effect_binding() {
 /// The `Group`-level (second-tier, `KAPPA_STUDY`) sibling of the test above — exercises the
 /// multi-tier flat-offset case on the real multi-tier fitter, not just the single-tier one.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn fits_a_group_level_residual_effect_binding_on_the_second_tier() {
     use mantra_model::{ExecutableModelPlan, ResidualEffectBinding, SemanticId as Sid};
 

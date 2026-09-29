@@ -35,6 +35,7 @@ use support::{
 /// correct check is therefore on the *sorted* pair of fitted values, not on `CL_SLOW`/`CL_FAST` by
 /// name — recovering `{2.0, 8.0}` as a set is the actual claim, however the two labels landed.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_rtr() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let initial = two_class_mixture_model(
@@ -76,6 +77,7 @@ at {midpoint}, fitted to {high}"
 /// exercises `Lbfgs`'s own separating behavior fairly. Checked on the sorted pair for the same
 /// label-switching reason as `population_mixture_recovery_rtr`.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_lbfgs() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -116,6 +118,7 @@ the {:.1} starting gap",
 /// mixture fits' separation above is doing real work, not an artifact of always drifting toward
 /// informed-looking starting classes.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_naive_control_does_not_separate() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let population = balanced_truth_population();
@@ -134,6 +137,7 @@ fn population_mixture_naive_control_does_not_separate() {
 /// The `Fit`-weights analogue: recovering `MixtureWeights::Fit`'s unbalanced 0.3/0.7 split from a
 /// misspecified 0.5/0.5 starting guess, through `Rtr`.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_rtr() {
     let initial = two_class_mixture_model(
         CL_SLOW,

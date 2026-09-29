@@ -3348,6 +3348,7 @@ mod tests {
     /// case ("fix KA while fitting CL/V/IIV covariance/residual error"), as opposed to the
     /// previous test's Omega-group case. Uses the default `Rtr` optimizer.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn holding_a_structural_parameter_converges_the_remaining_free_parameters() {
         let initial = perturbed_initial_model();
         let cl_id = initial
@@ -4406,6 +4407,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn fit_fisher_makes_real_progress_on_every_block() {
         // fit_fisher's Omega/residual blocks use a linearized (eta=0) REML-style
         // expected-information metric rather than the observed curvature of the true Laplace
@@ -6301,6 +6303,7 @@ mod tests {
     /// the conditional Gauss-Newton block lets tCG run and reaches a lower objective from the
     /// same start in the same budget.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn conditional_gauss_newton_fixed_metric_unblocks_rtr_on_a_transform_model() {
         let (plan, population) = box_cox_declared_fixture(24);
         let run = |metric| {

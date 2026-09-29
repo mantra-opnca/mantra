@@ -1951,6 +1951,7 @@ pub(crate) mod tests {
     /// `population_mixture` so far (see `fit_rtr`'s own doc comment on the supported policy
     /// combination); every other `OptimizerKind` still rejects explicitly.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn fit_rtr_recovers_separated_mixture_class_typical_clearances() {
         let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
         let initial = mixture_recovery_fixture(
@@ -2012,6 +2013,7 @@ near the degenerate shared starting point {midpoint}"
     /// to end rather than just the theta block. `CL_SLOW`/`CL_FAST` start at their true values here
     /// (unperturbed) so this test isolates weight recovery specifically.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn fit_rtr_recovers_unbalanced_mixture_weights() {
         let initial = mixture_recovery_fixture(
             MIXTURE_TRUTH_CL_SLOW,
@@ -2289,6 +2291,7 @@ near the degenerate shared starting point {midpoint}"
     /// a materially wrong shared-looking guess) breaks that symmetry and is the fair way to exercise
     /// L-BFGS's *own* separating behavior once a gradient actually points that way.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn fit_lbfgs_recovers_separated_mixture_class_typical_clearances() {
         let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
         let slow_start = midpoint - 0.2;
@@ -2350,6 +2353,7 @@ near the {:.1} starting gap",
     /// `full_gradient`'s mixture branch carries the weight-block gradient too, so quasi-Newton
     /// should recover `MixtureWeights::Fit`'s unbalanced split just as well as `Rtr` does.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn fit_lbfgs_recovers_unbalanced_mixture_weights() {
         let initial = mixture_recovery_fixture(
             MIXTURE_TRUTH_CL_SLOW,

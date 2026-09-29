@@ -26,6 +26,7 @@ fn implicit_adjoint_policy() -> RuntimePolicy {
 /// `Lbfgs` + `ImplicitAdjoint` separates `CL_SLOW`/`CL_FAST` from a slightly asymmetric start —
 /// same rationale/offset as `population_mixture_recovery_lbfgs`'s own `FullImplicitClosure` test.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_lbfgs_implicit_adjoint() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -69,6 +70,7 @@ at {fast_start}, fitted to {high}"
 /// `Lbfgs` + `ImplicitAdjoint` + `MixtureWeights::Fit`: recovers the unbalanced 0.3/0.7 split,
 /// exercising the adjoint backend's own weight-block gradient end to end.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_lbfgs_implicit_adjoint() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -116,6 +118,7 @@ fn population_mixture_recovery_weights_lbfgs_implicit_adjoint() {
 /// `mixture_matrix_free_hessian_action_matches_dense_hessian_action_fixed_weights` test), so it
 /// escapes the same saddle via the same negative-curvature mechanism, not a different one.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_rtr_implicit_adjoint() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let initial = two_class_mixture_model(
@@ -158,6 +161,7 @@ at {midpoint}, fitted to {high}"
 /// weight block's small dense Hessian/theta-cross splice (`mixture_hessian_vector.rs`'s
 /// `MixtureWeightHessianBlock`) inside the matrix-free operator, not just its gradient.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn population_mixture_recovery_weights_rtr_implicit_adjoint() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -201,6 +205,7 @@ fn population_mixture_recovery_weights_rtr_implicit_adjoint() {
 /// `population_mixture_recovery.rs`): `Rtr`'s trust-region step still escapes the saddle via
 /// negative curvature regardless of whether the predictor is on.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn rtr_recovers_population_mixture_with_nondefault_eta_predictor() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let initial = two_class_mixture_model(
@@ -248,6 +253,7 @@ at {midpoint}, fitted to {high}"
 /// (gradient-only optimizers can't escape the exact-midpoint saddle via curvature, predictor or
 /// not, so the fair comparison point stays the same).
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn lbfgs_recovers_population_mixture_with_nondefault_eta_predictor() {
     let midpoint = 0.5 * (CL_SLOW + CL_FAST);
     let slow_start = midpoint - 0.2;
@@ -304,6 +310,7 @@ at {fast_start}, fitted to {high}"
 /// as `population_mixture_recovery_weights_rtr` (`population_mixture_recovery.rs`), the
 /// predictor-`Off` evidence this extends.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn rtr_recovers_population_mixture_fit_weights_with_nondefault_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,
@@ -354,6 +361,7 @@ fn rtr_recovers_population_mixture_fit_weights_with_nondefault_eta_predictor() {
 /// `MixtureWeights::Fixed` + `eta_predictor` convention (`lbfgs_recovers_population_mixture_with_nondefault_eta_predictor`
 /// above, likewise `Lbfgs`-only).
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn lbfgs_recovers_population_mixture_fit_weights_with_nondefault_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,

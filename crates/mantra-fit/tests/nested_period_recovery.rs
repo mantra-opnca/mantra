@@ -74,6 +74,7 @@ fn the_true_model_recovers_where_the_naive_2_tier_model_is_more_biased() {
 /// reference/src/marginal_likelihood.rs`'s `reference_gaussian_marginal_loglik`) to floating-point
 /// precision.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn joint_laplace_is_exact_on_a_model_linear_in_eta_kappa_and_rho() {
     let result = exact_reference(0.2, 0.15, 0.1, 0.4, 3);
     assert!(

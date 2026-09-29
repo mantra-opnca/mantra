@@ -202,6 +202,7 @@ pi={pi}, sigma_group={sigma_group})"
 /// kappa_period; kappa_group]`, and the hand-built design-matrix columns (including the new
 /// period ones) match the kernel's own sensitivities.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_kappa_occasion_kappa_period_and_kappa_group(
 ) {
     for &(omega, pi, rho, sigma_group) in &[
@@ -236,6 +237,7 @@ pi={pi}, rho={rho}, sigma_group={sigma_group})"
 /// used for the truth fit, just given a period-less start model), showing the missing period-level
 /// variance misattributes to the occasion tier.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn naive_controls_misattribute_the_group_and_period_variance() {
     // A fourth simultaneously-estimated random-effect tier is harder to identify per subject than
     // the pair's three, so this cohort is larger than `N_GROUPS`/`SUBJECTS_PER_GROUP` above.

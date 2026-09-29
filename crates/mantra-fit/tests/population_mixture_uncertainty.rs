@@ -36,6 +36,7 @@ fn two_class_package_with_fit_weights() -> mantra_model::ModelPackage {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn estimate_parameter_uncertainty_supports_a_fitted_population_mixture() {
     let package = two_class_package_with_fit_weights();
     let plan = package.scientific_model.compile().unwrap();
@@ -103,6 +104,7 @@ fn estimate_parameter_uncertainty_supports_a_fitted_population_mixture() {
 /// `estimate_parameter_uncertainty_supports_a_fitted_population_mixture`'s own structure/checks so
 /// the two metrics are held to the same standard.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn expected_block_product_information_supports_a_fitted_population_mixture() {
     let package = two_class_package_with_fit_weights();
     let plan = package.scientific_model.compile().unwrap();
@@ -164,6 +166,7 @@ fn expected_block_product_information_supports_a_fitted_population_mixture() {
 /// 10, say) would be strong evidence one of the two new/changed code paths has a scaling or wiring
 /// bug, since both are supposed to approximate the same information.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn expected_block_product_and_observed_laplace_hessian_agree_in_order_of_magnitude() {
     let package = two_class_package_with_fit_weights();
     let plan = package.scientific_model.compile().unwrap();

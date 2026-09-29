@@ -748,6 +748,7 @@ mod tests {
     /// survived into the reported metric — mirroring
     /// `group_uncertainty::tests::round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv`.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv() {
         let (model, population) = fixture();
         let policy = policy();

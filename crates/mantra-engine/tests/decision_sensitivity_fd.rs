@@ -894,6 +894,7 @@ fn regimen_document() -> String {
 }
 
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn regimen_decision_gradients_match_finite_differences() {
     let burn_ins = [
         ("fixed", BurnInPolicy::FixedCycles { count: 5 }),

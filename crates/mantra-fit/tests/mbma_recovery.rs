@@ -25,6 +25,7 @@ use support::{
 /// drawn, genuinely censored samples recovers the per-observation SD and the clearance that
 /// generated them; fitting the naive `N(pred, sigma^2/n)` to the same data does not.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn the_truncated_composite_recovers_the_underlying_sd_that_the_naive_model_misses() {
     let cohorts: Vec<_> = (1_u64..=5)
         .map(|seed| cohort(Shape::TruncatedMean, seed))
@@ -99,6 +100,7 @@ naive model ({naive_sigma})"
 /// leave records retaining one or two observations, and several fully censored, and the parameters
 /// still come back.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn the_truncated_composite_recovers_from_samples_too_small_for_the_normal_approximation() {
     let mut fits = Vec::new();
     for seed in 31_u64..=33 {
@@ -135,6 +137,7 @@ approximation cost consistency rather than efficiency, this is where it would sh
 /// **The primary evidence for `mbma_order_statistic_summary`.** Fitting it to the empirical
 /// quartiles of independently drawn samples recovers the SD and clearance that generated them.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn the_order_statistic_composite_recovers_the_underlying_sd_from_quartiles() {
     let mut fits = Vec::new();
     for seed in 11_u64..=15 {
@@ -180,6 +183,7 @@ fn the_order_statistic_composite_recovers_the_underlying_sd_from_quartiles() {
 /// wanted. Under no censoring the sample mean and SD of a normal sample really are independent, so
 /// the factorization is exact there; under truncation it is an approximation the author opts into.
 #[test]
+#[ignore = "heavy: run with just check-heavy"]
 fn a_reported_sd_is_scored_as_its_own_term_beside_the_mean() {
     // `S` for `k` normal deviates has mean ~ sigma and variance ~ sigma^2/(2(k-1)).
     let sigma = json!({"op": "fixed", "id": "SIGMA_ADD"});

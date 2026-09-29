@@ -564,6 +564,7 @@ mod tests {
     /// metric — the property that distinguishes this from `assemble_occasion_metric`'s own
     /// block-diagonal metric.
     #[test]
+    #[ignore = "heavy: run with just check-heavy"]
     fn round_trip_estimates_dense_uncertainty_with_draws_and_d_ofv() {
         let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
         let population = synthetic_cohort(&truth, 8);
