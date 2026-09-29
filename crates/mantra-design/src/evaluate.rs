@@ -27,8 +27,14 @@ pub(crate) type Key = (String, Option<usize>, Option<usize>, Option<usize>);
 pub(crate) struct MetricGroup {
     pub target: mantra_engine::derived_metrics::EndpointTarget,
     pub trajectory: mantra_engine::derived_metrics::TrajectorySpec,
+    /// The template periodic regimen of the group's metrics (issue #66); a candidate's regimen
+    /// decisions are written into a copy of it (`Context::regimens_for`).
+    pub regimen: Option<mantra_engine::derived_metrics::PeriodicRegimen>,
     pub specs: Vec<MetricSpec>,
 }
+
+/// One candidate's regimen per metric group (`None` for a group without a regimen).
+pub(crate) type Regimens = Vec<Option<mantra_engine::derived_metrics::PeriodicRegimen>>;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Slot {
@@ -258,19 +264,14 @@ enumeration cannot search it (use `optimize`)",
         let mut groups: Vec<MetricGroup> = Vec::new();
         let mut group_keys: Vec<String> = Vec::new();
         let mut slot_for = |metric: &MetricRef| -> Result<Slot> {
-            if metric.regimen.is_some() {
-                return Err(unsupported(
-                    "a periodic `regimen` replaces the scenario's dosing, so no decision can bind \
-into it; decisions binding into regimen cycles are not implemented",
-                ));
-            }
-            let key = canonical_hash(&(&metric.target, &metric.trajectory))?;
+            let key = canonical_hash(&(&metric.target, &metric.trajectory, &metric.regimen))?;
             let group = match group_keys.iter().position(|k| *k == key) {
                 Some(g) => g,
                 None => {
                     groups.push(MetricGroup {
                         target: metric.target.clone(),
                         trajectory: metric.trajectory.clone(),
+                        regimen: metric.regimen.clone(),
                         specs: Vec::new(),
                     });
                     group_keys.push(key);
@@ -357,6 +358,13 @@ into it; decisions binding into regimen cycles are not implemented",
             });
         }
         validate_combination(request)?;
+        if binding.has_regimen_decisions() && groups.iter().any(|group| group.regimen.is_none()) {
+            return Err(invalid(
+                "a decision binds into a periodic regimen, so every metric of the request must \
+declare one: a metric without a regimen would not depend on the decision",
+            ));
+        }
+        binding.validate_regimens(groups.iter().filter_map(|g| g.regimen.as_ref()))?;
         Ok(Self {
             plan,
             template,
@@ -387,8 +395,26 @@ into it; decisions binding into regimen cycles are not implemented",
     ) -> Result<(SegmentedPopulation, Vec<BindingSummary>, String)> {
         let (document, summaries) = self.binding.apply(self.template, assignment)?;
         let population = compile_event_document(&document)?;
-        let fingerprint = scenario_fingerprint(&population)?;
+        let mut fingerprint = scenario_fingerprint(&population)?;
+        if self.binding.has_regimen_decisions() {
+            // The regimen is part of the candidate scenario: two candidates that differ only in a
+            // regimen field must not share a fingerprint (nor collide).
+            let regimens = self.regimens_for(assignment)?;
+            fingerprint = canonical_hash(&(fingerprint, regimens))?;
+        }
         Ok((population, summaries, fingerprint))
+    }
+
+    /// Each metric group's regimen with `assignment`'s regimen decisions written into it.
+    pub fn regimens_for(&self, assignment: &Assignment) -> Result<Regimens> {
+        let patch = self.binding.regimen_patch(assignment)?;
+        self.groups
+            .iter()
+            .map(|group| match &group.regimen {
+                Some(regimen) if !patch.is_empty() => patch.apply(regimen).map(Some),
+                other => Ok(other.clone()),
+            })
+            .collect()
     }
 
     /// The population layer every world is evaluated over: under an epistemic treatment the
@@ -415,12 +441,13 @@ into it; decisions binding into regimen cycles are not implemented",
     pub fn run_worlds(
         &self,
         population: &SegmentedPopulation,
+        regimens: &Regimens,
     ) -> Vec<std::result::Result<Vec<GroupOutput>, String>> {
         self.worlds
             .iter()
             .map(|world| match &world.plan {
                 Ok(plan) => self
-                    .run_groups_on(plan, population)
+                    .run_groups_on(plan, population, regimens)
                     .map_err(|error| format!("{error}")),
                 Err(message) => Err(message.clone()),
             })
@@ -429,14 +456,18 @@ into it; decisions binding into regimen cycles are not implemented",
 
     /// Run every metric group of the request on `population` (already restricted, if wanted) in
     /// the request's single world (the separable and DP strategies need exactly one).
-    pub fn run_groups(&self, population: &SegmentedPopulation) -> Result<Vec<GroupOutput>> {
+    pub fn run_groups(
+        &self,
+        population: &SegmentedPopulation,
+        regimens: &Regimens,
+    ) -> Result<Vec<GroupOutput>> {
         if self.worlds.len() != 1 {
             return Err(unsupported(
                 "this strategy evaluates one world; an epistemic treatment with several draws or \
 scenarios needs `enumerate` or `optimize`",
             ));
         }
-        self.run_groups_on(self.plan, population)
+        self.run_groups_on(self.plan, population, regimens)
     }
 
     /// [`Self::run_groups`] on `plan`, which may be the request's plan with decision seeds.
@@ -444,9 +475,10 @@ scenarios needs `enumerate` or `optimize`",
         &self,
         plan: &ExecutableModelPlan,
         population: &SegmentedPopulation,
+        regimens: &Regimens,
     ) -> Result<Vec<GroupOutput>> {
         let mut outputs = Vec::new();
-        for group in &self.groups {
+        for (group, regimen) in self.groups.iter().zip(regimens) {
             let request = DerivedMetricRequest {
                 schema_version: DERIVED_METRIC_REQUEST_SCHEMA.to_string(),
                 target: group.target.clone(),
@@ -454,7 +486,7 @@ scenarios needs `enumerate` or `optimize`",
                 metrics: group.specs.clone(),
                 population: self.inner_population(),
                 numerics: self.request.numerics,
-                regimen: None,
+                regimen: regimen.clone(),
             };
             let report =
                 compute_derived_metrics(plan, population, &request, self.policy, self.model_hash)?;
@@ -715,7 +747,14 @@ over a partial set would silently drop them"
         };
         candidate.bindings = bindings;
         candidate.fingerprint = Some(fingerprint);
-        let outputs = self.run_worlds(&population);
+        let regimens = match self.regimens_for(&assignment) {
+            Ok(regimens) => regimens,
+            Err(error) => {
+                candidate.failure = Some(format!("materialisation: {error}"));
+                return candidate;
+            }
+        };
+        let outputs = self.run_worlds(&population, &regimens);
         if let [Err(error)] = outputs.as_slice() {
             candidate.failure = Some(format!("metric evaluation: {error}"));
             return candidate;

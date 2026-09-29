@@ -1,0 +1,68 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "d",
+      "kind": "dose_interval",
+      "selector": {
+        "kind": "regimen_period"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 6.0,
+        "upper": 24.0
+      },
+      "unit": "h"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc_loss",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after",
+            "end_event_side": "before"
+          },
+          "metric": {
+            "kind": "integral"
+          },
+          "regimen": {
+            "cycle": [
+              {
+                "kind": "dose",
+                "offset": 0.0,
+                "administration": "extravascular",
+                "amount": 100.0
+              }
+            ],
+            "period": 12.0,
+            "burn_in": {
+              "kind": "periodic_convergence",
+              "absolute_tolerance": 1e-12,
+              "relative_tolerance": 1e-12,
+              "consecutive_cycles": 2,
+              "maximum_cycles": 400
+            }
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "rmse"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}

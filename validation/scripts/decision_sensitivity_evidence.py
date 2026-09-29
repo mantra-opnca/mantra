@@ -80,14 +80,15 @@ def decision(kind, lower, upper, unit, policy=None):
     return d
 
 
-def run(root, name, req, point):
+def run(root, name, req, point, events="decision_oral.events.json"):
     fx = root / "validation/decision_sensitivity/fixtures"
     (fx / f"{name}.decision-request.json").write_text(json.dumps(req, indent=2) + "\n")
     (fx / f"{name}.point.json").write_text(json.dumps({"d": point}) + "\n")
     binary = os.environ.get("MANTRA_BIN", str(root / "target" / "release" / "mantra"))
     out = root / f"validation/decision_sensitivity/reports/{name}.json"
     src = "validation/decision/fixtures"
-    subprocess.run([binary, "design", f"{src}/decision_oral.model.json", f"{src}/decision_oral.events.json",
+    events_path = f"{src}/{events}" if events == "decision_oral.events.json" else f"validation/decision_sensitivity/fixtures/{events}"
+    subprocess.run([binary, "design", f"{src}/decision_oral.model.json", events_path,
                     str(fx / f"{name}.decision-request.json"), "--sensitivities", "--point",
                     str(fx / f"{name}.point.json"), "--output", str(out)], check=True, cwd=root)
     return json.loads(out.read_text())
@@ -250,6 +251,73 @@ def case_tmax_interval(root, tau):
     return report, value / len(WTS), [grad / len(WTS)]
 
 
+REGIMEN_EVENTS = "regimen.events.json"
+REGIMEN_WINDOW = 12.0
+
+
+def write_regimen_events(root):
+    """The decision_oral scenario with its dose records removed: a regimen replaces the dosing."""
+    src = json.loads((root / "validation/decision/fixtures/decision_oral.events.json").read_text())
+    src["records"] = [r for r in src["records"] if r["kind"] != "dose"]
+    (root / "validation/decision_sensitivity/fixtures" / REGIMEN_EVENTS).write_text(json.dumps(src, indent=2) + "\n")
+
+
+def regimen(amount, period):
+    return {"cycle": [{"kind": "dose", "offset": 0.0, "administration": "extravascular", "amount": amount}],
+            "period": period,
+            "burn_in": {"kind": "periodic_convergence", "absolute_tolerance": 1e-12,
+                        "relative_tolerance": 1e-12, "consecutive_cycles": 2, "maximum_cycles": 400}}
+
+
+def regimen_loss(reg):
+    window = {"kind": "continuous_prediction", "window": {"start": 0.0, "end": REGIMEN_WINDOW},
+              "event_side": "after", "end_event_side": "before"}
+    return {"id": "auc_loss", "role": "objective",
+            "statistic": {"kind": "target_loss",
+                          "metric": {"target": {"endpoint": "DV"}, "trajectory": window,
+                                     "metric": {"kind": "integral"}, "regimen": reg},
+                          "error": "log_ratio", "target": 40.0, "reduction": "rmse"}}
+
+
+def steady_auc(wt, tau, window):
+    """Steady-state AUC over [0, window] of a unit dose repeated every tau, and its tau-derivative:
+    the two exponentials of first-order absorption sum to geometric series in tau."""
+    cl, v, ka = params(wt)
+    k = cl / v
+    scale = ka / (v * (ka - k))
+
+    def part(rate):
+        decay = math.exp(-rate * tau)
+        num = 1.0 - math.exp(-rate * window)
+        return num / (rate * (1.0 - decay)), -num * decay / (1.0 - decay) ** 2
+
+    (e, de), (a, da) = part(k), part(ka)
+    return scale * (e - a), scale * (de - da)
+
+
+def rmse_gradient(aucs):
+    errors = [math.log(a / 40.0) for a, _ in aucs]
+    loss = rmse(errors)
+    return loss, sum(e * da / a for e, (a, da) in zip(errors, aucs)) / (len(aucs) * loss)
+
+
+def case_regimen_amount(root, dose):
+    report = run(root, f"regimen_amount_{dose:g}",
+                 request({**decision("event_amount", 10.0, 500.0, "mg"), "selector": {"kind": "regimen_action", "index": 0}},
+                         [regimen_loss(regimen(100.0, 12.0))]), [dose], REGIMEN_EVENTS)
+    loss, grad = rmse_gradient([(dose / params(w)[0], 1.0 / params(w)[0]) for w in WTS])
+    return report, loss, [grad]
+
+
+def case_regimen_period(root, tau):
+    dose = 100.0
+    report = run(root, f"regimen_period_{tau:g}",
+                 request({**decision("dose_interval", 6.0, 24.0, "h"), "selector": {"kind": "regimen_period"}},
+                         [regimen_loss(regimen(dose, 12.0))]), [tau], REGIMEN_EVENTS)
+    loss, grad = rmse_gradient([tuple(dose * x for x in steady_auc(w, tau, REGIMEN_WINDOW)) for w in WTS])
+    return report, loss, [grad]
+
+
 def check(report, loss, grads):
     c = report["criteria"][0]
     ok = c["status"] == "differentiable" and abs(c["value"] - loss) <= 1e-5 * max(1.0, abs(loss))
@@ -313,6 +381,11 @@ def main(root):
         cases.append(("mean hours above threshold, dose_interval", f"tau = {tau:g} h", *case_duration_interval(root, tau)))
     for tau in (9.0, 12.0):
         cases.append(("mean time of maximum, dose_interval", f"tau = {tau:g} h", *case_tmax_interval(root, tau)))
+    write_regimen_events(root)
+    for dose in (60.0, 150.0):
+        cases.append(("steady-state regimen amount", f"D = {dose:g} mg", *case_regimen_amount(root, dose)))
+    for tau in (8.0, 10.0, 16.0):
+        cases.append(("steady-state regimen period", f"tau = {tau:g} h", *case_regimen_period(root, tau)))
     results = [(k, p, check(r, l, g)) for k, p, r, l, g in cases]
     rows = [[k, p, f"{c['value']:.6g}", ", ".join(f"{g:.6g}" for g in c["engine"]),
              ", ".join(f"{g:.6g}" for g in c["oracle"]), f"{c['rel_error']:.1e}", "yes" if c["ok"] else "**NO**"]
@@ -381,6 +454,16 @@ bolus amount, nominal time, lag, and - on the kernels that execute finite infusi
 amount, duration and rate. `crates/mantra-design/tests/sensitivity.rs` covers the amount/rate/
 duration consistency rule, the covariate policy chain rule and the near-collision certificate.
 
+A decision can also bind into a periodic **regimen** (`regimen_action`, `regimen_period`
+selectors), whose cycle replaces the scenario's dosing: `event_amount`/`event_time`/`event_lag`/
+`infusion_rate`/`infusion_duration` write a field of one cycle action and `dose_interval` writes the
+period, one shared value for the whole population. Every metric is read in the analysed cycle's own
+frame, so the earlier cycles' doses move by `(k - analysed)` times the period's gradient while the
+analysed cycle's actions move only by their own; under `periodic_convergence` the gradient is taken
+from the first cycle where it is itself periodic under the burn-in's tolerances, and refused if it
+never is. The rows "steady-state regimen amount/period" check this against the closed-form
+steady-state AUC (a sum of geometric series in the period), with the analysed window a fixed 12 h.
+
 Threshold durations and the time of a continuous-trajectory extremum are differentiable where
 their local rule holds: a duration moves by the time-gradient of each crossing of the threshold
 (`-dt_c` entering the region, `+dt_c` leaving it, the same implicit-function rule as a first
@@ -392,8 +475,8 @@ jump crossing, an extremum sitting on an event or window edge (a boundary value,
 peak is) and a sampled-schedule extremum time.
 
 Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
-quadrature of its AUC does not converge and is reported as not differentiable; periodic regimens
-and `ode_output_integral` have no gradient path. An `observed_outcome` trajectory is differentiated
+quadrature of its AUC does not converge and is reported as not differentiable;
+`ode_output_integral` has no gradient path. An `observed_outcome` trajectory is differentiated
 pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked against central
 differences of the document on the same stream in `decision_sensitivity_fd.rs`); censoring and
 discrete residual families are refused.

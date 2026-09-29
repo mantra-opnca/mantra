@@ -127,6 +127,7 @@ decision with an `initial` has a default",
     /// gradient over the full coordinate vector.
     pub(crate) fn seed_layout(&self, point: &Assignment) -> Result<DecisionSeedLayout> {
         let (total, offsets) = self.binding.coordinate_layout();
+        let offsets_for_regimen = offsets.clone();
         let mut fields: BTreeMap<(usize, DoseSeedField), Vec<f64>> = BTreeMap::new();
         let mut row_subject: BTreeMap<usize, &SubjectId> = BTreeMap::new();
         for (decision, offset) in self.binding.decisions.iter().zip(offsets) {
@@ -166,7 +167,7 @@ keyed by source row, which must be unique across the decided subjects",
         Ok(DecisionSeedLayout {
             dimension: total,
             fields,
-            regimen: None,
+            regimen: self.binding.regimen_seeds(&offsets_for_regimen, total),
         })
     }
 
@@ -242,20 +243,116 @@ keyed by source row, which must be unique across the decided subjects",
         findings
     }
 
+    /// Near-collisions inside the regimen every metric declares (issue #66): a cycle action and
+    /// another (or the same action one cycle on) closer than the declared margin with at least one
+    /// moved by a decision. The regimen is shared, so a finding is reported under the subject
+    /// `regimen` and disables every subject's gradient (see `evaluate_point`).
+    fn regimen_topology(
+        &self,
+        regimens: &crate::evaluate::Regimens,
+        layout: &DecisionSeedLayout,
+    ) -> Vec<TopologyFinding> {
+        use mantra_engine::derived_metrics::RegimenAction;
+        let Some(seeds) = layout.regimen.as_ref() else {
+            return Vec::new();
+        };
+        let margin = self.request.sensitivity.event_order_margin;
+        let period_moves = seeds.period.iter().any(|g| *g != 0.0);
+        let moves = |index: usize, field: DoseSeedField| {
+            seeds
+                .fields
+                .get(&(index, field))
+                .is_some_and(|g| g.iter().any(|x| *x != 0.0))
+        };
+        let mut findings = Vec::new();
+        for regimen in regimens.iter().flatten() {
+            let mut times: Vec<(f64, bool)> = Vec::new();
+            for cycle in 0..3 {
+                let shift = cycle as f64 * regimen.period;
+                let cycle_moves = period_moves && cycle > 0;
+                for (index, action) in regimen.cycle.iter().enumerate() {
+                    match action {
+                        RegimenAction::Reset { offset, .. } => times.push((
+                            shift + offset,
+                            cycle_moves || moves(index, DoseSeedField::Time),
+                        )),
+                        RegimenAction::Dose {
+                            offset,
+                            amount,
+                            rate,
+                            duration,
+                            lag,
+                            ..
+                        } => {
+                            let start = shift + offset + lag.unwrap_or(0.0);
+                            let start_moves = cycle_moves
+                                || moves(index, DoseSeedField::Time)
+                                || moves(index, DoseSeedField::Lag);
+                            times.push((start, start_moves));
+                            let length = match (duration, amount, rate) {
+                                (Some(d), _, _) => Some(*d),
+                                (None, Some(a), Some(r)) => Some(a / r),
+                                _ => None,
+                            };
+                            if let Some(length) = length {
+                                times.push((
+                                    start + length,
+                                    start_moves
+                                        || moves(index, DoseSeedField::Duration)
+                                        || moves(index, DoseSeedField::Amount)
+                                        || moves(index, DoseSeedField::Rate),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            times.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for pair in times.windows(2) {
+                let required = margin * (1.0 + pair[0].0.abs().max(pair[1].0.abs()));
+                let gap = pair[1].0 - pair[0].0;
+                if (pair[0].1 || pair[1].1) && gap < required {
+                    findings.push(TopologyFinding {
+                        subject: SubjectId("regimen".into()),
+                        kind: "near_collision".into(),
+                        times: [pair[0].0, pair[1].0],
+                        gap,
+                        required_gap: required,
+                    });
+                }
+            }
+        }
+        findings
+    }
+
     /// Values, criterion gradients and per-realisation metric rows at `point`.
     pub(crate) fn evaluate_point(&self, point: &Assignment) -> Result<PointEval> {
         let (document, _bindings) = self.binding.apply(self.template, point)?;
         let population = compile_event_document(&document)?;
-        let fingerprint = scenario_fingerprint(&population)?;
+        let mut fingerprint = scenario_fingerprint(&population)?;
+        let regimens = self.regimens_for(point)?;
+        if self.binding.has_regimen_decisions() {
+            fingerprint = canonical_hash(&(fingerprint, &regimens))?;
+        }
         let layout = self.seed_layout(point)?;
-        let topology = self.topology_findings(&document, &layout);
-        let disabled: BTreeSet<SubjectId> = topology.iter().map(|f| f.subject.clone()).collect();
+        let mut topology = self.topology_findings(&document, &layout);
+        topology.extend(self.regimen_topology(&regimens, &layout));
+        let mut disabled: BTreeSet<SubjectId> =
+            topology.iter().map(|f| f.subject.clone()).collect();
+        if topology.iter().any(|f| f.subject.0 == "regimen") {
+            // A shared regimen touches every subject's trajectory.
+            disabled.extend(population.subjects.iter().map(|s| s.subject.clone()));
+        }
         let world_outputs: Vec<std::result::Result<Vec<GroupOutput>, String>> = self
             .worlds
             .iter()
             .map(|world| match &world.plan {
                 Ok(plan) => self
-                    .run_groups_on(&plan.with_decision_seeds(layout.clone()), &population)
+                    .run_groups_on(
+                        &plan.with_decision_seeds(layout.clone()),
+                        &population,
+                        &regimens,
+                    )
                     .map_err(|error| format!("{error}")),
                 Err(message) => Err(message.clone()),
             })

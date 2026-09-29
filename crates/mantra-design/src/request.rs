@@ -214,6 +214,26 @@ pub enum DoseSelector {
     DoseTag { tag: String, level: String },
     /// Every dose record of the listed subjects.
     Subjects { subjects: Vec<SubjectId> },
+    /// Cycle action `index` of the periodic regimen every metric of the request declares
+    /// (`MetricRef::regimen`). A regimen replaces the scenario's dosing and is shared by every
+    /// subject, so a decision bound here is one value for the whole population: no `bands`, no
+    /// `policy`. The kinds it accepts are the ones that name a field of a cycle action:
+    /// `event_amount`, `event_time` (the action's offset in the cycle), `event_lag`,
+    /// `infusion_rate` and `infusion_duration`.
+    RegimenAction { index: usize },
+    /// The period of the regimen every metric of the request declares. Accepts `dose_interval`
+    /// only; every cycle's actions move with it.
+    RegimenPeriod,
+}
+
+impl DoseSelector {
+    /// Whether this selector names a regimen field instead of dose records.
+    pub fn is_regimen(&self) -> bool {
+        matches!(
+            self,
+            DoseSelector::RegimenAction { .. } | DoseSelector::RegimenPeriod
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -367,9 +387,10 @@ pub struct MetricRef {
     pub target: EndpointTarget,
     pub trajectory: TrajectorySpec,
     pub metric: MetricKind,
-    /// Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so
-    /// no decision can bind into it in this stage; accepted only when the request has no
-    /// decisions binding to dose records.
+    /// Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so a
+    /// decision cannot bind to dose records of a scenario that carries none; it binds to the
+    /// regimen itself through the `regimen_action` and `regimen_period` selectors, and every
+    /// metric of a request with such a decision must declare a regimen (one shared cycle shape).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regimen: Option<PeriodicRegimen>,
 }

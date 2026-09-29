@@ -42,6 +42,11 @@ rule). Requested quadrature tolerance is 1e-6, so agreement is required to 2e-05
 | mean hours above threshold, dose_interval | tau = 12 h | 18.1026 | -0.063904 | -0.063904 | 1.2e-07 | yes |
 | mean time of maximum, dose_interval | tau = 9 h | 10.5365 | 1.02404 | 1.02404 | 4.3e-08 | yes |
 | mean time of maximum, dose_interval | tau = 12 h | 13.5887 | 1.01209 | 1.01209 | 1.8e-08 | yes |
+| steady-state regimen amount | D = 60 mg | 0.638201 | -0.00661677 | -0.00661677 | 5.8e-09 | yes |
+| steady-state regimen amount | D = 150 mg | 0.884629 | 0.00499585 | 0.00499585 | 1.3e-09 | yes |
+| steady-state regimen period | tau = 8 h | 0.668747 | -0.0182506 | -0.0182506 | 3.7e-09 | yes |
+| steady-state regimen period | tau = 10 h | 0.646432 | -0.00598872 | -0.00598872 | 1.0e-08 | yes |
+| steady-state regimen period | tau = 16 h | 0.64001 | 0.000673989 | 0.000673989 | 3.0e-08 | yes |
 
 ![gradient error](assets/gradient_error.png)
 
@@ -63,6 +68,16 @@ bolus amount, nominal time, lag, and - on the kernels that execute finite infusi
 amount, duration and rate. `crates/mantra-design/tests/sensitivity.rs` covers the amount/rate/
 duration consistency rule, the covariate policy chain rule and the near-collision certificate.
 
+A decision can also bind into a periodic **regimen** (`regimen_action`, `regimen_period`
+selectors), whose cycle replaces the scenario's dosing: `event_amount`/`event_time`/`event_lag`/
+`infusion_rate`/`infusion_duration` write a field of one cycle action and `dose_interval` writes the
+period, one shared value for the whole population. Every metric is read in the analysed cycle's own
+frame, so the earlier cycles' doses move by `(k - analysed)` times the period's gradient while the
+analysed cycle's actions move only by their own; under `periodic_convergence` the gradient is taken
+from the first cycle where it is itself periodic under the burn-in's tolerances, and refused if it
+never is. The rows "steady-state regimen amount/period" check this against the closed-form
+steady-state AUC (a sum of geometric series in the period), with the analysed window a fixed 12 h.
+
 Threshold durations and the time of a continuous-trajectory extremum are differentiable where
 their local rule holds: a duration moves by the time-gradient of each crossing of the threshold
 (`-dt_c` entering the region, `+dt_c` leaving it, the same implicit-function rule as a first
@@ -74,8 +89,8 @@ jump crossing, an extremum sitting on an event or window edge (a boundary value,
 peak is) and a sampled-schedule extremum time.
 
 Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
-quadrature of its AUC does not converge and is reported as not differentiable; periodic regimens
-and `ode_output_integral` have no gradient path. An `observed_outcome` trajectory is differentiated
+quadrature of its AUC does not converge and is reported as not differentiable;
+`ode_output_integral` has no gradient path. An `observed_outcome` trajectory is differentiated
 pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked against central
 differences of the document on the same stream in `decision_sensitivity_fd.rs`); censoring and
 discrete residual families are refused.

@@ -1210,6 +1210,40 @@
             "subjects"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cycle action `index` of the periodic regimen every metric of the request declares\n(`MetricRef::regimen`). A regimen replaces the scenario's dosing and is shared by every\nsubject, so a decision bound here is one value for the whole population: no `bands`, no\n`policy`. The kinds it accepts are the ones that name a field of a cycle action:\n`event_amount`, `event_time` (the action's offset in the cycle), `event_lag`,\n`infusion_rate` and `infusion_duration`.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "regimen_action",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The period of the regimen every metric of the request declares. Accepts `dose_interval`\nonly; every cycle's actions move with it.",
+          "properties": {
+            "kind": {
+              "const": "regimen_period",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1673,7 +1707,7 @@
               "type": "null"
             }
           ],
-          "description": "Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so\nno decision can bind into it in this stage; accepted only when the request has no\ndecisions binding to dose records."
+          "description": "Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so a\ndecision cannot bind to dose records of a scenario that carries none; it binds to the\nregimen itself through the `regimen_action` and `regimen_period` selectors, and every\nmetric of a request with such a decision must declare a regimen (one shared cycle shape)."
         },
         "target": {
           "$ref": "#/$defs/EndpointTarget"

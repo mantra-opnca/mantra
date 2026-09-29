@@ -9,15 +9,28 @@ use crate::request::{
     DecisionDomain, DecisionKind, DecisionPolicy, DecisionVariable, DoseSelector,
 };
 use mantra_data::{CanonicalEventDocument, DoseTagValue, EventKind, SeriesValue};
+use mantra_engine::derived_metrics::{PeriodicRegimen, RegimenAction};
+use mantra_model::{DoseSeedField, RegimenSeeds};
 use mantra_types::{MantraError, Result, SubjectId};
 use std::collections::{BTreeMap, BTreeSet};
 
 const LINEAGE_CAP: usize = 32;
 
+/// What of a periodic regimen a decision writes (issue #66): a field of one cycle action, or the
+/// period.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum RegimenTarget {
+    Action { index: usize, field: DoseSeedField },
+    Period,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ResolvedDecision {
     pub id: String,
     pub kind: DecisionKind,
+    /// `Some` when the decision binds into a periodic regimen instead of dose records (then
+    /// `records` is empty).
+    pub regimen: Option<RegimenTarget>,
     pub values: Vec<f64>,
     /// Number of values a candidate must supply: 1, the band count, or 2 policy coefficients.
     pub arity: usize,
@@ -124,6 +137,7 @@ fn selector_matches(selector: &DoseSelector, subject: &SubjectId, event: &EventK
         return false;
     };
     match selector {
+        DoseSelector::RegimenAction { .. } | DoseSelector::RegimenPeriod => false,
         DoseSelector::AllDoses => true,
         DoseSelector::Subjects { subjects } => subjects.contains(subject),
         DoseSelector::DoseTag { tag, level } => {
@@ -142,6 +156,7 @@ pub(crate) fn resolve(
     let mut claimed: BTreeMap<(usize, &'static str), String> = BTreeMap::new();
     let mut moves_times = false;
     let mut seen_ids = BTreeSet::new();
+    let mut claimed_regimen: BTreeSet<RegimenTarget> = BTreeSet::new();
 
     for decision in decisions {
         if !seen_ids.insert(decision.id.clone()) {
@@ -214,7 +229,17 @@ pub(crate) fn resolve(
             DecisionKind::InfusionRate => "rate",
             DecisionKind::InfusionDuration => "duration",
         };
-        moves_times |= field == "time";
+        let regimen = regimen_target(decision)?;
+        if let Some(target) = regimen {
+            if !claimed_regimen.insert(target) {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}` binds a regimen field another decision already binds",
+                    decision.id
+                )));
+            }
+        } else {
+            moves_times |= field == "time";
+        }
 
         let bands = decision.bands.as_ref();
         if let Some(bands) = bands {
@@ -272,53 +297,60 @@ pub(crate) fn resolve(
             None => None,
         };
 
-        // Matched dose records, grouped per subject in execution order.
-        let mut per_subject: BTreeMap<SubjectId, Vec<usize>> = BTreeMap::new();
-        for (index, record) in template.records.iter().enumerate() {
-            if selector_matches(&decision.selector, &record.subject, &record.event) {
-                per_subject
-                    .entry(record.subject.clone())
-                    .or_default()
-                    .push(index);
-            }
-        }
-        if per_subject.is_empty() {
-            return Err(MantraError::Validation(format!(
-                "decision `{}`: its selector matches no dose record",
-                decision.id
-            )));
-        }
-        let mut records = Vec::new();
-        for (subject, mut indices) in per_subject {
-            indices.sort_by(|a, b| {
-                mantra_data::execution_order(&template.records[*a], &template.records[*b])
-            });
-            let first_time = template.records[indices[0]].time;
-            let band = subject_bands
-                .get(&decision.id)
-                .map(|m| m[&subject])
-                .unwrap_or(0);
-            for (rank, index) in indices.into_iter().enumerate() {
-                if let Some(other) = claimed.insert((index, field), decision.id.clone()) {
-                    return Err(MantraError::Validation(format!(
-                        "decisions `{other}` and `{}` both bind the `{field}` of source row {}",
-                        decision.id, template.records[index].source_row
-                    )));
+        // Matched dose records, grouped per subject in execution order. A regimen decision names
+        // no dose record: it writes a field of the regimen every metric declares.
+        let records = if regimen.is_some() {
+            Vec::new()
+        } else {
+            let mut per_subject: BTreeMap<SubjectId, Vec<usize>> = BTreeMap::new();
+            for (index, record) in template.records.iter().enumerate() {
+                if selector_matches(&decision.selector, &record.subject, &record.event) {
+                    per_subject
+                        .entry(record.subject.clone())
+                        .or_default()
+                        .push(index);
                 }
-                records.push(ResolvedRecord {
-                    index,
-                    band,
-                    rank,
-                    first_time,
-                    covariate: policy_values
-                        .as_ref()
-                        .map_or(f64::NAN, |values| values[&subject]),
-                });
             }
-        }
+            if per_subject.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}`: its selector matches no dose record",
+                    decision.id
+                )));
+            }
+            let mut records = Vec::new();
+            for (subject, mut indices) in per_subject {
+                indices.sort_by(|a, b| {
+                    mantra_data::execution_order(&template.records[*a], &template.records[*b])
+                });
+                let first_time = template.records[indices[0]].time;
+                let band = subject_bands
+                    .get(&decision.id)
+                    .map(|m| m[&subject])
+                    .unwrap_or(0);
+                for (rank, index) in indices.into_iter().enumerate() {
+                    if let Some(other) = claimed.insert((index, field), decision.id.clone()) {
+                        return Err(MantraError::Validation(format!(
+                            "decisions `{other}` and `{}` both bind the `{field}` of source row {}",
+                            decision.id, template.records[index].source_row
+                        )));
+                    }
+                    records.push(ResolvedRecord {
+                        index,
+                        band,
+                        rank,
+                        first_time,
+                        covariate: policy_values
+                            .as_ref()
+                            .map_or(f64::NAN, |values| values[&subject]),
+                    });
+                }
+            }
+            records
+        };
         resolved.push(ResolvedDecision {
             id: decision.id.clone(),
             kind: decision.kind,
+            regimen,
             values,
             arity: match (&decision.policy, bands) {
                 (Some(_), _) => 2,
@@ -569,4 +601,219 @@ pub(crate) fn subject_covariate_values(
         }
     }
     Ok(out)
+}
+
+fn seed_field(kind: DecisionKind) -> DoseSeedField {
+    use DoseSeedField as F;
+    match kind {
+        DecisionKind::EventAmount => F::Amount,
+        DecisionKind::EventLag => F::Lag,
+        DecisionKind::EventTime | DecisionKind::DoseInterval => F::Time,
+        DecisionKind::InfusionRate => F::Rate,
+        DecisionKind::InfusionDuration => F::Duration,
+    }
+}
+
+/// The regimen field a decision writes, or `None` when it binds to dose records. A regimen is
+/// shared by the whole population, so a banded or policy decision cannot bind into it.
+fn regimen_target(decision: &DecisionVariable) -> Result<Option<RegimenTarget>> {
+    let target = match &decision.selector {
+        DoseSelector::RegimenAction { index } => {
+            if decision.kind == DecisionKind::DoseInterval {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}`: `dose_interval` binds the regimen period (selector \
+`regimen_period`), not one action",
+                    decision.id
+                )));
+            }
+            RegimenTarget::Action {
+                index: *index,
+                field: seed_field(decision.kind),
+            }
+        }
+        DoseSelector::RegimenPeriod => {
+            if decision.kind != DecisionKind::DoseInterval {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}`: the regimen period is decided by `dose_interval` only",
+                    decision.id
+                )));
+            }
+            RegimenTarget::Period
+        }
+        _ => return Ok(None),
+    };
+    if decision.bands.is_some() || decision.policy.is_some() {
+        return Err(MantraError::Validation(format!(
+            "decision `{}`: a regimen is shared by every subject, so a regimen decision takes one \
+value: no `bands`, no `policy`",
+            decision.id
+        )));
+    }
+    Ok(Some(target))
+}
+
+/// The regimen fields a candidate assigns (issue #66), in decision order.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RegimenPatch {
+    pub values: Vec<(RegimenTarget, DecisionKind, f64)>,
+}
+
+impl RegimenPatch {
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+
+    /// `regimen` with every assigned field written. As for dose records, one of amount, rate and
+    /// duration is decided and the others are derived: a decided rate drops an amount that
+    /// duration already fixes, a decided amount or duration drops a rate that the other fixes.
+    pub fn apply(&self, regimen: &PeriodicRegimen) -> Result<PeriodicRegimen> {
+        let mut patched = regimen.clone();
+        for (target, kind, value) in &self.values {
+            match target {
+                RegimenTarget::Period => patched.period = *value,
+                RegimenTarget::Action { index, .. } => {
+                    let action = patched.cycle.get_mut(*index).ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "a decision binds regimen action {index}, but a metric's regimen has \
+only {} action(s)",
+                            regimen.cycle.len()
+                        ))
+                    })?;
+                    match (kind, action) {
+                        (
+                            DecisionKind::EventTime,
+                            RegimenAction::Dose { offset, .. }
+                            | RegimenAction::Reset { offset, .. },
+                        ) => *offset = *value,
+                        (
+                            DecisionKind::EventAmount,
+                            RegimenAction::Dose {
+                                amount,
+                                rate,
+                                duration,
+                                ..
+                            },
+                        ) => {
+                            *amount = Some(*value);
+                            if rate.is_some() && duration.is_some() {
+                                *rate = None;
+                            }
+                        }
+                        (
+                            DecisionKind::InfusionRate,
+                            RegimenAction::Dose {
+                                amount,
+                                rate,
+                                duration,
+                                ..
+                            },
+                        ) => {
+                            *rate = Some(*value);
+                            if amount.is_some() && duration.is_some() {
+                                *amount = None;
+                            }
+                        }
+                        (
+                            DecisionKind::InfusionDuration,
+                            RegimenAction::Dose {
+                                amount,
+                                rate,
+                                duration,
+                                ..
+                            },
+                        ) => {
+                            *duration = Some(*value);
+                            if amount.is_some() && rate.is_some() {
+                                *rate = None;
+                            }
+                        }
+                        (DecisionKind::EventLag, RegimenAction::Dose { lag, .. }) => {
+                            *lag = Some(*value)
+                        }
+                        _ => {
+                            return Err(MantraError::Validation(format!(
+                                "a decision binds regimen action {index}, which is a reset: only \
+its offset (`event_time`) can be decided"
+                            )))
+                        }
+                    }
+                }
+            }
+        }
+        Ok(patched)
+    }
+}
+
+impl BindingPlan {
+    /// Whether any decision binds into a regimen.
+    pub fn has_regimen_decisions(&self) -> bool {
+        self.decisions.iter().any(|d| d.regimen.is_some())
+    }
+
+    /// Fails early when a regimen decision names an action a metric's regimen does not have, or a
+    /// field its action kind cannot take (a reset has an offset only), instead of failing every
+    /// candidate at evaluation time.
+    pub fn validate_regimens<'a>(
+        &self,
+        regimens: impl Iterator<Item = &'a PeriodicRegimen>,
+    ) -> Result<()> {
+        let probe = RegimenPatch {
+            values: self
+                .decisions
+                .iter()
+                .filter_map(|d| d.regimen.map(|target| (target, d.kind, 1.0)))
+                .collect(),
+        };
+        for regimen in regimens {
+            probe.apply(regimen)?;
+        }
+        Ok(())
+    }
+
+    /// The regimen fields `assignment` writes.
+    pub fn regimen_patch(&self, assignment: &Assignment) -> Result<RegimenPatch> {
+        let mut patch = RegimenPatch::default();
+        for decision in &self.decisions {
+            let Some(target) = decision.regimen else {
+                continue;
+            };
+            let values = assignment.get(&decision.id).ok_or_else(|| {
+                MantraError::Validation(format!("assignment misses decision `{}`", decision.id))
+            })?;
+            let [value] = values.as_slice() else {
+                return Err(MantraError::Validation(format!(
+                    "decision `{}` needs 1 value, assignment has {}",
+                    decision.id,
+                    values.len()
+                )));
+            };
+            patch.values.push((target, decision.kind, *value));
+        }
+        Ok(patch)
+    }
+
+    /// The decision gradients of the regimen fields at coordinate offsets `offsets` of `total`
+    /// coordinates (`None` when no decision binds into a regimen): each regimen decision is one
+    /// coordinate, so its field's gradient is that coordinate's unit vector.
+    pub fn regimen_seeds(&self, offsets: &[usize], total: usize) -> Option<RegimenSeeds> {
+        if !self.has_regimen_decisions() {
+            return None;
+        }
+        let mut seeds = RegimenSeeds {
+            period: vec![0.0; total],
+            fields: BTreeMap::new(),
+        };
+        for (decision, offset) in self.decisions.iter().zip(offsets) {
+            let mut unit = vec![0.0; total];
+            unit[*offset] = 1.0;
+            match decision.regimen {
+                Some(RegimenTarget::Period) => seeds.period = unit,
+                Some(RegimenTarget::Action { index, field }) => {
+                    seeds.fields.insert((index, field), unit);
+                }
+                None => {}
+            }
+        }
+        Some(seeds)
+    }
 }

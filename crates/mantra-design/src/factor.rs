@@ -128,7 +128,8 @@ fn cost_matrix(ctx: &Context, spec: &Additive) -> Result<CostMatrix> {
             .into_iter()
             .collect();
         let (population, _, _) = ctx.materialise(&assignment)?;
-        let outputs: Vec<GroupOutput> = ctx.run_groups(&population)?;
+        let outputs: Vec<GroupOutput> =
+            ctx.run_groups(&population, &ctx.regimens_for(&assignment)?)?;
         let mut row: Vec<Option<f64>> = vec![Some(0.0); subjects.len()];
         let mut counts = vec![0usize; subjects.len()];
         let mut keys: Vec<Key> = outputs[spec.slot.group].values.keys().cloned().collect();

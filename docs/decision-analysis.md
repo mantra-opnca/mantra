@@ -102,8 +102,24 @@ gradient of the realisation, at that draw; the population expectation is the mea
 discrete or rejection-sampled family (Poisson, Bernoulli, library distributions) has no pathwise
 derivative, and reporting-limit censoring makes the retained sample set piecewise in the decision
 (a pathwise derivative would miss the boundary mass): both are explicit refusals.
-Limits: generic_ode finite infusions need `Direct` dosing; periodic regimens and
-`ode_output_integral` are not decision-seeded.
+Decisions bind into a **periodic regimen** through the `regimen_action {index}` and
+`regimen_period` selectors (a regimen replaces the scenario's dosing, so there is no dose record to
+select): `event_amount`, `event_time` (the action's offset), `event_lag`, `infusion_rate` and
+`infusion_duration` write a field of one cycle action, and `dose_interval` writes the period. It is
+one value for the whole population (no `bands`, no `policy`), every metric of the request must
+declare a regimen, and a decided action index a regimen does not have is refused when the request
+is built. Metrics are read in the analysed cycle's frame, so the earlier cycles' doses move by
+`(k - analysed) x` the period's gradient while the analysed cycle's actions move only by their own;
+the analysed window is fixed, not tied to the period. Under `periodic_convergence` the gradient is
+not taken on trust from the state-converged cycle: state convergence does not imply gradient
+convergence (a sensitivity carries a `k exp(-k t)` factor the state does not), so each metric's
+gradient is taken from the first cycle whose gradient agrees with the previous cycle's under the
+burn-in's own scaled tolerances, and is refused when none does by `maximum_cycles`. `fixed_cycles`
+differentiates exactly that finite scenario. A near-collision inside the regimen disables every
+subject's gradient (reported under the subject `regimen`), and a time-varying series covariate
+(not translation invariant) is refused.
+Limits: generic_ode finite infusions need `Direct` dosing; `ode_output_integral` is not
+decision-seeded.
 
 ## Geometry-aware optimization and the scan comparator (stage 4)
 
@@ -202,8 +218,8 @@ Evidence: `validation/decision_multiobjective/README.md`.
 
 Continuous domains under the exact enumeration strategies, a purely discrete request under
 `optimize`/`scan`, `pareto` under `optimize`, `pareto` with soft constraints, any `parameter_treatment` but
-`conditional_point_estimate` without supplied draws, periodic `regimen` metrics (a regimen replaces the scenario's dosing, so no
-decision can bind into it).
+`conditional_point_estimate` without supplied draws, a regimen decision with `bands` or `policy`, and a regimen
+decision in a request whose metrics do not all declare a regimen.
 
 A candidate that moves event times must not land on another dose/reset without explicit `order`:
 that candidate fails, it is never silently reordered.
