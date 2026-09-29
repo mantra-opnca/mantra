@@ -3,7 +3,7 @@
   "model_id": "pediatric-ads-oral",
   "model_hash": "d5433bf2d69cf8e11b0d80aa1e26ab224ad0150ec5fef8a50258cacabf30ecc4",
   "template_fingerprint": "19b2492ef313d89063afc44277419fb94dcdd893613ce558c26de6e0f4447923",
-  "request_hash": "d74509d39abaed8fc8080235b5b701811cfd668ee0ad083c6c80b5e7a184ddec",
+  "request_hash": "c3f299aa0701c9a76fa5e69f4b30b4ef696f6a9669591f4de3fdd4c545ceebf8",
   "request": {
     "schema_version": "mantra.decision-request/v1alpha1",
     "decisions": [
@@ -124,7 +124,8 @@
     },
     "robustness": {
       "scenario_rule": "weighted_mean",
-      "reoptimize_per_world": false
+      "reoptimize_per_world": false,
+      "decision_covariance": false
     }
   },
   "provenance": {
