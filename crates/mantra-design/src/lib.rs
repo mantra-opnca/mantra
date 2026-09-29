@@ -158,6 +158,7 @@ pub fn run_decision_with(
     } else {
         None
     };
+    let pareto = pareto_report(&ctx, &candidates, &selection);
     let failed = candidates
         .iter()
         .filter(|c| c.status == CandidateStatus::Failed)
@@ -189,5 +190,43 @@ declared scenario and the declared population treatment; not a prescribing recom
         band_dp,
         optimization,
         reoptimization,
+        pareto,
+    })
+}
+
+fn pareto_report(
+    ctx: &Context,
+    candidates: &[CandidateResult],
+    selection: &Selection,
+) -> Option<report::ParetoFront> {
+    if !matches!(ctx.request.combination, Combination::Pareto) {
+        return None;
+    }
+    let feasible: Vec<&CandidateResult> = candidates
+        .iter()
+        .filter(|c| c.status == CandidateStatus::Evaluated && c.feasible)
+        .collect();
+    let (front, dominated) = evaluate::pareto_front(&feasible);
+    let objectives = ctx
+        .request
+        .criteria
+        .iter()
+        .filter(|c| c.role == Role::Objective)
+        .map(|c| report::ParetoObjective {
+            criterion: c.id.clone(),
+            direction: format!("{:?}", evaluate::objective_direction(c)).to_lowercase(),
+        })
+        .collect();
+    let _ = selection;
+    Some(report::ParetoFront {
+        objectives,
+        front,
+        dominated,
+        feasible_candidates: feasible.len(),
+        note: "Candidates are compared on the declared objectives with their direction folded in \
+(lower is better for every one); a candidate is dominated when another is no worse on every \
+objective and strictly better on one. Exact ties stay on the front. Infeasible and failed \
+candidates are excluded from the comparison but stay in `candidates`."
+            .into(),
     })
 }

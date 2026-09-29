@@ -56,6 +56,12 @@ decision-optimize:
 decision-uncertainty:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_uncertainty_evidence.py .
 
+# Multi-objective and mixed decisions (issue #66, stage 6): Pareto front, continuous lexicographic
+# search, discrete x continuous branches and fitted thresholds through `mantra design` against
+# brute-force / closed-form references; regenerates validation/decision_multiobjective/README.md.
+decision-multiobjective:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_multiobjective_evidence.py .
+
 # Pediatric accurate-dose-selection workflow (issue #66, stage 2), smoke tier: virtual population, per-group
 # dose selection with `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the
 # 60-140 % accuracy rule, an independent closed-form/Monte Carlo reference, and the README. Needs the release binary.
@@ -175,6 +181,7 @@ validation:
     just decision-sensitivity
     just decision-optimize
     just decision-uncertainty
+    just decision-multiobjective
     just pediatric-ads
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json

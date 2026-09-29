@@ -368,6 +368,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No scalar weight: the non-dominated set over the declared objectives among the feasible\ncandidates (issue #66 stage 6). Every objective's direction is honoured; soft constraints,\nwhich would need an arbitrary allocation of their penalty, are rejected. Searched by\n`enumerate` or `scan`.",
+          "properties": {
+            "kind": {
+              "const": "pareto",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -648,6 +662,33 @@
         "either"
       ],
       "type": "string"
+    },
+    "CutpointSearch": {
+      "additionalProperties": false,
+      "description": "An outer search over the cutpoints of a banded decision whose band values are continuous.",
+      "properties": {
+        "cutpoint_candidates": {
+          "description": "Covariate values a band may start at; empty means every distinct value but the smallest.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "min_group_size": {
+          "default": 1,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "type": "object"
     },
     "DecisionDomain": {
       "oneOf": [
@@ -1076,6 +1117,32 @@
       ],
       "type": "string"
     },
+    "DominatedCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dominated_by": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "example_dominator": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidate",
+        "dominated_by",
+        "example_dominator"
+      ],
+      "type": "object"
+    },
     "DoseAdministration": {
       "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
       "enum": [
@@ -1344,6 +1411,65 @@
           "type": "string"
         }
       ]
+    },
+    "LevelResult": {
+      "additionalProperties": false,
+      "properties": {
+        "caps": {
+          "description": "The cap the level was optimised under: the earlier levels' cost plus `tie_tolerance`.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "cost": {
+          "description": "The level's objective (direction folded in) at its optimum.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "criterion": {
+          "type": "string"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priority": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/RtrCoreReason"
+        }
+      },
+      "required": [
+        "priority",
+        "criterion",
+        "caps",
+        "converged",
+        "reason",
+        "iterations"
+      ],
+      "type": "object"
     },
     "MetricKind": {
       "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
@@ -1705,6 +1831,66 @@
         "scenario_set"
       ],
       "type": "string"
+    },
+    "ParetoFront": {
+      "additionalProperties": false,
+      "description": "The non-dominated set of a `pareto` combination. Costs are the objectives with their declared\ndirection folded in (lower is better for every one).",
+      "properties": {
+        "dominated": {
+          "description": "Every feasible candidate that is dominated, with how many candidates dominate it and one\ndominator.",
+          "items": {
+            "$ref": "#/$defs/DominatedCandidate"
+          },
+          "type": "array"
+        },
+        "feasible_candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "front": {
+          "description": "Indices into `candidates` of the feasible, non-dominated candidates, ordered by the first\nobjective.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": "string"
+        },
+        "objectives": {
+          "items": {
+            "$ref": "#/$defs/ParetoObjective"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objectives",
+        "front",
+        "dominated",
+        "feasible_candidates",
+        "note"
+      ],
+      "type": "object"
+    },
+    "ParetoObjective": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterion",
+        "direction"
+      ],
+      "type": "object"
     },
     "PeriodicRegimen": {
       "additionalProperties": false,
@@ -2412,6 +2598,15 @@
           },
           "type": "array"
         },
+        "front": {
+          "description": "`pareto` combination: the non-dominated candidates.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "least_infeasible": {
           "description": "Infeasible only: candidates ordered by increasing `relative_violation`, at most 5.",
           "items": {
@@ -2505,6 +2700,11 @@
           "const": "no_evaluable_candidate",
           "description": "No candidate could be evaluated.",
           "type": "string"
+        },
+        {
+          "const": "pareto_front",
+          "description": "`pareto` combination: no single winner, `front` holds the non-dominated candidates.",
+          "type": "string"
         }
       ]
     },
@@ -2538,6 +2738,17 @@
           },
           "type": "array"
         },
+        "branch": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "description": "Mixed decisions: the discrete choices this branch fixed (empty without discrete decisions).",
+          "type": "object"
+        },
         "candidate": {
           "description": "Index into `candidates` of the final point, re-evaluated by the ordinary value-only\ncandidate evaluator (an independent check of the optimizer's own arithmetic).",
           "format": "uint",
@@ -2556,6 +2767,17 @@
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "cutpoints": {
+          "description": "`fit_cutpoints`: the cutpoints this branch fixed.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -2595,6 +2817,13 @@
         "iterations": {
           "items": {
             "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        },
+        "levels": {
+          "description": "Lexicographic: one entry per priority level, each optimised under the earlier levels'\ntolerance caps.",
+          "items": {
+            "$ref": "#/$defs/LevelResult"
           },
           "type": "array"
         },
@@ -2803,6 +3032,17 @@
           "additionalProperties": false,
           "description": "Geometry-aware Riemannian trust-region optimization of continuous decisions (issue #66\nstage 4), in the chart of a product manifold built from the declared domains. Every\ndecision must be continuous; a certified gradient is required at every iterate.",
           "properties": {
+            "fit_cutpoints": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CutpointSearch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fit the cutpoints of a banded decision too: every subset of the candidate cutpoints is an\nouter branch and the band values are optimized inside it."
+            },
             "gradient_tolerance": {
               "default": 1e-8,
               "format": "double",
@@ -2815,6 +3055,13 @@
             "kind": {
               "const": "optimize",
               "type": "string"
+            },
+            "max_branches": {
+              "default": 1000,
+              "description": "Mixed decisions: the discrete decisions are enumerated as outer branches, the continuous\nones are optimized inside each; this guards the number of branches.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             },
             "max_iterations": {
               "default": 100,
@@ -3211,6 +3458,17 @@
         }
       ],
       "description": "`optimize` only."
+    },
+    "pareto": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ParetoFront"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`pareto` combination only."
     },
     "provenance": {
       "$ref": "#/$defs/DecisionProvenance"

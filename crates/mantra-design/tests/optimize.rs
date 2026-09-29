@@ -241,7 +241,7 @@ fn a_nonsmooth_objective_is_refused_not_smoothed() {
 }
 
 #[test]
-fn a_discrete_decision_is_an_explicit_rejection_until_stage_six() {
+fn a_purely_discrete_request_has_nothing_to_optimize() {
     let mut r = request(json!({"kind": "optimize"}), json!([auc_loss(40.0, "rmse")]));
     r["decisions"][0]["domain"] = json!({"kind": "discrete", "values": [10.0, 20.0]});
     let root = format!(

@@ -453,6 +453,11 @@ pub enum Combination {
     Weighted,
     /// Objectives ranked by `priority`, ties within `tie_tolerance`.
     Lexicographic,
+    /// No scalar weight: the non-dominated set over the declared objectives among the feasible
+    /// candidates (issue #66 stage 6). Every objective's direction is honoured; soft constraints,
+    /// which would need an arbitrary allocation of their penalty, are rejected. Searched by
+    /// `enumerate` or `scan`.
+    Pareto,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -547,6 +552,30 @@ pub struct OptimizeSpec {
     /// Also scan the box and report whether the optimum is at least as good as every scan point.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verify_scan: Option<ScanSpec>,
+    /// Mixed decisions: the discrete decisions are enumerated as outer branches, the continuous
+    /// ones are optimized inside each; this guards the number of branches.
+    #[serde(default = "default_max_branches")]
+    pub max_branches: usize,
+    /// Fit the cutpoints of a banded decision too: every subset of the candidate cutpoints is an
+    /// outer branch and the band values are optimized inside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit_cutpoints: Option<CutpointSearch>,
+}
+
+fn default_max_branches() -> usize {
+    1000
+}
+
+/// An outer search over the cutpoints of a banded decision whose band values are continuous.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CutpointSearch {
+    pub decision: String,
+    /// Covariate values a band may start at; empty means every distinct value but the smallest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutpoint_candidates: Vec<f64>,
+    #[serde(default = "default_min_group_size")]
+    pub min_group_size: usize,
 }
 
 impl Default for OptimizeSpec {
@@ -558,6 +587,8 @@ impl Default for OptimizeSpec {
             max_iterations: default_max_iterations(),
             gradient_tolerance: default_gradient_tolerance(),
             verify_scan: None,
+            max_branches: default_max_branches(),
+            fit_cutpoints: None,
         }
     }
 }

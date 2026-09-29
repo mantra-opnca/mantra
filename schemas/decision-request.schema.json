@@ -130,6 +130,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No scalar weight: the non-dominated set over the declared objectives among the feasible\ncandidates (issue #66 stage 6). Every objective's direction is honoured; soft constraints,\nwhich would need an arbitrary allocation of their penalty, are rejected. Searched by\n`enumerate` or `scan`.",
+          "properties": {
+            "kind": {
+              "const": "pareto",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -255,6 +269,33 @@
         "either"
       ],
       "type": "string"
+    },
+    "CutpointSearch": {
+      "additionalProperties": false,
+      "description": "An outer search over the cutpoints of a banded decision whose band values are continuous.",
+      "properties": {
+        "cutpoint_candidates": {
+          "description": "Covariate values a band may start at; empty means every distinct value but the smallest.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "min_group_size": {
+          "default": 1,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "type": "object"
     },
     "DecisionDomain": {
       "oneOf": [
@@ -1679,6 +1720,17 @@
           "additionalProperties": false,
           "description": "Geometry-aware Riemannian trust-region optimization of continuous decisions (issue #66\nstage 4), in the chart of a product manifold built from the declared domains. Every\ndecision must be continuous; a certified gradient is required at every iterate.",
           "properties": {
+            "fit_cutpoints": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CutpointSearch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fit the cutpoints of a banded decision too: every subset of the candidate cutpoints is an\nouter branch and the band values are optimized inside it."
+            },
             "gradient_tolerance": {
               "default": 1e-8,
               "format": "double",
@@ -1691,6 +1743,13 @@
             "kind": {
               "const": "optimize",
               "type": "string"
+            },
+            "max_branches": {
+              "default": 1000,
+              "description": "Mixed decisions: the discrete decisions are enumerated as outer branches, the continuous\nones are optimized inside each; this guards the number of branches.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             },
             "max_iterations": {
               "default": 100,

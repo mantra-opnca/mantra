@@ -493,7 +493,7 @@ fn unsupported_features_are_explicit_rejections() {
     optimize["strategy"] = json!({"kind": "optimize"});
     let (result, _) = run_json("optimize", &optimize);
     assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("unsupported"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("nothing to optimize"));
 
     let mut treatment = read_request("shared_auc_target");
     treatment["parameter_treatment"] = json!("worst_case_over_draws");

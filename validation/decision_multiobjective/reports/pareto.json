@@ -1,0 +1,5028 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "6a4b715b97a33c507d6f53fac287d18d03eee3b78eee8d1ed3f213664efbf5e7",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            2.0,
+            4.0,
+            6.0,
+            8.0,
+            10.0,
+            12.0,
+            14.0,
+            16.0,
+            18.0,
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0,
+            44.0,
+            46.0,
+            48.0,
+            50.0,
+            52.0,
+            54.0,
+            56.0,
+            58.0,
+            60.0,
+            62.0,
+            64.0,
+            66.0,
+            68.0,
+            70.0,
+            72.0,
+            74.0,
+            76.0,
+            78.0,
+            80.0,
+            82.0,
+            84.0,
+            86.0,
+            88.0,
+            90.0,
+            92.0,
+            94.0,
+            96.0,
+            98.0,
+            100.0,
+            102.0,
+            104.0,
+            106.0,
+            108.0,
+            110.0,
+            112.0,
+            114.0,
+            116.0,
+            118.0,
+            120.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "light",
+        "role": "objective",
+        "scope": {
+          "kind": "dose_tag",
+          "tag": "GROUP",
+          "level": "LIGHT"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 12.0,
+          "reduction": "rmse"
+        },
+        "priority": 1
+      },
+      {
+        "id": "heavy",
+        "role": "objective",
+        "scope": {
+          "kind": "dose_tag",
+          "tag": "GROUP",
+          "level": "HEAVY"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 12.0,
+          "reduction": "rmse"
+        },
+        "priority": 2
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "pareto"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "Pareto",
+    "population": "Typical",
+    "candidates_attempted": 60,
+    "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          2.0
+        ]
+      },
+      "fingerprint": "ee54bc445198b8bf5453947f5028bad92dfb912a29e9ae01cd7f350cf671f014",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.030824120054683,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 3.053725510733518,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.030824120054683,
+        3.053725510733518
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "dose": [
+          4.0
+        ]
+      },
+      "fingerprint": "ade7d2730b9348b9aa4cf28774ffd5f2e64afc0b8511c525fc7ffd1c819b2815",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.3588929475559788,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 2.3623985204800975,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.3588929475559788,
+        2.3623985204800975
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "dose": [
+          6.0
+        ]
+      },
+      "fingerprint": "fe4d0d8c0e35171fe6bcffe28a95fb95c97c832863e6d56ba67c9cc07c5939c6",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.9796404003703688,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.9585946963740315,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.9796404003703688,
+        1.9585946963740315
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "dose": [
+          8.0
+        ]
+      },
+      "fingerprint": "f2ff5476aae2902aa12312af83f6ddae6c4796b1240792a1de961e2da280b88d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.7279007535888916,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.6725788687128698,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.7279007535888916,
+        1.6725788687128698
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "dose": [
+          10.0
+        ]
+      },
+      "fingerprint": "99ff0c30c917cd72746fcb51468f3c4a5ff9c0987f4fcb8e2aa532a0839b5540",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.5571399138245359,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.4511814581877973,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.5571399138245359,
+        1.4511814581877973
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 5,
+      "assignment": {
+        "dose": [
+          12.0
+        ]
+      },
+      "fingerprint": "f1bb14c802c69fac0f57bb5f9baf51c0a7ecb428d5b49f6749ec26ffa60a9f22",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.45281207050710615,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.2707401308544437,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.45281207050710615,
+        1.2707401308544437
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 6,
+      "assignment": {
+        "dose": [
+          14.0
+        ]
+      },
+      "fingerprint": "5da7d9ed44e2b377854d388fdc85b593791f4f9c8d54a2ad8be9c0ca26cd71e8",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.40965890268859567,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.1186549559446624,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.40965890268859567,
+        1.1186549559446624
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 7,
+      "assignment": {
+        "dose": [
+          16.0
+        ]
+      },
+      "fingerprint": "89feb3479e95816d850b357ebae3d212c687f17ab11500928cdc0f41157b6649",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.4171270778426879,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9874307076445897,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.4171270778426879,
+        0.9874307076445897
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 8,
+      "assignment": {
+        "dose": [
+          18.0
+        ]
+      },
+      "fingerprint": "dd4f5b7f83a421cf6d48855421e77b4503ad6e16e902d17f97fefdd9102f3a4c",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.45721104875639174,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8722641779010794,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.45721104875639174,
+        0.8722641779010794
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 9,
+      "assignment": {
+        "dose": [
+          20.0
+        ]
+      },
+      "fingerprint": "2da7eb81a4d385250d6551095112148c914745fbe9f5cebb78f9c8a2ca2f8c3d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.5137149233552306,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.7699153212073971,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.5137149233552306,
+        0.7699153212073971
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 10,
+      "assignment": {
+        "dose": [
+          22.0
+        ]
+      },
+      "fingerprint": "291f06288858deb5bdcb38f19db1eff1b188e155aa3d5b0e7f6289214e3e5690",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.5767641333337685,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.6781246599958733,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.5767641333337685,
+        0.6781246599958733
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 11,
+      "assignment": {
+        "dose": [
+          24.0
+        ]
+      },
+      "fingerprint": "dc111ee987bbe8f7dd0592fe0a5f14f24c5a004fff7cda961f1528197aee870a",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.6413175938584964,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5952930400230262,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.6413175938584964,
+        0.5952930400230262
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 12,
+      "assignment": {
+        "dose": [
+          26.0
+        ]
+      },
+      "fingerprint": "1861748b87b90d406156bf9b217bd0835c60c35e4eff4624632fc7094d907627",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.7049777195160392,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5203016047074835,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.7049777195160392,
+        0.5203016047074835
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 13,
+      "assignment": {
+        "dose": [
+          28.0
+        ]
+      },
+      "fingerprint": "703e16a2c4ce4276b60ed31be635df24500b0d1d8f48b4c5b59205a46d71a26f",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.7666603679301993,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.45241623755427657,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.7666603679301993,
+        0.45241623755427657
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 14,
+      "assignment": {
+        "dose": [
+          30.0
+        ]
+      },
+      "fingerprint": "9a23d0210c2d9e9e2ac67c6a20ec39ab4c45997e4feaf987541b00b79a03e985",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.825923802729558,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.39125164695469633,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.825923802729558,
+        0.39125164695469633
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 15,
+      "assignment": {
+        "dose": [
+          32.0
+        ]
+      },
+      "fingerprint": "532a179721ae00056abee8dc1b634e7a52b235e45984f243355247d970bb7460",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.8826417840212903,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.3367859269188222,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.8826417840212903,
+        0.3367859269188222
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 16,
+      "assignment": {
+        "dose": [
+          34.0
+        ]
+      },
+      "fingerprint": "0a333fd200f6e201179c8fbbe3bd02dcd42a94c9920d72e16b7c8457aef51ff7",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.9368425956428801,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.28942075883582435,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.9368425956428801,
+        0.28942075883582435
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 17,
+      "assignment": {
+        "dose": [
+          36.0
+        ]
+      },
+      "fingerprint": "8845b58c40e2642c11226b6dc236e238b1702f2b7ea137c0ca1e0515edd246e1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 0.9886280499265907,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.250064216525572,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        0.9886280499265907,
+        0.250064216525572
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 18,
+      "assignment": {
+        "dose": [
+          38.0
+        ]
+      },
+      "fingerprint": "b30baeb0fcee1f5a3b34cefc5c44d049b53bc27b2ab07316ff2fb6cb13683e99",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.0381319515674703,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.2201403536350913,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.0381319515674703,
+        0.2201403536350913
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 19,
+      "assignment": {
+        "dose": [
+          40.0
+        ]
+      },
+      "fingerprint": "5232d29d6f47ce6579cac9405d52fab244354549ae8fbcfa5faae19d10fcf5bd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.0854985901491225,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.20128985793655974,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.0854985901491225,
+        0.20128985793655974
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 20,
+      "assignment": {
+        "dose": [
+          42.0
+        ]
+      },
+      "fingerprint": "5be32f57c2c164610e498857f9c5e620fc4acf3d3113b368c6bd75ec059d7492",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.1308716676910264,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.19453587075825418,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.1308716676910264,
+        0.19453587075825418
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 21,
+      "assignment": {
+        "dose": [
+          44.0
+        ]
+      },
+      "fingerprint": "5b9464f86546ba646a51227286e34b71d440aae8d47572d3c351001ed75e22f1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.1743887759418403,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.1993214097702702,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.1743887759418403,
+        0.1993214097702702
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 22,
+      "assignment": {
+        "dose": [
+          46.0
+        ]
+      },
+      "fingerprint": "ad58b5cfd2941bd0a2722a9b130c096fa9de1344868c363176cfb7902d00d6f5",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.2161788638469693,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.2134804479965363,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.2161788638469693,
+        0.2134804479965363
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 23,
+      "assignment": {
+        "dose": [
+          48.0
+        ]
+      },
+      "fingerprint": "82c6d5165ac5755e5d72d3610fb928c59f733a1d80426465486274cf5d62dedd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.256361321047561,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.23425019673875702,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.256361321047561,
+        0.23425019673875702
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 24,
+      "assignment": {
+        "dose": [
+          50.0
+        ]
+      },
+      "fingerprint": "51f6bdfca46c0678f65bc6cad00f74c338bab06fe57269f11a2788d3ee704fa5",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.2950459252541642,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.2592229585355149,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.2950459252541642,
+        0.2592229585355149
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 25,
+      "assignment": {
+        "dose": [
+          52.0
+        ]
+      },
+      "fingerprint": "15cc67c466ca1f89944931d59a11ea8eafe5b5ef3582b4a8e3c876049f2b2bb4",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.3323332361472289,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.2866633309826423,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.3323332361472289,
+        0.2866633309826423
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 26,
+      "assignment": {
+        "dose": [
+          54.0
+        ]
+      },
+      "fingerprint": "2d34436dc49e9311527f7480459944a99e6379af4f0e4562da14265e51bb9f17",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.3683152026478351,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.3154272167387761,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.3683152026478351,
+        0.3154272167387761
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 27,
+      "assignment": {
+        "dose": [
+          56.0
+        ]
+      },
+      "fingerprint": "ec58ea9cde0fc83a9a2977f225ac5cf2fec3706e507c711c2569d7feeaa3657d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.403075853542536,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.34478692171018266,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.403075853542536,
+        0.34478692171018266
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 28,
+      "assignment": {
+        "dose": [
+          58.0
+        ]
+      },
+      "fingerprint": "4b24b9b3598195373825a91edac8f31365dc6310b5734ddebbd8e0a54777beb9",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.4366919999763532,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.37428469294859124,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.4366919999763532,
+        0.37428469294859124
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 29,
+      "assignment": {
+        "dose": [
+          60.0
+        ]
+      },
+      "fingerprint": "aba015d67515c8c6493b8ea1984b4ec220fa9f6ab7620bc30eb99745706d22d9",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.4692339118242308,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.40363331047400913,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.4692339118242308,
+        0.40363331047400913
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 30,
+      "assignment": {
+        "dose": [
+          62.0
+        ]
+      },
+      "fingerprint": "422ff0ef83d9836f9361bb575e2e3e4a9f534dd95f1b1f35b10ced0e1a5889bc",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.5007659491710543,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.4326531842015991,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.5007659491710543,
+        0.4326531842015991
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 31,
+      "assignment": {
+        "dose": [
+          64.0
+        ]
+      },
+      "fingerprint": "d44bd83918c658a82daecf9401517b7044bff2705372787282870c7becfb789e",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.5313471411040003,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.4612332886707637,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.5313471411040003,
+        0.4612332886707637
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 32,
+      "assignment": {
+        "dose": [
+          66.0
+        ]
+      },
+      "fingerprint": "236d231dd7d326e5fec6a506392dee5e117fca7ac4331db3d66ef4220a414683",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.5610317101882045,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.4893068275890231,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.5610317101882045,
+        0.4893068275890231
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 33,
+      "assignment": {
+        "dose": [
+          68.0
+        ]
+      },
+      "fingerprint": "524498872188282f86b4dfffa5068c6ce3a56f0463ef8c8fb62a6ad638959b82",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.5898695443485757,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5168358859654889,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.5898695443485757,
+        0.5168358859654889
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 34,
+      "assignment": {
+        "dose": [
+          70.0
+        ]
+      },
+      "fingerprint": "c5a9e0266f5a5671227766bb1b3c1cf4f27d329373d1627b59d871d45f9e393b",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.617906619583585,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5438015964510894,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.617906619583585,
+        0.5438015964510894
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 35,
+      "assignment": {
+        "dose": [
+          72.0
+        ]
+      },
+      "fingerprint": "f0e3cc58fb079bcfe73b6f631bd4865118107bf7da33194d0abc236deb4f8e3b",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.6451853776808225,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5701977346149785,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.6451853776808225,
+        0.5701977346149785
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 36,
+      "assignment": {
+        "dose": [
+          74.0
+        ]
+      },
+      "fingerprint": "fdfc6c87df1c0c8bc380c5a41292898e0bcf2834ec88c0f6a269a4b26bff471e",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.671745063299489,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.5960264821271097,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.671745063299489,
+        0.5960264821271097
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 37,
+      "assignment": {
+        "dose": [
+          76.0
+        ]
+      },
+      "fingerprint": "ecdc5738b77c998d567a7d3d9cb70f88212d658523fe561d1e1bd700018b4cfb",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.6976220246765255,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.6212955845976155,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.6976220246765255,
+        0.6212955845976155
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 38,
+      "assignment": {
+        "dose": [
+          78.0
+        ]
+      },
+      "fingerprint": "37308ed8c161e465b019e2bd5133a7cd18aac13e6f447b75c4436fa0376e20de",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.7228499819465442,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.6460164219725472,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.7228499819465442,
+        0.6460164219725472
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 39,
+      "assignment": {
+        "dose": [
+          80.0
+        ]
+      },
+      "fingerprint": "593aaa0f8fca44e6234e0f22ab3afa97a4ebb7c005e1feb2532aae3c009b8fc1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.7474602667271144,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.6702026856278285,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.7474602667271144,
+        0.6702026856278285
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 40,
+      "assignment": {
+        "dose": [
+          82.0
+        ]
+      },
+      "fingerprint": "791b2a7582b5830404af3aa9121d90b4448cf0bdfc426a182982345aaa06e9cf",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.7714820362602681,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.6938694647529992,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.7714820362602681,
+        0.6938694647529992
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 41,
+      "assignment": {
+        "dose": [
+          84.0
+        ]
+      },
+      "fingerprint": "83e59d6f837907cb8090c831d08da03e276326e138f6661ff22e68bb409d4115",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.794942465046372,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.7170326125027391,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.794942465046372,
+        0.7170326125027391
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 42,
+      "assignment": {
+        "dose": [
+          86.0
+        ]
+      },
+      "fingerprint": "b5c560490a406be31af843f5c90434302f2811bd03878ffec65937d4ef4da642",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.8178669165727894,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.7397083056167145,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.8178669165727894,
+        0.7397083056167145
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 43,
+      "assignment": {
+        "dose": [
+          88.0
+        ]
+      },
+      "fingerprint": "7a71c60eb30d79ae138e2b5e0d367e95583b8ae44ac8512dd209546dcb7a0684",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.8402790974339998,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.761912739181791,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.8402790974339998,
+        0.761912739181791
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 44,
+      "assignment": {
+        "dose": [
+          90.0
+        ]
+      },
+      "fingerprint": "872109f316ada57a335c6904ada98acb226d1109b1b5e6a9e9442dba2db16d75",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.8622011958645233,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.7836619165983674,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.8622011958645233,
+        0.7836619165983674
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 45,
+      "assignment": {
+        "dose": [
+          92.0
+        ]
+      },
+      "fingerprint": "12d021489baf8c24030d14b5720247cc6eeb5a7b90d420bc6ab9fb83dde6c98e",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.883654006460904,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8049715070766674,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.883654006460904,
+        0.8049715070766674
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 46,
+      "assignment": {
+        "dose": [
+          94.0
+        ]
+      },
+      "fingerprint": "2d47029c1a04f08a7f7f207ba521c9839fc4fa6579268362905c5ae2e4ad997f",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.9046570426524632,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8258567512804705,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.9046570426524632,
+        0.8258567512804705
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 47,
+      "assignment": {
+        "dose": [
+          96.0
+        ]
+      },
+      "fingerprint": "ef0893bd7e516ff7ce1b25bdb291aa028e01e6a12a32109b8ba21ac6a0761abc",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.9252286382901895,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8463324014126125,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.9252286382901895,
+        0.8463324014126125
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 48,
+      "assignment": {
+        "dose": [
+          98.0
+        ]
+      },
+      "fingerprint": "dd132f00d033d3e8da4163a3f0d322d744b6d383d66769ea520bddb8f24c8d94",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.945386039556446,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8664126859686236,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.945386039556446,
+        0.8664126859686236
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 49,
+      "assignment": {
+        "dose": [
+          100.0
+        ]
+      },
+      "fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.9651454882524184,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.8861112921375592,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.9651454882524184,
+        0.8861112921375592
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 50,
+      "assignment": {
+        "dose": [
+          102.0
+        ]
+      },
+      "fingerprint": "f591c5ad41f3916eb4b268394f89661565074c38559776a1845c4e9c1bf44ba1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 1.9845222973930234,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9054413607750409,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        1.9845222973930234,
+        0.9054413607750409
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 51,
+      "assignment": {
+        "dose": [
+          104.0
+        ]
+      },
+      "fingerprint": "b7f9b3a7f26ff9d5f4f8c6b281df2929e45e88b17932df9b6d411b8ecdd544fd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.0035309199279814,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.924415490261467,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.0035309199279814,
+        0.924415490261467
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 52,
+      "assignment": {
+        "dose": [
+          106.0
+        ]
+      },
+      "fingerprint": "9daff5bc8fdb3aafcc997b4dda723486fa8bea6d9988752373cfa0c680426d81",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.02218501131089,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9430457465562739,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.02218501131089,
+        0.9430457465562739
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 53,
+      "assignment": {
+        "dose": [
+          108.0
+        ]
+      },
+      "fingerprint": "4d0779272a7e1caa1b8706c23ebd1fa78025081827028de17e3e8ee72f365641",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.040497486553595,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9613436774818311,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.040497486553595,
+        0.9613436774818311
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 54,
+      "assignment": {
+        "dose": [
+          110.0
+        ]
+      },
+      "fingerprint": "4281344ad0538fca2d83137d45adb01e800e8ae45b94dbfe79164d24fbd9e60b",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.058480572329309,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9793203297973072,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.058480572329309,
+        0.9793203297973072
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 55,
+      "assignment": {
+        "dose": [
+          112.0
+        ]
+      },
+      "fingerprint": "970466e49b4063452f678c2d71d931cb19dd2af06a571f6c0e9a0622022fd0fe",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.076145854623361,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 0.9969862680089443,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.076145854623361,
+        0.9969862680089443
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 56,
+      "assignment": {
+        "dose": [
+          114.0
+        ]
+      },
+      "fingerprint": "48fa432a1a0331afec6bb42885aacf8d0d8ed947a0cd0d5e48f2472f7c5b16f2",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.0935043223739696,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.014351594147538,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.0935043223739696,
+        1.014351594147538
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 57,
+      "assignment": {
+        "dose": [
+          116.0
+        ]
+      },
+      "fingerprint": "20d9185f24a345c2074c5802290a269506ce63f69aec9b777052bf0f6df85217",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.110566407495941,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.0314259679542,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.110566407495941,
+        1.0314259679542
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 58,
+      "assignment": {
+        "dose": [
+          118.0
+        ]
+      },
+      "fingerprint": "b16db78f43058b9d1cd736bb3df180a1cebb2475fcfe5b9b060464aea7e721fe",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.1273420216367405,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.04821862707145,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.1273420216367405,
+        1.04821862707145
+      ],
+      "relative_violation": 0.0
+    },
+    {
+      "index": 59,
+      "assignment": {
+        "dose": [
+          120.0
+        ]
+      },
+      "fingerprint": "954d8e65f2aa7a543b49b865966d374ea138e9ab29e21d695faf3ea908aea171",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "light",
+          "role": "objective",
+          "value": 2.1438405899762727,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        },
+        {
+          "id": "heavy",
+          "role": "objective",
+          "value": 1.064738406952645,
+          "denominators": {
+            "requested": 6,
+            "evaluated": 6,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 6
+          }
+        }
+      ],
+      "feasible": true,
+      "cost_vector": [
+        2.1438405899762727,
+        1.064738406952645
+      ],
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "pareto_front",
+    "front": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "rule": "the non-dominated set of the feasible candidates over the declared objectives (direction folded in); no scalar weight, no single winner"
+  },
+  "pareto": {
+    "objectives": [
+      {
+        "criterion": "light",
+        "direction": "minimize"
+      },
+      {
+        "criterion": "heavy",
+        "direction": "minimize"
+      }
+    ],
+    "front": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "dominated": [
+      {
+        "candidate": 0,
+        "dominated_by": 52,
+        "example_dominator": 1
+      },
+      {
+        "candidate": 1,
+        "dominated_by": 24,
+        "example_dominator": 2
+      },
+      {
+        "candidate": 2,
+        "dominated_by": 14,
+        "example_dominator": 3
+      },
+      {
+        "candidate": 3,
+        "dominated_by": 9,
+        "example_dominator": 4
+      },
+      {
+        "candidate": 4,
+        "dominated_by": 5,
+        "example_dominator": 5
+      },
+      {
+        "candidate": 5,
+        "dominated_by": 2,
+        "example_dominator": 6
+      },
+      {
+        "candidate": 21,
+        "dominated_by": 1,
+        "example_dominator": 20
+      },
+      {
+        "candidate": 22,
+        "dominated_by": 3,
+        "example_dominator": 19
+      },
+      {
+        "candidate": 23,
+        "dominated_by": 5,
+        "example_dominator": 18
+      },
+      {
+        "candidate": 24,
+        "dominated_by": 7,
+        "example_dominator": 17
+      },
+      {
+        "candidate": 25,
+        "dominated_by": 8,
+        "example_dominator": 17
+      },
+      {
+        "candidate": 26,
+        "dominated_by": 10,
+        "example_dominator": 16
+      },
+      {
+        "candidate": 27,
+        "dominated_by": 12,
+        "example_dominator": 15
+      },
+      {
+        "candidate": 28,
+        "dominated_by": 13,
+        "example_dominator": 15
+      },
+      {
+        "candidate": 29,
+        "dominated_by": 15,
+        "example_dominator": 14
+      },
+      {
+        "candidate": 30,
+        "dominated_by": 16,
+        "example_dominator": 14
+      },
+      {
+        "candidate": 31,
+        "dominated_by": 18,
+        "example_dominator": 13
+      },
+      {
+        "candidate": 32,
+        "dominated_by": 19,
+        "example_dominator": 13
+      },
+      {
+        "candidate": 33,
+        "dominated_by": 20,
+        "example_dominator": 13
+      },
+      {
+        "candidate": 34,
+        "dominated_by": 22,
+        "example_dominator": 12
+      },
+      {
+        "candidate": 35,
+        "dominated_by": 23,
+        "example_dominator": 12
+      },
+      {
+        "candidate": 36,
+        "dominated_by": 25,
+        "example_dominator": 11
+      },
+      {
+        "candidate": 37,
+        "dominated_by": 26,
+        "example_dominator": 11
+      },
+      {
+        "candidate": 38,
+        "dominated_by": 27,
+        "example_dominator": 11
+      },
+      {
+        "candidate": 39,
+        "dominated_by": 28,
+        "example_dominator": 11
+      },
+      {
+        "candidate": 40,
+        "dominated_by": 30,
+        "example_dominator": 10
+      },
+      {
+        "candidate": 41,
+        "dominated_by": 31,
+        "example_dominator": 10
+      },
+      {
+        "candidate": 42,
+        "dominated_by": 32,
+        "example_dominator": 10
+      },
+      {
+        "candidate": 43,
+        "dominated_by": 33,
+        "example_dominator": 10
+      },
+      {
+        "candidate": 44,
+        "dominated_by": 35,
+        "example_dominator": 9
+      },
+      {
+        "candidate": 45,
+        "dominated_by": 36,
+        "example_dominator": 9
+      },
+      {
+        "candidate": 46,
+        "dominated_by": 37,
+        "example_dominator": 9
+      },
+      {
+        "candidate": 47,
+        "dominated_by": 38,
+        "example_dominator": 9
+      },
+      {
+        "candidate": 48,
+        "dominated_by": 39,
+        "example_dominator": 9
+      },
+      {
+        "candidate": 49,
+        "dominated_by": 41,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 50,
+        "dominated_by": 42,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 51,
+        "dominated_by": 43,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 52,
+        "dominated_by": 44,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 53,
+        "dominated_by": 45,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 54,
+        "dominated_by": 46,
+        "example_dominator": 8
+      },
+      {
+        "candidate": 55,
+        "dominated_by": 48,
+        "example_dominator": 7
+      },
+      {
+        "candidate": 56,
+        "dominated_by": 49,
+        "example_dominator": 7
+      },
+      {
+        "candidate": 57,
+        "dominated_by": 50,
+        "example_dominator": 7
+      },
+      {
+        "candidate": 58,
+        "dominated_by": 51,
+        "example_dominator": 7
+      },
+      {
+        "candidate": 59,
+        "dominated_by": 52,
+        "example_dominator": 7
+      }
+    ],
+    "feasible_candidates": 60,
+    "note": "Candidates are compared on the declared objectives with their direction folded in (lower is better for every one); a candidate is dominated when another is no worse on every objective and strictly better on one. Exact ties stay on the front. Infeasible and failed candidates are excluded from the comparison but stay in `candidates`."
+  }
+}

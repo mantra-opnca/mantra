@@ -40,6 +40,40 @@ pub struct DecisionReport {
     /// `robustness.reoptimize_per_world` only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reoptimization: Option<ReoptimizationResult>,
+    /// `pareto` combination only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto: Option<ParetoFront>,
+}
+
+/// The non-dominated set of a `pareto` combination. Costs are the objectives with their declared
+/// direction folded in (lower is better for every one).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoFront {
+    pub objectives: Vec<ParetoObjective>,
+    /// Indices into `candidates` of the feasible, non-dominated candidates, ordered by the first
+    /// objective.
+    pub front: Vec<usize>,
+    /// Every feasible candidate that is dominated, with how many candidates dominate it and one
+    /// dominator.
+    pub dominated: Vec<DominatedCandidate>,
+    pub feasible_candidates: usize,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoObjective {
+    pub criterion: String,
+    pub direction: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DominatedCandidate {
+    pub candidate: usize,
+    pub dominated_by: usize,
+    pub example_dominator: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -126,6 +160,16 @@ pub struct OptimizationResult {
 #[serde(deny_unknown_fields)]
 pub struct StartResult {
     pub index: usize,
+    /// Mixed decisions: the discrete choices this branch fixed (empty without discrete decisions).
+    #[serde(default, skip_serializing_if = "Assignment::is_empty")]
+    pub branch: Assignment,
+    /// `fit_cutpoints`: the cutpoints this branch fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutpoints: Option<Vec<f64>>,
+    /// Lexicographic: one entry per priority level, each optimised under the earlier levels'
+    /// tolerance caps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<LevelResult>,
     pub start: Assignment,
     pub final_point: Assignment,
     /// Index into `candidates` of the final point, re-evaluated by the ordinary value-only
@@ -148,6 +192,20 @@ pub struct StartResult {
     /// The run stopped because trial steps left the feasible set.
     pub constraint_limited: bool,
     pub iterations: Vec<mantra_fit::rtr_core::RtrCoreIteration>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LevelResult {
+    pub priority: u32,
+    pub criterion: String,
+    /// The level's objective (direction folded in) at its optimum.
+    pub cost: Option<f64>,
+    /// The cap the level was optimised under: the earlier levels' cost plus `tie_tolerance`.
+    pub caps: Vec<(String, f64)>,
+    pub converged: bool,
+    pub reason: mantra_fit::rtr_core::RtrCoreReason,
+    pub iterations: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -307,6 +365,8 @@ pub enum SelectionStatus {
     Infeasible,
     /// No candidate could be evaluated.
     NoEvaluableCandidate,
+    /// `pareto` combination: no single winner, `front` holds the non-dominated candidates.
+    ParetoFront,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -329,6 +389,9 @@ pub struct Selection {
     /// it is active in the sense above (a discrete grid rarely lands exactly on a bound).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tightest_constraint: Option<String>,
+    /// `pareto` combination: the non-dominated candidates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub front: Vec<usize>,
     pub rule: String,
 }
 

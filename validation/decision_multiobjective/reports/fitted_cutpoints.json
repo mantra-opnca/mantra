@@ -1,0 +1,1742 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "31f3ad0eb236d0d42c511b5544dbabef3d947ff128d4071ff2fa11cc775a0410",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "continuous",
+          "lower": 1.0,
+          "upper": 500.0,
+          "initial": 30.0
+        },
+        "unit": "mg",
+        "bands": {
+          "covariate": "WT",
+          "cutpoints": [
+            30.0
+          ]
+        }
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 40.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "optimize",
+      "metric": {
+        "kind": "target_jacobian_pullback",
+        "ridge": 1e-8
+      },
+      "hessian": "gauss_newton",
+      "max_iterations": 100,
+      "gradient_tolerance": 1e-8,
+      "max_branches": 1000,
+      "fit_cutpoints": {
+        "decision": "dose",
+        "min_group_size": 2
+      }
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false
+    }
+  },
+  "provenance": {
+    "strategy": "optimize",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 9,
+    "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          14.914362532892188,
+          48.792772876140894
+        ]
+      },
+      "fingerprint": "ab3251eb12198779df163d5b05ce8ecde6959cafd527d798a75d9fdfa6a26c31",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.41033470787795806,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.41033470787795806,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "dose": [
+          16.893036021008662,
+          53.3968569162539
+        ]
+      },
+      "fingerprint": "ec6f001180da48da1c524f6eee9d8b745f05587c6fa8ffa7aab07e18a48ea3d6",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.33934492577894804,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.33934492577894804,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "dose": [
+          18.99708868433162,
+          58.14361588210574
+        ]
+      },
+      "fingerprint": "63aa9ea0e5bdc92a0514c4d149e7c61048ad9bc42d3dcda7a860707dd3694616",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.2922609031155734,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.2922609031155734,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "dose": [
+          21.4069958872996,
+          62.640491909272306
+        ]
+      },
+      "fingerprint": "cbecf950b8131eb311a8743e88170898a2ec28f01f367054e7e01337c6f94572",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.28860259125802823,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.28860259125802823,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "dose": [
+          23.91240723028872,
+          67.06626141285237
+        ]
+      },
+      "fingerprint": "9852c08ec33c47fcc9af9145c5168df59df6ec17df73d2c2891fd13b82c9742f",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.31241657084741226,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.31241657084741226,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 5,
+      "assignment": {
+        "dose": [
+          26.527543891130644,
+          71.28153045047802
+        ]
+      },
+      "fingerprint": "3e4f6796a85d5a6f186ccdf6e089718c54c7c6d509ab2f66a905ccf5946373a9",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.3549865458263303,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.3549865458263303,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 6,
+      "assignment": {
+        "dose": [
+          29.18826910044463,
+          75.38317242490068
+        ]
+      },
+      "fingerprint": "0227f220a95dde9bfa41bcaf863c559dfc81cdcc78d3a5bce18d4c82c80d90ee",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.40426989878932645,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.40426989878932645,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 7,
+      "assignment": {
+        "dose": [
+          31.92032396352767,
+          79.07749794833687
+        ]
+      },
+      "fingerprint": "c255cd040b9f52adb94790f0f61e4dec8f745d64461608dc130413d9422a0995",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.45736292079708973,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.45736292079708973,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 8,
+      "assignment": {
+        "dose": [
+          34.69011496459406,
+          82.1020367330688
+        ]
+      },
+      "fingerprint": "94620cd5e162aea138176a5943f1d01f2ebbe11df77249bd925cb3381ee3d06e",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.5103017284496404,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.5103017284496404,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 3,
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  },
+  "optimization": {
+    "metric": "target_jacobian_pullback",
+    "metric_description": "G = E[J_m^T W J_m] + ridge over the scaled target metrics of the objective and soft criteria (W = 1/scale^2, expectation over the declared realisations), pulled back to the chart",
+    "hessian_model": "gauss_newton",
+    "coordinates": [
+      {
+        "index": 0,
+        "decision": "dose",
+        "component": "band_0"
+      },
+      {
+        "index": 1,
+        "decision": "dose",
+        "component": "band_1"
+      }
+    ],
+    "starts": [
+      {
+        "index": 0,
+        "cutpoints": [
+          12.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            14.914362532892188,
+            48.792772876140894
+          ]
+        },
+        "candidate": 0,
+        "cost": 0.41033470787795806,
+        "recheck_cost": 0.41033470787795806,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 4.2036327691475173e-10,
+        "evaluations": 9,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.02256453747400617,
+            "radius": 1.0,
+            "step_norm": 0.9999999999999999,
+            "rho": 0.9828415498190927,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6463808023070042,
+            "gradient_norm": 0.021028998559271605,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.9659990780348174,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.6060854347952582,
+            "gradient_norm": 0.01814292335905676,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.9322071579453499,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.5409368418630223,
+            "gradient_norm": 0.01311952441473885,
+            "radius": 8.0,
+            "step_norm": 7.999999999999999,
+            "rho": 0.8700966006753983,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.4647969608670316,
+            "gradient_norm": 0.007058741935748702,
+            "radius": 16.0,
+            "step_norm": 11.745462676356503,
+            "rho": 1.2494250236721112,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.4132167383293685,
+            "gradient_norm": 0.002552862651659818,
+            "radius": 16.0,
+            "step_norm": 2.0560690040596348,
+            "rho": 1.0912123375840335,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.41035969880852247,
+            "gradient_norm": 0.0002665502051771905,
+            "radius": 16.0,
+            "step_norm": 0.18539210841887754,
+            "rho": 1.0113111307977622,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 7,
+            "value": 0.4103347111853686,
+            "gradient_norm": 3.100375003420162e-6,
+            "radius": 16.0,
+            "step_norm": 0.0021332717138713834,
+            "rho": 1.0001328598035581,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "cutpoints": [
+          16.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            16.893036021008662,
+            53.3968569162539
+          ]
+        },
+        "candidate": 1,
+        "cost": 0.33934492577894804,
+        "recheck_cost": 0.33934492577894804,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 3.179093307749594e-13,
+        "evaluations": 9,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.029308962809284845,
+            "radius": 1.0,
+            "step_norm": 1.0,
+            "rho": 0.9786167468363911,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6396765496587166,
+            "gradient_norm": 0.02725140180448773,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.9581449894315017,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5871471879161793,
+            "gradient_norm": 0.023428255982876182,
+            "radius": 4.0,
+            "step_norm": 3.9999999999999996,
+            "rho": 0.9173319153993613,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.5021475379020711,
+            "gradient_norm": 0.016820750057796218,
+            "radius": 8.0,
+            "step_norm": 7.999999999999999,
+            "rho": 0.831410813583385,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.4044892865963861,
+            "gradient_norm": 0.008735922475706995,
+            "radius": 16.0,
+            "step_norm": 12.686614415187988,
+            "rho": 1.1599932887056321,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.34054177222524984,
+            "gradient_norm": 0.001858946566994668,
+            "radius": 16.0,
+            "step_norm": 1.2549763353131937,
+            "rho": 1.0288403156785555,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.3393460224124208,
+            "gradient_norm": 0.000060292106980256886,
+            "radius": 16.0,
+            "step_norm": 0.0363467629781359,
+            "rho": 1.001656457488495,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 7,
+            "value": 0.3393449257821478,
+            "gradient_norm": 1.0356668222321998e-7,
+            "radius": 16.0,
+            "step_norm": 0.00006179215341947052,
+            "rho": 0.9999993253075189,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "cutpoints": [
+          22.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            18.99708868433162,
+            58.14361588210574
+          ]
+        },
+        "candidate": 2,
+        "cost": 0.2922609031155734,
+        "recheck_cost": 0.2922609031155734,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 2.238197788093172e-9,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.036134807836575564,
+            "radius": 1.0,
+            "step_norm": 0.9999999999999999,
+            "rho": 0.9736698012478002,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6328868732547567,
+            "gradient_norm": 0.033401407558674184,
+            "radius": 2.0,
+            "step_norm": 2.0,
+            "rho": 0.9491683114548085,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5682605865068683,
+            "gradient_norm": 0.028409803787861822,
+            "radius": 4.0,
+            "step_norm": 3.9999999999999996,
+            "rho": 0.9007759289037893,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.46472341596457667,
+            "gradient_norm": 0.019903648797882575,
+            "radius": 8.0,
+            "step_norm": 8.000000000000002,
+            "rho": 0.7850912373272972,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.35264661572610756,
+            "gradient_norm": 0.009458107677667303,
+            "radius": 16.0,
+            "step_norm": 11.76268116077293,
+            "rho": 1.0836457738548437,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.2926145725668209,
+            "gradient_norm": 0.001100593564846257,
+            "radius": 16.0,
+            "step_norm": 0.6342335532919249,
+            "rho": 1.0132165506089081,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.2922609516423404,
+            "gradient_norm": 0.000013119732788452364,
+            "radius": 16.0,
+            "step_norm": 0.007396175565630853,
+            "rho": 1.0001823921709556,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "cutpoints": [
+          28.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            21.4069958872996,
+            62.640491909272306
+          ]
+        },
+        "candidate": 3,
+        "cost": 0.28860259125802823,
+        "recheck_cost": 0.28860259125802823,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 7.562587058425825e-9,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.04165697178150701,
+            "radius": 1.0,
+            "step_norm": 0.9999999999999998,
+            "rho": 0.9683833724219872,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6274194168899331,
+            "gradient_norm": 0.0381369388676298,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.9396888167594817,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5536037641954961,
+            "gradient_norm": 0.031831734292301635,
+            "radius": 4.0,
+            "step_norm": 3.9999999999999996,
+            "rho": 0.883193202395661,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.43813352302423714,
+            "gradient_norm": 0.021260479271854035,
+            "radius": 8.0,
+            "step_norm": 8.0,
+            "rho": 0.7306625305663546,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.32720483150136787,
+            "gradient_norm": 0.008320648990095495,
+            "radius": 8.0,
+            "step_norm": 7.999999999999999,
+            "rho": 1.063480207240429,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.28921317365855087,
+            "gradient_norm": 0.0014532627367679375,
+            "radius": 16.0,
+            "step_norm": 0.8288401961548243,
+            "rho": 1.0152547629025752,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.28860271912747926,
+            "gradient_norm": 0.000021135944858539797,
+            "radius": 16.0,
+            "step_norm": 0.01210525693000921,
+            "rho": 1.00034737378571,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "cutpoints": [
+          35.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            23.91240723028872,
+            67.06626141285237
+          ]
+        },
+        "candidate": 4,
+        "cost": 0.31241657084741226,
+        "recheck_cost": 0.31241657084741226,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 5.310939588939445e-11,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.04603910701313521,
+            "radius": 1.0,
+            "step_norm": 1.0000000000000002,
+            "rho": 0.9622868177561685,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6231490393486148,
+            "gradient_norm": 0.041534733415824324,
+            "radius": 2.0,
+            "step_norm": 2.0,
+            "rho": 0.9287731762848763,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5430619788373142,
+            "gradient_norm": 0.03363933202945563,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.862353221715769,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.4231232488685946,
+            "gradient_norm": 0.020688817405361878,
+            "radius": 8.0,
+            "step_norm": 8.0,
+            "rho": 0.6640804775883181,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.32975769924684223,
+            "gradient_norm": 0.005920585087393984,
+            "radius": 8.0,
+            "step_norm": 5.482665217125822,
+            "rho": 1.0675761884446808,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.31244593460563025,
+            "gradient_norm": 0.0002934519362930081,
+            "radius": 8.0,
+            "step_norm": 0.19932802285291945,
+            "rho": 1.0053668433059533,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.31241657173642967,
+            "gradient_norm": 1.6138612281317738e-6,
+            "radius": 8.0,
+            "step_norm": 0.001101765144264962,
+            "rho": 1.0000332369431,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "cutpoints": [
+          42.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            26.527543891130644,
+            71.28153045047802
+          ]
+        },
+        "candidate": 5,
+        "cost": 0.3549865458263303,
+        "recheck_cost": 0.3549865458263303,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 7.261937406580843e-13,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.048687192042611925,
+            "radius": 1.0,
+            "step_norm": 1.0000000000000002,
+            "rho": 0.9550898838568302,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6207134983719861,
+            "gradient_norm": 0.04297902945210606,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.9158245682076795,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5386605440537605,
+            "gradient_norm": 0.03323508140911485,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.8371002011746795,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.4243174795268025,
+            "gradient_norm": 0.017874757977413874,
+            "radius": 8.0,
+            "step_norm": 8.0,
+            "rho": 0.583685228458611,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.36191790456341055,
+            "gradient_norm": 0.0040395302902344315,
+            "radius": 8.0,
+            "step_norm": 3.3581263195038833,
+            "rho": 1.0359837778215928,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.3549906925232697,
+            "gradient_norm": 0.00010222065999318091,
+            "radius": 8.0,
+            "step_norm": 0.08164533000359674,
+            "rho": 1.001833929287523,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.35498654584056877,
+            "gradient_norm": 1.8494938156353026e-7,
+            "radius": 8.0,
+            "step_norm": 0.0001542253316204184,
+            "rho": 1.000010239718558,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "cutpoints": [
+          50.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            29.18826910044463,
+            75.38317242490068
+          ]
+        },
+        "candidate": 6,
+        "cost": 0.40426989878932645,
+        "recheck_cost": 0.40426989878932645,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 6.743075328446325e-11,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.04950673463906209,
+            "radius": 1.0,
+            "step_norm": 1.0,
+            "rho": 0.9459988375481343,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6202428263955967,
+            "gradient_norm": 0.04232768443757477,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.8996857539224666,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5408675164299177,
+            "gradient_norm": 0.03056584821591972,
+            "radius": 4.0,
+            "step_norm": 3.9999999999999996,
+            "rho": 0.8072605022384088,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.4416022681754301,
+            "gradient_norm": 0.013472503307403832,
+            "radius": 8.0,
+            "step_norm": 7.999999999999998,
+            "rho": 0.4651356052264986,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.41297264867897104,
+            "gradient_norm": 0.004368004296146846,
+            "radius": 8.0,
+            "step_norm": 3.6771572024921007,
+            "rho": 1.0807536276556629,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.404298395130505,
+            "gradient_norm": 0.00029135306944715403,
+            "radius": 8.0,
+            "step_norm": 0.1943526765278642,
+            "rho": 1.0067591755194696,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.4042698998324985,
+            "gradient_norm": 1.7784521532240827e-6,
+            "radius": 8.0,
+            "step_norm": 0.001173076176886529,
+            "rho": 1.0000421571953597,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "cutpoints": [
+          58.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            31.92032396352767,
+            79.07749794833687
+          ]
+        },
+        "candidate": 7,
+        "cost": 0.45736292079708973,
+        "recheck_cost": 0.45736292079708973,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 1.5353593979081434e-11,
+        "evaluations": 8,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.04762362339508177,
+            "radius": 1.0,
+            "step_norm": 1.0,
+            "rho": 0.9339970704034816,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.6226347096519234,
+            "gradient_norm": 0.03881251981475058,
+            "radius": 2.0,
+            "step_norm": 2.0000000000000004,
+            "rho": 0.8793733548924468,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.5519722811909218,
+            "gradient_norm": 0.025365587174210988,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.7755582610880615,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.47624389221959207,
+            "gradient_norm": 0.008591805596244489,
+            "radius": 8.0,
+            "step_norm": 6.1327393053200305,
+            "rho": 0.6356298813132619,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.4599073901008131,
+            "gradient_norm": 0.002369497062037729,
+            "radius": 8.0,
+            "step_norm": 2.0183884307877555,
+            "rho": 1.0636485761356074,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.45736998091594877,
+            "gradient_norm": 0.00013769878109898175,
+            "radius": 8.0,
+            "step_norm": 0.1021198476854286,
+            "rho": 1.0041496090303184,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.4573629208934818,
+            "gradient_norm": 5.113901922429837e-7,
+            "radius": 8.0,
+            "step_norm": 0.0003769744366022296,
+            "rho": 1.000016040970549,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "cutpoints": [
+          64.0
+        ],
+        "start": {
+          "dose": [
+            30.0,
+            30.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            34.69011496459406,
+            82.1020367330688
+          ]
+        },
+        "candidate": 8,
+        "cost": 0.5103017284496404,
+        "recheck_cost": 0.5103017284496404,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 7.77264520733607e-9,
+        "evaluations": 7,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.6685209416788024,
+            "gradient_norm": 0.04222129521738795,
+            "radius": 1.0,
+            "step_norm": 0.9999999999999999,
+            "rho": 0.9165652409501455,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.628675155778066,
+            "gradient_norm": 0.03190044194391874,
+            "radius": 2.0,
+            "step_norm": 2.0,
+            "rho": 0.8535458294313257,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.573250273088401,
+            "gradient_norm": 0.01812113209562564,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.7540148549322788,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.5245416563984833,
+            "gradient_norm": 0.00536897938618058,
+            "radius": 8.0,
+            "step_norm": 6.5950866387812885,
+            "rho": 0.8088517894552554,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.5108612957168115,
+            "gradient_norm": 0.0009373994646890476,
+            "radius": 16.0,
+            "step_norm": 1.2150794110462193,
+            "rho": 1.0204242707102504,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.5103019226529867,
+            "gradient_norm": 0.000018304739956806684,
+            "radius": 16.0,
+            "step_norm": 0.022160696427335484,
+            "rho": 1.0004311281273048,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      }
+    ],
+    "best_start": 3,
+    "note": "Riemannian trust region in the chart of a product manifold built from the declared domains; discrete decisions and cutpoint subsets are outer branches, every one attempted and reported; the gradient is the certified forward-mode decision gradient (stage 3); a hard constraint is a trial-acceptance condition, never a hidden penalty."
+  }
+}

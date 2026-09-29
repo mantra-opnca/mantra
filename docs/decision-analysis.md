@@ -21,7 +21,7 @@ with a population distribution; a decision is chosen). The model hash in the rep
 on the request. Each candidate is materialised into an ordinary event document, validated by the
 existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
 
-## What is implemented (stages 1-5 and the band-DP extension)
+## What is implemented (stages 1-6 and the band-DP extension)
 
 * Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval` with **discrete**
   domains. A discrete choice is never relaxed and rounded.
@@ -33,8 +33,7 @@ existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
   `metric_summary` (mean/median/min/max), `attainment` (the fraction of realisations for which
   *every* listed condition holds — a joint rate is evaluated per realisation, never inferred from
   marginals). Roles: `objective`, `hard_constraint`, `soft_constraint` (explicit penalty weight and
-  scale), `report`. Combination: `constrained_objective`, `weighted`, `lexicographic`. Pareto
-  reporting is stage 6.
+  scale), `report`. Combination: `constrained_objective`, `weighted`, `lexicographic`. `pareto` (stage 6, below).
 * Every metric is a #64 primitive on the candidate's own scenario; criteria sharing a trajectory
   share one evaluation. Population reduction is applied to per-realisation errors — never to a
   mean curve. Failed and not-ok realisations stay in the denominators; a loss or summary that
@@ -156,10 +155,34 @@ and pullback metric use the realisation rows of all worlds pooled - a named appr
 
 Evidence: `validation/decision_uncertainty/README.md`.
 
+## Multi-objective and mixed decisions (stage 6)
+
+* `combination: pareto` returns the **non-dominated set** of the feasible candidates over the
+  declared objectives (direction folded in; exact ties stay on the front) instead of a winner:
+  `selection.status = pareto_front`, `selection.front`, and a `pareto` block with every dominated
+  candidate's dominator count. Infeasible and failed candidates are excluded from the comparison but
+  stay in `candidates`. At least two objectives; soft constraints are rejected (their penalty would
+  need an undeclared allocation); searched by `enumerate` or `scan`. `optimize` does not trace a
+  front and says so.
+* `combination: lexicographic` under `optimize` runs the priority levels in order: each level
+  minimises its objective subject to the earlier levels' cost plus `tie_tolerance` as a feasibility cap
+  (a trial acceptance condition, like a hard constraint). Every non-final objective needs a positive
+  `tie_tolerance`. Per-level results are in `optimization.starts[*].levels`.
+* **Mixed decisions**: with `optimize` (or `scan`), every discrete decision is an outer branch
+  (guarded by `max_branches`) and the continuous ones are optimised inside it. Every branch is
+  attempted and reported (`starts[*].branch`); the selection compares the branches' final candidates
+  through the ordinary evaluator.
+* **Fitted thresholds**: `optimize.fit_cutpoints` makes every admissible cutpoint subset of a banded
+  decision an outer branch (`min_group_size`, candidate cutpoints as for `ordered_band_dp`) with the
+  band values optimised inside it. For discrete band values, `ordered_band_dp` remains the exact
+  method.
+
+Evidence: `validation/decision_multiobjective/README.md`.
+
 ## Explicit rejections
 
-Continuous domains under the exact enumeration strategies, discrete decisions under `optimize`/
-`scan` (stage 6), lexicographic `optimize` (stage 6), any `parameter_treatment` but
+Continuous domains under the exact enumeration strategies, a purely discrete request under
+`optimize`/`scan`, `pareto` under `optimize`, `pareto` with soft constraints, any `parameter_treatment` but
 `conditional_point_estimate` without supplied draws, periodic `regimen` metrics (a regimen replaces the scenario's dosing, so no
 decision can bind into it).
 

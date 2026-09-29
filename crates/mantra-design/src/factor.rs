@@ -397,7 +397,7 @@ fn candidate_edges(spec: &BandDpSpec, covariates: &BTreeMap<SubjectId, f64>) -> 
     edges
 }
 
-fn with_cutpoints(
+pub(crate) fn with_cutpoints(
     request: &DecisionRequest,
     decision: &str,
     cutpoints: Vec<f64>,
@@ -574,7 +574,7 @@ population."
     Ok((candidates, selection, result))
 }
 
-fn combinations(n: usize, k: usize) -> Vec<Vec<usize>> {
+pub(crate) fn combinations(n: usize, k: usize) -> Vec<Vec<usize>> {
     fn rec(start: usize, n: usize, k: usize, cur: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
         if cur.len() == k {
             out.push(cur.clone());

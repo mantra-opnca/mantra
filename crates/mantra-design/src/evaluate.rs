@@ -165,6 +165,7 @@ impl<'a> Context<'a> {
             model_hash,
             false,
             &UncertaintyInputs::default(),
+            None,
         )
     }
 
@@ -185,9 +186,30 @@ impl<'a> Context<'a> {
             model_hash,
             for_sensitivity,
             inputs,
+            None,
         )
     }
 
+    /// A context for a modified `request` (other cutpoints, say) over the same plan, template and
+    /// epistemic worlds.
+    pub fn rebind<'b>(&'b self, request: &'b DecisionRequest) -> Result<Context<'b>> {
+        Context::build_inner(
+            self.plan,
+            self.template,
+            request,
+            self.policy,
+            self.model_hash,
+            false,
+            &UncertaintyInputs::default(),
+            Some((
+                self.worlds.clone(),
+                self.aggregation,
+                self.uncertainty_source.clone(),
+            )),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn build_inner(
         plan: &'a ExecutableModelPlan,
         template: &'a CanonicalEventDocument,
@@ -196,13 +218,17 @@ impl<'a> Context<'a> {
         model_hash: &'a str,
         for_sensitivity: bool,
         inputs: &UncertaintyInputs,
+        preset_worlds: Option<(Vec<World>, Aggregation, BTreeMap<String, String>)>,
     ) -> Result<Self> {
         if request.schema_version != DECISION_REQUEST_SCHEMA_ID {
             return Err(invalid(format!(
                 "decision request schema_version must be `{DECISION_REQUEST_SCHEMA_ID}`"
             )));
         }
-        let (worlds, aggregation, uncertainty_source) = build_worlds(plan, request, inputs)?;
+        let (worlds, aggregation, uncertainty_source) = match preset_worlds {
+            Some(preset) => preset,
+            None => build_worlds(plan, request, inputs)?,
+        };
         if request.criteria.is_empty() {
             return Err(invalid("a decision request needs at least one criterion"));
         }
@@ -764,6 +790,9 @@ over a partial set would silently drop them"
                         + penalty,
                 );
             }
+            Combination::Pareto => {
+                candidate.cost_vector = objectives.iter().map(|(_, c)| *c).collect();
+            }
             Combination::Lexicographic => {
                 objectives.sort_by_key(|(s, _)| s.priority.unwrap_or(u32::MAX));
                 candidate.cost_vector = objectives.iter().map(|(_, c)| *c).collect();
@@ -1006,6 +1035,31 @@ fn validate_combination(request: &DecisionRequest) -> Result<()> {
                 ));
             }
         }
+        Combination::Pareto => {
+            if objectives.len() < 2 {
+                return Err(invalid(
+                    "`pareto` needs at least two objectives: one objective has a single best \
+candidate, not a front",
+                ));
+            }
+            if request
+                .criteria
+                .iter()
+                .any(|c| c.role == Role::SoftConstraint)
+            {
+                return Err(unsupported(
+                    "`pareto` does not combine with soft constraints: their penalty would have to \
+be allocated to some objective by an undeclared rule; declare a hard constraint instead",
+                ));
+            }
+            if objectives.iter().any(|o| {
+                o.direction.is_none() && !matches!(o.statistic, Statistic::TargetLoss { .. })
+            }) {
+                return Err(invalid(
+                    "every `pareto` objective needs an explicit direction",
+                ));
+            }
+        }
         Combination::Lexicographic => {
             if objectives.is_empty() {
                 return Err(invalid("`lexicographic` needs at least one objective"));
@@ -1157,6 +1211,49 @@ additive"
 }
 
 /// Selection among evaluated candidates under the request's combination rule.
+/// Non-dominated candidate indices (ordered by the first objective) and, for every dominated one,
+/// how many candidates dominate it plus one dominator. `a` dominates `b` when it is no worse on
+/// every objective and strictly better on one; exact ties both stay on the front.
+pub(crate) fn pareto_front(
+    feasible: &[&CandidateResult],
+) -> (Vec<usize>, Vec<crate::report::DominatedCandidate>) {
+    let dominates = |a: &CandidateResult, b: &CandidateResult| {
+        a.cost_vector
+            .iter()
+            .zip(&b.cost_vector)
+            .all(|(x, y)| x <= y)
+            && a.cost_vector.iter().zip(&b.cost_vector).any(|(x, y)| x < y)
+    };
+    let mut front = Vec::new();
+    let mut dominated = Vec::new();
+    for candidate in feasible {
+        let dominators: Vec<usize> = feasible
+            .iter()
+            .filter(|other| dominates(other, candidate))
+            .map(|other| other.index)
+            .collect();
+        match dominators.first() {
+            None => front.push(candidate.index),
+            Some(example) => dominated.push(crate::report::DominatedCandidate {
+                candidate: candidate.index,
+                dominated_by: dominators.len(),
+                example_dominator: *example,
+            }),
+        }
+    }
+    front.sort_by(|a, b| {
+        let key = |i: usize| {
+            feasible
+                .iter()
+                .find(|c| c.index == i)
+                .and_then(|c| c.cost_vector.first().copied())
+                .unwrap_or(f64::INFINITY)
+        };
+        key(*a).total_cmp(&key(*b)).then(a.cmp(b))
+    });
+    (front, dominated)
+}
+
 pub(crate) fn select(ctx: &Context, candidates: &[CandidateResult]) -> Selection {
     let evaluated: Vec<&CandidateResult> = candidates
         .iter()
@@ -1175,6 +1272,10 @@ in enumeration order on an exact tie"
             "objectives in priority order; a candidate within tie_tolerance of the best at one level \
 proceeds to the next; first in enumeration order on an exact tie"
         }
+        Combination::Pareto => {
+            "the non-dominated set of the feasible candidates over the declared objectives \
+(direction folded in); no scalar weight, no single winner"
+        }
     }
     .to_string();
     let mut selection = Selection {
@@ -1184,6 +1285,7 @@ proceeds to the next; first in enumeration order on an exact tie"
         least_infeasible: Vec::new(),
         active_constraints: Vec::new(),
         tightest_constraint: None,
+        front: Vec::new(),
         rule,
     };
     if evaluated.is_empty() {
@@ -1203,7 +1305,13 @@ proceeds to the next; first in enumeration order on an exact tie"
         selection.least_infeasible = ranked.iter().take(5).map(|c| c.index).collect();
         return selection;
     }
+    if matches!(ctx.request.combination, Combination::Pareto) {
+        selection.status = SelectionStatus::ParetoFront;
+        selection.front = pareto_front(&feasible).0;
+        return selection;
+    }
     let best: &CandidateResult = match ctx.request.combination {
+        Combination::Pareto => unreachable!("returned above"),
         Combination::Lexicographic => {
             let mut objectives: Vec<&Criterion> = ctx
                 .request
