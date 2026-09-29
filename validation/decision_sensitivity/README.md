@@ -90,7 +90,9 @@ peak is) and a sampled-schedule extremum time.
 
 Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
 quadrature of its AUC does not converge and is reported as not differentiable;
-`ode_output_integral` has no gradient path. An `observed_outcome` trajectory is differentiated
+`ode_output_integral` has no gradient path. A transit-dosed `generic_ode` carries the decision
+through its dose history's time-varying input-rate forcing (checked against central differences of
+the document in `decision_sensitivity_fd.rs`; moving a dose time or lag needs shape `n >= 2`). An `observed_outcome` trajectory is differentiated
 pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked against central
 differences of the document on the same stream in `decision_sensitivity_fd.rs`); censoring and
 discrete residual families are refused.

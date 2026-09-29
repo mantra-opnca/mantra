@@ -1158,3 +1158,106 @@ fn regimen_gradient_is_certified_periodic_not_assumed() {
         "certified gradient {got} vs finite difference {expected}"
     );
 }
+
+/// A transit-dosed `generic_ode` (issue #66): every dose appends to the input-rate history, whose
+/// decision tangent is a time-varying forcing inside the tangent columns' own right-hand side.
+/// Against central differences of the event document, on a fixed shape (n = 3) and on a fitted,
+/// non-integer shape with a nonlinear ODE (n = 2.5).
+#[test]
+fn transit_dosed_generic_ode_decisions_match_finite_differences() {
+    let mut failures = Vec::new();
+    for model in [
+        "generic_ode_transit_fixed_n",
+        "generic_ode_transit_savic_nonlinear",
+    ] {
+        let cases: [(&str, Value, &str, DoseSeedField, &[&str]); 3] = [
+            (
+                "amount",
+                dose("extravascular", 0.0, json!({"amount": 100.0})),
+                "amount",
+                DoseSeedField::Amount,
+                &[],
+            ),
+            (
+                "time",
+                dose("extravascular", 0.5, json!({"amount": 100.0})),
+                "time",
+                DoseSeedField::Time,
+                &["cmax"],
+            ),
+            (
+                "lag",
+                dose("extravascular", 0.0, json!({"amount": 100.0, "lag": 0.5})),
+                "lag",
+                DoseSeedField::Lag,
+                &["cmax"],
+            ),
+        ];
+        for (label, base, field, seed, skip) in cases {
+            if let Some(message) = attempt(model, base, field, seed, 1e-2, skip, 1e-4) {
+                failures.push(format!(
+                    "[{model} {label}] {}",
+                    message.lines().next().unwrap_or("")
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The transit input-rate density's time derivative is unbounded for n < 2, so a decision that moves
+/// a dose time or lag is refused; an amount decision needs no time derivative and is still exact.
+/// A finite infusion into transit dosing is the engine's own refusal (no continuous-infusion input).
+#[test]
+fn transit_dosed_generic_ode_refusals_are_explicit() {
+    let model = "generic_ode_transit_shape_1_5";
+    assert_eq!(
+        attempt(
+            model,
+            dose("extravascular", 0.0, json!({"amount": 100.0})),
+            "amount",
+            DoseSeedField::Amount,
+            1e-2,
+            &["cmax"],
+            1e-4,
+        ),
+        None,
+        "an amount decision is exact at any shape"
+    );
+    let layout = |field| DecisionSeedLayout {
+        dimension: 1,
+        fields: BTreeMap::from([((0, field), vec![1.0])]),
+        regimen: None,
+    };
+    let refused = |base: Value, field: DoseSeedField, needle: &str| {
+        let message = std::panic::catch_unwind(|| {
+            read_traj(
+                model,
+                &events(base),
+                Some(layout(field)),
+                1.0,
+                vec![("auc", MetricKind::Integral)],
+                continuous_window(),
+            )
+        })
+        .expect_err("must be refused")
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+        assert!(message.contains(needle), "{message}");
+    };
+    refused(
+        dose("extravascular", 0.5, json!({"amount": 100.0})),
+        DoseSeedField::Time,
+        "shape n >= 2",
+    );
+    refused(
+        dose(
+            "extravascular",
+            0.0,
+            json!({"amount": 100.0, "duration": 2.0}),
+        ),
+        DoseSeedField::Amount,
+        "no continuous-infusion input",
+    );
+}

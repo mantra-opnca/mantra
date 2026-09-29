@@ -556,6 +556,43 @@ fn sum_transit_forcing<T: DualNumber>(
     Ok(total)
 }
 
+/// The decision tangent of the transit input-rate forcing (issue #66) at absolute time `t`, one
+/// entry per decision coordinate: for history entry `j` with amount `A_j` and start `tau_j`,
+/// `r_j(t) = A_j F g(t - tau_j)` with `g` the Erlang density of shape `n` and rate `ktr`, so
+/// `d r_j / d delta = (dA_j / A_j) r_j - (d tau_j) rho_j`, `rho_j = r_j ((n - 1)/e - ktr)` at
+/// `e = t - tau_j`. `tangents[j]` is `(d A_j / d delta, d tau_j / d delta)`. The parameters' own
+/// derivative columns are not part of this block: a decision is independent of the model.
+fn transit_tangent_forcing(
+    values: &GenericOdeTransitValues<ForwardValue>,
+    history: &[(f64, f64)],
+    tangents: &[(Vec<f64>, Vec<f64>)],
+    dt_cutoff: f64,
+    t: f64,
+    dimension: usize,
+) -> Result<Vec<f64>> {
+    let mut out = vec![0.0; dimension];
+    let (ktr, shape) = (values.transit_rate.value, values.transit_shape.value);
+    for (&(t_dose, amount), (d_amount, d_time)) in history.iter().zip(tangents) {
+        let elapsed = t - t_dose;
+        if elapsed <= 1e-15 || elapsed > dt_cutoff || amount == 0.0 {
+            continue;
+        }
+        let rate = crate::transit_absorption::transit_input_rate(
+            &values.transit_rate,
+            &values.transit_shape,
+            values.bioavailability.as_ref(),
+            amount,
+            elapsed,
+        )?
+        .value;
+        let slope = rate * ((shape - 1.0) / elapsed - ktr);
+        for (column, total) in out.iter_mut().enumerate() {
+            *total += d_amount[column] / amount * rate - d_time[column] * slope;
+        }
+    }
+    Ok(out)
+}
+
 /// The dose-history pruning cutoff for `Transit` dosing (issue #93), resolved once per segment
 /// from plain-`f64` parameter values — a pure numerical bound on the *active history list*, no
 /// sensitivity needed (see `transit_absorption::generic_ode_transit_dose_pruning_cutoff`'s own
@@ -3520,6 +3557,10 @@ fn solve_ode_segment_directional(
     // The derivative of the constant infusion forcing in each tangent column (issue #66 stage 3):
     // empty unless a decision seeds an infusion's rate. It is the `dr/dv` of `f + r * e_dose`.
     forcing_gradient: &[f64],
+    // Issue #66: the decision tangents of a `Transit`-dosed component's dose history, parallel to
+    // `state.transit_history`. `Some` only from the decision probes; every other caller passes
+    // `None` and a transit-dosed component stays an explicit `Unsupported` there.
+    transit_tangents: Option<&[(Vec<f64>, Vec<f64>)]>,
 ) -> Result<OdeState> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -3554,12 +3595,17 @@ fn solve_ode_segment_directional(
         }
     }
 
-    let dosed_compartment = direct_dose_compartment(ode)?;
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == *dosed_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = if transit_tangents.is_some() {
+        dosed_compartment_index(ode)?
+    } else {
+        let dosed_compartment = direct_dose_compartment(ode)?;
+        ode.compartments
+            .iter()
+            .position(|id| *id == *dosed_compartment)
+            .ok_or_else(|| {
+                MantraError::Validation("generic_ode dose_compartment not found".into())
+            })?
+    };
 
     let y0_packed: Vec<f64> = state
         .compartments
@@ -3576,8 +3622,30 @@ fn solve_ode_segment_directional(
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_forcing = forcing_gradient.to_vec();
+    // The transit input forcing and its decision tangent, resolved once per segment (issue #66).
+    let transit_setup = match transit_tangents {
+        Some(tangents) => {
+            let values = resolve_generic_ode_transit_values(ode, plan, fixed, random)?;
+            let fixed_plain: BTreeMap<SemanticId, f64> = fixed
+                .iter()
+                .map(|(id, value)| (id.clone(), value.value))
+                .collect();
+            let random_plain: BTreeMap<SemanticId, f64> = random
+                .iter()
+                .map(|(id, value)| (id.clone(), value.value))
+                .collect();
+            let cutoff = generic_ode_transit_dt_cutoff(ode, plan, &fixed_plain, &random_plain)?;
+            Some((values, tangents.to_vec(), cutoff))
+        }
+        None => None,
+    };
+    let transit_values_cell = transit_setup
+        .as_ref()
+        .and_then(|(values, _, _)| values.clone());
+    let rhs_transit_history = transit_history.clone();
+    let segment_start = state.time;
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let rhs = move |x: &V, _p: &V, time: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
@@ -3607,6 +3675,33 @@ fn solve_ode_segment_directional(
                 packed[0] += infusion_rate;
                 for (column, gradient) in rhs_forcing.iter().enumerate() {
                     packed[1 + column] += gradient;
+                }
+                if let Some((Some(values), tangents, cutoff)) = &transit_setup {
+                    let at = segment_start + time;
+                    let value = sum_transit_forcing(
+                        &transit_values_cell,
+                        dimension,
+                        &rhs_transit_history,
+                        *cutoff,
+                        at,
+                    );
+                    let tangent = transit_tangent_forcing(
+                        values,
+                        &rhs_transit_history,
+                        tangents,
+                        *cutoff,
+                        at,
+                        dimension,
+                    );
+                    match (value, tangent) {
+                        (Ok(value), Ok(tangent)) => {
+                            packed[0] += value.value;
+                            for (column, forcing) in tangent.iter().enumerate() {
+                                packed[1 + column] += forcing;
+                            }
+                        }
+                        _ => packed.iter_mut().for_each(|entry| *entry = f64::NAN),
+                    }
                 }
             }
             let base = i * chunk_len;
@@ -4160,6 +4255,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             random,
             solver.first_order,
             &[],
+            None,
         )?;
         apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
         i += 1;
@@ -4262,6 +4358,21 @@ covariates"
         time: 0.0,
     };
     let mut forcing = vec![0.0; dimension];
+    // `Transit` dosing (issue #66): every dose appends to the history, whose tangent columns are
+    // `(d amount, d start)` per decision coordinate; the forcing they induce is time-varying, so
+    // the solver evaluates it inside the right-hand side (`transit_tangent_forcing`).
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let transit_shape = if is_transit {
+        Some(
+            model
+                .generic_ode_transit_values_forward(fixed, random)?
+                .transit_shape
+                .value,
+        )
+    } else {
+        None
+    };
+    let mut history_tangents: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
     let events = crate::dose_events::events_for_execution(model, subject)?;
     let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
     let mut scheduler =
@@ -4277,6 +4388,7 @@ covariates"
             random,
             solver.first_order,
             &forcing,
+            is_transit.then_some(history_tangents.as_slice()),
         )?;
         let moving = step.time.dual.as_ref().map(|dual| dual.derivatives.clone());
         let before = match &moving {
@@ -4300,6 +4412,39 @@ covariates"
         };
         match slot {
             crate::dose_events::Slot::Action(action) => match action {
+                crate::dose_events::Action::Bolus { amount }
+                | crate::dose_events::Action::Extravascular { amount, .. }
+                    if is_transit =>
+                {
+                    let d_time = step
+                        .time
+                        .dual
+                        .as_ref()
+                        .map_or_else(|| vec![0.0; dimension], |dual| dual.derivatives.clone());
+                    if transit_shape.is_some_and(|shape| shape < 2.0)
+                        && d_time.iter().any(|g| *g != 0.0)
+                    {
+                        return Err(MantraError::Unsupported(
+                            "a decision that moves a dose time or lag through a transit-dosed \
+generic_ode needs transit shape n >= 2: the input-rate density's time derivative is unbounded (n < 2) \
+or jumps (n = 1) at the dose start, which no smooth tangent equation represents"
+                                .into(),
+                        ));
+                    }
+                    state.transit_history.push((step.time.value, amount.value));
+                    history_tangents.push((amount.derivatives.clone(), d_time));
+                }
+                crate::dose_events::Action::InfusionStart { .. }
+                | crate::dose_events::Action::InfusionStop { .. }
+                    if is_transit =>
+                {
+                    return Err(MantraError::Validation(
+                        "infusion event used with a transit-dosed generic_ode component (issue \
+#93); transit dosing has no continuous-infusion input — use extravascular/bolus dosing, or a \
+Direct-dosed generic_ode with its own depot compartment instead"
+                            .into(),
+                    ));
+                }
                 crate::dose_events::Action::Bolus { amount } => {
                     state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
                 }
@@ -4325,6 +4470,20 @@ compartment and dose it with bolus/infusion instead"
             },
             crate::dose_events::Slot::Record(record) => match &record.event {
                 EventKind::Reset { compartments } => {
+                    if is_transit {
+                        // As for value execution: a transit history is pure superposition, so
+                        // only a reset of every compartment is exact, and it discards the history.
+                        if !compartments.is_empty() {
+                            return Err(MantraError::Unsupported(
+                                "a transit-dosed generic_ode supports only a reset of every \
+compartment (no compartment names): absorption-history state cannot be partially reset (issue \
+#93)"
+                                    .into(),
+                            ));
+                        }
+                        state.transit_history.clear();
+                        history_tangents.clear();
+                    }
                     for index in crate::initial_state::reset_indices(model, compartments)? {
                         state.compartments[index] =
                             crate::initial_state::amount_or_zero(&initial, index, dimension);

@@ -118,8 +118,15 @@ burn-in's own scaled tolerances, and is refused when none does by `maximum_cycle
 differentiates exactly that finite scenario. A near-collision inside the regimen disables every
 subject's gradient (reported under the subject `regimen`), and a time-varying series covariate
 (not translation invariant) is refused.
-Limits: generic_ode finite infusions need `Direct` dosing; `ode_output_integral` is not
-decision-seeded.
+A `Transit`-dosed `generic_ode` (issue #93) is decision-seeded too: every dose (bolus or
+extravascular) appends to the input-rate history, and the decision tangent of the resulting forcing,
+`(dA/A) r - dtau rho` with `rho = r ((n - 1)/e - ktr)` at elapsed time `e`, is a time-varying term
+inside the tangent columns' own right-hand side. Its time derivative is bounded only for shape
+`n >= 2` (unbounded for `n < 2`, a jump at `n = 1`), so a decision that moves a dose time or lag
+through a smaller shape is refused; an amount decision needs no time derivative and is exact at
+any shape. There is no finite infusion into transit dosing to differentiate: the engine itself has
+no continuous-infusion input there (#93), for values as for gradients.
+Limits: `ode_output_integral` is not decision-seeded.
 
 ## Geometry-aware optimization and the scan comparator (stage 4)
 
