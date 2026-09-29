@@ -53,6 +53,24 @@ does not.
 | `sigma_mean_scale_variance_form.model.json` | lognormal residual; `V_i` carries `exp(sigma^2 / 2)` via `{"op": "sigma", "id": "SIGMA_LN", "form": "variance"}` |
 | `sigma_median_scale_naive.model.json` | no leaf: `V` is the median-scale volume |
 
+### A case where the leaf is what you want, not just a convenience
+
+`omega_standardized_covariate_effect.model.json` writes a weight effect on clearance in units of the
+between-subject SD: `CL_i = CL exp(eta_CL) exp(B * sd(eta_CL) * z)`, `z = (WT - 70) / 20`, so `B` is
+"SDs of clearance variability per SD of weight" (`{"op": "omega", ..., "form": "sd"}` supplies the SD).
+`omega_covariate_effect_naive.model.json` writes the usual `exp(b z)`, where `b = B * sd` is in log-CL
+per unit `z` and moves whenever the IIV estimate does. Both fit the data identically (same maximized
+objective; `b = B * sd(eta_CL)` at the fitted covariance), but only the leaf model has `B` as a
+parameter, so only it can **hold** `B` at a value from elsewhere while the IIV is estimated (the
+`held-request` with `B_at_0.6`), bound it, or report its standard error directly.
+
+```sh
+mantra fit fixtures/omega_standardized_covariate_effect.model.json fixtures/omega_covariate_effect.events.json
+mantra fit fixtures/omega_covariate_effect_naive.model.json fixtures/omega_covariate_effect.events.json
+mantra fit fixtures/omega_standardized_covariate_effect.B_at_0.6.model.json fixtures/omega_covariate_effect.events.json \
+    --held-request fixtures/omega_standardized_covariate_effect.held-request.json
+```
+
 A leaf is one JSON node, `form` always present:
 
 ```json

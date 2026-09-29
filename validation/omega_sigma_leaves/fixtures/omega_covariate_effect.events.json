@@ -1,0 +1,5304 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "covariates": [
+  {
+   "id": "WT",
+   "value": {
+    "type": "numeric",
+    "unit": "kg",
+    "lower": 1.0,
+    "upper": 400.0
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  }
+ ],
+ "records": [
+  {
+   "subject": "S01",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 106.309
+  },
+  {
+   "subject": "S01",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S01",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.413349
+  },
+  {
+   "subject": "S01",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.480876
+  },
+  {
+   "subject": "S01",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.31207
+  },
+  {
+   "subject": "S01",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.542164
+  },
+  {
+   "subject": "S01",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.42817
+  },
+  {
+   "subject": "S01",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.07781
+  },
+  {
+   "subject": "S02",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 77.274
+  },
+  {
+   "subject": "S02",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S02",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.710007
+  },
+  {
+   "subject": "S02",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.831896
+  },
+  {
+   "subject": "S02",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.422827
+  },
+  {
+   "subject": "S02",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.465017
+  },
+  {
+   "subject": "S02",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.817993
+  },
+  {
+   "subject": "S02",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.509562
+  },
+  {
+   "subject": "S03",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 95.645
+  },
+  {
+   "subject": "S03",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S03",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.598331
+  },
+  {
+   "subject": "S03",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.052575
+  },
+  {
+   "subject": "S03",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.216499
+  },
+  {
+   "subject": "S03",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.297014
+  },
+  {
+   "subject": "S03",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.167204
+  },
+  {
+   "subject": "S03",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.100121
+  },
+  {
+   "subject": "S04",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 30.0
+  },
+  {
+   "subject": "S04",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S04",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.72127
+  },
+  {
+   "subject": "S04",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.930113
+  },
+  {
+   "subject": "S04",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.003383
+  },
+  {
+   "subject": "S04",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.137442
+  },
+  {
+   "subject": "S04",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 3.371699
+  },
+  {
+   "subject": "S04",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 2.552605
+  },
+  {
+   "subject": "S05",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 78.576
+  },
+  {
+   "subject": "S05",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S05",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.877719
+  },
+  {
+   "subject": "S05",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.818056
+  },
+  {
+   "subject": "S05",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.371458
+  },
+  {
+   "subject": "S05",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.792715
+  },
+  {
+   "subject": "S05",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.580935
+  },
+  {
+   "subject": "S05",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.212537
+  },
+  {
+   "subject": "S06",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 63.141
+  },
+  {
+   "subject": "S06",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S06",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.674849
+  },
+  {
+   "subject": "S06",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.096601
+  },
+  {
+   "subject": "S06",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.599443
+  },
+  {
+   "subject": "S06",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.537675
+  },
+  {
+   "subject": "S06",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.713586
+  },
+  {
+   "subject": "S06",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.827176
+  },
+  {
+   "subject": "S07",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 68.904
+  },
+  {
+   "subject": "S07",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S07",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.853259
+  },
+  {
+   "subject": "S07",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.570788
+  },
+  {
+   "subject": "S07",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.432122
+  },
+  {
+   "subject": "S07",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.109041
+  },
+  {
+   "subject": "S07",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.986662
+  },
+  {
+   "subject": "S07",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.468419
+  },
+  {
+   "subject": "S08",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 95.469
+  },
+  {
+   "subject": "S08",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S08",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.879849
+  },
+  {
+   "subject": "S08",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.733085
+  },
+  {
+   "subject": "S08",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.148547
+  },
+  {
+   "subject": "S08",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.438463
+  },
+  {
+   "subject": "S08",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.208557
+  },
+  {
+   "subject": "S08",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.756662
+  },
+  {
+   "subject": "S09",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 40.603
+  },
+  {
+   "subject": "S09",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S09",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.633443
+  },
+  {
+   "subject": "S09",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.873723
+  },
+  {
+   "subject": "S09",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.751333
+  },
+  {
+   "subject": "S09",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.402988
+  },
+  {
+   "subject": "S09",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.357289
+  },
+  {
+   "subject": "S09",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.025381
+  },
+  {
+   "subject": "S10",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 85.47
+  },
+  {
+   "subject": "S10",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S10",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.577906
+  },
+  {
+   "subject": "S10",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.261411
+  },
+  {
+   "subject": "S10",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.956411
+  },
+  {
+   "subject": "S10",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.099217
+  },
+  {
+   "subject": "S10",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.070814
+  },
+  {
+   "subject": "S10",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.655517
+  },
+  {
+   "subject": "S11",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 75.29
+  },
+  {
+   "subject": "S11",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S11",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.423903
+  },
+  {
+   "subject": "S11",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.444134
+  },
+  {
+   "subject": "S11",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.46342
+  },
+  {
+   "subject": "S11",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.405245
+  },
+  {
+   "subject": "S11",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.015339
+  },
+  {
+   "subject": "S11",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.048095
+  },
+  {
+   "subject": "S12",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 53.822
+  },
+  {
+   "subject": "S12",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S12",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.652607
+  },
+  {
+   "subject": "S12",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.958893
+  },
+  {
+   "subject": "S12",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.047022
+  },
+  {
+   "subject": "S12",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.23642
+  },
+  {
+   "subject": "S12",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.278787
+  },
+  {
+   "subject": "S12",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S13",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 80.665
+  },
+  {
+   "subject": "S13",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S13",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.591879
+  },
+  {
+   "subject": "S13",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.045228
+  },
+  {
+   "subject": "S13",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.098856
+  },
+  {
+   "subject": "S13",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.62603
+  },
+  {
+   "subject": "S13",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.92719
+  },
+  {
+   "subject": "S13",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.318251
+  },
+  {
+   "subject": "S14",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 77.706
+  },
+  {
+   "subject": "S14",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S14",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.86637
+  },
+  {
+   "subject": "S14",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.721018
+  },
+  {
+   "subject": "S14",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.751218
+  },
+  {
+   "subject": "S14",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.918355
+  },
+  {
+   "subject": "S14",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.313963
+  },
+  {
+   "subject": "S14",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.858626
+  },
+  {
+   "subject": "S15",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 93.288
+  },
+  {
+   "subject": "S15",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S15",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.647486
+  },
+  {
+   "subject": "S15",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.646417
+  },
+  {
+   "subject": "S15",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.69684
+  },
+  {
+   "subject": "S15",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.485379
+  },
+  {
+   "subject": "S15",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.090508
+  },
+  {
+   "subject": "S15",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S16",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 76.707
+  },
+  {
+   "subject": "S16",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S16",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.37641
+  },
+  {
+   "subject": "S16",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.436948
+  },
+  {
+   "subject": "S16",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.838569
+  },
+  {
+   "subject": "S16",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.741394
+  },
+  {
+   "subject": "S16",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.086348
+  },
+  {
+   "subject": "S16",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.089886
+  },
+  {
+   "subject": "S17",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 76.63
+  },
+  {
+   "subject": "S17",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S17",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.534462
+  },
+  {
+   "subject": "S17",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.968591
+  },
+  {
+   "subject": "S17",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.677329
+  },
+  {
+   "subject": "S17",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.913039
+  },
+  {
+   "subject": "S17",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.9137
+  },
+  {
+   "subject": "S17",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.444504
+  },
+  {
+   "subject": "S18",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 71.044
+  },
+  {
+   "subject": "S18",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S18",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.424517
+  },
+  {
+   "subject": "S18",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.067029
+  },
+  {
+   "subject": "S18",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.139111
+  },
+  {
+   "subject": "S18",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.861712
+  },
+  {
+   "subject": "S18",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.819788
+  },
+  {
+   "subject": "S18",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.317714
+  },
+  {
+   "subject": "S19",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 64.849
+  },
+  {
+   "subject": "S19",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S19",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.238675
+  },
+  {
+   "subject": "S19",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.130393
+  },
+  {
+   "subject": "S19",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.879167
+  },
+  {
+   "subject": "S19",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 4.309723
+  },
+  {
+   "subject": "S19",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 3.108597
+  },
+  {
+   "subject": "S19",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.966001
+  },
+  {
+   "subject": "S20",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 67.849
+  },
+  {
+   "subject": "S20",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S20",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.309255
+  },
+  {
+   "subject": "S20",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.136682
+  },
+  {
+   "subject": "S20",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.759953
+  },
+  {
+   "subject": "S20",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.387631
+  },
+  {
+   "subject": "S20",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.455364
+  },
+  {
+   "subject": "S20",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.970863
+  },
+  {
+   "subject": "S21",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 117.272
+  },
+  {
+   "subject": "S21",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S21",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.10071
+  },
+  {
+   "subject": "S21",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.298232
+  },
+  {
+   "subject": "S21",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 5.225556
+  },
+  {
+   "subject": "S21",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.106158
+  },
+  {
+   "subject": "S21",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.834875
+  },
+  {
+   "subject": "S21",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.958234
+  },
+  {
+   "subject": "S22",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 62.257
+  },
+  {
+   "subject": "S22",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S22",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.425667
+  },
+  {
+   "subject": "S22",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.135697
+  },
+  {
+   "subject": "S22",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.151968
+  },
+  {
+   "subject": "S22",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.255717
+  },
+  {
+   "subject": "S22",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.410098
+  },
+  {
+   "subject": "S22",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.115766
+  },
+  {
+   "subject": "S23",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 58.185
+  },
+  {
+   "subject": "S23",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S23",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.788536
+  },
+  {
+   "subject": "S23",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.402408
+  },
+  {
+   "subject": "S23",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.671003
+  },
+  {
+   "subject": "S23",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.29664
+  },
+  {
+   "subject": "S23",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.165041
+  },
+  {
+   "subject": "S23",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.605069
+  },
+  {
+   "subject": "S24",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 81.93
+  },
+  {
+   "subject": "S24",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S24",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.875402
+  },
+  {
+   "subject": "S24",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.035625
+  },
+  {
+   "subject": "S24",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.513872
+  },
+  {
+   "subject": "S24",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.208114
+  },
+  {
+   "subject": "S24",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.338408
+  },
+  {
+   "subject": "S24",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.147199
+  },
+  {
+   "subject": "S25",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 107.307
+  },
+  {
+   "subject": "S25",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S25",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.01908
+  },
+  {
+   "subject": "S25",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.789641
+  },
+  {
+   "subject": "S25",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.458055
+  },
+  {
+   "subject": "S25",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.652877
+  },
+  {
+   "subject": "S25",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.660019
+  },
+  {
+   "subject": "S25",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.257389
+  },
+  {
+   "subject": "S26",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 101.869
+  },
+  {
+   "subject": "S26",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S26",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.276211
+  },
+  {
+   "subject": "S26",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.837336
+  },
+  {
+   "subject": "S26",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.196892
+  },
+  {
+   "subject": "S26",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.517184
+  },
+  {
+   "subject": "S26",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.252827
+  },
+  {
+   "subject": "S26",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.135873
+  },
+  {
+   "subject": "S27",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 75.216
+  },
+  {
+   "subject": "S27",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S27",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.178529
+  },
+  {
+   "subject": "S27",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.705059
+  },
+  {
+   "subject": "S27",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.587777
+  },
+  {
+   "subject": "S27",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.145249
+  },
+  {
+   "subject": "S27",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.298551
+  },
+  {
+   "subject": "S27",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.7524
+  },
+  {
+   "subject": "S28",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 94.061
+  },
+  {
+   "subject": "S28",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S28",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.880427
+  },
+  {
+   "subject": "S28",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.648206
+  },
+  {
+   "subject": "S28",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.934661
+  },
+  {
+   "subject": "S28",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.158742
+  },
+  {
+   "subject": "S28",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.721645
+  },
+  {
+   "subject": "S28",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.2207
+  },
+  {
+   "subject": "S29",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 68.388
+  },
+  {
+   "subject": "S29",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S29",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.658797
+  },
+  {
+   "subject": "S29",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.004573
+  },
+  {
+   "subject": "S29",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 5.015134
+  },
+  {
+   "subject": "S29",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.486843
+  },
+  {
+   "subject": "S29",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.952039
+  },
+  {
+   "subject": "S29",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.128604
+  },
+  {
+   "subject": "S30",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 59.753
+  },
+  {
+   "subject": "S30",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S30",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.879951
+  },
+  {
+   "subject": "S30",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.903693
+  },
+  {
+   "subject": "S30",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.174023
+  },
+  {
+   "subject": "S30",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.118701
+  },
+  {
+   "subject": "S30",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.870378
+  },
+  {
+   "subject": "S30",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.331549
+  },
+  {
+   "subject": "S31",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 53.271
+  },
+  {
+   "subject": "S31",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S31",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.019341
+  },
+  {
+   "subject": "S31",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.547593
+  },
+  {
+   "subject": "S31",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.860859
+  },
+  {
+   "subject": "S31",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.399686
+  },
+  {
+   "subject": "S31",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.44102
+  },
+  {
+   "subject": "S31",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.288212
+  },
+  {
+   "subject": "S32",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 77.841
+  },
+  {
+   "subject": "S32",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S32",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.837887
+  },
+  {
+   "subject": "S32",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.144214
+  },
+  {
+   "subject": "S32",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.41754
+  },
+  {
+   "subject": "S32",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.69998
+  },
+  {
+   "subject": "S32",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.401215
+  },
+  {
+   "subject": "S32",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.123279
+  },
+  {
+   "subject": "S33",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 63.242
+  },
+  {
+   "subject": "S33",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S33",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.681581
+  },
+  {
+   "subject": "S33",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.403884
+  },
+  {
+   "subject": "S33",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.224312
+  },
+  {
+   "subject": "S33",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.373442
+  },
+  {
+   "subject": "S33",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.705864
+  },
+  {
+   "subject": "S33",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.219671
+  },
+  {
+   "subject": "S34",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 88.307
+  },
+  {
+   "subject": "S34",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S34",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.498996
+  },
+  {
+   "subject": "S34",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 1.875243
+  },
+  {
+   "subject": "S34",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.752269
+  },
+  {
+   "subject": "S34",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.913583
+  },
+  {
+   "subject": "S34",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.188021
+  },
+  {
+   "subject": "S34",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.042304
+  },
+  {
+   "subject": "S35",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 80.354
+  },
+  {
+   "subject": "S35",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S35",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.9532
+  },
+  {
+   "subject": "S35",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.825677
+  },
+  {
+   "subject": "S35",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.231479
+  },
+  {
+   "subject": "S35",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.342122
+  },
+  {
+   "subject": "S35",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.155044
+  },
+  {
+   "subject": "S35",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.025397
+  },
+  {
+   "subject": "S36",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 103.66
+  },
+  {
+   "subject": "S36",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S36",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.201668
+  },
+  {
+   "subject": "S36",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.069939
+  },
+  {
+   "subject": "S36",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.869203
+  },
+  {
+   "subject": "S36",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.836866
+  },
+  {
+   "subject": "S36",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.665917
+  },
+  {
+   "subject": "S36",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.209921
+  },
+  {
+   "subject": "S37",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 109.646
+  },
+  {
+   "subject": "S37",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S37",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.821684
+  },
+  {
+   "subject": "S37",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.73313
+  },
+  {
+   "subject": "S37",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.89422
+  },
+  {
+   "subject": "S37",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.511254
+  },
+  {
+   "subject": "S37",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.387147
+  },
+  {
+   "subject": "S37",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.106785
+  },
+  {
+   "subject": "S38",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 45.824
+  },
+  {
+   "subject": "S38",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S38",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.745697
+  },
+  {
+   "subject": "S38",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.544933
+  },
+  {
+   "subject": "S38",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.797114
+  },
+  {
+   "subject": "S38",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.582922
+  },
+  {
+   "subject": "S38",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.069881
+  },
+  {
+   "subject": "S38",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.691232
+  },
+  {
+   "subject": "S39",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 73.392
+  },
+  {
+   "subject": "S39",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S39",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.455887
+  },
+  {
+   "subject": "S39",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.322996
+  },
+  {
+   "subject": "S39",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.203135
+  },
+  {
+   "subject": "S39",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.109133
+  },
+  {
+   "subject": "S39",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.227179
+  },
+  {
+   "subject": "S39",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.865445
+  },
+  {
+   "subject": "S40",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 65.518
+  },
+  {
+   "subject": "S40",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S40",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.441988
+  },
+  {
+   "subject": "S40",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.237624
+  },
+  {
+   "subject": "S40",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.626628
+  },
+  {
+   "subject": "S40",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.41702
+  },
+  {
+   "subject": "S40",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.908042
+  },
+  {
+   "subject": "S40",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.463026
+  },
+  {
+   "subject": "S41",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 65.551
+  },
+  {
+   "subject": "S41",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S41",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.511829
+  },
+  {
+   "subject": "S41",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.140576
+  },
+  {
+   "subject": "S41",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.583145
+  },
+  {
+   "subject": "S41",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.806274
+  },
+  {
+   "subject": "S41",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.737234
+  },
+  {
+   "subject": "S41",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.089409
+  },
+  {
+   "subject": "S42",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 48.641
+  },
+  {
+   "subject": "S42",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S42",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.203693
+  },
+  {
+   "subject": "S42",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.401814
+  },
+  {
+   "subject": "S42",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.963457
+  },
+  {
+   "subject": "S42",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.613354
+  },
+  {
+   "subject": "S42",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.200694
+  },
+  {
+   "subject": "S42",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.312079
+  },
+  {
+   "subject": "S43",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 63.101
+  },
+  {
+   "subject": "S43",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S43",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.004499
+  },
+  {
+   "subject": "S43",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.116651
+  },
+  {
+   "subject": "S43",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.30108
+  },
+  {
+   "subject": "S43",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.834278
+  },
+  {
+   "subject": "S43",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.595613
+  },
+  {
+   "subject": "S43",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.925627
+  },
+  {
+   "subject": "S44",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 53.252
+  },
+  {
+   "subject": "S44",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S44",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.503215
+  },
+  {
+   "subject": "S44",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.354818
+  },
+  {
+   "subject": "S44",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.308358
+  },
+  {
+   "subject": "S44",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.080785
+  },
+  {
+   "subject": "S44",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.319595
+  },
+  {
+   "subject": "S44",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.528029
+  },
+  {
+   "subject": "S45",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 73.221
+  },
+  {
+   "subject": "S45",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S45",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.81387
+  },
+  {
+   "subject": "S45",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.64387
+  },
+  {
+   "subject": "S45",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.297007
+  },
+  {
+   "subject": "S45",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.195951
+  },
+  {
+   "subject": "S45",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.55443
+  },
+  {
+   "subject": "S45",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.38907
+  },
+  {
+   "subject": "S46",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 73.379
+  },
+  {
+   "subject": "S46",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S46",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.384594
+  },
+  {
+   "subject": "S46",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.807815
+  },
+  {
+   "subject": "S46",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.541204
+  },
+  {
+   "subject": "S46",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.21911
+  },
+  {
+   "subject": "S46",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.338418
+  },
+  {
+   "subject": "S46",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.053671
+  },
+  {
+   "subject": "S47",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 87.117
+  },
+  {
+   "subject": "S47",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S47",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.752684
+  },
+  {
+   "subject": "S47",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.310459
+  },
+  {
+   "subject": "S47",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.235636
+  },
+  {
+   "subject": "S47",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.223614
+  },
+  {
+   "subject": "S47",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.263594
+  },
+  {
+   "subject": "S47",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S48",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 69.626
+  },
+  {
+   "subject": "S48",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S48",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.062188
+  },
+  {
+   "subject": "S48",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.271989
+  },
+  {
+   "subject": "S48",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.110803
+  },
+  {
+   "subject": "S48",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.546357
+  },
+  {
+   "subject": "S48",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.93916
+  },
+  {
+   "subject": "S48",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.610282
+  },
+  {
+   "subject": "S49",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 63.47
+  },
+  {
+   "subject": "S49",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S49",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.873723
+  },
+  {
+   "subject": "S49",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 6.158953
+  },
+  {
+   "subject": "S49",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.872412
+  },
+  {
+   "subject": "S49",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 4.152857
+  },
+  {
+   "subject": "S49",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 3.028817
+  },
+  {
+   "subject": "S49",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.833129
+  },
+  {
+   "subject": "S50",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 85.486
+  },
+  {
+   "subject": "S50",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S50",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.696583
+  },
+  {
+   "subject": "S50",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.575618
+  },
+  {
+   "subject": "S50",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.862821
+  },
+  {
+   "subject": "S50",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.576037
+  },
+  {
+   "subject": "S50",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.266742
+  },
+  {
+   "subject": "S50",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.772186
+  },
+  {
+   "subject": "S51",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 72.807
+  },
+  {
+   "subject": "S51",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S51",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.428317
+  },
+  {
+   "subject": "S51",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.418671
+  },
+  {
+   "subject": "S51",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.209808
+  },
+  {
+   "subject": "S51",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.403225
+  },
+  {
+   "subject": "S51",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.434531
+  },
+  {
+   "subject": "S51",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.260907
+  },
+  {
+   "subject": "S52",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 85.307
+  },
+  {
+   "subject": "S52",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S52",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 7.186991
+  },
+  {
+   "subject": "S52",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 6.468599
+  },
+  {
+   "subject": "S52",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 5.450399
+  },
+  {
+   "subject": "S52",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.753964
+  },
+  {
+   "subject": "S52",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.932516
+  },
+  {
+   "subject": "S52",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.212185
+  },
+  {
+   "subject": "S53",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 55.498
+  },
+  {
+   "subject": "S53",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S53",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.919141
+  },
+  {
+   "subject": "S53",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.434793
+  },
+  {
+   "subject": "S53",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.961348
+  },
+  {
+   "subject": "S53",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.70251
+  },
+  {
+   "subject": "S53",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.600315
+  },
+  {
+   "subject": "S53",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.248386
+  },
+  {
+   "subject": "S54",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 58.377
+  },
+  {
+   "subject": "S54",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S54",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.884821
+  },
+  {
+   "subject": "S54",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 5.231575
+  },
+  {
+   "subject": "S54",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.705461
+  },
+  {
+   "subject": "S54",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.343257
+  },
+  {
+   "subject": "S54",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.791688
+  },
+  {
+   "subject": "S54",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.362469
+  },
+  {
+   "subject": "S55",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 81.185
+  },
+  {
+   "subject": "S55",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S55",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.489067
+  },
+  {
+   "subject": "S55",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.378509
+  },
+  {
+   "subject": "S55",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.841584
+  },
+  {
+   "subject": "S55",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.194122
+  },
+  {
+   "subject": "S55",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.955454
+  },
+  {
+   "subject": "S55",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.437989
+  },
+  {
+   "subject": "S56",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 70.19
+  },
+  {
+   "subject": "S56",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S56",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.315611
+  },
+  {
+   "subject": "S56",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.503252
+  },
+  {
+   "subject": "S56",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.565002
+  },
+  {
+   "subject": "S56",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.443819
+  },
+  {
+   "subject": "S56",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.382654
+  },
+  {
+   "subject": "S56",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.165553
+  },
+  {
+   "subject": "S57",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 38.934
+  },
+  {
+   "subject": "S57",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S57",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.633352
+  },
+  {
+   "subject": "S57",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.72179
+  },
+  {
+   "subject": "S57",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.789978
+  },
+  {
+   "subject": "S57",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 4.297847
+  },
+  {
+   "subject": "S57",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.929493
+  },
+  {
+   "subject": "S57",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 2.635921
+  },
+  {
+   "subject": "S58",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 85.651
+  },
+  {
+   "subject": "S58",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S58",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.203423
+  },
+  {
+   "subject": "S58",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.691102
+  },
+  {
+   "subject": "S58",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.544172
+  },
+  {
+   "subject": "S58",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.478317
+  },
+  {
+   "subject": "S58",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.527591
+  },
+  {
+   "subject": "S58",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.249212
+  },
+  {
+   "subject": "S59",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 72.468
+  },
+  {
+   "subject": "S59",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S59",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.714129
+  },
+  {
+   "subject": "S59",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.965028
+  },
+  {
+   "subject": "S59",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.446544
+  },
+  {
+   "subject": "S59",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.76741
+  },
+  {
+   "subject": "S59",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.453516
+  },
+  {
+   "subject": "S59",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.426352
+  },
+  {
+   "subject": "S60",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 80.715
+  },
+  {
+   "subject": "S60",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S60",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.850647
+  },
+  {
+   "subject": "S60",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.774009
+  },
+  {
+   "subject": "S60",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.469126
+  },
+  {
+   "subject": "S60",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.907834
+  },
+  {
+   "subject": "S60",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.374724
+  },
+  {
+   "subject": "S60",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.978923
+  },
+  {
+   "subject": "S61",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 98.601
+  },
+  {
+   "subject": "S61",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S61",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 2.534238
+  },
+  {
+   "subject": "S61",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.164642
+  },
+  {
+   "subject": "S61",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.810724
+  },
+  {
+   "subject": "S61",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.460146
+  },
+  {
+   "subject": "S61",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.648872
+  },
+  {
+   "subject": "S61",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.570096
+  },
+  {
+   "subject": "S62",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 47.0
+  },
+  {
+   "subject": "S62",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S62",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.37636
+  },
+  {
+   "subject": "S62",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.936113
+  },
+  {
+   "subject": "S62",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.644757
+  },
+  {
+   "subject": "S62",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.706778
+  },
+  {
+   "subject": "S62",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.084666
+  },
+  {
+   "subject": "S62",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.674917
+  },
+  {
+   "subject": "S63",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 55.908
+  },
+  {
+   "subject": "S63",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S63",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.026973
+  },
+  {
+   "subject": "S63",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.539777
+  },
+  {
+   "subject": "S63",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.419325
+  },
+  {
+   "subject": "S63",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.799199
+  },
+  {
+   "subject": "S63",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.700658
+  },
+  {
+   "subject": "S63",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.265677
+  },
+  {
+   "subject": "S64",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 45.35
+  },
+  {
+   "subject": "S64",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S64",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 7.066019
+  },
+  {
+   "subject": "S64",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.950895
+  },
+  {
+   "subject": "S64",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.183224
+  },
+  {
+   "subject": "S64",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.335134
+  },
+  {
+   "subject": "S64",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.741514
+  },
+  {
+   "subject": "S64",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.31138
+  },
+  {
+   "subject": "S65",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 63.42
+  },
+  {
+   "subject": "S65",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S65",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.194016
+  },
+  {
+   "subject": "S65",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.515147
+  },
+  {
+   "subject": "S65",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.983464
+  },
+  {
+   "subject": "S65",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.961498
+  },
+  {
+   "subject": "S65",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.578605
+  },
+  {
+   "subject": "S65",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.354685
+  },
+  {
+   "subject": "S66",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 46.877
+  },
+  {
+   "subject": "S66",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S66",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.820872
+  },
+  {
+   "subject": "S66",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.40436
+  },
+  {
+   "subject": "S66",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.698075
+  },
+  {
+   "subject": "S66",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.944265
+  },
+  {
+   "subject": "S66",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.996667
+  },
+  {
+   "subject": "S66",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.958674
+  },
+  {
+   "subject": "S67",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 61.479
+  },
+  {
+   "subject": "S67",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S67",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.133667
+  },
+  {
+   "subject": "S67",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.255135
+  },
+  {
+   "subject": "S67",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.378943
+  },
+  {
+   "subject": "S67",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.090803
+  },
+  {
+   "subject": "S67",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.848054
+  },
+  {
+   "subject": "S67",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.372626
+  },
+  {
+   "subject": "S68",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 87.786
+  },
+  {
+   "subject": "S68",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S68",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.188304
+  },
+  {
+   "subject": "S68",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.046757
+  },
+  {
+   "subject": "S68",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.613221
+  },
+  {
+   "subject": "S68",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.183441
+  },
+  {
+   "subject": "S68",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.500962
+  },
+  {
+   "subject": "S68",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.130233
+  },
+  {
+   "subject": "S69",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 96.105
+  },
+  {
+   "subject": "S69",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S69",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.069491
+  },
+  {
+   "subject": "S69",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.427065
+  },
+  {
+   "subject": "S69",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.259699
+  },
+  {
+   "subject": "S69",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.326171
+  },
+  {
+   "subject": "S69",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S69",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S70",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 59.873
+  },
+  {
+   "subject": "S70",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S70",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.995498
+  },
+  {
+   "subject": "S70",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 6.673891
+  },
+  {
+   "subject": "S70",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 5.342595
+  },
+  {
+   "subject": "S70",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.764938
+  },
+  {
+   "subject": "S70",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.04412
+  },
+  {
+   "subject": "S70",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.458964
+  },
+  {
+   "subject": "S71",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 31.235
+  },
+  {
+   "subject": "S71",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S71",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.911636
+  },
+  {
+   "subject": "S71",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 6.060916
+  },
+  {
+   "subject": "S71",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 4.934417
+  },
+  {
+   "subject": "S71",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.817786
+  },
+  {
+   "subject": "S71",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.554659
+  },
+  {
+   "subject": "S71",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.752371
+  },
+  {
+   "subject": "S72",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 83.029
+  },
+  {
+   "subject": "S72",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S72",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.472731
+  },
+  {
+   "subject": "S72",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.68704
+  },
+  {
+   "subject": "S72",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.223825
+  },
+  {
+   "subject": "S72",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.613476
+  },
+  {
+   "subject": "S72",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.160235
+  },
+  {
+   "subject": "S72",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S73",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 96.129
+  },
+  {
+   "subject": "S73",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S73",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.450162
+  },
+  {
+   "subject": "S73",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.693186
+  },
+  {
+   "subject": "S73",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.660878
+  },
+  {
+   "subject": "S73",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 0.675285
+  },
+  {
+   "subject": "S73",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S73",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1e-06
+  },
+  {
+   "subject": "S74",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 45.1
+  },
+  {
+   "subject": "S74",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S74",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 6.034477
+  },
+  {
+   "subject": "S74",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.303087
+  },
+  {
+   "subject": "S74",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.275805
+  },
+  {
+   "subject": "S74",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.402651
+  },
+  {
+   "subject": "S74",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.04913
+  },
+  {
+   "subject": "S74",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.416672
+  },
+  {
+   "subject": "S75",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 89.693
+  },
+  {
+   "subject": "S75",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S75",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.122379
+  },
+  {
+   "subject": "S75",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.251083
+  },
+  {
+   "subject": "S75",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.397988
+  },
+  {
+   "subject": "S75",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.135001
+  },
+  {
+   "subject": "S75",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.355224
+  },
+  {
+   "subject": "S75",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.13828
+  },
+  {
+   "subject": "S76",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 90.78
+  },
+  {
+   "subject": "S76",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S76",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 5.065251
+  },
+  {
+   "subject": "S76",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.740381
+  },
+  {
+   "subject": "S76",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.953977
+  },
+  {
+   "subject": "S76",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.831044
+  },
+  {
+   "subject": "S76",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.426389
+  },
+  {
+   "subject": "S76",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.106971
+  },
+  {
+   "subject": "S77",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 39.355
+  },
+  {
+   "subject": "S77",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S77",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 3.10403
+  },
+  {
+   "subject": "S77",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.814159
+  },
+  {
+   "subject": "S77",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.209051
+  },
+  {
+   "subject": "S77",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 2.986501
+  },
+  {
+   "subject": "S77",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.737527
+  },
+  {
+   "subject": "S77",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.087975
+  },
+  {
+   "subject": "S78",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 84.058
+  },
+  {
+   "subject": "S78",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S78",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.470997
+  },
+  {
+   "subject": "S78",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 2.833748
+  },
+  {
+   "subject": "S78",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 2.721426
+  },
+  {
+   "subject": "S78",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.578656
+  },
+  {
+   "subject": "S78",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 0.368507
+  },
+  {
+   "subject": "S78",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.362788
+  },
+  {
+   "subject": "S79",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 116.89
+  },
+  {
+   "subject": "S79",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S79",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.341322
+  },
+  {
+   "subject": "S79",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 3.557192
+  },
+  {
+   "subject": "S79",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.162123
+  },
+  {
+   "subject": "S79",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.963058
+  },
+  {
+   "subject": "S79",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.112455
+  },
+  {
+   "subject": "S79",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 0.35659
+  },
+  {
+   "subject": "S80",
+   "time": 0.0,
+   "order": null,
+   "source_row": 0,
+   "kind": "covariate_value",
+   "covariate": "WT",
+   "value": 76.231
+  },
+  {
+   "subject": "S80",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "S80",
+   "time": 0.5,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 4.552181
+  },
+  {
+   "subject": "S80",
+   "time": 1.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 4.576683
+  },
+  {
+   "subject": "S80",
+   "time": 2.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 3.500891
+  },
+  {
+   "subject": "S80",
+   "time": 4.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 3.723901
+  },
+  {
+   "subject": "S80",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 2.231366
+  },
+  {
+   "subject": "S80",
+   "time": 12.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 1.298722
+  }
+ ]
+}

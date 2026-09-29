@@ -146,3 +146,66 @@ def sigma_subject():
 (OUT / "omega_mean_scale.events.json").write_text(json.dumps(events(40, omega_subject), indent=1) + "\n")
 (OUT / "sigma_mean_scale.events.json").write_text(json.dumps(events(40, sigma_subject), indent=1) + "\n")
 print(f"wrote {len(models)} models and 2 event cohorts to {OUT}")
+
+
+# --- A covariate effect measured in units of the between-subject SD -------------------------------
+# CL_i = CL exp(eta_CL) exp(B z sd(eta_CL)), z = (WT - 70) / 20. B is "SDs of clearance IIV per SD of
+# weight". The naive model estimates b = B sd(eta_CL) in log-CL per z, which changes whenever the IIV
+# does; only the leaf model can hold B itself fixed (or bound it, or report its standard error).
+def covariate_model(name, effect):
+    z = {"op": "divide", "numerator": {"op": "subtract", "left": {"op": "covariate", "id": "WT"},
+                                       "right": {"op": "constant", "value": 70.0}},
+         "denominator": {"op": "constant", "value": 20.0}}
+    return package(
+        name,
+        [param("CL", 3.0, "L/h", "positive", "structural"), param("V", 16.0, "L", "positive", "structural"),
+         param("B" if "leaf" in name else "b", 0.1, "1", "real", "structural"),
+         param("SIGMA_ADD", 0.1, "1", "nonnegative", "residual"),
+         param("SIGMA_PROP", 0.2, "1", "nonnegative", "residual")],
+        [[0.15, 0.0], [0.0, 0.10]],
+        [{"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+            {"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}},
+            {"op": "exp", "arg": effect(z)}]}},
+         {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [
+             {"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}}],
+        {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"},
+    )
+
+
+leaf = covariate_model("omega-standardized-effect-leaf", lambda z: {"op": "multiply", "args": [
+    {"op": "fixed", "id": "B"}, cell("ETA_CL", "ETA_CL", "sd"), z]})
+naive = covariate_model("omega-standardized-effect-naive", lambda z: {"op": "multiply", "args": [
+    {"op": "fixed", "id": "b"}, z]})
+(OUT / "omega_standardized_covariate_effect.model.json").write_text(json.dumps(leaf, indent=2) + "\n")
+(OUT / "omega_covariate_effect_naive.model.json").write_text(json.dumps(naive, indent=2) + "\n")
+import copy
+at_half = copy.deepcopy(leaf)
+for q in at_half["scientific_model"]["parameters"]:
+    if q["id"] == "B":
+        q["value"] = 0.6
+(OUT / "omega_standardized_covariate_effect.B_at_0.6.model.json").write_text(json.dumps(at_half, indent=2) + "\n")
+(OUT / "omega_standardized_covariate_effect.held-request.json").write_text(json.dumps(
+    {"schema_version": "mantra.held-parameter-request/v1alpha1", "held": [{"kind": "parameter", "id": "B"}]},
+    indent=2) + "\n")
+
+TRUE_B, SD_CL = 0.6, 0.5
+recs = []
+for index in range(80):
+    subject = f"S{index + 1:02d}"
+    wt = rng.gauss(70, 20)
+    z = (wt - 70) / 20
+    cl = 4.0 * math.exp(SD_CL * rng.gauss(0, 1) + TRUE_B * SD_CL * z)
+    v = 20.0 * math.exp(0.3 * rng.gauss(0, 1))
+    recs.append({"subject": subject, "time": 0.0, "order": None, "source_row": 0, "kind": "covariate_value",
+                 "covariate": "WT", "value": round(max(wt, 30.0), 3)})
+    recs.append({"subject": subject, "time": 0.0, "order": 0, "source_row": 1, "kind": "dose",
+                 "administration": "iv", "amount": DOSE})
+    for row, t in enumerate(TIMES, start=2):
+        f = DOSE / v * math.exp(-cl / v * t)
+        recs.append({"subject": subject, "time": t, "order": None, "source_row": row, "kind": "observation",
+                     "value": round(max(f * (1 + 0.1 * rng.gauss(0, 1)) + 0.05 * rng.gauss(0, 1), 1e-6), 6)})
+(OUT / "omega_covariate_effect.events.json").write_text(json.dumps({
+    "schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+    "covariates": [{"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                    "missingness": {"policy": "forbidden"}}], "records": recs}, indent=1) + "\n")
+print("wrote the standardized covariate-effect fixtures")
