@@ -3924,6 +3924,19 @@ pub enum DoseSeedField {
 pub struct DecisionSeedLayout {
     pub dimension: usize,
     pub fields: BTreeMap<(usize, DoseSeedField), Vec<f64>>,
+    /// Decisions that bind into a periodic regimen's cycle (issue #66), which the derived-metric
+    /// layer lowers to dose records at run time, so their source rows do not exist in `fields`.
+    pub regimen: Option<RegimenSeeds>,
+}
+
+/// The decision gradients of a periodic regimen's own fields (issue #66): the period, and each
+/// cycle action's `amount`/`rate`/`duration`/`lag` and its `time` (the action's offset in the
+/// cycle), keyed by action index. Every cycle's lowered record of an action carries the action's
+/// gradient; the cycle-`k` time additionally carries `k` times the period's gradient.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RegimenSeeds {
+    pub period: Vec<f64>,
+    pub fields: BTreeMap<(usize, DoseSeedField), Vec<f64>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

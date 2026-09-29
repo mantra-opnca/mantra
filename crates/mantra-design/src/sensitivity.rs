@@ -166,6 +166,7 @@ keyed by source row, which must be unique across the decided subjects",
         Ok(DecisionSeedLayout {
             dimension: total,
             fields,
+            regimen: None,
         })
     }
 

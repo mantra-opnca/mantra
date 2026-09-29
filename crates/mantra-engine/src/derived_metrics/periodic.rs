@@ -31,7 +31,7 @@
 use crate::derived_metrics::compute::evaluate_scenario;
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::{
-    ConvergenceCriterion, MetricResult, MetricStatus, SteadyStateEvidence,
+    ConvergenceCriterion, MetricResult, MetricStatus, SensitivityStatus, SteadyStateEvidence,
 };
 use crate::derived_metrics::request::{
     BurnInPolicy, DerivedMetricRequest, MetricKind, PeriodicRegimen, RegimenAction, TrajectorySpec,
@@ -39,7 +39,7 @@ use crate::derived_metrics::request::{
 };
 use crate::derived_metrics::trajectory::{scenario_without_observations, KernelSampler};
 use mantra_data::{execution_order, EventKind, EventRecord, SubjectEvents};
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{DecisionSeedLayout, DoseSeedField, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 pub(super) fn validate(regimen: &PeriodicRegimen) -> Result<()> {
@@ -100,7 +100,7 @@ fn lower(
     subject: &SubjectEvents,
     regimen: &PeriodicRegimen,
     cycles: usize,
-) -> Result<SubjectEvents> {
+) -> Result<(SubjectEvents, usize)> {
     let base = scenario_without_observations(subject);
     if base.events.iter().any(|record| {
         matches!(
@@ -179,10 +179,178 @@ fn lower(
     let mut events = base.events;
     events.extend(generated);
     events.sort_by(execution_order);
-    Ok(SubjectEvents {
-        subject: subject.subject.clone(),
-        events,
-    })
+    Ok((
+        SubjectEvents {
+            subject: subject.subject.clone(),
+            events,
+        },
+        first_row,
+    ))
+}
+
+/// The model with the regimen's decision gradients expanded onto the lowered records (issue #66).
+///
+/// A lowered record of cycle `k`, action `j` sits at source row `first_row + k * len + j`. Its
+/// amount, rate, duration and lag carry action `j`'s own gradient; its time carries
+/// `(k - analysed)` times the period's gradient plus the action's offset gradient. The time rate is
+/// *relative to the analysed cycle* because every metric is read in the analysed cycle's own frame
+/// (`shift_request`): the trajectory is time-translation invariant (no series covariates, checked
+/// here), so `y(t0 + s; events at k tau + o)` equals `Y(s; events at (k - analysed) tau + o)` and
+/// the derivative of the frame-relative metric is exactly the seeded derivative with those rates.
+/// `None` when the model carries no regimen seeds.
+fn seeded_for_cycles(
+    model: &ExecutableModelPlan,
+    regimen: &PeriodicRegimen,
+    first_row: usize,
+    cycles: usize,
+    analysed: usize,
+) -> Result<Option<ExecutableModelPlan>> {
+    let Some(layout) = model.decision_seeds.as_ref() else {
+        return Ok(None);
+    };
+    let Some(seeds) = layout.regimen.as_ref() else {
+        return Ok(None);
+    };
+    if !model.series_backed_covariates.is_empty()
+        || !model.series_backed_categorical_covariates.is_empty()
+        || !model.has_covariate_occurred_series.is_empty()
+    {
+        return Err(MantraError::Unsupported(
+            "decision gradients through a periodic regimen need a time-translation-invariant \
+             scenario, and a time-varying series covariate is not"
+                .into(),
+        ));
+    }
+    let nd = layout.dimension;
+    let length = regimen.cycle.len();
+    let mut fields = layout.fields.clone();
+    for cycle in 0..cycles {
+        for index in 0..length {
+            let row = first_row + cycle * length + index;
+            let mut time = vec![0.0; nd];
+            let rate = cycle as f64 - analysed as f64;
+            for (t, p) in time.iter_mut().zip(&seeds.period) {
+                *t += rate * p;
+            }
+            for ((action, field), gradient) in &seeds.fields {
+                if *action != index {
+                    continue;
+                }
+                if *field == DoseSeedField::Time {
+                    for (t, g) in time.iter_mut().zip(gradient) {
+                        *t += g;
+                    }
+                } else {
+                    fields.insert((row, *field), gradient.clone());
+                }
+            }
+            if time.iter().any(|t| *t != 0.0) {
+                fields.insert((row, DoseSeedField::Time), time);
+            }
+        }
+    }
+    Ok(Some(model.with_decision_seeds(DecisionSeedLayout {
+        dimension: nd,
+        fields,
+        regimen: None,
+    })))
+}
+
+/// One metric's scaled cycle-to-cycle change of its gradient, `max |g_a - g_(a-1)| / (atol + rtol *
+/// |g_a|)`, under the burn-in's own tolerances; `None` when either gradient is unavailable.
+fn gradient_residual(
+    now: &MetricResult,
+    before: &MetricResult,
+    absolute: f64,
+    relative: f64,
+) -> Option<f64> {
+    let (a, b) = (now.sensitivity.as_ref()?, before.sensitivity.as_ref()?);
+    if a.status != SensitivityStatus::Differentiable
+        || b.status != SensitivityStatus::Differentiable
+        || a.gradient.len() != b.gradient.len()
+    {
+        return None;
+    }
+    Some(
+        a.gradient
+            .iter()
+            .zip(&b.gradient)
+            .map(|(x, y)| (x - y).abs() / (absolute + relative * x.abs()))
+            .fold(0.0_f64, f64::max),
+    )
+}
+
+/// Replaces each metric's decision gradient by the one of the first cycle `a >= analysed` whose
+/// gradient agrees with cycle `a - 1`'s under the burn-in's scaled norm (issue #66). State
+/// convergence does not imply gradient convergence — a sensitivity carries a `k * exp(-k t)`
+/// factor the state does not — so the analysed cycle's gradient is not taken on trust: it is
+/// certified periodic, or a later cycle is used, or (at `maximum_cycles`) it is refused as not
+/// steady. Values stay those of the state-converged analysed cycle; only the gradient is advanced.
+#[allow(clippy::too_many_arguments)]
+fn certify_gradients(
+    results: &mut [MetricResult],
+    analysed: usize,
+    maximum: usize,
+    absolute: f64,
+    relative: f64,
+    cycle_results: &mut dyn FnMut(usize) -> Result<Vec<MetricResult>>,
+) -> Result<()> {
+    let mut previous = cycle_results(analysed - 1)?;
+    let mut pending: Vec<bool> = results
+        .iter()
+        .map(|r| {
+            r.sensitivity
+                .as_ref()
+                .is_some_and(|s| s.status == SensitivityStatus::Differentiable)
+        })
+        .collect();
+    let mut last: Vec<f64> = vec![f64::INFINITY; results.len()];
+    let mut current: Option<Vec<MetricResult>> = None;
+    for cycle in analysed..=maximum {
+        if !pending.iter().any(|p| *p) {
+            break;
+        }
+        let now = match current.take() {
+            Some(now) => now,
+            None if cycle == analysed => results.to_vec(),
+            None => cycle_results(cycle)?,
+        };
+        for (index, waiting) in pending.iter_mut().enumerate() {
+            if !*waiting {
+                continue;
+            }
+            match gradient_residual(&now[index], &previous[index], absolute, relative) {
+                Some(residual) if residual <= 1.0 => {
+                    results[index].sensitivity = now[index].sensitivity.clone();
+                    *waiting = false;
+                }
+                Some(residual) => last[index] = residual,
+                None => {
+                    // Not differentiable in this cycle for its own (typed) reason: report it.
+                    results[index].sensitivity = now[index].sensitivity.clone();
+                    *waiting = false;
+                }
+            }
+        }
+        previous = now;
+        if cycle < maximum && pending.iter().any(|p| *p) {
+            current = Some(cycle_results(cycle + 1)?);
+        }
+    }
+    for (index, waiting) in pending.iter().enumerate() {
+        if *waiting {
+            if let Some(sensitivity) = results[index].sensitivity.as_mut() {
+                sensitivity.status = SensitivityStatus::NonDifferentiable;
+                sensitivity.gradient.clear();
+                sensitivity.reason = Some(format!(
+                    "the decision gradient had not reached the periodic steady state by cycle \
+                     {maximum}: its last cycle-to-cycle change was {:.3} of the burn-in tolerance",
+                    last[index]
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn shift_request(request: &DerivedMetricRequest, t0: f64) -> DerivedMetricRequest {
@@ -244,11 +412,12 @@ pub(super) fn evaluate(
     let period = regimen.period;
     match &regimen.burn_in {
         BurnInPolicy::FixedCycles { count } => {
-            let scenario = lower(subject, regimen, *count)?;
+            let (scenario, first_row) = lower(subject, regimen, *count)?;
             let t0 = (*count - 1) as f64 * period;
+            let seeded = seeded_for_cycles(model, regimen, first_row, *count, *count - 1)?;
             let results = unshift(
                 evaluate_scenario(
-                    model,
+                    seeded.as_ref().unwrap_or(model),
                     &scenario,
                     eta,
                     &shift_request(request, t0),
@@ -286,7 +455,7 @@ pub(super) fn evaluate(
                 ));
             }
             let (maximum, consecutive) = (*maximum_cycles, *consecutive_cycles);
-            let scenario = lower(subject, regimen, maximum + 1)?;
+            let (scenario, _) = lower(subject, regimen, maximum + 1)?;
             let names = model.kernel.compartment_names();
             let mut sampler = KernelSampler {
                 model,
@@ -350,10 +519,11 @@ pub(super) fn evaluate(
             // cycles that matter: `maximum_cycles + 1` cycles of burn-in would otherwise be
             // re-integrated on every one of a metric's hundreds of reads (measured: 5 s for one
             // generic_ode realisation).
-            let scenario = lower(subject, regimen, analysed + 1)?;
+            let (scenario, first_row) = lower(subject, regimen, analysed + 1)?;
+            let seeded = seeded_for_cycles(model, regimen, first_row, analysed + 1, analysed)?;
             let mut results = unshift(
                 evaluate_scenario(
-                    model,
+                    seeded.as_ref().unwrap_or(model),
                     &scenario,
                     eta,
                     &shift_request(request, t0),
@@ -363,6 +533,33 @@ pub(super) fn evaluate(
                 )?,
                 t0,
             );
+            if seeded.is_some() && analysed >= 1 && converged {
+                let mut cycle_results = |cycle: usize| -> Result<Vec<MetricResult>> {
+                    let (scenario, first_row) = lower(subject, regimen, cycle + 1)?;
+                    let seeded = seeded_for_cycles(model, regimen, first_row, cycle + 1, cycle)?;
+                    let start = cycle as f64 * period;
+                    Ok(unshift(
+                        evaluate_scenario(
+                            seeded.as_ref().unwrap_or(model),
+                            &scenario,
+                            eta,
+                            &shift_request(request, start),
+                            endpoint_index,
+                            policy,
+                            None,
+                        )?,
+                        start,
+                    ))
+                };
+                certify_gradients(
+                    &mut results,
+                    analysed,
+                    maximum,
+                    *absolute_tolerance,
+                    *relative_tolerance,
+                    &mut cycle_results,
+                )?;
+            }
             if !converged {
                 for result in &mut results {
                     if result.status == MetricStatus::Ok {

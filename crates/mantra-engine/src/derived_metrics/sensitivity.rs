@@ -104,6 +104,15 @@ fn events_move(sampler: &KernelSampler<'_>) -> bool {
     })
 }
 
+/// Whether a decision moves an event that sits at `time`: a read there depends on the decision
+/// through the event's own position. An event no decision moves (a fixed dose while another dose's
+/// lag is decided) does not.
+fn moved_event_at(sampler: &KernelSampler<'_>, time: f64) -> Result<bool> {
+    Ok(moving_event_times(sampler)?
+        .iter()
+        .any(|(at, gradient)| on_cut(*at, &[time]) && gradient.iter().any(|g| *g != 0.0)))
+}
+
 fn on_cut(time: f64, cuts: &[f64]) -> bool {
     cuts.iter()
         .any(|&cut| (cut - time).abs() <= 1e-9 * (1.0 + cut.abs().max(time.abs())))
@@ -278,7 +287,7 @@ pub(crate) fn continuous(
             Ok(differentiable(quantity, gradient, None))
         }
         MetricKind::ValueAtTime { time, event_side } => {
-            if moving && on_cut(*time, cuts) {
+            if moving && on_cut(*time, cuts) && moved_event_at(sampler, *time)? {
                 return Ok(nondifferentiable(
                     quantity,
                     "the read sits on an event whose time is a decision",
@@ -310,7 +319,7 @@ pub(crate) fn continuous(
                     format!("{tied_locations} distinct locations tie for the extremum"),
                 ));
             }
-            if moving && on_cut(*time, cuts) {
+            if moving && on_cut(*time, cuts) && moved_event_at(sampler, *time)? {
                 return Ok(nondifferentiable(
                     quantity,
                     "the extremum sits on an event whose time is a decision",

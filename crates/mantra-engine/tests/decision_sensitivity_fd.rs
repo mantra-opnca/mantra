@@ -3,12 +3,12 @@
 //! recomputed through the ordinary, unseeded path). The finite difference is the oracle only; the
 //! production gradient is the forward-mode decision block.
 
-use mantra_data::compile_event_document;
+use mantra_data::{compile_event_document, DoseAdministration};
 use mantra_engine::derived_metrics::{
-    compute_derived_metrics, BoundaryConvention, CrossingDirection, DerivedMetricRequest,
-    EndpointTarget, EventSide, MetricKind, MetricSpec, MetricStatus, NumericsPolicy,
-    PopulationSpec, SensitivityStatus, TiePolicy, TrajectorySpec, Window,
-    DERIVED_METRIC_REQUEST_SCHEMA,
+    compute_derived_metrics, BoundaryConvention, BurnInPolicy, CrossingDirection,
+    DerivedMetricRequest, EndpointTarget, EventSide, MetricKind, MetricSpec, MetricStatus,
+    NumericsPolicy, PeriodicRegimen, PopulationSpec, RegimenAction, SensitivityStatus, TiePolicy,
+    TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, DecisionSeedLayout, DoseSeedField, RuntimePolicy};
 use mantra_types::SemanticId;
@@ -143,6 +143,26 @@ fn read_traj(
     metric_list: Vec<(&'static str, MetricKind)>,
     trajectory: TrajectorySpec,
 ) -> Reading {
+    read_all(
+        model,
+        document,
+        layout,
+        threshold,
+        metric_list,
+        trajectory,
+        None,
+    )
+}
+
+fn read_all(
+    model: &str,
+    document: &str,
+    layout: Option<DecisionSeedLayout>,
+    threshold: f64,
+    metric_list: Vec<(&'static str, MetricKind)>,
+    trajectory: TrajectorySpec,
+    regimen: Option<PeriodicRegimen>,
+) -> Reading {
     let package = load_model_package(&model_bytes(model)).unwrap().package;
     let hash = package.semantic_hash().unwrap();
     let mut plan = package.compile().unwrap();
@@ -170,7 +190,7 @@ fn read_traj(
             .collect(),
         population: PopulationSpec::Typical,
         numerics: NumericsPolicy::default(),
-        regimen: None,
+        regimen,
     };
     let report = compute_derived_metrics(
         &plan,
@@ -245,6 +265,7 @@ fn check_ids(
     let layout = DecisionSeedLayout {
         dimension: 1,
         fields: BTreeMap::from([((0, seed), vec![1.0])]),
+        regimen: None,
     };
     let plain = read(model, &events(base.clone()), None, 0.0_f64.max(1e-300));
     // A falling threshold half-way down from the maximum.
@@ -614,6 +635,7 @@ fn sampled_threshold_duration_matches_finite_differences() {
         let layout = DecisionSeedLayout {
             dimension: 1,
             fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+            regimen: None,
         };
         let analytic = read_traj(
             model,
@@ -657,6 +679,7 @@ fn boundary_time_of_extremum_is_refused() {
         Some(DecisionSeedLayout {
             dimension: 1,
             fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+            regimen: None,
         }),
         1.0,
         vec![(
@@ -726,6 +749,7 @@ fn observed_outcome_gradients_match_finite_differences_at_fixed_draws() {
         let layout = DecisionSeedLayout {
             dimension: 1,
             fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+            regimen: None,
         };
         let analytic = read_traj(
             model,
@@ -781,6 +805,7 @@ fn observed_outcome_with_censoring_has_no_decision_gradient() {
             Some(DecisionSeedLayout {
                 dimension: 1,
                 fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+                regimen: None,
             }),
             1.0,
             vec![("auc", MetricKind::Integral)],
@@ -793,4 +818,343 @@ fn observed_outcome_with_censoring_has_no_decision_gradient() {
         .cloned()
         .unwrap_or_default();
     assert!(message.contains("censoring"), "{message}");
+}
+
+/// Decisions bound into a periodic regimen's cycle (issue #66): the period, and an action's
+/// amount, offset and lag, through `fixed_cycles` and `periodic_convergence`, on kernels that
+/// execute a bolus: against central differences of the *regimen* recomputed through the unseeded
+/// path. The event document carries no dose (a regimen replaces the scenario's dosing).
+fn regimen(
+    administration: DoseAdministration,
+    period: f64,
+    amount: f64,
+    offset: f64,
+    lag: Option<f64>,
+    burn_in: BurnInPolicy,
+) -> PeriodicRegimen {
+    PeriodicRegimen {
+        cycle: vec![
+            RegimenAction::Dose {
+                offset: 0.0,
+                order: None,
+                administration,
+                amount: Some(amount),
+                rate: None,
+                duration: None,
+                lag,
+                bioavailability: None,
+            },
+            RegimenAction::Dose {
+                offset,
+                order: None,
+                administration,
+                amount: Some(0.5 * amount),
+                rate: None,
+                duration: None,
+                lag,
+                bioavailability: None,
+            },
+        ],
+        period,
+        burn_in,
+    }
+}
+
+fn regimen_document() -> String {
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [{"subject": "s1", "time": 0.0, "order": null, "source_row": 0,
+                     "kind": "observation", "value": 1.0}]
+    })
+    .to_string()
+}
+
+#[test]
+fn regimen_decision_gradients_match_finite_differences() {
+    let burn_ins = [
+        ("fixed", BurnInPolicy::FixedCycles { count: 5 }),
+        (
+            "converged",
+            BurnInPolicy::PeriodicConvergence {
+                absolute_tolerance: 1e-8,
+                relative_tolerance: 1e-8,
+                consecutive_cycles: 2,
+                maximum_cycles: 80,
+            },
+        ),
+    ];
+    let cases: [(&str, DoseAdministration); 3] = [
+        ("one_compartment_oral", DoseAdministration::Extravascular),
+        ("two_compartment_iv_bolus", DoseAdministration::Iv),
+        ("two_compartment_matrix_exponential", DoseAdministration::Iv),
+    ];
+    let ids = ["auc", "cmax", "c5", "fall", "above", "below"];
+    let mut failures = Vec::new();
+    for (model, administration) in cases {
+        for (label, burn_in) in &burn_ins {
+            // The steady-state search is the slow part: it runs on the analytical and the
+            // mammillary kernel, for the coordinates that exercise the gradient certificate (the
+            // period moves every earlier cycle; a lag moves the analysed cycle's own doses).
+            if *label == "converged" && model == "two_compartment_matrix_exponential" {
+                continue;
+            }
+            let coordinates: &[&str] = if *label == "converged" {
+                if model == "one_compartment_oral" {
+                    &["period"]
+                } else {
+                    &["lag"]
+                }
+            } else {
+                &["period", "amount", "offset", "lag"]
+            };
+            for &coordinate in coordinates {
+                let lag = (coordinate == "lag").then_some(0.4);
+                let base = |delta: f64| -> PeriodicRegimen {
+                    let (mut period, mut amount, mut offset, mut lag_value) =
+                        (12.0, 100.0, 5.0, lag);
+                    match coordinate {
+                        "period" => period += delta,
+                        "amount" => amount += delta,
+                        "offset" => offset += delta,
+                        _ => lag_value = lag_value.map(|l| l + delta),
+                    }
+                    regimen(
+                        administration,
+                        period,
+                        amount,
+                        offset,
+                        lag_value,
+                        burn_in.clone(),
+                    )
+                };
+                let mut seeds = mantra_model::RegimenSeeds::default();
+                match coordinate {
+                    "period" => seeds.period = vec![1.0],
+                    "amount" => {
+                        seeds.fields.insert((0, DoseSeedField::Amount), vec![1.0]);
+                        seeds.fields.insert((1, DoseSeedField::Amount), vec![0.5]);
+                    }
+                    "offset" => {
+                        seeds.fields.insert((1, DoseSeedField::Time), vec![1.0]);
+                    }
+                    _ => {
+                        seeds.fields.insert((0, DoseSeedField::Lag), vec![1.0]);
+                        seeds.fields.insert((1, DoseSeedField::Lag), vec![1.0]);
+                    }
+                }
+                if seeds.period.is_empty() {
+                    seeds.period = vec![0.0];
+                }
+                let layout = DecisionSeedLayout {
+                    dimension: 1,
+                    fields: BTreeMap::new(),
+                    regimen: Some(seeds),
+                };
+                let window = |period: f64| TrajectorySpec::ContinuousPrediction {
+                    window: Window {
+                        start: 0.0,
+                        end: period,
+                    },
+                    event_side: Some(EventSide::After),
+                    end_event_side: Some(EventSide::Before),
+                };
+                let kinds = |threshold: f64| {
+                    vec![
+                        ("auc", MetricKind::Integral),
+                        ("cmax", MetricKind::Maximum),
+                        (
+                            "c5",
+                            MetricKind::ValueAtTime {
+                                time: 3.0,
+                                event_side: None,
+                            },
+                        ),
+                        (
+                            "fall",
+                            MetricKind::FirstCrossing {
+                                threshold,
+                                direction: CrossingDirection::Falling,
+                            },
+                        ),
+                        (
+                            "above",
+                            MetricKind::DurationAbove {
+                                threshold,
+                                boundary: BoundaryConvention::Strict,
+                            },
+                        ),
+                        (
+                            "below",
+                            MetricKind::DurationBelow {
+                                threshold,
+                                boundary: BoundaryConvention::Strict,
+                            },
+                        ),
+                    ]
+                };
+                let outcome = std::panic::catch_unwind(|| {
+                    let plain = read_all(
+                        model,
+                        &regimen_document(),
+                        None,
+                        0.0,
+                        vec![("cmax", MetricKind::Maximum)],
+                        window(12.0),
+                        Some(base(0.0)),
+                    );
+                    let threshold = 0.5 * plain.values[0].unwrap();
+                    let analytic = read_all(
+                        model,
+                        &regimen_document(),
+                        Some(layout.clone()),
+                        threshold,
+                        kinds(threshold),
+                        window(12.0),
+                        Some(base(0.0)),
+                    );
+                    let step = 1e-2;
+                    let bumped = |delta: f64| {
+                        read_all(
+                            model,
+                            &regimen_document(),
+                            None,
+                            threshold,
+                            kinds(threshold),
+                            window(12.0),
+                            Some(base(delta)),
+                        )
+                    };
+                    let (up, down) = (bumped(step), bumped(-step));
+                    for (index, (id, _)) in kinds(threshold).iter().enumerate() {
+                        // A bolus peak sits on the dose event, which these coordinates move: a
+                        // refusal by design (see `boundary_time_of_extremum_is_refused`).
+                        let peak_on_moving_event = *id == "cmax"
+                            && administration == DoseAdministration::Iv
+                            && matches!(coordinate, "offset" | "lag");
+                        if !ids.contains(id) || peak_on_moving_event {
+                            continue;
+                        }
+                        let expected =
+                            (quantity(&up, index) - quantity(&down, index)) / (2.0 * step);
+                        assert_eq!(
+                            analytic.statuses[index],
+                            SensitivityStatus::Differentiable,
+                            "{id}: {:?}",
+                            analytic.reasons[index]
+                        );
+                        let got = analytic.gradients[index][0];
+                        assert!(
+                            (got - expected).abs() <= 1e-4 * (1.0 + expected.abs()),
+                            "d{id}/d{coordinate}: forward-mode {got} vs finite difference {expected}"
+                        );
+                    }
+                });
+                if let Err(payload) = outcome {
+                    let message = payload
+                        .downcast_ref::<String>()
+                        .cloned()
+                        .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
+                        .unwrap_or_default();
+                    failures.push(format!(
+                        "[{model} {label} {coordinate}] {}",
+                        message.lines().next().unwrap_or("")
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// State convergence does not imply gradient convergence (issue #66): a sensitivity to the period
+/// carries a `k * exp(-k t)` factor the state does not. Sweeping the cycle cap, there is a cap at
+/// which the state has converged but the gradient has not, and it is refused with that reason
+/// rather than reported; with room to advance, the gradient is taken from the first cycle where it
+/// is itself periodic and matches the finite difference of the converged metric.
+#[test]
+fn regimen_gradient_is_certified_periodic_not_assumed() {
+    let model = "one_compartment_oral";
+    let burn_in = |maximum: usize| BurnInPolicy::PeriodicConvergence {
+        absolute_tolerance: 1e-12,
+        relative_tolerance: 1e-3,
+        consecutive_cycles: 1,
+        maximum_cycles: maximum,
+    };
+    let window = || TrajectorySpec::ContinuousPrediction {
+        window: Window {
+            start: 0.0,
+            end: 12.0,
+        },
+        event_side: Some(EventSide::After),
+        end_event_side: Some(EventSide::Before),
+    };
+    let layout = || DecisionSeedLayout {
+        dimension: 1,
+        fields: BTreeMap::new(),
+        regimen: Some(mantra_model::RegimenSeeds {
+            period: vec![1.0],
+            fields: BTreeMap::new(),
+        }),
+    };
+    let run = |maximum: usize, period: f64, seeded: bool| {
+        let cycle = regimen(
+            DoseAdministration::Extravascular,
+            period,
+            100.0,
+            5.0,
+            None,
+            burn_in(maximum),
+        );
+        std::panic::catch_unwind(|| {
+            read_all(
+                model,
+                &regimen_document(),
+                seeded.then(layout),
+                0.0,
+                vec![(
+                    "auc",
+                    MetricKind::ValueAtTime {
+                        time: 3.0,
+                        event_side: None,
+                    },
+                )],
+                window(),
+                Some(cycle),
+            )
+        })
+    };
+    let mut refused = None;
+    let mut certified = None;
+    for maximum in 2..=60 {
+        // The state must have converged for the metric to be reported at all.
+        let Ok(reading) = run(maximum, 12.0, true) else {
+            continue;
+        };
+        match reading.statuses[0] {
+            SensitivityStatus::NonDifferentiable => {
+                let reason = reading.reasons[0].clone().unwrap_or_default();
+                assert!(reason.contains("periodic steady state"), "{reason}");
+                refused.get_or_insert(maximum);
+            }
+            SensitivityStatus::Differentiable => {
+                certified = Some((maximum, reading.gradients[0][0]));
+                break;
+            }
+        }
+    }
+    assert!(
+        refused.is_some(),
+        "no cap had a converged state with an unconverged gradient: the certificate is inert"
+    );
+    let (_, got) = certified.expect("a large enough cap must certify the gradient");
+    let converged = |period: f64| {
+        let reading = run(60, period, false).unwrap();
+        reading.values[0].unwrap()
+    };
+    let expected = (converged(12.0 + 1e-2) - converged(12.0 - 1e-2)) / 2e-2;
+    assert!(
+        (got - expected).abs() <= 1e-3 * (1.0 + expected.abs()),
+        "certified gradient {got} vs finite difference {expected}"
+    );
 }

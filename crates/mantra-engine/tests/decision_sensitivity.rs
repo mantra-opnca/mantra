@@ -57,6 +57,7 @@ fn run(
         .with_decision_seeds(DecisionSeedLayout {
             dimension,
             fields: fields.into_iter().collect::<BTreeMap<_, _>>(),
+            regimen: None,
         });
     let document = mantra_data::load_event_document(include_bytes!(
         "../../../fixtures/one_compartment_oral.events.json"
