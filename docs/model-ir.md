@@ -336,14 +336,20 @@ no `iov_lumped`, no `population_mixture`, no `hidden_markov_likelihood` endpoint
   Only first and second chart derivatives of a cell are needed. `same` replicas alias their source
   through the chart's expansion, and a cell inside a held group is a constant.
 
-What is *not* differentiated is rejected by name rather than treated as a constant: any information
-report (the expected-information kinds assume the mean is free of `omega` and `sigma`; the
-`omega`/`residual` blocks of the fit's trust-region metric accept a read but omit the
-`d(prediction)/d(omega, sigma)` term, exactly as the metric already omits every cross-block term,
-and only shape the trust region, not where a fit stops), the simultaneous optimizer's joint blocks
-for an `omega` read, the matrix-free Hessian-vector operator, and every non-plain structure listed
-above (`mantra_engine::reject_free_omega_sigma_reads`). A plain `fixed` read of a residual id outside
-its own likelihood remains a constant (the pre-#97 behaviour); use `sigma` to differentiate it.
+Every optimizer built on the Laplace closures reaches the same optimum through a read: dense
+exact-Hessian `Rtr`, `Rtr` with the matrix-free Hessian-vector operator
+(`--laplace-gradient-backend implicit-adjoint`, whose product is taken along the cell tangent and
+pulled back with the cell functions' own curvature), the simultaneous optimizer (its joint blocks
+and log-determinant jet fold the same way), and the quasi-Newton and first-order optimizers.
+
+What is *not* differentiated is rejected by name rather than treated as a constant
+(`mantra_engine::reject_free_omega_sigma_reads`): every information report (the expected-information
+kinds assume the mean is free of `omega` and `sigma`; the `omega`/`residual` blocks of the fit's
+trust-region metric accept a read but omit the `d(prediction)/d(omega, sigma)` term, exactly as the
+metric already omits every cross-block term, and only shape the trust region, not where a fit
+stops), the directional/adjoint sensitivity primitives, and every non-plain structure listed above.
+A plain `fixed` read of a residual id outside its own likelihood remains a constant (the pre-#97
+behaviour); use `sigma` to differentiate it.
 
 **Observed lag (issue #82, stage 6).** A likelihood expression may condition a record on the previous
 observed value of the same subject and endpoint through three data leaves: `lag` (that value), `dt`

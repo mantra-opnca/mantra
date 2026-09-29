@@ -122,18 +122,69 @@ fn fitting_through_a_sigma_leaf_reaches_a_stationary_point() {
     assert!(last_gradient_norm(&fit(&model, &[])) < 1e-6);
 }
 
-/// An entry point that would differentiate the leaf as a constant says so instead of returning a
-/// number: the simultaneous optimizer's joint blocks are not folded onto the covariance chart.
+/// The simultaneous optimizer and the matrix-free Hessian-vector route fold the same leaf reads by
+/// their own routes and reach the same optimum as the dense exact-Hessian `Rtr`.
 #[test]
-fn an_optimizer_that_cannot_differentiate_an_omega_leaf_rejects_it_by_name() {
+fn every_derivative_route_reaches_the_same_optimum_through_an_omega_leaf() {
     let model = model_with(
-        "js-omega",
+        "routes-omega",
         json!({"op": "omega", "block": "IIV", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
     );
-    let out = fit(&model, &["--optimizer", "joint-simultaneous"]);
+    let estimate = |out: &std::process::Output| -> f64 {
+        last_gradient_norm(out);
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        report["model"]["parameters"][0]["value"].as_f64().unwrap()
+    };
+    let dense = estimate(&fit(&model, &[]));
+    let simultaneous = estimate(&fit(&model, &["--optimizer", "joint-simultaneous"]));
+    let matrix_free = estimate(&fit(
+        &model,
+        &[
+            "--optimizer",
+            "rtr",
+            "--laplace-gradient-backend",
+            "implicit-adjoint",
+        ],
+    ));
+    assert!(
+        (dense - matrix_free).abs() < 1e-6 * dense,
+        "{dense} vs {matrix_free}"
+    );
+    assert!(
+        (dense - simultaneous).abs() < 1e-3 * dense,
+        "{dense} vs {simultaneous}"
+    );
+}
+
+/// A structure the derivative chain does not carry says so by name instead of treating the leaf as
+/// a constant: an occasion-level random effect next to a `sigma` read.
+#[test]
+fn a_sigma_read_next_to_occasion_effects_is_rejected_by_name() {
+    let path = root().join("validation/iov_lumped_eta/fixtures/initial_occasion.model.json");
+    let mut model: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let scientific = &mut model["scientific_model"];
+    for parameter in scientific["parameters"].as_array_mut().unwrap() {
+        if parameter["id"] == json!("SIGMA_ADD") {
+            parameter["unit"] = json!({"symbol": "1"});
+        }
+    }
+    scientific["individual_parameters"][0]["expression"]["args"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"op": "exp", "arg": {"op": "sigma", "id": "SIGMA_ADD", "form": "scale"}}));
+    let path = std::env::temp_dir().join(format!(
+        "mantra-occ-sigma-{}.model.json",
+        std::process::id()
+    ));
+    std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
+    let out = run(&[
+        "fit-occasion",
+        path.to_str().unwrap(),
+        "validation/iov_lumped_eta/fixtures/population.events.json",
+    ]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("free omega cell"), "{stderr}");
+    assert!(stderr.contains("sigma SIGMA_ADD"), "{stderr}");
 }
 
 /// Information reports state a quantity's treatment; one that assumes the mean is free of
@@ -154,4 +205,38 @@ fn an_information_report_rejects_a_model_that_reads_sigma() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("sigma SIGMA_PROP"), "{stderr}");
+}
+
+/// A read of a held parameter is a genuine constant: a held covariance group's cell and a held
+/// residual parameter stay at their declared values while the rest of the fit proceeds, and the
+/// read costs nothing (it is not promoted to a coordinate the closure would then have to drop).
+#[test]
+fn reads_of_held_parameters_are_constants_and_the_fit_converges() {
+    let factor = json!({"op": "add", "args": [
+        {"op": "omega", "block": "IIV", "row": "ETA_KA", "col": "ETA_KA", "form": "variance"},
+        {"op": "sigma", "id": "SIGMA_PROP", "form": "scale"}]});
+    let model = model_with("held", factor);
+    let request = std::env::temp_dir().join(format!("mantra-held-{}.json", std::process::id()));
+    std::fs::write(
+        &request,
+        json!({"schema_version": "mantra.held-parameter-request/v1alpha1", "held": [
+            {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_KA"]},
+            {"kind": "parameter", "id": "SIGMA_PROP"}]})
+        .to_string(),
+    )
+    .unwrap();
+    let out = fit(&model, &["--held-request", request.to_str().unwrap()]);
+    assert!(last_gradient_norm(&out) < 1e-6);
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let value = |id: &str| {
+        report["model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == json!(id))
+            .unwrap()["value"]
+            .as_f64()
+            .unwrap()
+    };
+    assert_eq!(value("SIGMA_PROP"), 0.045);
 }

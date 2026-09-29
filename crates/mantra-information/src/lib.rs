@@ -6076,4 +6076,241 @@ mod tests {
             assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
         }
     }
+
+    /// A replicated-Omega plan (`ETA_CL_2` is a "same" replica of `ETA_CL_1`) whose `CL_i` and `V_i`
+    /// read the *replica's* variance and its covariance with `ETA_V` (issue #97, stage 3): the
+    /// replica owns no chart coordinate, so its cell's derivative must arrive through its source's.
+    fn iv_model_replicated_omega_reads() -> ExecutableModelPlan {
+        let plan = iv_model_with_replicated_omega();
+        let mut value = serde_json::to_value(&plan.model).unwrap();
+        let cell = |row: &str, col: &str, form: &str| serde_json::json!({"op": "omega", "block": "OMEGA", "row": row, "col": col, "form": form});
+        let parameters = value["individual_parameters"].as_array_mut().unwrap();
+        for parameter in parameters {
+            let extra = match parameter["id"].as_str().unwrap() {
+                "CL_i" => serde_json::json!({"op": "exp", "arg": {"op": "multiply", "args": [
+                    {"op": "constant", "value": -0.5}, cell("ETA_CL_2", "ETA_CL_2", "variance")]}}),
+                "V_i" => serde_json::json!({"op": "exp", "arg": {"op": "multiply", "args": [
+                    {"op": "constant", "value": 3.0}, cell("ETA_CL_2", "ETA_V", "variance")]}}),
+                _ => continue,
+            };
+            let current = parameter["expression"].take();
+            parameter["expression"] =
+                serde_json::json!({"op": "multiply", "args": [current, extra]});
+        }
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        model.compile().unwrap()
+    }
+
+    #[test]
+    fn omega_reads_of_a_same_replica_reach_the_source_coordinate() {
+        let model = iv_model_replicated_omega_reads();
+        assert_eq!(model.omega_free_dimension(), 2);
+        assert_eq!(model.free_omega_cell_reads().len(), 2);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let n = theta0.len();
+        assert_eq!(closure.gradient.len(), n);
+        let laplace_nll = |theta: &[f64]| -> f64 {
+            evaluate_subject(&apply_theta(&model, theta), subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+        let h = 1e-4;
+        for c in 0..n {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&plus) - laplace_nll(&minus)) / (2.0 * h);
+            let analytic = closure.gradient[c];
+            assert!(
+                (analytic - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                "gradient c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+        let h2 = 1e-3;
+        for a in 0..n {
+            for b in a..n {
+                let at = |da: f64, db: f64| {
+                    let mut x = theta0.clone();
+                    x[a] += da;
+                    x[b] += db;
+                    laplace_nll(&x)
+                };
+                let fd = if a == b {
+                    (at(h2, 0.0) - 2.0 * at(0.0, 0.0) + at(-h2, 0.0)) / (h2 * h2)
+                } else {
+                    (at(h2, h2) - at(h2, -h2) - at(-h2, h2) + at(-h2, -h2)) / (4.0 * h2 * h2)
+                };
+                let analytic = closure.hessian[a][b];
+                assert!(
+                    (analytic - fd).abs() < 2e-2 * fd.abs().max(1.0),
+                    "hessian [{a}][{b}]: analytic={analytic}, fd={fd}"
+                );
+            }
+        }
+    }
+
+    /// The matrix-free operator's products against the dense exact closure's Hessian, column by
+    /// column (issue #97): both routes differentiate the same leaf reads, one by folding a tangent
+    /// and the other by folding the assembled matrix.
+    fn assert_matrix_free_matches_dense(model: &ExecutableModelPlan) {
+        let population = richly_observed_population();
+        let policy = RuntimePolicy {
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        let (_, dense) =
+            population_laplace_nll_implicit_function_theorem_closure(model, &population, &policy)
+                .unwrap();
+        let operator = PopulationLaplaceHessianVectorOperator::new_with_scope(
+            model,
+            &population,
+            &policy,
+            None,
+            HessianVectorScope::JointClosureOrder,
+        )
+        .unwrap();
+        let n = dense.information.values.len();
+        assert_eq!(operator.dimension(), n);
+        for j in 0..n {
+            let mut basis = vec![0.0; n];
+            basis[j] = 1.0;
+            let column = operator.apply(&basis).unwrap();
+            #[allow(clippy::needless_range_loop)]
+            for i in 0..n {
+                let expected = dense.information.values[i][j];
+                assert!(
+                    (column[i] - expected).abs() < 1e-5 * expected.abs().max(1.0),
+                    "H[{i}][{j}]: matrix-free {} vs dense {expected}",
+                    column[i]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn matrix_free_hessian_vector_products_fold_omega_reads() {
+        assert_matrix_free_matches_dense(&iv_model_omega_reads());
+    }
+
+    #[test]
+    fn matrix_free_hessian_vector_products_fold_sigma_reads() {
+        assert_matrix_free_matches_dense(&iv_model_sigma_reads());
+    }
+
+    /// The simultaneous optimizer's building blocks read an `omega` cell like the closures do
+    /// (issue #97, stage 3): the partial gradient and Hessian of the joint conditional objective at
+    /// a carried `eta` — not the conditional mode — and the log-determinant jet's, against central
+    /// differences at that fixed `eta`.
+    #[test]
+    fn joint_blocks_and_logdet_jet_fold_omega_reads_at_a_carried_eta() {
+        let model = iv_model_omega_reads();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let solver = policy.generic_ode_solver;
+        let eta = vec![0.13, -0.07];
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+        let blocks = subject_joint_blocks_at(&model, subject, &eta, &precomputed, solver).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let n = theta0.len();
+        assert_eq!(blocks.theta_gradient.len(), n);
+        let objective = |theta: &[f64]| -> f64 {
+            mantra_engine::conditional_nll(&apply_theta(&model, theta), subject, &eta, solver)
+                .unwrap()
+        };
+        let eta_hessian_of = |theta: &[f64]| -> Vec<Vec<f64>> {
+            mantra_engine::conditional_nll_gradient_hessian(
+                &apply_theta(&model, theta),
+                subject,
+                &eta,
+                solver,
+            )
+            .unwrap()
+            .2
+        };
+        let half_logdet = |theta: &[f64]| -> f64 {
+            let h = eta_hessian_of(theta);
+            let lower = mantra_model::cholesky(&h).unwrap();
+            (0..h.len()).map(|i| lower[i][i].ln()).sum()
+        };
+        let h = 1e-4;
+        let (_, logdet_gradient, _, _) = subject_half_logdet_and_gradient_at(
+            &model,
+            subject,
+            &eta,
+            &eta_hessian_of(&theta0),
+            &precomputed,
+            solver,
+        )
+        .unwrap();
+        let jet = subject_half_logdet_jet_at(
+            &model,
+            subject,
+            &eta,
+            &eta_hessian_of(&theta0),
+            &precomputed,
+            solver,
+        )
+        .unwrap();
+        for c in 0..n {
+            let shifted = |sign: f64| {
+                let mut x = theta0.clone();
+                x[c] += sign * h;
+                x
+            };
+            let fd = (objective(&shifted(1.0)) - objective(&shifted(-1.0))) / (2.0 * h);
+            assert!(
+                (blocks.theta_gradient[c] - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                "blocks gradient c={c}: {} vs {fd}",
+                blocks.theta_gradient[c]
+            );
+            let fd_logdet = (half_logdet(&shifted(1.0)) - half_logdet(&shifted(-1.0))) / (2.0 * h);
+            assert!(
+                (logdet_gradient[c] - fd_logdet).abs() < 1e-3 * fd_logdet.abs().max(1.0),
+                "logdet gradient c={c}: {} vs {fd_logdet}",
+                logdet_gradient[c]
+            );
+            assert!(
+                (jet.theta_gradient[c] - fd_logdet).abs() < 1e-3 * fd_logdet.abs().max(1.0),
+                "jet gradient c={c}: {} vs {fd_logdet}",
+                jet.theta_gradient[c]
+            );
+        }
+        let h2 = 2e-4;
+        for a in 0..n {
+            for b in a..n {
+                let at = |f: &dyn Fn(&[f64]) -> f64, da: f64, db: f64| {
+                    let mut x = theta0.clone();
+                    x[a] += da;
+                    x[b] += db;
+                    f(&x)
+                };
+                let second = |f: &dyn Fn(&[f64]) -> f64| {
+                    if a == b {
+                        (at(f, h2, 0.0) - 2.0 * at(f, 0.0, 0.0) + at(f, -h2, 0.0)) / (h2 * h2)
+                    } else {
+                        (at(f, h2, h2) - at(f, h2, -h2) - at(f, -h2, h2) + at(f, -h2, -h2))
+                            / (4.0 * h2 * h2)
+                    }
+                };
+                let (fd_obj, fd_logdet) = (second(&objective), second(&half_logdet));
+                assert!(
+                    (blocks.theta_hessian[a][b] - fd_obj).abs() < 2e-2 * fd_obj.abs().max(1.0),
+                    "blocks hessian [{a}][{b}]: {} vs {fd_obj}",
+                    blocks.theta_hessian[a][b]
+                );
+                assert!(
+                    (jet.theta_hessian[a][b] - fd_logdet).abs() < 2e-2 * fd_logdet.abs().max(1.0),
+                    "jet hessian [{a}][{b}]: {} vs {fd_logdet}",
+                    jet.theta_hessian[a][b]
+                );
+            }
+        }
+    }
 }

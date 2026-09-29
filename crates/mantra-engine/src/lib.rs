@@ -599,6 +599,22 @@ fn propagate_to<T: DualNumber>(
     Ok(())
 }
 
+/// The directional (JVP), checkpointed-adjoint and conditional-mode sensitivity primitives seed
+/// `[fixed; eta]` only, so neither a `sigma` read (a function of a residual coordinate) nor an
+/// `omega` cell read would be differentiated (issue #97): reject a plan that reads either rather
+/// than return a derivative that treats it as a constant.
+pub fn reject_leaf_reads_without_derivative_support(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.sigma_leaf_reads.is_empty() && model.omega_leaf_values.is_empty() {
+        return Ok(());
+    }
+    // A read of a held `sigma`, or of a cell inside a held covariance group, is a genuine constant
+    // and passes; `free_omega_sigma_reads` lists only the free ones.
+    reject_unsupported_omega_sigma_reads(model, entry_point, false)
+}
+
 /// Rejects a plan that declares an occasion-level random-effect block on an eta-only path, as
 /// `ExecutableModelPlan::occasion_block`'s contract requires (issue #52). Only
 /// `occasion_execution` and the latent-treatment modules built on it understand occasions; every
@@ -3107,6 +3123,10 @@ pub fn simulate_subject_with_directional_sensitivities(
     reject_occasion_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     reject_group_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     reject_residual_effect_bindings(model, "simulate_subject_with_directional_sensitivities")?;
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "simulate_subject_with_directional_sensitivities",
+    )?;
     reject_iov_lumped(model, "simulate_subject_with_directional_sensitivities")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
@@ -3171,6 +3191,7 @@ pub fn conditional_nll_directional_derivative(
     reject_occasion_level_random_effects(model, "conditional_nll_directional_derivative")?;
     reject_group_level_random_effects(model, "conditional_nll_directional_derivative")?;
     reject_residual_effect_bindings(model, "conditional_nll_directional_derivative")?;
+    reject_leaf_reads_without_derivative_support(model, "conditional_nll_directional_derivative")?;
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -3271,6 +3292,7 @@ pub fn conditional_nll_adjoint_gradient(
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_group_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_residual_effect_bindings(model, "conditional_nll_adjoint_gradient")?;
+    reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
@@ -3402,6 +3424,10 @@ pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
     )?;
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "simulate_subject_with_conditional_mode_directional_sensitivities",
+    )?;
     reject_iov_lumped(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
@@ -3477,6 +3503,10 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
     )?;
     reject_group_level_random_effects(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
     reject_residual_effect_bindings(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_eta_theta_fixed_cross_directional",
+    )?;
     reject_iov_lumped(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
     let q = eta.len();
     let sensitivities = simulate_subject_with_conditional_mode_directional_sensitivities(
@@ -3540,6 +3570,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_chole
         model,
         "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
     )?;
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
+    )?;
     reject_iov_lumped(
         model,
         "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
@@ -3572,6 +3606,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity(
     )?;
     reject_group_level_random_effects(model, "conditional_mode_eta_theta_directional_sensitivity")?;
     reject_residual_effect_bindings(model, "conditional_mode_eta_theta_directional_sensitivity")?;
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity",
+    )?;
     reject_iov_lumped(model, "conditional_mode_eta_theta_directional_sensitivity")?;
     let (_, _, hessian) =
         conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
@@ -5713,6 +5751,10 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
     group: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_with_group_joint_gradient_hessian",
+    )?;
     reject_occasion_level_random_effects(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",

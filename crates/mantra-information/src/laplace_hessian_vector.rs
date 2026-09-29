@@ -82,6 +82,7 @@ use mantra_model::{
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
+use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::all_subjects_failed_error;
 use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
 
@@ -666,6 +667,18 @@ pub struct PopulationLaplaceHessianVectorOperator {
     /// (issue #160) can self-scope a rayon pool exactly like [`Self::new_with_scope`] already
     /// does, rather than depending on a caller having already installed an ambient pool.
     num_threads: Option<usize>,
+    /// Issue #97, stage 3: set when an expression reads a free `omega` cell. The subject operators
+    /// then differentiate the plan with each cell promoted to a fixed coordinate
+    /// (`OmegaCellFold::plan`); a product is taken along the cell tangent `T w` and pulled back as
+    /// `T' (H' T w) + (sum_k g[cell k] Hess c_k) w`, with `g[cell k]` the population gradient's cell
+    /// components, computed once at construction.
+    omega_fold: Option<Box<OmegaFoldedProduct>>,
+}
+
+/// The state [`PopulationLaplaceHessianVectorOperator`] keeps for a plan that reads `omega` cells.
+struct OmegaFoldedProduct {
+    fold: OmegaCellFold,
+    cell_gradient: Vec<f64>,
 }
 
 impl PopulationLaplaceHessianVectorOperator {
@@ -700,6 +713,34 @@ impl PopulationLaplaceHessianVectorOperator {
         // rather than silently misalign.
         model.reject_any_held("PopulationLaplaceHessianVectorOperator")?;
         let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+        let outer_model = model;
+        let omega_fold = OmegaCellFold::new(model, &precomputed)?;
+        if omega_fold.is_some() && scope == HessianVectorScope::FixedEffects {
+            return Err(MantraError::Unsupported(
+                "the fixed-effect-block Hessian-vector scope does not support an omega leaf read \
+(issue #97): the product must be taken along the covariance chart too"
+                    .into(),
+            ));
+        }
+        let omega_fold = match omega_fold {
+            Some(fold) => {
+                let gradient = crate::population_laplace_nll_implicit_adjoint_gradient_cached(
+                    &fold.plan, population, policy, cache,
+                )?;
+                let values = &gradient.gradient.gradient.values;
+                let cell_gradient = (0..fold.cell_count())
+                    .map(|k| values[fold.cell_gradient_index(k)])
+                    .collect();
+                Some(Box::new(OmegaFoldedProduct {
+                    fold,
+                    cell_gradient,
+                }))
+            }
+            None => None,
+        };
+        let model = omega_fold
+            .as_ref()
+            .map_or(model, |folded| &folded.fold.plan);
         // Built once and `Arc::clone`d per subject below, rather than each of the (up to hundreds
         // of) per-subject operators deep-cloning the full model plan independently (issue #159) —
         // `model` is the same candidate plan for every subject in this call.
@@ -786,12 +827,13 @@ impl PopulationLaplaceHessianVectorOperator {
         };
         Ok(Self {
             scope,
-            p: model.fixed_parameter_ids.len(),
-            r: model.residual_parameter_ids().len(),
+            p: outer_model.fixed_parameter_ids.len(),
+            r: outer_model.residual_parameter_ids().len(),
             m: precomputed.m,
             subjects,
             failed_subjects,
             num_threads: policy.num_threads,
+            omega_fold,
         })
     }
 
@@ -892,18 +934,51 @@ impl PopulationLaplaceHessianVectorOperator {
         // cost to a chunk of construction's own third-order pass), called up to ~13x per outer RTR
         // iterate — parallelize the map, then reduce serially in subject order (rayon preserves
         // input order for `Vec`-backed `par_iter`) to keep the sum bitwise thread-count invariant.
+        // Issue #97, stage 3: along the cell tangent when a plan reads `omega` cells.
+        let augmented_direction = match (&self.omega_fold, &joint_direction) {
+            (Some(folded), Some(w)) => Some(folded.fold.tangent(w)),
+            _ => None,
+        };
         let contributions: Vec<SubjectLaplaceHessianVectorProductWithLogdetTrace> = self
             .run_scoped(|| {
                 self.subjects
                     .par_iter()
-                    .map(|(_, operator)| match &joint_direction {
-                        None => operator.apply_with_logdet_directional_trace(vector),
-                        Some(w) => operator.apply_joint_with_logdet_directional_trace(w),
-                    })
+                    .map(
+                        |(_, operator)| match (&augmented_direction, &joint_direction) {
+                            (Some(w), _) => operator.apply_joint_with_logdet_directional_trace(w),
+                            (None, None) => operator.apply_with_logdet_directional_trace(vector),
+                            (None, Some(w)) => {
+                                operator.apply_joint_with_logdet_directional_trace(w)
+                            }
+                        },
+                    )
                     .collect()
             })?;
         let mut total = vec![0.0; dimension];
         let mut log_determinant_directional_trace = 0.0;
+        if let (Some(folded), Some(w)) = (&self.omega_fold, &joint_direction) {
+            let mut augmented = vec![0.0; contributions.first().map_or(0, |c| c.hvp.len())];
+            for contribution in &contributions {
+                for (t, c) in augmented.iter_mut().zip(&contribution.hvp) {
+                    *t += c;
+                }
+                log_determinant_directional_trace += contribution.log_determinant_directional_trace;
+            }
+            let mut closure_order = folded.fold.fold_vector(&augmented)?;
+            for (t, c) in closure_order
+                .iter_mut()
+                .zip(folded.fold.curvature_term(&folded.cell_gradient, w))
+            {
+                *t += c;
+            }
+            for (i, t) in total.iter_mut().enumerate() {
+                *t = closure_order[self.to_closure_index(i)];
+            }
+            return Ok(PopulationLaplaceHessianVectorProductWithLogdetTrace {
+                hvp: total,
+                log_determinant_directional_trace,
+            });
+        }
         for contribution in &contributions {
             for (i, t) in total.iter_mut().enumerate() {
                 *t += contribution.hvp[self.to_closure_index(i)];
@@ -921,12 +996,31 @@ impl PopulationLaplaceHessianVectorOperator {
     fn apply_joint_closure_order(&self, w: &[f64]) -> Result<Vec<f64>> {
         // Issue #160: same parallel-map/ordered-serial-reduce pattern as
         // `apply_with_logdet_directional_trace` above.
+        let augmented_direction = self.omega_fold.as_ref().map(|f| f.fold.tangent(w));
         let contributions: Vec<Vec<f64>> = self.run_scoped(|| {
             self.subjects
                 .par_iter()
-                .map(|(_, operator)| operator.apply_joint(w))
+                .map(|(_, operator)| {
+                    operator.apply_joint(augmented_direction.as_deref().unwrap_or(w))
+                })
                 .collect()
         })?;
+        if let Some(folded) = &self.omega_fold {
+            let mut augmented = vec![0.0; contributions.first().map_or(0, Vec::len)];
+            for contribution in &contributions {
+                for (t, c) in augmented.iter_mut().zip(contribution) {
+                    *t += c;
+                }
+            }
+            let mut total = folded.fold.fold_vector(&augmented)?;
+            for (t, c) in total
+                .iter_mut()
+                .zip(folded.fold.curvature_term(&folded.cell_gradient, w))
+            {
+                *t += c;
+            }
+            return Ok(total);
+        }
         let mut total = vec![0.0; self.p + self.r + self.m];
         for contribution in &contributions {
             for (t, c) in total.iter_mut().zip(contribution) {

@@ -525,8 +525,47 @@ fn free_theta_prefix_positions(model: &ExecutableModelPlan) -> Vec<usize> {
 
 /// Computes [`SubjectJointBlocks`] at `eta`. The implicit-function-theorem closures call this at
 /// `eta_hat`; issue #21's simultaneous optimizer calls it at whatever `eta` it currently carries.
-#[allow(clippy::needless_range_loop)]
+///
+/// A plan that reads free `omega` cells (issue #97, stage 3) is differentiated with each cell
+/// promoted to a fixed coordinate and folded onto the covariance chart (`omega_cell_fold`); the
+/// returned `joint_hessian` is then the raw one in the promoted-cell layout
+/// `[fixed; cells; residual; eta]`, not the plan's own.
 pub fn subject_joint_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointBlocks> {
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return joint_blocks_without_omega_reads(
+            model,
+            subject,
+            eta,
+            precomputed,
+            generic_ode_solver,
+        );
+    };
+    let inner = joint_blocks_without_omega_reads(
+        &fold.plan,
+        subject,
+        eta,
+        precomputed,
+        generic_ode_solver,
+    )?;
+    Ok(SubjectJointBlocks {
+        conditional_nll: inner.conditional_nll,
+        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        cross: fold.fold_leading_axis(&inner.cross)?,
+        eta_gradient: inner.eta_gradient,
+        eta_hessian: inner.eta_hessian,
+        joint_hessian: inner.joint_hessian,
+    })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn joint_blocks_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -712,6 +751,43 @@ pub fn subject_half_logdet_and_gradient_at(
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
+    // Issue #97, stage 3: promote free `omega` cell reads to fixed coordinates and fold the theta
+    // gradient onto the covariance chart; the eta gradient is unchanged.
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return half_logdet_and_gradient_without_omega_reads(
+            model,
+            subject,
+            eta,
+            eta_hessian,
+            precomputed,
+            generic_ode_solver,
+        );
+    };
+    let (value, theta_gradient, eta_gradient, damping) =
+        half_logdet_and_gradient_without_omega_reads(
+            &fold.plan,
+            subject,
+            eta,
+            eta_hessian,
+            precomputed,
+            generic_ode_solver,
+        )?;
+    Ok((
+        value,
+        fold.fold_vector(&theta_gradient)?,
+        eta_gradient,
+        damping,
+    ))
+}
+
+fn half_logdet_and_gradient_without_omega_reads(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    eta_hessian: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
     let higher = conditional_nll_joint_third_order_derivatives(
         model,
         subject,
@@ -765,8 +841,47 @@ pub struct SubjectLogDetJet {
 /// where `d²H/dx dy` is `d4[[eta_k, eta_l, x, y]]` for fixed/residual/eta coordinates,
 /// `d²Omega^-1/d(omega_a) d(omega_b)` for two Omega-chart coordinates, and exactly zero for every
 /// Omega × (fixed, residual, eta) pair (Omega only enters `H` through the constant `Omega^-1`).
-#[allow(clippy::needless_range_loop)]
 pub fn subject_half_logdet_jet_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    eta_hessian: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectLogDetJet> {
+    // Issue #97, stage 3: see `subject_half_logdet_and_gradient_at`. The theta-theta block also
+    // gains the cell functions' own curvature, weighted by the promoted-cell gradient.
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return half_logdet_jet_without_omega_reads(
+            model,
+            subject,
+            eta,
+            eta_hessian,
+            precomputed,
+            generic_ode_solver,
+        );
+    };
+    let inner = half_logdet_jet_without_omega_reads(
+        &fold.plan,
+        subject,
+        eta,
+        eta_hessian,
+        precomputed,
+        generic_ode_solver,
+    )?;
+    Ok(SubjectLogDetJet {
+        value: inner.value,
+        theta_hessian: fold.fold_hessian(&inner.theta_gradient, &inner.theta_hessian)?,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        cross: fold.fold_leading_axis(&inner.cross)?,
+        eta_gradient: inner.eta_gradient,
+        eta_hessian: inner.eta_hessian,
+        damping: inner.damping,
+    })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn half_logdet_jet_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],

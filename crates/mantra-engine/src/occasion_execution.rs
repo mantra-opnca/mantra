@@ -1571,6 +1571,10 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    crate::reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_occasion_aware_joint_gradient_hessian_and_period",
+    )?;
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     let n_latent = latent.len();
@@ -1838,6 +1842,10 @@ pub fn conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
     group: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    crate::reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
+    )?;
     crate::group_membership::require_single_group_tier(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
@@ -2557,6 +2565,10 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction(
     fixed_residual_direction: &[f64],
     latent_direction: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
+    crate::reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_occasion_aware_directional_third_order_contraction",
+    )?;
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     if fixed_residual_direction.len() != p + s {
@@ -2690,6 +2702,10 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction_block_
     fixed_residual_direction: &[f64],
     latent_direction: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
+    crate::reject_leaf_reads_without_derivative_support(
+        model,
+        "conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse",
+    )?;
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     if fixed_residual_direction.len() != p + s {

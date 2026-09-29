@@ -197,6 +197,66 @@ impl OmegaCellFold {
         Ok(out)
     }
 
+    /// Folds a matrix whose *leading* axis is `theta'` and whose other axis is unaffected (a
+    /// `theta_dim x q` cross block): each column folds like a gradient.
+    pub(crate) fn fold_leading_axis(&self, rows: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+        let width = rows.first().map_or(0, Vec::len);
+        let mut out = Vec::new();
+        let mut columns = Vec::with_capacity(width);
+        for k in 0..width {
+            let column: Vec<f64> = rows.iter().map(|row| row[k]).collect();
+            columns.push(self.fold_vector(&column)?);
+        }
+        let height = columns.first().map_or(0, Vec::len);
+        for i in 0..height {
+            out.push(columns.iter().map(|column| column[i]).collect());
+        }
+        Ok(out)
+    }
+
+    /// `T w`: the tangent of `theta'` along a direction `w` over `theta` — `w` itself, with each
+    /// cell's component `dc_k/d(omega) . w_omega` inserted after the free fixed block.
+    pub(crate) fn tangent(&self, direction: &[f64]) -> Vec<f64> {
+        let omega_start = self.free_fixed + self.residual;
+        let mut out = Vec::with_capacity(direction.len() + self.cells);
+        out.extend_from_slice(&direction[..self.free_fixed]);
+        for k in 0..self.cells {
+            let along: f64 = (0..self.omega)
+                .map(|a| self.jacobian[k][a] * direction[omega_start + a])
+                .sum();
+            out.push(along);
+        }
+        out.extend_from_slice(&direction[self.free_fixed..]);
+        out
+    }
+
+    /// `(sum_k g[cell k] Hess c_k) w_omega`, the part of a Hessian-vector product that the cell
+    /// functions' own curvature adds on the omega block, given the `theta'` gradient's cell
+    /// components `cell_gradient`.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn curvature_term(&self, cell_gradient: &[f64], direction: &[f64]) -> Vec<f64> {
+        let omega_start = self.free_fixed + self.residual;
+        let mut out = vec![0.0; direction.len()];
+        for k in 0..self.cells {
+            for a in 0..self.omega {
+                for b in 0..self.omega {
+                    out[omega_start + a] +=
+                        cell_gradient[k] * self.hessian[k][a][b] * direction[omega_start + b];
+                }
+            }
+        }
+        out
+    }
+
+    /// Position of cell `k` in the `theta'` gradient.
+    pub(crate) fn cell_gradient_index(&self, k: usize) -> usize {
+        self.free_fixed + k
+    }
+
+    pub(crate) fn cell_count(&self) -> usize {
+        self.cells
+    }
+
     /// Folds a `q x theta'` row-block (e.g. `d(eta_hat)/d(theta')`) onto `theta`: every row is a
     /// derivative vector over `theta'`, so each folds like a gradient.
     pub(crate) fn fold_rows(&self, rows: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
