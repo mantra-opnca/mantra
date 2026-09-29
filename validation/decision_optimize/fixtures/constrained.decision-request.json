@@ -1,0 +1,76 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "dose",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 0.5,
+        "upper": 500.0,
+        "initial": 1.0
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "rmse"
+      }
+    },
+    {
+      "id": "cmax_cap",
+      "role": "hard_constraint",
+      "relation": "<=",
+      "bound": 3.0,
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "maximum",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "maximum"
+          }
+        }
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}

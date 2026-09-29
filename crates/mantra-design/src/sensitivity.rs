@@ -87,6 +87,20 @@ fn coordinate_names(decision: &ResolvedDecision, bands: bool) -> Vec<String> {
     }
 }
 
+/// Per-realisation `(metric, gradient)` rows.
+pub(crate) type MetricRows = Vec<(f64, Vec<f64>)>;
+
+/// One decision point evaluated with sensitivities (issue #66 stages 3-4).
+pub(crate) struct PointEval {
+    pub fingerprint: String,
+    pub topology: Vec<TopologyFinding>,
+    pub criteria: Vec<crate::report::CriterionResult>,
+    pub gradients: Vec<(SensitivityStatus, Vec<f64>, Option<String>)>,
+    /// Per criterion: the differentiable realisation rows `(metric, gradient)`.
+    pub rows: Vec<Option<MetricRows>>,
+    pub dimension: usize,
+}
+
 impl Context<'_> {
     /// The default evaluation point: each unbanded, policy-free continuous decision's `initial`.
     fn default_point(&self) -> Result<Assignment> {
@@ -226,49 +240,116 @@ keyed by source row, which must be unique across the decided subjects",
         findings
     }
 
+    /// Values, criterion gradients and per-realisation metric rows at `point`.
+    pub(crate) fn evaluate_point(&self, point: &Assignment) -> Result<PointEval> {
+        let (document, _bindings) = self.binding.apply(self.template, point)?;
+        let population = compile_event_document(&document)?;
+        let fingerprint = scenario_fingerprint(&population)?;
+        let layout = self.seed_layout(point)?;
+        let topology = self.topology_findings(&document, &layout);
+        let disabled: BTreeSet<SubjectId> = topology.iter().map(|f| f.subject.clone()).collect();
+        let seeded = self.plan.with_decision_seeds(layout.clone());
+        let outputs = self.run_groups_on(&seeded, &population)?;
+        let mut criteria = Vec::new();
+        let mut gradients = Vec::new();
+        let mut rows = Vec::new();
+        for criterion in &self.criteria {
+            let result = self.evaluate_criterion(criterion, &outputs);
+            let gradient = match result.value {
+                None => (
+                    SensitivityStatus::NonDifferentiable,
+                    Vec::new(),
+                    result.not_evaluable.clone(),
+                ),
+                Some(value) => {
+                    self.criterion_gradient(criterion, &outputs, layout.dimension, &disabled, value)
+                }
+            };
+            rows.push(self.criterion_rows(criterion, &outputs, layout.dimension, &disabled));
+            criteria.push(result);
+            gradients.push(gradient);
+        }
+        Ok(PointEval {
+            fingerprint,
+            topology,
+            criteria,
+            gradients,
+            rows,
+            dimension: layout.dimension,
+        })
+    }
+
+    /// The realisation rows `(metric, d metric / d coordinate)` behind a `target_loss` or
+    /// `metric_summary` criterion, when every one is differentiable.
+    fn criterion_rows(
+        &self,
+        criterion: &CCriterion,
+        outputs: &[GroupOutput],
+        dimension: usize,
+        disabled: &BTreeSet<SubjectId>,
+    ) -> Option<MetricRows> {
+        let slot = match &criterion.stat {
+            CStat::TargetLoss { slot, .. } | CStat::Summary { slot, .. } => *slot,
+            CStat::Attainment { .. } => return None,
+        };
+        let mut keys = BTreeSet::new();
+        keys.extend(outputs[slot.group].values.keys().cloned());
+        keys.extend(outputs[slot.group].failed.iter().cloned());
+        let mut rows = Vec::new();
+        for key in keys.into_iter().filter(|key| {
+            criterion
+                .scope
+                .as_ref()
+                .is_none_or(|scope| scope.contains(&SubjectId(key.0.clone())))
+        }) {
+            rows.push(
+                self.realisation_gradient(outputs, slot, &key, dimension, disabled)
+                    .ok()?,
+            );
+        }
+        (!rows.is_empty()).then_some(rows)
+    }
+
     /// Criterion values and gradients at `point` (default: the continuous decisions' `initial`).
     pub fn sensitivities(&self, point: Option<&Assignment>) -> Result<DecisionSensitivityReport> {
         let point = match point {
             Some(point) => point.clone(),
             None => self.default_point()?,
         };
-        let (document, _bindings) = self.binding.apply(self.template, &point)?;
-        let population = compile_event_document(&document)?;
-        let fingerprint = scenario_fingerprint(&population)?;
-        let layout = self.seed_layout(&point)?;
-        let topology = self.topology_findings(&document, &layout);
-        let disabled: BTreeSet<SubjectId> = topology.iter().map(|f| f.subject.clone()).collect();
-        let seeded = self.plan.with_decision_seeds(layout.clone());
-        let outputs = self.run_groups_on(&seeded, &population)?;
+        let evaluated = self.evaluate_point(&point)?;
         let criteria = self
             .criteria
             .iter()
-            .map(|criterion| {
-                let result = self.evaluate_criterion(criterion, &outputs);
-                let (status, gradient, reason) = match result.value {
-                    None => (
-                        SensitivityStatus::NonDifferentiable,
-                        Vec::new(),
-                        result.not_evaluable.clone(),
-                    ),
-                    Some(value) => self.criterion_gradient(
-                        criterion,
-                        &outputs,
-                        layout.dimension,
-                        &disabled,
-                        value,
-                    ),
-                };
-                CriterionSensitivity {
+            .zip(evaluated.criteria.iter().zip(&evaluated.gradients))
+            .map(
+                |(criterion, (result, (status, gradient, reason)))| CriterionSensitivity {
                     id: criterion.spec.id.clone(),
                     value: result.value,
-                    status,
-                    gradient,
-                    reason,
-                    denominators: result.denominators,
-                }
-            })
+                    status: *status,
+                    gradient: gradient.clone(),
+                    reason: reason.clone(),
+                    denominators: result.denominators.clone(),
+                },
+            )
             .collect();
+        let coordinates = self.coordinates();
+        Ok(DecisionSensitivityReport {
+            schema_version: DECISION_SENSITIVITY_REPORT_SCHEMA.into(),
+            model_hash: self.model_hash.to_string(),
+            request_hash: canonical_hash(self.request)?,
+            candidate_fingerprint: evaluated.fingerprint,
+            point,
+            coordinates,
+            topology: evaluated.topology,
+            criteria,
+            note: "Gradients are exact forward-mode derivatives of the declared criteria with \
+respect to the decision coordinates at the stated point, valid within a neighbourhood whose event \
+order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
+                .into(),
+        })
+    }
+
+    pub(crate) fn coordinates(&self) -> Vec<Coordinate> {
         let mut coordinates = Vec::new();
         for decision in &self.binding.decisions {
             let banded = self
@@ -284,20 +365,7 @@ keyed by source row, which must be unique across the decided subjects",
                 });
             }
         }
-        Ok(DecisionSensitivityReport {
-            schema_version: DECISION_SENSITIVITY_REPORT_SCHEMA.into(),
-            model_hash: self.model_hash.to_string(),
-            request_hash: canonical_hash(self.request)?,
-            candidate_fingerprint: fingerprint,
-            point,
-            coordinates,
-            topology,
-            criteria,
-            note: "Gradients are exact forward-mode derivatives of the declared criteria with \
-respect to the decision coordinates at the stated point, valid within a neighbourhood whose event \
-order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
-                .into(),
-        })
+        coordinates
     }
 
     fn realisation_gradient(

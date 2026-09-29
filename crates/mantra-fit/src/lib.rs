@@ -27,6 +27,7 @@ pub mod occasion_fit;
 pub mod occasion_uncertainty;
 mod rbfgs;
 mod rtr;
+pub mod rtr_core;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod uncertainty;

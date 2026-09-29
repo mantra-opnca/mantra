@@ -275,15 +275,6 @@ into it; decisions binding into regimen cycles are not implemented",
             });
         }
         validate_combination(request)?;
-        match &request.strategy {
-            Strategy::Optimize | Strategy::Scan if !for_sensitivity => {
-                return Err(unsupported(
-                    "`optimize` needs certified decision sensitivities and `scan` is issue #65; \
-only `enumerate` and `ordered_band_dp` are implemented",
-                ))
-            }
-            _ => {}
-        }
         Ok(Self {
             plan,
             template,

@@ -44,6 +44,12 @@ decision:
 decision-sensitivity:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_sensitivity_evidence.py .
 
+# Geometry-aware decision optimization (issue #66, stage 4): `mantra design` optimize/scan against a
+# closed form, an independent Nelder-Mead search, a closed-form constraint cap and a scan; regenerates
+# validation/decision_optimize/README.md. A few seconds; needs the release binary.
+decision-optimize:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_optimize_evidence.py .
+
 # Pediatric accurate-dose-selection workflow (issue #66, stage 2), smoke tier: virtual population, per-group
 # dose selection with `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the
 # 60-140 % accuracy rule, an independent closed-form/Monte Carlo reference, and the README. Needs the release binary.
@@ -161,6 +167,7 @@ validation:
     just derived-metrics
     just decision
     just decision-sensitivity
+    just decision-optimize
     just pediatric-ads
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json

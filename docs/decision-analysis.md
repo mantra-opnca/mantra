@@ -21,7 +21,7 @@ with a population distribution; a decision is chosen). The model hash in the rep
 on the request. Each candidate is materialised into an ordinary event document, validated by the
 existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
 
-## What is implemented (stages 1-3 and the band-DP extension)
+## What is implemented (stages 1-4 and the band-DP extension)
 
 * Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval` with **discrete**
   domains. A discrete choice is never relaxed and rounded.
@@ -87,10 +87,43 @@ engine tests `decision_sensitivity*.rs` (finite differences of the event documen
 Limits: generic_ode finite infusions need `Direct` dosing; absorption-model `mammillary_linear`
 dosing, `observed_outcome`, periodic regimens and `ode_output_integral` are not decision-seeded.
 
+## Geometry-aware optimization and the scan comparator (stage 4)
+
+`strategy: {"kind": "optimize", ...}` optimizes **continuous** decisions (a discrete decision is an
+explicit rejection until the mixed search of stage 6).
+
+* Manifold: a product of a bounded (logit) chart per continuous coordinate - one per band for a
+  banded decision - and a real chart per covariate-policy coefficient. A retraction is the chart's
+  own `from_coordinates`, so every iterate is inside the declared domain. A policy's *resolved event
+  value* must stay inside the decision's domain: a trial that leaves it is rejected.
+* Solver: `mantra-fit::rtr_core` - the population fitter's own tCG, agreement ratio, radius rule
+  and plateau rule stated over any objective on a product manifold (real, log-positive and
+  bounded factors, whose diagonal charts have exact curvature; other factors are rejected). The
+  population fitter is unchanged.
+* Metric, named by construction (`metric.kind`): `euclidean_chart` (`G = I` in the chart),
+  `target_jacobian_pullback` (`E[J_m^T W J_m] + ridge`, one row per realisation, `W = 1/scale^2`) and
+  `objective_gauss_newton` (the PSD Gauss-Newton curvature of the least-squares loss). None is "the
+  FIM": these are decision-space metrics and record their scaling and ridge.
+* Hessian model (`hessian`): `gauss_newton` (a named approximation; a criterion without one falls
+  back to the metric, and the report says so) or `finite_difference_of_gradient` (exact Newton).
+* Objective: `constrained_objective` and `weighted` (objectives with their declared sign, weight and
+  scale, plus soft penalties). A hard constraint is a **trial-acceptance condition**, never a hidden
+  penalty: an infeasible or non-evaluable trial is rejected and the radius shrinks; the start must be
+  feasible. A criterion without a certified gradient stops the run with `not_differentiable`.
+* Report (`optimization`): per start, the trace (radius, `rho`, subproblem, notes), the reason, the
+  final point re-evaluated by the ordinary value-only candidate evaluator (`recheck_cost`), the domain
+  bounds the final point sits on with the natural-gradient KKT sign, hard constraints within 1e-6 of
+  their bound, and whether the run was constraint-limited.
+* `strategy: {"kind": "scan", "points_per_axis": n}` is a tensor grid of the continuous box through
+  the same candidate evaluator, and `optimize.verify_scan` checks the optimum against one. This is the
+  decision-space comparator, not issue #65's general surface.
+
+Evidence: `validation/decision_optimize/README.md`.
+
 ## Explicit rejections
 
-Continuous domains under the exact enumeration strategies, `optimize` (the geometry-aware
-optimizer is issue #66 stage 4), `scan` (#65), any `parameter_treatment` but
+Continuous domains under the exact enumeration strategies, discrete decisions under `optimize`/
+`scan` (stage 6), lexicographic `optimize` (stage 6), any `parameter_treatment` but
 `conditional_point_estimate` and a `parameter_uncertainty` population (stage 5), periodic `regimen`
 metrics (a regimen replaces the scenario's dosing, so no
 decision can bind into it).

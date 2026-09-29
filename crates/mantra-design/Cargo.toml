@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true

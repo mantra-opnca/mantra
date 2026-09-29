@@ -34,6 +34,77 @@ pub struct DecisionReport {
     /// `ordered_band_dp` only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub band_dp: Option<BandDpResult>,
+    /// `optimize` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimization: Option<OptimizationResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptimizationResult {
+    /// The named trust-region metric (never "the FIM").
+    pub metric: String,
+    pub metric_description: String,
+    pub hessian_model: String,
+    pub coordinates: Vec<crate::sensitivity::Coordinate>,
+    pub starts: Vec<StartResult>,
+    /// Index into `starts` of the start whose final point was selected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_start: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan_check: Option<ScanCheck>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartResult {
+    pub index: usize,
+    pub start: Assignment,
+    pub final_point: Assignment,
+    /// Index into `candidates` of the final point, re-evaluated by the ordinary value-only
+    /// candidate evaluator (an independent check of the optimizer's own arithmetic).
+    pub candidate: usize,
+    /// The optimizer's cost at the final point and the value-only evaluator's.
+    pub cost: Option<f64>,
+    pub recheck_cost: Option<f64>,
+    pub converged: bool,
+    pub reason: mantra_fit::rtr_core::RtrCoreReason,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    pub gradient_norm: f64,
+    pub evaluations: usize,
+    pub hessian_model_used: String,
+    /// Bounds of the declared domain the final point sits on, with the natural-gradient KKT sign.
+    pub active_bounds: Vec<ActiveDecisionBound>,
+    /// Hard constraints within 1e-6 (relative) of their bound at the final point.
+    pub active_constraints: Vec<String>,
+    /// The run stopped because trial steps left the feasible set.
+    pub constraint_limited: bool,
+    pub iterations: Vec<mantra_fit::rtr_core::RtrCoreIteration>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ActiveDecisionBound {
+    pub decision: String,
+    pub component: String,
+    pub bound: String,
+    pub value: f64,
+    pub gradient: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScanCheck {
+    pub points: usize,
+    pub best_scan_point: Assignment,
+    pub best_scan_cost: Option<f64>,
+    pub optimum_cost: Option<f64>,
+    /// The optimum is no worse than the best scan point (within 1e-9 relative).
+    pub optimum_at_least_as_good: bool,
+    /// Scan points that were feasible and evaluable.
+    pub feasible_points: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

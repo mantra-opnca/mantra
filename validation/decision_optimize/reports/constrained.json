@@ -1,0 +1,1093 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "fb440163303b59156ff70789e5104a794135acb283a9afc19ddf2ab27bcf97cc",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "continuous",
+          "lower": 0.5,
+          "upper": 500.0,
+          "initial": 1.0
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 40.0,
+          "reduction": "rmse"
+        }
+      },
+      {
+        "id": "cmax_cap",
+        "role": "hard_constraint",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "metric_summary",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "maximum"
+            }
+          },
+          "summary": "maximum"
+        },
+        "relation": "<=",
+        "bound": 3.0
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "optimize",
+      "metric": {
+        "kind": "target_jacobian_pullback",
+        "ridge": 1e-8
+      },
+      "hessian": "gauss_newton",
+      "max_iterations": 100,
+      "gradient_tolerance": 1e-8
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    }
+  },
+  "provenance": {
+    "strategy": "optimize",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          8.540083285528725
+        ]
+      },
+      "fingerprint": "5a601c0a657e328b2d5438df224a8d7e7f9c9b5c9099f60dc1da63a881c3d0fc",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 1.6587180010556057,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "cmax_cap",
+          "role": "hard_constraint",
+          "value": 2.9999999999998668,
+          "relation": "<=",
+          "bound": 3.0,
+          "margin": 1.3322676295501878e-13,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 1.6587180010556057,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "active_constraints": [
+      "cmax_cap"
+    ],
+    "tightest_constraint": "cmax_cap",
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  },
+  "optimization": {
+    "metric": "target_jacobian_pullback",
+    "metric_description": "G = E[J_m^T W J_m] + ridge over the scaled target metrics of the objective and soft criteria (W = 1/scale^2, expectation over the declared realisations), pulled back to the chart",
+    "hessian_model": "gauss_newton",
+    "coordinates": [
+      {
+        "index": 0,
+        "decision": "dose",
+        "component": "value"
+      }
+    ],
+    "starts": [
+      {
+        "index": 0,
+        "start": {
+          "dose": [
+            1.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            8.540083285528725
+          ]
+        },
+        "candidate": 0,
+        "cost": 1.6587180010556057,
+        "recheck_cost": 1.6587180010556057,
+        "converged": false,
+        "reason": "radius_collapsed",
+        "gradient_norm": 0.07522106616550224,
+        "evaluations": 71,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [
+          "cmax_cap"
+        ],
+        "constraint_limited": true,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 3.7389678387096956,
+            "gradient_norm": 0.6805334030615428,
+            "radius": 1.0,
+            "step_norm": 1.0,
+            "rho": 0.7786155844521178,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 2.845369032109892,
+            "gradient_norm": 0.27145696473796915,
+            "radius": 2.0,
+            "step_norm": 2.0,
+            "rho": 0.7842147950854955,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 2.2740204846442604,
+            "gradient_norm": 0.1487414860202828,
+            "radius": 4.0,
+            "step_norm": 4.0,
+            "rho": 0.7600727962242704,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 1.6704428906565585,
+            "gradient_norm": 0.07625430693756954,
+            "radius": 8.0,
+            "step_norm": 8.0,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.734030766643783))"
+          },
+          {
+            "iteration": 4,
+            "value": 1.6704428906565585,
+            "gradient_norm": 0.07625430693756954,
+            "radius": 2.0,
+            "step_norm": 2.0,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.49076319453323247))"
+          },
+          {
+            "iteration": 5,
+            "value": 1.6704428906565585,
+            "gradient_norm": 0.07625430693756954,
+            "radius": 0.5,
+            "step_norm": 0.5,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.08624014910812638))"
+          },
+          {
+            "iteration": 6,
+            "value": 1.6704428906565585,
+            "gradient_norm": 0.07625430693756954,
+            "radius": 0.125,
+            "step_norm": 0.125,
+            "rho": 0.99491062317043,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 7,
+            "value": 1.6609129797011597,
+            "gradient_norm": 0.07541364428027314,
+            "radius": 0.25,
+            "step_norm": 0.25,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.05414294482902271))"
+          },
+          {
+            "iteration": 8,
+            "value": 1.6609129797011597,
+            "gradient_norm": 0.07541364428027314,
+            "radius": 0.0625,
+            "step_norm": 0.0625,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.008120151580079504))"
+          },
+          {
+            "iteration": 9,
+            "value": 1.6609129797011597,
+            "gradient_norm": 0.07541364428027314,
+            "radius": 0.015625,
+            "step_norm": 0.015625,
+            "rho": 0.999368023795468,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 10,
+            "value": 1.6597346714831216,
+            "gradient_norm": 0.07531021595836242,
+            "radius": 0.03125,
+            "step_norm": 0.03125,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.004307713696487525))"
+          },
+          {
+            "iteration": 11,
+            "value": 1.6597346714831216,
+            "gradient_norm": 0.07531021595836242,
+            "radius": 0.0078125,
+            "step_norm": 0.0078125,
+            "rho": 0.9996843309752806,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 12,
+            "value": 1.6591463179405985,
+            "gradient_norm": 0.07525861420768283,
+            "radius": 0.015625,
+            "step_norm": 0.015625,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.002408408671590756))"
+          },
+          {
+            "iteration": 13,
+            "value": 1.6591463179405985,
+            "gradient_norm": 0.07525861420768283,
+            "radius": 0.00390625,
+            "step_norm": 0.00390625,
+            "rho": 0.999842245121213,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 14,
+            "value": 1.6588523408620208,
+            "gradient_norm": 0.07523284135340375,
+            "radius": 0.0078125,
+            "step_norm": 0.0078125,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.0014604777085267528))"
+          },
+          {
+            "iteration": 15,
+            "value": 1.6588523408620208,
+            "gradient_norm": 0.07523284135340375,
+            "radius": 0.001953125,
+            "step_norm": 0.001953125,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.057181965810841e-5))"
+          },
+          {
+            "iteration": 16,
+            "value": 1.6588523408620208,
+            "gradient_norm": 0.07523284135340375,
+            "radius": 0.00048828125,
+            "step_norm": 0.00048828125,
+            "rho": 0.9999802846718178,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 17,
+            "value": 1.6588156061056472,
+            "gradient_norm": 0.0752296213237562,
+            "radius": 0.0009765625,
+            "step_norm": 0.0009765625,
+            "rho": 0.999960571529951,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 18,
+            "value": 1.6587421397963724,
+            "gradient_norm": 0.07522318187303895,
+            "radius": 0.001953125,
+            "step_norm": 0.0019531249999999998,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-0.000395414250788928))"
+          },
+          {
+            "iteration": 19,
+            "value": 1.6587421397963724,
+            "gradient_norm": 0.07522318187303895,
+            "radius": 0.00048828125,
+            "step_norm": 0.00048828124999999995,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-4.054745293213813e-5))"
+          },
+          {
+            "iteration": 20,
+            "value": 1.6587421397963724,
+            "gradient_norm": 0.07522318187303895,
+            "radius": 0.0001220703125,
+            "step_norm": 0.00012207031249999999,
+            "rho": 0.999995071713742,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 21,
+            "value": 1.6587329572808946,
+            "gradient_norm": 0.07522237704019398,
+            "radius": 0.000244140625,
+            "step_norm": 0.000244140625,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976590228750638e-5))"
+          },
+          {
+            "iteration": 22,
+            "value": 1.6587329572808946,
+            "gradient_norm": 0.07522237704019398,
+            "radius": 0.00006103515625,
+            "step_norm": 0.00006103515625,
+            "rho": 0.9999975357969345,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 23,
+            "value": 1.658728366071819,
+            "gradient_norm": 0.07522197463059678,
+            "radius": 0.0001220703125,
+            "step_norm": 0.00012207031249999999,
+            "rho": 0.9999950718108866,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 24,
+            "value": 1.6587191837037096,
+            "gradient_norm": 0.07522116982090835,
+            "radius": 0.000244140625,
+            "step_norm": 0.00024414062499999997,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.5330562300781594e-5))"
+          },
+          {
+            "iteration": 25,
+            "value": 1.6587191837037096,
+            "gradient_norm": 0.07522116982090835,
+            "radius": 0.00006103515625,
+            "step_norm": 0.00006103515624999999,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0976209583457575e-5))"
+          },
+          {
+            "iteration": 26,
+            "value": 1.6587191837037096,
+            "gradient_norm": 0.07522116982090835,
+            "radius": 0.0000152587890625,
+            "step_norm": 0.000015258789062499998,
+            "rho": 0.9999993839726318,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 27,
+            "value": 1.658718035919775,
+            "gradient_norm": 0.07522106922123598,
+            "radius": 0.000030517578125,
+            "step_norm": 0.000030517578124999997,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.28003493755125e-6))"
+          },
+          {
+            "iteration": 28,
+            "value": 1.658718035919775,
+            "gradient_norm": 0.07522106922123598,
+            "radius": 7.62939453125e-6,
+            "step_norm": 7.629394531249999e-6,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.7358032953218583e-6))"
+          },
+          {
+            "iteration": 29,
+            "value": 1.658718035919775,
+            "gradient_norm": 0.07522106922123598,
+            "radius": 1.9073486328125e-6,
+            "step_norm": 1.9073486328124998e-6,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.49747056205274e-7))"
+          },
+          {
+            "iteration": 30,
+            "value": 1.658718035919775,
+            "gradient_norm": 0.07522106922123598,
+            "radius": 4.76837158203125e-7,
+            "step_norm": 4.7683715820312495e-7,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))"
+          },
+          {
+            "iteration": 31,
+            "value": 1.658718035919775,
+            "gradient_norm": 0.07522106922123598,
+            "radius": 1.1920928955078125e-7,
+            "step_norm": 1.1920928955078124e-7,
+            "rho": 0.9999999945307874,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 32,
+            "value": 1.6587180269527249,
+            "gradient_norm": 0.07522106843530246,
+            "radius": 2.384185791015625e-7,
+            "step_norm": 2.3841857910156247e-7,
+            "rho": 1.0000000127433508,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 33,
+            "value": 1.6587180090186242,
+            "gradient_norm": 0.07522106686343549,
+            "radius": 4.76837158203125e-7,
+            "step_norm": 4.7683715820312495e-7,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-8.986158483992313e-8))"
+          },
+          {
+            "iteration": 34,
+            "value": 1.6587180090186242,
+            "gradient_norm": 0.07522106686343549,
+            "radius": 1.1920928955078125e-7,
+            "step_norm": 1.1920928955078124e-7,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2331013422037813e-9))"
+          },
+          {
+            "iteration": 35,
+            "value": 1.6587180090186242,
+            "gradient_norm": 0.07522106686343549,
+            "radius": 2.9802322387695312e-8,
+            "step_norm": 2.980232238769531e-8,
+            "rho": 0.9999996331419198,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 36,
+            "value": 1.6587180067768625,
+            "gradient_norm": 0.07522106666695218,
+            "radius": 5.960464477539063e-8,
+            "step_norm": 5.960464477539063e-8,
+            "rho": 1.0000000803208215,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 37,
+            "value": 1.6587180022933372,
+            "gradient_norm": 0.07522106627398546,
+            "radius": 1.1920928955078125e-7,
+            "step_norm": 1.1920928955078124e-7,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.48902214394775e-8))"
+          },
+          {
+            "iteration": 38,
+            "value": 1.6587180022933372,
+            "gradient_norm": 0.07522106627398546,
+            "radius": 2.9802322387695312e-8,
+            "step_norm": 2.980232238769531e-8,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.2330982335793124e-9))"
+          },
+          {
+            "iteration": 39,
+            "value": 1.6587180022933372,
+            "gradient_norm": 0.07522106627398546,
+            "radius": 7.450580596923828e-9,
+            "step_norm": 7.450580596923827e-9,
+            "rho": 0.9999991465982084,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 40,
+            "value": 1.658718001732897,
+            "gradient_norm": 0.07522106622486464,
+            "radius": 1.4901161193847656e-8,
+            "step_norm": 1.4901161193847656e-8,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.4283392246738913e-9))"
+          },
+          {
+            "iteration": 41,
+            "value": 1.658718001732897,
+            "gradient_norm": 0.07522106622486464,
+            "radius": 3.725290298461914e-9,
+            "step_norm": 3.725290298461914e-9,
+            "rho": 1.0000015245744425,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 42,
+            "value": 1.6587180014526763,
+            "gradient_norm": 0.07522106620030419,
+            "radius": 7.450580596923828e-9,
+            "step_norm": 7.450580596923828e-9,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-5.259588320427611e-10))"
+          },
+          {
+            "iteration": 43,
+            "value": 1.6587180014526763,
+            "gradient_norm": 0.07522106620030419,
+            "radius": 1.862645149230957e-9,
+            "step_norm": 1.862645149230957e-9,
+            "rho": 1.0000015249730925,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 44,
+            "value": 1.658718001312566,
+            "gradient_norm": 0.07522106618802397,
+            "radius": 3.725290298461914e-9,
+            "step_norm": 3.7252902984619136e-9,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))"
+          },
+          {
+            "iteration": 45,
+            "value": 1.658718001312566,
+            "gradient_norm": 0.07522106618802397,
+            "radius": 9.313225746154785e-10,
+            "step_norm": 9.313225746154784e-10,
+            "rho": 0.9999967708145393,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 46,
+            "value": 1.6587180012425111,
+            "gradient_norm": 0.07522106618188386,
+            "radius": 1.862645149230957e-9,
+            "step_norm": 1.8626451492309568e-9,
+            "rho": 1.0000015252179757,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 47,
+            "value": 1.6587180011024008,
+            "gradient_norm": 0.07522106616960364,
+            "radius": 3.725290298461914e-9,
+            "step_norm": 3.7252902984619136e-9,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.515561506465929e-10))"
+          },
+          {
+            "iteration": 48,
+            "value": 1.6587180011024008,
+            "gradient_norm": 0.07522106616960364,
+            "radius": 9.313225746154785e-10,
+            "step_norm": 9.313225746154784e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.476996799482549e-11))"
+          },
+          {
+            "iteration": 49,
+            "value": 1.6587180011024008,
+            "gradient_norm": 0.07522106616960364,
+            "radius": 2.3283064365386963e-10,
+            "step_norm": 2.328306436538696e-10,
+            "rho": 1.0000252972337504,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 50,
+            "value": 1.6587180010848865,
+            "gradient_norm": 0.07522106616806858,
+            "radius": 4.656612873077393e-10,
+            "step_norm": 4.656612873077393e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))"
+          },
+          {
+            "iteration": 51,
+            "value": 1.6587180010848865,
+            "gradient_norm": 0.07522106616806858,
+            "radius": 1.1641532182693481e-10,
+            "step_norm": 1.1641532182693481e-10,
+            "rho": 0.9999872623956296,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 52,
+            "value": 1.6587180010761298,
+            "gradient_norm": 0.07522106616730108,
+            "radius": 2.3283064365386963e-10,
+            "step_norm": 2.3283064365386963e-10,
+            "rho": 1.0000126189766825,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 53,
+            "value": 1.6587180010586158,
+            "gradient_norm": 0.07522106616576603,
+            "radius": 4.656612873077393e-10,
+            "step_norm": 4.656612873077392e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.0297274144477342e-10))"
+          },
+          {
+            "iteration": 54,
+            "value": 1.6587180010586158,
+            "gradient_norm": 0.07522106616576603,
+            "radius": 1.1641532182693481e-10,
+            "step_norm": 1.164153218269348e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.837330287912664e-11))"
+          },
+          {
+            "iteration": 55,
+            "value": 1.6587180010586158,
+            "gradient_norm": 0.07522106616576603,
+            "radius": 2.9103830456733704e-11,
+            "step_norm": 2.91038304567337e-11,
+            "rho": 0.9998604795528265,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 56,
+            "value": 1.6587180010564269,
+            "gradient_norm": 0.07522106616557415,
+            "radius": 5.820766091346741e-11,
+            "step_norm": 5.82076609134674e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1324274851176597e-11))"
+          },
+          {
+            "iteration": 57,
+            "value": 1.6587180010564269,
+            "gradient_norm": 0.07522106616557415,
+            "radius": 1.4551915228366852e-11,
+            "step_norm": 1.455191522836685e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+          },
+          {
+            "iteration": 58,
+            "value": 1.6587180010564269,
+            "gradient_norm": 0.07522106616557415,
+            "radius": 3.637978807091713e-12,
+            "step_norm": 3.6379788070917125e-12,
+            "rho": 1.0012804477764676,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 59,
+            "value": 1.6587180010561529,
+            "gradient_norm": 0.07522106616555016,
+            "radius": 7.275957614183426e-12,
+            "step_norm": 7.275957614183426e-12,
+            "rho": 0.9996576269536691,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 60,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 1.4551915228366852e-11,
+            "step_norm": 1.4551915228366852e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))"
+          },
+          {
+            "iteration": 61,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 3.637978807091713e-12,
+            "step_norm": 3.637978807091713e-12,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+          },
+          {
+            "iteration": 62,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 5.820766091346741e-11,
+            "step_norm": 5.820766091346741e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.396660564978447e-11))"
+          },
+          {
+            "iteration": 63,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 1.4551915228366852e-11,
+            "step_norm": 1.4551915228366852e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.3919533848347783e-12))"
+          },
+          {
+            "iteration": 64,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 3.637978807091713e-12,
+            "step_norm": 3.637978807091713e-12,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-7.474021401776554e-13))"
+          },
+          {
+            "iteration": 65,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 4.656612873077393e-10,
+            "step_norm": 4.656612873077393e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.1266321209291164e-10))"
+          },
+          {
+            "iteration": 66,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 1.1641532182693481e-10,
+            "step_norm": 1.1641532182693481e-10,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-2.8065105794894407e-11))"
+          },
+          {
+            "iteration": 67,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 2.9103830456733704e-11,
+            "step_norm": 2.9103830456733704e-11,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-6.915801264995025e-12))"
+          },
+          {
+            "iteration": 68,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 7.275957614183426e-12,
+            "step_norm": 7.275957614183426e-12,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-1.6284751325201796e-12))"
+          },
+          {
+            "iteration": 69,
+            "value": 1.6587180010556057,
+            "gradient_norm": 0.07522106616550224,
+            "radius": 1.8189894035458565e-12,
+            "step_norm": 1.8189894035458565e-12,
+            "rho": null,
+            "accepted": false,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": "infeasible: hard constraint `cmax_cap` violated (margin Some(-3.0819791163594346e-13))"
+          }
+        ]
+      }
+    ],
+    "best_start": 0,
+    "note": "Riemannian trust region in the chart of a product manifold built from the declared domains; the gradient is the certified forward-mode decision gradient (stage 3); a hard constraint is a trial-acceptance condition, never a hidden penalty."
+  }
+}

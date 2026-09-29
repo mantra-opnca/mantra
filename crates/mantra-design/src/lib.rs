@@ -10,14 +10,15 @@
 mod bind;
 mod evaluate;
 mod factor;
+mod optimize;
 pub mod report;
 pub mod request;
 pub mod sensitivity;
 
 pub use report::{
-    Assignment, BandDpResult, BindingSummary, CandidateResult, CandidateStatus, CriterionResult,
-    DecisionProvenance, DecisionReport, Denominators, GroupTable, Selection, SelectionStatus,
-    DECISION_REPORT_SCHEMA,
+    ActiveDecisionBound, Assignment, BandDpResult, BindingSummary, CandidateResult,
+    CandidateStatus, CriterionResult, DecisionProvenance, DecisionReport, Denominators, GroupTable,
+    OptimizationResult, ScanCheck, Selection, SelectionStatus, StartResult, DECISION_REPORT_SCHEMA,
 };
 pub use request::{
     BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionPolicy,
@@ -68,6 +69,7 @@ pub fn run_decision(
 
     let mut group_tables = Vec::new();
     let mut band_dp = None;
+    let mut optimization = None;
     let (candidates, selection, strategy_name) = match &request.strategy {
         Strategy::Enumerate {
             max_candidates,
@@ -94,7 +96,15 @@ pub fn run_decision(
             band_dp = Some(result);
             (candidates, selection, "ordered_band_dp")
         }
-        Strategy::Optimize | Strategy::Scan => unreachable!("rejected by Context::build"),
+        Strategy::Optimize(spec) => {
+            let (candidates, selection, result) = ctx.optimize(spec)?;
+            optimization = Some(result);
+            (candidates, selection, "optimize")
+        }
+        Strategy::Scan(spec) => {
+            let (candidates, selection) = ctx.scan(spec)?;
+            (candidates, selection, "scan")
+        }
     };
 
     let failed = candidates
@@ -124,5 +134,6 @@ declared scenario and the declared population treatment; not a prescribing recom
         selection,
         group_tables,
         band_dp,
+        optimization,
     })
 }

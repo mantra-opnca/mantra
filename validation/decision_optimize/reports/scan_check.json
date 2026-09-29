@@ -1,0 +1,314 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "9395b471b52b8c56039994e86e917d747b5b9611bb146a51d9f1c091c2beb26d",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "continuous",
+          "lower": 5.0,
+          "upper": 500.0,
+          "initial": 20.0
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 40.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "optimize",
+      "metric": {
+        "kind": "target_jacobian_pullback",
+        "ridge": 1e-8
+      },
+      "hessian": "gauss_newton",
+      "max_iterations": 100,
+      "gradient_tolerance": 1e-8,
+      "verify_scan": {
+        "points_per_axis": 200,
+        "max_candidates": 100000
+      }
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    }
+  },
+  "provenance": {
+    "strategy": "optimize",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          40.04642027261511
+        ]
+      },
+      "fingerprint": "b4deefac1cde55963dab7eeb58dd37b295ffdf2575e24e5f05737d39ed3914b9",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.6029018219499159,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.6029018219499159,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  },
+  "optimization": {
+    "metric": "target_jacobian_pullback",
+    "metric_description": "G = E[J_m^T W J_m] + ridge over the scaled target metrics of the objective and soft criteria (W = 1/scale^2, expectation over the declared realisations), pulled back to the chart",
+    "hessian_model": "gauss_newton",
+    "coordinates": [
+      {
+        "index": 0,
+        "decision": "dose",
+        "component": "value"
+      }
+    ],
+    "starts": [
+      {
+        "index": 0,
+        "start": {
+          "dose": [
+            20.0
+          ]
+        },
+        "final_point": {
+          "dose": [
+            40.04642027261511
+          ]
+        },
+        "candidate": 0,
+        "cost": 0.6029018219499159,
+        "recheck_cost": 0.6029018219499159,
+        "converged": true,
+        "reason": "gradient_tolerance",
+        "gradient_norm": 2.1456530609038782e-10,
+        "evaluations": 9,
+        "hessian_model_used": "gauss_newton",
+        "active_bounds": [],
+        "active_constraints": [],
+        "constraint_limited": false,
+        "iterations": [
+          {
+            "iteration": 0,
+            "value": 0.919539464554382,
+            "gradient_norm": 0.026032829310946942,
+            "radius": 1.0,
+            "step_norm": 1.0000000000000002,
+            "rho": 0.9824808416277455,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 1,
+            "value": 0.8936661884357459,
+            "gradient_norm": 0.024583052411235626,
+            "radius": 2.0,
+            "step_norm": 1.9999999999999998,
+            "rho": 0.9653689213609392,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 2,
+            "value": 0.8452777154714732,
+            "gradient_norm": 0.0218254521531522,
+            "radius": 4.0,
+            "step_norm": 3.9999999999999996,
+            "rho": 0.9308069374075539,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 3,
+            "value": 0.7620600504461322,
+            "gradient_norm": 0.016784745606871966,
+            "radius": 8.0,
+            "step_norm": 7.999999999999998,
+            "rho": 0.8498519290648805,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 4,
+            "value": 0.6497898442634238,
+            "gradient_norm": 0.00818352331066631,
+            "radius": 16.0,
+            "step_norm": 16.0,
+            "rho": 0.4814333872005296,
+            "accepted": true,
+            "hit_boundary": true,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 5,
+            "value": 0.6136408973629094,
+            "gradient_norm": 0.0028608781675206517,
+            "radius": 16.0,
+            "step_norm": 6.873701192978738,
+            "rho": 1.0854958396294465,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 6,
+            "value": 0.6029678563063321,
+            "gradient_norm": 0.0002525643615154058,
+            "radius": 16.0,
+            "step_norm": 0.5181260067467323,
+            "rho": 1.0091474992233032,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          },
+          {
+            "iteration": 7,
+            "value": 0.6029018277026682,
+            "gradient_norm": 2.3784819646272994e-6,
+            "radius": 16.0,
+            "step_norm": 0.004836905987324127,
+            "rho": 1.0000878694598805,
+            "accepted": true,
+            "hit_boundary": false,
+            "subproblem": "tcg",
+            "note": null
+          }
+        ]
+      }
+    ],
+    "best_start": 0,
+    "scan_check": {
+      "points": 200,
+      "best_scan_point": {
+        "dose": [
+          39.824120603015075
+        ]
+      },
+      "best_scan_cost": 0.6029275187826934,
+      "optimum_cost": 0.6029018219499159,
+      "optimum_at_least_as_good": true,
+      "feasible_points": 200
+    },
+    "note": "Riemannian trust region in the chart of a product manifold built from the declared domains; the gradient is the certified forward-mode decision gradient (stage 3); a hard constraint is a trial-acceptance condition, never a hidden penalty."
+  }
+}

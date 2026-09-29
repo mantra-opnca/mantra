@@ -429,9 +429,110 @@ pub enum Strategy {
     /// Exact dynamic programming over contiguous covariate bands for one banded decision (not
     /// the published fixed-band method): chooses the cutpoints and the per-band values.
     OrderedBandDp(BandDpSpec),
-    /// Not implemented in this stage.
-    Optimize,
-    Scan,
+    /// Geometry-aware Riemannian trust-region optimization of continuous decisions (issue #66
+    /// stage 4), in the chart of a product manifold built from the declared domains. Every
+    /// decision must be continuous; a certified gradient is required at every iterate.
+    Optimize(OptimizeSpec),
+    /// A structured tensor-grid scan of the continuous box through the same candidate evaluator
+    /// (the comparator an optimizer result is checked against; issue #65's surface is larger).
+    Scan(ScanSpec),
+}
+
+/// The decision-space metric of the trust region. Named by construction: none of these is "the
+/// FIM" — a decision is chosen, not estimated, so there is no likelihood information here.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DesignMetric {
+    /// `G = I` in the chart coordinates (log/logit of the natural domain): the explicit comparator.
+    EuclideanChart,
+    /// `G(z) = E[J_m^T W J_m] + ridge`, `m` the scaled target metrics of the objective and soft
+    /// criteria (one row per realisation, expectation over the declared population), `W = 1/scale^2`,
+    /// pulled back to the chart.
+    TargetJacobianPullback {
+        #[serde(default = "default_ridge")]
+        ridge: f64,
+    },
+    /// The positive-semidefinite Gauss-Newton curvature of the declared least-squares target loss,
+    /// `sum_i c_i (1/(n F)) sum_r J_e J_e^T`, pulled back to the chart.
+    ObjectiveGaussNewton {
+        #[serde(default = "default_ridge")]
+        ridge: f64,
+    },
+}
+
+impl Default for DesignMetric {
+    fn default() -> Self {
+        Self::TargetJacobianPullback {
+            ridge: default_ridge(),
+        }
+    }
+}
+
+fn default_ridge() -> f64 {
+    1e-8
+}
+
+/// The Hessian model of the trust-region subproblem.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HessianModel {
+    /// The Gauss-Newton curvature of the objective criteria (a named approximation; a criterion
+    /// with no Gauss-Newton form contributes the metric instead).
+    #[default]
+    GaussNewton,
+    /// Central differences of the exact gradient along each coordinate (exact Newton, `2 d` extra
+    /// evaluations per iterate).
+    FiniteDifferenceOfGradient,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptimizeSpec {
+    #[serde(default)]
+    pub metric: DesignMetric,
+    #[serde(default)]
+    pub hessian: HessianModel,
+    /// Start points (decision id -> coordinates). Empty starts once from each decision's
+    /// `initial`, or the midpoint of its domain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starts: Vec<crate::report::Assignment>,
+    #[serde(default = "default_max_iterations")]
+    pub max_iterations: usize,
+    #[serde(default = "default_gradient_tolerance")]
+    pub gradient_tolerance: f64,
+    /// Also scan the box and report whether the optimum is at least as good as every scan point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verify_scan: Option<ScanSpec>,
+}
+
+impl Default for OptimizeSpec {
+    fn default() -> Self {
+        Self {
+            metric: DesignMetric::default(),
+            hessian: HessianModel::default(),
+            starts: Vec::new(),
+            max_iterations: default_max_iterations(),
+            gradient_tolerance: default_gradient_tolerance(),
+            verify_scan: None,
+        }
+    }
+}
+
+fn default_max_iterations() -> usize {
+    100
+}
+
+fn default_gradient_tolerance() -> f64 {
+    1e-8
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScanSpec {
+    /// Grid nodes per coordinate axis, endpoints included (at least 2).
+    pub points_per_axis: usize,
+    #[serde(default = "default_max_candidates")]
+    pub max_candidates: usize,
 }
 
 fn default_max_candidates() -> usize {

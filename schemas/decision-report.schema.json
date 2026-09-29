@@ -1,5 +1,35 @@
 {
   "$defs": {
+    "ActiveDecisionBound": {
+      "additionalProperties": false,
+      "properties": {
+        "bound": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "gradient": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "decision",
+        "component",
+        "bound",
+        "value",
+        "gradient"
+      ],
+      "type": "object"
+    },
     "BandDpResult": {
       "additionalProperties": false,
       "properties": {
@@ -365,6 +395,29 @@
         "metric",
         "relation",
         "value"
+      ],
+      "type": "object"
+    },
+    "Coordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "description": "`value`, `band_<k>` or a policy coefficient name.",
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "decision",
+        "component"
       ],
       "type": "object"
     },
@@ -881,6 +934,63 @@
       ],
       "type": "object"
     },
+    "DesignMetric": {
+      "description": "The decision-space metric of the trust region. Named by construction: none of these is \"the\nFIM\" — a decision is chosen, not estimated, so there is no likelihood information here.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`G = I` in the chart coordinates (log/logit of the natural domain): the explicit comparator.",
+          "properties": {
+            "kind": {
+              "const": "euclidean_chart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`G(z) = E[J_m^T W J_m] + ridge`, `m` the scaled target metrics of the objective and soft\ncriteria (one row per realisation, expectation over the declared population), `W = 1/scale^2`,\npulled back to the chart.",
+          "properties": {
+            "kind": {
+              "const": "target_jacobian_pullback",
+              "type": "string"
+            },
+            "ridge": {
+              "default": 1e-8,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The positive-semidefinite Gauss-Newton curvature of the declared least-squares target loss,\n`sum_i c_i (1/(n F)) sum_r J_e J_e^T`, pulled back to the chart.",
+          "properties": {
+            "kind": {
+              "const": "objective_gauss_newton",
+              "type": "string"
+            },
+            "ridge": {
+              "default": 1e-8,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Direction": {
       "enum": [
         "minimize",
@@ -1078,6 +1188,21 @@
         "loss"
       ],
       "type": "object"
+    },
+    "HessianModel": {
+      "description": "The Hessian model of the trust-region subproblem.",
+      "oneOf": [
+        {
+          "const": "gauss_newton",
+          "description": "The Gauss-Newton curvature of the objective criteria (a named approximation; a criterion\nwith no Gauss-Newton form contributes the metric instead).",
+          "type": "string"
+        },
+        {
+          "const": "finite_difference_of_gradient",
+          "description": "Central differences of the exact gradient along each coordinate (exact Newton, `2 d` extra\nevaluations per iterate).",
+          "type": "string"
+        }
+      ]
     },
     "IndividualEffectSource": {
       "oneOf": [
@@ -1413,6 +1538,64 @@
       ],
       "type": "object"
     },
+    "OptimizationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "best_start": {
+          "description": "Index into `starts` of the start whose final point was selected.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/Coordinate"
+          },
+          "type": "array"
+        },
+        "hessian_model": {
+          "type": "string"
+        },
+        "metric": {
+          "description": "The named trust-region metric (never \"the FIM\").",
+          "type": "string"
+        },
+        "metric_description": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "scan_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "starts": {
+          "items": {
+            "$ref": "#/$defs/StartResult"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "metric",
+        "metric_description",
+        "hessian_model",
+        "coordinates",
+        "starts",
+        "note"
+      ],
+      "type": "object"
+    },
     "OrderedBands": {
       "additionalProperties": false,
       "properties": {
@@ -1712,6 +1895,93 @@
         }
       ]
     },
+    "RtrCoreIteration": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "hit_boundary": {
+          "type": "boolean"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "rho": {
+          "description": "Actual over predicted reduction of the trial; `None` when the trial was infeasible or not\nevaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "subproblem": {
+          "description": "`tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "value",
+        "gradient_norm",
+        "radius",
+        "step_norm",
+        "accepted",
+        "hit_boundary",
+        "subproblem"
+      ],
+      "type": "object"
+    },
+    "RtrCoreReason": {
+      "oneOf": [
+        {
+          "enum": [
+            "gradient_tolerance",
+            "objective_plateau",
+            "max_iterations"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "radius_collapsed",
+          "description": "The radius collapsed with no accepted step: at a constraint-limited point or a genuine stall.",
+          "type": "string"
+        },
+        {
+          "const": "not_differentiable",
+          "description": "The gradient is not defined at the iterate (a nonsmooth criterion): never smoothed.",
+          "type": "string"
+        },
+        {
+          "const": "infeasible_start",
+          "description": "The start point is infeasible or not evaluable; nothing was run.",
+          "type": "string"
+        }
+      ]
+    },
     "SampleInterpolation": {
       "oneOf": [
         {
@@ -1742,6 +2012,78 @@
       "required": [
         "factor",
         "output_unit"
+      ],
+      "type": "object"
+    },
+    "ScanCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "best_scan_cost": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "best_scan_point": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "feasible_points": {
+          "description": "Scan points that were feasible and evaluable.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "optimum_at_least_as_good": {
+          "description": "The optimum is no worse than the best scan point (within 1e-9 relative).",
+          "type": "boolean"
+        },
+        "optimum_cost": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "best_scan_point",
+        "optimum_at_least_as_good",
+        "feasible_points"
+      ],
+      "type": "object"
+    },
+    "ScanSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "max_candidates": {
+          "default": 100000,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_per_axis": {
+          "description": "Grid nodes per coordinate axis, endpoints included (at least 2).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points_per_axis"
       ],
       "type": "object"
     },
@@ -1918,6 +2260,121 @@
       },
       "type": "object"
     },
+    "StartResult": {
+      "additionalProperties": false,
+      "properties": {
+        "active_bounds": {
+          "description": "Bounds of the declared domain the final point sits on, with the natural-gradient KKT sign.",
+          "items": {
+            "$ref": "#/$defs/ActiveDecisionBound"
+          },
+          "type": "array"
+        },
+        "active_constraints": {
+          "description": "Hard constraints within 1e-6 (relative) of their bound at the final point.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "candidate": {
+          "description": "Index into `candidates` of the final point, re-evaluated by the ordinary value-only\ncandidate evaluator (an independent check of the optimizer's own arithmetic).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "constraint_limited": {
+          "description": "The run stopped because trial steps left the feasible set.",
+          "type": "boolean"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "cost": {
+          "description": "The optimizer's cost at the final point and the value-only evaluator's.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "final_point": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "hessian_model_used": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "$ref": "#/$defs/RtrCoreReason"
+        },
+        "recheck_cost": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "index",
+        "start",
+        "final_point",
+        "candidate",
+        "converged",
+        "reason",
+        "gradient_norm",
+        "evaluations",
+        "hessian_model_used",
+        "active_bounds",
+        "active_constraints",
+        "constraint_limited",
+        "iterations"
+      ],
+      "type": "object"
+    },
     "Statistic": {
       "description": "The scalar a criterion reduces its scope's realisations to.",
       "oneOf": [
@@ -2083,11 +2540,58 @@
         },
         {
           "additionalProperties": false,
-          "description": "Not implemented in this stage.",
+          "description": "Geometry-aware Riemannian trust-region optimization of continuous decisions (issue #66\nstage 4), in the chart of a product manifold built from the declared domains. Every\ndecision must be continuous; a certified gradient is required at every iterate.",
           "properties": {
+            "gradient_tolerance": {
+              "default": 1e-8,
+              "format": "double",
+              "type": "number"
+            },
+            "hessian": {
+              "$ref": "#/$defs/HessianModel",
+              "default": "gauss_newton"
+            },
             "kind": {
               "const": "optimize",
               "type": "string"
+            },
+            "max_iterations": {
+              "default": 100,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "metric": {
+              "$ref": "#/$defs/DesignMetric",
+              "default": {
+                "kind": "target_jacobian_pullback",
+                "ridge": 1e-8
+              }
+            },
+            "starts": {
+              "description": "Start points (decision id -> coordinates). Empty starts once from each decision's\n`initial`, or the midpoint of its domain.",
+              "items": {
+                "additionalProperties": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "verify_scan": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ScanSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Also scan the box and report whether the optimum is at least as good as every scan point."
             }
           },
           "required": [
@@ -2097,14 +2601,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "A structured tensor-grid scan of the continuous box through the same candidate evaluator\n(the comparator an optimizer result is checked against; issue #65's surface is larger).",
           "properties": {
             "kind": {
               "const": "scan",
               "type": "string"
+            },
+            "max_candidates": {
+              "default": 100000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_per_axis": {
+              "description": "Grid nodes per coordinate axis, endpoints included (at least 2).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "points_per_axis"
           ],
           "type": "object"
         }
@@ -2322,6 +2840,17 @@
     },
     "model_id": {
       "type": "string"
+    },
+    "optimization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OptimizationResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`optimize` only."
     },
     "provenance": {
       "$ref": "#/$defs/DecisionProvenance"
