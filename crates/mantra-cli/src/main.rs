@@ -188,6 +188,17 @@ enum Command {
         /// `--sensitivities`).
         #[arg(long, requires = "sensitivities")]
         point: Option<PathBuf>,
+        /// The outer parameter-draw axis of an `expected_over_parameter_draws` /
+        /// `worst_case_over_draws` treatment: a supported parameter-uncertainty report
+        /// (`mantra uncertainty`) whose draws become the replicate plans (issue #24).
+        #[arg(long)]
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
+        /// A structural scenario for a `scenario_set` treatment: `ID=MODEL.json` (repeatable); the
+        /// weights are declared in the request's `robustness.scenarios`.
+        #[arg(long = "scenario")]
+        scenarios: Vec<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1696,11 +1707,37 @@ fn run(cli: Cli) -> Result<()> {
             capture_failures,
             sensitivities,
             point,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
+            scenarios,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = compile_checked(&package, &population)?;
             let template = load_events(&events)?.document;
+            let mut inputs = design::UncertaintyInputs::default();
+            if let Some(path) = &parameter_uncertainty_report {
+                let uncertainty: fit::ParameterUncertaintyReport = read_json(path)?;
+                inputs.draws = Some(
+                    fit::parameter_draws_from_uncertainty_report(
+                        &package,
+                        &population,
+                        &uncertainty,
+                        allow_unqualified_parameter_uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?,
+                );
+            }
+            for scenario in &scenarios {
+                let (id, path) = scenario
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--scenario expects ID=MODEL.json"))?;
+                let (scenario_package, scenario_population) = load(&PathBuf::from(path), &events)?;
+                inputs.scenarios.push((
+                    id.to_string(),
+                    compile_checked(&scenario_package, &scenario_population)?,
+                ));
+            }
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let decision_request: design::DecisionRequest = read_json(&request)?;
             let policy = model::RuntimePolicy {
@@ -1714,20 +1751,27 @@ fn run(cli: Cli) -> Result<()> {
                     Some(path) => Some(read_json(path)?),
                     None => None,
                 };
-                let report = design::decision_sensitivities(
+                let report = design::decision_sensitivities_with(
                     &plan,
                     &template,
                     &decision_request,
                     point.as_ref(),
                     &policy,
                     &model_hash,
+                    &inputs,
                 )
                 .map_err(anyhow::Error::msg)?;
                 write_json(&report, output.as_deref())?;
             } else {
-                let report =
-                    design::run_decision(&plan, &template, &decision_request, &policy, &model_hash)
-                        .map_err(anyhow::Error::msg)?;
+                let report = design::run_decision_with(
+                    &plan,
+                    &template,
+                    &decision_request,
+                    &policy,
+                    &model_hash,
+                    &inputs,
+                )
+                .map_err(anyhow::Error::msg)?;
                 write_json(&report, output.as_deref())?;
             }
         }

@@ -11,9 +11,11 @@ mod bind;
 mod evaluate;
 mod factor;
 mod optimize;
+mod reoptimize;
 pub mod report;
 pub mod request;
 pub mod sensitivity;
+mod worlds;
 
 pub use report::{
     ActiveDecisionBound, Assignment, BandDpResult, BindingSummary, CandidateResult,
@@ -32,6 +34,7 @@ pub use sensitivity::{
     DECISION_SENSITIVITY_REPORT_SCHEMA,
 };
 
+pub use evaluate::UncertaintyInputs;
 use evaluate::{enumerate_assignments, select, Context};
 use mantra_data::{
     canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
@@ -50,7 +53,29 @@ pub fn decision_sensitivities(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<DecisionSensitivityReport> {
-    Context::build_for_sensitivity(plan, template, request, policy, model_hash)?
+    decision_sensitivities_with(
+        plan,
+        template,
+        request,
+        point,
+        policy,
+        model_hash,
+        &UncertaintyInputs::default(),
+    )
+}
+
+/// [`decision_sensitivities`] under an epistemic treatment: the criterion and its gradient are
+/// aggregated over the supplied worlds.
+pub fn decision_sensitivities_with(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    point: Option<&Assignment>,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    inputs: &UncertaintyInputs,
+) -> Result<DecisionSensitivityReport> {
+    Context::build_with(plan, template, request, policy, model_hash, true, inputs)?
         .sensitivities(point)
 }
 
@@ -64,7 +89,28 @@ pub fn run_decision(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<DecisionReport> {
-    let ctx = Context::build(plan, template, request, policy, model_hash)?;
+    run_decision_with(
+        plan,
+        template,
+        request,
+        policy,
+        model_hash,
+        &UncertaintyInputs::default(),
+    )
+}
+
+/// [`run_decision`] with the epistemic inputs of a non-point `parameter_treatment`: the outer
+/// parameter draws of a #24 uncertainty report and/or structural scenario models (issue #66 stage
+/// 5). Inputs the treatment does not use are an error.
+pub fn run_decision_with(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    inputs: &UncertaintyInputs,
+) -> Result<DecisionReport> {
+    let ctx = Context::build_with(plan, template, request, policy, model_hash, false, inputs)?;
     let template_fingerprint = scenario_fingerprint(&compile_event_document(template)?)?;
 
     let mut group_tables = Vec::new();
@@ -107,6 +153,11 @@ pub fn run_decision(
         }
     };
 
+    let reoptimization = if request.robustness.reoptimize_per_world {
+        Some(ctx.reoptimize_per_world(&candidates, &selection)?)
+    } else {
+        None
+    };
     let failed = candidates
         .iter()
         .filter(|c| c.status == CandidateStatus::Failed)
@@ -125,6 +176,8 @@ pub fn run_decision(
             population: format!("{:?}", request.population),
             candidates_attempted: candidates.len(),
             candidates_failed: failed,
+            worlds: ctx.worlds.len(),
+            aggregation: ctx.aggregation.name(),
             threads: policy.num_threads.unwrap_or(0),
             note: "Model-informed decision evidence conditional on the fitted point estimate, the \
 declared scenario and the declared population treatment; not a prescribing recommendation."
@@ -135,5 +188,6 @@ declared scenario and the declared population treatment; not a prescribing recom
         group_tables,
         band_dp,
         optimization,
+        reoptimization,
     })
 }

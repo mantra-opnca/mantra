@@ -1,0 +1,4364 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "geometric-uncertainty-positive-initial",
+  "model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
+  "template_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "55d375cc9b3a457887aa764b5dea584ba02bf3b0fc559cdeb94f4a89b06a2282",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            5.0,
+            10.0,
+            15.0,
+            20.0,
+            25.0,
+            30.0,
+            35.0,
+            40.0,
+            45.0,
+            50.0,
+            55.0,
+            60.0,
+            65.0,
+            70.0,
+            75.0,
+            80.0,
+            85.0,
+            90.0,
+            95.0,
+            100.0,
+            105.0,
+            110.0,
+            115.0,
+            120.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 40.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "expected_over_parameter_draws",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": true
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 24,
+    "candidates_failed": 0,
+    "worlds": 20,
+    "aggregation": "weighted_mean",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          5.0
+        ]
+      },
+      "fingerprint": "4be61e397552e6cd0e2a621604d10c70a28de3521d6a51cf0bbc6e49a1957e32",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 2.729928195987941,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 2.656371598324523,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 2.8016934237005375,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 2.761691766432954,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 2.6811799160146137,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 2.733132833785254,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 2.7621788228958315,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 2.691753972671754,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 2.7299462922425484,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 2.71164852569718,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 2.716697335311726,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 2.74719302382494,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 2.742260906415068,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 2.7759801554662706,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 2.656140731078128,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 2.715782998007878,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 2.7525078288694305,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 2.785457728267809,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 2.708936940664109,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 2.7255835305655736,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 2.7424255895227114,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 2.729928195987941,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "dose": [
+          10.0
+        ]
+      },
+      "fingerprint": "040ada86198103942e5435d2b08f1174061c696e9666183da002683d60331e2f",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 2.036781015427996,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 1.9632244177645777,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 2.108546243140592,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 2.0685445858730085,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 1.9880327354546683,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 2.039985653225309,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 2.069031642335886,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 1.9986067921118085,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 2.036799111682603,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 2.018501345137235,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 2.0235501547517805,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 2.0540458432649946,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 2.049113725855123,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 2.0828329749063252,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 1.9629935505181826,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 2.0226358174479326,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 2.059360648309485,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 2.0923105477078634,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 2.0157897601041634,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 2.032436350005628,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 2.049278408962766,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 2.036781015427996,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "dose": [
+          15.0
+        ]
+      },
+      "fingerprint": "0f5bef39be731b2a72dc85f6986ceb3d141ad18dbc58e8a24edcd4f5398d2de1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 1.6313159073198316,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 1.557759309656413,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 1.7030811350324284,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 1.6630794777648439,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 1.5825676273465044,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 1.6345205451171445,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 1.6635665342277222,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 1.593141684003644,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 1.6313340035744384,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 1.613036237029071,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 1.618085046643616,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 1.6485807351568298,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 1.6436486177469578,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 1.6773678667981606,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 1.557528442410018,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 1.617170709339768,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 1.6538955402013207,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 1.686845439599699,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 1.6103246519959993,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 1.6269712418974636,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 1.6438133008546014,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 1.6313159073198316,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "dose": [
+          20.0
+        ]
+      },
+      "fingerprint": "48538f5996bf0f97fcebda29506a1738cf2e0dea5d1debca264d255fee860a04",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 1.3436338348680514,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 1.2700772372046325,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 1.4153990625806467,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 1.3753974053130633,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 1.2948855548947231,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 1.3468384726653637,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 1.375884461775941,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 1.3054596115518633,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 1.3436519311226578,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 1.3253541645772895,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 1.330402974191835,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 1.3608986627050494,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 1.3559665452951772,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 1.3896857943463798,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 1.2698463699582372,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 1.3294886368879875,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 1.36621346774954,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 1.399163367147918,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 1.3226425795442183,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 1.3392891694456828,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 1.3561312284028206,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 1.3436338348680514,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "dose": [
+          25.0
+        ]
+      },
+      "fingerprint": "3db2839e2d9f0b8d434fd942ef9689284b233aa62d564ee54050722253f779df",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 1.1204902835538415,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 1.0469336858904223,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 1.1922555112664375,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 1.152253853998853,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 1.0717420035805136,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 1.1236949213511536,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 1.1527409104617314,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 1.0823160602376534,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 1.1205083798084479,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 1.1022106132630802,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 1.1072594228776256,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 1.1377551113908395,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 1.132822993980967,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 1.1665422430321706,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 1.0467028186440277,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 1.1063450855737778,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 1.14306991643533,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 1.176019815833709,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 1.0994990282300088,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 1.1161456181314728,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 1.132987677088611,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 1.1204902835538415,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 5,
+      "assignment": {
+        "dose": [
+          30.0
+        ]
+      },
+      "fingerprint": "6b3f5d4ec875e43e65d8bef53ff874943e0fc8992bb30c0d350cb7ac31efcff5",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.9381687267598867,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.8646121290964678,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 1.009933954472483,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.9699322972048985,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.8894204467865591,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.9413733645571991,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.9704193536677768,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.8999945034436987,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.9381868230144931,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.9198890564691257,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.9249378660836709,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.9554335545968846,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.9505014371870126,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.9842206862382153,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.8643812618500727,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.9240235287798227,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.9607483596413755,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.9936982590397536,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.917177471436054,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.9338240613375183,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.9506661202946561,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.9381687267598867,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 6,
+      "assignment": {
+        "dose": [
+          35.0
+        ]
+      },
+      "fingerprint": "8c00d71b556d6da821d5be1045caedb06a3b65098dcbfded0a71087819c1e4ef",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.7840180469326286,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.7104614492692093,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.8557832746452247,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.8157816173776399,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.7352697669593005,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.7872226847299411,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.8162686738405186,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.7458438236164405,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.7840361431872351,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.7657383766418674,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.7707871862564132,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.8012828747696267,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.796350757359754,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.8300700064109576,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.7102305820228147,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.7698728489525648,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.8065976798141171,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.8395475792124957,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.7630267916087956,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.7796733815102599,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.7965154404673981,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.7840180469326286,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 7,
+      "assignment": {
+        "dose": [
+          40.0
+        ]
+      },
+      "fingerprint": "1ed2ce4e562d8c14ddffd5f056a0d41156ccf91c345032968eeffc34a55a3b1b",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.6504866543081059,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.5769300566446871,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.7222518820207015,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.6822502247531179,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.6017383743347777,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.6536912921054183,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.6827372812159956,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.6123124309919179,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.6505047505627124,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.6322069840173441,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.6372557936318898,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.667751482145104,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.6628193647352321,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.6965386137864346,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.5766991893982919,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.6363414563280422,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.6730662871895945,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.7060161865879728,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.6294953989842731,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.6461419888857375,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.6629840478428753,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.6504866543081059,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 8,
+      "assignment": {
+        "dose": [
+          45.0
+        ]
+      },
+      "fingerprint": "e1ce33bff467a46a0dec4f507c7ea058f00826b8c706bf219442d54d9b14ce52",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.5327036186517226,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.4591470209883037,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.6044688463643187,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.5644671890967343,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.48395533867839424,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.5359082564490343,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.5649542455596122,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.49452939533553447,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.532721714906329,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.5144239483609613,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.5194727579755067,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.5499684464887201,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.545036329078848,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.5787555781300515,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.4589161537419085,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.5185584206716587,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.555283251533211,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.5882331509315893,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.5117123633278897,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.528358953229354,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.5452010121864916,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.5327036186517226,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 9,
+      "assignment": {
+        "dose": [
+          50.0
+        ]
+      },
+      "fingerprint": "0c139a459e7e27cebc02468a03fad1ebd1d2adcbb0328e686c931c425430db20",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.4273431029938962,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.35378650533047706,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.49910833070649213,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.45910667343890754,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.37859482302056824,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.43054774079120817,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.4595937299017861,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.38916887967770813,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.4273611992485026,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.40906343270313494,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.4141122423176803,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.4446079308308942,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.43967581342102174,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.47339506247222524,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.35355563808408236,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.41319790501383247,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.44992273587538467,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.48287263527376356,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.4063518476700636,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.4229984375715276,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.43984049652866564,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.4273431029938962,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 10,
+      "assignment": {
+        "dose": [
+          55.0
+        ]
+      },
+      "fingerprint": "c2dc88befa687f6106d4053b609ab45c704844801baa3a81174882e75261d3d1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.33203292318957134,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.2584763255261519,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.40379815090216753,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.3637964936345832,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.2832846432162432,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.3352375609868839,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.36428355009746133,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.29385869987338337,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.3320510194441778,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.31375325289881023,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.31880206251335574,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.3492977510265694,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.34436563361669703,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.37808488266789997,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.2582454582797572,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.3178877252095072,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.3546125560710598,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.3875624554694383,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.3110416678657382,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.32768825776720273,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.344530316724341,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.33203292318957134,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 11,
+      "assignment": {
+        "dose": [
+          60.0
+        ]
+      },
+      "fingerprint": "08962d24f1f2a783d018e3bc3243be9f4590de55ad62ff3baef72278f01a06e6",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.24502154619994154,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.17146494853652247,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.3167867739125377,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.2767851166449532,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.19627326622661379,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.24822618399725382,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.2772721731078315,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.20684732288375343,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.24503964245454782,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.2267418759091803,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.23179068552372553,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.2622863740369393,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.2573542566270673,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.29107350567827,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.17123408129012735,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.23087634821987746,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.26760117908143016,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.3005510784798083,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.22403029087610873,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.24067688077757293,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.25751893973471085,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.24502154619994154,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 12,
+      "assignment": {
+        "dose": [
+          65.0
+        ]
+      },
+      "fingerprint": "242fe6b27b3d238cb51fbfed452ad7be16e5e1bbf89b5b5c9a78f1351e78d23a",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.16497883852640516,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.09142224086298582,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.2367440662390012,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.19674240897141682,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.11623055855307717,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.1681834763237175,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.19722946543429512,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.12680461521021685,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.1649969347810121,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.14669916823564347,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.151747977850189,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.18224366636340344,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.17731154895353088,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.21103079800473395,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.0911913736165912,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.15083364054634096,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.1875584714078937,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.2205083708062717,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.1439875832025724,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.16063417310403624,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.1774762320611748,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.16497883852640516,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 13,
+      "assignment": {
+        "dose": [
+          70.0
+        ]
+      },
+      "fingerprint": "2c7d5ef739729b08cdf59cef48b811a40a6570c1e34063685347bcbef186b68b",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.09087086637268339,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.017314268709263975,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.1626360940852794,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.1226344368176946,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.04212258639935512,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.09407550416999572,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.12312149328057329,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.052696643056495206,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.09088896262728986,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.07259119608192209,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.07764000569646788,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.10813569420968133,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.10320357679980877,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.13692282585101226,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.01708340146286944,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.0767256683926195,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.11345049925417178,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.1464003986525503,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.06987961104885027,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.0865262009503146,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.10336825990745273,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.09087086637268339,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 14,
+      "assignment": {
+        "dose": [
+          75.0
+        ]
+      },
+      "fingerprint": "2c330e289fa0d60942465118d4f223695c8970de205d6a3f9fa149ea560dcf20",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.03655345351771403,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.051678602777687134,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.09364322259832776,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.053641565330743685,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.026870285087596035,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.02508263268304366,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.054128621793621656,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.016296228430456704,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.02189609114033822,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.0035983245949701833,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.008647134209515952,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.0391428227227298,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.034210705312857456,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.0679299543640604,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.05190947002408201,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.007732796905668079,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.04445762776721995,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.07740752716559882,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.0008867395618991391,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.017533329463363133,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.034375388420501,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.03655345351771403,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 15,
+      "assignment": {
+        "dose": [
+          80.0
+        ]
+      },
+      "fingerprint": "9a881871c75d415ff7637c10206882885eedcc7962bdde3d289f57948fe4d987",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.04719704032336657,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.1162171239152582,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.029104701460756197,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.010896955806827358,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.09140880622516756,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.03945588845452697,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.010409899343949678,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.08083474956802736,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.04264242999723291,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.06094019654260118,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.05589138692805553,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.025395698414841225,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.03032781582471327,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.003391433226489299,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.11644799116165339,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.05680572423190318,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.020080893370350787,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.012869006028027487,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.06365178157567226,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.047005191674207844,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.030163132717069985,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.04719704032336657,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 16,
+      "assignment": {
+        "dose": [
+          85.0
+        ]
+      },
+      "fingerprint": "80cd8d3adf1109baf042afbe95ba950fe2d586ce073a6c9be183cf26dee2216d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.10328514806827419,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.1768417457316933,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.03151992035567845,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.0715215776232626,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.15203342804160214,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.10008051027096214,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.07103452116038435,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.14145937138446193,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.10326705181366802,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.12156481835903561,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.11651600874449025,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.08602032023127634,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.09095243764114853,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.057233188589945895,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.17707261297808802,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.1174303460483384,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.08070551518678586,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.04775561578840771,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.12427640339210673,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.1076298134906431,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.09078775453350467,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.10328514806827419,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 17,
+      "assignment": {
+        "dose": [
+          90.0
+        ]
+      },
+      "fingerprint": "e731b4821ab5175e303176328a7d88ca8c16a83d733baebbfbb9f3650f6afcb2",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.16044356190822268,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.23400015957164166,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.08867833419562658,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.128679991463211,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.20919184188155107,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.15723892411091103,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.1281929350003332,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.19861778522441087,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.1604254656536163,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.17872323219898403,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.17367442258443858,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.1431787340712252,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.14811085148109732,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.11439160242989384,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.2342310268180368,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.1745887598882866,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.13786392902673428,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.10491402962835593,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.18143481723205557,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.16478822733059134,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.1479461683734537,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.16044356190822268,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 18,
+      "assignment": {
+        "dose": [
+          95.0
+        ]
+      },
+      "fingerprint": "23c86cd9416c794063f72962291a819e2842c7eecedd94484a0b2c85b262fa64",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.21451078317849842,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.28806738084191735,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.1427455554659027,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.1827472127334869,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.26325906315182657,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.21130614538118636,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.18226015627060882,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.2526850064946867,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.21449268692389195,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.23279045346926017,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.22774164385471443,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.1972459553415003,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.20217807275137306,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.16845882370016993,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.28829824808831256,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.2286559811585627,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.19193115029701008,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.15898125089863174,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.23550203850233117,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.21885544860086695,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.20201338964372914,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.21451078317849842,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 19,
+      "assignment": {
+        "dose": [
+          100.0
+        ]
+      },
+      "fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.2658040775660489,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.3393606752294683,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.19403884985345318,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.23404050712103777,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.31455235753937705,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.2625994397687372,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.23355345065815922,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.3039783008822372,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.2657859813114427,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.28408374785681034,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.27903493824226505,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.24853924972905106,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.2534713671389236,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.21975211808772005,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.33959154247586293,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.2799492755461129,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.24322444468456064,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.21027454528618175,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.28679533288988174,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.2701487429884177,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.2533066840312797,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.2658040775660489,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 20,
+      "assignment": {
+        "dose": [
+          105.0
+        ]
+      },
+      "fingerprint": "392f87076693a3b02b27071fb3fc6f23daaaf36c775b6a7ee0e895674c0768aa",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.31459424173548095,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.38815083939890016,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.24282901402288495,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.2828306712904694,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.36334252170880904,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.31138960393816906,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.2823436148275914,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.3527684650516693,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.31457614548087476,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.3328739120262425,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.32782510241169677,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.2973294138984833,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.3022615313083554,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.26854228225715204,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.3883817066452951,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.328739439715545,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.2920146088539925,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.25906470945561416,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.33558549705931406,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.3189389071578497,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.3020968482007116,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.31459424173548095,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 21,
+      "assignment": {
+        "dose": [
+          110.0
+        ]
+      },
+      "fingerprint": "e39efa8bb73b937ccbda2b534406f792c8c8987a5b71eba82f2a32674852bd3e",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.3611142573703739,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.4346708550337934,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.28934902965777776,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.32935068692536207,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.40986253734370215,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.3579096195730614,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.328863630462484,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.3992884806865619,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.3610961611157675,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.37939392766113506,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.3743451180465896,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.3438494295333759,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.34878154694324826,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.3150622978920453,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.4349017222801881,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.37525945535043814,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.3385346244888855,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.30558472509050705,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.3821055126942071,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.36545892279274256,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.3486168638356043,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.3611142573703739,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 22,
+      "assignment": {
+        "dose": [
+          115.0
+        ]
+      },
+      "fingerprint": "19dbd338e5eeaacaeac5a6e6e1c33359d7e4b138f8086e2e5c15957224e9f4de",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.40556601994120767,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.4791226176046269,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.33380079222861186,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.3738024494961962,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.45431429991453565,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.4023613821438956,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.3733153930333182,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.4437402432573957,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.40554792368660125,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.42384569023196894,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.41879688061742365,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.38830119210420994,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.39323330951408225,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.35951406046287926,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.479353484851022,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.4197112179212721,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.3829863870597194,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.35003648766134077,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.4265572752650406,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.40991068536357644,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.39306862640643836,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.40556601994120767,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 23,
+      "assignment": {
+        "dose": [
+          120.0
+        ]
+      },
+      "fingerprint": "bc16dfc66838e86e0d16b778381a13f3f349f0265ce5ee469dbfeb03aaae38ed",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.44812563436000363,
+          "denominators": {
+            "requested": 40,
+            "evaluated": 40,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 40
+          },
+          "by_world": [
+            {
+              "world": "draw_0",
+              "weight": 0.05,
+              "value": 0.5216822320234229,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_1",
+              "weight": 0.05,
+              "value": 0.3763604066474076,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_2",
+              "weight": 0.05,
+              "value": 0.4163620639149921,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_3",
+              "weight": 0.05,
+              "value": 0.49687391433333156,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_4",
+              "weight": 0.05,
+              "value": 0.4449209965626915,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_5",
+              "weight": 0.05,
+              "value": 0.41587500745211387,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_6",
+              "weight": 0.05,
+              "value": 0.4862998576761919,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_7",
+              "weight": 0.05,
+              "value": 0.4481075381053975,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_8",
+              "weight": 0.05,
+              "value": 0.466405304650765,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_9",
+              "weight": 0.05,
+              "value": 0.4613564950362198,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_10",
+              "weight": 0.05,
+              "value": 0.430860806523006,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_11",
+              "weight": 0.05,
+              "value": 0.435792923932878,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_12",
+              "weight": 0.05,
+              "value": 0.4020736748816753,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_13",
+              "weight": 0.05,
+              "value": 0.521913099269818,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_14",
+              "weight": 0.05,
+              "value": 0.4622708323400678,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_15",
+              "weight": 0.05,
+              "value": 0.4255460014785152,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_16",
+              "weight": 0.05,
+              "value": 0.392596102080137,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_17",
+              "weight": 0.05,
+              "value": 0.4691168896838366,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_18",
+              "weight": 0.05,
+              "value": 0.45247029978237235,
+              "in_aggregate": true
+            },
+            {
+              "world": "draw_19",
+              "weight": 0.05,
+              "value": 0.43562824082523444,
+              "in_aggregate": true
+            }
+          ],
+          "aggregation": "weighted_mean"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.44812563436000363,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 14,
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  },
+  "reoptimization": {
+    "worlds": [
+      {
+        "world": "draw_0",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            70.0
+          ]
+        },
+        "cost": 0.017314268709263975,
+        "main_selection_cost": 0.051678602777687134,
+        "regret": 0.03436433406842316,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_1",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.029104701460756197,
+        "main_selection_cost": 0.09364322259832776,
+        "regret": 0.06453852113757157,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_2",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.010896955806827358,
+        "main_selection_cost": 0.053641565330743685,
+        "regret": 0.04274460952391633,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_3",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.026870285087596035,
+        "main_selection_cost": 0.026870285087596035,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_4",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.02508263268304366,
+        "main_selection_cost": 0.02508263268304366,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_5",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.010409899343949678,
+        "main_selection_cost": 0.054128621793621656,
+        "regret": 0.04371872244967198,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_6",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.016296228430456704,
+        "main_selection_cost": 0.016296228430456704,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_7",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.02189609114033822,
+        "main_selection_cost": 0.02189609114033822,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_8",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.0035983245949701833,
+        "main_selection_cost": 0.0035983245949701833,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_9",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.008647134209515952,
+        "main_selection_cost": 0.008647134209515952,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_10",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.025395698414841225,
+        "main_selection_cost": 0.0391428227227298,
+        "regret": 0.013747124307888575,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_11",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.03032781582471327,
+        "main_selection_cost": 0.034210705312857456,
+        "regret": 0.0038828894881441853,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_12",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.003391433226489299,
+        "main_selection_cost": 0.0679299543640604,
+        "regret": 0.0645385211375711,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_13",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            70.0
+          ]
+        },
+        "cost": 0.01708340146286944,
+        "main_selection_cost": 0.05190947002408201,
+        "regret": 0.03482606856121258,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_14",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.007732796905668079,
+        "main_selection_cost": 0.007732796905668079,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_15",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.020080893370350787,
+        "main_selection_cost": 0.04445762776721995,
+        "regret": 0.02437673439686916,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_16",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.012869006028027487,
+        "main_selection_cost": 0.07740752716559882,
+        "regret": 0.06453852113757133,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_17",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.0008867395618991391,
+        "main_selection_cost": 0.0008867395618991391,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_18",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            75.0
+          ]
+        },
+        "cost": 0.017533329463363133,
+        "main_selection_cost": 0.017533329463363133,
+        "regret": 0.0,
+        "main_selection_feasible": true
+      },
+      {
+        "world": "draw_19",
+        "weight": 0.05,
+        "status": "selected",
+        "selected": {
+          "dose": [
+            80.0
+          ]
+        },
+        "cost": 0.030163132717069985,
+        "main_selection_cost": 0.034375388420501,
+        "regret": 0.004212255703431016,
+        "main_selection_feasible": true
+      }
+    ],
+    "evaluated_worlds": 20,
+    "failed_worlds": 0,
+    "selection_frequencies": [
+      {
+        "assignment": {
+          "dose": [
+            75.0
+          ]
+        },
+        "count": 9,
+        "fraction": 0.45
+      },
+      {
+        "assignment": {
+          "dose": [
+            80.0
+          ]
+        },
+        "count": 9,
+        "fraction": 0.45
+      },
+      {
+        "assignment": {
+          "dose": [
+            70.0
+          ]
+        },
+        "count": 2,
+        "fraction": 0.1
+      }
+    ],
+    "coordinate_summaries": [
+      {
+        "decision": "dose",
+        "component": "value",
+        "mean": 76.74999999999999,
+        "standard_deviation": 3.269174207655505,
+        "quantiles": [
+          [
+            0.05,
+            70.0
+          ],
+          [
+            0.25,
+            75.0
+          ],
+          [
+            0.5,
+            75.0
+          ],
+          [
+            0.75,
+            80.0
+          ],
+          [
+            0.95,
+            80.0
+          ]
+        ]
+      }
+    ],
+    "regret": {
+      "mean": 0.019774415095613545,
+      "maximum": 0.06453852113757157,
+      "worst_world": "draw_1"
+    },
+    "main_selection_infeasible_fraction": 0.0,
+    "decision_covariance": null,
+    "note": "Each world re-ran the request's strategy over the same keyed variability draws. A failed world stays in the denominator (failed_worlds). Regret is the main selection's cost in a world minus that world's own optimum; costs are per world, not aggregated. No covariance of the optimum is reported: a delta/implicit covariance is valid only for an isolated interior optimum with a nonsingular decision Hessian and a stable active set, and never for a tablet grid, a moving active bound or tied optima."
+  }
+}

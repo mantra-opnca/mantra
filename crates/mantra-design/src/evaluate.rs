@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) type Key = (String, Option<usize>, Option<usize>, Option<usize>);
 
+#[derive(Clone)]
 pub(crate) struct MetricGroup {
     pub target: mantra_engine::derived_metrics::EndpointTarget,
     pub trajectory: mantra_engine::derived_metrics::TrajectorySpec,
@@ -35,6 +36,7 @@ pub(crate) struct Slot {
     pub index: usize,
 }
 
+#[derive(Clone)]
 pub(crate) enum CStat {
     TargetLoss {
         slot: Slot,
@@ -51,11 +53,51 @@ pub(crate) enum CStat {
     },
 }
 
+#[derive(Clone)]
 pub(crate) struct CCriterion {
     pub spec: Criterion,
     pub stat: CStat,
     /// `None` = every subject.
     pub scope: Option<BTreeSet<SubjectId>>,
+}
+
+/// One epistemic world (issue #66 stage 5): a plan with a weight. `conditional_point_estimate` has
+/// exactly one; a parameter-draw or scenario treatment has one per draw or scenario. A world whose
+/// plan could not be built stays in every denominator.
+#[derive(Clone)]
+pub(crate) struct World {
+    pub id: String,
+    pub weight: f64,
+    pub plan: std::result::Result<ExecutableModelPlan, String>,
+}
+
+/// The aggregation of per-world criterion values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Aggregation {
+    WeightedMean,
+    /// The single worst world.
+    Worst,
+    /// The mean of the worst `ceil(f n)` worlds.
+    Cvar(f64),
+}
+
+impl Aggregation {
+    pub fn name(&self) -> String {
+        match self {
+            Self::WeightedMean => "weighted_mean".into(),
+            Self::Worst => "worst_case".into(),
+            Self::Cvar(f) => format!("cvar_{f}"),
+        }
+    }
+}
+
+/// External epistemic inputs of a decision run: the outer parameter draws of a #24 uncertainty
+/// report and/or structural scenario models. Passing inputs the request's treatment does not use
+/// is an error, never silently ignored.
+#[derive(Default, Clone)]
+pub struct UncertaintyInputs {
+    pub draws: Option<mantra_engine::derived_metrics::ParameterDraws>,
+    pub scenarios: Vec<(String, ExecutableModelPlan)>,
 }
 
 pub(crate) struct Context<'a> {
@@ -67,6 +109,16 @@ pub(crate) struct Context<'a> {
     pub binding: BindingPlan,
     pub groups: Vec<MetricGroup>,
     pub criteria: Vec<CCriterion>,
+    pub worlds: Vec<World>,
+    pub aggregation: Aggregation,
+    pub uncertainty_source: BTreeMap<String, String>,
+}
+
+/// A criterion before margin/penalty: value, denominators and the reason it is not evaluable.
+pub(crate) struct RawCriterion {
+    pub value: Option<f64>,
+    pub denominators: Denominators,
+    pub not_evaluable: Option<String>,
 }
 
 #[derive(Default)]
@@ -105,19 +157,35 @@ impl<'a> Context<'a> {
         policy: &'a RuntimePolicy,
         model_hash: &'a str,
     ) -> Result<Self> {
-        Self::build_inner(plan, template, request, policy, model_hash, false)
+        Self::build_inner(
+            plan,
+            template,
+            request,
+            policy,
+            model_hash,
+            false,
+            &UncertaintyInputs::default(),
+        )
     }
 
-    /// A context for `decision_sensitivities`: continuous domains and policies are legal, and the
-    /// strategy is irrelevant.
-    pub fn build_for_sensitivity(
+    pub fn build_with(
         plan: &'a ExecutableModelPlan,
         template: &'a CanonicalEventDocument,
         request: &'a DecisionRequest,
         policy: &'a RuntimePolicy,
         model_hash: &'a str,
+        for_sensitivity: bool,
+        inputs: &UncertaintyInputs,
     ) -> Result<Self> {
-        Self::build_inner(plan, template, request, policy, model_hash, true)
+        Self::build_inner(
+            plan,
+            template,
+            request,
+            policy,
+            model_hash,
+            for_sensitivity,
+            inputs,
+        )
     }
 
     fn build_inner(
@@ -127,26 +195,14 @@ impl<'a> Context<'a> {
         policy: &'a RuntimePolicy,
         model_hash: &'a str,
         for_sensitivity: bool,
+        inputs: &UncertaintyInputs,
     ) -> Result<Self> {
         if request.schema_version != DECISION_REQUEST_SCHEMA_ID {
             return Err(invalid(format!(
                 "decision request schema_version must be `{DECISION_REQUEST_SCHEMA_ID}`"
             )));
         }
-        if request.parameter_treatment != ParameterTreatment::ConditionalPointEstimate {
-            return Err(unsupported(
-                "only `conditional_point_estimate` parameter treatment is implemented; \
-expected/worst-case/scenario treatments are issue #66 stage 5",
-            ));
-        }
-        if matches!(
-            request.population,
-            mantra_engine::derived_metrics::PopulationSpec::ParameterUncertainty { .. }
-        ) {
-            return Err(unsupported(
-                "population `parameter_uncertainty` needs parameter draws (issue #66, stage 5)",
-            ));
-        }
+        let (worlds, aggregation, uncertainty_source) = build_worlds(plan, request, inputs)?;
         if request.criteria.is_empty() {
             return Err(invalid("a decision request needs at least one criterion"));
         }
@@ -284,6 +340,9 @@ into it; decisions binding into regimen cycles are not implemented",
             binding,
             groups,
             criteria,
+            worlds,
+            aggregation,
+            uncertainty_source,
         })
     }
 
@@ -306,8 +365,51 @@ into it; decisions binding into regimen cycles are not implemented",
         Ok((population, summaries, fingerprint))
     }
 
-    /// Run every metric group of the request on `population` (already restricted, if wanted).
+    /// The population layer every world is evaluated over: under an epistemic treatment the
+    /// `parameter_uncertainty` layer's variability draws become the inner `population` layer (the
+    /// parameter axis is the set of worlds), so parameter and variability uncertainty stay two
+    /// separate axes with keyed, candidate-independent variability streams.
+    pub fn inner_population(&self) -> mantra_engine::derived_metrics::PopulationSpec {
+        use mantra_engine::derived_metrics::PopulationSpec;
+        match &self.request.population {
+            PopulationSpec::ParameterUncertainty {
+                variability_draws,
+                quantiles,
+                seed,
+            } => PopulationSpec::Population {
+                draws: *variability_draws,
+                quantiles: quantiles.clone(),
+                seed: *seed,
+            },
+            other => other.clone(),
+        }
+    }
+
+    /// Every world's group outputs for `population` (a failed world keeps its reason).
+    pub fn run_worlds(
+        &self,
+        population: &SegmentedPopulation,
+    ) -> Vec<std::result::Result<Vec<GroupOutput>, String>> {
+        self.worlds
+            .iter()
+            .map(|world| match &world.plan {
+                Ok(plan) => self
+                    .run_groups_on(plan, population)
+                    .map_err(|error| format!("{error}")),
+                Err(message) => Err(message.clone()),
+            })
+            .collect()
+    }
+
+    /// Run every metric group of the request on `population` (already restricted, if wanted) in
+    /// the request's single world (the separable and DP strategies need exactly one).
     pub fn run_groups(&self, population: &SegmentedPopulation) -> Result<Vec<GroupOutput>> {
+        if self.worlds.len() != 1 {
+            return Err(unsupported(
+                "this strategy evaluates one world; an epistemic treatment with several draws or \
+scenarios needs `enumerate` or `optimize`",
+            ));
+        }
         self.run_groups_on(self.plan, population)
     }
 
@@ -324,7 +426,7 @@ into it; decisions binding into regimen cycles are not implemented",
                 target: group.target.clone(),
                 trajectory: group.trajectory.clone(),
                 metrics: group.specs.clone(),
-                population: self.request.population.clone(),
+                population: self.inner_population(),
                 numerics: self.request.numerics,
                 regimen: None,
             };
@@ -409,6 +511,10 @@ into it; decisions binding into regimen cycles are not implemented",
         criterion: &CCriterion,
         outputs: &[GroupOutput],
     ) -> CriterionResult {
+        self.finalize_criterion(criterion, self.raw_criterion(criterion, outputs))
+    }
+
+    pub fn raw_criterion(&self, criterion: &CCriterion, outputs: &[GroupOutput]) -> RawCriterion {
         let slots = Self::criterion_slots(criterion);
         let keys: Vec<Key> = self
             .realisation_keys(outputs, &slots)
@@ -508,16 +614,8 @@ over a partial set would silently drop them"
                 }
             }
         }
-        let spec = &criterion.spec;
-        let mut result = CriterionResult {
-            id: spec.id.clone(),
-            role: spec.role,
+        RawCriterion {
             value,
-            relation: spec.relation,
-            bound: spec.bound,
-            margin: None,
-            satisfied: None,
-            penalty: None,
             denominators: Denominators {
                 requested,
                 evaluated: requested - failed,
@@ -530,6 +628,30 @@ over a partial set would silently drop them"
                 },
             },
             not_evaluable,
+        }
+    }
+
+    /// Margin, feasibility and penalty of an (already aggregated) criterion value.
+    pub fn finalize_criterion(&self, criterion: &CCriterion, raw: RawCriterion) -> CriterionResult {
+        let RawCriterion {
+            value,
+            denominators,
+            not_evaluable,
+        } = raw;
+        let spec = &criterion.spec;
+        let mut result = CriterionResult {
+            id: spec.id.clone(),
+            role: spec.role,
+            value,
+            relation: spec.relation,
+            bound: spec.bound,
+            margin: None,
+            satisfied: None,
+            penalty: None,
+            denominators,
+            not_evaluable,
+            by_world: Vec::new(),
+            aggregation: None,
         };
         if let (Some(v), Some(relation), Some(bound)) = (value, spec.relation, spec.bound) {
             result.margin = Some(relation.margin(v, bound));
@@ -567,17 +689,15 @@ over a partial set would silently drop them"
         };
         candidate.bindings = bindings;
         candidate.fingerprint = Some(fingerprint);
-        let outputs = match self.run_groups(&population) {
-            Ok(o) => o,
-            Err(error) => {
-                candidate.failure = Some(format!("metric evaluation: {error}"));
-                return candidate;
-            }
-        };
+        let outputs = self.run_worlds(&population);
+        if let [Err(error)] = outputs.as_slice() {
+            candidate.failure = Some(format!("metric evaluation: {error}"));
+            return candidate;
+        }
         candidate.criteria = self
             .criteria
             .iter()
-            .map(|c| self.evaluate_criterion(c, &outputs))
+            .map(|c| self.evaluate_criterion_worlds(c, &outputs))
             .collect();
         self.finish(&mut candidate);
         candidate
@@ -651,6 +771,141 @@ over a partial set would silently drop them"
                     *first += penalty;
                 }
             }
+        }
+    }
+}
+
+fn build_worlds(
+    plan: &ExecutableModelPlan,
+    request: &DecisionRequest,
+    inputs: &UncertaintyInputs,
+) -> Result<(Vec<World>, Aggregation, BTreeMap<String, String>)> {
+    use mantra_engine::derived_metrics::PopulationSpec;
+    let robustness = &request.robustness;
+    let unused_tail = robustness.tail_fraction.is_some()
+        && request.parameter_treatment != ParameterTreatment::WorstCaseOverDraws;
+    if unused_tail {
+        return Err(invalid(
+            "`robustness.tail_fraction` applies to `worst_case_over_draws` only",
+        ));
+    }
+    match request.parameter_treatment {
+        ParameterTreatment::ConditionalPointEstimate => {
+            if inputs.draws.is_some() || !inputs.scenarios.is_empty() {
+                return Err(invalid(
+                    "parameter draws or scenarios were supplied, but `parameter_treatment` is \
+`conditional_point_estimate`: they would be ignored",
+                ));
+            }
+            if matches!(
+                request.population,
+                PopulationSpec::ParameterUncertainty { .. }
+            ) {
+                return Err(unsupported(
+                    "population `parameter_uncertainty` needs parameter draws: choose \
+`expected_over_parameter_draws` or `worst_case_over_draws` and supply a parameter-uncertainty report",
+                ));
+            }
+            if robustness.reoptimize_per_world {
+                return Err(invalid(
+                    "`reoptimize_per_world` needs an epistemic treatment with more than one world",
+                ));
+            }
+            Ok((
+                vec![World {
+                    id: "point_estimate".into(),
+                    weight: 1.0,
+                    plan: Ok(plan.clone()),
+                }],
+                Aggregation::WeightedMean,
+                BTreeMap::new(),
+            ))
+        }
+        ParameterTreatment::ExpectedOverParameterDraws | ParameterTreatment::WorstCaseOverDraws => {
+            if !inputs.scenarios.is_empty() {
+                return Err(invalid("scenario models apply to `scenario_set` only"));
+            }
+            let draws = inputs.draws.as_ref().ok_or_else(|| {
+                invalid(
+                    "an expected/worst-case treatment needs outer parameter draws (the replicate \
+models of issue #24): supply a parameter-uncertainty report",
+                )
+            })?;
+            if draws.draws.is_empty() {
+                return Err(invalid("the parameter-draw set is empty"));
+            }
+            let n = draws.draws.len();
+            let worlds = draws
+                .draws
+                .iter()
+                .map(|draw| World {
+                    id: format!("draw_{}", draw.source_draw),
+                    weight: 1.0 / n as f64,
+                    plan: draw.model.clone(),
+                })
+                .collect();
+            let aggregation = match request.parameter_treatment {
+                ParameterTreatment::ExpectedOverParameterDraws => Aggregation::WeightedMean,
+                _ => match robustness.tail_fraction {
+                    None => Aggregation::Worst,
+                    Some(f) if f > 0.0 && f <= 1.0 => Aggregation::Cvar(f),
+                    Some(f) => {
+                        return Err(invalid(format!("`tail_fraction` {f} must lie in (0, 1]")))
+                    }
+                },
+            };
+            Ok((worlds, aggregation, draws.source.clone()))
+        }
+        ParameterTreatment::ScenarioSet => {
+            if inputs.draws.is_some() {
+                return Err(invalid("parameter draws apply to the draw treatments only"));
+            }
+            if robustness.scenarios.is_empty() || inputs.scenarios.is_empty() {
+                return Err(invalid(
+                    "`scenario_set` needs declared `robustness.scenarios` weights and the \
+matching scenario models",
+                ));
+            }
+            let mut worlds = Vec::new();
+            let mut total = 0.0;
+            for declared in &robustness.scenarios {
+                if !(declared.weight.is_finite() && declared.weight > 0.0) {
+                    return Err(invalid(format!(
+                        "scenario `{}`: weight must be positive and finite",
+                        declared.id
+                    )));
+                }
+                let (_, scenario_plan) = inputs
+                    .scenarios
+                    .iter()
+                    .find(|(id, _)| *id == declared.id)
+                    .ok_or_else(|| {
+                        invalid(format!("scenario `{}` has no supplied model", declared.id))
+                    })?;
+                total += declared.weight;
+                worlds.push(World {
+                    id: declared.id.clone(),
+                    weight: declared.weight,
+                    plan: Ok(scenario_plan.clone()),
+                });
+            }
+            if let Some((id, _)) = inputs
+                .scenarios
+                .iter()
+                .find(|(id, _)| !robustness.scenarios.iter().any(|s| s.id == *id))
+            {
+                return Err(invalid(format!(
+                    "scenario model `{id}` has no declared weight in `robustness.scenarios`"
+                )));
+            }
+            for world in &mut worlds {
+                world.weight /= total;
+            }
+            let aggregation = match robustness.scenario_rule {
+                ScenarioRule::WeightedMean => Aggregation::WeightedMean,
+                ScenarioRule::Minimax => Aggregation::Worst,
+            };
+            Ok((worlds, aggregation, BTreeMap::new()))
         }
     }
 }

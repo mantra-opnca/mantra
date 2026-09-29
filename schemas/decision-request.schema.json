@@ -1275,6 +1275,37 @@
       ],
       "type": "string"
     },
+    "RobustnessSpec": {
+      "additionalProperties": false,
+      "description": "Aggregation over parameter draws or structural scenarios (issue #66 stage 5). The\naleatory population variability (`population`) and the epistemic worlds are separate axes: each\nworld is evaluated over the same declared subjects and keyed variability draws (common random\nnumbers across worlds and across candidates), the criterion is reduced within the world, and the\nper-world values are aggregated here.",
+      "properties": {
+        "reoptimize_per_world": {
+          "default": false,
+          "description": "After the main strategy, re-run it separately in every world and report the distribution of\nthe selected decisions, their regret and constraint failures (draw-and-reoptimize).",
+          "type": "boolean"
+        },
+        "scenario_rule": {
+          "$ref": "#/$defs/ScenarioRule",
+          "default": "weighted_mean"
+        },
+        "scenarios": {
+          "description": "`scenario_set` only: the declared weight of each supplied scenario model.",
+          "items": {
+            "$ref": "#/$defs/ScenarioWeight"
+          },
+          "type": "array"
+        },
+        "tail_fraction": {
+          "description": "`worst_case_over_draws` only: with a fraction `f` in (0, 1] the aggregate is the mean of the\nworst `ceil(f n)` draws (CVaR); absent it is the single worst draw (minimax).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Role": {
       "oneOf": [
         {
@@ -1350,6 +1381,37 @@
       },
       "required": [
         "points_per_axis"
+      ],
+      "type": "object"
+    },
+    "ScenarioRule": {
+      "oneOf": [
+        {
+          "const": "weighted_mean",
+          "description": "The weighted mean of the per-scenario criterion values.",
+          "type": "string"
+        },
+        {
+          "const": "minimax",
+          "description": "The worst scenario (minimax).",
+          "type": "string"
+        }
+      ]
+    },
+    "ScenarioWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "weight"
       ],
       "type": "object"
     },
@@ -1921,6 +1983,14 @@
         "kind": "typical"
       },
       "description": "How the per-subject realisations that criteria reduce are produced (#64's population\nlayer). One choice for the whole request: every criterion of a candidate reads the same\ndeclared subjects and draws."
+    },
+    "robustness": {
+      "$ref": "#/$defs/RobustnessSpec",
+      "default": {
+        "reoptimize_per_world": false,
+        "scenario_rule": "weighted_mean"
+      },
+      "description": "How the criteria are aggregated over the epistemic worlds of `parameter_treatment`\n(parameter draws or structural scenarios). Ignored by `conditional_point_estimate`."
     },
     "schema_version": {
       "const": "mantra.decision-request/v1alpha1"

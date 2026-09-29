@@ -1,0 +1,485 @@
+//! Issue #66 stage 5: uncertainty-aware decisions against closed forms computed here, with real
+//! parameter draws from a #24 uncertainty report (`validation/simulation`).
+
+use mantra_design::{
+    decision_sensitivities_with, run_decision_with, DecisionReport, DecisionRequest,
+    UncertaintyInputs,
+};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use serde_json::{json, Value};
+
+fn root() -> String {
+    format!("{}/../..", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn package(path: &str) -> mantra_model::ModelPackage {
+    load_model_package(&std::fs::read(format!("{}/{path}", root())).unwrap())
+        .unwrap()
+        .package
+}
+
+fn events() -> (
+    mantra_data::CanonicalEventDocument,
+    mantra_data::SegmentedPopulation,
+) {
+    let document = mantra_data::load_event_document(
+        &std::fs::read(format!(
+            "{}/fixtures/one_compartment_oral.events.json",
+            root()
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .document;
+    let population = mantra_data::compile_event_document(&document).unwrap();
+    (document, population)
+}
+
+const MODEL: &str = "validation/geometric_uncertainty/fixtures/positive_initial.model.json";
+
+fn draws(
+    fail: Option<usize>,
+) -> (
+    mantra_engine::derived_metrics::ParameterDraws,
+    Vec<[f64; 3]>,
+) {
+    let (_, population) = events();
+    let report: mantra_fit::ParameterUncertaintyReport = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{}/validation/simulation/reports/parameter_uncertainty_source.json",
+            root()
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let raw: Value = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{}/validation/simulation/reports/parameter_uncertainty_source.json",
+            root()
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let natural: Vec<[f64; 3]> = raw["draws"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let n = d["natural_values"].as_array().unwrap();
+            [
+                n[0].as_f64().unwrap(),
+                n[1].as_f64().unwrap(),
+                n[2].as_f64().unwrap(),
+            ]
+        })
+        .collect();
+    let mut d = mantra_fit::parameter_draws_from_uncertainty_report(
+        &package(MODEL),
+        &population,
+        &report,
+        false,
+    )
+    .unwrap();
+    if let Some(i) = fail {
+        d.draws[i].model = Err("the provider could not evaluate this draw".into());
+    }
+    (d, natural)
+}
+
+fn cum_auc(t: f64, [cl, v, ka]: [f64; 3]) -> f64 {
+    let k = cl / v;
+    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+}
+
+const TARGET: f64 = 40.0;
+
+fn metric(kind: Value) -> Value {
+    json!({"target": {"endpoint": "DV"},
+           "trajectory": {"kind": "continuous_prediction",
+                          "window": {"start": 0.0, "end": 24.0}, "event_side": "after"},
+           "metric": kind})
+}
+
+fn loss(reduction: &str) -> Value {
+    json!({"id": "auc", "role": "objective",
+           "statistic": {"kind": "target_loss", "metric": metric(json!({"kind": "integral"})),
+                          "error": "log_ratio", "target": TARGET, "reduction": reduction}})
+}
+
+fn request(
+    treatment: &str,
+    robustness: Value,
+    strategy: Value,
+    domain: Value,
+    criteria: Value,
+) -> DecisionRequest {
+    serde_json::from_value(json!({
+        "schema_version": "mantra.decision-request/v1alpha1",
+        "decisions": [{"id": "dose", "kind": "event_amount", "selector": {"kind": "all_doses"},
+                        "domain": domain, "unit": "mg"}],
+        "criteria": criteria,
+        "parameter_treatment": treatment,
+        "robustness": robustness,
+        "strategy": strategy,
+        "population": {"kind": "typical"}
+    }))
+    .unwrap()
+}
+
+fn run(
+    request: &DecisionRequest,
+    inputs: &UncertaintyInputs,
+    threads: Option<usize>,
+) -> mantra_types::Result<DecisionReport> {
+    let (document, population) = events();
+    let package = package(MODEL);
+    let hash = package.semantic_hash().unwrap();
+    let plan: ExecutableModelPlan = package.compile().unwrap();
+    let _ = population;
+    let policy = RuntimePolicy {
+        num_threads: threads,
+        ..RuntimePolicy::default()
+    };
+    run_decision_with(&plan, &document, request, &policy, &hash, inputs)
+}
+
+fn discrete(values: &[f64]) -> Value {
+    json!({"kind": "discrete", "values": values})
+}
+
+fn per_world_losses(natural: &[[f64; 3]], dose: f64) -> Vec<f64> {
+    natural
+        .iter()
+        .map(|p| (dose * cum_auc(24.0, *p) / TARGET).ln().abs())
+        .collect()
+}
+
+#[test]
+fn expected_worst_and_cvar_aggregate_per_draw_losses_like_the_closed_form() {
+    let (draws, natural) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let dose = 60.0;
+    let mut losses = per_world_losses(&natural, dose);
+    let mean = losses.iter().sum::<f64>() / losses.len() as f64;
+    losses.sort_by(|a, b| b.total_cmp(a));
+    let cvar = losses[..5].iter().sum::<f64>() / 5.0;
+    for (treatment, robustness, expected) in [
+        ("expected_over_parameter_draws", json!({}), mean),
+        ("worst_case_over_draws", json!({}), losses[0]),
+        (
+            "worst_case_over_draws",
+            json!({"tail_fraction": 0.25}),
+            cvar,
+        ),
+    ] {
+        let request = request(
+            treatment,
+            robustness.clone(),
+            json!({"kind": "enumerate"}),
+            discrete(&[dose]),
+            json!([loss("rmse")]),
+        );
+        let report = run(&request, &inputs, None).unwrap();
+        let criterion = &report.candidates[0].criteria[0];
+        let value = criterion.value.unwrap();
+        assert!(
+            (value - expected).abs() < 1e-5 * expected.max(1e-3),
+            "{treatment} {robustness}: {value} vs closed form {expected}"
+        );
+        assert_eq!(criterion.by_world.len(), 20);
+        assert_eq!(report.provenance.worlds, 20);
+        // Each world's own value is the closed-form per-draw loss.
+        let per_world = per_world_losses(&natural, dose);
+        for (world, want) in criterion.by_world.iter().zip(&per_world) {
+            assert!((world.value.unwrap() - want).abs() < 1e-5 * want.max(1e-3));
+        }
+        let members = criterion.by_world.iter().filter(|w| w.in_aggregate).count();
+        match (treatment, robustness.get("tail_fraction")) {
+            ("expected_over_parameter_draws", _) => assert_eq!(members, 20),
+            (_, None) => assert_eq!(members, 1),
+            _ => assert_eq!(members, 5),
+        }
+    }
+}
+
+#[test]
+fn a_failed_draw_stays_in_the_denominator_and_the_candidate_fails_explicitly() {
+    let (draws, _) = draws(Some(3));
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let request = request(
+        "expected_over_parameter_draws",
+        json!({}),
+        json!({"kind": "enumerate"}),
+        discrete(&[60.0]),
+        json!([loss("rmse")]),
+    );
+    let report = run(&request, &inputs, None).unwrap();
+    let candidate = &report.candidates[0];
+    assert_eq!(format!("{:?}", candidate.status), "Failed");
+    let criterion = &candidate.criteria[0];
+    assert!(criterion
+        .not_evaluable
+        .as_ref()
+        .unwrap()
+        .contains("1 of 20 worlds"));
+    assert_eq!(
+        criterion
+            .by_world
+            .iter()
+            .filter(|w| w.failure.is_some())
+            .count(),
+        1
+    );
+    assert_eq!(criterion.by_world.len(), 20);
+}
+
+#[test]
+fn inputs_the_treatment_does_not_use_are_errors() {
+    let (draws, _) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let point = request(
+        "conditional_point_estimate",
+        json!({}),
+        json!({"kind": "enumerate"}),
+        discrete(&[60.0]),
+        json!([loss("rmse")]),
+    );
+    assert!(run(&point, &inputs, None)
+        .unwrap_err()
+        .to_string()
+        .contains("ignored"));
+    let missing = request(
+        "expected_over_parameter_draws",
+        json!({}),
+        json!({"kind": "enumerate"}),
+        discrete(&[60.0]),
+        json!([loss("rmse")]),
+    );
+    assert!(run(&missing, &UncertaintyInputs::default(), None)
+        .unwrap_err()
+        .to_string()
+        .contains("outer parameter draws"));
+}
+
+#[test]
+fn variability_draws_are_common_random_numbers_across_candidates_and_worlds() {
+    // Linear PK: AUC(200 mg) = 2 AUC(100 mg) in *every* realisation, so the ratio of the two
+    // candidates' population-mean AUC is exactly 2 only if both saw the same latent draws.
+    let (draws, _) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let mean_auc = json!({"id": "auc", "role": "objective", "direction": "minimize",
+        "statistic": {"kind": "metric_summary", "summary": "mean",
+                       "metric": metric(json!({"kind": "integral"}))}});
+    let mut request = request(
+        "expected_over_parameter_draws",
+        json!({}),
+        json!({"kind": "enumerate"}),
+        discrete(&[100.0, 200.0]),
+        json!([mean_auc]),
+    );
+    request.population = serde_json::from_value(json!({
+        "kind": "parameter_uncertainty", "variability_draws": 8, "quantiles": [], "seed": 20260928
+    }))
+    .unwrap();
+    let report = run(&request, &inputs, None).unwrap();
+    let (a, b) = (
+        report.candidates[0].criteria[0].value.unwrap(),
+        report.candidates[1].criteria[0].value.unwrap(),
+    );
+    assert!((b / a - 2.0).abs() < 1e-6, "ratio {}", b / a);
+    // The same run on 1 and 4 threads is bitwise identical.
+    let serial = run(&request, &inputs, Some(1)).unwrap();
+    let parallel = run(&request, &inputs, Some(4)).unwrap();
+    for (s, p) in serial.candidates.iter().zip(&parallel.candidates) {
+        assert_eq!(
+            s.criteria[0].value.unwrap().to_bits(),
+            p.criteria[0].value.unwrap().to_bits()
+        );
+    }
+}
+
+#[test]
+fn draw_and_reoptimize_recovers_each_worlds_closed_form_optimum() {
+    let (draws, natural) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let domain = json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 50.0});
+    let request = request(
+        "expected_over_parameter_draws",
+        json!({"reoptimize_per_world": true}),
+        json!({"kind": "optimize"}),
+        domain,
+        json!([loss("mean_squared_error")]),
+    );
+    let report = run(&request, &inputs, None).unwrap();
+    // The expected-loss optimum: ln D* = ln T - mean_w ln A_w.
+    let logs: Vec<f64> = natural.iter().map(|p| cum_auc(24.0, *p).ln()).collect();
+    let mean_log = logs.iter().sum::<f64>() / logs.len() as f64;
+    let main = (TARGET.ln() - mean_log).exp();
+    let start = &report.optimization.as_ref().unwrap().starts[0];
+    assert!(start.converged, "{:?}", start.reason);
+    assert!((start.final_point["dose"][0] - main).abs() < 1e-4 * main);
+    let re = report.reoptimization.as_ref().unwrap();
+    assert_eq!(re.evaluated_worlds, 20);
+    assert_eq!(re.failed_worlds, 0);
+    // Each draw's own optimum is T / A_w exactly.
+    for (world, p) in re.worlds.iter().zip(&natural) {
+        let want = TARGET / cum_auc(24.0, *p);
+        let got = world.selected.as_ref().unwrap()["dose"][0];
+        assert!(
+            (got - want).abs() < 1e-4 * want,
+            "{}: {got} vs {want}",
+            world.world
+        );
+        assert!(world.regret.unwrap() >= -1e-9);
+    }
+    // The empirical spread of the optimum equals the spread of the closed-form per-draw optima.
+    let wants: Vec<f64> = natural.iter().map(|p| TARGET / cum_auc(24.0, *p)).collect();
+    let mean = wants.iter().sum::<f64>() / wants.len() as f64;
+    let sd = (wants.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / wants.len() as f64).sqrt();
+    let summary = &re.coordinate_summaries[0];
+    assert!((summary.mean - mean).abs() < 1e-4 * mean);
+    assert!((summary.standard_deviation - sd).abs() < 1e-3 * sd);
+    assert!(re.regret.mean.unwrap() > 0.0);
+    assert!(re.decision_covariance.is_none());
+}
+
+#[test]
+fn a_discrete_reoptimization_reports_selection_frequencies_and_no_covariance() {
+    let (draws, natural) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let grid: Vec<f64> = (1..=24).map(|k| f64::from(k) * 5.0).collect();
+    let request = request(
+        "expected_over_parameter_draws",
+        json!({"reoptimize_per_world": true}),
+        json!({"kind": "enumerate"}),
+        discrete(&grid),
+        json!([loss("rmse")]),
+    );
+    let report = run(&request, &inputs, None).unwrap();
+    let re = report.reoptimization.unwrap();
+    let total: usize = re.selection_frequencies.iter().map(|f| f.count).sum();
+    assert_eq!(total, 20);
+    let fractions: f64 = re.selection_frequencies.iter().map(|f| f.fraction).sum();
+    assert!((fractions - 1.0).abs() < 1e-12);
+    // Independent per-draw best grid value.
+    let mut want: std::collections::BTreeMap<u64, usize> = Default::default();
+    for p in &natural {
+        let best = grid
+            .iter()
+            .copied()
+            .min_by(|a, b| {
+                let f = |d: f64| (d * cum_auc(24.0, *p) / TARGET).ln().abs();
+                f(*a).total_cmp(&f(*b))
+            })
+            .unwrap();
+        *want.entry(best.to_bits()).or_default() += 1;
+    }
+    for f in &re.selection_frequencies {
+        let dose = f.assignment["dose"][0];
+        assert_eq!(want[&dose.to_bits()], f.count, "dose {dose}");
+    }
+    assert!(re.decision_covariance.is_none());
+}
+
+#[test]
+fn expected_gradient_matches_a_finite_difference_of_the_aggregate() {
+    let (draws, _) = draws(None);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    };
+    let request = request(
+        "expected_over_parameter_draws",
+        json!({}),
+        json!({"kind": "optimize"}),
+        json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 30.0}),
+        json!([loss("mean_squared_error")]),
+    );
+    let (document, _) = events();
+    let package = package(MODEL);
+    let hash = package.semantic_hash().unwrap();
+    let plan = package.compile().unwrap();
+    let at = |d: f64| {
+        decision_sensitivities_with(
+            &plan,
+            &document,
+            &request,
+            Some(&[("dose".to_string(), vec![d])].into_iter().collect()),
+            &RuntimePolicy::default(),
+            &hash,
+            &inputs,
+        )
+        .unwrap()
+    };
+    let g = at(30.0).criteria[0].gradient[0];
+    let h = 1e-3;
+    let fd = (at(30.0 + h).criteria[0].value.unwrap() - at(30.0 - h).criteria[0].value.unwrap())
+        / (2.0 * h);
+    assert!((g - fd).abs() < 1e-6 * fd.abs().max(1e-3), "{g} vs {fd}");
+}
+
+#[test]
+fn a_scenario_set_weights_structural_alternatives_and_minimax_takes_the_worst() {
+    let scenario_a = package("fixtures/one_compartment_oral.model.json");
+    let (_, population) = events();
+    let plan_a = scenario_a.compile().unwrap();
+    let plan_b = package(MODEL).compile().unwrap();
+    let param = |m: &mantra_model::ModelPackage| -> [f64; 3] {
+        let get = |id: &str| {
+            m.scientific_model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        [get("CL"), get("V"), get("Ka")]
+    };
+    let pa = param(&scenario_a);
+    let pb = param(&package(MODEL));
+    let _ = population;
+    let dose = 60.0;
+    let la = (dose * cum_auc(24.0, pa) / TARGET).ln().abs();
+    let lb = (dose * cum_auc(24.0, pb) / TARGET).ln().abs();
+    let inputs = UncertaintyInputs {
+        draws: None,
+        scenarios: vec![("alpha".into(), plan_a), ("beta".into(), plan_b)],
+    };
+    for (rule, expected) in [
+        ("weighted_mean", 0.7 * la + 0.3 * lb),
+        ("minimax", la.max(lb)),
+    ] {
+        let request = request(
+            "scenario_set",
+            json!({"scenarios": [{"id": "alpha", "weight": 7.0}, {"id": "beta", "weight": 3.0}],
+                    "scenario_rule": rule}),
+            json!({"kind": "enumerate"}),
+            discrete(&[dose]),
+            json!([loss("rmse")]),
+        );
+        let report = run(&request, &inputs, None).unwrap();
+        let value = report.candidates[0].criteria[0].value.unwrap();
+        assert!(
+            (value - expected).abs() < 1e-5 * expected,
+            "{rule}: {value} vs {expected}"
+        );
+    }
+}

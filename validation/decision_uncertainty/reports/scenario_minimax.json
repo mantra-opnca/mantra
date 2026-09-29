@@ -1,0 +1,164 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "geometric-uncertainty-positive-initial",
+  "model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
+  "template_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "06d9d7408a551e675cc2fac956fc7e86f17749b4545ceb368bfdb341c0516ecf",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            60.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 40.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "scenario_set",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenarios": [
+        {
+          "id": "alpha",
+          "weight": 7.0
+        },
+        {
+          "id": "beta",
+          "weight": 3.0
+        }
+      ],
+      "scenario_rule": "minimax",
+      "reoptimize_per_world": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "worlds": 2,
+    "aggregation": "worst_case",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          60.0
+        ]
+      },
+      "fingerprint": "08962d24f1f2a783d018e3bc3243be9f4590de55ad62ff3baef72278f01a06e6",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 2,
+          "subjects": 2,
+          "source_rows": [
+            0,
+            7
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc",
+          "role": "objective",
+          "value": 0.9907540405749453,
+          "denominators": {
+            "requested": 4,
+            "evaluated": 4,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 4
+          },
+          "by_world": [
+            {
+              "world": "alpha",
+              "weight": 0.7,
+              "value": 0.9907540405749453,
+              "in_aggregate": true
+            },
+            {
+              "world": "beta",
+              "weight": 0.3,
+              "value": 0.2851524182194608,
+              "in_aggregate": false
+            }
+          ],
+          "aggregation": "worst_case"
+        }
+      ],
+      "feasible": true,
+      "cost": 0.9907540405749453,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  }
+}

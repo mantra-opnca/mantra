@@ -21,7 +21,7 @@ with a population distribution; a decision is chosen). The model hash in the rep
 on the request. Each candidate is materialised into an ordinary event document, validated by the
 existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
 
-## What is implemented (stages 1-4 and the band-DP extension)
+## What is implemented (stages 1-5 and the band-DP extension)
 
 * Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval` with **discrete**
   domains. A discrete choice is never relaxed and rounded.
@@ -120,12 +120,47 @@ explicit rejection until the mixed search of stage 6).
 
 Evidence: `validation/decision_optimize/README.md`.
 
+## Uncertainty-aware decisions (stage 5)
+
+Aleatory variability and epistemic uncertainty are separate axes. The `population` layer is the
+variability: subjects and keyed latent draws, identical in every world and for every candidate
+(common random numbers; a candidate id never enters a key), and bitwise thread-count invariant.
+`parameter_treatment` declares the epistemic *worlds*:
+
+* `conditional_point_estimate` - one world (default).
+* `expected_over_parameter_draws` / `worst_case_over_draws` - the outer draws of a #24 report
+  (`mantra design ... --parameter-uncertainty-report R [--allow-unqualified-parameter-uncertainty]`).
+  A `parameter_uncertainty` population's variability draws become the inner population of each
+  draw. `robustness.tail_fraction` turns the worst case into a CVaR (mean of the worst
+  `ceil(f n)` draws).
+* `scenario_set` - structural alternatives (`--scenario ID=MODEL.json`, weights and
+  `scenario_rule` weighted_mean / minimax declared in `robustness`).
+
+A criterion is reduced within a world (`E[loss(metric_i)]` as before) and the per-world values
+are aggregated; "worse" is the criterion's own direction, so a hard constraint under a worst-case
+treatment must hold in the worst world. `by_world` lists every world's value, weight and whether it
+entered the aggregate. A world that failed (a draw the provider could not evaluate) stays in the
+denominator and makes the criterion not evaluable - never dropped. Inputs the treatment does not
+use are an error. The separable and DP strategies need exactly one world.
+
+`robustness.reoptimize_per_world` re-runs the request's strategy (`enumerate`, `optimize`, `scan`)
+separately in every world and reports the optimizer's uncertainty: selection frequencies (discrete),
+the weighted distribution of each selected coordinate (continuous), the regret of the main selection
+in each world, and how often it violates a hard constraint. No covariance of the optimum is
+computed - it would be valid only for an isolated interior optimum with a nonsingular decision
+Hessian and a stable active set, never for a tablet grid.
+
+Under an epistemic treatment the decision gradient is the aggregate's gradient (the weighted mean of
+the members' gradients; a worst-case tie is `non_differentiable`), and the Gauss-Newton curvature
+and pullback metric use the realisation rows of all worlds pooled - a named approximation.
+
+Evidence: `validation/decision_uncertainty/README.md`.
+
 ## Explicit rejections
 
 Continuous domains under the exact enumeration strategies, discrete decisions under `optimize`/
 `scan` (stage 6), lexicographic `optimize` (stage 6), any `parameter_treatment` but
-`conditional_point_estimate` and a `parameter_uncertainty` population (stage 5), periodic `regimen`
-metrics (a regimen replaces the scenario's dosing, so no
+`conditional_point_estimate` without supplied draws, periodic `regimen` metrics (a regimen replaces the scenario's dosing, so no
 decision can bind into it).
 
 A candidate that moves event times must not land on another dose/reset without explicit `order`:

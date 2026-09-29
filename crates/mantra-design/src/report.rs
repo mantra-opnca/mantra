@@ -37,6 +37,72 @@ pub struct DecisionReport {
     /// `optimize` only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub optimization: Option<OptimizationResult>,
+    /// `robustness.reoptimize_per_world` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reoptimization: Option<ReoptimizationResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReoptimizationResult {
+    pub worlds: Vec<WorldReoptimization>,
+    pub evaluated_worlds: usize,
+    pub failed_worlds: usize,
+    /// Discrete decisions: how often each assignment was selected.
+    pub selection_frequencies: Vec<SelectionFrequency>,
+    /// Continuous decisions: the weighted distribution of each selected coordinate.
+    pub coordinate_summaries: Vec<CoordinateSummary>,
+    /// Regret of the main (aggregate) selection: its cost in a world minus that world's optimum.
+    pub regret: RegretSummary,
+    /// Fraction of evaluated worlds in which the main selection violates a hard constraint.
+    pub main_selection_infeasible_fraction: f64,
+    /// An implicit/delta covariance of the optimum is valid only for an isolated interior optimum
+    /// with a nonsingular decision Hessian and a stable active set, and is not computed here; the
+    /// empirical distribution above is the uncertainty of the optimizer. Never fabricated.
+    pub decision_covariance: Option<String>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorldReoptimization {
+    pub world: String,
+    pub weight: f64,
+    pub status: String,
+    pub selected: Option<Assignment>,
+    /// The world's cost at its own selection.
+    pub cost: Option<f64>,
+    /// The main selection's cost in this world.
+    pub main_selection_cost: Option<f64>,
+    pub regret: Option<f64>,
+    pub main_selection_feasible: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionFrequency {
+    pub assignment: Assignment,
+    pub count: usize,
+    pub fraction: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CoordinateSummary {
+    pub decision: String,
+    pub component: String,
+    pub mean: f64,
+    pub standard_deviation: f64,
+    /// `(probability, value)` at 0.05, 0.25, 0.5, 0.75, 0.95 (type 7).
+    pub quantiles: Vec<(f64, f64)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegretSummary {
+    pub mean: Option<f64>,
+    pub maximum: Option<f64>,
+    pub worst_world: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -117,6 +183,9 @@ pub struct DecisionProvenance {
     pub population: String,
     pub candidates_attempted: usize,
     pub candidates_failed: usize,
+    /// Epistemic worlds every criterion was evaluated in (1 for `conditional_point_estimate`).
+    pub worlds: usize,
+    pub aggregation: String,
     pub threads: usize,
     /// Plain statement of what this run is and is not.
     pub note: String,
@@ -209,6 +278,24 @@ pub struct CriterionResult {
     pub denominators: Denominators,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_evaluable: Option<String>,
+    /// Under an epistemic treatment: the criterion in each world and how they were aggregated.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by_world: Vec<WorldValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aggregation: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorldValue {
+    pub world: String,
+    pub weight: f64,
+    pub value: Option<f64>,
+    /// Why this world has no value (a failed draw stays in the denominator).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    /// The world's value entered the aggregate (relevant for a worst-case or CVaR tail).
+    pub in_aggregate: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

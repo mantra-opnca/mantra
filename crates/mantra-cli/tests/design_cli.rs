@@ -499,7 +499,7 @@ fn unsupported_features_are_explicit_rejections() {
     treatment["parameter_treatment"] = json!("worst_case_over_draws");
     let (result, _) = run_json("treatment", &treatment);
     assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("conditional_point_estimate"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("outer parameter draws"));
 
     let mut empty = read_request("shared_auc_target");
     empty["decisions"][0]["selector"] =

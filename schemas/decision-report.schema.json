@@ -421,6 +421,52 @@
       ],
       "type": "object"
     },
+    "CoordinateSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "quantiles": {
+          "description": "`(probability, value)` at 0.05, 0.25, 0.5, 0.75, 0.95 (type 7).",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "decision",
+        "component",
+        "mean",
+        "standard_deviation",
+        "quantiles"
+      ],
+      "type": "object"
+    },
     "Criterion": {
       "additionalProperties": false,
       "properties": {
@@ -512,12 +558,25 @@
     "CriterionResult": {
       "additionalProperties": false,
       "properties": {
+        "aggregation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "bound": {
           "format": "double",
           "type": [
             "number",
             "null"
           ]
+        },
+        "by_world": {
+          "description": "Under an epistemic treatment: the criterion in each world and how they were aggregated.",
+          "items": {
+            "$ref": "#/$defs/WorldValue"
+          },
+          "type": "array"
         },
         "denominators": {
           "$ref": "#/$defs/Denominators"
@@ -733,6 +792,9 @@
     "DecisionProvenance": {
       "additionalProperties": false,
       "properties": {
+        "aggregation": {
+          "type": "string"
+        },
         "candidates_attempted": {
           "format": "uint",
           "minimum": 0,
@@ -764,6 +826,12 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "worlds": {
+          "description": "Epistemic worlds every criterion was evaluated in (1 for `conditional_point_estimate`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -773,6 +841,8 @@
         "population",
         "candidates_attempted",
         "candidates_failed",
+        "worlds",
+        "aggregation",
         "threads",
         "note"
       ],
@@ -817,6 +887,14 @@
             "kind": "typical"
           },
           "description": "How the per-subject realisations that criteria reduce are produced (#64's population\nlayer). One choice for the whole request: every criterion of a candidate reads the same\ndeclared subjects and draws."
+        },
+        "robustness": {
+          "$ref": "#/$defs/RobustnessSpec",
+          "default": {
+            "reoptimize_per_world": false,
+            "scenario_rule": "weighted_mean"
+          },
+          "description": "How the criteria are aggregated over the epistemic worlds of `parameter_treatment`\n(parameter draws or structural scenarios). Ignored by `conditional_point_estimate`."
         },
         "schema_version": {
           "type": "string"
@@ -1864,12 +1942,134 @@
         }
       ]
     },
+    "RegretSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "maximum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "worst_world": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Relation": {
       "enum": [
         ">=",
         "<="
       ],
       "type": "string"
+    },
+    "ReoptimizationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_summaries": {
+          "description": "Continuous decisions: the weighted distribution of each selected coordinate.",
+          "items": {
+            "$ref": "#/$defs/CoordinateSummary"
+          },
+          "type": "array"
+        },
+        "decision_covariance": {
+          "description": "An implicit/delta covariance of the optimum is valid only for an isolated interior optimum\nwith a nonsingular decision Hessian and a stable active set, and is not computed here; the\nempirical distribution above is the uncertainty of the optimizer. Never fabricated.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluated_worlds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_worlds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "main_selection_infeasible_fraction": {
+          "description": "Fraction of evaluated worlds in which the main selection violates a hard constraint.",
+          "format": "double",
+          "type": "number"
+        },
+        "note": {
+          "type": "string"
+        },
+        "regret": {
+          "$ref": "#/$defs/RegretSummary",
+          "description": "Regret of the main (aggregate) selection: its cost in a world minus that world's optimum."
+        },
+        "selection_frequencies": {
+          "description": "Discrete decisions: how often each assignment was selected.",
+          "items": {
+            "$ref": "#/$defs/SelectionFrequency"
+          },
+          "type": "array"
+        },
+        "worlds": {
+          "items": {
+            "$ref": "#/$defs/WorldReoptimization"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "worlds",
+        "evaluated_worlds",
+        "failed_worlds",
+        "selection_frequencies",
+        "coordinate_summaries",
+        "regret",
+        "main_selection_infeasible_fraction",
+        "note"
+      ],
+      "type": "object"
+    },
+    "RobustnessSpec": {
+      "additionalProperties": false,
+      "description": "Aggregation over parameter draws or structural scenarios (issue #66 stage 5). The\naleatory population variability (`population`) and the epistemic worlds are separate axes: each\nworld is evaluated over the same declared subjects and keyed variability draws (common random\nnumbers across worlds and across candidates), the criterion is reduced within the world, and the\nper-world values are aggregated here.",
+      "properties": {
+        "reoptimize_per_world": {
+          "default": false,
+          "description": "After the main strategy, re-run it separately in every world and report the distribution of\nthe selected decisions, their regret and constraint failures (draw-and-reoptimize).",
+          "type": "boolean"
+        },
+        "scenario_rule": {
+          "$ref": "#/$defs/ScenarioRule",
+          "default": "weighted_mean"
+        },
+        "scenarios": {
+          "description": "`scenario_set` only: the declared weight of each supplied scenario model.",
+          "items": {
+            "$ref": "#/$defs/ScenarioWeight"
+          },
+          "type": "array"
+        },
+        "tail_fraction": {
+          "description": "`worst_case_over_draws` only: with a fraction `f` in (0, 1] the aggregate is the mean of the\nworst `ceil(f n)` draws (CVaR); absent it is the single worst draw (minimax).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "Role": {
       "oneOf": [
@@ -2087,6 +2287,37 @@
       ],
       "type": "object"
     },
+    "ScenarioRule": {
+      "oneOf": [
+        {
+          "const": "weighted_mean",
+          "description": "The weighted mean of the per-scenario criterion values.",
+          "type": "string"
+        },
+        {
+          "const": "minimax",
+          "description": "The worst scenario (minimax).",
+          "type": "string"
+        }
+      ]
+    },
+    "ScenarioWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "weight"
+      ],
+      "type": "object"
+    },
     "Scope": {
       "description": "Which realisations a criterion reduces over.",
       "oneOf": [
@@ -2224,6 +2455,36 @@
       "required": [
         "status",
         "rule"
+      ],
+      "type": "object"
+    },
+    "SelectionFrequency": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fraction": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "assignment",
+        "count",
+        "fraction"
       ],
       "type": "object"
     },
@@ -2804,6 +3065,105 @@
         "end"
       ],
       "type": "object"
+    },
+    "WorldReoptimization": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "description": "The world's cost at its own selection.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "main_selection_cost": {
+          "description": "The main selection's cost in this world.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "main_selection_feasible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "regret": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "selected": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        },
+        "world": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "world",
+        "weight",
+        "status"
+      ],
+      "type": "object"
+    },
+    "WorldValue": {
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "description": "Why this world has no value (a failed draw stays in the denominator).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "in_aggregate": {
+          "description": "The world's value entered the aggregate (relevant for a worst-case or CVaR tail).",
+          "type": "boolean"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        },
+        "world": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "world",
+        "weight",
+        "in_aggregate"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.decision-report/v1alpha1",
@@ -2854,6 +3214,17 @@
     },
     "provenance": {
       "$ref": "#/$defs/DecisionProvenance"
+    },
+    "reoptimization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReoptimizationResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`robustness.reoptimize_per_world` only."
     },
     "request": {
       "$ref": "#/$defs/DecisionRequest"

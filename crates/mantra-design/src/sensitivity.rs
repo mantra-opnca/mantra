@@ -16,6 +16,7 @@ use crate::bind::ResolvedDecision;
 use crate::evaluate::{error_of, CCriterion, CStat, Context, GroupOutput, Key, Slot};
 use crate::report::{Assignment, Denominators};
 use crate::request::{ErrorKind, ErrorReduction, Summary};
+use crate::worlds::aggregate;
 use mantra_data::{canonical_hash, compile_event_document, scenario_fingerprint, EventKind};
 use mantra_engine::derived_metrics::{MetricSensitivity, SensitivityStatus};
 use mantra_model::{DecisionSeedLayout, DoseSeedField};
@@ -248,24 +249,48 @@ keyed by source row, which must be unique across the decided subjects",
         let layout = self.seed_layout(point)?;
         let topology = self.topology_findings(&document, &layout);
         let disabled: BTreeSet<SubjectId> = topology.iter().map(|f| f.subject.clone()).collect();
-        let seeded = self.plan.with_decision_seeds(layout.clone());
-        let outputs = self.run_groups_on(&seeded, &population)?;
+        let world_outputs: Vec<std::result::Result<Vec<GroupOutput>, String>> = self
+            .worlds
+            .iter()
+            .map(|world| match &world.plan {
+                Ok(plan) => self
+                    .run_groups_on(&plan.with_decision_seeds(layout.clone()), &population)
+                    .map_err(|error| format!("{error}")),
+                Err(message) => Err(message.clone()),
+            })
+            .collect();
+        if let [Err(error)] = world_outputs.as_slice() {
+            return Err(MantraError::Numerical(error.clone()));
+        }
         let mut criteria = Vec::new();
         let mut gradients = Vec::new();
         let mut rows = Vec::new();
         for criterion in &self.criteria {
-            let result = self.evaluate_criterion(criterion, &outputs);
+            let result = self.evaluate_criterion_worlds(criterion, &world_outputs);
+            let single = world_outputs.len() == 1;
             let gradient = match result.value {
                 None => (
                     SensitivityStatus::NonDifferentiable,
                     Vec::new(),
                     result.not_evaluable.clone(),
                 ),
-                Some(value) => {
-                    self.criterion_gradient(criterion, &outputs, layout.dimension, &disabled, value)
+                Some(value) if single => {
+                    let outputs = world_outputs[0].as_ref().expect("checked above");
+                    self.criterion_gradient(criterion, outputs, layout.dimension, &disabled, value)
+                }
+                Some(_) => {
+                    self.world_gradient(criterion, &world_outputs, layout.dimension, &disabled)
                 }
             };
-            rows.push(self.criterion_rows(criterion, &outputs, layout.dimension, &disabled));
+            let mut all_rows: Vec<(f64, Vec<f64>)> = Vec::new();
+            let mut rows_ok = true;
+            for outputs in world_outputs.iter().flatten() {
+                match self.criterion_rows(criterion, outputs, layout.dimension, &disabled) {
+                    Some(mut r) => all_rows.append(&mut r),
+                    None => rows_ok = false,
+                }
+            }
+            rows.push((rows_ok && !all_rows.is_empty()).then_some(all_rows));
             criteria.push(result);
             gradients.push(gradient);
         }
@@ -277,6 +302,61 @@ keyed by source row, which must be unique across the decided subjects",
             rows,
             dimension: layout.dimension,
         })
+    }
+
+    /// The gradient of a criterion aggregated over several worlds: the aggregate's weights applied
+    /// to the members' gradients. A worst-case or CVaR boundary tie has no gradient.
+    fn world_gradient(
+        &self,
+        criterion: &CCriterion,
+        worlds: &[std::result::Result<Vec<GroupOutput>, String>],
+        dimension: usize,
+        disabled: &BTreeSet<SubjectId>,
+    ) -> (SensitivityStatus, Vec<f64>, Option<String>) {
+        let nondiff = |reason: String| {
+            (
+                SensitivityStatus::NonDifferentiable,
+                Vec::new(),
+                Some(reason),
+            )
+        };
+        let mut values = Vec::new();
+        let mut per_world = Vec::new();
+        for (world, outputs) in self.worlds.iter().zip(worlds) {
+            let Ok(outputs) = outputs else {
+                return nondiff(format!("world {} failed", world.id));
+            };
+            let Some(value) = self.evaluate_criterion(criterion, outputs).value else {
+                return nondiff(format!("world {} has no value", world.id));
+            };
+            values.push((world.weight, value));
+            per_world.push((outputs, value));
+        }
+        let agg = aggregate(self.aggregation, &criterion.spec, &values);
+        if agg.tie {
+            return nondiff(
+                "two worlds tie at the worst-case / tail boundary: the aggregate is not \
+differentiable there"
+                    .into(),
+            );
+        }
+        let mut gradient = vec![0.0; dimension];
+        for (member, weight) in agg.members.iter().zip(&agg.weights) {
+            let (outputs, value) = per_world[*member];
+            let (status, g, reason) =
+                self.criterion_gradient(criterion, outputs, dimension, disabled, value);
+            if status != SensitivityStatus::Differentiable {
+                return nondiff(format!(
+                    "world {}: {}",
+                    self.worlds[*member].id,
+                    reason.unwrap_or_else(|| "not differentiable".into())
+                ));
+            }
+            for (total, x) in gradient.iter_mut().zip(&g) {
+                *total += weight * x;
+            }
+        }
+        (SensitivityStatus::Differentiable, gradient, None)
     }
 
     /// The realisation rows `(metric, d metric / d coordinate)` behind a `target_loss` or

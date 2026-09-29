@@ -33,6 +33,50 @@ pub struct DecisionRequest {
     /// Differentiability policy for `decision_sensitivities` and the gradient optimizer.
     #[serde(default)]
     pub sensitivity: SensitivitySpec,
+    /// How the criteria are aggregated over the epistemic worlds of `parameter_treatment`
+    /// (parameter draws or structural scenarios). Ignored by `conditional_point_estimate`.
+    #[serde(default)]
+    pub robustness: RobustnessSpec,
+}
+
+/// Aggregation over parameter draws or structural scenarios (issue #66 stage 5). The
+/// aleatory population variability (`population`) and the epistemic worlds are separate axes: each
+/// world is evaluated over the same declared subjects and keyed variability draws (common random
+/// numbers across worlds and across candidates), the criterion is reduced within the world, and the
+/// per-world values are aggregated here.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RobustnessSpec {
+    /// `worst_case_over_draws` only: with a fraction `f` in (0, 1] the aggregate is the mean of the
+    /// worst `ceil(f n)` draws (CVaR); absent it is the single worst draw (minimax).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail_fraction: Option<f64>,
+    /// `scenario_set` only: the declared weight of each supplied scenario model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenarios: Vec<ScenarioWeight>,
+    #[serde(default)]
+    pub scenario_rule: ScenarioRule,
+    /// After the main strategy, re-run it separately in every world and report the distribution of
+    /// the selected decisions, their regret and constraint failures (draw-and-reoptimize).
+    #[serde(default)]
+    pub reoptimize_per_world: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScenarioWeight {
+    pub id: String,
+    pub weight: f64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioRule {
+    /// The weighted mean of the per-scenario criterion values.
+    #[default]
+    WeightedMean,
+    /// The worst scenario (minimax).
+    Minimax,
 }
 
 /// How a gradient in the decision coordinates is certified (issue #66 stage 3).
