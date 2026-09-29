@@ -238,6 +238,7 @@ impl<'a> Context<'a> {
         if request.criteria.is_empty() {
             return Err(invalid("a decision request needs at least one criterion"));
         }
+        crate::units::validate_units(plan, template, request)?;
         let binding = resolve(template, &request.decisions)?;
         if !for_sensitivity
             && matches!(

@@ -1334,5 +1334,42 @@ Evidence: `crates/mantra-engine/tests/unit_reparameterization.rs` authors one mo
 `h`/`mg`/`L` and in `min`/`ng`/`mL`, shows identical physical predictions after exact conversion,
 and rejects each model against the other's events.
 
-Not yet covered: `generic_ode` state/derivative units, absorption dose-source units, likelihood
-expression units, and adapter (PharmPy) unit certification.
+### `generic_ode`, dose sources and likelihoods
+
+A `generic_ode` component may declare `state_units`, a map from compartment id to unit. A declared
+state types the `state` leaf, and each `derivatives[i]` must then infer to `state_units[i] / time`;
+`initial_state` from an individual parameter must be in the state's unit, and `transit` dosing needs a
+`1/time` rate and a dimensionless bioavailability. The time unit the derivatives imply is recorded in
+`unit_report.implied_time_units`, and the model/data boundary compares it with the event document's
+time unit and the dosed compartment's state unit with its amount unit. A compartment with no declared
+unit is unverified, never assumed. A zero-order elimination rate must be an amount per time.
+
+`dose_values` slots sourced from an individual parameter must have the dimension of what they supply
+(amount = mass or amount of substance, rate = amount/time, duration and lag = time, bioavailability =
+dimensionless), and an amount must agree with the dosed compartment's state unit.
+
+With `endpoints[].unit` declared, `prediction`, `observation`, `lloq`, `uloq` and `lag` in a
+likelihood expression carry it. A built-in `additive_normal` or the additive part of a combined shape
+needs an SD in that unit, a proportional SD must be a plain number, and a `custom` likelihood's
+negative log density must be dimensionless. `ln` of a dimensioned argument is accepted inside a
+likelihood only (the density's normalization constant `ln σ`); `(y - pred)/σ` with σ in another scale is
+rejected as a scaled dimensionless number. A predicted compartment must agree with that compartment's
+declared state unit.
+
+### Decisions and derived metrics
+
+A derived-metric `scale.output_unit` must be UCUM, and when the endpoint declares a unit the factor must
+equal the conversion between the two (`mg/L` → `ug/L` is 1000). A decision variable's `unit` must be the
+event document's unit for the field it writes (`event_amount` in the amount unit, times and intervals in
+the time unit, `infusion_rate` in amount/time), and a criterion's `target`/`condition` unit must be the
+unit its metric is computed in (Cmax in the endpoint unit, an integral in endpoint unit × time, a time
+metric in the time unit). What cannot be derived (an endpoint with no unit, an event document with no
+units) is not checked.
+
+### PharmPy transport
+
+The adapter certificate classifies every unit it carries as `unit_preserved`, `unit_equivalent`,
+`unit_rescaled` (never accepted without an explicit conversion) or `unsupported`; a missing unit is never
+defaulted to `1`. Equivalence is decided by `mantra units FROM --to TO`, the same engine the compiler uses.
+
+Evidence, tables and figures: `validation/units/README.md`.

@@ -2587,7 +2587,7 @@
     },
     "Scale": {
       "additionalProperties": false,
-      "description": "An explicit multiplicative factor plus resulting unit label, recorded verbatim in the report's\nprovenance and never inferred or silently converted (the current `Unit` type validates a\nnon-empty symbol but performs no dimensional algebra).",
+      "description": "An explicit multiplicative factor plus the unit of the scaled trajectory, recorded verbatim in\nthe report's provenance and never inferred or silently converted. `output_unit` must be a UCUM\nunit (issue #71); when the endpoint declares a unit, it must be the same dimension and the\nfactor must equal the conversion between them (`mg/L` -> `ug/L` is `1000`).",
       "properties": {
         "factor": {
           "format": "double",

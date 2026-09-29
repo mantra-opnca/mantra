@@ -1307,6 +1307,13 @@ pub enum StructuralComponent {
         /// `InitialValueSource`. Compartments not named start at zero.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         initial_state: BTreeMap<SemanticId, InitialValueSource>,
+        /// Optional unit of each compartment's state (issue #71), keyed by compartment name. A
+        /// declared state unit lets the type-check verify `derivatives[i]` against
+        /// `state_units[compartments[i]] / time` and the model/data boundary compare an amount
+        /// state with the event document's amount unit. A compartment left out is unverified and
+        /// reported in `unit_report.unverified`, never assumed.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        state_units: BTreeMap<SemanticId, Unit>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -13327,6 +13334,7 @@ masking to the active one; pick one IOV representation"
                 derivatives,
                 dosing,
                 initial_state: _,
+                state_units: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -17127,6 +17135,19 @@ fn tukey_gh_substitute(
 }
 
 impl StructuralComponent {
+    /// The component's declared id, whatever its kind.
+    pub fn id(&self) -> &SemanticId {
+        match self {
+            Self::OneCompartmentLinear { id, .. }
+            | Self::GenericOde { id, .. }
+            | Self::MammillaryLinear { id, .. }
+            | Self::OneCompartmentMichaelisMenten { id, .. }
+            | Self::OneCompartmentZeroOrderElimination { id, .. }
+            | Self::TransitAbsorptionLinear { id, .. }
+            | Self::MatrixExponential { id, .. } => id,
+        }
+    }
+
     /// The component's declared `initial_state` (issue #105), whatever its kind.
     pub fn initial_state(&self) -> &BTreeMap<SemanticId, InitialValueSource> {
         match self {
@@ -22350,6 +22371,7 @@ got {a1}"
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Depot".into()), SemanticId("Central".into())],
@@ -22491,6 +22513,7 @@ got {a1}"
                 },
             }],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -23392,6 +23415,7 @@ got {a1}"
                 },
             }],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -23614,6 +23638,7 @@ got {a1}"
                 },
             }],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],

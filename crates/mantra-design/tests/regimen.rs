@@ -109,7 +109,16 @@ fn request(decision: Value, criteria: Value, strategy: Value) -> DecisionRequest
 }
 
 fn decision(kind: &str, selector: Value, domain: Value) -> Value {
-    json!({"id": "d", "kind": kind, "selector": selector, "domain": domain, "unit": "u"})
+    json!({"id": "d", "kind": kind, "selector": selector, "domain": domain, "unit": unit_of(kind)})
+}
+
+/// The event document's unit for the field a decision of `kind` writes (h / mg in these fixtures).
+fn unit_of(kind: &str) -> &'static str {
+    match kind {
+        "event_amount" => "mg",
+        "infusion_rate" => "mg/h",
+        _ => "h",
+    }
 }
 
 fn continuous(lower: f64, upper: f64) -> Value {

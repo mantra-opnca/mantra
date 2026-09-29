@@ -30,6 +30,7 @@ from pharmpy.model import (
 )
 
 from .expr import mantra_ast_to_sympy
+from . import units
 from .ir import MantraModelIR, load_mantra_ir
 
 
@@ -533,7 +534,7 @@ def to_pharmpy(
             if v_cand is None:
                 # Check if any parameter has role 'structural' and unit 'L'
                 for p in ir.parameters:
-                    if p.unit == "L":
+                    if units.is_volume(p.unit):
                         v_cand = sympy.Symbol(p.id)
                         break
             if v_cand is None:
@@ -678,10 +679,30 @@ def to_pharmpy(
                 "component": e.component,
                 "prediction": e.prediction,
                 "likelihood": {"kind": e.likelihood.kind, **e.likelihood.properties},
+                **({"unit": e.unit} if e.unit is not None else {}),
             }
             for e in ir.endpoints
         ],
     }
+    # PharmPy has no units, so the authored UCUM spellings travel in the metadata above. Each one is
+    # certified as preserved verbatim; a construct with no unit is unsupported, never defaulted.
+    for ip_kind, items in (
+        ("parameters", ir.parameters),
+        ("individual_parameters", ir.individual_parameters),
+    ):
+        for item in items:
+            certificate_entries.append(units.classify(f"{ip_kind}.{item.id}", item.unit, item.unit))
+    for component in ir.components:
+        for state, state_unit in (component.properties.get("state_units") or {}).items():
+            symbol = state_unit.get("symbol") if isinstance(state_unit, dict) else state_unit
+            certificate_entries.append(
+                units.classify(f"components.{component.id}.state.{state}", symbol, symbol)
+            )
+    for endpoint in ir.endpoints:
+        if endpoint.unit is not None:
+            certificate_entries.append(
+                units.classify(f"endpoints.{endpoint.id}", endpoint.unit, endpoint.unit)
+            )
     description_str = "MANTRA-METADATA:" + json.dumps(mantra_meta)
 
     model = Model.create(
@@ -698,7 +719,8 @@ def to_pharmpy(
         "adapter": "mantra-pharmpy",
         "adapter_version": "0.2.0",
         "accepted": all(
-            entry["class"] in ("exact", "equivalent_rewrite") for entry in certificate_entries
+            entry["class"] in ("exact", "equivalent_rewrite") or entry["class"] in units.ACCEPTED_UNIT_CLASSES
+            for entry in certificate_entries
         ),
         "entries": certificate_entries,
         "source_map": source_map,

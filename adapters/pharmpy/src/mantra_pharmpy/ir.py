@@ -73,6 +73,8 @@ class EndpointIR:
     component: str
     prediction: str | dict[str, Any]
     likelihood: LikelihoodIR
+    # The unit of the endpoint's observations and predictions (issue #71); optional on the wire.
+    unit: str | None = None
 
 
 @dataclass
@@ -195,6 +197,7 @@ def load_mantra_ir(
                 component=cid,
                 prediction=pred,
                 likelihood=LikelihoodIR(kind=lh_kind, properties=lh_props),
+                unit=_unit_symbol(ep.get("unit")),
             )
         )
 
@@ -246,10 +249,33 @@ def held_parameter_request_from_ir(ir: MantraModelIR) -> dict[str, Any] | None:
     return {"schema_version": HELD_PARAMETER_REQUEST_SCHEMA, "held": held}
 
 
+def _unit_symbol(unit: Any) -> str | None:
+    if isinstance(unit, dict):
+        return unit.get("symbol")
+    return unit if isinstance(unit, str) else None
+
+
 def dump_mantra_ir(
-    ir: MantraModelIR, target_schema: str = "mantra.model-package/v1alpha5"
+    ir: MantraModelIR,
+    target_schema: str = "mantra.model-package/v1alpha5",
+    missing_units: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Serialize MantraModelIR to a wire-format dictionary according to the target schema."""
+    """Serialize MantraModelIR to a wire-format dictionary according to the target schema.
+
+    A parameter or individual parameter with no unit is an error (issue #71): MANTRA requires one
+    and the adapter must not pick `1` on the model's behalf. A caller that can report the gap (the
+    PharmPy importer, whose source model has no units) passes `missing_units`; each such id is
+    appended to it and the wire package carries the placeholder `1`, which the caller's certificate
+    must then mark unsupported.
+    """
+    for kind, items in (("parameters", ir.parameters), ("individual_parameters", ir.individual_parameters)):
+        for item in items:
+            if item.unit is None:
+                if missing_units is None:
+                    raise ValueError(
+                        f"{kind}.{item.id} has no unit; refusing to assume `1`"
+                    )
+                missing_units.append(f"{kind}.{item.id}")
     parameters: list[dict[str, Any]] = []
     for p in ir.parameters:
         domain_val: Any = p.domain
@@ -263,7 +289,7 @@ def dump_mantra_ir(
         p_dict: dict[str, Any] = {
             "id": p.id,
             "value": p.value,
-            "unit": {"symbol": p.unit or "1"},
+            "unit": {"symbol": p.unit if p.unit is not None else "1"},
             "domain": domain_val,
             "role": p.role,
         }
@@ -286,7 +312,7 @@ def dump_mantra_ir(
             "id": ip.id,
             "expression": ip.expression,
         }
-        ip_dict["unit"] = {"symbol": ip.unit or "1"}
+        ip_dict["unit"] = {"symbol": ip.unit if ip.unit is not None else "1"}
         individual_parameters.append(ip_dict)
 
     components: list[dict[str, Any]] = []
@@ -301,14 +327,15 @@ def dump_mantra_ir(
     endpoints: list[dict[str, Any]] = []
     for ep in ir.endpoints:
         lh_dict = {"kind": ep.likelihood.kind, **ep.likelihood.properties}
-        endpoints.append(
-            {
-                "id": ep.id,
-                "component": ep.component,
-                "prediction": ep.prediction,
-                "likelihood": lh_dict,
-            }
-        )
+        endpoint: dict[str, Any] = {
+            "id": ep.id,
+            "component": ep.component,
+            "prediction": ep.prediction,
+            "likelihood": lh_dict,
+        }
+        if ep.unit is not None:
+            endpoint["unit"] = {"symbol": ep.unit}
+        endpoints.append(endpoint)
 
     return {
         "schema_version": target_schema,

@@ -4770,6 +4770,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -4893,6 +4894,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],

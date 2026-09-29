@@ -35,7 +35,9 @@ const SIGMA_PROP: f64 = 0.15;
 const OMEGA: f64 = 0.09;
 
 fn parameter(id: &str, value: f64, role: &str, domain: &str) -> Value {
-    json!({"id": id, "value": value, "unit": {"symbol": "1/h"}, "domain": domain, "role": role})
+    // A proportional residual SD is a plain number; the other coordinates are rates.
+    let unit = if id == "SIGMA_PROP" { "1" } else { "1/h" };
+    json!({"id": id, "value": value, "unit": {"symbol": unit}, "domain": domain, "role": role})
 }
 
 fn endpoint_parent() -> Value {

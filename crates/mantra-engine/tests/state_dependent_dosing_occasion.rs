@@ -1079,13 +1079,19 @@ fn model_sourced_timing_stays_rejected_with_occasion_effects() {
         ("lag", json!({"source": "literal", "value": 0.5})),
         ("rate", json!({"source": "literal", "value": 10.0})),
         ("duration", json!({"source": "literal", "value": 1.0})),
-        ("lag", json!({"source": "individual", "id": "AMT_i"})),
+        ("lag", json!({"source": "individual", "id": "LAG_i"})),
     ] {
         for document in [
             occasion_document("analytical", Sources::Both, true),
             iov_document(Sources::Both),
         ] {
             let mut document = document;
+            // A lag sourced from an individual parameter needs a parameter in a unit of time.
+            document["scientific_model"]["individual_parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"id": "LAG_i", "unit": {"symbol": "h"},
+                             "expression": {"op": "constant", "value": 0.5}}));
             document["scientific_model"]["dose_values"][slot] = source.clone();
             let error = compile(&document).unwrap_err();
             assert!(

@@ -16,3 +16,8 @@ This product is not affiliated with, sponsored by, or endorsed by the Regenstrie
 the UCUM Organization. Whether compiled tables derived from the UCUM essence file are a derivative
 work under that licence has not been reviewed by counsel; that review is open before public binary
 distribution (issue #71).
+
+The engine treats `mol` as dimensionless, as UCUM does. MANTRA keeps amount of substance a separate
+dimension with a small tokenizer of its own over the already-validated code (`mantra_types::units`);
+a native amount-of-substance dimension in the engine would remove it. No upstream request has been
+filed.

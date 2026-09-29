@@ -18,6 +18,7 @@ from .fingerprint import (
     compute_prediction_fingerprint,
     evaluate_pharmpy_predictions,
 )
+from . import units
 from .from_pharmpy import from_pharmpy
 from .ir import (
     MantraModelIR,
@@ -70,6 +71,19 @@ def export_envelope(
     # Round-trip back to MANTRA to verify fixed-point stability
     reconstructed_pkg, reconstructed_cert = from_pharmpy(model)
 
+    # Units are certified against the round trip itself, before any fallback to the source package
+    # could hide a lost or altered unit (issue #71).
+    unit_entries = units.certify(package, reconstructed_pkg)
+    uncertified = [e for e in unit_entries if e["class"] not in units.ACCEPTED_UNIT_CLASSES]
+    if uncertified:
+        raise ValueError(
+            "unit translation not certified: "
+            + "; ".join(f"{e['construct']} ({e['class']}): {e['explanation']}" for e in uncertified)
+        )
+    cert["entries"] = [
+        e for e in cert["entries"] if not e["construct"].startswith("units.")
+    ] + unit_entries
+
     source_hash = canonical_hash(package)
     dest_hash = canonical_hash(reconstructed_pkg)
     if source_hash != dest_hash:
@@ -114,7 +128,8 @@ def import_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
         "lossy_approved": False,
         "accepted": envelope["source_hash"] == destination_hash
         and all(
-            entry["class"] in {"exact", "equivalent_rewrite"} for entry in envelope["translation"]
+            entry["class"] in {"exact", "equivalent_rewrite"} | units.ACCEPTED_UNIT_CLASSES
+            for entry in envelope["translation"]
         ),
     }
     return package, certificate

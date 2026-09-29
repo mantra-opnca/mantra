@@ -73,13 +73,22 @@ fn at(request: &DecisionRequest, point: &Assignment) -> DecisionSensitivityRepor
     .unwrap()
 }
 
+/// The event document's unit for the field a decision of `kind` writes (h / mg in these fixtures).
+fn unit_of(kind: &str) -> &'static str {
+    match kind {
+        "event_amount" => "mg",
+        "infusion_rate" => "mg/h",
+        _ => "h",
+    }
+}
+
 fn point(id: &str, values: &[f64]) -> Assignment {
     Assignment::from([(id.to_string(), values.to_vec())])
 }
 
 fn continuous(kind: &str, lower: f64, upper: f64) -> Value {
     json!({"id": "d", "kind": kind, "selector": {"kind": "all_doses"},
-            "domain": {"kind": "continuous", "lower": lower, "upper": upper}, "unit": "x"})
+            "domain": {"kind": "continuous", "lower": lower, "upper": upper}, "unit": unit_of(kind)})
 }
 
 /// Central difference of criterion `index`'s value along coordinate `k` (step `h`).
@@ -318,7 +327,7 @@ fn infusion_rate_duration_and_amount_decisions_follow_the_consistency_rule_on_ge
         let (model, document, hash) = ode_fixtures(dose);
         let request = request(
             json!({"id": "d", "kind": kind, "selector": {"kind": "all_doses"},
-                    "domain": {"kind": "continuous", "lower": lower, "upper": 500.0}, "unit": "x"}),
+                    "domain": {"kind": "continuous", "lower": lower, "upper": 500.0}, "unit": unit_of(kind)}),
             json!([loss(
                 "auc",
                 json!({"kind": "integral"}),

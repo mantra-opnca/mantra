@@ -4523,6 +4523,13 @@
             "kind": {
               "const": "generic_ode",
               "type": "string"
+            },
+            "state_units": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Unit"
+              },
+              "description": "Optional unit of each compartment's state (issue #71), keyed by compartment name. A\ndeclared state unit lets the type-check verify `derivatives[i]` against\n`state_units[compartments[i]] / time` and the model/data boundary compare an amount\nstate with the event document's amount unit. A compartment left out is unverified and\nreported in `unit_report.unverified`, never assumed.",
+              "type": "object"
             }
           },
           "required": [

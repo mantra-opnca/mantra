@@ -268,6 +268,47 @@ fn an_explicit_scale_multiplies_the_trajectory_and_states_its_unit() {
 }
 
 #[test]
+fn a_scale_must_be_the_conversion_between_the_endpoint_unit_and_its_output_unit() {
+    // The endpoint declares mg/L (issue #71), so `mg/L -> ug/L` is exactly 1000.
+    let text = std::str::from_utf8(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap()
+    .replace(
+        r#""prediction": "central_concentration", "#,
+        r#""prediction": "central_concentration", "unit": {"symbol": "mg/L"}, "#,
+    );
+    let model = load_model_package(text.as_bytes())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let (_, population, hash) = fixture();
+    let attempt = |factor: f64, unit: &str| {
+        let mut scaled = request(vec![("cmax", MetricKind::Maximum)], 24.0);
+        scaled.target.scale = Some(Scale {
+            factor,
+            output_unit: unit.into(),
+        });
+        compute_derived_metrics(
+            &model,
+            &population,
+            &scaled,
+            &RuntimePolicy::default(),
+            &hash,
+        )
+    };
+    assert!(attempt(1000.0, "ug/L").is_ok());
+    assert!(attempt(1000.0, "ng/mL").is_ok());
+    let wrong_factor = attempt(100.0, "ug/L").unwrap_err().to_string();
+    assert!(wrong_factor.contains("does not convert"), "{wrong_factor}");
+    let wrong_dimension = attempt(1000.0, "ug").unwrap_err().to_string();
+    assert!(wrong_dimension.contains("dimension"), "{wrong_dimension}");
+    let not_ucum = attempt(1000.0, "ug*h").unwrap_err().to_string();
+    assert!(not_ucum.contains("output_unit"), "{not_ucum}");
+}
+
+#[test]
 fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     let (model, population, hash) = fixture();
     let typical = run(&request(vec![("auc", MetricKind::Integral)], 24.0));
@@ -1598,7 +1639,7 @@ fn ode_output_integral_honours_the_declared_scale_and_a_tighter_tolerance_moves_
     );
     scaled.target.scale = Some(Scale {
         factor: 1000.0,
-        output_unit: "ug*h".into(),
+        output_unit: "ug".into(),
     });
     let (value, _) = auc_of(&mm_metric(&doses, &scaled, &policy).unwrap(), "auc");
     assert!((value - 1000.0 * exact).abs() < 1e-6 * 1000.0 * exact);

@@ -19,7 +19,7 @@
 //! Anything the model does not declare is listed in the report rather than passed silently.
 
 use mantra_data::CanonicalEventUnits;
-use mantra_model::{ExecutableModelPlan, PredictionSource, StructuralComponent};
+use mantra_model::{ExecutableModelPlan, GenericOdeDosing, PredictionSource, StructuralComponent};
 use mantra_types::units::{engine, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 
@@ -181,11 +181,79 @@ events' amount unit `{}`",
                         .push("k0: amount/time agrees with the events".into());
                 }
             }
-            S::GenericOde { .. } => self.report.unverified.push(
-                "generic_ode: states and derivatives declare no units, so their scale against the \
-events is not verified"
-                    .into(),
-            ),
+            S::GenericOde {
+                id,
+                dosing,
+                state_units,
+                ..
+            } => {
+                let prefix = format!("generic_ode {}:", id.0);
+                let implied: Vec<_> = self
+                    .plan
+                    .unit_report
+                    .implied_time_units
+                    .iter()
+                    .filter(|(label, _)| label.starts_with(&prefix))
+                    .cloned()
+                    .collect();
+                if implied.is_empty() {
+                    self.report.unverified.push(format!(
+                        "generic_ode {}: no derivative has a declared state unit (state_units), so \
+its scale against the events is not verified",
+                        id.0
+                    ));
+                }
+                for (label, time) in implied {
+                    if !same(&time, &self.time) {
+                        return Err(self.model_err(format!(
+                            "{label} implies a time unit of scale {:e} s but the events use `{}` \
+(scale {:e} s); convert the events (data binding) or re-declare the model",
+                            time.scale(),
+                            self.units.time,
+                            self.time.scale()
+                        )));
+                    }
+                    self.report.verified.push(format!(
+                        "{label}: time unit agrees with `{}`",
+                        self.units.time
+                    ));
+                }
+                let (target, transit_rate) = match dosing {
+                    GenericOdeDosing::Direct { dose_compartment } => (dose_compartment, None),
+                    GenericOdeDosing::Transit {
+                        target_compartment,
+                        rate,
+                        ..
+                    } => (target_compartment, Some(rate)),
+                };
+                if let Some(rate) = transit_rate.and_then(|id| self.declared(id)) {
+                    self.check_rate("transit rate", rate)?;
+                }
+                // A dose adds its recorded amount to the dosed compartment's state unchanged, so
+                // that state must be in the events' amount unit.
+                if let Some(unit) = state_units.get(target) {
+                    let state = unit.signature().map_err(|e| {
+                        MantraError::Validation(format!("state {} unit: {e}", target.0))
+                    })?;
+                    if !same(&state, &self.amount) {
+                        return Err(self.model_err(format!(
+                            "generic_ode {}: dosed compartment `{}` is declared in `{}` but the \
+events' amount unit is `{}`",
+                            id.0, target.0, unit.symbol, self.units.amount
+                        )));
+                    }
+                    self.report.verified.push(format!(
+                        "generic_ode {}: dosed state `{}` agrees with the events' amount unit",
+                        id.0, target.0
+                    ));
+                } else {
+                    self.report.unverified.push(format!(
+                        "generic_ode {}: dosed compartment `{}` declares no state unit, so the dose \
+amount scale is not verified",
+                        id.0, target.0
+                    ));
+                }
+            }
         }
         Ok(())
     }
@@ -231,7 +299,8 @@ concentration unit is `{}`",
                         .plan
                         .model
                         .components
-                        .first()
+                        .iter()
+                        .find(|c| c.id() == &endpoint.component)
                         .and_then(|c| self.volume_of(c))
                     {
                         let implied_amount = sig
@@ -380,5 +449,57 @@ mod tests {
     fn an_undeclared_endpoint_unit_is_reported_not_assumed() {
         let report = validate_plan_against_units(&plan(ORAL), &units("h", "mg", "mg/L")).unwrap();
         assert!(report.unverified.iter().any(|u| u.contains("endpoint DV")));
+    }
+
+    const ODE: &str = include_str!("../../../fixtures/generic_ode_transit_fixed_n.model.json");
+
+    fn ode_with_state_unit(symbol: &str) -> ExecutableModelPlan {
+        let text = ODE.replacen(
+            r#""dosing": {"#,
+            &format!(r#""state_units": {{"Central": {{"symbol": "{symbol}"}}}}, "dosing": {{"#),
+            1,
+        );
+        plan(text.as_bytes())
+    }
+
+    #[test]
+    fn a_generic_ode_with_declared_state_units_is_verified_against_the_events() {
+        let p = ode_with_state_unit("mg");
+        let report = validate_plan_against_units(&p, &units("h", "mg", "mg/L")).expect("agrees");
+        assert!(
+            report
+                .verified
+                .iter()
+                .any(|v| v.contains("generic_ode PK: d(Central)/dt")),
+            "{report:?}"
+        );
+        assert!(report
+            .verified
+            .iter()
+            .any(|v| v.contains("dosed state `Central`")));
+        assert!(report.verified.iter().any(|v| v.contains("transit rate")));
+        // Events in minutes: the derivative's implied time unit (h) no longer agrees.
+        let minutes = validate_plan_against_units(&p, &units("min", "mg", "mg/L"))
+            .unwrap_err()
+            .to_string();
+        assert!(minutes.contains("time unit"), "{minutes}");
+        // Events dosed in ug: the dosed state (mg) is in a different scale.
+        let amount = validate_plan_against_units(&p, &units("h", "ug", "mg/L"))
+            .unwrap_err()
+            .to_string();
+        assert!(amount.contains("dosed compartment"), "{amount}");
+    }
+
+    #[test]
+    fn an_undeclared_generic_ode_is_reported_not_assumed() {
+        let report =
+            validate_plan_against_units(&plan(ODE.as_bytes()), &units("h", "mg", "mg/L")).unwrap();
+        assert!(
+            report
+                .unverified
+                .iter()
+                .any(|u| u.contains("generic_ode PK")),
+            "{report:?}"
+        );
     }
 }

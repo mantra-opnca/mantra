@@ -9,6 +9,7 @@ import sympy
 
 from pharmpy.model import JointNormalDistribution, Model, NormalDistribution
 
+from . import units
 from .expr import sympy_to_mantra_ast
 from .ir import (
     ComponentIR,
@@ -404,6 +405,7 @@ def from_pharmpy(
                     kind=e["likelihood"]["kind"],
                     properties={k: v for k, v in e["likelihood"].items() if k != "kind"},
                 ),
+                unit=e.get("unit"),
             )
             for e in mantra_meta["endpoints"]
         ]
@@ -424,7 +426,12 @@ def from_pharmpy(
         capability_requirements=cap_reqs,
     )
 
-    package = dump_mantra_ir(mantra_ir, target_schema=target_schema)
+    # PharmPy carries no units, so a model that did not come through `to_pharmpy` has none. Each
+    # missing unit is reported as unsupported in the certificate; none is assumed (issue #71).
+    missing_units: list[str] = []
+    package = dump_mantra_ir(mantra_ir, target_schema=target_schema, missing_units=missing_units)
+    for construct in missing_units:
+        certificate_entries.append(units.classify(construct, None, None))
     # Issue #199: `dump_mantra_ir` never writes `fix` into the package itself (MANTRA's
     # `PopulationParameter` has no such field — holding lives outside `ScientificModel` entirely,
     # as a sidecar analysis-request artifact). A fixed PharmPy parameter's status is carried here
@@ -435,7 +442,11 @@ def from_pharmpy(
     certificate = {
         "adapter": "mantra-pharmpy",
         "adapter_version": "0.2.0",
-        "accepted": True,
+        "accepted": all(
+            entry["class"] in ("exact", "equivalent_rewrite")
+            or entry["class"] in units.ACCEPTED_UNIT_CLASSES
+            for entry in certificate_entries
+        ),
         "entries": certificate_entries,
         "source_map": source_map,
         "held_parameter_request": held_request,

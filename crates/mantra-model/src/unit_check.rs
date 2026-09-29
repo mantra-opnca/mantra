@@ -18,13 +18,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use mantra_types::units::{UnitDimension, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 
-use crate::{Expression, ScientificModel, StructuralComponent};
+use crate::{
+    DoseValueSource, Endpoint, Expression, GenericOdeDosing, InitialValueSource,
+    ObservationLikelihood, PredictionSource, ScientificModel, StructuralComponent,
+};
 
 /// What the unit check could and could not establish.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct UnitReport {
     /// Human-readable notes for every place the check could not verify a unit.
     pub unverified: Vec<String>,
+    /// For each `generic_ode` derivative whose state unit is declared and whose right-hand side
+    /// has a known unit, the time unit that pair implies (`state / derivative`). The model alone
+    /// cannot say which time unit the events use, so the model/data boundary compares these with
+    /// the event document's canonical time unit.
+    pub implied_time_units: Vec<(String, UnitSignature)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,6 +54,16 @@ struct Checker<'a> {
     /// The parameter currently being checked, for messages.
     subject: String,
     notes: BTreeSet<String>,
+    /// Declared `generic_ode` state units by compartment id (issue #71).
+    states: BTreeMap<&'a SemanticId, UnitSignature>,
+    /// The endpoint unit bound to the `prediction`/`observation`/`lloq`/`uloq` leaves while a
+    /// likelihood expression is checked; `Free` outside a likelihood.
+    endpoint_unit: Ty,
+    /// Inside a likelihood, `ln` of a dimensioned argument is the density's normalization
+    /// constant (`ln(2*pi*sigma^2)`): the density has units of 1/y, so its NLL is defined up to
+    /// `ln` of the unit. It is accepted there and its result is a plain number.
+    in_likelihood: bool,
+    implied_times: Vec<(String, UnitSignature)>,
 }
 
 impl Checker<'_> {
@@ -148,15 +166,10 @@ impl Checker<'_> {
             | E::HasCovariateOccurred { .. }
             | E::CategoricalCovariateEquals { .. }
             | E::MixtureClassEquals { .. } => dimensionless,
-            E::State { .. }
-            | E::Prediction
-            | E::Observation
-            | E::Lloq
-            | E::Uloq
-            | E::Lag
-            | E::Dt
-            | E::Summary { .. }
-            | E::Covariate { .. } => {
+            E::State { id } => self.states.get(id).map_or(Ty::Free, |s| Ty::Known(*s)),
+            // The previous observed value of the same endpoint is in the endpoint's unit.
+            E::Prediction | E::Observation | E::Lloq | E::Uloq | E::Lag => self.endpoint_unit,
+            E::Dt | E::Summary { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(
                         "{}: covariate `{}` has no declared unit",
@@ -273,7 +286,9 @@ impl Checker<'_> {
             | E::LogNdtr { arg }
             | E::Softplus { arg } => {
                 let t = self.infer(arg)?;
-                self.require_dimensionless(transcendental_name(expression), t)?;
+                if !(self.in_likelihood && matches!(expression, E::Log { .. })) {
+                    self.require_dimensionless(transcendental_name(expression), t)?;
+                }
                 // The result is a plain number, so `CL = exp(LOG_CL + eta)` — a log-scale
                 // parameterization whose reference unit is the declared one — is accepted and
                 // reported as an assumed-unit literal, while `exp(CL)` is still rejected above.
@@ -409,11 +424,32 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
             parse(&p.unit, &format!("individual parameter {}", p.id.0))?,
         );
     }
+    let mut states = BTreeMap::new();
+    for component in &model.components {
+        if let StructuralComponent::GenericOde {
+            id, state_units, ..
+        } = component
+        {
+            for (compartment, unit) in state_units {
+                states.insert(
+                    compartment,
+                    parse(
+                        unit,
+                        &format!("generic_ode {} state {}", id.0, compartment.0),
+                    )?,
+                );
+            }
+        }
+    }
     let mut checker = Checker {
         fixed,
         individual,
         subject: String::new(),
         notes: BTreeSet::new(),
+        states,
+        endpoint_unit: Ty::Free,
+        in_likelihood: false,
+        implied_times: Vec::new(),
     };
     for p in &model.individual_parameters {
         checker.subject = format!("individual parameter {}", p.id.0);
@@ -447,10 +483,17 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
         }
     }
     for component in &model.components {
-        check_component(&checker, component)?;
+        check_component(&mut checker, component)?;
+    }
+    if let Some(sources) = &model.dose_values {
+        check_dose_values(&mut checker, model, sources)?;
+    }
+    for endpoint in &model.endpoints {
+        check_endpoint(&mut checker, endpoint)?;
     }
     Ok(UnitReport {
         unverified: checker.notes.into_iter().collect(),
+        implied_time_units: checker.implied_times,
     })
 }
 
@@ -472,7 +515,311 @@ fn dim(exps: [i8; 8]) -> UnitDimension {
     out
 }
 
-fn check_component(c: &Checker, component: &StructuralComponent) -> Result<()> {
+fn time_dimension() -> UnitDimension {
+    dim([0, 1, 0, 0, 0, 0, 0, 0])
+}
+
+/// An amount is a mass or an amount of substance — never a count, and the two are distinct.
+fn is_amount(d: UnitDimension) -> bool {
+    d == dim([0, 0, 1, 0, 0, 0, 0, 0]) || d == dim([0, 0, 0, 0, 0, 0, 0, 1])
+}
+
+fn is_amount_rate(d: UnitDimension) -> bool {
+    d.checked_mul(time_dimension()).is_ok_and(is_amount)
+}
+
+impl Checker<'_> {
+    fn lookup(&self, id: &SemanticId) -> Option<UnitSignature> {
+        self.individual
+            .get(id)
+            .or_else(|| self.fixed.get(id))
+            .copied()
+    }
+
+    fn require_amount_rate(&self, component: &str, role: &str, id: &SemanticId) -> Result<()> {
+        match self.lookup(id) {
+            Some(sig) if !is_amount_rate(sig.dimension()) => Err(MantraError::Validation(format!(
+                "unit check, component {component}: {role} `{}` has {} but must be an amount per time",
+                id.0,
+                Self::describe(&Ty::Known(sig))
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// `id` must be exactly `expected` (dimension and scale) when both are known.
+    fn require_unit(&self, subject: &str, role: &str, id: &SemanticId, expected: Ty) -> Result<()> {
+        let (Some(sig), Ty::Known(want)) = (self.lookup(id), expected) else {
+            return Ok(());
+        };
+        if same_unit(&sig, &want) {
+            return Ok(());
+        }
+        let hint = if sig.is_commensurable(&want) {
+            " (same dimension, different scale: convert explicitly)"
+        } else {
+            ""
+        };
+        Err(MantraError::Validation(format!(
+            "unit check, {subject}: {role} `{}` has {} but must have {}{hint}",
+            id.0,
+            Self::describe(&Ty::Known(sig)),
+            Self::describe(&expected)
+        )))
+    }
+
+    /// A likelihood expression's contribution is a negative log density: a plain number.
+    fn require_plain_number(&self, what: &str, ty: Ty) -> Result<()> {
+        self.require_dimensionless(what, ty)
+    }
+}
+
+fn check_generic_ode(
+    c: &mut Checker<'_>,
+    id: &SemanticId,
+    compartments: &[SemanticId],
+    derivatives: &[Expression],
+    dosing: &GenericOdeDosing,
+    initial_state: &BTreeMap<SemanticId, InitialValueSource>,
+) -> Result<()> {
+    for (compartment, derivative) in compartments.iter().zip(derivatives) {
+        c.subject = format!("generic_ode {}: d({})/dt", id.0, compartment.0);
+        let ty = c.infer(derivative)?;
+        let state = c.states.get(compartment).copied();
+        match (state, ty) {
+            (Some(state), Ty::Known(rhs)) => {
+                let implied = state.div(&rhs).map_err(|e| c.err(e))?;
+                if implied.dimension() != time_dimension() {
+                    return Err(c.err(format!(
+                        "the state has {} so its derivative must have that per time, found {}",
+                        Checker::describe(&Ty::Known(state)),
+                        Checker::describe(&ty)
+                    )));
+                }
+                c.implied_times.push((c.subject.clone(), implied));
+            }
+            (Some(_), _) => {
+                c.notes.insert(format!(
+                    "{}: derivative unit not verified (expression depends on undeclared units)",
+                    c.subject
+                ));
+            }
+            (None, _) => {
+                c.notes.insert(format!(
+                    "{}: state `{}` declares no unit (state_units), so its derivative is not verified",
+                    c.subject, compartment.0
+                ));
+            }
+        }
+    }
+    for (compartment, source) in initial_state {
+        c.subject = format!("generic_ode {}: initial state {}", id.0, compartment.0);
+        if let (InitialValueSource::Individual { id: source_id }, Some(state)) =
+            (source, c.states.get(compartment).copied())
+        {
+            c.require_unit(
+                &c.subject.clone(),
+                "initial amount",
+                source_id,
+                Ty::Known(state),
+            )?;
+        }
+    }
+    let subject = format!("generic_ode {}", id.0);
+    if let GenericOdeDosing::Transit {
+        rate,
+        bioavailability,
+        ..
+    } = dosing
+    {
+        c.require_role(
+            &subject,
+            "transit rate",
+            rate,
+            dim([0, -1, 0, 0, 0, 0, 0, 0]),
+        )?;
+        if let Some(f) = bioavailability {
+            c.require_role(&subject, "bioavailability", f, UnitDimension::DIMENSIONLESS)?;
+        }
+    }
+    Ok(())
+}
+
+/// Model-level dose-quantity sources (issue #99): an `Individual` value must have the dimension
+/// of the quantity it supplies, and an amount must agree with the dosed compartment's state unit.
+fn check_dose_values(
+    c: &mut Checker<'_>,
+    model: &ScientificModel,
+    sources: &crate::DoseValueSources,
+) -> Result<()> {
+    let dosed = model
+        .components
+        .iter()
+        .find_map(|component| match component {
+            StructuralComponent::GenericOde {
+                dosing:
+                    GenericOdeDosing::Direct {
+                        dose_compartment: target,
+                    }
+                    | GenericOdeDosing::Transit {
+                        target_compartment: target,
+                        ..
+                    },
+                ..
+            } => c.states.get(target).copied(),
+            _ => None,
+        });
+    for (slot, source) in sources.declared() {
+        let DoseValueSource::Individual { id } = source else {
+            continue;
+        };
+        let subject = format!("dose_values.{slot}");
+        let Some(sig) = c.lookup(id) else { continue };
+        let ok = match slot {
+            "amount" => is_amount(sig.dimension()),
+            "rate" => is_amount_rate(sig.dimension()),
+            "duration" | "lag" => sig.dimension() == time_dimension(),
+            _ => sig.is_dimensionless(),
+        };
+        if !ok {
+            return Err(MantraError::Validation(format!(
+                "unit check, {subject}: `{}` has {} which is not a valid {slot}",
+                id.0,
+                Checker::describe(&Ty::Known(sig))
+            )));
+        }
+        if slot == "amount" {
+            if let Some(state) = dosed {
+                c.require_unit(&subject, "amount", id, Ty::Known(state))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_endpoint(c: &mut Checker<'_>, endpoint: &Endpoint) -> Result<()> {
+    c.subject = format!("endpoint {}", endpoint.id.0);
+    let unit = endpoint
+        .unit
+        .as_ref()
+        .map(|u| parse(u, &c.subject))
+        .transpose()?;
+    if unit.is_none() {
+        c.notes.insert(format!(
+            "{}: declares no unit, so its likelihood is not unit-checked",
+            c.subject
+        ));
+    }
+    if let (PredictionSource::Compartment { id }, Some(u)) = (&endpoint.prediction, unit) {
+        if let Some(state) = c.states.get(id) {
+            if !same_unit(state, &u) {
+                return Err(c.err(format!(
+                    "predicts compartment `{}` with {} but declares the unit {}",
+                    id.0,
+                    Checker::describe(&Ty::Known(*state)),
+                    Checker::describe(&Ty::Known(u))
+                )));
+            }
+        }
+    }
+    c.endpoint_unit = unit.map_or(Ty::Free, Ty::Known);
+    c.in_likelihood = true;
+    let result = check_likelihood(c, &endpoint.likelihood);
+    c.in_likelihood = false;
+    c.endpoint_unit = Ty::Free;
+    result
+}
+
+fn check_likelihood(c: &mut Checker<'_>, likelihood: &ObservationLikelihood) -> Result<()> {
+    use ObservationLikelihood as L;
+    let subject = c.subject.clone();
+    let none = UnitDimension::DIMENSIONLESS;
+    match likelihood {
+        L::AdditiveNormal { sigma_add } => {
+            c.require_unit(&subject, "additive residual SD", sigma_add, c.endpoint_unit)?;
+        }
+        L::ProportionalNormal { sigma_prop } => {
+            c.require_role(&subject, "proportional residual SD", sigma_prop, none)?;
+        }
+        L::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        }
+        | L::CombinedSdNormal {
+            sigma_add,
+            sigma_prop,
+        } => {
+            c.require_unit(&subject, "additive residual SD", sigma_add, c.endpoint_unit)?;
+            c.require_role(&subject, "proportional residual SD", sigma_prop, none)?;
+        }
+        L::Custom {
+            observed_nll,
+            censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
+            fisher_weight,
+            expected_observation,
+            ..
+        } => {
+            for (what, expression) in [
+                ("observed_nll", Some(observed_nll)),
+                ("censored_nll", censored_nll.as_ref()),
+                ("right_censored_nll", right_censored_nll.as_deref()),
+                ("interval_censored_nll", interval_censored_nll.as_deref()),
+            ] {
+                let Some(expression) = expression else {
+                    continue;
+                };
+                c.subject = format!("{subject}, {what}");
+                let ty = c.infer(expression)?;
+                c.require_plain_number(&format!("{what} (a negative log density)"), ty)?;
+            }
+            if let Some(expression) = expected_observation {
+                c.subject = format!("{subject}, expected_observation");
+                let ty = c.infer(expression)?;
+                c.unify(
+                    "expected_observation against the endpoint unit",
+                    &[ty, c.endpoint_unit],
+                )?;
+            }
+            if let Some(expression) = fisher_weight {
+                c.subject = format!("{subject}, fisher_weight");
+                let ty = c.infer(expression)?;
+                if let (Ty::Known(w), Ty::Known(u)) = (ty, c.endpoint_unit) {
+                    let want = u.powi(-2).map_err(|e| c.err(e))?;
+                    if !same_unit(&w, &want) {
+                        return Err(c.err(format!(
+                            "the Fisher weight of the prediction must have {} but has {}",
+                            Checker::describe(&Ty::Known(want)),
+                            Checker::describe(&ty)
+                        )));
+                    }
+                }
+            }
+            c.subject = subject;
+        }
+        L::AggregateLikelihood { terms } => {
+            for term in terms {
+                let outer = c.endpoint_unit;
+                // A term scoring a declared summary statistic reads that statistic as its
+                // `observation`; the model declares no unit for a statistic.
+                if matches!(
+                    term.observation,
+                    crate::AggregateObservationSource::Summary { .. }
+                ) {
+                    c.endpoint_unit = Ty::Free;
+                }
+                let result = check_likelihood(c, &term.likelihood);
+                c.endpoint_unit = outer;
+                result?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn check_component(c: &mut Checker<'_>, component: &StructuralComponent) -> Result<()> {
     use StructuralComponent as S;
     let volume = dim([3, 0, 0, 0, 0, 0, 0, 0]);
     let time_inv = dim([0, -1, 0, 0, 0, 0, 0, 0]);
@@ -555,9 +902,22 @@ fn check_component(c: &Checker, component: &StructuralComponent) -> Result<()> {
                 c.require_role(&n, "elimination rate", &e.rate, time_inv)?;
             }
         }
-        // Zero-order elimination (amount/time), generic-ODE derivatives and absorption dose
-        // sources need state, dose and endpoint units the model does not yet declare.
-        _ => {}
+        S::OneCompartmentZeroOrderElimination {
+            id, k0, volume: v, ..
+        } => {
+            let n = name(id);
+            c.require_role(&n, "volume", v, volume)?;
+            // The kernel is dA/dt = -k0: an amount per time whichever amount unit the model uses.
+            c.require_amount_rate(&n, "zero-order elimination rate", k0)?;
+        }
+        S::GenericOde {
+            id,
+            compartments,
+            derivatives,
+            dosing,
+            initial_state,
+            ..
+        } => check_generic_ode(c, id, compartments, derivatives, dosing, initial_state)?,
     }
     Ok(())
 }

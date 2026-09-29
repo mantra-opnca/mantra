@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
-use mantra_api::{bundle, data, design, engine, fit, geometry, information, model};
+use mantra_api::{bundle, data, design, engine, fit, geometry, information, model, types};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -97,6 +97,16 @@ enum Command {
         model: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+    },
+    /// Parse a UCUM unit (and optionally compare it with a second one) under the same engine the
+    /// compiler uses (issue #71): its dimension and scale in SI base units, and whether the two
+    /// are commensurable and by what factor (`x [from] = factor * x [to]`). An unparseable unit is
+    /// reported as `valid: false` with the reason, not as a process failure; adapters use this to
+    /// certify a unit translation instead of comparing spellings.
+    Units {
+        from: String,
+        #[arg(long)]
+        to: Option<String>,
     },
     /// Resolve a model's occasion-level rule against an event document: per-subject occasions,
     /// groups, structural informativeness, and design warnings (issue #52).
@@ -1317,6 +1327,32 @@ fn run(cli: Cli) -> Result<()> {
             let package = loaded.package;
             let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms});
             write_json(&report, output.as_deref())?;
+        }
+        Command::Units { from, to } => {
+            let describe = |symbol: &str| match types::Unit::new(symbol).and_then(|u| u.signature())
+            {
+                Ok(signature) => json!({
+                    "symbol": symbol,
+                    "valid": true,
+                    "dimension": signature.dimension().to_string(),
+                    "scale": signature.scale(),
+                    "dimensionless": signature.is_dimensionless(),
+                }),
+                Err(error) => json!({"symbol": symbol, "valid": false, "error": error.to_string()}),
+            };
+            let mut report = json!({"from": describe(&from)});
+            if let Some(to) = &to {
+                report["to"] = describe(to);
+                let both = types::Unit::new(from.as_str())
+                    .and_then(|a| a.signature())
+                    .and_then(|a| Ok((a, types::Unit::new(to.as_str())?.signature()?)));
+                if let Ok((a, b)) = both {
+                    let commensurable = a.is_commensurable(&b);
+                    report["commensurable"] = json!(commensurable);
+                    report["factor"] = json!(commensurable.then(|| a.scale() / b.scale()));
+                }
+            }
+            write_json(&report, None)?;
         }
         Command::InspectOccasions {
             model: source,

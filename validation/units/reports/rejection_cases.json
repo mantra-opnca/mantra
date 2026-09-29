@@ -1,0 +1,191 @@
+[
+ {
+  "id": "control_baseline",
+  "category": "control",
+  "description": "the shipped one-compartment model against its own events",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_endpoint_unit",
+  "category": "control",
+  "description": "endpoint declared mg/L against mg/L events",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "control_equivalent_time_spelling",
+  "category": "control",
+  "description": "events in `3600.s` are hours, spelled differently",
+  "expected": "accepted",
+  "outcome": "accepted",
+  "message": "",
+  "passed": true
+ },
+ {
+  "id": "empty_individual_unit",
+  "category": "model",
+  "description": "an individual parameter with an empty unit",
+  "expected": "rejected: individual parameter V_i",
+  "outcome": "rejected",
+  "message": "Error: validation error: individual parameter V_i: validation error: unit `` is not valid UCUM: empty or padded with whitespace",
+  "passed": true
+ },
+ {
+  "id": "nonsense_symbol",
+  "category": "model",
+  "description": "a unit that is not UCUM",
+  "expected": "rejected: not valid UCUM",
+  "outcome": "rejected",
+  "message": "Error: validation error: individual parameter V_i: validation error: unit `flurble` is not valid UCUM: unknown unit atom: flurble",
+  "passed": true
+ },
+ {
+  "id": "volume_plus_rate",
+  "category": "model",
+  "description": "V + Ka: a volume added to a rate",
+  "expected": "rejected: sum mixes",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, individual parameter V_i: sum mixes L^3 (scale 1.0000000000000002e-3) and T^-1 (scale 2.777777777777778e-4)",
+  "passed": true
+ },
+ {
+  "id": "exp_of_clearance",
+  "category": "model",
+  "description": "exp(CL): a transcendental of a dimensioned quantity",
+  "expected": "rejected: exp needs a dimensionless argument",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, individual parameter CL_i: exp needs a dimensionless argument, found L^3\u00b7T^-1 (scale 2.7777777777777787e-7)",
+  "passed": true
+ },
+ {
+  "id": "volume_declared_in_ml",
+  "category": "model",
+  "description": "V_i declared mL but built from litres, no conversion",
+  "expected": "rejected: different scale",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, individual parameter V_i: declared L^3 (scale 1.0000000000000002e-6) but the expression has L^3 (scale 1.0000000000000002e-3) (same dimension, different scale: convert explicitly)",
+  "passed": true
+ },
+ {
+  "id": "clearance_declared_in_ml_per_min",
+  "category": "model",
+  "description": "CL declared mL/min, expression still in L/h",
+  "expected": "rejected: different scale",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, individual parameter CL_i: declared L^3\u00b7T^-1 (scale 2.7777777777777787e-7) but the expression has L^3\u00b7T^-1 (scale 1.666666666666667e-8) (same dimension, different scale: convert explicitly)",
+  "passed": true
+ },
+ {
+  "id": "clearance_role_holds_a_volume",
+  "category": "model",
+  "description": "the component's clearance slot names a volume",
+  "expected": "rejected: clearance `V_i`",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, component PK: clearance `V_i` has L^3 (scale 1.0000000000000002e-3) but must have L^3\u00b7T^-1",
+  "passed": true
+ },
+ {
+  "id": "residual_sd_in_wrong_scale",
+  "category": "model",
+  "description": "endpoint in ng/mL but the additive SD is mg/L",
+  "expected": "rejected: additive residual SD",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, endpoint DV: additive residual SD `SIGMA_ADD` has L^-3\u00b7M (scale 9.999999999999998e-1) but must have L^-3\u00b7M (scale 1e-3) (same dimension, different scale: convert explicitly)",
+  "passed": true
+ },
+ {
+  "id": "proportional_sd_with_a_unit",
+  "category": "model",
+  "description": "a proportional SD declared in mg/L",
+  "expected": "rejected: proportional residual SD",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, component endpoint DV: proportional residual SD `SIGMA_PROP` has L^-3\u00b7M (scale 9.999999999999998e-1) but must have 1",
+  "passed": true
+ },
+ {
+  "id": "custom_nll_is_a_concentration",
+  "category": "model",
+  "description": "a custom NLL that is y - pred (mg/L), not a number",
+  "expected": "rejected: negative log density",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, endpoint DV, observed_nll: observed_nll (a negative log density) needs a dimensionless argument, found L^-3\u00b7M (scale 9.999999999999998e-1)",
+  "passed": true
+ },
+ {
+  "id": "custom_nll_unstandardised",
+  "category": "model",
+  "description": "a custom NLL whose residual is divided by an SD in another scale",
+  "expected": "rejected: plain dimensionless",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, endpoint DV, observed_nll: observed_nll (a negative log density) needs a plain dimensionless argument, found a scaled unit",
+  "passed": true
+ },
+ {
+  "id": "ode_derivative_not_state_per_time",
+  "category": "model",
+  "description": "generic_ode dA/dt = CL*A: clearance where a rate belongs",
+  "expected": "rejected: derivative must have that per time",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, generic_ode PK: d(Central)/dt: the state has M (scale 1e-3) so its derivative must have that per time, found L^3\u00b7T^-1 (scale 2.7777777777777787e-7)",
+  "passed": true
+ },
+ {
+  "id": "ode_rate_slot_holds_a_volume",
+  "category": "model",
+  "description": "generic_ode transit rate slot names a volume",
+  "expected": "rejected: transit rate",
+  "outcome": "rejected",
+  "message": "Error: validation error: unit check, component generic_ode PK: transit rate `V_i` has L^3 (scale 1.0000000000000002e-3) but must have T^-1",
+  "passed": true
+ },
+ {
+  "id": "time_unit_mismatch",
+  "category": "boundary",
+  "description": "an hourly model against events recorded in minutes",
+  "expected": "rejected: time unit",
+  "outcome": "rejected",
+  "message": "Error: validation error: model/data unit mismatch: clearance/volume implies a time unit of scale 3.6e3 s but the events use `min` (scale 6e1 s); convert the events (data binding) or re-declare the model",
+  "passed": true
+ },
+ {
+  "id": "amount_scale_mismatch",
+  "category": "boundary",
+  "description": "a mg/L model against events dosed in ug",
+  "expected": "rejected: amount",
+  "outcome": "rejected",
+  "message": "Error: validation error: model/data unit mismatch: endpoint DV concentration `mg/L` times the model volume is not the events' amount unit `ug`",
+  "passed": true
+ },
+ {
+  "id": "mass_against_molar",
+  "category": "boundary",
+  "description": "a mg/L model against molar events",
+  "expected": "rejected: concentration",
+  "outcome": "rejected",
+  "message": "Error: validation error: model/data unit mismatch: endpoint DV is a concentration declared in `mg/L` but the events' concentration unit is `mmol/L`",
+  "passed": true
+ },
+ {
+  "id": "ode_state_unit_against_events",
+  "category": "boundary",
+  "description": "a generic_ode dosed state in mg against events dosed in ug",
+  "expected": "rejected: dosed compartment",
+  "outcome": "rejected",
+  "message": "Error: validation error: model/data unit mismatch: generic_ode PK: dosed compartment `Central` is declared in `mg` but the events' amount unit is `ug`",
+  "passed": true
+ },
+ {
+  "id": "ode_derivative_time_against_events",
+  "category": "boundary",
+  "description": "an hourly generic_ode against events in minutes",
+  "expected": "rejected: time unit",
+  "outcome": "rejected",
+  "message": "Error: validation error: model/data unit mismatch: generic_ode PK: d(Central)/dt implies a time unit of scale 3.6000000000000005e3 s but the events use `min` (scale 6e1 s); convert the events (data binding) or re-declare the model",
+  "passed": true
+ }
+]

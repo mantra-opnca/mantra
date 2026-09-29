@@ -24,6 +24,14 @@ schemas:
 schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
 
+# Executable-units evidence (issue #71): every unit-bearing artifact through the real `mantra` CLI
+# (conversion factors against an independent exact-rational oracle, adversarial model/data cases,
+# one model in two unit systems, and a default-`rtr` fit in both), then figures and
+# validation/units/README.md. A few seconds; needs the release binary (`just validation` builds it).
+units:
+    python3 validation/scripts/run_units_cases.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_units.py .
+
 # Derived-metrics evidence (issue #64): authors the fixtures, runs every case through the real
 # `mantra metrics` CLI, checks each result against an independent numpy/scipy reference and
 # regenerates the figures and validation/derived_metrics/README.md. A few seconds; needs the release
@@ -197,6 +205,7 @@ validation:
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
+    just units
     just decision
     just decision-sensitivity
     just decision-optimize

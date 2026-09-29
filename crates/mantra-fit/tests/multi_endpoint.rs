@@ -38,7 +38,9 @@ fn plan_at(start: &[(&str, f64)]) -> ExecutableModelPlan {
 
 fn package_at(start: &[(&str, f64)]) -> ModelPackage {
     let parameter = |id: &str, role: &str, domain: &str| {
-        json!({"id": id, "value": value_of(start, id), "unit": {"symbol": "1/h"},
+        // A proportional residual SD is a plain number; the other coordinates are rates.
+        let unit = if id == "SIGMA_PROP" { "1" } else { "1/h" };
+        json!({"id": id, "value": value_of(start, id), "unit": {"symbol": unit},
                "domain": domain, "role": role})
     };
     let document = json!({

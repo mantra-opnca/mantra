@@ -52,9 +52,10 @@ pub struct EndpointTarget {
     pub scale: Option<Scale>,
 }
 
-/// An explicit multiplicative factor plus resulting unit label, recorded verbatim in the report's
-/// provenance and never inferred or silently converted (the current `Unit` type validates a
-/// non-empty symbol but performs no dimensional algebra).
+/// An explicit multiplicative factor plus the unit of the scaled trajectory, recorded verbatim in
+/// the report's provenance and never inferred or silently converted. `output_unit` must be a UCUM
+/// unit (issue #71); when the endpoint declares a unit, it must be the same dimension and the
+/// factor must equal the conversion between them (`mg/L` -> `ug/L` is `1000`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Scale {

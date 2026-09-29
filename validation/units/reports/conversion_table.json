@@ -1,0 +1,282 @@
+[
+ {
+  "from": "h",
+  "to": "min",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 60.0,
+  "oracle_factor": 60.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "min",
+  "to": "h",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.016666666666666666,
+  "oracle_factor": 0.016666666666666666,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "d",
+  "to": "h",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 24.0,
+  "oracle_factor": 24.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "wk",
+  "to": "d",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 7.0,
+  "oracle_factor": 7.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "h",
+  "to": "s",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 3600.0,
+  "oracle_factor": 3600.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "L",
+  "to": "mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 1000.0000000000001,
+  "oracle_factor": 1000.0,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "mL",
+  "to": "L",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.001,
+  "oracle_factor": 0.001,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "L",
+  "to": "dL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 10.0,
+  "oracle_factor": 10.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "mg",
+  "to": "ug",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 1000.0000000000001,
+  "oracle_factor": 1000.0,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "ug",
+  "to": "ng",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 999.9999999999999,
+  "oracle_factor": 1000.0,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "mg",
+  "to": "ng",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 1000000.0,
+  "oracle_factor": 1000000.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "kg",
+  "to": "mg",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 1000000.0,
+  "oracle_factor": 1000000.0,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "mg/L",
+  "to": "ug/mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.9999999999999999,
+  "oracle_factor": 1.0,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "mg/L",
+  "to": "ng/mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 999.9999999999998,
+  "oracle_factor": 1000.0,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "ng/mL",
+  "to": "mg/L",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.0010000000000000002,
+  "oracle_factor": 0.001,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "ug/mL",
+  "to": "ng/mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 999.9999999999999,
+  "oracle_factor": 1000.0,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "L/h",
+  "to": "mL/min",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 16.666666666666668,
+  "oracle_factor": 16.666666666666668,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "mL/min",
+  "to": "L/h",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.05999999999999999,
+  "oracle_factor": 0.06,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "1/h",
+  "to": "1/min",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.016666666666666666,
+  "oracle_factor": 0.016666666666666666,
+  "relative_error": 0.0,
+  "agree": true
+ },
+ {
+  "from": "mg/h",
+  "to": "ug/min",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 16.666666666666664,
+  "oracle_factor": 16.666666666666668,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "mg.h/L",
+  "to": "ng.min/mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 59999.999999999985,
+  "oracle_factor": 60000.0,
+  "relative_error": 2.220446049250313e-16,
+  "agree": true
+ },
+ {
+  "from": "mmol/L",
+  "to": "umol/mL",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 0.9999999999999999,
+  "oracle_factor": 1.0,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "mol/L",
+  "to": "mmol/L",
+  "engine_commensurable": true,
+  "oracle_commensurable": true,
+  "engine_factor": 999.9999999999999,
+  "oracle_factor": 1000.0,
+  "relative_error": 1.1102230246251565e-16,
+  "agree": true
+ },
+ {
+  "from": "mg",
+  "to": "mmol",
+  "engine_commensurable": false,
+  "oracle_commensurable": false,
+  "engine_factor": null,
+  "oracle_factor": null,
+  "relative_error": null,
+  "agree": true
+ },
+ {
+  "from": "L",
+  "to": "h",
+  "engine_commensurable": false,
+  "oracle_commensurable": false,
+  "engine_factor": null,
+  "oracle_factor": null,
+  "relative_error": null,
+  "agree": true
+ },
+ {
+  "from": "L/h",
+  "to": "L",
+  "engine_commensurable": false,
+  "oracle_commensurable": false,
+  "engine_factor": null,
+  "oracle_factor": null,
+  "relative_error": null,
+  "agree": true
+ },
+ {
+  "from": "mg/L",
+  "to": "mg",
+  "engine_commensurable": false,
+  "oracle_commensurable": false,
+  "engine_factor": null,
+  "oracle_factor": null,
+  "relative_error": null,
+  "agree": true
+ },
+ {
+  "from": "1/h",
+  "to": "h",
+  "engine_commensurable": false,
+  "oracle_commensurable": false,
+  "engine_factor": null,
+  "oracle_factor": null,
+  "relative_error": null,
+  "agree": true
+ }
+]

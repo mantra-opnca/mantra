@@ -89,6 +89,9 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
                 "scale needs a positive finite factor and a non-empty output_unit".into(),
             ));
         }
+        // The output unit is a unit like every other (issue #71): it must be executable UCUM.
+        mantra_types::Unit::new(scale.output_unit.as_str())
+            .map_err(|e| MantraError::Validation(format!("scale output_unit: {e}")))?;
     }
     if let Some(regimen) = &request.regimen {
         crate::derived_metrics::periodic::validate(regimen)?;
@@ -195,6 +198,42 @@ fn validate_stochastic(
     Ok(())
 }
 
+/// A declared endpoint unit and a scale's `output_unit` must be the same dimension, and the factor
+/// must be exactly the conversion between them: `factor * value_in_endpoint_unit` is `value` in
+/// `output_unit` only when `factor = endpoint_scale / output_scale`. An endpoint that declares no
+/// unit cannot be checked; the scale is then provenance, as before.
+fn validate_scale_units(model: &ExecutableModelPlan, request: &DerivedMetricRequest) -> Result<()> {
+    let Some(scale) = &request.target.scale else {
+        return Ok(());
+    };
+    let Some(endpoint) = model
+        .model
+        .endpoints
+        .iter()
+        .find(|endpoint| endpoint.id == request.target.endpoint)
+    else {
+        return Ok(());
+    };
+    let Some(unit) = &endpoint.unit else {
+        return Ok(());
+    };
+    let from = unit.signature()?;
+    let to = mantra_types::Unit::new(scale.output_unit.as_str())?.signature()?;
+    let expected = from.factor_to(&to).map_err(|_| {
+        MantraError::Validation(format!(
+            "scale output_unit `{}` is not a unit of the endpoint's dimension (`{}`)",
+            scale.output_unit, unit.symbol
+        ))
+    })?;
+    if (scale.factor / expected - 1.0).abs() > 1e-9 {
+        return Err(MantraError::Validation(format!(
+            "scale factor {} does not convert `{}` to `{}` (that conversion is {expected})",
+            scale.factor, unit.symbol, scale.output_unit
+        )));
+    }
+    Ok(())
+}
+
 fn validate_model(
     model: &ExecutableModelPlan,
     request: &DerivedMetricRequest,
@@ -222,6 +261,7 @@ fn validate_model(
             ));
         }
     }
+    validate_scale_units(model, request)?;
     crate::reject_occasion_level_random_effects(model, "derived metrics")?;
     crate::reject_group_level_random_effects(model, "derived metrics")?;
     if !model.iov_lumped.is_empty() {
