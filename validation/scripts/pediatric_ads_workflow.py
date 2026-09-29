@@ -41,7 +41,7 @@ def mantra(binary, *args, cwd):
 
 
 def simulate_trial(rng, weights, doses):
-    """Sparse-PK trial from the true model: lognormal IIV on CL and V, proportional residual error."""
+    """Sparse-PK trial from the true model: lognormal IIV on CL and V, combined additive+proportional residual error."""
     obs = {}
     for i, wt in enumerate(weights):
         cl = TRUTH["CL"] * (wt / 70.0) ** ALLOMETRIC["CL"] * math.exp(rng.gauss(0, math.sqrt(OMEGA["CL"])))
@@ -50,15 +50,17 @@ def simulate_trial(rng, weights, doses):
         rows = []
         for t in SAMPLING:
             pred = dose * ka / (v * (ka - ke)) * (math.exp(-ke * t) - math.exp(-ka * t))
-            sd = SIGMA["prop"] * pred
+            sd = math.hypot(SIGMA["add"], SIGMA["prop"] * pred)
             rows.append((t, max(pred + rng.gauss(0, sd), 1e-3)))
         obs[i] = rows
     return obs
 
 
 def perturbed_model(rng):
-    """Fit start: each structural parameter 20-40 % off truth, so the fit must actually move."""
+    """Fit start: each structural and residual parameter 20-40 % off truth, so the fit must actually move."""
     start = {k: TRUTH[k] * rng.uniform(1.2, 1.4) ** rng.choice([-1, 1]) for k in TRUTH}
+    for key, name in (("prop", "SIGMA_PROP"), ("add", "SIGMA_ADD")):
+        start[name] = SIGMA[key] * rng.uniform(1.2, 1.4) ** rng.choice([-1, 1])
     return model_document(start, model_id="pediatric-ads-trial-start")
 
 

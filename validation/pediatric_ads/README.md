@@ -9,8 +9,8 @@ numbers: the pretomanid model and data are not used. What is shared with the pap
 re-estimation followed by re-selection from the same grid, the 60-140 % dose-ratio accuracy rule, and study
 power as the fraction of trials in which every group is accurate against the 80 % adequacy threshold.
 What is not: the model (one-compartment oral, allometric CL and V, lognormal variability on CL and V,
-proportional residual error), the AUC definition (single dose, 0-24 h rather than steady state), the
-trial design (16 children, 3 samples each) and the size of the virtual population
+combined additive+proportional residual error), the AUC definition (single dose, 0-24 h rather than steady state), the
+trial design (16 children, 6 samples each) and the size of the virtual population
 (600 children here; the paper used 30,000 and 500 trials — that run is the on-demand `full` tier, whose
 cost is dominated by re-running the per-group selection on the whole virtual population once per trial: one
 `mantra design` over 30,000 children took about 90 s on the development machine, so 500 trials are hours, and the
@@ -54,8 +54,8 @@ denominator and cannot count as accurate (0 of 8 trials failed to produce a dose
 | accuracy rule | 4-6 kg | 6-8 kg | 8-12 kg | 12-20 kg | 20-40 kg | 40+ kg | all groups (study power) |
 |---|---|---|---|---|---|---|---|
 | 60-140 % (paper) | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| 80-120 % | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| 90-110 % | 0.62 | 0.75 | 0.62 | 1.00 | 1.00 | 0.88 | 0.50 |
+| 80-120 % | 1.00 | 1.00 | 0.88 | 1.00 | 1.00 | 1.00 | 0.88 |
+| 90-110 % | 0.38 | 0.50 | 0.50 | 0.75 | 0.88 | 0.62 | 0.25 |
 
 The primary rule is the paper's 60-140 %; the 80-120 % and 90-110 % rows apply stricter rules to the same
 trials. Where every rule reads 1.00 the study design is comfortably informative for this analogue; it says nothing
@@ -83,6 +83,48 @@ cutpoints can be fitted too — exact dynamic programming over contiguous weight
 (the DP contains the fixed banding among its candidates only when its cutpoints are on the candidate grid).
 
 ![loss curves](assets/loss_curves.png)
+
+## Why six samples per child (issue #233)
+
+The analogue's residual error is combined additive+proportional (`combined_normal`). With the paper-style three
+samples per child, `mantra fit` does not converge reliably on 16-child trials, so the analogue samples six times per
+child. `pediatric_ads_combined_error.py` (on demand, `just pediatric-ads-combined-error`;
+`reports/combined_error_repro.json`) regenerates the same 8 smoke trials under both designs at three true
+additive SDs and fits each with four optimizers (converged trials out of 8; a trial that did not converge
+stays in the denominator):
+
+| design | true SIGMA_ADD (mg/L) | rtr | lbfgs | fisher | natural-gradient |
+|---|---|---|---|---|---|
+| 3 samples | 0.02 | 4/8 | 3/8 | 0/8 | 0/8 |
+| 3 samples | 0.1 | 3/8 | 3/8 | 1/8 | 1/8 |
+| 3 samples | 0.5 | 4/8 | 2/8 | 1/8 | 0/8 |
+| 6 samples | 0.02 | 8/8 | 8/8 | 0/8 | 0/8 |
+| 6 samples | 0.1 | 8/8 | 8/8 | 0/8 | 0/8 |
+| 6 samples | 0.5 | 8/8 | 8/8 | 3/8 | 3/8 |
+
+Six samples make the default `rtr` and `lbfgs` converge on every trial; `fisher` and `natural-gradient` still fail on most
+of them, so the trial loop uses the default `rtr` only. In the first three-sample trial the default `rtr` does not converge on (true `SIGMA_ADD` 0.1,
+trial 0) the trust region collapses with a final gradient norm of 96, and a finite-difference gradient
+at that point agrees, so the point is not stationary. The objective is not smooth at that point:
+
+| relative CL step | dObjective/dCL |
+|---|---|
+| 1e-07 | -127.3 |
+| 1e-06 | -127.2 |
+| 1e-05 | -122.9 |
+| 1e-04 | -54.2 |
+| 1e-03 | -16.3 |
+| 1e-02 | -4.8 |
+
+Every step tenfold smaller changes the slope, and the change comes from one subject (`child-00006`): its
+eta-Hessian log-determinant moves while its conditional likelihood does not. An independent Python replica of the
+conditional objective reproduces the engine's Hessian log-determinant for all 16 subjects (worst difference 4.2e-05) and gives that
+subject's smallest eta-Hessian eigenvalue as 0.071, against a median of 26.6 across subjects (next lowest
+3.77). `LaplaceContinuous` adds `0.5 * log det H`, so a subject whose posterior is nearly flat in one direction
+lowers the objective as it approaches singularity, and the fit is drawn to a narrow fold where the gradient is huge and
+the trust region shrinks. This is a measured mechanism at one point. With six samples per child the weakly identified direction is
+constrained and the default fits converge; whether the engine should also guard against the fold on weakly identified designs (a curvature floor or
+a Gauss-Newton Hessian option) is a separate question, not implemented.
 
 ## Scope
 

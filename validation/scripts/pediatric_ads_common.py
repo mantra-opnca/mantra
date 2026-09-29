@@ -20,9 +20,9 @@ CUTPOINTS = BAND_EDGES[1:]
 GRID_5 = [float(d) for d in range(5, 201, 5)]
 TRUTH = {"CL": 4.0, "V": 20.0, "Ka": 1.2}
 OMEGA = {"CL": 0.09, "V": 0.09}
-SIGMA = {"prop": 0.15}
+SIGMA = {"prop": 0.15, "add": 0.1}  # combined additive (mg/L) + proportional residual error
 ALLOMETRIC = {"CL": 0.75, "V": 1.0}
-SAMPLING = [1.0, 4.0, 24.0]  # sparse: three samples per child
+SAMPLING = [0.5, 1.0, 2.0, 4.0, 8.0, 24.0]  # six samples per child; issue #233: three do not identify combined error
 
 
 def band_of(weight):
@@ -41,7 +41,8 @@ def sample_weights(n, seed):
 
 def model_document(values=None, model_id="pediatric-ads-oral"):
     values = {**TRUTH, **(values or {})}
-    sigma_prop = (values or {}).get("SIGMA_PROP", SIGMA["prop"])
+    sigma_prop = values.get("SIGMA_PROP", SIGMA["prop"])
+    sigma_add = values.get("SIGMA_ADD", SIGMA["add"])
     return {
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
@@ -51,6 +52,7 @@ def model_document(values=None, model_id="pediatric-ads-oral"):
                 {"id": "V", "value": values["V"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
                 {"id": "Ka", "value": values["Ka"], "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
                 {"id": "SIGMA_PROP", "value": sigma_prop, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+                {"id": "SIGMA_ADD", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
             ],
             "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_V"],
                                 "covariance": [[OMEGA["CL"], 0.0], [0.0, OMEGA["V"]]]}],
@@ -71,7 +73,7 @@ def model_document(values=None, model_id="pediatric-ads-oral"):
             "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order",
                             "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}],
             "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
-                           "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}],
+                           "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
         },
         "data_bindings": [],
         "capability_requirements": ["pk.one_compartment", "route.extravascular_first_order", "iiv.lognormal",

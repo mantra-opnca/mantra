@@ -41,7 +41,7 @@ numbers: the pretomanid model and data are not used. What is shared with the pap
 re-estimation followed by re-selection from the same grid, the 60-140 % dose-ratio accuracy rule, and study
 power as the fraction of trials in which every group is accurate against the 80 % adequacy threshold.
 What is not: the model (one-compartment oral, allometric CL and V, lognormal variability on CL and V,
-proportional residual error), the AUC definition (single dose, 0-{horizon:g} h rather than steady state), the
+combined additive+proportional residual error), the AUC definition (single dose, 0-{horizon:g} h rather than steady state), the
 trial design ({children} children, {samples} samples each) and the size of the virtual population
 ({population} children here; the paper used 30,000 and 500 trials — that run is the on-demand `full` tier, whose
 cost is dominated by re-running the per-group selection on the whole virtual population once per trial: one
@@ -101,11 +101,59 @@ cutpoints can be fitted too — exact dynamic programming over contiguous weight
 
 ![loss curves](assets/loss_curves.png)
 
-## Scope
+{combined_error}## Scope
 
 Decision evidence conditional on the fitted model and the declared virtual population, not a dosing
 recommendation. Continuous-dose optimisation, decision sensitivities and uncertainty-aware re-optimisation are
 later stages of issue #66.
+"""
+
+
+def combined_error_section(out):
+    """Issue #233 evidence, from the on-demand `pediatric_ads_combined_error.py` report (a pointer if not run)."""
+    path = out / "reports/combined_error_repro.json"
+    if not path.exists():
+        return ""
+    r = json.loads(path.read_text())
+    opts = sorted({s["optimizer"] for s in r["summary"]}, key=["rtr", "lbfgs", "fisher", "natural-gradient"].index)
+    adds = sorted({s["true_sigma_add"] for s in r["summary"]})
+    designs = list(dict.fromkeys(s["design"] for s in r["summary"]))
+    cell = {(s["design"], s["true_sigma_add"], s["optimizer"]): f"{s['converged']}/{s['trials']}" for s in r["summary"]}
+    table = md_table(["design", "true SIGMA_ADD (mg/L)", *opts],
+                     [[d, f"{a:g}", *[cell[(d, a, o)] for o in opts]] for d in designs for a in adds])
+    f = r["fold_evidence"]
+    subs = sorted(f["subjects"], key=lambda x: x["min_eigenvalue"])
+    typical = sorted(x["min_eigenvalue"] for x in subs)[len(subs) // 2]
+    slopes = md_table(["relative CL step", "dObjective/dCL"], [[f"{x['relative_step']:.0e}", f"{x['dObjective_dCL']:.1f}"] for x in f["cl_slope_by_step"]])
+    dev = max(abs(x["engine_hessian_log_determinant"] - x["replica_hessian_log_determinant"]) for x in subs)
+    return f"""## Why six samples per child (issue #233)
+
+The analogue's residual error is combined additive+proportional (`combined_normal`). With the paper-style three
+samples per child, `mantra fit` does not converge reliably on 16-child trials, so the analogue samples six times per
+child. `pediatric_ads_combined_error.py` (on demand, `just pediatric-ads-combined-error`;
+`reports/combined_error_repro.json`) regenerates the same {r['trials']} smoke trials under both designs at three true
+additive SDs and fits each with four optimizers (converged trials out of {r['trials']}; a trial that did not converge
+stays in the denominator):
+
+{table}
+
+Six samples make the default `rtr` and `lbfgs` converge on every trial; `fisher` and `natural-gradient` still fail on most
+of them, so the trial loop uses the default `rtr` only. In the first three-sample trial the default `rtr` does not converge on (true `SIGMA_ADD` {f['true_sigma_add']:g},
+trial {f['trial']}) the trust region collapses with a final gradient norm of {f['final_gradient_norm']:.0f}, and a finite-difference gradient
+at that point agrees, so the point is not stationary. The objective is not smooth at that point:
+
+{slopes}
+
+Every step tenfold smaller changes the slope, and the change comes from one subject (`{f['least_curved_subject']}`): its
+eta-Hessian log-determinant moves while its conditional likelihood does not. An independent Python replica of the
+conditional objective reproduces the engine's Hessian log-determinant for all {len(subs)} subjects (worst difference {dev:.1e}) and gives that
+subject's smallest eta-Hessian eigenvalue as {subs[0]['min_eigenvalue']:.3f}, against a median of {typical:.1f} across subjects (next lowest
+{subs[1]['min_eigenvalue']:.2f}). `LaplaceContinuous` adds `0.5 * log det H`, so a subject whose posterior is nearly flat in one direction
+lowers the objective as it approaches singularity, and the fit is drawn to a narrow fold where the gradient is huge and
+the trust region shrinks. This is a measured mechanism at one point. With six samples per child the weakly identified direction is
+constrained and the default fits converge; whether the engine should also guard against the fold on weakly identified designs (a curvature floor or
+a Gauss-Newton Hessian option) is a separate question, not implemented.
+
 """
 
 
@@ -164,6 +212,7 @@ def main():
     fb = w["fitted_bands"]
     fixed_rmse = (sum(l * l * n for l, n in zip(w["fixed_band_loss"], w["band_sizes"])) / sum(w["band_sizes"])) ** 0.5
     body = README.format(
+        combined_error=combined_error_section(out),
         bands="4-6, 6-8, 8-12, 12-20, 20-40 and at least 40", target=TARGET_AUC, horizon=AUC_HORIZON,
         children=w["trial_children"], samples=len(SAMPLING), population=w["population"], tier=tier,
         trials=len(trials), ncand=o["typical"]["candidates_compared"], worst=o["typical"]["worst_relative_deviation"],

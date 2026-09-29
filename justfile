@@ -82,6 +82,12 @@ pediatric-ads-full:
     python3 validation/scripts/pediatric_ads_oracle.py . --tier full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier full
 
+# On demand (not part of `just validation`, ~45 s): issue #233 reproducer, combined additive+proportional error on
+# the smoke trials across four optimizers, plus the eta-Hessian fold evidence. Then re-run `pediatric-ads`'s plot step.
+pediatric-ads-combined-error:
+    python3 validation/scripts/pediatric_ads_combined_error.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier smoke
+
 validation:
     cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .

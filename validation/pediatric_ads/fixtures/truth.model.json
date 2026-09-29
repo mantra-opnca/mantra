@@ -38,6 +38,15 @@
     },
     "domain": "nonnegative",
     "role": "residual"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 0.1,
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
    }
   ],
   "random_effects": [
@@ -160,7 +169,8 @@
     "component": "PK",
     "prediction": "central_concentration",
     "likelihood": {
-     "kind": "proportional_normal",
+     "kind": "combined_normal",
+     "sigma_add": "SIGMA_ADD",
      "sigma_prop": "SIGMA_PROP"
     }
    }
