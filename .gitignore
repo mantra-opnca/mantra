@@ -13,3 +13,5 @@ run/
 Rplots.pdf
 refs/
 validation/large_scale/.DS_Store
+validation/pediatric_ads/fixtures/full/virtual_population.events.json
+validation/pediatric_ads/reports/trials.jsonl

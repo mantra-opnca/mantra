@@ -25,6 +25,15 @@ ALLOMETRIC = {"CL": 0.75, "V": 1.0}
 SAMPLING = [0.5, 1.0, 2.0, 4.0, 8.0, 24.0]  # six samples per child; issue #233: three do not identify combined error
 
 
+def tier_paths(root, tier):
+    """(fixtures, reports, assets). Smoke keeps the historical flat layout; full is isolated under `full/`
+    so the on-demand run never overwrites the smoke evidence that `just validation` regenerates."""
+    out = Path(root) / "validation/pediatric_ads"
+    if tier == "smoke":
+        return out / "fixtures", out / "reports", out / "assets"
+    return out / "fixtures" / tier, out / "reports" / tier, out / "assets" / tier
+
+
 def band_of(weight):
     return sum(1 for c in CUTPOINTS if c <= weight)
 

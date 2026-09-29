@@ -1,0 +1,85 @@
+{
+ "schema_version": "mantra.decision-request/v1alpha1",
+ "decisions": [
+  {
+   "id": "dose",
+   "kind": "event_amount",
+   "selector": {
+    "kind": "all_doses"
+   },
+   "domain": {
+    "kind": "discrete",
+    "values": [
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0,
+     60.0,
+     70.0,
+     80.0,
+     90.0,
+     100.0,
+     110.0,
+     120.0,
+     130.0,
+     140.0,
+     150.0,
+     160.0,
+     170.0,
+     180.0,
+     190.0,
+     200.0
+    ]
+   },
+   "unit": "mg",
+   "bands": {
+    "covariate": "WT",
+    "cutpoints": [
+     6.0,
+     8.0,
+     12.0,
+     20.0,
+     40.0
+    ]
+   }
+  }
+ ],
+ "criteria": [
+  {
+   "id": "log_auc_rmse",
+   "role": "objective",
+   "statistic": {
+    "kind": "target_loss",
+    "metric": {
+     "target": {
+      "endpoint": "DV"
+     },
+     "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+       "start": 0.0,
+       "end": 24.0
+      },
+      "event_side": "after"
+     },
+     "metric": {
+      "kind": "integral"
+     }
+    },
+    "error": "log_ratio",
+    "target": 50.9,
+    "reduction": "rmse"
+   }
+  }
+ ],
+ "population": {
+  "kind": "population",
+  "draws": 1,
+  "seed": 20260928
+ },
+ "strategy": {
+  "kind": "enumerate",
+  "separable": true
+ }
+}

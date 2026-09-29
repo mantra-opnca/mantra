@@ -1,0 +1,302 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "pediatric-ads-oral",
+  "model_hash": "e6a172c2fa144b1c6e4356749cfbcf037a4e9c9eb518ec8fe7540d63ea476365",
+  "template_fingerprint": "8993c159214d8f5210904703727c0f768d39e1820e56f670d1ab9b8636cc447a",
+  "request_hash": "1eb1b97e9891dd339d2cca13785dfbe8c3631cdf4b05878aaafebbcf21e7bb63",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            5.0,
+            10.0,
+            15.0,
+            20.0,
+            25.0,
+            30.0,
+            35.0,
+            40.0,
+            45.0,
+            50.0,
+            55.0,
+            60.0,
+            65.0,
+            70.0,
+            75.0,
+            80.0,
+            85.0,
+            90.0,
+            95.0,
+            100.0,
+            105.0,
+            110.0,
+            115.0,
+            120.0,
+            125.0,
+            130.0,
+            135.0,
+            140.0,
+            145.0,
+            150.0,
+            155.0,
+            160.0,
+            165.0,
+            170.0,
+            175.0,
+            180.0,
+            185.0,
+            190.0,
+            195.0,
+            200.0
+          ]
+        },
+        "unit": "mg",
+        "bands": {
+          "covariate": "WT",
+          "cutpoints": [
+            6.0,
+            8.0,
+            12.0,
+            20.0,
+            40.0
+          ]
+        }
+      }
+    ],
+    "criteria": [
+      {
+        "id": "log_auc_rmse",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 24.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 50.9,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "population",
+      "draws": 1,
+      "quantiles": [],
+      "seed": 20260928
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "ordered_band_dp",
+      "decision": "dose",
+      "min_group_size": 500,
+      "monotone_nondecreasing": false,
+      "allow_fewer_bands": false,
+      "cutpoint_candidates": [
+        4.308,
+        4.648,
+        5.024,
+        5.46,
+        5.901,
+        6.385,
+        6.925,
+        7.475,
+        8.098,
+        8.741,
+        9.422,
+        10.133,
+        10.977,
+        11.798,
+        12.762,
+        13.781,
+        14.796,
+        16.018,
+        17.258,
+        18.65,
+        20.149,
+        21.733,
+        23.469,
+        25.297,
+        27.258,
+        29.456,
+        31.694,
+        34.085,
+        36.8,
+        39.742,
+        42.801,
+        46.081,
+        49.611,
+        53.638,
+        58.015,
+        62.952,
+        68.082,
+        73.387,
+        78.967
+      ]
+    },
+    "sensitivity": {
+      "event_order_margin": 1e-6
+    },
+    "robustness": {
+      "scenario_rule": "weighted_mean",
+      "reoptimize_per_world": false,
+      "decision_covariance": false
+    }
+  },
+  "provenance": {
+    "strategy": "ordered_band_dp",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Population { draws: 1, quantiles: [], seed: Some(20260928) }",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "worlds": 1,
+    "aggregation": "weighted_mean",
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          30.0,
+          45.0,
+          70.0,
+          100.0,
+          145.0,
+          200.0
+        ]
+      },
+      "fingerprint": "12458f4f13c85e101eeaa7c7bc21cd2b9032a2b7c8503dddec6efc40963d5ae1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 30000,
+          "subjects": 30000,
+          "source_rows": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            36,
+            38,
+            40,
+            42,
+            44,
+            46,
+            48,
+            50,
+            52,
+            54,
+            56,
+            58,
+            60,
+            62
+          ],
+          "truncated": true
+        }
+      ],
+      "criteria": [
+        {
+          "id": "log_auc_rmse",
+          "role": "objective",
+          "value": 0.311644007132176,
+          "denominators": {
+            "requested": 30000,
+            "evaluated": 30000,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 30000
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.311644007132176,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "rule": "exact dynamic programming over contiguous covariate bands: minimises the additive per-subject loss over cutpoints (from the candidate edges) and per-band values"
+  },
+  "band_dp": {
+    "decision": "dose",
+    "bands": 6,
+    "cutpoints": [
+      7.475,
+      12.762,
+      21.733,
+      34.085,
+      53.638
+    ],
+    "values": [
+      30.0,
+      45.0,
+      70.0,
+      100.0,
+      145.0,
+      200.0
+    ],
+    "band_sizes": [
+      6000,
+      5250,
+      5249,
+      4501,
+      4499,
+      4501
+    ],
+    "reduced_loss": 0.31164400713217694,
+    "additive_total": 2913.659615442011,
+    "assembled_candidate": 0,
+    "cutpoint_candidates": 39,
+    "note": "Ordered-band cutpoint fitting is an extension beyond the published fixed-band method: the cutpoints are chosen from the data. Selected bands are conditional on this virtual population."
+  }
+}

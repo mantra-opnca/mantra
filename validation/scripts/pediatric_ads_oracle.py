@@ -15,8 +15,11 @@ disagreement outside the stated tolerance.
 """
 import math
 import random
+from array import array
 import sys
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pediatric_ads_common import *  # noqa: E402,F401,F403
@@ -58,23 +61,30 @@ def population_losses(weights, grid, draws=MC_DRAWS, seed=7):
     rng = random.Random(seed)
     members = band_members(weights)
     out = []
+    grid_arr = np.array(grid)
+    sd_cl, sd_v = math.sqrt(OMEGA["CL"]), math.sqrt(OMEGA["V"])
     for group in members:
-        # one shared set of random effects per (child, draw), reused across every dose
-        samples = []
+        # one shared set of random effects per (child, draw), reused across every dose. The draws come from
+        # Python's `random` (same stream as before, so smoke numbers are unchanged); only the AUC
+        # evaluation over the grid is vectorised.
+        cl, v = array("d"), array("d")
         for i in group:
             cl0, v0 = typical_params(weights[i])
             for _ in range(draws):
-                samples.append((cl0 * math.exp(rng.gauss(0, math.sqrt(OMEGA["CL"]))),
-                                v0 * math.exp(rng.gauss(0, math.sqrt(OMEGA["V"])))))
-        out.append([math.sqrt(sum(math.log(auc(d, cl, v) / TARGET_AUC) ** 2 for cl, v in samples) / len(samples))
-                    for d in grid])
+                cl.append(cl0 * math.exp(rng.gauss(0, sd_cl)))
+                v.append(v0 * math.exp(rng.gauss(0, sd_v)))
+        cl, v = np.frombuffer(cl, dtype=float), np.frombuffer(v, dtype=float)
+        ke = cl / v
+        ka = TRUTH["Ka"]
+        per_dose_unit = ka / (v * (ka - ke)) * ((1 - np.exp(-ke * AUC_HORIZON)) / ke - (1 - np.exp(-ka * AUC_HORIZON)) / ka)
+        out.append([float(math.sqrt(np.mean(np.log(d * per_dose_unit / TARGET_AUC) ** 2))) for d in grid_arr])
     return out
 
 
 def compare(root, tier):
     root = Path(root)
-    rp = root / "validation/pediatric_ads/reports"
     weights = sample_weights({"smoke": 600, "full": 30000}[tier], 20260928)
+    rp = tier_paths(root, tier)[1]
     typ = read_json(rp / "reference_typical.json")
     pop = read_json(rp / "reference.json")
     result = {"tier": tier}
@@ -99,6 +109,7 @@ def compare(root, tier):
         excess = ref[b][chosen_k] / ref[b][best_k] - 1.0
         curve = max(abs(g - r) / r for g, r in zip(table["loss"], ref[b]))
         rows.append({"band": BAND_LEVELS[b], "engine_dose": engine_doses[b], "reference_dose": GRID_5[best_k],
+                     "engine_loss": table["loss"], "reference_loss": ref[b],
                      "excess_loss": excess, "max_curve_deviation": curve,
                      "ok": excess <= NEAR_OPTIMAL})
     result["population"] = {"reference_draws_per_child": MC_DRAWS, "rows": rows, "ok": all(r["ok"] for r in rows),

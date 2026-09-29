@@ -15,12 +15,14 @@ Also: tablet-granularity sensitivity (5, 10, 25 mg) and the fixed-vs-fitted-band
 """
 import argparse
 import concurrent.futures as cf
+import json
 import math
 import os
 import random
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -94,6 +96,7 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--tier", choices=list(TIERS), default="smoke")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--resume", action="store_true", help="reuse trials already recorded in trials.jsonl")
     parser.add_argument("--trials", type=int, help="override the tier's trial count (scale checks)")
     args = parser.parse_args()
     root = Path(args.root).resolve()
@@ -101,8 +104,7 @@ def main():
     if args.trials:
         cfg["trials"] = args.trials
     binary = os.environ.get("MANTRA_BIN", str(root / "target/release/mantra"))
-    out = root / "validation/pediatric_ads"
-    fx, rp = out / "fixtures", out / "reports"
+    fx, rp, _ = tier_paths(root, args.tier)
     fx.mkdir(parents=True, exist_ok=True)
     rp.mkdir(parents=True, exist_ok=True)
     population = {"kind": "population", "draws": 1, "seed": POP_SEED}
@@ -135,18 +137,37 @@ def main():
         "strategy": {"kind": "ordered_band_dp", "decision": "dose", "min_group_size": max(cfg["population"] // 60, 2),
                      "cutpoint_candidates": [round(w, 3) for w in weights[cfg["population"] // 40::cfg["population"] // 40]]}})
 
-    # Every trial re-selects with the same request against its own re-estimated model.
+    # Every trial re-selects with the same request against its own re-estimated model. Each finished trial is
+    # appended to trials.jsonl so a long run can resume; failed trials are recorded like any other.
+    ckpt = rp / "trials.jsonl"
+    done = {}
+    if args.resume and ckpt.exists():
+        for line in ckpt.read_text().splitlines():
+            t = json.loads(line)
+            done[t["trial"]] = t
+    else:
+        ckpt.write_text("")
+    started = time.time()
     with tempfile.TemporaryDirectory() as work:
         request = design_request(GRID_5, population)
-        futures = []
-        with cf.ThreadPoolExecutor(args.workers) as pool:
-            for i in range(cfg["trials"]):
-                tdir = Path(work) / f"trial-{i:04d}"
-                tdir.mkdir(parents=True, exist_ok=True)
-                write_json(tdir / "design.request.json", request)
-                futures.append(pool.submit(one_trial, binary, root, work, i, ref_doses, pop_events, GRID_5,
-                                           cfg["trial_children"], population))
-            trials = [f.result() for f in futures]
+        todo = [i for i in range(cfg["trials"]) if i not in done]
+        for i in todo:
+            tdir = Path(work) / f"trial-{i:04d}"
+            tdir.mkdir(parents=True, exist_ok=True)
+            write_json(tdir / "design.request.json", request)
+        with cf.ThreadPoolExecutor(args.workers) as pool, open(ckpt, "a") as log:
+            futures = [pool.submit(one_trial, binary, root, work, i, ref_doses, pop_events, GRID_5,
+                                   cfg["trial_children"], population) for i in todo]
+            for k, f in enumerate(cf.as_completed(futures), 1):
+                t = f.result()
+                done[t["trial"]] = t
+                log.write(json.dumps(t) + "\n")
+                log.flush()
+                if k % 10 == 0 or k == len(todo):
+                    elapsed = time.time() - started
+                    print(f"  {k}/{len(todo)} trials, {elapsed / 60:.1f} min, ETA {(elapsed / k) * (len(todo) - k) / 60:.1f} min", flush=True)
+        trials = [done[i] for i in range(cfg["trials"])]
+    wall_seconds = time.time() - started
 
     accurate = [[None] * 6 for _ in trials]
     for t, row in zip(trials, accurate):
@@ -165,7 +186,7 @@ def main():
         "accuracy_rule": {"ratio_low": ACCURATE[0], "ratio_high": ACCURATE[1]},
         "per_band_accuracy": per_band, "study_power": all_ok, "adequate_power_threshold": ADEQUATE_POWER,
         "trials_converged": sum(1 for t in trials if t["converged"]), "trials_failed": sum(1 for t in trials if t["doses"] is None),
-        "trials": trials, "granularity": sensitivity,
+        "trials": trials, "trial_loop_wall_seconds": wall_seconds, "workers": args.workers, "granularity": sensitivity,
         "fitted_bands": fitted_bands["band_dp"], "fixed_band_loss": [min(x for x in t["loss"] if x is not None) for t in ref["group_tables"]],
     }
     write_json(rp / f"workflow_{args.tier}.json", summary)
