@@ -376,3 +376,57 @@ fn scan_time_lag_and_infusion_decisions() {
     ));
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
+
+/// Absorption-model `mammillary_linear` (issue #101 shape): the decision block must reach the
+/// absorption submodel's dose history, not only the bolus/depot routes. `k0ka_star` is the linked
+/// zero-then-first-order model; the event-lag variant takes its lag from the dose record, so a lag
+/// decision is live there (elsewhere the lag is a model value and a record lag is inert).
+#[test]
+fn absorption_model_mammillary_decisions_match_finite_differences() {
+    let mut failures = Vec::new();
+    for model in [
+        "mammillary_k0ka",
+        "mammillary_k0ka_linked",
+        "mammillary_k0ka_event_lag",
+    ] {
+        let lag = if model.ends_with("event_lag") {
+            json!({"amount": 100.0, "lag": 0.5})
+        } else {
+            json!({"amount": 100.0})
+        };
+        let mut cases = vec![
+            (
+                "amount",
+                dose("extravascular", 0.0, lag.clone()),
+                "amount",
+                DoseSeedField::Amount,
+                vec![],
+            ),
+            (
+                "time",
+                dose("extravascular", 0.5, lag.clone()),
+                "time",
+                DoseSeedField::Time,
+                vec!["cmax"],
+            ),
+        ];
+        if model.ends_with("event_lag") {
+            cases.push((
+                "lag",
+                dose("extravascular", 0.0, lag.clone()),
+                "lag",
+                DoseSeedField::Lag,
+                vec!["cmax"],
+            ));
+        }
+        for (label, base, field, seed, skip) in cases {
+            if let Some(message) = attempt(model, base, field, seed, 1e-2, &skip, 1e-4) {
+                failures.push(format!(
+                    "[{model} {label}] {}",
+                    message.lines().next().unwrap_or("")
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

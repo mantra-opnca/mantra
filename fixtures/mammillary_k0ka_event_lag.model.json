@@ -1,0 +1,279 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "mammillary-k0ka-event-lag",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 1.4,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 12.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "FK0",
+        "value": 0.65,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": {
+          "bounded": {
+            "lower": 0.0,
+            "upper": 1.0
+          }
+        },
+        "role": "structural"
+      },
+      {
+        "id": "TK0",
+        "value": 2.5,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KA",
+        "value": 0.45,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TLAG",
+        "value": 0.6,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "F",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": {
+          "bounded": {
+            "lower": 0.0,
+            "upper": 1.0
+          }
+        },
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA",
+        "value": 0.1,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_TK0",
+          "ETA_KA",
+          "ETA_TLAG"
+        ],
+        "covariance": [
+          [
+            0.04,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.02
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "CL"
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      },
+      {
+        "id": "FK0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "FK0"
+        }
+      },
+      {
+        "id": "TK0_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TK0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_TK0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "TLAG_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TLAG"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_TLAG"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "F_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "F"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [],
+        "dosing": {
+          "mode": "absorption",
+          "model": {
+            "model": "k0ka",
+            "amount": {
+              "source": "event"
+            },
+            "zero_order_fraction": {
+              "source": "individual",
+              "id": "FK0_i"
+            },
+            "duration": {
+              "source": "individual",
+              "id": "TK0_i"
+            },
+            "rate": {
+              "source": "individual",
+              "id": "KA_i"
+            },
+            "lag": {
+              "source": "event"
+            },
+            "bioavailability": {
+              "source": "individual",
+              "id": "F_i"
+            }
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.absorption.k0ka",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

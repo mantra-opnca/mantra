@@ -276,7 +276,17 @@ pub(super) fn evaluate_scenario(
     policy: &RuntimePolicy,
     noise: Option<&mut KeyedRng>,
 ) -> Result<Vec<MetricResult>> {
-    let cuts = discontinuities(model, scenario)?;
+    let mut cuts = discontinuities(model, scenario)?;
+    let phase_cuts = if model.decision_seeds.is_some() {
+        crate::absorption_phase_times(model, scenario, eta)?
+    } else {
+        Vec::new()
+    };
+    if !phase_cuts.is_empty() {
+        cuts.extend(phase_cuts.iter().copied());
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+    }
     let factor = request.target.scale.as_ref().map_or(1.0, |s| s.factor);
     let mut sampler = KernelSampler {
         model,
@@ -289,6 +299,7 @@ pub(super) fn evaluate_scenario(
         segments: segments_for(&request.trajectory, &cuts)?,
         evaluations: 0,
         track: model.decision_seeds.is_some(),
+        phase_cuts,
         cache: Default::default(),
     };
     match &request.trajectory {

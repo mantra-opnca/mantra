@@ -128,6 +128,11 @@ pub(crate) struct KernelSampler<'a> {
     /// coordinates, memoised per `(time, side)` so that the reducers run once per gradient
     /// component without re-running the kernel at nodes they share.
     pub track: bool,
+    /// Times at which an absorption-model response changes dynamics without an event (lags and
+    /// zero-order phase ends, issue #66): its value is continuous there but a moved dose's
+    /// sensitivity jumps, so a read *at* one is nudged one ulp to the side the probe asks for.
+    /// Empty outside `track` mode.
+    pub phase_cuts: Vec<f64>,
     pub cache: std::collections::HashMap<(u64, u8), (f64, Vec<f64>)>,
 }
 
@@ -176,7 +181,21 @@ impl KernelSampler<'_> {
                 .then_with(|| side_rank(points[a].1).cmp(&side_rank(points[b].1)))
         });
         let sorted: Vec<(f64, AnalysisProbeSide)> = order.iter().map(|&i| points[i]).collect();
-        let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, &sorted);
+        let nudged: Vec<(f64, AnalysisProbeSide)> = sorted
+            .iter()
+            .map(|&(time, side)| {
+                if self.phase_cuts.contains(&time) {
+                    let toward = match side {
+                        AnalysisProbeSide::After => f64::INFINITY,
+                        AnalysisProbeSide::Before => f64::NEG_INFINITY,
+                    };
+                    (next_toward(time, toward), side)
+                } else {
+                    (time, side)
+                }
+            })
+            .collect();
+        let with_probes = lower_probes_for_execution(self.scenario, &self.endpoint, &nudged);
         let probes = crate::evaluate_probes(self.model, &with_probes, self.eta, self.solver)?;
         if probes.len() != points.len() {
             return Err(MantraError::Numerical(format!(
@@ -793,4 +812,17 @@ pub(crate) fn segments_for(
             Ok(Vec::new())
         }
     }
+}
+
+/// The adjacent representable `f64` to `value` in the direction of `toward`.
+fn next_toward(value: f64, toward: f64) -> f64 {
+    if value == toward || value.is_nan() {
+        return value;
+    }
+    if value == 0.0 {
+        return f64::from_bits(1).copysign(toward);
+    }
+    let bits = value.to_bits();
+    let up = (toward > value) == (value > 0.0);
+    f64::from_bits(if up { bits + 1 } else { bits - 1 })
 }

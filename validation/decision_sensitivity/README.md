@@ -60,5 +60,4 @@ duration consistency rule, the covariate policy chain rule and the near-collisio
 Known limits, all explicit refusals: threshold durations and the time of an extremum have no
 gradient; a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
 quadrature of its AUC does not converge and is reported as not differentiable; `observed_outcome`
-trajectories, periodic regimens and `ode_output_integral` have no gradient path; absorption-model
-`mammillary_linear` dosing is not yet decision-seeded.
+trajectories, periodic regimens and `ode_output_integral` have no gradient path.

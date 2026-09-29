@@ -83,8 +83,14 @@ search, the gradient of every criterion with respect to the **decision coordinat
 
 Evidence: `validation/decision_sensitivity/README.md` (closed-form reference to 1e-8, refusals) and the
 engine tests `decision_sensitivity*.rs` (finite differences of the event document on every kernel).
-Limits: generic_ode finite infusions need `Direct` dosing; absorption-model `mammillary_linear`
-dosing, `observed_outcome`, periodic regimens and `ode_output_integral` are not decision-seeded.
+Absorption-model `mammillary_linear` dosing (first-order, zero-order, parallel and both sequential
+models) is decision-seeded: event-supplied amount, rate, duration and lag carry their seeds into the
+dose history, and a moved dose time enters as an extra lag. The response is continuous at each lag
+and zero-order phase end but a moved dose's sensitivity jumps there, so those times are quadrature
+cuts and reads at one are taken as one-sided limits. An event-scoped (state-dependent) absorption
+source has no known phase times and is refused.
+Limits: generic_ode finite infusions need `Direct` dosing; `observed_outcome`, periodic regimens and
+`ode_output_integral` are not decision-seeded.
 
 ## Geometry-aware optimization and the scan comparator (stage 4)
 

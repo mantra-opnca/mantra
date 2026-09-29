@@ -106,13 +106,13 @@ use std::f64::consts::{FRAC_PI_2, PI};
 type Matrix<T> = Vec<Vec<T>>;
 
 /// The event-recorded values of one dose (the slots a model may leave to the event, issue #99).
-#[derive(Clone, Copy, Default)]
-struct EventValues {
-    amount: Option<f64>,
-    rate: Option<f64>,
-    duration: Option<f64>,
-    lag: Option<f64>,
-    bioavailability: Option<f64>,
+#[derive(Clone)]
+struct EventValues<T: DualNumber> {
+    amount: Option<T>,
+    rate: Option<T>,
+    duration: Option<T>,
+    lag: Option<T>,
+    bioavailability: Option<T>,
 }
 
 /// One pathway of a resolved `parallel` dose.
@@ -155,6 +155,115 @@ enum ResolvedModel<T: DualNumber> {
     },
 }
 
+impl<T: DualNumber> ResolvedModel<T> {
+    /// Adds `shift` to every lag. A decision that moves a dose's nominal time by `d` moves the
+    /// whole absorption response by `d`, exactly as a lag of `lag + d` does, so the time seed
+    /// (issue #66) enters the response history through the lag duals; `shift` has value zero.
+    fn shift_lags(&mut self, shift: &T) {
+        match self {
+            Self::FirstOrder { lag, .. }
+            | Self::ZeroOrder { lag, .. }
+            | Self::Sequential { lag, .. } => *lag = lag.add(shift),
+            Self::Parallel { pathways, .. } => {
+                for pathway in pathways {
+                    match pathway {
+                        ResolvedPathway::First { lag, .. } | ResolvedPathway::Zero { lag, .. } => {
+                            *lag = lag.add(shift)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl<T: DualNumber> ResolvedModel<T> {
+    /// Offsets from the dose's nominal time at which the response's dynamics change: each
+    /// pathway's lag and, where a zero-order phase runs, the end of that phase.
+    fn phase_offsets(&self) -> Vec<f64> {
+        match self {
+            Self::FirstOrder { lag, .. } => vec![lag.value()],
+            Self::ZeroOrder { duration, lag, .. } | Self::Sequential { duration, lag, .. } => {
+                vec![lag.value(), lag.value() + duration.value()]
+            }
+            Self::Parallel { pathways, .. } => pathways
+                .iter()
+                .flat_map(|pathway| match pathway {
+                    ResolvedPathway::First { lag, .. } => vec![lag.value()],
+                    ResolvedPathway::Zero { lag, duration, .. } => {
+                        vec![lag.value(), lag.value() + duration.value()]
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Times at which an absorption-model `mammillary_linear` response changes dynamics: each dose's
+/// nominal time plus its lag and zero-order phase ends (issue #66). The response is continuous
+/// there but its dose-time/lag sensitivity jumps, so a gradient quadrature must cut at them.
+/// Event-scoped (state-dependent) dose sources cannot be resolved without running the kernel and
+/// are an explicit error; decision sensitivities reject such models before reaching this.
+pub(crate) fn absorption_phase_times(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+    absorption_values: &[mantra_model::ForwardValue],
+) -> Result<Vec<f64>> {
+    let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+        return Ok(Vec::new());
+    };
+    let MammillaryDosing::Absorption { model: absorption } = &kernel.dosing else {
+        return Ok(Vec::new());
+    };
+    let mut times = Vec::new();
+    for record in &scenario.events {
+        let EventKind::Dose {
+            administration: DoseAdministration::Extravascular,
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+            ..
+        } = &record.event
+        else {
+            continue;
+        };
+        let dimension = 0;
+        let event = EventValues {
+            amount: amount.map(|v| mantra_model::ForwardValue::constant(v, dimension)),
+            rate: rate.map(|v| mantra_model::ForwardValue::constant(v, dimension)),
+            duration: duration.map(|v| mantra_model::ForwardValue::constant(v, dimension)),
+            lag: lag.map(|v| mantra_model::ForwardValue::constant(v, dimension)),
+            bioavailability: bioavailability
+                .map(|v| mantra_model::ForwardValue::constant(v, dimension)),
+        };
+        let mut evaluate = |_: &mantra_model::SemanticId| -> Result<mantra_model::ForwardValue> {
+            Err(MantraError::Unsupported(
+                "an event-scoped absorption dose source has no known phase times without running the kernel"
+                    .into(),
+            ))
+        };
+        let mut cursor = SourceCursor {
+            individual: absorption_values,
+            index: 0,
+            dimension,
+            event_scoped: &kernel.event_scoped_absorption,
+            evaluate: &mut evaluate,
+        };
+        let resolved = resolve_dose(absorption, &mut cursor, &event, record.time)?;
+        times.push(record.time);
+        times.extend(
+            resolved
+                .model
+                .phase_offsets()
+                .into_iter()
+                .map(|offset| record.time + offset),
+        );
+    }
+    Ok(times)
+}
+
 struct ResolvedDose<T: DualNumber> {
     time: f64,
     model: ResolvedModel<T>,
@@ -171,16 +280,13 @@ struct SourceCursor<'a, T: DualNumber> {
 }
 
 impl<T: DualNumber> SourceCursor<'_, T> {
-    fn resolve(&mut self, source: &DoseValueSource, event: Option<f64>, name: &str) -> Result<T> {
+    fn resolve(&mut self, source: &DoseValueSource, event: Option<&T>, name: &str) -> Result<T> {
         let value = match source {
-            DoseValueSource::Event => T::constant(
-                event.ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "dose field {name} is declared event-supplied but is missing"
-                    ))
-                })?,
-                self.dimension,
-            ),
+            DoseValueSource::Event => event.cloned().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "dose field {name} is declared event-supplied but is missing"
+                ))
+            })?,
             DoseValueSource::Individual { id } if self.event_scoped.contains(id) => {
                 (self.evaluate)(id)?
             }
@@ -221,7 +327,7 @@ impl<T: DualNumber> SourceCursor<'_, T> {
 fn resolve_dose<T: DualNumber>(
     absorption: &AbsorptionModel,
     cursor: &mut SourceCursor<'_, T>,
-    event: &EventValues,
+    event: &EventValues<T>,
     time: f64,
 ) -> Result<ResolvedDose<T>> {
     let dimension = cursor.dimension;
@@ -237,10 +343,14 @@ fn resolve_dose<T: DualNumber>(
             lag,
             bioavailability,
         } => {
-            let amount = cursor.resolve(amount, event.amount, "amount")?;
-            let rate = cursor.resolve(rate, event.rate, "rate")?;
-            let lag = cursor.resolve(lag, event.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let amount = cursor.resolve(amount, event.amount.as_ref(), "amount")?;
+            let rate = cursor.resolve(rate, event.rate.as_ref(), "rate")?;
+            let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
+            let bio = cursor.resolve(
+                bioavailability,
+                event.bioavailability.as_ref(),
+                "bioavailability",
+            )?;
             if rate.value() <= 0.0
                 || lag.value() < 0.0
                 || !(0.0 < bio.value() && bio.value() <= 1.0)
@@ -263,17 +373,21 @@ fn resolve_dose<T: DualNumber>(
             lag,
             bioavailability,
         } => {
-            let nominal_amount = cursor.resolve(amount, event.amount, "amount")?;
+            let nominal_amount = cursor.resolve(amount, event.amount.as_ref(), "amount")?;
             let resolved_rate = rate
                 .as_ref()
-                .map(|source| cursor.resolve(source, event.rate, "rate"))
+                .map(|source| cursor.resolve(source, event.rate.as_ref(), "rate"))
                 .transpose()?;
             let resolved_duration = duration
                 .as_ref()
-                .map(|source| cursor.resolve(source, event.duration, "duration"))
+                .map(|source| cursor.resolve(source, event.duration.as_ref(), "duration"))
                 .transpose()?;
-            let lag = cursor.resolve(lag, event.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
+            let bio = cursor.resolve(
+                bioavailability,
+                event.bioavailability.as_ref(),
+                "bioavailability",
+            )?;
             let duration = match (resolved_rate, resolved_duration) {
                 (Some(rate), None) if rate.value() > 0.0 => nominal_amount.divide(&rate),
                 (None, Some(duration)) => duration,
@@ -295,8 +409,12 @@ fn resolve_dose<T: DualNumber>(
             pathways,
             bioavailability,
         } => {
-            let amount = cursor.resolve(amount, event.amount, "amount")?;
-            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let amount = cursor.resolve(amount, event.amount.as_ref(), "amount")?;
+            let bio = cursor.resolve(
+                bioavailability,
+                event.bioavailability.as_ref(),
+                "bioavailability",
+            )?;
             let mut resolved = Vec::with_capacity(pathways.len());
             let mut fraction_sum = 0.0;
             for pathway in pathways {
@@ -307,8 +425,8 @@ fn resolve_dose<T: DualNumber>(
                         lag,
                     } => {
                         let fraction = cursor.resolve(fraction, None, "fraction")?;
-                        let rate = cursor.resolve(rate, event.rate, "rate")?;
-                        let lag = cursor.resolve(lag, event.lag, "lag")?;
+                        let rate = cursor.resolve(rate, event.rate.as_ref(), "rate")?;
+                        let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
                         fraction_sum += fraction.value();
                         resolved.push(ResolvedPathway::First {
                             fraction,
@@ -322,8 +440,9 @@ fn resolve_dose<T: DualNumber>(
                         lag,
                     } => {
                         let fraction = cursor.resolve(fraction, None, "fraction")?;
-                        let duration = cursor.resolve(duration, event.duration, "duration")?;
-                        let lag = cursor.resolve(lag, event.lag, "lag")?;
+                        let duration =
+                            cursor.resolve(duration, event.duration.as_ref(), "duration")?;
+                        let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
                         fraction_sum += fraction.value();
                         resolved.push(ResolvedPathway::Zero {
                             fraction,
@@ -352,12 +471,16 @@ fn resolve_dose<T: DualNumber>(
             lag,
             bioavailability,
         } => {
-            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let amount = cursor.resolve(amount, event.amount.as_ref(), "amount")?;
             let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
-            let duration = cursor.resolve(duration, event.duration, "duration")?;
-            let rate = cursor.resolve(rate, event.rate, "rate")?;
-            let lag = cursor.resolve(lag, event.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let duration = cursor.resolve(duration, event.duration.as_ref(), "duration")?;
+            let rate = cursor.resolve(rate, event.rate.as_ref(), "rate")?;
+            let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
+            let bio = cursor.resolve(
+                bioavailability,
+                event.bioavailability.as_ref(),
+                "bioavailability",
+            )?;
             check_sequential(&fraction, &duration, &rate, &lag, &bio)?;
             ResolvedModel::Sequential {
                 amount,
@@ -375,11 +498,15 @@ fn resolve_dose<T: DualNumber>(
             lag,
             bioavailability,
         } => {
-            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let amount = cursor.resolve(amount, event.amount.as_ref(), "amount")?;
             let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
-            let duration = cursor.resolve(duration, event.duration, "duration")?;
-            let lag = cursor.resolve(lag, event.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let duration = cursor.resolve(duration, event.duration.as_ref(), "duration")?;
+            let lag = cursor.resolve(lag, event.lag.as_ref(), "lag")?;
+            let bio = cursor.resolve(
+                bioavailability,
+                event.bioavailability.as_ref(),
+                "bioavailability",
+            )?;
             let one = T::constant(1.0, dimension);
             let rate = fraction.divide(&one.subtract(&fraction).multiply(&duration));
             check_sequential(&fraction, &duration, &rate, &lag, &bio)?;
@@ -1238,6 +1365,7 @@ fn resolve_history_entry<T: DualNumber>(
     context: Option<&crate::dose_events::DoseContext<T>>,
     shared: &[T],
     record: &mantra_data::EventRecord,
+    dose_time: &crate::dose_events::EventTime<T>,
     state: &MammillaryState<T>,
     histories: &[ResolvedDose<T>],
     compartment_names: &[String],
@@ -1259,12 +1387,18 @@ fn resolve_history_entry<T: DualNumber>(
             "dose administration is incompatible with the mammillary absorption model".into(),
         ));
     };
+    // Event-supplied quantities carry the decision seed of their (source row, field), or an
+    // explicit error when a seed names a field the record does not carry (issue #66).
+    let dimension = central_clearance.dimension();
+    let supplied = |name: &str, recorded: Option<f64>| {
+        crate::dose_events::event_supplied::<T>(model, record, name, recorded, dimension)
+    };
     let event = EventValues {
-        amount: *amount,
-        rate: *rate,
-        duration: *duration,
-        lag: *lag,
-        bioavailability: *bioavailability,
+        amount: supplied("amount", *amount)?,
+        rate: supplied("rate", *rate)?,
+        duration: supplied("duration", *duration)?,
+        lag: supplied("lag", *lag)?,
+        bioavailability: supplied("bioavailability", *bioavailability)?,
     };
     let mut amounts: Option<std::collections::BTreeMap<mantra_model::SemanticId, T>> = None;
     let mut evaluate = |id: &mantra_model::SemanticId| -> Result<T> {
@@ -1292,7 +1426,12 @@ fn resolve_history_entry<T: DualNumber>(
         event_scoped: &kernel.event_scoped_absorption,
         evaluate: &mut evaluate,
     };
-    resolve_dose(absorption, &mut cursor, &event, record.time)
+    let mut dose = resolve_dose(absorption, &mut cursor, &event, record.time)?;
+    if let Some(moved) = &dose_time.dual {
+        dose.model
+            .shift_lags(&moved.subtract(&T::constant(moved.value(), dimension)));
+    }
+    Ok(dose)
 }
 
 /// Recomputes `(central_clearance, central_volume, peripherals, depots, absorption_values)` at a
@@ -1497,6 +1636,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     dose_context,
                     &absorption_values,
                     record,
+                    &step.time,
                     &state,
                     &dose_histories,
                     &compartment_names,
@@ -1650,6 +1790,7 @@ zero-order-dosed depot"
                     dose_context,
                     &absorption_values,
                     record,
+                    &crate::dose_events::EventTime::fixed(record.time),
                     &state,
                     &dose_histories,
                     &compartment_names,

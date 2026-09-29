@@ -299,6 +299,7 @@ pub(super) fn evaluate(
                 segments: Vec::new(),
                 evaluations: 0,
                 track: false,
+                phase_cuts: Vec::new(),
                 cache: Default::default(),
             };
             let points: Vec<(f64, AnalysisProbeSide)> = (0..=maximum)

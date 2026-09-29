@@ -4288,6 +4288,30 @@ fn evaluate_probes_one_compartment_linear(
     Ok(probes)
 }
 
+/// Phase-change times of an absorption-model `mammillary_linear` response (see
+/// [`mammillary::absorption_phase_times`]); empty for every other kernel.
+pub(crate) fn absorption_phase_times(
+    model: &ExecutableModelPlan,
+    scenario: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<f64>> {
+    let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+        return Ok(Vec::new());
+    };
+    if !matches!(
+        kernel.dosing,
+        mantra_model::MammillaryDosing::Absorption { .. }
+    ) {
+        return Ok(Vec::new());
+    }
+    let (_, _, active_covariates) = initial_series_covariate_state(model, scenario)?;
+    let bound = model
+        .with_covariates(&active_covariates.numeric)?
+        .with_categorical_covariates(&active_covariates.categorical)?;
+    let (_, _, _, _, absorption_values) = mammillary::unpack(bound.mammillary_values(eta)?, kernel);
+    mammillary::absorption_phase_times(model, scenario, &absorption_values)
+}
+
 fn evaluate_probes_mammillary(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
