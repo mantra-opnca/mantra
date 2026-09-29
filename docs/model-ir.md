@@ -351,6 +351,14 @@ stops), the directional/adjoint sensitivity primitives, and every non-plain stru
 A plain `fixed` read of a residual id outside its own likelihood remains a constant (the pre-#97
 behaviour); use `sigma` to differentiate it.
 
+*Interop.* The PharmPy adapter maps an `omega` leaf to the covariance parameter of its cell
+(`variance`), or to its exact algebraic function (`sd`: `sqrt(omega_ii)`; off the diagonal
+`omega_ij / sqrt(omega_ii omega_jj)`, and a structural zero for an off-diagonal cell of a diagonal
+block), and a `sigma` leaf to the residual parameter (squared for `variance`). Importing a PharmPy
+statement that reads a covariance parameter or a residual parameter gives back an `omega`/`sigma`
+leaf, never an unresolved `fixed` read. `mantra-reference` evaluates both leaves independently
+(`reference_omega_leaf_value`, and the `sigma` forms in `reference_evaluate_expression`).
+
 **Observed lag (issue #82, stage 6).** A likelihood expression may condition a record on the previous
 observed value of the same subject and endpoint through three data leaves: `lag` (that value), `dt`
 (the time elapsed since it) and `has_lag` (1 when the record has a lag, else 0). The lag rule is strict:

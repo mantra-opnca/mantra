@@ -124,6 +124,19 @@ log-determinant's third/fourth-order sensitivity — wired into `mantra-fit`'s
 `PopulationObservedHessian`/`SubjectScoreOuterProduct`, replacing their former finite-difference
 implementations. No finite differencing remains anywhere in this chain.
 
+An expression that reads the model's own variability (the `omega` and `sigma` leaves, issue #97) puts
+`Omega` and the residual scale into the structural prediction, which the closure above otherwise takes
+to be free of both. The chain stays exact by promoting each read to a coordinate the unchanged
+machinery already differentiates and folding it back: a `sigma` read gets a shadow `fixed` coordinate
+seeded through the residual coordinate's own chart, folded onto that coordinate at orders 2-4 inside
+`mantra-engine`'s joint derivative functions; an `omega` cell becomes an identity-chart fixed
+coordinate, and `mantra-information::omega_cell_fold` composes the closure's partial gradient and
+Hessian with the cell functions' first and second log-Cholesky chart derivatives (the crate that owns
+the covariance chart, so `mantra-model` needs no third/fourth-order chart derivatives). The same fold
+serves the dense closure, the implicit-adjoint gradient, the matrix-free Hessian-vector operator and the
+simultaneous optimizer's joint blocks. Paths it does not carry reject a read by name
+(`docs/model-ir.md`, `validation/omega_sigma_leaves/`).
+
 For consumers that request only the full `LaplaceContinuous` gradient, runtime policy may opt into
 `laplace_gradient_backend: implicit_adjoint` (issue #36). This computes the identical exact
 differential with one conditional-mode adjoint solve per subject, carries structural derivatives

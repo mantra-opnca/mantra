@@ -133,6 +133,32 @@ pub fn reference_ln_gamma(z: f64) -> f64 {
     0.5 * (2.0 * PI).ln() + (z + 0.5) * t.ln() - t + x.ln()
 }
 
+/// Clean-room value of an `omega` leaf (issue #97) from a covariance matrix and the two cells'
+/// positions: `variance` is the entry `c[i][j]`; `sd` is `sqrt(c[i][i])` on the diagonal and the
+/// correlation `c[i][j] / sqrt(c[i][i] c[j][j])` off it. Written from the definitions, not from the
+/// production compiler's `omega_cell_value`.
+pub fn reference_omega_leaf_value(
+    covariance: &[Vec<f64>],
+    i: usize,
+    j: usize,
+    form: mantra_model::OmegaForm,
+) -> std::result::Result<f64, String> {
+    match form {
+        mantra_model::OmegaForm::Variance => Ok(covariance[i][j]),
+        mantra_model::OmegaForm::Sd => {
+            let (vi, vj) = (covariance[i][i], covariance[j][j]);
+            if !(vi > 0.0 && vj > 0.0) {
+                return Err("sd form needs positive variances".into());
+            }
+            if i == j {
+                Ok(vi.sqrt())
+            } else {
+                Ok(covariance[i][j] / (vi.sqrt() * vj.sqrt()))
+            }
+        }
+    }
+}
+
 /// Evaluates an AST expression in clean-room reference mode.
 pub fn reference_evaluate_expression(
     expr: &Expression,
@@ -177,6 +203,27 @@ pub fn reference_evaluate_expression_with_lag(
             .get(id)
             .copied()
             .ok_or_else(|| format!("unresolved parameter {}", id.0)),
+        // Issue #97: a `sigma` leaf is the residual parameter as declared, or squared.
+        Expression::Sigma { id, form } => {
+            let value = params
+                .get(id)
+                .copied()
+                .ok_or_else(|| format!("unresolved residual parameter {}", id.0))?;
+            Ok(match form {
+                mantra_model::SigmaForm::Scale => value,
+                mantra_model::SigmaForm::Variance => value * value,
+            })
+        }
+        // An `omega` leaf is a covariance cell, which is not a parameter: the caller supplies it
+        // under the leaf's synthetic id, computed by [`reference_omega_leaf_value`].
+        Expression::Omega(cell) => {
+            let id =
+                mantra_model::omega_leaf_synthetic_id(&cell.block, &cell.row, &cell.col, cell.form);
+            params
+                .get(&id)
+                .copied()
+                .ok_or_else(|| format!("unresolved omega cell {}", id.0))
+        }
         Expression::Add { args } => {
             let mut sum = 0.0;
             for arg in args {

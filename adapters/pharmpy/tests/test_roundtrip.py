@@ -817,3 +817,149 @@ def test_two_endpoint_predictions_match_mantra_per_endpoint(tmp_path):
         for dvid in (1, 2)
     }
     assert fingerprints[1] != fingerprints[2]
+
+
+def _leaf_package():
+    """The oral fixture with a dense IIV block whose `CL_i`/`V_i` read covariance cells and a
+    residual parameter (issue #97)."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model = package["scientific_model"]
+    block = model["random_effects"][0]
+    block["covariance"] = [[0.055, 0.01, 0.0], [0.01, 0.028, 0.0], [0.0, 0.0, 0.075]]
+    cell = lambda row, col, form: {  # noqa: E731
+        "op": "omega", "block": block["id"], "row": row, "col": col, "form": form}
+    extra = {
+        "CL_i": {"op": "exp", "arg": {"op": "multiply", "args": [
+            {"op": "constant", "value": -0.5}, cell("ETA_CL", "ETA_CL", "variance")]}},
+        "V_i": {"op": "multiply", "args": [
+            {"op": "exp", "arg": {"op": "multiply", "args": [
+                {"op": "constant", "value": 0.4}, cell("ETA_CL", "ETA_V", "sd")]}},
+            {"op": "exp", "arg": {"op": "multiply", "args": [
+                {"op": "constant", "value": 0.2}, cell("ETA_V", "ETA_CL", "variance")]}},
+            {"op": "exp", "arg": {"op": "multiply", "args": [
+                {"op": "constant", "value": 0.3}, cell("ETA_V", "ETA_V", "sd")]}},
+            {"op": "exp", "arg": {"op": "multiply", "args": [
+                {"op": "constant", "value": 0.1},
+                {"op": "sigma", "id": "SIGMA_PROP", "form": "variance"}]}}]},
+    }
+    for parameter in model["individual_parameters"]:
+        if parameter["id"] in extra:
+            parameter["expression"] = {
+                "op": "multiply", "args": [parameter["expression"], extra[parameter["id"]]]}
+    return package, block["id"]
+
+
+def test_omega_and_sigma_leaves_export_as_covariance_and_residual_parameters():
+    """Issue #97: an `omega` leaf is the PharmPy covariance parameter of its cell (variance), or
+    its exact algebraic function (SD, correlation); a `sigma` leaf is the residual parameter
+    (squared for the variance form). Nothing is dropped or turned into an unresolved symbol."""
+    import sympy
+
+    package, _ = _leaf_package()
+    model, certificate = to_pharmpy(package)
+    statements = {
+        s.symbol.name: s.expression._sympy_()
+        for s in model.statements
+        if hasattr(s, "symbol") and s.symbol.name in ("CL_i", "V_i")
+    }
+    cl = statements["CL_i"]
+    v = statements["V_i"]
+    names = {str(symbol) for symbol in cl.free_symbols | v.free_symbols}
+    assert {"OMEGA_ETA_CL", "OMEGA_ETA_V", "OMEGA_ETA_CL_ETA_V", "SIGMA_PROP"} <= names
+    omega_cl, omega_v, omega_cv, sigma_prop = sympy.symbols(
+        "OMEGA_ETA_CL OMEGA_ETA_V OMEGA_ETA_CL_ETA_V SIGMA_PROP"
+    )
+    eta_cl, eta_v = sympy.symbols("ETA_CL ETA_V")
+    # The V_i extras: corr(CL, V) * 0.4, covariance * 0.2, sd(V) * 0.3, sigma^2 * 0.1.
+    exponent = (
+        0.4 * omega_cv / sympy.sqrt(omega_cl * omega_v)
+        + 0.2 * omega_cv
+        + 0.3 * sympy.sqrt(omega_v)
+        + 0.1 * sigma_prop**2
+    )
+    extras = sympy.exp(exponent)
+    base_v = sympy.Symbol("V") * sympy.exp(eta_v)
+    assert sympy.simplify(v - base_v * extras) == 0
+    assert sympy.simplify(cl / (sympy.Symbol("CL") * sympy.exp(eta_cl)) - sympy.exp(-0.5 * omega_cl)) == 0
+
+
+def test_omega_and_sigma_reads_round_trip_as_leaves_not_unresolved_fixed_symbols():
+    """Importing a PharmPy statement that reads a covariance parameter or a residual parameter must
+    give back an `omega`/`sigma` leaf: as a plain `fixed` read it would compile, and every
+    derivative would treat it as a constant (issue #97)."""
+    import sympy
+    from mantra_pharmpy.expr import mantra_ast_to_sympy
+
+    package, block_id = _leaf_package()
+    model, _ = to_pharmpy(package)
+    rebuilt, _ = from_pharmpy(model)
+    scientific = rebuilt["scientific_model"]
+
+    def leaves(node, found):
+        if isinstance(node, dict):
+            if node.get("op") in ("omega", "sigma"):
+                found.append(node)
+            if node.get("op") == "fixed":
+                assert not node["id"].startswith("OMEGA_"), node
+            for value in node.values():
+                leaves(value, found)
+        elif isinstance(node, list):
+            for value in node:
+                leaves(value, found)
+        return found
+
+    found = leaves(scientific["individual_parameters"], [])
+    assert {(n["op"], n.get("form")) for n in found} == {("omega", "variance"), ("sigma", "scale")}
+    cells = {frozenset((n["row"], n["col"])) for n in found if n["op"] == "omega"}
+    assert cells == {frozenset(("ETA_CL",)), frozenset(("ETA_V",)), frozenset(("ETA_CL", "ETA_V"))}
+    # The rebuilt package still names the block its leaves read.
+    assert {n["block"] for n in found if n["op"] == "omega"} == {block_id}
+    assert scientific["random_effects"][0]["id"] == block_id
+
+    # Same model, read back: every individual parameter is the same function of the covariance
+    # parameters and the residual parameter as the one exported.
+    names = {
+        (block_id, a, b): (
+            f"OMEGA_{a}" if a == b else f"OMEGA_{min(a, b, key=['ETA_CL', 'ETA_V', 'ETA_KA'].index)}_"
+            f"{max(a, b, key=['ETA_CL', 'ETA_V', 'ETA_KA'].index)}"
+        )
+        for a in ("ETA_CL", "ETA_V", "ETA_KA")
+        for b in ("ETA_CL", "ETA_V", "ETA_KA")
+    }
+    for original, imported in zip(
+        package["scientific_model"]["individual_parameters"], scientific["individual_parameters"]
+    ):
+        assert original["id"] == imported["id"]
+        difference = sympy.simplify(
+            mantra_ast_to_sympy(original["expression"], names)
+            - mantra_ast_to_sympy(imported["expression"], names)
+        )
+        assert difference == 0, (original["id"], difference)
+
+
+def test_rebuilt_leaf_package_evaluates_to_the_same_objective_in_mantra(tmp_path):
+    """The imported package is a valid MANTRA model whose Laplace objective equals the original's:
+    the leaves survive the PharmPy round trip with their meaning, not just their shape."""
+    root = Path(__file__).parents[3]
+    binary = root / "target" / "debug" / "mantra"
+    if not binary.exists():
+        import pytest
+
+        pytest.skip("build the mantra CLI first (cargo build -p mantra-cli)")
+    package, _ = _leaf_package()
+    model, _ = to_pharmpy(package)
+    rebuilt, _ = from_pharmpy(model)
+    events = root / "fixtures" / "one_compartment_oral.events.json"
+
+    def objective(pkg, name):
+        path = tmp_path / f"{name}.model.json"
+        path.write_text(json.dumps(pkg))
+        out = subprocess.run(
+            [str(binary), "evaluate-population", str(path), str(events)],
+            capture_output=True, text=True, check=True,
+        )
+        return json.loads(out.stdout)["objective"]
+
+    original = objective(package, "original")
+    assert abs(objective(rebuilt, "rebuilt") - original) < 1e-9 * max(1.0, abs(original))

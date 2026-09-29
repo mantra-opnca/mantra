@@ -80,6 +80,9 @@ def to_pharmpy(
     # 1. Structural and Residual Parameters
     param_objects: list[Parameter] = []
     symbol_types: dict[str, str] = {}
+    # `(block, row, col) -> PharmPy covariance parameter` for every cell of every exported IIV block,
+    # `None` for a structural zero; resolves `omega` leaves in expressions (issue #97).
+    omega_names: dict[tuple[str, str, str], str | None] = {}
 
     for p in ir.parameters:
         symbol_types[p.id] = "fixed"
@@ -151,6 +154,8 @@ def to_pharmpy(
             )
             for i, eff in enumerate(effects):
                 omega_name = f"OMEGA_{eff}"
+                for j, other in enumerate(effects):
+                    omega_names[(re_block.id, eff, other)] = omega_name if i == j else None
                 param_objects.append(Parameter(name=omega_name, init=cov[i][i], lower=0.0))
                 dist = NormalDistribution.create(eff, "iiv", 0, sympy.Symbol(omega_name))
                 rv_distributions.append(dist)
@@ -174,6 +179,7 @@ def to_pharmpy(
                         param_objects.append(Parameter(name=p_name, init=cov[i][j]))
                     else:
                         p_name = f"OMEGA_{effects[j]}_{effects[i]}"
+                    omega_names[(re_block.id, effects[i], effects[j])] = p_name
                     row_symbs.append(sympy.Symbol(p_name))
                 var_matrix_rows.append(row_symbs)
 
@@ -197,7 +203,7 @@ def to_pharmpy(
                 else "general expression mapped to statement assignment",
             }
         )
-        s_expr = mantra_ast_to_sympy(ip.expression)
+        s_expr = mantra_ast_to_sympy(ip.expression, omega_names)
         statements_list.append(Assignment.create(sympy.Symbol(ip.id), s_expr))
 
     # 4. Structural Components
@@ -431,7 +437,7 @@ def to_pharmpy(
         for c_name, deriv_ast in zip(compartments, derivatives):
             state_func = sympy.Function(f"A_{c_name}")(t)
             names[Expr(state_func)] = c_name
-            rhs_sym = mantra_ast_to_sympy(deriv_ast)
+            rhs_sym = mantra_ast_to_sympy(deriv_ast, omega_names)
             rhs_mapped = rhs_sym.subs({sympy.Symbol(c): sympy.Function(f"A_{c}")(t) for c in compartments})
             eq = sympy.Eq(sympy.Derivative(state_func, t), rhs_mapped)
             eqs.append(eq)

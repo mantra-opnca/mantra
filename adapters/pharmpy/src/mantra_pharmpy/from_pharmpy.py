@@ -24,6 +24,11 @@ from .ir import (
 )
 
 
+def _omega_leaf(block: str, row: str, col: str) -> dict[str, str]:
+    """The `omega` leaf (variance form) for the PharmPy covariance parameter of one IIV cell."""
+    return {"op": "omega", "block": block, "row": row, "col": col, "form": "variance"}
+
+
 def from_pharmpy(
     model: Model,
     target_schema: str = "mantra.model-package/v1alpha5",
@@ -42,7 +47,9 @@ def from_pharmpy(
         "endpoints": {},
     }
 
-    symbol_types: dict[str, str] = {}
+    # A `str` kind, or a complete `omega`/`sigma` leaf template for a symbol that reads the model's
+    # own variability (issue #97); see `sympy_to_mantra_ast`.
+    symbol_types: dict[str, Any] = {}
 
     # 0. Inter-occasion variability is not translated. PharmPy encodes IOV as dataset-column
     # (OCC) Piecewise selections; MANTRA occasions are event-triggered, so reject explicitly
@@ -72,15 +79,18 @@ def from_pharmpy(
                 var_expr = dist.variance
                 # Get numerical variance
                 cov_val = 0.1
+                block_id = f"IIV_{eff_name}" if len(iiv) > 1 else "IIV"
                 if hasattr(var_expr, "name") and var_expr.name in model.parameters:
                     cov_val = float(model.parameters[var_expr.name].init)
                     iiv_param_names.add(var_expr.name)
+                    # A statement that reads this variance parameter reads the covariance cell.
+                    symbol_types[var_expr.name] = _omega_leaf(block_id, eff_name, eff_name)
                 elif isinstance(var_expr, (int, float)):
                     cov_val = float(var_expr)
 
                 re_blocks.append(
                     RandomEffectBlockIR(
-                        id=f"IIV_{eff_name}" if len(iiv) > 1 else "IIV",
+                        id=block_id,
                         effects=[eff_name],
                         covariance=[[cov_val]],
                     )
@@ -103,6 +113,14 @@ def from_pharmpy(
                         if hasattr(elem_sympy, "name") and elem_sympy.name in model.parameters:
                             val = float(model.parameters[elem_sympy.name].init)
                             iiv_param_names.add(elem_sympy.name)
+                            symbol_types.setdefault(
+                                elem_sympy.name,
+                                _omega_leaf(
+                                    f"IIV_{idx+1}" if len(iiv) > 1 else "IIV",
+                                    effects[r],
+                                    effects[c],
+                                ),
+                            )
                         elif isinstance(elem_sympy, (int, float)):
                             val = float(elem_sympy)
                         elif elem_sympy.is_Number:
@@ -146,6 +164,7 @@ def from_pharmpy(
 
     # Add parameters
     parameters: list[ParameterIR] = []
+    residual_parameter_ids: set[str] = set()
     # Identify residual parameters from Y assignment if possible
     residual_param_names: set[str] = set()
     for assignment in dependent_assignments.values() or ([y_assignment] if y_assignment else []):
@@ -165,6 +184,8 @@ def from_pharmpy(
         symbol_types[p.name] = "fixed"
         source_map["parameters"][p.name] = p.name
         role = "residual" if (p.name in residual_param_names or "SIGMA" in p.name or "sigma" in p.name) else "structural"
+        if role == "residual":
+            residual_parameter_ids.add(p.name)
         domain = "positive"
         if p.lower == 0.0:
             domain = "nonnegative" if role == "residual" else "positive"
@@ -216,7 +237,19 @@ def from_pharmpy(
     for s in model.statements:
         if hasattr(s, "symbol") and s.symbol.name not in output_names and hasattr(s, "expression") and s != cs_statement:
             ip_id = s.symbol.name
-            ast_expr = sympy_to_mantra_ast(s.expression, symbol_types)
+            # A residual parameter read outside the endpoint's likelihood is a `sigma` leaf: as a
+            # plain `fixed` read it would compile, but be treated as a constant by every
+            # derivative (issue #97).
+            ast_expr = sympy_to_mantra_ast(
+                s.expression,
+                {
+                    **symbol_types,
+                    **{
+                        name: {"op": "sigma", "id": name, "form": "scale"}
+                        for name in residual_parameter_ids
+                    },
+                },
+            )
             indiv_params.append(
                 IndividualParameterIR(
                     id=ip_id,

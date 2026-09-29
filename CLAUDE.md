@@ -39,8 +39,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 - It names fixed parameters and their domains, random effects and covariance
   order, individual-parameter expressions, structural components, endpoints,
   and likelihoods. The expression registry includes arithmetic, elementary and
-  special functions, documented nonsmooth conventions, and component-local
-  state references for `generic_ode`; `docs/model-ir.md` is the exact inventory.
+  special functions, documented nonsmooth conventions, component-local
+  state references for `generic_ode`, and the `omega`/`sigma` leaves (#97) that
+  read a covariance cell or a residual parameter in an explicit `form`
+  (variance vs SD, never defaulted) and are differentiated exactly on the plain
+  single-level Laplace chain; `docs/model-ir.md` is the exact inventory.
 - Compilation resolves the graph into an `ExecutableModelPlan`. Every
   production algorithm (simulation, `LaplaceContinuous`, information, fitting,
   geometry, CLI, R bindings, and adapters) consumes that plan — never

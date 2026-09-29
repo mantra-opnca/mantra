@@ -24,6 +24,18 @@ schemas:
 schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
 
+# `omega`/`sigma` expression-leaf evidence (issue #97): derivative checks against finite differences,
+# parameter recovery through the default `Rtr` with a naive and a wrong-form control, and the
+# reparametrization identity, then figures and validation/omega_sigma_leaves/README.md. About 15 s
+# (8 seeds); `omega-sigma-leaves-full` runs 24. Needs the release example (`just validation` builds it).
+omega-sigma-leaves:
+    ./target/release/examples/omega_sigma_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_sigma_leaves.py . --mode smoke
+
+omega-sigma-leaves-full:
+    cargo run -q --release -p mantra-fit --example omega_sigma_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_sigma_leaves.py . --mode full
+
 # Executable-units evidence (issue #71): every unit-bearing artifact through the real `mantra` CLI
 # (conversion factors against an independent exact-rational oracle, adversarial model/data cases,
 # one model in two unit systems, and a default-`rtr` fit in both), then figures and
@@ -206,6 +218,7 @@ validation:
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
     just units
+    just omega-sigma-leaves
     just decision
     just decision-sensitivity
     just decision-optimize

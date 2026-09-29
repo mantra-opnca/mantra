@@ -7,66 +7,122 @@ from typing import Any
 import sympy
 
 
-def mantra_ast_to_sympy(node: dict[str, Any]) -> sympy.Expr:
-    """Convert a MANTRA JSON expression AST node into a SymPy expression."""
+def _omega_cell_symbol(
+    node: dict[str, Any], omega_names: dict[tuple[str, str, str], str | None] | None
+) -> sympy.Expr:
+    """The SymPy expression for an `omega` leaf (issue #97).
+
+    `omega_names` maps `(block, row, col)` to the PharmPy parameter that holds that covariance cell
+    (`None` for a structural zero: an off-diagonal cell of a diagonal block, which PharmPy exports as
+    independent Normals with no covariance parameter). The `variance` form is the parameter itself;
+    `sd` is `sqrt(omega_ii)` on the diagonal and the correlation `omega_ij / sqrt(omega_ii omega_jj)`
+    off it, each an exact algebraic identity of the covariance parameters.
+    """
+    if omega_names is None:
+        raise ValueError("an omega leaf needs the covariance parameter names of its block")
+    block, row, col, form = node["block"], node["row"], node["col"], node["form"]
+
+    def cell(r: str, c: str) -> sympy.Expr:
+        try:
+            name = omega_names[(block, r, c)]
+        except KeyError as error:
+            raise ValueError(f"omega leaf names unknown cell {block}[{r}, {c}]") from error
+        return sympy.Integer(0) if name is None else sympy.Symbol(name)
+
+    if form == "variance":
+        return cell(row, col)
+    if form == "sd":
+        if row == col:
+            return sympy.sqrt(cell(row, row))
+        return cell(row, col) / sympy.sqrt(cell(row, row) * cell(col, col))
+    raise ValueError(f"unsupported omega form: {form}")
+
+
+def mantra_ast_to_sympy(
+    node: dict[str, Any],
+    omega_names: dict[tuple[str, str, str], str | None] | None = None,
+) -> sympy.Expr:
+    """Convert a MANTRA JSON expression AST node into a SymPy expression.
+
+    `omega_names` resolves `omega` leaves (see `_omega_cell_symbol`); a `sigma` leaf reads the
+    residual parameter by its id, squared for the `variance` form.
+    """
+    return _mantra_ast_to_sympy(node, omega_names)
+
+
+def _mantra_ast_to_sympy(
+    node: dict[str, Any], omega_names: dict[tuple[str, str, str], str | None] | None
+) -> sympy.Expr:
     op = node.get("op")
+    if op == "omega":
+        return _omega_cell_symbol(node, omega_names)
+    if op == "sigma":
+        symbol = sympy.Symbol(node["id"])
+        if node["form"] == "scale":
+            return symbol
+        if node["form"] == "variance":
+            return symbol**2
+        raise ValueError(f"unsupported sigma form: {node['form']}")
     if op == "constant":
         val = node["value"]
         return sympy.Float(val) if isinstance(val, float) else sympy.Integer(val)
     elif op in ("fixed", "random_effect", "individual", "state"):
         return sympy.Symbol(node["id"])
     elif op == "add":
-        return sympy.Add(*[mantra_ast_to_sympy(a) for a in node.get("args", [])])
+        return sympy.Add(*[_mantra_ast_to_sympy(a, omega_names) for a in node.get("args", [])])
     elif op == "subtract":
-        return mantra_ast_to_sympy(node["left"]) - mantra_ast_to_sympy(node["right"])
+        return _mantra_ast_to_sympy(node["left"], omega_names) - _mantra_ast_to_sympy(node["right"], omega_names)
     elif op == "multiply":
-        return sympy.Mul(*[mantra_ast_to_sympy(a) for a in node.get("args", [])])
+        return sympy.Mul(*[_mantra_ast_to_sympy(a, omega_names) for a in node.get("args", [])])
     elif op == "divide":
-        return mantra_ast_to_sympy(node["numerator"]) / mantra_ast_to_sympy(node["denominator"])
+        return _mantra_ast_to_sympy(node["numerator"], omega_names) / _mantra_ast_to_sympy(node["denominator"], omega_names)
     elif op == "negate":
-        return -mantra_ast_to_sympy(node["arg"])
+        return -_mantra_ast_to_sympy(node["arg"], omega_names)
     elif op == "exp":
-        return sympy.exp(mantra_ast_to_sympy(node["arg"]))
+        return sympy.exp(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "log":
-        return sympy.log(mantra_ast_to_sympy(node["arg"]))
+        return sympy.log(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "pow":
-        return sympy.Pow(mantra_ast_to_sympy(node["base"]), mantra_ast_to_sympy(node["exponent"]))
+        return sympy.Pow(_mantra_ast_to_sympy(node["base"], omega_names), _mantra_ast_to_sympy(node["exponent"], omega_names))
     elif op == "sqrt":
-        return sympy.sqrt(mantra_ast_to_sympy(node["arg"]))
+        return sympy.sqrt(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "abs":
-        return sympy.Abs(mantra_ast_to_sympy(node["arg"]))
+        return sympy.Abs(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "sin":
-        return sympy.sin(mantra_ast_to_sympy(node["arg"]))
+        return sympy.sin(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "cos":
-        return sympy.cos(mantra_ast_to_sympy(node["arg"]))
+        return sympy.cos(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "tan":
-        return sympy.tan(mantra_ast_to_sympy(node["arg"]))
+        return sympy.tan(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "sinh":
-        return sympy.sinh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.sinh(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "cosh":
-        return sympy.cosh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.cosh(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "tanh":
-        return sympy.tanh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.tanh(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "asin":
-        return sympy.asin(mantra_ast_to_sympy(node["arg"]))
+        return sympy.asin(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "acos":
-        return sympy.acos(mantra_ast_to_sympy(node["arg"]))
+        return sympy.acos(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "atan":
-        return sympy.atan(mantra_ast_to_sympy(node["arg"]))
+        return sympy.atan(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "asinh":
-        return sympy.asinh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.asinh(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "acosh":
-        return sympy.acosh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.acosh(_mantra_ast_to_sympy(node["arg"], omega_names))
     elif op == "atanh":
-        return sympy.atanh(mantra_ast_to_sympy(node["arg"]))
+        return sympy.atanh(_mantra_ast_to_sympy(node["arg"], omega_names))
     raise ValueError(f"unsupported MANTRA expression operator: {op}")
 
 
 def sympy_to_mantra_ast(expr: Any, symbol_types: dict[str, str] | None = None) -> dict[str, Any]:
     """Convert a SymPy expression back into a MANTRA JSON expression AST node.
 
-    symbol_types maps symbol name -> 'fixed' | 'random_effect' | 'individual' | 'state'.
-    Defaults to 'fixed' if unspecified.
+    symbol_types maps symbol name -> 'fixed' | 'random_effect' | 'individual' | 'state', or to a
+    complete leaf node (a dict, copied per occurrence) for a symbol that reads the model's own
+    variability: `{"op": "omega", "block", "row", "col", "form"}` for a covariance parameter and
+    `{"op": "sigma", "id", "form"}` for a residual parameter (issue #97). Defaults to 'fixed' if
+    unspecified.
     """
     if symbol_types is None:
         symbol_types = {}
@@ -85,6 +141,8 @@ def sympy_to_mantra_ast(expr: Any, symbol_types: dict[str, str] | None = None) -
     elif expr.is_Symbol:
         symb_name = expr.name
         kind = symbol_types.get(symb_name, "fixed")
+        if isinstance(kind, dict):
+            return dict(kind)
         return {"op": kind, "id": symb_name}
     elif expr.is_Add:
         # Separate positive and negative terms if appropriate, or emit add

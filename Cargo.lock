@@ -1407,6 +1407,8 @@ name = "mantra-reference"
 version = "0.1.0"
 dependencies = [
  "mantra-model",
+ "mantra-types",
+ "serde_json",
 ]
 
 [[package]]
