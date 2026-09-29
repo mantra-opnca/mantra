@@ -1,11 +1,11 @@
 {
   "schema_version": "mantra.decision-sensitivity-report/v1alpha1",
   "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
-  "request_hash": "cf39333870f30a3b739de222bdf25df8be5b36904152eeeb32a2bf2e56d8d357",
+  "request_hash": "2124c28620a8724cf02b43ed65f3b6e535b9fe949c433e0faebe1957a1c65413",
   "candidate_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
   "point": {
     "d": [
-      100.0
+      12.0
     ]
   },
   "coordinates": [
@@ -20,9 +20,10 @@
     {
       "id": "tmax",
       "value": 13.588696912519415,
-      "status": "non_differentiable",
-      "gradient": [],
-      "reason": "subject child-01: the time of an extremum needs the trajectory's second derivative, which is not implemented",
+      "status": "differentiable",
+      "gradient": [
+        1.0120882116020884
+      ],
       "denominators": {
         "requested": 12,
         "evaluated": 12,

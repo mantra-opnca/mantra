@@ -801,12 +801,40 @@ impl PieceSolver for LinearPieces {
 }
 
 /// A sign-change crossing found on a path or sample list.
-struct Crossing {
-    time: f64,
-    rising: bool,
-    at_jump: bool,
-    from_flat: bool,
-    bracket: Option<(f64, f64)>,
+#[derive(Debug, Clone)]
+pub(crate) struct Crossing {
+    pub time: f64,
+    pub rising: bool,
+    pub at_jump: bool,
+    pub from_flat: bool,
+    pub bracket: Option<(f64, f64)>,
+}
+
+/// Every crossing of `threshold` on the sampler's path, in time order, with the facts a
+/// differentiability certificate needs (issue #66): the same path and root location the value of a
+/// threshold duration is built from. `None` when the path has a non-finite value.
+pub(crate) fn crossings_of(
+    sampler: &mut dyn Sampler,
+    threshold: f64,
+    numerics: &NumericsPolicy,
+) -> Result<Option<Vec<Crossing>>> {
+    let mut converged = true;
+    let Some(path) = build_path(sampler, numerics, &mut converged)? else {
+        return Ok(None);
+    };
+    let scale = path.points.iter().fold(0.0_f64, |m, p| m.max(p.1.abs()));
+    let snap = tolerance(numerics, scale);
+    crossings(
+        &path,
+        threshold,
+        snap,
+        &mut SamplerPieces {
+            sampler,
+            threshold,
+            numerics,
+        },
+    )
+    .map(Some)
 }
 
 /// Walks `path` for the crossings of `threshold`; `root` locates a crossing inside a continuous

@@ -228,7 +228,11 @@ fn the_scan_comparator_agrees_with_the_optimum() {
 fn a_nonsmooth_objective_is_refused_not_smoothed() {
     let tmax = json!({"id": "tmax", "role": "objective", "direction": "minimize",
         "statistic": {"kind": "metric_summary", "summary": "mean",
-            "metric": metric(json!({"kind": "time_of_maximum", "tie": "first"}))}});
+            "metric": {"target": {"endpoint": "DV"},
+                "trajectory": {"kind": "sampled_prediction",
+                    "times": [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 16.0, 24.0],
+                    "interpolation": "linear_trapezoid", "event_side": "after"},
+                "metric": {"kind": "time_of_maximum", "tie": "first"}}}});
     let report = run(request(json!({"kind": "optimize"}), json!([tmax])));
     let start = &report.optimization.unwrap().starts[0];
     assert_eq!(format!("{:?}", start.reason), "NotDifferentiable");

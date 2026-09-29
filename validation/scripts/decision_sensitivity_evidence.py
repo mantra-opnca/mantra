@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
+from scipy.optimize import brentq
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -138,6 +140,116 @@ def case_lag(root, lag):
     return report, loss, [grad]
 
 
+DUR_THRESHOLD = 1.5  # mg/L: entered and left inside the window for every child
+
+
+def unit_curve(t, wt, tau):
+    """Concentration, first and second time derivatives of a unit dose at 0 plus one at tau."""
+    cl, v, ka = params(wt)
+    k = cl / v
+    scale = ka / (v * (ka - k))
+
+    def one(x, order):
+        if x <= 0:
+            return 0.0
+        return scale * ((-k) ** order * math.exp(-k * x) - (-ka) ** order * math.exp(-ka * x))
+
+    return tuple(one(t, o) + one(t - tau, o) for o in (0, 1, 2))
+
+
+def region_roots(wt, dose, tau):
+    """Roots of dose*u(t) - threshold on (0, 24) with the sign of the crossing, by bracketed
+    root finding on a fine grid (no MANTRA code)."""
+    grid = np.linspace(1e-6, 24.0, 24001)
+    f = [dose * unit_curve(t, wt, tau)[0] - DUR_THRESHOLD for t in grid]
+    roots = []
+    for a, b, fa, fb in zip(grid[:-1], grid[1:], f[:-1], f[1:]):
+        if fa * fb < 0:
+            roots.append((brentq(lambda t: dose * unit_curve(t, wt, tau)[0] - DUR_THRESHOLD, a, b, xtol=1e-13),
+                          fb > 0))
+    return roots
+
+
+def duration_above(wt, dose, tau):
+    """Time above the threshold in [0, 24] (the trajectory starts below it)."""
+    roots = region_roots(wt, dose, tau)
+    total = 0.0
+    for i, (t, rising) in enumerate(roots):
+        total += (24.0 - t) if rising and i == len(roots) - 1 else 0.0
+        if not rising:
+            total += t - roots[i - 1][0]
+    return total
+
+
+def duration_gradients(wt, dose, tau):
+    """d duration / d dose and / d tau by the implicit-function rule at every root:
+    a rising root adds -dt_c, a falling root adds +dt_c, with dt_c = -(dC/dx)/(dC/dt)."""
+    d_dose = d_tau = 0.0
+    for t, rising in region_roots(wt, dose, tau):
+        c, c1, _ = unit_curve(t, wt, tau)
+        cl, v, ka = params(wt)
+        k = cl / v
+        scale = ka / (v * (ka - k))
+        x = t - tau
+        dc_dtau = 0.0 if x <= 0 else -scale * (-k * math.exp(-k * x) + ka * math.exp(-ka * x))
+        sign = -1.0 if rising else 1.0
+        d_dose += sign * -c / (dose * c1)
+        d_tau += sign * -(dose * dc_dtau) / (dose * c1)
+    return d_dose, d_tau
+
+
+def duration_criterion():
+    return {"id": "hours_above", "role": "objective", "direction": "minimize",
+            "statistic": {"kind": "metric_summary", "summary": "mean",
+                          "metric": {**metric("integral"),
+                                     "metric": {"kind": "duration_above", "threshold": DUR_THRESHOLD,
+                                                "boundary": "strict"}}}}
+
+
+def case_duration_amount(root, dose):
+    report = run(root, f"duration_amount_{dose:g}",
+                 request(decision("event_amount", 10.0, 500.0, "mg"), [duration_criterion()]), [dose])
+    tau = 12.0
+    value = sum(duration_above(w, dose, tau) for w in WTS) / len(WTS)
+    return report, value, [sum(duration_gradients(w, dose, tau)[0] for w in WTS) / len(WTS)]
+
+
+def case_duration_interval(root, tau):
+    report = run(root, f"duration_interval_{tau:g}",
+                 request(decision("dose_interval", 2.0, 23.0, "h"), [duration_criterion()]), [tau])
+    value = sum(duration_above(w, BASE_DOSE, tau) for w in WTS) / len(WTS)
+    return report, value, [sum(duration_gradients(w, BASE_DOSE, tau)[1] for w in WTS) / len(WTS)]
+
+
+def tmax_of(wt, tau):
+    """Time of the global maximum on [0, 24] and its interior stationarity, by root finding on the
+    derivative of the closed-form curve."""
+    grid = np.linspace(1e-6, 24.0, 24001)
+    values = [unit_curve(t, wt, tau)[0] for t in grid]
+    i = int(np.argmax(values))
+    return brentq(lambda t: unit_curve(t, wt, tau)[1], grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)], xtol=1e-13)
+
+
+def case_tmax_interval(root, tau):
+    """Mean time of maximum against the dose interval: d t*/d tau = u''(t*-tau)/(u''(t*)+u''(t*-tau))
+    from differentiating the stationarity condition C'(t*) = 0 (a second-derivative rule the engine
+    estimates from an interpolant, so this is the independent check of that estimate)."""
+    tmax = {"id": "tmax", "role": "objective", "direction": "minimize",
+            "statistic": {"kind": "metric_summary", "summary": "mean",
+                          "metric": {**metric("integral"), "metric": {"kind": "time_of_maximum", "tie": "first"}}}}
+    report = run(root, f"tmax_interval_{tau:g}", request(decision("dose_interval", 2.0, 23.0, "h"), [tmax]), [tau])
+    value = grad = 0.0
+    for w in WTS:
+        t = tmax_of(w, tau)
+        cl, v, ka = params(w)
+        k = cl / v
+        scale = ka / (v * (ka - k))
+        u2 = lambda x: scale * (k * k * math.exp(-k * x) - ka * ka * math.exp(-ka * x)) if x > 0 else 0.0
+        value += t
+        grad += u2(t - tau) / (u2(t) + u2(t - tau))
+    return report, value / len(WTS), [grad / len(WTS)]
+
+
 def check(report, loss, grads):
     c = report["criteria"][0]
     ok = c["status"] == "differentiable" and abs(c["value"] - loss) <= 1e-5 * max(1.0, abs(loss))
@@ -163,13 +275,17 @@ def refusals(root):
     rows.append(("near-collision (interval 1e-9 h)", c["status"],
                  f"{len(report['topology'])} finding(s); gap {report['topology'][0]['gap']:.1e}" if report["topology"] else "",
                  c["status"] == "non_differentiable" and bool(report["topology"])))
-    # a time of maximum has no first-order derivative here
+    # the time of a *sampled* extremum is piecewise constant in the decision
+    sampled = {"kind": "sampled_prediction", "times": [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 13.0, 16.0, 24.0],
+               "interpolation": "linear_trapezoid", "event_side": "after"}
     tmax = {"id": "tmax", "role": "objective", "direction": "minimize",
-            "statistic": {"kind": "metric_summary", "metric": {**metric("integral"), "metric": {"kind": "time_of_maximum", "tie": "first"}},
+            "statistic": {"kind": "metric_summary",
+                          "metric": {"target": {"endpoint": "DV"}, "trajectory": sampled,
+                                     "metric": {"kind": "time_of_maximum", "tie": "first"}},
                           "summary": "mean"}}
-    report = run(root, "refuse_time_of_maximum", request(decision("event_amount", 10.0, 500.0, "mg"), [tmax]), [100.0])
+    report = run(root, "refuse_sampled_time_of_maximum", request(decision("event_amount", 10.0, 500.0, "mg"), [tmax]), [100.0])
     c = report["criteria"][0]
-    rows.append(("time of maximum", c["status"], c.get("reason", ""), c["status"] == "non_differentiable"))
+    rows.append(("time of maximum, sampled schedule", c["status"], c.get("reason", ""), c["status"] == "non_differentiable"))
     return rows
 
 
@@ -191,6 +307,12 @@ def main(root):
         cases.append(("dose_interval", f"tau = {tau:g} h", *case_interval(root, tau)))
     for lag in (0.25, 1.0, 3.0):
         cases.append(("event_lag", f"lag = {lag:g} h", *case_lag(root, lag)))
+    for dose in (60.0, 150.0):
+        cases.append(("mean hours above threshold, event_amount", f"D = {dose:g} mg", *case_duration_amount(root, dose)))
+    for tau in (9.0, 12.0):
+        cases.append(("mean hours above threshold, dose_interval", f"tau = {tau:g} h", *case_duration_interval(root, tau)))
+    for tau in (9.0, 12.0):
+        cases.append(("mean time of maximum, dose_interval", f"tau = {tau:g} h", *case_tmax_interval(root, tau)))
     results = [(k, p, check(r, l, g)) for k, p, r, l, g in cases]
     rows = [[k, p, f"{c['value']:.6g}", ", ".join(f"{g:.6g}" for g in c["engine"]),
              ", ".join(f"{g:.6g}" for g in c["oracle"]), f"{c['rel_error']:.1e}", "yes" if c["ok"] else "**NO**"]
@@ -259,8 +381,17 @@ bolus amount, nominal time, lag, and - on the kernels that execute finite infusi
 amount, duration and rate. `crates/mantra-design/tests/sensitivity.rs` covers the amount/rate/
 duration consistency rule, the covariate policy chain rule and the near-collision certificate.
 
-Known limits, all explicit refusals: threshold durations and the time of an extremum have no
-gradient; a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
+Threshold durations and the time of a continuous-trajectory extremum are differentiable where
+their local rule holds: a duration moves by the time-gradient of each crossing of the threshold
+(`-dt_c` entering the region, `+dt_c` leaving it, the same implicit-function rule as a first
+crossing; a jump across a moving event moves with that event), and the time of an interior
+stationary extremum by `-(d(dy/dt)/d delta)/(d2y/dt2)`, whose two time derivatives come from a
+degree-4 interpolant whose spacing is halved until successive estimates agree. Refused: a
+crossing on a window edge, a run of samples on the threshold, coincident moving events at a
+jump crossing, an extremum sitting on an event or window edge (a boundary value, as an IV bolus
+peak is) and a sampled-schedule extremum time.
+
+Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
 quadrature of its AUC does not converge and is reported as not differentiable; `observed_outcome`
 trajectories, periodic regimens and `ode_output_integral` have no gradient path.
 """

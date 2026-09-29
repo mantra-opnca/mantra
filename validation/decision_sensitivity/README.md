@@ -36,6 +36,12 @@ rule). Requested quadrature tolerance is 1e-6, so agreement is required to 2e-05
 | event_lag | lag = 0.25 h | 1.09448 | -0.00580254 | -0.00580254 | 3.3e-09 | yes |
 | event_lag | lag = 1 h | 1.08965 | -0.00712639 | -0.00712639 | 3.2e-09 | yes |
 | event_lag | lag = 3 h | 1.07058 | -0.0124589 | -0.0124589 | 2.1e-09 | yes |
+| mean hours above threshold, event_amount | D = 60 mg | 13.7567 | 0.147 | 0.147 | 8.9e-10 | yes |
+| mean hours above threshold, event_amount | D = 150 mg | 21.4414 | 0.0530385 | 0.0530385 | 5.5e-10 | yes |
+| mean hours above threshold, dose_interval | tau = 9 h | 17.7387 | 0.387748 | 0.387748 | 6.3e-08 | yes |
+| mean hours above threshold, dose_interval | tau = 12 h | 18.1026 | -0.063904 | -0.063904 | 1.2e-07 | yes |
+| mean time of maximum, dose_interval | tau = 9 h | 10.5365 | 1.02404 | 1.02404 | 4.3e-08 | yes |
+| mean time of maximum, dose_interval | tau = 12 h | 13.5887 | 1.01209 | 1.01209 | 1.8e-08 | yes |
 
 ![gradient error](assets/gradient_error.png)
 
@@ -45,7 +51,7 @@ rule). Requested quadrature tolerance is 1e-6, so agreement is required to 2e-05
 |---|---|---|---|
 | attainment rate | non_differentiable | an indicator-based target-attainment rate is piecewise constant in the decision | yes |
 | near-collision (interval 1e-9 h) | non_differentiable | 12 finding(s); gap 1.0e-09 | yes |
-| time of maximum | non_differentiable | subject child-01: the time of an extremum needs the trajectory's second derivative, which is not implemented | yes |
+| time of maximum, sampled schedule | non_differentiable | subject child-01: the time of a sample extremum is piecewise constant in the decision | yes |
 
 ## Kernel-level evidence
 
@@ -57,7 +63,16 @@ bolus amount, nominal time, lag, and - on the kernels that execute finite infusi
 amount, duration and rate. `crates/mantra-design/tests/sensitivity.rs` covers the amount/rate/
 duration consistency rule, the covariate policy chain rule and the near-collision certificate.
 
-Known limits, all explicit refusals: threshold durations and the time of an extremum have no
-gradient; a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
+Threshold durations and the time of a continuous-trajectory extremum are differentiable where
+their local rule holds: a duration moves by the time-gradient of each crossing of the threshold
+(`-dt_c` entering the region, `+dt_c` leaving it, the same implicit-function rule as a first
+crossing; a jump across a moving event moves with that event), and the time of an interior
+stationary extremum by `-(d(dy/dt)/d delta)/(d2y/dt2)`, whose two time derivatives come from a
+degree-4 interpolant whose spacing is halved until successive estimates agree. Refused: a
+crossing on a window edge, a run of samples on the threshold, coincident moving events at a
+jump crossing, an extremum sitting on an event or window edge (a boundary value, as an IV bolus
+peak is) and a sampled-schedule extremum time.
+
+Known limits, all explicit refusals: a zero-order-elimination trajectory has a dose-dependent depletion kink, so the gradient
 quadrature of its AUC does not converge and is reported as not differentiable; `observed_outcome`
 trajectories, periodic regimens and `ode_output_integral` have no gradient path.

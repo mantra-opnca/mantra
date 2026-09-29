@@ -70,12 +70,17 @@ search, the gradient of every criterion with respect to the **decision coordinat
   rate). One field is decided; the others are derived, never independently free.
 * Metric gradients: `integral`/`time_weighted_average` (adaptive quadrature of each gradient
   component plus the Dirac mass of a moving jump), `value_at_time`, unique interior/edge
-  `maximum`/`minimum` (envelope theorem), transversal `first_crossing` (implicit function theorem).
-  Sampled trajectories support trapezoid integrals, sample extrema, `value_at_time` and linear
-  crossings.
+  `maximum`/`minimum` (envelope theorem), transversal `first_crossing` (implicit function theorem),
+  `duration_above`/`duration_below` (each crossing of the threshold moves the region boundary by
+  its own implicit-function time gradient; a jump across a moving event moves with that event), and
+  the time of an interior stationary extremum (`-(d(dy/dt)/d delta)/(d2y/dt2)` from a degree-4
+  interpolant whose spacing is halved until successive estimates agree).
+  Sampled trajectories support trapezoid integrals, sample extrema, `value_at_time`, linear
+  crossings and linearly interpolated durations.
 * Certificate: ties, plateaus, tangential crossings, an extremum or crossing on a decision-moved
-  event, a moving jump on a window edge, the time of an extremum, threshold durations, an
-  indicator-based attainment rate, a near-collision of events (`sensitivity.event_order_margin`),
+  event, a moving jump on a window edge, a time of extremum that sits on an event or window edge or
+  on a flat curvature, a sampled extremum time, a crossing on a window edge or a run of samples on
+  the threshold, an indicator-based attainment rate, a near-collision of events (`sensitivity.event_order_margin`),
   and any metric whose gradient quadrature does not converge are `non_differentiable` with a
   reason. Nothing is smoothed and no branch of a tie is chosen.
 * Criterion gradients apply the declared statistic's chain rule to each realisation

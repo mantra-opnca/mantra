@@ -5,9 +5,10 @@
 
 use mantra_data::compile_event_document;
 use mantra_engine::derived_metrics::{
-    compute_derived_metrics, CrossingDirection, DerivedMetricRequest, EndpointTarget, EventSide,
-    MetricKind, MetricSpec, MetricStatus, NumericsPolicy, PopulationSpec, SensitivityStatus,
-    TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
+    compute_derived_metrics, BoundaryConvention, CrossingDirection, DerivedMetricRequest,
+    EndpointTarget, EventSide, MetricKind, MetricSpec, MetricStatus, NumericsPolicy,
+    PopulationSpec, SensitivityStatus, TiePolicy, TrajectorySpec, Window,
+    DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, DecisionSeedLayout, DoseSeedField, RuntimePolicy};
 use mantra_types::SemanticId;
@@ -68,8 +69,32 @@ fn metrics(threshold: f64) -> Vec<(&'static str, MetricKind)> {
                 direction: CrossingDirection::Falling,
             },
         ),
+        (
+            "above",
+            MetricKind::DurationAbove {
+                threshold,
+                boundary: BoundaryConvention::Strict,
+            },
+        ),
+        (
+            "below",
+            MetricKind::DurationBelow {
+                threshold,
+                boundary: BoundaryConvention::Strict,
+            },
+        ),
+        (
+            "tmax",
+            MetricKind::TimeOfMaximum {
+                tie: TiePolicy::First,
+            },
+        ),
     ]
 }
+
+/// The metrics every kernel scan checks; the threshold-duration and time-of-extremum rules have
+/// their own tests because a boundary extremum (an IV bolus) is refused by design.
+const SCAN_IDS: &[&str] = &["auc", "cmax", "c5", "fall"];
 
 fn read(
     model: &str,
@@ -80,6 +105,17 @@ fn read(
     read_with(model, document, layout, threshold, metrics(threshold))
 }
 
+fn continuous_window() -> TrajectorySpec {
+    TrajectorySpec::ContinuousPrediction {
+        window: Window {
+            start: 0.0,
+            end: 24.0,
+        },
+        event_side: Some(EventSide::After),
+        end_event_side: None,
+    }
+}
+
 #[allow(dead_code)]
 fn read_with(
     model: &str,
@@ -87,6 +123,24 @@ fn read_with(
     layout: Option<DecisionSeedLayout>,
     threshold: f64,
     metric_list: Vec<(&'static str, MetricKind)>,
+) -> Reading {
+    read_traj(
+        model,
+        document,
+        layout,
+        threshold,
+        metric_list,
+        continuous_window(),
+    )
+}
+
+fn read_traj(
+    model: &str,
+    document: &str,
+    layout: Option<DecisionSeedLayout>,
+    threshold: f64,
+    metric_list: Vec<(&'static str, MetricKind)>,
+    trajectory: TrajectorySpec,
 ) -> Reading {
     let package = load_model_package(&model_bytes(model)).unwrap().package;
     let hash = package.semantic_hash().unwrap();
@@ -105,14 +159,7 @@ fn read_with(
             endpoint: SemanticId(endpoint.0.clone()),
             scale: None,
         },
-        trajectory: TrajectorySpec::ContinuousPrediction {
-            window: Window {
-                start: 0.0,
-                end: 24.0,
-            },
-            event_side: Some(EventSide::After),
-            end_event_side: None,
-        },
+        trajectory,
         metrics: metric_list
             .into_iter()
             .map(|(id, kind)| MetricSpec {
@@ -180,6 +227,20 @@ fn check(
     skip: &[&str],
     tolerance: f64,
 ) {
+    check_ids(model, base, field, seed, step, skip, tolerance, SCAN_IDS);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_ids(
+    model: &str,
+    base: Value,
+    field: &str,
+    seed: DoseSeedField,
+    step: f64,
+    skip: &[&str],
+    tolerance: f64,
+    ids: &[&str],
+) {
     let layout = DecisionSeedLayout {
         dimension: 1,
         fields: BTreeMap::from([((0, seed), vec![1.0])]),
@@ -196,7 +257,7 @@ fn check(
     };
     let (up, down) = (bumped(step), bumped(-step));
     for (index, (id, _)) in metrics(threshold).iter().enumerate() {
-        if skip.contains(id) {
+        if skip.contains(id) || !ids.contains(id) {
             continue;
         }
         let expected = (quantity(&up, index) - quantity(&down, index)) / (2.0 * step);
@@ -429,4 +490,181 @@ fn absorption_model_mammillary_decisions_match_finite_differences() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Threshold durations and the time of an extremum (issue #66): closed-loop against central
+/// differences of the event document. The time of maximum of an oral dose is interior; with a
+/// lagged or moved dose it shifts one-for-one, with the amount it does not move (linear kinetics).
+#[test]
+fn threshold_duration_and_time_of_extremum_match_finite_differences() {
+    let mut failures = Vec::new();
+    let mut run = |label: &str, model: &str, base: Value, field: &str, seed, ids: &[&str]| {
+        let outcome = std::panic::catch_unwind(|| {
+            check_ids(model, base, field, seed, 1e-2, &[], 1e-4, ids);
+        });
+        if let Err(payload) = outcome {
+            let message = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
+                .unwrap_or_default();
+            failures.push(format!(
+                "[{label} {model}] {}",
+                message.lines().next().unwrap_or("")
+            ));
+        }
+    };
+    for model in ["one_compartment_oral", "mammillary_k0ka"] {
+        let time_dose = || dose("extravascular", 0.5, json!({"amount": 100.0}));
+        run(
+            "amount",
+            model,
+            dose("extravascular", 0.0, json!({"amount": 100.0})),
+            "amount",
+            DoseSeedField::Amount,
+            &["above", "below", "tmax"],
+        );
+        run(
+            "time",
+            model,
+            time_dose(),
+            "time",
+            DoseSeedField::Time,
+            &["above", "below", "tmax"],
+        );
+    }
+    // A lag that comes from the dose record shifts the whole trajectory, so the time of maximum
+    // moves one-for-one with it.
+    run(
+        "lag",
+        "mammillary_k0ka_event_lag",
+        dose("extravascular", 0.0, json!({"amount": 100.0, "lag": 0.5})),
+        "lag",
+        DoseSeedField::Lag,
+        &["above", "below", "tmax"],
+    );
+    // Bolus kernels: the region is entered at the dose (a jump at a fixed or moving event) and left
+    // at a smooth falling root.
+    for (model, administration) in BOLUS_MODELS {
+        if model.contains("zero_order") {
+            continue;
+        }
+        run(
+            "bolus amount",
+            model,
+            dose(administration, 0.0, json!({"amount": 100.0})),
+            "amount",
+            DoseSeedField::Amount,
+            &["above", "below"],
+        );
+        run(
+            "bolus time",
+            model,
+            dose(administration, 0.5, json!({"amount": 100.0})),
+            "time",
+            DoseSeedField::Time,
+            &["above", "below"],
+        );
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// A linearly interpolated sampled-schedule duration: the threshold-crossing intervals' roots move
+/// with the samples' decision gradients (issue #66).
+#[test]
+fn sampled_threshold_duration_matches_finite_differences() {
+    let times = vec![0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0];
+    let trajectory = || TrajectorySpec::SampledPrediction {
+        times: times.clone(),
+        interpolation: mantra_engine::derived_metrics::SampleInterpolation::LinearTrapezoid,
+        event_side: Some(EventSide::After),
+    };
+    let kinds = |threshold: f64| {
+        vec![
+            (
+                "above",
+                MetricKind::DurationAbove {
+                    threshold,
+                    boundary: BoundaryConvention::Strict,
+                },
+            ),
+            (
+                "below",
+                MetricKind::DurationBelow {
+                    threshold,
+                    boundary: BoundaryConvention::Strict,
+                },
+            ),
+        ]
+    };
+    for model in ["one_compartment_oral", "mammillary_k0ka"] {
+        let base = dose("extravascular", 0.0, json!({"amount": 100.0}));
+        // A threshold between the peak and the tail, so the region is entered and left inside the
+        // schedule.
+        let plain = read_traj(
+            model,
+            &events(base.clone()),
+            None,
+            0.0,
+            vec![("cmax", MetricKind::Maximum)],
+            trajectory(),
+        );
+        let threshold = 0.5 * plain.values[0].unwrap();
+        let layout = DecisionSeedLayout {
+            dimension: 1,
+            fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+        };
+        let analytic = read_traj(
+            model,
+            &events(base.clone()),
+            Some(layout),
+            threshold,
+            kinds(threshold),
+            trajectory(),
+        );
+        let bumped = |delta: f64| {
+            let mut record = base.clone();
+            record["amount"] = json!(100.0 + delta);
+            read_traj(
+                model,
+                &events(record),
+                None,
+                threshold,
+                kinds(threshold),
+                trajectory(),
+            )
+        };
+        let (up, down) = (bumped(1e-3), bumped(-1e-3));
+        for index in 0..2 {
+            let expected = (up.values[index].unwrap() - down.values[index].unwrap()) / 2e-3;
+            assert_eq!(analytic.statuses[index], SensitivityStatus::Differentiable);
+            let got = analytic.gradients[index][0];
+            assert!(
+                (got - expected).abs() <= 1e-6 * (1.0 + expected.abs()),
+                "{model} sampled duration {index}: {got} vs {expected}"
+            );
+        }
+    }
+}
+
+/// An extremum on an event is a boundary value, not a stationary point: refused with a reason.
+#[test]
+fn boundary_time_of_extremum_is_refused() {
+    let reading = read_with(
+        "two_compartment_iv_bolus",
+        &events(dose("iv", 0.0, json!({"amount": 100.0}))),
+        Some(DecisionSeedLayout {
+            dimension: 1,
+            fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+        }),
+        1.0,
+        vec![(
+            "tmax",
+            MetricKind::TimeOfMaximum {
+                tie: TiePolicy::First,
+            },
+        )],
+    );
+    assert_eq!(reading.statuses[0], SensitivityStatus::NonDifferentiable);
+    assert!(reading.reasons[0].as_deref().unwrap().contains("boundary"));
 }

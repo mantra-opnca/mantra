@@ -15,9 +15,15 @@
 //!   transversal root; `dy/dt` is the derivative of the local degree-4 interpolant of the
 //!   trajectory (an *estimate of a time slope*, not of the decision map).
 //!
-//! Ties, plateaus, tangential crossings, an extremum or crossing on a moved event, extrema of time,
-//! and threshold durations are `NonDifferentiable` with a typed reason: a gradient is never a chosen
-//! branch of a tie and never a smoothed surrogate.
+//! * `duration_above`/`duration_below`: each crossing of the threshold moves the region boundary,
+//!   `-dt_c` when it enters the region and `+dt_c` when it leaves it, with `dt_c` the crossing's own
+//!   implicit-function gradient (a jump across a moving event moves with that event).
+//! * `time_of_maximum`/`time_of_minimum`: the implicit-function rule on `dy/dt = 0` at an interior
+//!   stationary extremum, `dt*/d delta = -(d(dy/dt)/d delta)/(d2y/dt2)`.
+//!
+//! Ties, plateaus, tangential crossings, an extremum or crossing on a moved event, an extremum time
+//! that sits on an event or window edge, and a sampled extremum time are `NonDifferentiable` with a
+//! typed reason: a gradient is never a chosen branch of a tie and never a smoothed surrogate.
 
 use crate::derived_metrics::primitives::{self, Detail, Extremum, Outcome, Sampler, Segment};
 use crate::derived_metrics::probe::AnalysisProbeSide;
@@ -317,11 +323,7 @@ pub(crate) fn continuous(
             Ok(differentiable(quantity, read[0].1.clone(), margin))
         }
         MetricKind::TimeOfMaximum { .. } | MetricKind::TimeOfMinimum { .. } => {
-            Ok(nondifferentiable(
-                quantity,
-                "the time of an extremum needs the trajectory's second derivative, which is not \
-                 implemented",
-            ))
+            extremum_time(sampler, outcome, cuts, window)
         }
         MetricKind::FirstCrossing { threshold, .. } => {
             let Some(Detail::Crossing {
@@ -349,13 +351,231 @@ pub(crate) fn continuous(
             };
             crossing(sampler, *threshold, t_c, (*lo, *hi))
         }
-        MetricKind::DurationAbove { .. } | MetricKind::DurationBelow { .. } => {
-            Ok(nondifferentiable(
-                quantity,
-                "the gradient of a threshold duration is not implemented",
-            ))
+        MetricKind::DurationAbove { threshold, .. } => {
+            duration(sampler, *threshold, true, numerics, window)
+        }
+        MetricKind::DurationBelow { threshold, .. } => {
+            duration(sampler, *threshold, false, numerics, window)
         }
     }
+}
+
+/// The gradient of the time spent above/below `threshold`: each crossing moves the boundary of the
+/// region by its own time-gradient, `d(duration) = -sum_enter dt_c + sum_leave dt_c`. A root inside
+/// a continuous piece has `dt_c` from [`crossing`]; a crossing that is a jump across an event moves
+/// with that event's time (zero when no decision moves it). Anything the local rule cannot vouch
+/// for — a run on the threshold, a tangential root, coincident moving events — is refused.
+fn duration(
+    sampler: &mut KernelSampler<'_>,
+    threshold: f64,
+    above: bool,
+    numerics: &NumericsPolicy,
+    window: (f64, f64),
+) -> Result<MetricSensitivity> {
+    let quantity = "value";
+    let nd = dimension(sampler);
+    let Some(found) = primitives::crossings_of(sampler, threshold, numerics)? else {
+        return Ok(nondifferentiable(quantity, "the trajectory is not finite"));
+    };
+    let moving_events = moving_event_times(sampler)?;
+    let mut gradient = vec![0.0; nd];
+    for crossing_found in &found {
+        if crossing_found.from_flat {
+            return Ok(nondifferentiable(
+                quantity,
+                "the trajectory sits on the threshold over a run of samples",
+            ));
+        }
+        if crossing_found.time <= window.0 || crossing_found.time >= window.1 {
+            return Ok(nondifferentiable(
+                quantity,
+                "a crossing sits on the window edge: the derivative is one-sided",
+            ));
+        }
+        // Entering the region adds the time after the crossing, leaving adds the time before it.
+        let sign = if crossing_found.rising == above {
+            -1.0
+        } else {
+            1.0
+        };
+        let moved = if crossing_found.at_jump {
+            let here: Vec<&Vec<f64>> = moving_events
+                .iter()
+                .filter(|(time, g)| {
+                    on_cut(crossing_found.time, &[*time]) && g.iter().any(|x| *x != 0.0)
+                })
+                .map(|(_, g)| g)
+                .collect();
+            match here.as_slice() {
+                [] => vec![0.0; nd],
+                [one] => (*one).clone(),
+                _ => {
+                    return Ok(nondifferentiable(
+                        quantity,
+                        "several moving events coincide at a jump crossing the threshold",
+                    ))
+                }
+            }
+        } else {
+            let Some(bracket) = crossing_found.bracket else {
+                return Ok(nondifferentiable(quantity, "no bracket recorded"));
+            };
+            let root = crossing(sampler, threshold, crossing_found.time, bracket)?;
+            if root.status != SensitivityStatus::Differentiable {
+                return Ok(nondifferentiable(
+                    quantity,
+                    root.reason
+                        .unwrap_or_else(|| "a crossing is not differentiable".into()),
+                ));
+            }
+            root.gradient
+        };
+        for (total, g) in gradient.iter_mut().zip(&moved) {
+            *total += sign * g;
+        }
+    }
+    Ok(differentiable(quantity, gradient, None))
+}
+
+/// `dt*/d delta = -(d(dy/dt)/d delta)/(d2y/dt2)` at an interior stationary extremum `t*`: the
+/// implicit-function rule on `dy/dt = 0`. Both time derivatives are those of a degree-4
+/// interpolant of five reads inside one smooth segment (estimates of time slopes, as in
+/// [`crossing`]); `t*` is first polished by one Newton step on that interpolant, and the rule is
+/// refused unless the step is small (the located extremum really is stationary). An extremum on an
+/// event or window edge is a boundary value, not a stationary point, and is refused.
+fn extremum_time(
+    sampler: &mut KernelSampler<'_>,
+    outcome: &Outcome,
+    cuts: &[f64],
+    window: (f64, f64),
+) -> Result<MetricSensitivity> {
+    let quantity = "time";
+    let Some(Detail::Extremum {
+        time,
+        tied_locations,
+        plateau,
+        ..
+    }) = &outcome.detail
+    else {
+        return Ok(nondifferentiable(quantity, "no extremum location recorded"));
+    };
+    if *plateau {
+        return Ok(nondifferentiable(
+            quantity,
+            "flat within tolerance (plateau)",
+        ));
+    }
+    if *tied_locations > 1 {
+        return Ok(nondifferentiable(
+            quantity,
+            format!("{tied_locations} distinct locations tie for the extremum"),
+        ));
+    }
+    let t = *time;
+    if on_cut(t, cuts) || on_cut(t, &[window.0, window.1]) {
+        return Ok(nondifferentiable(
+            quantity,
+            "the extremum sits on an event or window edge: its time is a boundary, not a \
+             stationary point",
+        ));
+    }
+    let Some(segment) = sampler
+        .segments
+        .iter()
+        .find(|s| s.start < t && t < s.end)
+        .copied()
+    else {
+        return Ok(nondifferentiable(
+            quantity,
+            "the extremum is not inside a smooth segment",
+        ));
+    };
+    let nd = dimension(sampler);
+    // Lagrange derivatives of order `order` (1 or 2) at `at` of the interpolant through `values`.
+    let derivative = |nodes: &[f64], values: &[f64], at: f64, order: usize| -> f64 {
+        let n = nodes.len();
+        let mut total = 0.0;
+        for i in 0..n {
+            // (L, L', L'') of the i-th Lagrange basis at `at`, built factor by factor.
+            let (mut l, mut d1, mut d2) = (1.0, 0.0, 0.0);
+            for m in 0..n {
+                if m == i {
+                    continue;
+                }
+                let factor = 1.0 / (nodes[i] - nodes[m]);
+                let lin = (at - nodes[m]) * factor;
+                d2 = d2 * lin + 2.0 * d1 * factor;
+                d1 = d1 * lin + l * factor;
+                l *= lin;
+            }
+            total += values[i] * if order == 1 { d1 } else { d2 };
+        }
+        total
+    };
+    // One stencil of half-width-spacing `h`: the polished location, curvature and time-gradient.
+    let mut estimate = |h: f64| -> Result<Option<(f64, f64, Vec<f64>)>> {
+        let center = t.clamp(segment.start + 2.0 * h, segment.end - 2.0 * h);
+        let nodes: Vec<f64> = (-2..=2).map(|j| center + f64::from(j) * h).collect();
+        let points: Vec<(f64, AnalysisProbeSide)> = nodes
+            .iter()
+            .map(|&node| (node, AnalysisProbeSide::After))
+            .collect();
+        let read = sampler.read_tracked(&points)?;
+        let y: Vec<f64> = read.iter().map(|(v, _)| *v).collect();
+        let scale = y
+            .iter()
+            .fold(0.0_f64, |m, v| m.max(v.abs()))
+            .max(f64::MIN_POSITIVE);
+        let slope = derivative(&nodes, &y, t, 1);
+        let curvature = derivative(&nodes, &y, t, 2);
+        if !curvature.is_finite() || curvature.abs() * h * h <= 1e-6 * scale {
+            return Ok(None);
+        }
+        let polished = t - slope / curvature;
+        if (polished - t).abs() > h {
+            return Ok(None);
+        }
+        let curvature = derivative(&nodes, &y, polished, 2);
+        let gradient: Vec<f64> = (0..nd)
+            .map(|k| {
+                let g: Vec<f64> = read.iter().map(|(_, grad)| grad[k]).collect();
+                -derivative(&nodes, &g, polished, 1) / curvature
+            })
+            .collect();
+        Ok(Some((polished, curvature, gradient)))
+    };
+    // A five-point interpolant is only as good as its spacing against the trajectory's own scale,
+    // so the spacing is halved until two successive estimates agree.
+    let mut previous: Option<(f64, Vec<f64>)> = None;
+    let mut h = segment.length() / 16.0;
+    for _ in 0..12 {
+        let Some((_, curvature, gradient)) = estimate(h)? else {
+            previous = None;
+            h *= 0.5;
+            continue;
+        };
+        if let Some((_, before)) = &previous {
+            let change = gradient
+                .iter()
+                .zip(before)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0_f64, f64::max);
+            let size = gradient.iter().fold(1.0_f64, |m, g| m.max(g.abs()));
+            if change <= 1e-6 * size {
+                return Ok(differentiable(
+                    quantity,
+                    gradient,
+                    Some((curvature.abs(), "extremum_curvature")),
+                ));
+            }
+        }
+        previous = Some((curvature, gradient));
+        h *= 0.5;
+    }
+    Ok(nondifferentiable(
+        quantity,
+        "the time-derivative estimates of the extremum did not converge as the stencil shrank",
+    ))
 }
 
 /// `dt_c/d delta = -(dy/d delta)/(dy/dt)` at the located root `t_c` inside `bracket`.
@@ -523,9 +743,56 @@ pub(crate) fn sampled(
             quantity,
             "the time of a sample extremum is piecewise constant in the decision",
         ),
-        MetricKind::DurationAbove { .. } | MetricKind::DurationBelow { .. } => nondifferentiable(
-            quantity,
-            "the gradient of a threshold duration is not implemented",
-        ),
+        MetricKind::DurationAbove { threshold, .. } => {
+            sampled_duration(samples, gradients, *threshold, true, numerics)
+        }
+        MetricKind::DurationBelow { threshold, .. } => {
+            sampled_duration(samples, gradients, *threshold, false, numerics)
+        }
     }
+}
+
+/// The gradient of a linearly interpolated threshold duration: an interval inside the region adds
+/// its fixed length, and an interval that crosses the threshold at `c` adds `t1 - c` (entering) or
+/// `c - t0` (leaving), whose decision-derivative is `-dc` or `+dc` with the same interpolated-root
+/// rule as a sampled first crossing. A sample on the threshold is refused: the interpolated
+/// duration is not differentiable where a sample sits exactly at the crossing.
+fn sampled_duration(
+    samples: &[(f64, f64)],
+    gradients: &[Vec<f64>],
+    threshold: f64,
+    above: bool,
+    numerics: &NumericsPolicy,
+) -> MetricSensitivity {
+    let quantity = "value";
+    let nd = gradients.first().map_or(0, Vec::len);
+    let scale = samples.iter().fold(0.0_f64, |m, s| m.max(s.1.abs()));
+    let snap = numerics
+        .absolute_tolerance
+        .max(numerics.relative_tolerance * scale);
+    if samples.iter().any(|s| (s.1 - threshold).abs() <= snap) {
+        return nondifferentiable(
+            quantity,
+            "a sample sits on the threshold: the interpolated duration has a kink there",
+        );
+    }
+    let mut gradient = vec![0.0; nd];
+    for (pair, grads) in samples.windows(2).zip(gradients.windows(2)) {
+        let ((t0, y0), (t1, y1)) = (pair[0], pair[1]);
+        let (below0, below1) = (y0 < threshold, y1 < threshold);
+        if below0 == below1 {
+            continue;
+        }
+        // Entering the region: the first sample is outside it.
+        let entering = below0 == above;
+        let sign = if entering { -1.0 } else { 1.0 };
+        let dy = y1 - y0;
+        for (k, total) in gradient.iter_mut().enumerate() {
+            let dc = (t1 - t0)
+                * (-grads[0][k] * dy - (threshold - y0) * (grads[1][k] - grads[0][k]))
+                / (dy * dy);
+            *total += sign * dc;
+        }
+    }
+    differentiable(quantity, gradient, None)
 }

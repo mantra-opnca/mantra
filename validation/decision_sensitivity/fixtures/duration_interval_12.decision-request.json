@@ -1,0 +1,50 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "d",
+      "kind": "dose_interval",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 2.0,
+        "upper": 23.0
+      },
+      "unit": "h"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "hours_above",
+      "role": "objective",
+      "direction": "minimize",
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "mean",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "duration_above",
+            "threshold": 1.5,
+            "boundary": "strict"
+          }
+        }
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "optimize"
+  }
+}
