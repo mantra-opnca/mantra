@@ -3028,6 +3028,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
 /// resolves nothing for an id the map has no entry for, and no group-level id exists in a
 /// group-less model's own `group_chain`), which is how every pre-item-C call site stays
 /// unaffected.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_ode_occasion_aware_forward_and_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -3036,6 +3037,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_and_group(
     latent: &[f64],
     group: &[f64],
     solver: GenericOdeSolverPolicy,
+    // Issue #100: when `Some`, an `EventKind::AnalysisProbe` record pushes a `TrajectoryPoint`
+    // read under the occasion/period pair in force at the probe, instead of a `Prediction`.
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<Prediction>> {
     let group_dim = model.group_dimension();
     if group.len() != group_dim {
@@ -3216,7 +3220,14 @@ per occasion group, not per (occasion, period) pair"
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+                push_value_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )?;
             }
             continue;
         }
@@ -3251,7 +3262,14 @@ per occasion group, not per (occasion, period) pair"
                     context: contexts.get(active_group).and_then(Option::as_ref),
                 }),
             )?;
-            push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+            push_value_prediction_or_probe(
+                &mut predictions,
+                probes.as_deref_mut(),
+                subject,
+                record,
+                &state,
+                model,
+            )?;
         }
         i += 1;
     }

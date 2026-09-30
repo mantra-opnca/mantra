@@ -163,6 +163,34 @@ pub fn simulate_subject_occasion_aware_with_period_and_group(
     group: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
+    simulate_subject_occasion_aware_probing(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        None,
+    )
+}
+
+/// [`simulate_subject_occasion_aware_with_period_and_group`] that also answers runtime-only
+/// `EventKind::AnalysisProbe` records (issue #100): each pushes a [`TrajectoryPoint`] read under
+/// the (occasion, period) pair in force at the probe, exactly as an observation of that endpoint
+/// would be, and never a `Prediction`. `schedule`/`period_schedule` must be built from the same
+/// probe-bearing `subject`, so every probe is assigned to its own occasion and period group.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_occasion_aware_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<Prediction>> {
     require_supported_kernel(model)?;
     if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
         return Err(MantraError::Unsupported(
@@ -290,13 +318,27 @@ per occasion group, not per (occasion, period) pair"
                     | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
-                    // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
-                    // until `derived_metrics::probe::lower_probes_for_execution` starts injecting
-                    // these.
-                    EventKind::AnalysisProbe { .. } => {
-                        unreachable!(
-                            "analysis probes are not yet lowered into occasion-aware execution"
-                        )
+                    EventKind::AnalysisProbe { side } => {
+                        if let Some(sink) = probes.as_mut() {
+                            let ratio = state.central.divide(&v);
+                            sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                                time: record.time,
+                                amounts: None,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                                value: ratio.value(),
+                                gradient: ratio.gradient_vector(),
+                                side: *side,
+                                state: Some(
+                                    if administration
+                                        == AdministrationRoute::ExtravascularFirstOrder
+                                    {
+                                        vec![state.central.value(), state.gut.value()]
+                                    } else {
+                                        vec![state.central.value()]
+                                    },
+                                ),
+                            });
+                        }
                     }
                     EventKind::Reset { compartments } => {
                         let baseline = model.initial_state_with_kappa_and_period_and_group_value(
@@ -460,10 +502,41 @@ extravascular dose"
                 latent,
                 group,
                 generic_ode_solver,
+                probes,
             )
         }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
     }
+}
+
+/// One value-only occasion-aware pass over a probe-bearing `subject` (issue #100): the runtime
+/// trajectory reads and the ordinary predictions of the same execution. `schedule` and
+/// `period_schedule` must be built from this very `subject`, so each probe is read under the
+/// occasion and period draw in force at its own position in the total event order.
+pub(crate) fn evaluate_probes_occasion_aware(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(
+    Vec<crate::derived_metrics::probe::TrajectoryPoint>,
+    Vec<Prediction>,
+)> {
+    let mut probes = Vec::new();
+    let predictions = simulate_subject_occasion_aware_probing(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        Some(&mut probes),
+    )?;
+    Ok((probes, predictions))
 }
 
 /// Occasion-aware exact second-order sensitivity (issue #52 Stage 2 phase 3b, second order):

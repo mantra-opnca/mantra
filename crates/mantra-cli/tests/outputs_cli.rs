@@ -152,3 +152,126 @@ fn an_evaluation_from_another_model_or_scenario_is_refused() {
     }
     fs::remove_file(evaluation).unwrap();
 }
+
+fn run_outputs(
+    model: &str,
+    events: &str,
+    request: &Value,
+    evaluation: &PathBuf,
+    label: &str,
+) -> Value {
+    let request_path = temp(&format!("{label}-request"));
+    fs::write(&request_path, serde_json::to_vec(request).unwrap()).unwrap();
+    let output = temp(label);
+    let result = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["outputs", model, events])
+        .arg(&request_path)
+        .arg("--evaluation")
+        .arg(evaluation)
+        .arg("--output")
+        .arg(&output)
+        .output()
+        .unwrap();
+    fs::remove_file(request_path).unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    read(&output)
+}
+
+#[test]
+fn conditional_modes_cover_occasion_and_lumped_models() {
+    let dir = "validation/iov_lumped_eta/fixtures";
+    let events = format!("{dir}/population.events.json");
+    for (name, kappa_effect) in [
+        ("initial_occasion", "KAPPA_CL"),
+        ("initial_iov_lumped", "ETA_CL_OCC1"),
+    ] {
+        let model = format!("{dir}/{name}.model.json");
+        let evaluation = temp(&format!("{name}-evaluation"));
+        let result = mantra(&[
+            "evaluate-population",
+            &model,
+            &events,
+            "--output",
+            evaluation.to_str().unwrap(),
+        ]);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let evaluated: Value = serde_json::from_slice(&fs::read(&evaluation).unwrap()).unwrap();
+        assert!(evaluated["source"]["model_hash"].is_string());
+        let request = json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "conditional_modes", "source": "population_evaluation"},
+            "schedule": {"kind": "events", "selector": {"record_classes": ["dose"]}, "record_side": "after"},
+            "row_quantities": [
+                {"id": "latent", "source": {"kind": "random_effect", "effect": kappa_effect}}],
+            "subject_quantities": [
+                {"id": "nll", "source": {"kind": "laplace_nll"}},
+                {"id": "logdet", "source": {"kind": "hessian_log_determinant"}}],
+            "run_quantities": [
+                {"id": "objective", "source": {"kind": "population_objective"}}],
+        });
+        let report = run_outputs(&model, &events, &request, &evaluation, name);
+        let first = &evaluated["subjects"][0];
+        let subject = first["subject"].as_str().unwrap();
+        // The objective is copied, never recomputed.
+        assert_eq!(
+            report["run_values"][0]["value"].as_f64(),
+            evaluated["objective"].as_f64()
+        );
+        let own = report["subject_values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["subject"] == subject)
+            .unwrap();
+        let laplace = first
+            .get("laplace_nll")
+            .and_then(Value::as_f64)
+            .expect("laplace_nll");
+        assert_eq!(own["values"][0]["value"].as_f64(), Some(laplace));
+        // Rows are read under the occasion group in force at each dose.
+        let rows: Vec<&Value> = report["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["subject"] == subject)
+            .collect();
+        assert!(!rows.is_empty());
+        for (index, row) in rows.iter().enumerate() {
+            assert_eq!(row["occasion_group"].as_u64(), Some(index as u64), "{name}");
+        }
+        let mode: Vec<f64> = first
+            .get("eta")
+            .or_else(|| first.get("mode"))
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        if name == "initial_iov_lumped" {
+            // eta = [ETA_V, OCC1, OCC2, OCC3]; the row in group g reads only that group's eta.
+            assert_eq!(rows[0]["values"][0]["value"].as_f64(), Some(mode[1]));
+            assert_eq!(rows[1]["values"][0]["value"].as_f64(), Some(0.0));
+            assert!(own["values"][1]["status"] == "ok");
+        } else {
+            // mode = [ETA_V; KAPPA_CL of each occasion group]: the row in group g reads mode[1 + g].
+            for (g, row) in rows.iter().enumerate() {
+                assert_eq!(
+                    row["values"][0]["value"].as_f64(),
+                    Some(mode[1 + g]),
+                    "group {g}"
+                );
+            }
+            assert!(own["values"][1]["status"] == "unavailable");
+        }
+        fs::remove_file(evaluation).unwrap();
+    }
+}

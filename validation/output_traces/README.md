@@ -19,6 +19,8 @@ shares no code with the engine.
 | oral 1-cmt, 48 between-event times | `central` vs Bateman | 8.12e-16 |
 | oral 1-cmt, 48 between-event times | `conc` vs Bateman | 4.44e-16 |
 | 3-stage transit, 10 doses | stages + `unabsorbed` vs Erlang | 2.19e-16 |
+| occasion-level kappa, 3 dose-opened groups, 40 times | `conc` vs piecewise closed form | 4.01e-16 |
+| `iov_lumped` etas, same scenario | `conc` vs the same closed form | 4.01e-16 |
 
 ![reads](assets/output_trace_reads.png)
 
@@ -35,6 +37,28 @@ shares no code with the engine.
 | 20 | 0.000614421 | 0.00737306 | 0.0442383 | 0.0522258 | 0.0522258 | 6.9e-18 |
 | 30.5 | 0.00582947 | 0.0568373 | 0.277082 | 0.339749 | 0.339749 | 0.0e+00 |
 
+## Occasion draws in force at each row
+
+Each row carries the occasion group in force at its own position in the event order; the
+clearance and `KAPPA_CL` it reads are that group's, and state carries across each boundary.
+
+| t (h) | occasion group | kappa | CL_i | conc | closed form |
+| --- | --- | --- | --- | --- | --- |
+| 0.5 | 0 | 0.3 | 5.8044 | 1.93731 | 1.93731 |
+| 3.154 | 0 | 0.3 | 5.8044 | 1.41129 | 1.41129 |
+| 5.808 | 0 | 0.3 | 5.8044 | 1.0281 | 1.0281 |
+| 8.462 | 0 | 0.3 | 5.8044 | 0.748952 | 0.748952 |
+| 11.115 | 0 | 0.3 | 5.8044 | 0.545663 | 0.545663 |
+| 13.769 | 1 | -0.2 | 3.5205 | 2.24118 | 2.24118 |
+| 16.423 | 1 | -0.2 | 3.5205 | 1.8494 | 1.8494 |
+| 19.077 | 1 | -0.2 | 3.5205 | 1.5261 | 1.5261 |
+| 21.731 | 1 | -0.2 | 3.5205 | 1.25932 | 1.25932 |
+| 24.385 | 2 | 0.05 | 4.5205 | 3.01513 | 3.01513 |
+| 27.038 | 2 | 0.05 | 4.5205 | 2.35612 | 2.35612 |
+| 29.692 | 2 | 0.05 | 4.5205 | 1.84098 | 1.84098 |
+| 32.346 | 2 | 0.05 | 4.5205 | 1.43847 | 1.43847 |
+| 35 | 2 | 0.05 | 4.5205 | 1.12396 | 1.12396 |
+
 ## Covered by `cargo test -p mantra-engine --test output_trace`
 
 Every observation-class record (observed, censored, aggregate, missing, excluded) is a row and
@@ -46,5 +70,9 @@ log-likelihood vs the closed-form density and its rejection on a hidden-Markov e
 expression cycle, unknown-id and unit rejection; every executable kernel reproducing the
 ordinary prediction path at its observation rows; a `has_covariate_occurred` marker and a
 series-backed categorical covariate read as of each row and side; byte-identical reports for 1,
-2, 4 and 8 threads; and refusal of an evaluation stamped with another model hash or event
-fingerprint (`cargo test -p mantra-cli --test outputs_cli`).
+2, 4 and 8 threads; smooth-imputed covariates read continuously, with the closed-form kernels'
+event-time resampling named in the report's provenance; occasion, period and group levels (and
+`generic_ode` under occasion draws) against independent closed forms, with a missing supplied
+value an error rather than a zero; and refusal of an evaluation stamped with another model hash
+or event fingerprint, plus fitted-mode reads for occasion and `iov_lumped` models
+(`cargo test -p mantra-cli --test outputs_cli`).

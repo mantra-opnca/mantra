@@ -398,6 +398,13 @@
     "OutputTraceProvenance": {
       "additionalProperties": false,
       "properties": {
+        "approximations": {
+          "description": "Named numerical approximations in force (never silent), e.g. a smooth-imputed covariate\nresampled at event times on a closed-form kernel. Empty when every read is exact.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "context": {
           "description": "Echo of the context kind, e.g. `typical_for_subject`.",
           "type": "string"
@@ -945,6 +952,24 @@
             "null"
           ]
         },
+        "occasion": {
+          "description": "The occasion instance (chronological ordinal) in force at the row.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "occasion_group": {
+          "description": "The occasion group (a pooled draw index, as `explicit_latents` addresses occasion-level\nvalues) in force at the row; present only for an occasion-level or `iov_lumped` model.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "order": {
           "format": "int32",
           "type": [
@@ -954,6 +979,15 @@
         },
         "origin": {
           "$ref": "#/$defs/RowOrigin"
+        },
+        "period_group": {
+          "description": "The subject-global period group in force at the row; present only with a period block.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "requested_row": {
           "description": "Index of the row in the request's schedule expansion for this subject.",

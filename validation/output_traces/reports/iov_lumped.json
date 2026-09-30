@@ -1,0 +1,751 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "iov-lumped-rq-a-initial-lumped",
+  "model_hash": "c3fd9c03fb66702a2fb2349e895edc9fa4260eff4867717833a957a82c1a2d52",
+  "event_fingerprint": "557117c44af952a78d45867d8072254819094bb2d8a7586b99ed0256f36c6e8b",
+  "scenario_fingerprint": "cd44776946999e3a7f1c9a923b0fa6f3e23a406bfeb4ecb802be35adcf69242e",
+  "request_hash": "f253a55729fd64c6288cf2a0bd7b184ced6703a8215066d5c245d2cb434a23eb",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "explicit_latents",
+      "subjects": [
+        {
+          "subject": "iov-1",
+          "values": [
+            {
+              "level": "subject",
+              "effect": "ETA_V",
+              "value": 0.1
+            },
+            {
+              "level": "subject",
+              "effect": "ETA_CL_OCC1",
+              "value": 0.3
+            },
+            {
+              "level": "subject",
+              "effect": "ETA_CL_OCC2",
+              "value": -0.2
+            },
+            {
+              "level": "subject",
+              "effect": "ETA_CL_OCC3",
+              "value": 0.05
+            }
+          ]
+        }
+      ]
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        0.5,
+        1.385,
+        2.269,
+        3.154,
+        4.038,
+        4.923,
+        5.808,
+        6.692,
+        7.577,
+        8.462,
+        9.346,
+        10.231,
+        11.115,
+        12.0,
+        12.885,
+        13.769,
+        14.654,
+        15.538,
+        16.423,
+        17.308,
+        18.192,
+        19.077,
+        19.962,
+        20.846,
+        21.731,
+        22.615,
+        23.5,
+        24.385,
+        25.269,
+        26.154,
+        27.038,
+        27.923,
+        28.808,
+        29.692,
+        30.577,
+        31.462,
+        32.346,
+        33.231,
+        34.115,
+        35.0
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "conc",
+        "source": {
+          "kind": "endpoint_prediction",
+          "endpoint": "DV"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "explicit_latents",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "iov-1",
+      "time": 0.5,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.937306045801185
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 1.385,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.743092636461837
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 2.269,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.5685361849991792
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 3.154,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.4112916645368263
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 4.038,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.2699623629338876
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 4.923,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.1426496336041014
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 5.808,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.0280999053855877
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 6.692,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.9251441200880967
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 7.577,
+      "origin": "time",
+      "requested_row": 8,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.83239914874917
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 8.462,
+      "origin": "time",
+      "requested_row": 9,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.748951787935876
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 9.346,
+      "origin": "time",
+      "requested_row": 10,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6739504003538214
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 10.231,
+      "origin": "time",
+      "requested_row": 11,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6063874021058064
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 11.115,
+      "origin": "time",
+      "requested_row": 12,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5456626701500203
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 12.0,
+      "origin": "time",
+      "requested_row": 13,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.547409093439489
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 12.885,
+      "origin": "time",
+      "requested_row": 14,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.3893095742957384
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 13.769,
+      "origin": "time",
+      "requested_row": 15,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.241184416758943
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 14.654,
+      "origin": "time",
+      "requested_row": 16,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.10209007988365
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 15.538,
+      "origin": "time",
+      "requested_row": 17,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.9717710841415101
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 16.423,
+      "origin": "time",
+      "requested_row": 18,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.849397311877307
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 17.308,
+      "origin": "time",
+      "requested_row": 19,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.7346184071200945
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 18.192,
+      "origin": "time",
+      "requested_row": 20,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.6270808039626536
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 19.077,
+      "origin": "time",
+      "requested_row": 21,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.5260994997123813
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 19.962,
+      "origin": "time",
+      "requested_row": 22,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.4313853850099496
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 20.846,
+      "origin": "time",
+      "requested_row": 23,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.3426467016968169
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 21.731,
+      "origin": "time",
+      "requested_row": 24,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.2593181941300944
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 22.615,
+      "origin": "time",
+      "requested_row": 25,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.1812468098686162
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 23.5,
+      "origin": "time",
+      "requested_row": 26,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.1079352427900186
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 24.385,
+      "origin": "time",
+      "requested_row": 27,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.015129102288643
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 25.269,
+      "origin": "time",
+      "requested_row": 28,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.7772606786642537
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 26.154,
+      "origin": "time",
+      "requested_row": 29,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.5579202826335874
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 27.038,
+      "origin": "time",
+      "requested_row": 30,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.3561218041123655
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 27.923,
+      "origin": "time",
+      "requested_row": 31,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.170041796001983
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 28.808,
+      "origin": "time",
+      "requested_row": 32,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.9986578742135899
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 29.692,
+      "origin": "time",
+      "requested_row": 33,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.8409805138833828
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 30.577,
+      "origin": "time",
+      "requested_row": 34,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.6955849454723786
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 31.462,
+      "origin": "time",
+      "requested_row": 35,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.5616723184364396
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 32.346,
+      "origin": "time",
+      "requested_row": 36,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.4384694571319756
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 33.231,
+      "origin": "time",
+      "requested_row": 37,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.3248631029178315
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 34.115,
+      "origin": "time",
+      "requested_row": 38,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.2203425045892318
+        }
+      ]
+    },
+    {
+      "subject": "iov-1",
+      "time": 35.0,
+      "origin": "time",
+      "requested_row": 39,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.1239632160672792
+        }
+      ]
+    }
+  ],
+  "requested_rows": 40,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

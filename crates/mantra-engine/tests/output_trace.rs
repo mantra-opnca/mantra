@@ -69,7 +69,7 @@ fn run(
             solver: GenericOdeSolverPolicy::default(),
             threads: 1,
             evaluation: evaluation.map(|evaluation| EvaluationArtifact {
-                evaluation,
+                evaluation: evaluation.into(),
                 model_hash: None,
                 event_fingerprint: None,
             }),
@@ -1160,5 +1160,374 @@ fn smooth_covariates_are_read_continuously_and_the_closed_form_approximation_is_
         // Extra stops change the adaptive step sequence, so agreement is to solver tolerance.
         let (a, b) = (value(&at_obs, i, "conc"), value(&with_probes, i, "conc"));
         assert!(((a - b) / a).abs() < 1e-5, "{a} vs {b}");
+    }
+}
+
+/// Independent one-compartment IV-bolus amount: piecewise-constant clearance per dose-opened
+/// occasion, state carried across each boundary (no engine code).
+fn bolus_amount(
+    t: f64,
+    dose_times: &[f64],
+    cl_by_occasion: &[f64],
+    v: f64,
+    at_or_after: bool,
+) -> f64 {
+    let mut amount = 0.0;
+    let mut clock = 0.0;
+    let mut k = cl_by_occasion[0] / v;
+    for (g, &dose_time) in dose_times.iter().enumerate() {
+        let boundary_in_force = if at_or_after {
+            dose_time <= t
+        } else {
+            dose_time < t
+        };
+        if !boundary_in_force {
+            break;
+        }
+        amount *= (-k * (dose_time - clock)).exp();
+        amount += DOSE;
+        clock = dose_time;
+        k = cl_by_occasion[g] / v;
+    }
+    amount * (-k * (t - clock)).exp()
+}
+
+fn iov_events() -> serde_json::Value {
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 1, json!({"kind": "observation", "value": 1.0})),
+            iv_record(12.0, 0, 2, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(18.0, 0, 3, json!({"kind": "observation", "value": 1.0})),
+            iv_record(24.0, 0, 4, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(30.0, 0, 5, json!({"kind": "observation", "value": 1.0})),
+        ]
+    })
+}
+
+#[test]
+fn occasion_levels_are_read_under_the_draw_in_force_at_each_row() {
+    let (cl0, v0) = (4.3_f64, 44.0_f64);
+    let (eta_v, kappa) = (0.1_f64, [0.3_f64, -0.2, 0.05]);
+    let v = v0 * eta_v.exp();
+    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * k.exp()).collect();
+    let quantities = json!([
+        {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+        {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+        {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+        {"id": "kappa", "source": {"kind": "random_effect", "effect": "KAPPA_CL", "level": "occasion"}},
+        {"id": "eta_v", "source": {"kind": "random_effect", "effect": "ETA_V"}}]);
+    let context = json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+        {"level": "subject", "effect": "ETA_V", "value": eta_v},
+        {"level": "occasion", "effect": "KAPPA_CL", "value": kappa[0], "index": 0},
+        {"level": "occasion", "effect": "KAPPA_CL", "value": kappa[1], "index": 1},
+        {"level": "occasion", "effect": "KAPPA_CL", "value": kappa[2], "index": 2}]}]});
+    let times = [
+        (3.0, "after", 0usize),
+        (12.0, "before", 0),
+        (12.0, "after", 1),
+        (30.0, "after", 2),
+    ];
+    let path = "validation/iov_lumped_eta/fixtures/initial_occasion.model.json";
+    let doses = [0.0, 12.0, 24.0];
+    for (t, side, group) in times {
+        let req = request(json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": context,
+            "schedule": {"kind": "times", "values": [t], "event_side": side},
+            "row_quantities": quantities,
+        }));
+        let report = run_on(path, iov_events(), &req).unwrap();
+        let amount = bolus_amount(t, &doses, &cl, v, side == "after");
+        assert!(
+            (value(&report, 0, "central") - amount).abs() < 1e-10 * amount.max(1.0),
+            "t = {t} {side}"
+        );
+        assert!(
+            (value(&report, 0, "conc") - amount / v).abs() < 1e-10,
+            "t = {t} {side}"
+        );
+        assert!(
+            (value(&report, 0, "cl") - cl[group]).abs() < 1e-12,
+            "t = {t} {side}"
+        );
+        assert!((value(&report, 0, "kappa") - kappa[group]).abs() < 1e-15);
+        assert!((value(&report, 0, "eta_v") - eta_v).abs() < 1e-15);
+        assert_eq!(report.rows[0].occasion_group, Some(group), "t = {t} {side}");
+    }
+    // Typical: every level is exactly zero.
+    let typical = run_on(
+        path,
+        iov_events(),
+        &base(
+            json!({"kind": "times", "values": [30.0], "event_side": "after"}),
+            quantities.clone(),
+        ),
+    )
+    .unwrap();
+    let flat = bolus_amount(30.0, &doses, &[cl0; 3], v0, true);
+    assert!((value(&typical, 0, "conc") - flat / v0).abs() < 1e-10);
+    assert_eq!(value(&typical, 0, "kappa"), 0.0);
+    // A value that is read but not supplied is an error, never a silent zero.
+    let partial = json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+        {"level": "subject", "effect": "ETA_V", "value": eta_v},
+        {"level": "occasion", "effect": "KAPPA_CL", "value": 0.1, "index": 0}]}]});
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": partial,
+        "schedule": {"kind": "times", "values": [30.0], "event_side": "after"},
+        "row_quantities": quantities,
+    }));
+    let report = run_on(path, iov_events(), &req).unwrap();
+    assert_eq!(report.failed_subjects, 1);
+    assert!(report.failures[0]
+        .message
+        .contains("no value for occasion effect"));
+    // An occasion-level effect named at the wrong level is rejected up front.
+    let wrong = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [1.0], "event_side": "after"},
+        "row_quantities": [{"id": "x", "source": {"kind": "random_effect", "effect": "KAPPA_CL", "level": "subject"}}],
+    }));
+    assert!(run_on(path, iov_events(), &wrong).is_err());
+}
+
+#[test]
+fn lumped_etas_act_only_in_their_own_occasion_group() {
+    let (cl0, v0) = (4.3_f64, 44.0_f64);
+    let eta = [
+        ("ETA_V", 0.1_f64),
+        ("ETA_CL_OCC1", 0.3),
+        ("ETA_CL_OCC2", -0.2),
+        ("ETA_CL_OCC3", 0.05),
+    ];
+    let v = v0 * 0.1_f64.exp();
+    let cl: Vec<f64> = eta[1..].iter().map(|(_, e)| cl0 * e.exp()).collect();
+    let values: Vec<_> = eta
+        .iter()
+        .map(|(id, e)| json!({"level": "subject", "effect": id, "value": e}))
+        .collect();
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]},
+        "schedule": {"kind": "times", "values": [3.0, 12.0, 12.0, 30.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+            {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+            {"id": "occ1", "source": {"kind": "random_effect", "effect": "ETA_CL_OCC1"}},
+            {"id": "occ2", "source": {"kind": "random_effect", "effect": "ETA_CL_OCC2"}}],
+    }));
+    let report = run_on(
+        "validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json",
+        iov_events(),
+        &req,
+    )
+    .unwrap();
+    let doses = [0.0, 12.0, 24.0];
+    for (row, (t, group)) in [(3.0, 0usize), (12.0, 1), (12.0, 1), (30.0, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        let amount = bolus_amount(t, &doses, &cl, v, true);
+        assert!(
+            (value(&report, row, "conc") - amount / v).abs() < 1e-10,
+            "t = {t}"
+        );
+        assert!(
+            (value(&report, row, "cl") - cl[group]).abs() < 1e-12,
+            "t = {t}"
+        );
+        assert_eq!(report.rows[row].occasion_group, Some(group));
+        // The masked eta: only the active group's own eta is non-zero.
+        assert_eq!(
+            value(&report, row, "occ1"),
+            if group == 0 { 0.3 } else { 0.0 }
+        );
+        assert_eq!(
+            value(&report, row, "occ2"),
+            if group == 1 { -0.2 } else { 0.0 }
+        );
+    }
+}
+
+fn latent(level: &str, effect: &str, value: f64, index: Option<usize>) -> serde_json::Value {
+    let mut v = json!({"level": level, "effect": effect, "value": value});
+    if let Some(i) = index {
+        v["index"] = json!(i);
+    }
+    v
+}
+
+#[test]
+fn group_and_period_levels_are_read_with_their_own_identities() {
+    // Group + occasion: CL_i = CL exp(ETA_CL + KAPPA_CL[occasion] + KAPPA_SITE).
+    let site_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "SITE", "value": {"type": "categorical", "levels": ["S0", "S1"]},
+                        "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "covariate_value", "covariate": "SITE", "value": "S0"})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "observation", "value": 1.0})),
+            iv_record(12.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(18.0, 0, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let (cl0, v0) = (4.0_f64, 20.0_f64);
+    // The covariate record precedes the first dose, so under `before_first_boundary:
+    // own_occasion` it forms occasion group 0 by itself; the doses open groups 1 and 2 — the same
+    // schedule ordinary execution builds from the same records.
+    let (eta, kappa, site) = (0.1_f64, [0.9_f64, 0.3, -0.2], 0.25_f64);
+    let cl: Vec<f64> = kappa[1..]
+        .iter()
+        .map(|k| cl0 * (eta + k + site).exp())
+        .collect();
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+            latent("subject", "ETA_CL", eta, None),
+            latent("occasion", "KAPPA_CL", kappa[0], Some(0)),
+            latent("occasion", "KAPPA_CL", kappa[1], Some(1)),
+            latent("occasion", "KAPPA_CL", kappa[2], Some(2)),
+            latent("group", "KAPPA_SITE", site, None)]}]},
+        "schedule": {"kind": "times", "values": [6.0, 18.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+            {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+            {"id": "site", "source": {"kind": "random_effect", "effect": "KAPPA_SITE"}}],
+    }));
+    let report = run_on(
+        "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+        site_events,
+        &req,
+    )
+    .unwrap();
+    for (row, (t, g)) in [(6.0, 1usize), (18.0, 2)].into_iter().enumerate() {
+        let amount = bolus_amount(t, &[0.0, 12.0], &cl, v0, true);
+        assert!(
+            (value(&report, row, "conc") - amount / v0).abs() < 1e-10,
+            "t = {t}"
+        );
+        assert!((value(&report, row, "cl") - cl[g - 1]).abs() < 1e-12);
+        assert_eq!(value(&report, row, "site"), site);
+        assert_eq!(report.rows[row].occasion_group, Some(g));
+    }
+
+    // Period nested in occasion: CL_i = CL exp(ETA_CL + KAPPA_CL[occasion] + KAPPA_PERIOD[period]);
+    // every 2nd dose opens an occasion, every dose a period within it.
+    let period_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(12.0, 0, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(24.0, 0, 2, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(36.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(40.0, 0, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let cl0 = 3.0_f64;
+    let (eta, occ, per) = (0.05_f64, [0.2_f64, -0.1], [0.1_f64, -0.3, 0.15, 0.25]);
+    // (time, occasion group, global period group) in force just after each dose.
+    let rows = [
+        (0.0, 0usize, 0usize),
+        (12.0, 0, 1),
+        (24.0, 1, 2),
+        (36.0, 1, 3),
+    ];
+    let cl_of = |g: usize, pg: usize| cl0 * (eta + occ[g] + per[pg]).exp();
+    let mut values = vec![latent("subject", "ETA_CL", eta, None)];
+    for (g, v) in occ.iter().enumerate() {
+        values.push(latent("occasion", "KAPPA_CL", *v, Some(g)));
+    }
+    for (pg, v) in per.iter().enumerate() {
+        values.push(latent("period", "KAPPA_PERIOD", *v, Some(pg)));
+    }
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]},
+        "schedule": {"kind": "times", "values": [0.0, 12.0, 24.0, 36.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+            {"id": "per", "source": {"kind": "random_effect", "effect": "KAPPA_PERIOD", "level": "period"}}],
+    }));
+    let report = run_on(
+        "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+        period_events,
+        &req,
+    )
+    .unwrap();
+    for (row, (_, g, pg)) in rows.into_iter().enumerate() {
+        assert!(
+            (value(&report, row, "cl") - cl_of(g, pg)).abs() < 1e-12,
+            "row {row}"
+        );
+        assert!((value(&report, row, "per") - per[pg]).abs() < 1e-15);
+        assert_eq!(report.rows[row].occasion_group, Some(g), "row {row}");
+        assert_eq!(report.rows[row].period_group, Some(pg), "row {row}");
+    }
+}
+
+#[test]
+fn generic_ode_occasion_reads_match_the_analytical_occasion_closed_form() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let mut model: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{root}validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    model["scientific_model"]["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+        "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+            {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
+             "denominator": {"op": "individual", "id": "V_i"}},
+            {"op": "state", "id": "Central"}]}}],
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}}]);
+    model["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    let relative = format!(
+        "target/mantra-occasion-ode-{}.model.json",
+        std::process::id()
+    );
+    let scratch = std::path::PathBuf::from(format!("{root}{relative}"));
+    std::fs::write(&scratch, serde_json::to_vec(&model).unwrap()).unwrap();
+    let (cl0, v0) = (4.3_f64, 44.0_f64);
+    let (eta_v, kappa) = (0.1_f64, [0.3_f64, -0.2, 0.05]);
+    let v = v0 * eta_v.exp();
+    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * k.exp()).collect();
+    let _ = cl0;
+    let mut values = vec![latent("subject", "ETA_V", eta_v, None)];
+    for (g, k) in kappa.iter().enumerate() {
+        values.push(latent("occasion", "KAPPA_CL", *k, Some(g)));
+    }
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]},
+        "schedule": {"kind": "times", "values": [3.0, 12.0, 12.0, 30.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "central", "source": {"kind": "state", "compartment": "Central"}},
+            {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}],
+    }));
+    let report = run_on(&relative, iov_events(), &req);
+    let _ = std::fs::remove_file(&scratch);
+    let report = report.unwrap();
+    for (row, (t, g)) in [(3.0, 0usize), (12.0, 1), (12.0, 1), (30.0, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        let amount = bolus_amount(t, &[0.0, 12.0, 24.0], &cl, v, true);
+        let got = value(&report, row, "central");
+        assert!(
+            ((got - amount) / amount).abs() < 1e-5,
+            "t = {t}: {got} vs {amount}"
+        );
+        assert!((value(&report, row, "cl") - cl[g]).abs() < 1e-12);
+        assert_eq!(report.rows[row].occasion_group, Some(g));
     }
 }

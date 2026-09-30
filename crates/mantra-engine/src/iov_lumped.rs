@@ -86,7 +86,7 @@ pub fn masked_eta_for_segment(
 /// declaration on `model` — the flat masked-index list `second_order_individual_values_masked`
 /// and its higher-order siblings need, since they mask by eta index directly rather than by
 /// rebuilding a full masked eta vector the way the plain forward path's own seed closure does.
-fn masked_eta_indices_for_group(
+pub(crate) fn masked_eta_indices_for_group(
     declarations: &[CompiledIovLumped],
     active_group: usize,
 ) -> Vec<usize> {
@@ -118,9 +118,23 @@ fn masked_eta_indices_for_group(
 fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
+    seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
+    baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
+    dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
+) -> Result<Vec<(Prediction, T)>> {
+    iov_lumped_forward_probing(model, subject, seed, baseline, dose_context, None)
+}
+
+/// [`iov_lumped_forward`] that also answers runtime-only `EventKind::AnalysisProbe` records
+/// (issue #100): each pushes a `TrajectoryPoint` read under the occasion group in force at the
+/// probe, never a `Prediction`.
+fn iov_lumped_forward_probing<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
     mut seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
     mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     if model.iov_lumped.is_empty() {
         return Err(MantraError::Validation(
@@ -196,10 +210,23 @@ crate::simulate_subject_forward for a model without one"
             | mantra_data::EventKind::CovariateValue { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }
-            // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable until
-            // `derived_metrics::probe::lower_probes_for_execution` starts injecting these.
-            mantra_data::EventKind::AnalysisProbe { .. } => {
-                unreachable!("analysis probes are not yet lowered into iov_lumped execution")
+            mantra_data::EventKind::AnalysisProbe { side } => {
+                if let Some(sink) = probes.as_mut() {
+                    let ratio = state.central.divide(&v);
+                    sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                        time: record.time,
+                        amounts: None,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        value: ratio.value(),
+                        gradient: ratio.gradient_vector(),
+                        side: *side,
+                        state: Some(if has_depot {
+                            vec![state.central.value(), state.gut.value()]
+                        } else {
+                            vec![state.central.value()]
+                        }),
+                    });
+                }
             }
             mantra_data::EventKind::Reset { compartments } => {
                 let reset_baseline = baseline(active_group)?;
@@ -379,6 +406,17 @@ pub fn simulate_subject_with_iov_lumped(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<Prediction>> {
+    simulate_subject_with_iov_lumped_probing(model, subject, eta, None)
+}
+
+/// [`simulate_subject_with_iov_lumped`] that also answers runtime-only `AnalysisProbe` records
+/// (issue #100) under the occasion group in force at each probe.
+pub(crate) fn simulate_subject_with_iov_lumped_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<Prediction>> {
     if eta.len() != model.eta_dimension() {
         return Err(MantraError::Validation(format!(
             "eta dimension {} does not match model dimension {}",
@@ -386,7 +424,7 @@ pub fn simulate_subject_with_iov_lumped(
             model.eta_dimension()
         )));
     }
-    Ok(iov_lumped_forward(
+    Ok(iov_lumped_forward_probing(
         model,
         subject,
         |group| {
@@ -418,10 +456,28 @@ pub fn simulate_subject_with_iov_lumped(
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
             dose_events::styles::masked_value(model, eta, &masked_indices)
         },
+        probes,
     )?
     .into_iter()
     .map(|(prediction, _)| prediction)
     .collect())
+}
+
+/// One value-only pass over a probe-bearing `subject` (issue #100): the runtime trajectory reads
+/// and the ordinary predictions of the same execution, each read under the occasion group in force
+/// at its own position in the total event order.
+pub(crate) fn evaluate_probes_iov_lumped(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<(
+    Vec<crate::derived_metrics::probe::TrajectoryPoint>,
+    Vec<Prediction>,
+)> {
+    let mut probes = Vec::new();
+    let predictions =
+        simulate_subject_with_iov_lumped_probing(model, subject, eta, Some(&mut probes))?;
+    Ok((probes, predictions))
 }
 
 /// Exact eta-gradient/eta-Hessian sensitivities for a model with one or more `iov_lumped`

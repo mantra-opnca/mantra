@@ -1814,6 +1814,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         budget_reruns: 0,
         unestimated_block_subjects: 0,
         subjects: occasion_subjects,
+        source: None,
     };
     let ordered_population = SegmentedPopulation {
         subjects: ordered_members

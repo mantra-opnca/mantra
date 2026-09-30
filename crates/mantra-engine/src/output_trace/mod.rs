@@ -18,4 +18,4 @@ pub use request::{
     OUTPUT_TRACE_REQUEST_SCHEMA,
 };
 
-pub use compute::{compute_output_traces, EvaluationArtifact, OutputTraceInputs};
+pub use compute::{compute_output_traces, EvaluationArtifact, EvaluationData, OutputTraceInputs};

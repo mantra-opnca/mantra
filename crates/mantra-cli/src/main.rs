@@ -1314,6 +1314,26 @@ fn check_event_units(
 /// independent id -> series mapping) on the returned plan, once, so every per-subject evaluator
 /// downstream (`simulate_subject`, diagnostics, every `information` kind) sees it without
 /// recomputing the classification itself.
+/// The evaluation JSON `mantra outputs --evaluation` accepts.
+enum LoadedEvaluation {
+    Population(engine::PopulationEvaluation),
+    Occasion(engine::occasion_population::OccasionPopulationEvaluation),
+}
+
+impl LoadedEvaluation {
+    fn artifact(&self) -> engine::output_trace::EvaluationArtifact<'_> {
+        let (data, source) = match self {
+            Self::Population(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+            Self::Occasion(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+        };
+        engine::output_trace::EvaluationArtifact {
+            evaluation: data,
+            model_hash: source.map(|s| s.model_hash.clone()),
+            event_fingerprint: source.map(|s| s.event_fingerprint.clone()),
+        }
+    }
+}
+
 fn compile_checked(
     package: &model::ModelPackage,
     population: &data::SegmentedPopulation,
@@ -1880,24 +1900,26 @@ fn run(cli: Cli) -> Result<()> {
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
-            let evaluation: Option<engine::PopulationEvaluation> =
-                evaluation.as_deref().map(read_json).transpose()?;
+            // A plain population evaluation, or (for an occasion-level model) the occasion-aware
+            // one `evaluate-population` writes for such a model.
+            let evaluation: Option<LoadedEvaluation> = evaluation
+                .as_deref()
+                .map(|path| -> Result<LoadedEvaluation> {
+                    let value: serde_json::Value = read_json(path)?;
+                    if value.get("objective_name").is_some() {
+                        Ok(LoadedEvaluation::Population(serde_json::from_value(value)?))
+                    } else {
+                        Ok(LoadedEvaluation::Occasion(serde_json::from_value(value)?))
+                    }
+                })
+                .transpose()?;
             let inputs = engine::output_trace::OutputTraceInputs {
                 model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
                 event_fingerprint: data::semantic_fingerprint(&document)
                     .map_err(anyhow::Error::msg)?,
                 solver: generic_ode_solver,
                 threads: threads.unwrap_or(1),
-                evaluation: evaluation.as_ref().map(|evaluation| {
-                    engine::output_trace::EvaluationArtifact {
-                        evaluation,
-                        model_hash: evaluation.source.as_ref().map(|s| s.model_hash.clone()),
-                        event_fingerprint: evaluation
-                            .source
-                            .as_ref()
-                            .map(|s| s.event_fingerprint.clone()),
-                    }
-                }),
+                evaluation: evaluation.as_ref().map(LoadedEvaluation::artifact),
             };
             let report = engine::output_trace::compute_output_traces(
                 &plan,
@@ -2086,14 +2108,51 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let mut result = engine::evaluate_population(&plan, &population, &policy)
-                .map_err(anyhow::Error::msg)?;
-            result.source = Some(engine::EvaluationSource {
+            let source = engine::EvaluationSource {
                 model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
                 event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
                     .map_err(anyhow::Error::msg)?,
-            });
-            write_json(&result, output.as_deref())?;
+            };
+            if plan.occasion_block.is_some() && plan.group_chain.is_empty() {
+                // An occasion-level model has its own evaluator and its own modes
+                // (`[eta; kappa per occasion group; period kappa per period group]`), which
+                // `mantra outputs --evaluation` reads for the `conditional_modes` context.
+                let settings = engine::occasion_population::OccasionPopulationSettings {
+                    treatment: match policy.occasion_latent_treatment {
+                        model::OccasionLatentTreatmentMode::Production => {
+                            engine::occasion_population::OccasionPopulationTreatment::Composed(
+                                engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production(),
+                            )
+                        }
+                        model::OccasionLatentTreatmentMode::JointLaplace => {
+                            engine::occasion_population::OccasionPopulationTreatment::JointLaplace
+                        }
+                    },
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                    population_carry_over_budget: matches!(
+                        policy.occasion_latent_treatment,
+                        model::OccasionLatentTreatmentMode::Production
+                    )
+                    .then_some(
+                        engine::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    ),
+                };
+                let mut result = engine::occasion_population::evaluate_population_occasion_aware(
+                    &plan,
+                    &population,
+                    &settings,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                write_json(&result, output.as_deref())?;
+            } else {
+                let mut result = engine::evaluate_population(&plan, &population, &policy)
+                    .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                write_json(&result, output.as_deref())?;
+            }
         }
         Command::Diagnostics {
             model: source,

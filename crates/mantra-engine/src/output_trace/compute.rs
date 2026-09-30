@@ -8,6 +8,8 @@
 use super::report::*;
 use super::request::*;
 use crate::derived_metrics::probe::TrajectoryPoint;
+use crate::occasion_population::OccasionPopulationEvaluation;
+use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::PopulationEvaluation;
 use mantra_data::{
     canonical_hash, execution_order, scenario_fingerprint, AnalysisProbeSide, EventKind,
@@ -29,8 +31,117 @@ pub struct OutputTraceInputs<'a> {
     pub evaluation: Option<EvaluationArtifact<'a>>,
 }
 
+/// The evaluation an evaluator-owned read is taken from: the plain population evaluation, or the
+/// occasion-aware one for a model with occasion-level effects.
+#[derive(Clone, Copy)]
+pub enum EvaluationData<'a> {
+    Population(&'a PopulationEvaluation),
+    Occasion(&'a OccasionPopulationEvaluation),
+}
+
+impl<'a> From<&'a PopulationEvaluation> for EvaluationData<'a> {
+    fn from(value: &'a PopulationEvaluation) -> Self {
+        Self::Population(value)
+    }
+}
+
+impl<'a> From<&'a OccasionPopulationEvaluation> for EvaluationData<'a> {
+    fn from(value: &'a OccasionPopulationEvaluation) -> Self {
+        Self::Occasion(value)
+    }
+}
+
+/// One subject's evaluator-owned values, read uniformly from either evaluation shape.
+struct SubjectEntry<'a> {
+    /// `[eta]` for a plain evaluation; `[eta; kappa...; period...]` for an occasion one.
+    mode: &'a [f64],
+    conditional_nll: f64,
+    laplace_nll: f64,
+    /// Not reported by the occasion evaluation, which keeps only the diagonal posterior variance.
+    hessian_log_determinant: Option<f64>,
+    iterations: usize,
+    converged: bool,
+}
+
+impl EvaluationData<'_> {
+    fn subject(&self, subject: &str) -> Option<SubjectEntry<'_>> {
+        match self {
+            Self::Population(evaluation) => evaluation
+                .subjects
+                .iter()
+                .find(|s| s.subject.0 == subject)
+                .map(|s| SubjectEntry {
+                    mode: &s.eta,
+                    conditional_nll: s.conditional_nll,
+                    laplace_nll: s.laplace_nll,
+                    hessian_log_determinant: Some(s.hessian_log_determinant),
+                    iterations: s.iterations,
+                    converged: s.converged,
+                }),
+            Self::Occasion(evaluation) => {
+                evaluation
+                    .subjects
+                    .iter()
+                    .find_map(|outcome| match outcome {
+                        crate::occasion_population::OccasionSubjectOutcome::Evaluated(e)
+                            if e.subject.0 == subject =>
+                        {
+                            Some(SubjectEntry {
+                                mode: &e.mode,
+                                conditional_nll: e.conditional_nll,
+                                laplace_nll: e.laplace_nll,
+                                hessian_log_determinant: None,
+                                iterations: e.iterations,
+                                converged: e.converged,
+                            })
+                        }
+                        _ => None,
+                    })
+            }
+        }
+    }
+
+    fn objective(&self) -> Option<f64> {
+        match self {
+            Self::Population(e) => e.objective,
+            Self::Occasion(e) => e.objective,
+        }
+    }
+
+    fn failed_subjects(&self) -> usize {
+        match self {
+            Self::Population(e) => e.failed_subjects,
+            Self::Occasion(e) => e.failed_subjects,
+        }
+    }
+
+    /// `0` converged, `1` unconverged, `2` partial success, `3` failed — the population status
+    /// order, derived for an occasion evaluation from its own counts.
+    fn status_code(&self) -> f64 {
+        match self {
+            Self::Population(e) => match e.status {
+                crate::PopulationStatus::Converged => 0.0,
+                crate::PopulationStatus::Unconverged => 1.0,
+                crate::PopulationStatus::PartialSuccess => 2.0,
+                crate::PopulationStatus::Failed => 3.0,
+            },
+            Self::Occasion(e) => {
+                if e.evaluated_subjects == 0 {
+                    3.0
+                } else if e.failed_subjects > 0 {
+                    2.0
+                } else if e.non_converged_subjects > 0 {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+        }
+    }
+}
+
 pub struct EvaluationArtifact<'a> {
-    pub evaluation: &'a PopulationEvaluation,
+    pub evaluation: EvaluationData<'a>,
     pub model_hash: Option<String>,
     pub event_fingerprint: Option<String>,
 }
@@ -49,6 +160,68 @@ struct Resolved {
 
 fn validation(message: impl Into<String>) -> MantraError {
     MantraError::Validation(message.into())
+}
+
+/// The level a declared random effect lives at, or `None` for an undeclared id.
+fn effect_level(plan: &ExecutableModelPlan, id: &SemanticId) -> Option<LatentLevel> {
+    if plan.eta_ids.contains(id) {
+        Some(LatentLevel::Subject)
+    } else if plan
+        .occasion_block
+        .as_ref()
+        .is_some_and(|b| b.kappa_ids.contains(id))
+    {
+        Some(LatentLevel::Occasion)
+    } else if plan
+        .period_block
+        .as_ref()
+        .is_some_and(|b| b.kappa_ids.contains(id))
+    {
+        Some(LatentLevel::Period)
+    } else if plan
+        .group_chain
+        .iter()
+        .any(|tier| tier.group_effect_ids.contains(id))
+    {
+        Some(LatentLevel::Group)
+    } else {
+        None
+    }
+}
+
+/// The latent structures a trace can execute: subject-level effects on every kernel, occasion and
+/// period levels (with a group vector supplied alongside) on the kernels the occasion-aware path
+/// implements, and `iov_lumped` etas on the one-compartment kernel. Everything else is an
+/// explicit rejection rather than a partial read.
+fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
+    let occasion_kernel = matches!(
+        plan.kernel,
+        crate::CompiledComponent::OneCompartmentLinear(_) | crate::CompiledComponent::GenericOde(_)
+    );
+    if plan.occasion_block.is_some() && !occasion_kernel {
+        return Err(MantraError::Unsupported(
+            "output traces execute occasion-level effects only on the one-compartment analytical              and generic_ode kernels, the kernels occasion-aware execution implements"
+                .into(),
+        ));
+    }
+    if !plan.group_chain.is_empty() && plan.occasion_block.is_none() {
+        return Err(MantraError::Unsupported(
+            "output traces execute group-level effects only together with an occasion-level              block; a group-only model has no probe-bearing execution path"
+                .into(),
+        ));
+    }
+    if !plan.iov_lumped.is_empty()
+        && !matches!(
+            plan.kernel,
+            crate::CompiledComponent::OneCompartmentLinear(_)
+        )
+    {
+        return Err(MantraError::Unsupported(
+            "output traces execute iov_lumped models only on the one-compartment analytical              kernel, the only kernel lumped-eta execution implements"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 pub fn compute_output_traces(
@@ -87,10 +260,10 @@ pub fn compute_output_traces(
         requested += specs.len();
         match outcome {
             Ok(values) => {
-                for (spec, row_values) in specs.iter().zip(values) {
+                for (spec, (row_values, identity)) in specs.iter().zip(values) {
                     failed_rows +=
                         usize::from(row_values.iter().any(|v| v.status == ValueStatus::Failed));
-                    rows.push(spec.to_row(&subject.subject.0, row_values));
+                    rows.push(spec.to_row(&subject.subject.0, row_values, identity));
                 }
             }
             Err(error) => {
@@ -112,7 +285,7 @@ pub fn compute_output_traces(
                             reason: Some(error.to_string()),
                         })
                         .collect();
-                    rows.push(spec.to_row(&subject.subject.0, values));
+                    rows.push(spec.to_row(&subject.subject.0, values, RowIdentity::default()));
                 }
             }
         }
@@ -206,29 +379,34 @@ fn validate(
             request.schema_version
         )));
     }
-    crate::reject_occasion_level_random_effects(plan, "output traces")?;
-    crate::reject_group_level_random_effects(plan, "output traces")?;
-    if !plan.iov_lumped.is_empty() {
-        return Err(MantraError::Unsupported(
-            "output traces do not support iov_lumped models".into(),
-        ));
-    }
+    validate_structure(plan)?;
     validate_schedule(&request.schedule, plan)?;
     match &request.context {
         TraceContext::TypicalForSubject => {}
         TraceContext::ExplicitLatents { subjects } => {
             for entry in subjects {
                 for value in &entry.values {
-                    if value.level != LatentLevel::Subject {
-                        return Err(MantraError::Unsupported(format!(
-                            "explicit latent `{}` names a non-subject level; only subject-level \
-                             latents are executable for output traces",
-                            value.effect.0
-                        )));
+                    match effect_level(plan, &value.effect) {
+                        None => {
+                            return Err(validation(format!(
+                                "explicit latent names unknown random effect `{}`",
+                                value.effect.0
+                            )))
+                        }
+                        Some(level) if level != value.level => {
+                            return Err(validation(format!(
+                            "explicit latent `{}` is a {:?}-level effect but is supplied as {:?}",
+                            value.effect.0, level, value.level
+                        )))
+                        }
+                        Some(_) => {}
                     }
-                    if !plan.eta_ids.contains(&value.effect) {
+                    let indexed =
+                        matches!(value.level, LatentLevel::Occasion | LatentLevel::Period);
+                    if indexed != value.index.is_some() {
                         return Err(validation(format!(
-                            "explicit latent names unknown random effect `{}`",
+                            "explicit latent `{}`: an index is required for occasion and period \
+                             levels (the subject's occasion or period group) and forbidden otherwise",
                             value.effect.0
                         )));
                     }
@@ -329,16 +507,20 @@ fn validate(
                 }
             }
             RowSource::RandomEffect { effect, level } => {
-                if !plan.eta_ids.contains(effect) {
-                    return Err(validation(format!(
-                        "quantity `{}` names unknown random effect `{}`",
-                        quantity.id.0, effect.0
-                    )));
-                }
-                if matches!(level, Some(l) if *l != LatentLevel::Subject) {
-                    return Err(MantraError::Unsupported(
-                        "only subject-level random effects are executable for output traces".into(),
-                    ));
+                match (effect_level(plan, effect), level) {
+                    (None, _) => {
+                        return Err(validation(format!(
+                            "quantity `{}` names unknown random effect `{}`",
+                            quantity.id.0, effect.0
+                        )))
+                    }
+                    (Some(actual), Some(asked)) if actual != *asked => {
+                        return Err(validation(format!(
+                            "quantity `{}`: `{}` is a {:?}-level effect, not {:?}",
+                            quantity.id.0, effect.0, actual, asked
+                        )))
+                    }
+                    _ => {}
                 }
                 None
             }
@@ -663,9 +845,20 @@ struct RowSpec {
     endpoint: Option<SemanticId>,
 }
 
+/// Which occasion/period draw is in force at a row; all `None` for a model without them.
+#[derive(Debug, Clone, Copy, Default)]
+struct RowIdentity {
+    occasion_group: Option<usize>,
+    occasion: Option<usize>,
+    period_group: Option<usize>,
+}
+
 impl RowSpec {
-    fn to_row(&self, subject: &str, values: Vec<QuantityValue>) -> TraceRow {
+    fn to_row(&self, subject: &str, values: Vec<QuantityValue>, identity: RowIdentity) -> TraceRow {
         TraceRow {
+            occasion_group: identity.occasion_group,
+            occasion: identity.occasion,
+            period_group: identity.period_group,
             subject: subject.into(),
             time: self.time,
             origin: self.origin,
@@ -817,13 +1010,21 @@ fn probe_side(side: Side) -> AnalysisProbeSide {
     }
 }
 
+/// The probe-bearing stream, the `(row, endpoint position)` identity of each probe in stream order,
+/// and each probe's index in the stream.
+type BuiltStream = (
+    SubjectEvents,
+    Vec<(usize, usize)>,
+    BTreeMap<(usize, usize), usize>,
+);
+
 /// Builds the subject's stream with one probe per (row, endpoint) and returns the probe
 /// identities in stream order.
 fn build_stream(
     subject: &SubjectEvents,
     specs: &[RowSpec],
     endpoints: &[SemanticId],
-) -> (SubjectEvents, Vec<(usize, usize)>) {
+) -> BuiltStream {
     let records = sorted_records(subject);
     // Internal source rows leave room for a before/after probe around every record.
     let mut events: Vec<EventRecord> = records
@@ -883,10 +1084,12 @@ fn build_stream(
     let mut indexed: Vec<(usize, EventRecord)> = events.into_iter().enumerate().collect();
     indexed.sort_by(|a, b| execution_order(&a.1, &b.1));
     let mut probes = Vec::new();
+    let mut positions = BTreeMap::new();
     let mut stream = Vec::with_capacity(indexed.len());
     for (original, record) in indexed {
         if let Some(&id) = tags.get(&original) {
             probes.push(id);
+            positions.insert(id, stream.len());
         }
         stream.push(record);
     }
@@ -896,17 +1099,40 @@ fn build_stream(
             events: stream,
         },
         probes,
+        positions,
     )
 }
 
-fn eta_for(
+/// The latent values a context supplies for one subject, before any schedule is known: the
+/// subject-level vector, plus explicit occasion/period/group values when the context names them.
+struct Supplied {
+    eta: Vec<f64>,
+    occasion: BTreeMap<(SemanticId, usize), f64>,
+    period: BTreeMap<(SemanticId, usize), f64>,
+    group: BTreeMap<SemanticId, f64>,
+    /// Every latent is exactly zero (no value is looked up, none can be missing).
+    typical: bool,
+    /// A fitted occasion-aware mode `[eta; kappa of each occasion group; period kappa of each
+    /// period group]`, taken whole from the supplied evaluation.
+    mode: Option<Vec<f64>>,
+}
+
+fn supplied_for(
     plan: &ExecutableModelPlan,
     request: &OutputTraceRequest,
     inputs: &OutputTraceInputs<'_>,
     subject: &str,
-) -> Result<Vec<f64>> {
+) -> Result<Supplied> {
+    let empty = |eta: Vec<f64>, typical: bool| Supplied {
+        eta,
+        occasion: BTreeMap::new(),
+        period: BTreeMap::new(),
+        group: BTreeMap::new(),
+        typical,
+        mode: None,
+    };
     match &request.context {
-        TraceContext::TypicalForSubject => Ok(vec![0.0; plan.eta_dimension()]),
+        TraceContext::TypicalForSubject => Ok(empty(vec![0.0; plan.eta_dimension()], true)),
         TraceContext::ExplicitLatents { subjects } => {
             let entry = subjects
                 .iter()
@@ -916,13 +1142,14 @@ fn eta_for(
                         "explicit_latents supplies no values for subject {subject}"
                     ))
                 })?;
-            plan.eta_ids
+            let eta = plan
+                .eta_ids
                 .iter()
                 .map(|id| {
                     entry
                         .values
                         .iter()
-                        .find(|v| v.effect == *id)
+                        .find(|v| v.effect == *id && v.level == LatentLevel::Subject)
                         .map(|v| v.value)
                         .ok_or_else(|| {
                             validation(format!(
@@ -931,28 +1158,203 @@ fn eta_for(
                             ))
                         })
                 })
-                .collect()
+                .collect::<Result<Vec<f64>>>()?;
+            let mut supplied = empty(eta, false);
+            for value in &entry.values {
+                let key = (value.effect.clone(), value.index.unwrap_or(0));
+                let duplicate = match value.level {
+                    LatentLevel::Subject => false,
+                    LatentLevel::Occasion => supplied.occasion.insert(key, value.value).is_some(),
+                    LatentLevel::Period => supplied.period.insert(key, value.value).is_some(),
+                    LatentLevel::Group => supplied
+                        .group
+                        .insert(value.effect.clone(), value.value)
+                        .is_some(),
+                };
+                if duplicate {
+                    return Err(validation(format!(
+                        "explicit_latents for subject {subject} repeats `{}`",
+                        value.effect.0
+                    )));
+                }
+            }
+            Ok(supplied)
         }
         TraceContext::ConditionalModes { .. } => {
             let artifact = inputs.evaluation.as_ref().expect("checked in validate");
-            let entry = artifact
-                .evaluation
-                .subjects
-                .iter()
-                .find(|s| s.subject.0 == subject)
-                .ok_or_else(|| {
-                    validation(format!(
-                        "the supplied evaluation has no converged record for subject {subject}"
+            let entry = artifact.evaluation.subject(subject).ok_or_else(|| {
+                validation(format!(
+                    "the supplied evaluation has no converged record for subject {subject}"
+                ))
+            })?;
+            let occasion_level = plan.occasion_block.is_some();
+            match (&artifact.evaluation, occasion_level) {
+                (EvaluationData::Population(_), true) => {
+                    return Err(validation(
+                        "an occasion-level model's conditional modes live in the occasion-aware \
+                         evaluation; supply that one (evaluate-population writes it for such a model)",
                     ))
-                })?;
-            if entry.eta.len() != plan.eta_dimension() {
+                }
+                (EvaluationData::Occasion(_), false) => {
+                    return Err(validation(
+                        "the supplied occasion-aware evaluation does not match a model without \
+                         occasion-level effects",
+                    ))
+                }
+                _ => {}
+            }
+            if !plan.group_chain.is_empty() {
+                return Err(MantraError::Unsupported(
+                    "no serialized evaluation carries group-level modes, so `conditional_modes` \
+                     cannot be taken for a model with group-level effects; supply them with \
+                     `explicit_latents`"
+                        .into(),
+                ));
+            }
+            if occasion_level {
+                let mut supplied = empty(
+                    entry.mode[..plan.eta_dimension().min(entry.mode.len())].to_vec(),
+                    false,
+                );
+                supplied.mode = Some(entry.mode.to_vec());
+                return Ok(supplied);
+            }
+            if entry.mode.len() != plan.eta_dimension() {
                 return Err(validation(
                     "evaluation eta dimension differs from the model",
                 ));
             }
-            Ok(entry.eta.clone())
+            Ok(empty(entry.mode.to_vec(), false))
         }
     }
+}
+
+/// A subject's occasion/period/group latents resolved against its own schedules.
+struct Structure {
+    schedule: SubjectOccasionSchedule,
+    period_schedule: Option<SubjectPeriodSchedule>,
+    /// `[eta; kappa of every occasion group; period kappa of every period group]`.
+    latent: Vec<f64>,
+    group: Vec<f64>,
+    kappa_by_group: Vec<Vec<f64>>,
+    period_by_group: Vec<Vec<f64>>,
+}
+
+/// Builds the subject's schedules from the probe-bearing `stream` (so each probe is assigned to the
+/// draw in force at its own position) and looks up every value the context must supply. A value
+/// that is needed and not supplied is an error — never a silent zero.
+fn structure_for(
+    plan: &ExecutableModelPlan,
+    stream: &SubjectEvents,
+    supplied: &Supplied,
+) -> Result<Structure> {
+    let (schedule, period_schedule) =
+        crate::occasions::build_subject_schedules_with_period(plan, stream)?;
+    let occasion_ids = &plan
+        .occasion_block
+        .as_ref()
+        .expect("checked by caller")
+        .kappa_ids;
+    let period_ids: &[SemanticId] = plan
+        .period_block
+        .as_ref()
+        .map_or(&[][..], |b| &b.kappa_ids[..]);
+    let pick = |map: &BTreeMap<(SemanticId, usize), f64>,
+                id: &SemanticId,
+                index: usize,
+                what: &str|
+     -> Result<f64> {
+        if supplied.typical {
+            return Ok(0.0);
+        }
+        map.get(&(id.clone(), index)).copied().ok_or_else(|| {
+            validation(format!(
+                "the context supplies no value for {what} `{}` of group {index}; an occasion, \
+                 period or group value that is read is never silently zero",
+                id.0
+            ))
+        })
+    };
+    if let Some(mode) = &supplied.mode {
+        let q = plan.eta_dimension();
+        let r = occasion_ids.len();
+        let s = period_ids.len();
+        let k = schedule.group_count();
+        let m = period_schedule
+            .as_ref()
+            .map_or(0, SubjectPeriodSchedule::group_count);
+        if mode.len() != q + r * k + s * m {
+            return Err(validation(format!(
+                "the supplied evaluation's mode has width {}, but this subject has {k} occasion \
+                 group(s) and {m} period group(s), needing {} (q={q}, r={r}, s={s}); it was \
+                 produced for different events or without the period block",
+                mode.len(),
+                q + r * k + s * m
+            )));
+        }
+        let kappa_by_group = (0..k)
+            .map(|g| mode[q + g * r..q + (g + 1) * r].to_vec())
+            .collect();
+        let base = q + r * k;
+        let period_by_group = (0..m)
+            .map(|g| mode[base + g * s..base + (g + 1) * s].to_vec())
+            .collect();
+        let group = vec![0.0; plan.group_dimension()];
+        return Ok(Structure {
+            schedule,
+            period_schedule,
+            latent: mode.clone(),
+            group,
+            kappa_by_group,
+            period_by_group,
+        });
+    }
+    let kappa_by_group = (0..schedule.group_count())
+        .map(|g| {
+            occasion_ids
+                .iter()
+                .map(|id| pick(&supplied.occasion, id, g, "occasion effect"))
+                .collect::<Result<Vec<f64>>>()
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let period_by_group = (0..period_schedule
+        .as_ref()
+        .map_or(0, SubjectPeriodSchedule::group_count))
+        .map(|g| {
+            period_ids
+                .iter()
+                .map(|id| pick(&supplied.period, id, g, "period effect"))
+                .collect::<Result<Vec<f64>>>()
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let group = plan
+        .group_chain
+        .iter()
+        .flat_map(|tier| tier.group_effect_ids.iter())
+        .map(|id| {
+            if supplied.typical {
+                Ok(0.0)
+            } else {
+                supplied.group.get(id).copied().ok_or_else(|| {
+                    validation(format!(
+                        "the context supplies no value for group effect `{}`",
+                        id.0
+                    ))
+                })
+            }
+        })
+        .collect::<Result<Vec<f64>>>()?;
+    let mut latent = supplied.eta.clone();
+    latent.extend(kappa_by_group.iter().flatten());
+    latent.extend(period_by_group.iter().flatten());
+    Ok(Structure {
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        kappa_by_group,
+        period_by_group,
+    })
 }
 
 struct Reads {
@@ -967,18 +1369,53 @@ fn evaluate_subject(
     request: &OutputTraceRequest,
     resolved: &Resolved,
     inputs: &OutputTraceInputs<'_>,
-) -> Result<Vec<Vec<QuantityValue>>> {
+) -> Result<Vec<(Vec<QuantityValue>, RowIdentity)>> {
     if specs.is_empty() {
         return Ok(Vec::new());
     }
-    let eta = eta_for(plan, request, inputs, &subject.subject.0)?;
+    let supplied = supplied_for(plan, request, inputs, &subject.subject.0)?;
+    let eta = supplied.eta.clone();
     let endpoint_ids: Vec<SemanticId> = resolved
         .endpoints
         .iter()
         .map(|&i| plan.endpoints[i].id.clone())
         .collect();
-    let (stream, probe_ids) = build_stream(subject, specs, &endpoint_ids);
-    let points = crate::evaluate_probes(plan, &stream, &eta, inputs.solver)?;
+    let (stream, probe_ids, positions) = build_stream(subject, specs, &endpoint_ids);
+    // One pass per subject: the kernel that owns the model's latent structure answers every probe
+    // (and, where one factorizes per record, yields the predictions a record likelihood needs).
+    let mut structure: Option<Structure> = None;
+    let mut lumped_schedule: Option<SubjectOccasionSchedule> = None;
+    let mut pass_predictions: Option<Vec<crate::Prediction>> = None;
+    let points = if plan.occasion_block.is_some() {
+        let bound_stream = crate::covariates::bind_subject_covariates(plan, &stream)?;
+        let execution_plan = bound_stream.as_ref().unwrap_or(plan);
+        let resolved_structure = structure_for(plan, &stream, &supplied)?;
+        let (points, predictions) = crate::occasion_execution::evaluate_probes_occasion_aware(
+            execution_plan,
+            &stream,
+            &resolved_structure.schedule,
+            resolved_structure.period_schedule.as_ref(),
+            &resolved_structure.latent,
+            &resolved_structure.group,
+            inputs.solver,
+        )?;
+        pass_predictions = Some(predictions);
+        structure = Some(resolved_structure);
+        points
+    } else if !plan.iov_lumped.is_empty() {
+        let bound_stream = crate::covariates::bind_subject_covariates(plan, &stream)?;
+        let execution_plan = bound_stream.as_ref().unwrap_or(plan);
+        lumped_schedule = Some(crate::iov_lumped::resolve_iov_lumped_schedule(
+            &plan.iov_lumped[0],
+            &stream,
+        )?);
+        let (points, predictions) =
+            crate::iov_lumped::evaluate_probes_iov_lumped(execution_plan, &stream, &eta)?;
+        pass_predictions = Some(predictions);
+        points
+    } else {
+        crate::evaluate_probes(plan, &stream, &eta, inputs.solver)?
+    };
     if points.len() != probe_ids.len() {
         return Err(MantraError::Numerical(format!(
             "output trace returned {} reads for {} requested probes",
@@ -1044,16 +1481,61 @@ fn evaluate_subject(
         .row_quantities
         .iter()
         .any(|q| matches!(q.source, RowSource::RecordLogLikelihood { .. }));
-    let predictions = if needs_predictions {
-        crate::simulate_subject_predictions(plan, subject, &eta, inputs.solver)?
-    } else {
-        Vec::new()
+    let predictions = match pass_predictions {
+        // The structured pass ran on the renumbered stream (source row `4k + 2` for sorted record
+        // `k`); map each prediction back to its record's own source row.
+        Some(mut predictions) if needs_predictions => {
+            let records = sorted_records(subject);
+            for prediction in &mut predictions {
+                if let Some(record) = records.get(prediction.source_row.saturating_sub(2) / 4) {
+                    prediction.source_row = record.source_row;
+                }
+            }
+            predictions
+        }
+        _ if needs_predictions => {
+            crate::simulate_subject_predictions(plan, subject, &eta, inputs.solver)?
+        }
+        _ => Vec::new(),
     };
     let compartments = plan.kernel.compartment_names();
     let state_names = plan.kernel.state_read_names();
     let mut out = Vec::with_capacity(specs.len());
     for (row, spec) in specs.iter().enumerate() {
         let mut values: Vec<Option<QuantityValue>> = vec![None; request.row_quantities.len()];
+        // Which occasion/period draw is in force at this row's own position in the event order.
+        let position = positions[&(row, 0)];
+        let identity = match (&structure, &lumped_schedule) {
+            (Some(st), _) => RowIdentity {
+                occasion_group: Some(st.schedule.record_group[position]),
+                occasion: Some(st.schedule.record_occasion[position]),
+                period_group: st
+                    .period_schedule
+                    .as_ref()
+                    .map(|ps| ps.record_period_group[position]),
+            },
+            (None, Some(schedule)) => RowIdentity {
+                occasion_group: Some(schedule.record_group[position]),
+                occasion: Some(schedule.record_occasion[position]),
+                period_group: None,
+            },
+            (None, None) => RowIdentity::default(),
+        };
+        // An `iov_lumped` eta acts only in its own occasion group: the row sees every other
+        // group's eta as zero, exactly as execution does.
+        let lumped_masked_indices = match (&lumped_schedule, identity.occasion_group) {
+            (Some(_), Some(group)) => {
+                crate::iov_lumped::masked_eta_indices_for_group(&plan.iov_lumped, group)
+            }
+            _ => Vec::new(),
+        };
+        let row_eta: Vec<f64> = {
+            let mut row_eta = eta.clone();
+            for &index in &lumped_masked_indices {
+                row_eta[index] = 0.0;
+            }
+            row_eta
+        };
         let row_plan = if categorical_changes.is_empty() {
             Ok(None)
         } else {
@@ -1107,12 +1589,44 @@ fn evaluate_subject(
                             format!("parameter `{}` has no value", parameter.0),
                         )
                     }),
-                RowSource::RandomEffect { effect, .. } => plan
-                    .eta_ids
-                    .iter()
-                    .position(|id| id == effect)
-                    .map(|p| eta[p])
-                    .ok_or_else(|| (ValueStatus::Unavailable, "unknown effect".into())),
+                RowSource::RandomEffect { effect, .. } => {
+                    let active = structure.as_ref().map(|st| {
+                        let group = st.schedule.record_group[position];
+                        let period = st
+                            .period_schedule
+                            .as_ref()
+                            .map(|ps| ps.record_period_group[position]);
+                        (st, group, period)
+                    });
+                    let in_ids = |ids: &[SemanticId]| ids.iter().position(|id| id == effect);
+                    if let Some(p) = in_ids(&plan.eta_ids) {
+                        Ok(row_eta[p])
+                    } else if let (Some(p), Some((st, group, _))) = (
+                        plan.occasion_block
+                            .as_ref()
+                            .and_then(|b| in_ids(&b.kappa_ids)),
+                        active,
+                    ) {
+                        Ok(st.kappa_by_group[group][p])
+                    } else if let (Some(p), Some((st, _, Some(period)))) = (
+                        plan.period_block
+                            .as_ref()
+                            .and_then(|b| in_ids(&b.kappa_ids)),
+                        active,
+                    ) {
+                        Ok(st.period_by_group[period][p])
+                    } else if let Some((st, _, _)) = active {
+                        let slot = plan
+                            .group_chain
+                            .iter()
+                            .flat_map(|tier| tier.group_effect_ids.iter())
+                            .position(|id| id == effect);
+                        slot.map(|p| st.group[p])
+                            .ok_or_else(|| (ValueStatus::Unavailable, "unknown effect".into()))
+                    } else {
+                        Err((ValueStatus::Unavailable, "unknown effect".into()))
+                    }
+                }
                 RowSource::IndividualParameter { parameter } => {
                     // Evaluated at this row's own context: series-backed covariates at the value
                     // in force at the row, and (event-scoped, issue #99) state amounts at the
@@ -1137,7 +1651,48 @@ fn evaluate_subject(
                             (Err(e), _) | (_, Err(e)) => Err((ValueStatus::Failed, e.to_string())),
                             (Ok(overlay), Ok(row_plan)) => {
                                 let bound_plan = row_plan.as_ref().unwrap_or(bound_plan);
-                                let (mut fixed, random) = bound_plan.seed_fixed_and_random(&eta);
+                                let masked;
+                                let bound_plan = if lumped_masked_indices.is_empty() {
+                                    bound_plan
+                                } else {
+                                    // Transform-masked-to-zero, as execution does (issue #110):
+                                    // an inactive group's transformed output is hard zero too.
+                                    masked = bound_plan
+                                        .with_transform_masked_definitions(&lumped_masked_indices);
+                                    &masked
+                                };
+                                let (mut fixed, mut random) =
+                                    bound_plan.seed_fixed_and_random(&row_eta);
+                                if let Some(st) = &structure {
+                                    let dim =
+                                        fixed.values().next().map_or(0, DualNumber::dimension);
+                                    let cst = |v: f64| mantra_model::ForwardValue::constant(v, dim);
+                                    let group = st.schedule.record_group[position];
+                                    if let Some(block) = &plan.occasion_block {
+                                        for (id, v) in
+                                            block.kappa_ids.iter().zip(&st.kappa_by_group[group])
+                                        {
+                                            random.insert(id.clone(), cst(*v));
+                                        }
+                                    }
+                                    if let (Some(block), Some(ps)) =
+                                        (&plan.period_block, &st.period_schedule)
+                                    {
+                                        let period = ps.record_period_group[position];
+                                        for (id, v) in
+                                            block.kappa_ids.iter().zip(&st.period_by_group[period])
+                                        {
+                                            random.insert(id.clone(), cst(*v));
+                                        }
+                                    }
+                                    let ids = plan
+                                        .group_chain
+                                        .iter()
+                                        .flat_map(|t| t.group_effect_ids.iter());
+                                    for (id, v) in ids.zip(&st.group) {
+                                        random.insert(id.clone(), cst(*v));
+                                    }
+                                }
                                 let dimension =
                                     fixed.values().next().map_or(0, DualNumber::dimension);
                                 let constant = |value: f64| {
@@ -1198,7 +1753,7 @@ fn evaluate_subject(
                 },
             });
         }
-        out.push(values.into_iter().map(Option::unwrap).collect());
+        out.push((values.into_iter().map(Option::unwrap).collect(), identity));
     }
     Ok(out)
 }
@@ -1391,16 +1946,14 @@ fn subject_quantity_values(
     inputs: &OutputTraceInputs<'_>,
     subject: &str,
 ) -> Vec<QuantityValue> {
-    let entry = inputs.evaluation.as_ref().and_then(|a| {
-        a.evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject.0 == subject)
-    });
+    let entry = inputs
+        .evaluation
+        .as_ref()
+        .and_then(|a| a.evaluation.subject(subject));
     request
         .subject_quantities
         .iter()
-        .map(|q| match entry {
+        .map(|q| match &entry {
             None => QuantityValue {
                 id: q.id.clone(),
                 status: ValueStatus::Failed,
@@ -1409,13 +1962,27 @@ fn subject_quantity_values(
                 reason: Some("the supplied evaluation has no record for this subject".into()),
             },
             Some(e) => {
-                let value = match q.source {
-                    SubjectSource::ConditionalNll => e.conditional_nll,
-                    SubjectSource::LaplaceNll => e.laplace_nll,
-                    SubjectSource::HessianLogDeterminant => e.hessian_log_determinant,
-                    SubjectSource::ConvergenceStatus => f64::from(u8::from(e.converged)),
-                    SubjectSource::IterationCount => e.iterations as f64,
-                };
+                let value =
+                    match q.source {
+                        SubjectSource::ConditionalNll => e.conditional_nll,
+                        SubjectSource::LaplaceNll => e.laplace_nll,
+                        SubjectSource::HessianLogDeterminant => match e.hessian_log_determinant {
+                            Some(value) => value,
+                            None => return QuantityValue {
+                                id: q.id.clone(),
+                                status: ValueStatus::Unavailable,
+                                value: None,
+                                unit: None,
+                                reason: Some(
+                                    "the occasion-aware evaluation does not report the Hessian \
+                                     log-determinant"
+                                        .into(),
+                                ),
+                            },
+                        },
+                        SubjectSource::ConvergenceStatus => f64::from(u8::from(e.converged)),
+                        SubjectSource::IterationCount => e.iterations as f64,
+                    };
                 let finite = value.is_finite();
                 QuantityValue {
                     id: q.id.clone(),
@@ -1446,14 +2013,9 @@ fn run_quantity_values(
         .iter()
         .map(|q| {
             let value = match q.source {
-                RunSource::PopulationObjective => evaluation.objective.unwrap_or(f64::NAN),
-                RunSource::PopulationStatus => match evaluation.status {
-                    crate::PopulationStatus::Converged => 0.0,
-                    crate::PopulationStatus::Unconverged => 1.0,
-                    crate::PopulationStatus::PartialSuccess => 2.0,
-                    crate::PopulationStatus::Failed => 3.0,
-                },
-                RunSource::FailedSubjectCount => evaluation.failed_subjects as f64,
+                RunSource::PopulationObjective => evaluation.objective().unwrap_or(f64::NAN),
+                RunSource::PopulationStatus => evaluation.status_code(),
+                RunSource::FailedSubjectCount => evaluation.failed_subjects() as f64,
             };
             QuantityValue {
                 id: q.id.clone(),

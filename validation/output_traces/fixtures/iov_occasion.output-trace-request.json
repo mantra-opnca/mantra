@@ -1,0 +1,106 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "explicit_latents",
+    "subjects": [
+      {
+        "subject": "iov-1",
+        "values": [
+          {
+            "level": "subject",
+            "effect": "ETA_V",
+            "value": 0.1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": 0.3,
+            "index": 0
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": -0.2,
+            "index": 1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": 0.05,
+            "index": 2
+          }
+        ]
+      }
+    ]
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      0.5,
+      1.385,
+      2.269,
+      3.154,
+      4.038,
+      4.923,
+      5.808,
+      6.692,
+      7.577,
+      8.462,
+      9.346,
+      10.231,
+      11.115,
+      12.0,
+      12.885,
+      13.769,
+      14.654,
+      15.538,
+      16.423,
+      17.308,
+      18.192,
+      19.077,
+      19.962,
+      20.846,
+      21.731,
+      22.615,
+      23.5,
+      24.385,
+      25.269,
+      26.154,
+      27.038,
+      27.923,
+      28.808,
+      29.692,
+      30.577,
+      31.462,
+      32.346,
+      33.231,
+      34.115,
+      35.0
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "conc",
+      "source": {
+        "kind": "endpoint_prediction",
+        "endpoint": "DV"
+      }
+    },
+    {
+      "id": "cl",
+      "source": {
+        "kind": "individual_parameter",
+        "parameter": "CL_i"
+      }
+    },
+    {
+      "id": "kappa",
+      "source": {
+        "kind": "random_effect",
+        "effect": "KAPPA_CL",
+        "level": "occasion"
+      }
+    }
+  ]
+}

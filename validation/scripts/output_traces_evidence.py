@@ -49,6 +49,42 @@ def erlang_stages(t, dose_times):
     return stages
 
 
+IOV_CL, IOV_V = 4.3, 44.0
+IOV_ETA_V = 0.1
+IOV_KAPPA = [0.3, -0.2, 0.05]
+IOV_DOSES = [0.0, 12.0, 24.0]
+
+
+def iov_amount(t):
+    """Piecewise-constant clearance per dose-opened occasion, state carried across boundaries."""
+    v = IOV_V * np.exp(IOV_ETA_V)
+    amount, clock, k = 0.0, 0.0, IOV_CL * np.exp(IOV_KAPPA[0]) / v
+    for g, td in enumerate(IOV_DOSES):
+        if td > t:
+            break
+        amount = amount * np.exp(-k * (td - clock)) + D
+        clock, k = td, IOV_CL * np.exp(IOV_KAPPA[g]) / v
+    return amount * np.exp(-k * (t - clock)), v
+
+
+def write_iov_events():
+    records = []
+    for row, (time, kind) in enumerate(
+        [(0.0, "dose"), (6.0, "observation"), (12.0, "dose"), (18.0, "observation"), (24.0, "dose"), (30.0, "observation")]
+    ):
+        record = {"subject": "iov-1", "time": time, "order": 0, "source_row": row, "kind": kind}
+        if kind == "dose":
+            record.update({"administration": "iv", "amount": D})
+        else:
+            record["value"] = 1.0
+        records.append(record)
+    doc = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
+    path = OUT / "fixtures/iov.events.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=2) + "\n")
+    return path.relative_to(ROOT).as_posix()
+
+
 def run(model, events, request, name):
     path = OUT / "fixtures" / f"{name}.output-trace-request.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,11 +153,55 @@ def main():
         worst = max(worst, err)
         tab.append((r["time"], [g[f"s{j + 1}"] for j in range(NT)], g["unabsorbed"], float(w.sum()), err))
 
+    iov_events = write_iov_events()
+    iov_times = [round(x, 3) for x in np.linspace(0.5, 35.0, 40)]
+    latents = [{"level": "subject", "effect": "ETA_V", "value": IOV_ETA_V}] + [
+        {"level": "occasion", "effect": "KAPPA_CL", "value": k, "index": g} for g, k in enumerate(IOV_KAPPA)
+    ]
+    iov = run(
+        "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
+        iov_events,
+        {
+            "schema_version": SCHEMA,
+            "context": {"kind": "explicit_latents", "subjects": [{"subject": "iov-1", "values": latents}]},
+            "schedule": {"kind": "times", "values": iov_times, "event_side": "after"},
+            "row_quantities": [
+                {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+                {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+                {"id": "kappa", "source": {"kind": "random_effect", "effect": "KAPPA_CL", "level": "occasion"}},
+            ],
+        },
+        "iov_occasion",
+    )
+    lumped_latents = [{"level": "subject", "effect": "ETA_V", "value": IOV_ETA_V}] + [
+        {"level": "subject", "effect": f"ETA_CL_OCC{g + 1}", "value": k} for g, k in enumerate(IOV_KAPPA)
+    ]
+    lumped = run(
+        "validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json",
+        iov_events,
+        {
+            "schema_version": SCHEMA,
+            "context": {"kind": "explicit_latents", "subjects": [{"subject": "iov-1", "values": lumped_latents}]},
+            "schedule": {"kind": "times", "values": iov_times, "event_side": "after"},
+            "row_quantities": [{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+        },
+        "iov_lumped",
+    )
+    iov_err, lumped_err, iov_table = 0.0, 0.0, []
+    for r, rl in zip(iov["rows"], lumped["rows"]):
+        amount, v = iov_amount(r["time"])
+        closed = amount / v
+        g = values(r)
+        iov_err = max(iov_err, abs(g["conc"] - closed) / max(1.0, closed))
+        lumped_err = max(lumped_err, abs(values(rl)["conc"] - closed) / max(1.0, closed))
+        iov_table.append((r["time"], r["occasion_group"], g["kappa"], g["cl"], g["conc"], closed))
+
     assert max(oral_err.values()) < 1e-8, oral_err
     assert worst < 1e-8, worst
+    assert iov_err < 1e-8 and lumped_err < 1e-8, (iov_err, lumped_err)
 
     style.use()
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
     axes[0].plot(t, got["gut"], "o", ms=4, label="depot (MANTRA)")
     axes[0].plot(t, want["gut"], "-", lw=1, label="depot (closed form)")
     axes[0].plot(t, got["central"], "o", ms=4, label="central (MANTRA)")
@@ -138,6 +218,15 @@ def main():
     axes[1].set(xlabel="time (h)", ylabel="amount (mg)", title="Transit stage amounts (dots: MANTRA)")
     axes[1].legend(fontsize=7)
     axes[1].grid(True)
+    dense = np.linspace(0.0, 35.0, 400)
+    axes[2].plot(dense, [iov_amount(x)[0] / iov_amount(x)[1] for x in dense], lw=1, label="closed form")
+    axes[2].plot([r["time"] for r in iov["rows"]], [values(r)["conc"] for r in iov["rows"]], "o", ms=4, label="occasion kappa (MANTRA)")
+    axes[2].plot([r["time"] for r in lumped["rows"]], [values(r)["conc"] for r in lumped["rows"]], "x", ms=4, label="iov_lumped (MANTRA)")
+    for td in IOV_DOSES:
+        axes[2].axvline(td, color="0.6", lw=0.6)
+    axes[2].set(xlabel="time (h)", ylabel="concentration (mg/L)", title="Occasion draws (dose-opened groups)")
+    axes[2].legend(fontsize=7)
+    axes[2].grid(True)
     fig.tight_layout()
     (OUT / "assets").mkdir(exist_ok=True)
     fig.savefig(OUT / "assets/output_trace_reads.png", dpi=130)
@@ -164,6 +253,8 @@ def main():
     for k, e in oral_err.items():
         lines.append(f"| oral 1-cmt, 48 between-event times | `{k}` vs Bateman | {e:.2e} |")
     lines.append(f"| 3-stage transit, 10 doses | stages + `unabsorbed` vs Erlang | {worst:.2e} |")
+    lines.append(f"| occasion-level kappa, 3 dose-opened groups, 40 times | `conc` vs piecewise closed form | {iov_err:.2e} |")
+    lines.append(f"| `iov_lumped` etas, same scenario | `conc` vs the same closed form | {lumped_err:.2e} |")
     lines += [
         "",
         "![reads](assets/output_trace_reads.png)",
@@ -179,6 +270,18 @@ def main():
         )
     lines += [
         "",
+        "## Occasion draws in force at each row",
+        "",
+        "Each row carries the occasion group in force at its own position in the event order; the",
+        "clearance and `KAPPA_CL` it reads are that group's, and state carries across each boundary.",
+        "",
+        "| t (h) | occasion group | kappa | CL_i | conc | closed form |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for time, group, kappa, cl, conc, want in iov_table[::3]:
+        lines.append(f"| {time:g} | {group} | {kappa:g} | {cl:.5g} | {conc:.6g} | {want:.6g} |")
+    lines += [
+        "",
         "## Covered by `cargo test -p mantra-engine --test output_trace`",
         "",
         "Every observation-class record (observed, censored, aggregate, missing, excluded) is a row and",
@@ -190,8 +293,12 @@ def main():
         "expression cycle, unknown-id and unit rejection; every executable kernel reproducing the",
         "ordinary prediction path at its observation rows; a `has_covariate_occurred` marker and a",
         "series-backed categorical covariate read as of each row and side; byte-identical reports for 1,",
-        "2, 4 and 8 threads; and refusal of an evaluation stamped with another model hash or event",
-        "fingerprint (`cargo test -p mantra-cli --test outputs_cli`).",
+        "2, 4 and 8 threads; smooth-imputed covariates read continuously, with the closed-form kernels'",
+        "event-time resampling named in the report's provenance; occasion, period and group levels (and",
+        "`generic_ode` under occasion draws) against independent closed forms, with a missing supplied",
+        "value an error rather than a zero; and refusal of an evaluation stamped with another model hash",
+        "or event fingerprint, plus fitted-mode reads for occasion and `iov_lumped` models",
+        "(`cargo test -p mantra-cli --test outputs_cli`).",
         "",
     ]
     (OUT / "README.md").write_text("\n".join(lines))

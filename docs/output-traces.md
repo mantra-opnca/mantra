@@ -51,19 +51,49 @@ whose stamp disagrees. An evaluation without a stamp (older JSON) is accepted un
 
 ## Contexts
 
-- `typical_for_subject`: every random effect is zero; the subject's own covariates and series still
-  apply. "Without covariates" is not a context: supply a separate reference scenario.
-- `explicit_latents`: typed subject-level values per subject.
-- `conditional_modes`: the conditional modes of the supplied evaluation.
+- `typical_for_subject`: every random effect, at every level, is exactly zero; the subject's own
+  covariates and series still apply. "Without covariates" is not a context: supply a separate
+  reference scenario.
+- `explicit_latents`: typed values per subject, each with its level and semantic id. An `occasion`
+  value carries the subject's occasion group in `index` (the pooled draw, numbered as the subject's
+  occasion schedule numbers its groups), a `period` value the subject-global period group, and a
+  `group` value the group effect of the subject's own group. A value the model reads that the
+  context does not supply is an error, never a silent zero. For an `iov_lumped` model the lumped
+  etas are ordinary subject-level values.
+- `conditional_modes`: the conditional modes of the supplied evaluation. A plain model takes the
+  `evaluate-population` JSON; an occasion-level model takes the occasion-aware evaluation that
+  `evaluate-population` writes for it (`[eta; kappa per occasion group; period kappa per period
+  group]`, whose Hessian log-determinant is not reported and so reads as `unavailable`).
 
 Residual noise is out of scope: an endpoint prediction is the residual-free value.
 
+## Occasion, period, group and lumped draws
+
+A row is read under the draw in force at its own position in the total event order, so a
+`before` read at a boundary that opens an occasion sees the outgoing draw and an `after` read the
+incoming one. Each row reports `occasion_group`, `occasion` (the chronological instance) and
+`period_group` where they exist. Occasion-aware execution already assigns records that precede the
+first boundary to their own occasion under `before_first_boundary: own_occasion`; a trace builds
+the schedule from the same records and so numbers groups identically. `iov_lumped` etas act only in
+their own group: a row in group `g` reads every other group's eta as zero, and the individual
+parameter is evaluated with the same masking as execution.
+
 ## Explicit rejections
 
-Occasion-, group- and period-level random effects, `iov_lumped` models and smooth-imputed series
-covariates are rejected with `Unsupported`, never approximated. The closed-form kernels cannot
-follow a smooth covariate between events (ordinary execution resamples it at event times, a named
-approximation), so a between-event read would not be the exact value a trace promises.
+- a group-level model without an occasion-level block (no probe-bearing execution path exists), and
+  `conditional_modes` for any group-level model (no serialized evaluation carries group modes; use
+  `explicit_latents`);
+- occasion-level effects on a kernel other than the one-compartment analytical and `generic_ode`
+  kernels, which are the kernels occasion-aware execution implements, and `iov_lumped` on any
+  kernel but the one-compartment analytical one.
+
+Smooth-imputed covariates are supported: an `individual_parameter` row reads the interpolator at
+the row time. A closed-form kernel has no continuously-varying-coefficient solution, so its state
+and prediction reads resample the covariate at the event times of the stream actually executed
+(ordinary execution: the subject's own events; a trace: those plus every requested probe), which
+converges to the exact value as probes are added. The report names this in
+`provenance.approximations` (`smooth_covariate_resampled_at_executed_event_times`); `generic_ode`
+evaluates the covariate continuously and reports none.
 
 ## Determinism
 

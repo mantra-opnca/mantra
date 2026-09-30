@@ -77,6 +77,16 @@ pub struct TraceRow {
     pub event_kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<SemanticId>,
+    /// The occasion group (a pooled draw index, as `explicit_latents` addresses occasion-level
+    /// values) in force at the row; present only for an occasion-level or `iov_lumped` model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_group: Option<usize>,
+    /// The occasion instance (chronological ordinal) in force at the row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion: Option<usize>,
+    /// The subject-global period group in force at the row; present only with a period block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period_group: Option<usize>,
     pub values: Vec<QuantityValue>,
 }
 

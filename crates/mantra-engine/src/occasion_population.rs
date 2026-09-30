@@ -169,6 +169,10 @@ pub struct OccasionPopulationEvaluation {
     pub unestimated_block_subjects: usize,
     /// One outcome per subject, in subject order.
     pub subjects: Vec<OccasionSubjectOutcome>,
+    /// Identity of the model and events this evaluation was produced from; stamped by the CLI
+    /// (see [`crate::EvaluationSource`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<crate::EvaluationSource>,
 }
 
 /// One subject under one treatment. Errors are returned as `Failed` outcomes, never propagated.
@@ -459,6 +463,7 @@ diagnostics has no group-aware occasion evaluation path yet"
         budget_reruns,
         unestimated_block_subjects,
         subjects,
+        source: None,
     })
 }
 
