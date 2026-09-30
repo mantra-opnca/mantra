@@ -251,9 +251,9 @@ quantities are asked for. Contexts are explicit: `typical_for_subject` (zero lat
 declared covariates still apply), `explicit_latents`, and `conditional_modes` from an
 `evaluate-population` JSON passed with `--evaluation`; subject and run objective quantities are
 copied from that artifact, whose model/event stamp is verified, and are an error without it.
-Executable scope: subject-level effects on every kernel, occasion/period levels (with a group vector)
-on the one-compartment analytical and `generic_ode` kernels, and `iov_lumped` etas; group-only models
-and group-level `conditional_modes` are explicit rejections. See
+Executable scope: subject-level effects on every kernel, group-only models on every kernel, and
+occasion/period levels (with or without a group vector) and `iov_lumped` etas on the kernels their
+execution paths implement; occasion-level effects on other kernels are explicit rejections. See
 [`output-traces.md`](output-traces.md).
 
 `mantra-design` sits downstream of the derived-metrics layer in `mantra-engine`: a decision request

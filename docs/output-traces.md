@@ -57,7 +57,8 @@ whose stamp disagrees. An evaluation without a stamp (older JSON) is accepted un
 - `explicit_latents`: typed values per subject, each with its level and semantic id. An `occasion`
   value carries the subject's occasion group in `index` (the pooled draw, numbered as the subject's
   occasion schedule numbers its groups), a `period` value the subject-global period group, and a
-  `group` value the group effect of the subject's own group. A value the model reads that the
+  `group` value the group effect of the subject's own group (group-only models, and group with an
+  occasion block, are both executable). A value the model reads that the
   context does not supply is an error, never a silent zero. For an `iov_lumped` model the lumped
   etas are ordinary subject-level values.
 - `conditional_modes`: the conditional modes of the supplied evaluation. A plain model takes the
@@ -80,12 +81,9 @@ parameter is evaluated with the same masking as execution.
 
 ## Explicit rejections
 
-- a group-level model without an occasion-level block (no probe-bearing execution path exists), and
-  `conditional_modes` for any group-level model (no serialized evaluation carries group modes; use
-  `explicit_latents`);
-- occasion-level effects on a kernel other than the one-compartment analytical and `generic_ode`
-  kernels, which are the kernels occasion-aware execution implements, and `iov_lumped` on any
-  kernel but the one-compartment analytical one.
+Occasion-level effects on any kernel other than the one-compartment analytical and `generic_ode`
+kernels, and `iov_lumped` on any kernel but the one-compartment analytical one: occasion-aware
+execution itself exists only for those kernels (`docs/model-ir.md`), so there is nothing to probe.
 
 Smooth-imputed covariates are supported: an `individual_parameter` row reads the interpolator at
 the row time. A closed-form kernel has no continuously-varying-coefficient solution, so its state

@@ -1318,6 +1318,7 @@ fn check_event_units(
 enum LoadedEvaluation {
     Population(engine::PopulationEvaluation),
     Occasion(engine::occasion_population::OccasionPopulationEvaluation),
+    Group(engine::group_occasion_population::GroupModesEvaluation),
 }
 
 impl LoadedEvaluation {
@@ -1325,6 +1326,7 @@ impl LoadedEvaluation {
         let (data, source) = match self {
             Self::Population(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
             Self::Occasion(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
+            Self::Group(evaluation) => (evaluation.into(), evaluation.source.as_ref()),
         };
         engine::output_trace::EvaluationArtifact {
             evaluation: data,
@@ -1908,6 +1910,8 @@ fn run(cli: Cli) -> Result<()> {
                     let value: serde_json::Value = read_json(path)?;
                     if value.get("objective_name").is_some() {
                         Ok(LoadedEvaluation::Population(serde_json::from_value(value)?))
+                    } else if value.get("groups").is_some() {
+                        Ok(LoadedEvaluation::Group(serde_json::from_value(value)?))
                     } else {
                         Ok(LoadedEvaluation::Occasion(serde_json::from_value(value)?))
                     }
@@ -2113,7 +2117,37 @@ fn run(cli: Cli) -> Result<()> {
                 event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
                     .map_err(anyhow::Error::msg)?,
             };
-            if plan.occasion_block.is_some() && plan.group_chain.is_empty() {
+            if !plan.group_chain.is_empty() {
+                // A group-bearing model: the evaluation is its conditional modes (group-level and
+                // each member's latent vector), which `mantra outputs --evaluation` reads.
+                let settings = engine::group_occasion_population::GroupOccasionPopulationSettings {
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                };
+                let mut result = if plan.occasion_block.is_some() {
+                    engine::group_occasion_population::evaluate_population_group_occasion_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                        None,
+                        None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                } else {
+                    engine::group_occasion_population::evaluate_population_group_aware(
+                        &plan,
+                        &population,
+                        &settings,
+                        None,
+                        None,
+                    )
+                    .and_then(|evaluation| evaluation.modes(&plan))
+                }
+                .map_err(anyhow::Error::msg)?;
+                result.source = Some(source);
+                write_json(&result, output.as_deref())?;
+            } else if plan.occasion_block.is_some() {
                 // An occasion-level model has its own evaluator and its own modes
                 // (`[eta; kappa per occasion group; period kappa per period group]`), which
                 // `mantra outputs --evaluation` reads for the `conditional_modes` context.

@@ -1531,3 +1531,57 @@ fn generic_ode_occasion_reads_match_the_analytical_occasion_closed_form() {
         assert_eq!(report.rows[row].occasion_group, Some(g));
     }
 }
+
+#[test]
+fn group_only_models_are_read_with_the_supplied_group_value() {
+    // CL_i = CL exp(ETA_CL + KAPPA_SITE), V constant, no occasion block.
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "SITE", "value": {"type": "categorical", "levels": ["S0", "S1"]},
+                        "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "covariate_value", "covariate": "SITE", "value": "S0"})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let (cl0, v0, eta, site) = (4.0_f64, 20.0_f64, 0.1_f64, 0.25_f64);
+    let cl = cl0 * (eta + site).exp();
+    let quantities = json!([
+        {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+        {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+        {"id": "site", "source": {"kind": "random_effect", "effect": "KAPPA_SITE"}}]);
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+            latent("subject", "ETA_CL", eta, None), latent("group", "KAPPA_SITE", site, None)]}]},
+        "schedule": {"kind": "times", "values": [6.0], "event_side": "after"},
+        "row_quantities": quantities,
+    }));
+    let path = "fixtures/one_compartment_iv_bolus_group_only.model.json";
+    let report = run_on(path, events.clone(), &req).unwrap();
+    assert!((value(&report, 0, "conc") - DOSE * (-cl / v0 * 6.0).exp() / v0).abs() < 1e-10);
+    assert!((value(&report, 0, "cl") - cl).abs() < 1e-12);
+    assert_eq!(value(&report, 0, "site"), site);
+    assert_eq!(report.rows[0].occasion_group, None);
+    // Typical zeroes the group effect; an unsupplied group value is an error.
+    let typical = run_on(
+        path,
+        events.clone(),
+        &base(
+            json!({"kind": "times", "values": [6.0], "event_side": "after"}),
+            quantities.clone(),
+        ),
+    )
+    .unwrap();
+    assert!((value(&typical, 0, "cl") - cl0).abs() < 1e-12);
+    let missing = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+            latent("subject", "ETA_CL", eta, None)]}]},
+        "schedule": {"kind": "times", "values": [6.0], "event_side": "after"},
+        "row_quantities": quantities,
+    }));
+    assert_eq!(run_on(path, events, &missing).unwrap().failed_subjects, 1);
+}

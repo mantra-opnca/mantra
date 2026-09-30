@@ -275,3 +275,68 @@ fn conditional_modes_cover_occasion_and_lumped_models() {
         fs::remove_file(evaluation).unwrap();
     }
 }
+
+#[test]
+fn conditional_modes_cover_group_bearing_models() {
+    let events = "fixtures/one_compartment_iv_bolus_group_iov.events.json";
+    for (name, occasion) in [
+        ("one_compartment_iv_bolus_group_only", false),
+        ("one_compartment_iv_bolus_group_iov", true),
+    ] {
+        let model = format!("fixtures/{name}.model.json");
+        let evaluation = temp(&format!("{name}-groups"));
+        let result = mantra(&[
+            "evaluate-population",
+            &model,
+            events,
+            "--output",
+            evaluation.to_str().unwrap(),
+        ]);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let evaluated: Value = serde_json::from_slice(&fs::read(&evaluation).unwrap()).unwrap();
+        assert!(evaluated["source"]["model_hash"].is_string());
+        let first_group = &evaluated["groups"][0];
+        let member = &first_group["subjects"][0];
+        let subject = member["subject"].as_str().unwrap();
+        let request = json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "conditional_modes", "source": "population_evaluation"},
+            "schedule": {"kind": "events", "selector": {"record_classes": ["dose"]}, "record_side": "after"},
+            "row_quantities": [
+                {"id": "site", "source": {"kind": "random_effect", "effect": "KAPPA_SITE"}},
+                {"id": "eta", "source": {"kind": "random_effect", "effect": "ETA_CL"}}],
+            "subject_quantities": [{"id": "nll", "source": {"kind": "laplace_nll"}}],
+        });
+        let report = run_outputs(&model, events, &request, &evaluation, name);
+        let rows: Vec<&Value> = report["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["subject"] == subject)
+            .collect();
+        assert!(!rows.is_empty());
+        let site = first_group["group"][0].as_f64().unwrap();
+        for row in &rows {
+            assert_eq!(row["values"][0]["value"].as_f64(), Some(site), "{name}");
+            assert_eq!(
+                row["values"][1]["value"].as_f64(),
+                member["latent"][0].as_f64(),
+                "{name}"
+            );
+        }
+        assert_eq!(rows[0].get("occasion_group").is_some(), occasion, "{name}");
+        // A group evaluation reports modes only: the NLL is unavailable, never recomputed.
+        let own = report["subject_values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["subject"] == subject)
+            .unwrap();
+        assert_eq!(own["values"][0]["status"], "unavailable");
+        fs::remove_file(evaluation).unwrap();
+    }
+}

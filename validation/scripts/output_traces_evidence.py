@@ -294,10 +294,10 @@ def main():
         "ordinary prediction path at its observation rows; a `has_covariate_occurred` marker and a",
         "series-backed categorical covariate read as of each row and side; byte-identical reports for 1,",
         "2, 4 and 8 threads; smooth-imputed covariates read continuously, with the closed-form kernels'",
-        "event-time resampling named in the report's provenance; occasion, period and group levels (and",
+        "event-time resampling named in the report's provenance; occasion, period and group levels including group-only models (and",
         "`generic_ode` under occasion draws) against independent closed forms, with a missing supplied",
         "value an error rather than a zero; and refusal of an evaluation stamped with another model hash",
-        "or event fingerprint, plus fitted-mode reads for occasion and `iov_lumped` models",
+        "or event fingerprint, plus fitted-mode reads for occasion, group-bearing and `iov_lumped` models",
         "(`cargo test -p mantra-cli --test outputs_cli`).",
         "",
     ]

@@ -1117,6 +1117,27 @@ pub(crate) trait KernelDispatch {
         eta: &[f64],
         group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        self.simulate_subject_with_group_probing(
+            model,
+            subject,
+            eta,
+            group,
+            generic_ode_solver,
+            None,
+        )
+    }
+    /// [`Self::simulate_subject_with_group`] that also answers runtime-only
+    /// `EventKind::AnalysisProbe` records into `probes` (issue #100): the group-bearing sibling of
+    /// the `evaluate_probes_*` readouts, sharing the kernel's own forward core.
+    fn simulate_subject_with_group_probing(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>>;
     fn simulate_subject_with_sensitivities(
         &self,
@@ -1237,13 +1258,14 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let (breakpoints, categorical_breakpoints, active_covariates) =
             initial_series_covariate_state(model, subject)?;
@@ -1278,7 +1300,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1624,13 +1646,14 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         // Same value-only path as `simulate_subject` (issue #117's own rationale above applies
         // unchanged); `random` here additionally carries the subject's resolved group vector
@@ -1646,7 +1669,7 @@ impl KernelDispatch for GenericOdeDispatch {
             &random,
             true,
             generic_ode_solver,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1845,13 +1868,14 @@ impl KernelDispatch for MammillaryLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
@@ -1896,7 +1920,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2258,13 +2282,14 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let values = model.michaelis_menten_values_with_group(eta, group)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
@@ -2277,7 +2302,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2478,13 +2503,14 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let values = model.zero_order_elimination_values_with_group(eta, group)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
@@ -2496,7 +2522,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2697,13 +2723,14 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values_with_group(eta, group)?;
         let initial = model.initial_state_with_group_value(eta, group)?;
@@ -2718,7 +2745,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::group_value(model, eta, group)?.as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2926,13 +2953,14 @@ impl KernelDispatch for MatrixExponentialDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_group(
+    fn simulate_subject_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
         let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
         Ok(matrix_exponential::simulate_subject_forward(
@@ -2941,7 +2969,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -4591,6 +4619,45 @@ fn evaluate_probes_transit_absorption(
         Some(&mut probes),
     )?;
     Ok(probes)
+}
+
+/// [`evaluate_probes`] for a group-bearing plan without an occasion block (issue #100): the same
+/// kernel forward cores answer the probes, with the subject's resolved `group` vector in scope.
+/// Returns the trajectory reads and the ordinary predictions of the same execution.
+pub(crate) fn evaluate_probes_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(
+    Vec<derived_metrics::probe::TrajectoryPoint>,
+    Vec<Prediction>,
+)> {
+    if group.len() != model.group_dimension() || model.group_chain.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {}",
+            group.len(),
+            model.group_dimension()
+        )));
+    }
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    let mut probes = Vec::new();
+    let predictions = kernel_dispatch(&model.kernel).simulate_subject_with_group_probing(
+        model,
+        subject,
+        eta,
+        group,
+        generic_ode_solver,
+        Some(&mut probes),
+    )?;
+    Ok((probes, predictions))
 }
 
 /// Batched trajectory-probe evaluation across every closed-form kernel kind (issue #64 stage 1):

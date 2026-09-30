@@ -8,6 +8,7 @@
 use super::report::*;
 use super::request::*;
 use crate::derived_metrics::probe::TrajectoryPoint;
+use crate::group_occasion_population::GroupModesEvaluation;
 use crate::occasion_population::OccasionPopulationEvaluation;
 use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::PopulationEvaluation;
@@ -31,12 +32,14 @@ pub struct OutputTraceInputs<'a> {
     pub evaluation: Option<EvaluationArtifact<'a>>,
 }
 
-/// The evaluation an evaluator-owned read is taken from: the plain population evaluation, or the
-/// occasion-aware one for a model with occasion-level effects.
+/// The evaluation an evaluator-owned read is taken from: the plain population evaluation, the
+/// occasion-aware one for a model with occasion-level effects, or the modes of a group-bearing
+/// model.
 #[derive(Clone, Copy)]
 pub enum EvaluationData<'a> {
     Population(&'a PopulationEvaluation),
     Occasion(&'a OccasionPopulationEvaluation),
+    Group(&'a GroupModesEvaluation),
 }
 
 impl<'a> From<&'a PopulationEvaluation> for EvaluationData<'a> {
@@ -51,12 +54,21 @@ impl<'a> From<&'a OccasionPopulationEvaluation> for EvaluationData<'a> {
     }
 }
 
-/// One subject's evaluator-owned values, read uniformly from either evaluation shape.
+impl<'a> From<&'a GroupModesEvaluation> for EvaluationData<'a> {
+    fn from(value: &'a GroupModesEvaluation) -> Self {
+        Self::Group(value)
+    }
+}
+
+/// One subject's evaluator-owned values, read uniformly from any evaluation shape.
 struct SubjectEntry<'a> {
-    /// `[eta]` for a plain evaluation; `[eta; kappa...; period...]` for an occasion one.
+    /// `[eta]` for a plain evaluation; `[eta; kappa...; period...]` with an occasion block.
     mode: &'a [f64],
-    conditional_nll: f64,
-    laplace_nll: f64,
+    /// The group-level mode, for a group-bearing model.
+    group: Option<&'a [f64]>,
+    /// Objective terms an evaluation does not report are `None`, never recomputed.
+    conditional_nll: Option<f64>,
+    laplace_nll: Option<f64>,
     /// Not reported by the occasion evaluation, which keeps only the diagonal posterior variance.
     hessian_log_determinant: Option<f64>,
     iterations: usize,
@@ -72,8 +84,9 @@ impl EvaluationData<'_> {
                 .find(|s| s.subject.0 == subject)
                 .map(|s| SubjectEntry {
                     mode: &s.eta,
-                    conditional_nll: s.conditional_nll,
-                    laplace_nll: s.laplace_nll,
+                    group: None,
+                    conditional_nll: Some(s.conditional_nll),
+                    laplace_nll: Some(s.laplace_nll),
                     hessian_log_determinant: Some(s.hessian_log_determinant),
                     iterations: s.iterations,
                     converged: s.converged,
@@ -88,8 +101,9 @@ impl EvaluationData<'_> {
                         {
                             Some(SubjectEntry {
                                 mode: &e.mode,
-                                conditional_nll: e.conditional_nll,
-                                laplace_nll: e.laplace_nll,
+                                group: None,
+                                conditional_nll: Some(e.conditional_nll),
+                                laplace_nll: Some(e.laplace_nll),
                                 hessian_log_determinant: None,
                                 iterations: e.iterations,
                                 converged: e.converged,
@@ -98,6 +112,20 @@ impl EvaluationData<'_> {
                         _ => None,
                     })
             }
+            Self::Group(evaluation) => evaluation.groups.iter().find_map(|g| {
+                g.subjects
+                    .iter()
+                    .find(|m| m.subject.0 == subject)
+                    .map(|m| SubjectEntry {
+                        mode: &m.latent,
+                        group: Some(&g.group),
+                        conditional_nll: None,
+                        laplace_nll: None,
+                        hessian_log_determinant: None,
+                        iterations: g.iterations,
+                        converged: g.converged,
+                    })
+            }),
         }
     }
 
@@ -105,6 +133,7 @@ impl EvaluationData<'_> {
         match self {
             Self::Population(e) => e.objective,
             Self::Occasion(e) => e.objective,
+            Self::Group(_) => None,
         }
     }
 
@@ -112,11 +141,12 @@ impl EvaluationData<'_> {
         match self {
             Self::Population(e) => e.failed_subjects,
             Self::Occasion(e) => e.failed_subjects,
+            Self::Group(_) => 0,
         }
     }
 
     /// `0` converged, `1` unconverged, `2` partial success, `3` failed — the population status
-    /// order, derived for an occasion evaluation from its own counts.
+    /// order, derived for an occasion or group evaluation from its own counts.
     fn status_code(&self) -> f64 {
         match self {
             Self::Population(e) => match e.status {
@@ -125,6 +155,13 @@ impl EvaluationData<'_> {
                 crate::PopulationStatus::PartialSuccess => 2.0,
                 crate::PopulationStatus::Failed => 3.0,
             },
+            Self::Group(e) => {
+                if e.groups.iter().all(|g| g.converged) {
+                    0.0
+                } else {
+                    1.0
+                }
+            }
             Self::Occasion(e) => {
                 if e.evaluated_subjects == 0 {
                     3.0
@@ -201,12 +238,6 @@ fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
     if plan.occasion_block.is_some() && !occasion_kernel {
         return Err(MantraError::Unsupported(
             "output traces execute occasion-level effects only on the one-compartment analytical              and generic_ode kernels, the kernels occasion-aware execution implements"
-                .into(),
-        ));
-    }
-    if !plan.group_chain.is_empty() && plan.occasion_block.is_none() {
-        return Err(MantraError::Unsupported(
-            "output traces execute group-level effects only together with an occasion-level              block; a group-only model has no probe-bearing execution path"
                 .into(),
         ));
     }
@@ -1115,6 +1146,8 @@ struct Supplied {
     /// A fitted occasion-aware mode `[eta; kappa of each occasion group; period kappa of each
     /// period group]`, taken whole from the supplied evaluation.
     mode: Option<Vec<f64>>,
+    /// A fitted group-level mode, taken whole from the supplied evaluation.
+    group_mode: Option<Vec<f64>>,
 }
 
 fn supplied_for(
@@ -1130,6 +1163,7 @@ fn supplied_for(
         group: BTreeMap::new(),
         typical,
         mode: None,
+        group_mode: None,
     };
     match &request.context {
         TraceContext::TypicalForSubject => Ok(empty(vec![0.0; plan.eta_dimension()], true)),
@@ -1188,35 +1222,37 @@ fn supplied_for(
                 ))
             })?;
             let occasion_level = plan.occasion_block.is_some();
-            match (&artifact.evaluation, occasion_level) {
-                (EvaluationData::Population(_), true) => {
+            let group_level = !plan.group_chain.is_empty();
+            match (&artifact.evaluation, occasion_level, group_level) {
+                (EvaluationData::Population(_), false, false)
+                | (EvaluationData::Occasion(_), true, false)
+                | (EvaluationData::Group(_), _, true) => {}
+                (EvaluationData::Population(_), _, _) => {
                     return Err(validation(
-                        "an occasion-level model's conditional modes live in the occasion-aware \
-                         evaluation; supply that one (evaluate-population writes it for such a model)",
+                        "this model has occasion- or group-level effects, whose conditional modes \
+                         live in the evaluation `evaluate-population` writes for such a model; \
+                         supply that one",
                     ))
                 }
-                (EvaluationData::Occasion(_), false) => {
+                (EvaluationData::Occasion(_), _, _) | (EvaluationData::Group(_), _, false) => {
                     return Err(validation(
-                        "the supplied occasion-aware evaluation does not match a model without \
-                         occasion-level effects",
+                        "the supplied evaluation does not match this model's latent structure",
                     ))
                 }
-                _ => {}
             }
-            if !plan.group_chain.is_empty() {
-                return Err(MantraError::Unsupported(
-                    "no serialized evaluation carries group-level modes, so `conditional_modes` \
-                     cannot be taken for a model with group-level effects; supply them with \
-                     `explicit_latents`"
-                        .into(),
-                ));
-            }
-            if occasion_level {
+            if group_level || occasion_level {
                 let mut supplied = empty(
                     entry.mode[..plan.eta_dimension().min(entry.mode.len())].to_vec(),
                     false,
                 );
-                supplied.mode = Some(entry.mode.to_vec());
+                if occasion_level {
+                    supplied.mode = Some(entry.mode.to_vec());
+                } else if entry.mode.len() != plan.eta_dimension() {
+                    return Err(validation(
+                        "evaluation eta dimension differs from the model",
+                    ));
+                }
+                supplied.group_mode = entry.group.map(<[f64]>::to_vec);
                 return Ok(supplied);
             }
             if entry.mode.len() != plan.eta_dimension() {
@@ -1227,6 +1263,36 @@ fn supplied_for(
             Ok(empty(entry.mode.to_vec(), false))
         }
     }
+}
+
+/// The flat group vector (group-chain tier order) a context supplies: a fitted mode taken whole,
+/// zeros when typical, else the explicit values — any value that is read and not supplied is an
+/// error.
+fn group_vector_for(plan: &ExecutableModelPlan, supplied: &Supplied) -> Result<Vec<f64>> {
+    if let Some(mode) = &supplied.group_mode {
+        if mode.len() != plan.group_dimension() {
+            return Err(validation(
+                "the supplied evaluation's group mode does not match the model's group dimension",
+            ));
+        }
+        return Ok(mode.clone());
+    }
+    plan.group_chain
+        .iter()
+        .flat_map(|tier| tier.group_effect_ids.iter())
+        .map(|id| {
+            if supplied.typical {
+                Ok(0.0)
+            } else {
+                supplied.group.get(id).copied().ok_or_else(|| {
+                    validation(format!(
+                        "the context supplies no value for group effect `{}`",
+                        id.0
+                    ))
+                })
+            }
+        })
+        .collect()
 }
 
 /// A subject's occasion/period/group latents resolved against its own schedules.
@@ -1299,7 +1365,7 @@ fn structure_for(
         let period_by_group = (0..m)
             .map(|g| mode[base + g * s..base + (g + 1) * s].to_vec())
             .collect();
-        let group = vec![0.0; plan.group_dimension()];
+        let group = group_vector_for(plan, supplied)?;
         return Ok(Structure {
             schedule,
             period_schedule,
@@ -1327,23 +1393,7 @@ fn structure_for(
                 .collect::<Result<Vec<f64>>>()
         })
         .collect::<Result<Vec<_>>>()?;
-    let group = plan
-        .group_chain
-        .iter()
-        .flat_map(|tier| tier.group_effect_ids.iter())
-        .map(|id| {
-            if supplied.typical {
-                Ok(0.0)
-            } else {
-                supplied.group.get(id).copied().ok_or_else(|| {
-                    validation(format!(
-                        "the context supplies no value for group effect `{}`",
-                        id.0
-                    ))
-                })
-            }
-        })
-        .collect::<Result<Vec<f64>>>()?;
+    let group = group_vector_for(plan, supplied)?;
     let mut latent = supplied.eta.clone();
     latent.extend(kappa_by_group.iter().flatten());
     latent.extend(period_by_group.iter().flatten());
@@ -1386,7 +1436,15 @@ fn evaluate_subject(
     let mut structure: Option<Structure> = None;
     let mut lumped_schedule: Option<SubjectOccasionSchedule> = None;
     let mut pass_predictions: Option<Vec<crate::Prediction>> = None;
-    let points = if plan.occasion_block.is_some() {
+    let mut group_only: Option<Vec<f64>> = None;
+    let points = if plan.occasion_block.is_none() && !plan.group_chain.is_empty() {
+        let group = group_vector_for(plan, &supplied)?;
+        let (points, predictions) =
+            crate::evaluate_probes_with_group(plan, &stream, &eta, &group, inputs.solver)?;
+        pass_predictions = Some(predictions);
+        group_only = Some(group);
+        points
+    } else if plan.occasion_block.is_some() {
         let bound_stream = crate::covariates::bind_subject_covariates(plan, &stream)?;
         let execution_plan = bound_stream.as_ref().unwrap_or(plan);
         let resolved_structure = structure_for(plan, &stream, &supplied)?;
@@ -1521,6 +1579,10 @@ fn evaluate_subject(
             },
             (None, None) => RowIdentity::default(),
         };
+        let active_group: Option<&Vec<f64>> = structure
+            .as_ref()
+            .map(|st| &st.group)
+            .or(group_only.as_ref());
         // An `iov_lumped` eta acts only in its own occasion group: the row sees every other
         // group's eta as zero, exactly as execution does.
         let lumped_masked_indices = match (&lumped_schedule, identity.occasion_group) {
@@ -1615,13 +1677,13 @@ fn evaluate_subject(
                         active,
                     ) {
                         Ok(st.period_by_group[period][p])
-                    } else if let Some((st, _, _)) = active {
+                    } else if let Some(group) = active_group {
                         let slot = plan
                             .group_chain
                             .iter()
                             .flat_map(|tier| tier.group_effect_ids.iter())
                             .position(|id| id == effect);
-                        slot.map(|p| st.group[p])
+                        slot.map(|p| group[p])
                             .ok_or_else(|| (ValueStatus::Unavailable, "unknown effect".into()))
                     } else {
                         Err((ValueStatus::Unavailable, "unknown effect".into()))
@@ -1663,6 +1725,22 @@ fn evaluate_subject(
                                 };
                                 let (mut fixed, mut random) =
                                     bound_plan.seed_fixed_and_random(&row_eta);
+                                if structure.is_none() {
+                                    if let Some(group) = &group_only {
+                                        let dim =
+                                            fixed.values().next().map_or(0, DualNumber::dimension);
+                                        let ids = plan
+                                            .group_chain
+                                            .iter()
+                                            .flat_map(|t| t.group_effect_ids.iter());
+                                        for (id, v) in ids.zip(group) {
+                                            random.insert(
+                                                id.clone(),
+                                                mantra_model::ForwardValue::constant(*v, dim),
+                                            );
+                                        }
+                                    }
+                                }
                                 if let Some(st) = &structure {
                                     let dim =
                                         fixed.values().next().map_or(0, DualNumber::dimension);
@@ -1962,10 +2040,25 @@ fn subject_quantity_values(
                 reason: Some("the supplied evaluation has no record for this subject".into()),
             },
             Some(e) => {
+                let unreported = |what: &str| QuantityValue {
+                    id: q.id.clone(),
+                    status: ValueStatus::Unavailable,
+                    value: None,
+                    unit: None,
+                    reason: Some(format!(
+                        "the supplied evaluation does not report {what}; it is never recomputed"
+                    )),
+                };
                 let value =
                     match q.source {
-                        SubjectSource::ConditionalNll => e.conditional_nll,
-                        SubjectSource::LaplaceNll => e.laplace_nll,
+                        SubjectSource::ConditionalNll => match e.conditional_nll {
+                            Some(value) => value,
+                            None => return unreported("the conditional NLL"),
+                        },
+                        SubjectSource::LaplaceNll => match e.laplace_nll {
+                            Some(value) => value,
+                            None => return unreported("the Laplace NLL"),
+                        },
                         SubjectSource::HessianLogDeterminant => match e.hessian_log_determinant {
                             Some(value) => value,
                             None => return QuantityValue {

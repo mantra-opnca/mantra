@@ -22,6 +22,8 @@ use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::group_execution::{group_joint_mode_search, GroupModeCache};
@@ -230,6 +232,131 @@ pub fn evaluate_population_group_occasion_aware(
         }
     }
     Ok(GroupOccasionPopulationEvaluation { groups })
+}
+
+/// The conditional modes of a group-bearing population evaluation, in a serializable form (issue
+/// #100: `mantra outputs` reads them for the `conditional_modes` context). Each group reports its
+/// own group-level mode once and every member's subject-level latent vector
+/// (`[eta]` for a group-only model, `[eta; kappa per occasion group; period kappa per period
+/// group]` with an occasion block).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupModesEvaluation {
+    pub groups: Vec<GroupModes>,
+    /// Identity of the model and events this evaluation came from, stamped by the CLI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<crate::EvaluationSource>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupModes {
+    pub group_label: String,
+    /// The group-level mode, in group-chain effect order.
+    pub group: Vec<f64>,
+    pub converged: bool,
+    pub iterations: usize,
+    pub subjects: Vec<GroupMemberModes>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupMemberModes {
+    pub subject: SubjectId,
+    pub latent: Vec<f64>,
+}
+
+fn split_group_mode(
+    model: &ExecutableModelPlan,
+    label: &str,
+    mode: &[f64],
+    members: &[SubjectEvents],
+    widths: &[usize],
+    converged: bool,
+    iterations: usize,
+) -> Result<GroupModes> {
+    let gdim = model.group_dimension();
+    if mode.len() != gdim + widths.iter().sum::<usize>() {
+        return Err(MantraError::Validation(format!(
+            "group `{label}`: mode width {} does not match the group and member widths",
+            mode.len()
+        )));
+    }
+    let mut offset = gdim;
+    let mut subjects = Vec::with_capacity(members.len());
+    for (member, width) in members.iter().zip(widths) {
+        subjects.push(GroupMemberModes {
+            subject: member.subject.clone(),
+            latent: mode[offset..offset + width].to_vec(),
+        });
+        offset += width;
+    }
+    Ok(GroupModes {
+        group_label: label.to_string(),
+        group: mode[..gdim].to_vec(),
+        converged,
+        iterations,
+        subjects,
+    })
+}
+
+impl GroupPopulationEvaluation {
+    /// The serializable modes of a group-only evaluation.
+    pub fn modes(&self, model: &ExecutableModelPlan) -> Result<GroupModesEvaluation> {
+        let q = model.eta_dimension();
+        let groups = self
+            .groups
+            .iter()
+            .map(|g| {
+                let widths = vec![q; g.members.len()];
+                split_group_mode(
+                    model,
+                    &g.group_label,
+                    &g.mode,
+                    &g.members,
+                    &widths,
+                    g.converged,
+                    g.iterations,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(GroupModesEvaluation {
+            groups,
+            source: None,
+        })
+    }
+}
+
+impl GroupOccasionPopulationEvaluation {
+    /// The serializable modes of a group + occasion/period evaluation.
+    pub fn modes(&self, model: &ExecutableModelPlan) -> Result<GroupModesEvaluation> {
+        let groups = self
+            .groups
+            .iter()
+            .map(|g| {
+                let widths: Vec<usize> = g
+                    .schedules
+                    .iter()
+                    .map(|schedule| {
+                        crate::group_occasion_execution::member_latent_width(model, schedule)
+                    })
+                    .collect();
+                split_group_mode(
+                    model,
+                    &g.group_label,
+                    &g.mode,
+                    &g.members,
+                    &widths,
+                    g.converged,
+                    g.iterations,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(GroupModesEvaluation {
+            groups,
+            source: None,
+        })
+    }
 }
 
 #[cfg(test)]
