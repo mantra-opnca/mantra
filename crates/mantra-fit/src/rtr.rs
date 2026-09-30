@@ -89,6 +89,7 @@ pub(crate) fn full_gradient_and_hessian(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+    mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let o = base.omega.len();
@@ -979,6 +980,7 @@ fn fit_rtr_with_hessian_action(
     for iteration in 0..config.max_iterations {
         if converged {
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current_obj,
                 gradient_norm: grad_norm,
@@ -1041,6 +1043,7 @@ fn fit_rtr_with_hessian_action(
             theta[..theta.len() - w].to_vec()
         });
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
+            mantra_engine::eval_counts::bump_trial();
             let cand_eval = evaluate_population_with_predicted_seed(
                 &cand_model,
                 &active_population,
@@ -1213,6 +1216,7 @@ fn fit_rtr_with_hessian_action(
         }
 
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current_obj,
             gradient_norm: grad_norm,

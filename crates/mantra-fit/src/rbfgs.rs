@@ -158,6 +158,7 @@ supported"
     for iteration in 0..config.max_iterations {
         if converged {
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current_obj,
                 gradient_norm: grad_norm,
@@ -250,6 +251,7 @@ supported"
             Some(acc) => acc,
             None => {
                 trace.push(FitIteration {
+                    evaluations: mantra_engine::eval_counts::take_delta(),
                     iteration,
                     objective: current_obj,
                     gradient_norm: grad_norm,
@@ -263,6 +265,7 @@ supported"
         cache.record_from_population(&next_eval);
 
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current_obj,
             gradient_norm: grad_norm,
@@ -502,6 +505,7 @@ pub(crate) fn assemble_metric(
     cache: Option<&SubjectModeCache>,
     evaluation: Option<&PopulationEvaluation>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    mantra_engine::eval_counts::bump_metric();
     let step = config.finite_difference_step;
     let fixed_metric = fixed_effect_metric(model, population, policy, config, evaluation)?;
     let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;

@@ -202,6 +202,42 @@ pub fn fixed_point_direction_experimental(
     })
 }
 
+/// The scientific model after one coordinate-additive retraction `x - alpha d` along the direction
+/// `fixed_point_direction_experimental` extracts, in the plan's own chart. Lets the study compare
+/// two authorings' trial points on the natural scale over a step-size sweep.
+#[doc(hidden)]
+pub fn retracted_model_experimental(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    kind: FixedPointMetric,
+    alpha: f64,
+) -> Result<mantra_model::ScientificModel> {
+    let report = fixed_point_direction_experimental(initial, population, policy, config, kind)?;
+    let mut coordinates = read_coordinates(initial)?;
+    let [p, o, _] = report.block_sizes;
+    for (c, d) in coordinates.fixed.iter_mut().zip(&report.direction[..p]) {
+        *c -= alpha * d;
+    }
+    for (c, d) in coordinates
+        .omega
+        .iter_mut()
+        .zip(&report.direction[p..p + o])
+    {
+        *c -= alpha * d;
+    }
+    for (c, d) in coordinates
+        .residual
+        .iter_mut()
+        .zip(&report.direction[p + o..])
+    {
+        *c -= alpha * d;
+    }
+    crate::canonicalize_fixed_coordinates(initial, &mut coordinates.fixed);
+    Ok(crate::apply_coordinates(initial, &coordinates)?.model)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

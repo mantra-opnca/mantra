@@ -5,6 +5,7 @@ pub mod derived_metrics;
 pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
+pub mod eval_counts;
 pub use dose_events::EventScopedValues;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
@@ -8424,6 +8425,7 @@ pub fn evaluate_population_with_predicted_seed(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
+    eval_counts::bump_objective();
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_non_subject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;

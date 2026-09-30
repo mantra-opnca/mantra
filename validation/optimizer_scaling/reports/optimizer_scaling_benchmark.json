@@ -31,7 +31,7 @@
       "name": "tier1_1cmt_add",
       "optimizers": [
         {
-          "avg_step_time_ms": 7.19694775,
+          "avg_step_time_ms": 7.981396,
           "converged": false,
           "delta_nll": 197.22791196878296,
           "final_gradient_norm": 205.5892409860758,
@@ -40,24 +40,48 @@
           "internal_name": "damped_natural_gradient_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 4509.155206761511,
               "iteration": 0,
               "objective": 81.89934195919798,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 945.380407876037,
               "iteration": 1,
               "objective": -69.34058434276547,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 235.80355440242985,
               "iteration": 2,
               "objective": -105.05308761150897,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 205.5892409860758,
               "iteration": 3,
               "objective": -114.59979753709112,
@@ -67,12 +91,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 6.691300592238109,
           "memory": {
-            "baseline_live_bytes": 111448,
+            "baseline_live_bytes": 178616,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 557530,
-            "peak_live_bytes": 668978
+            "peak_incremental_bytes": 611955,
+            "peak_live_bytes": 790571
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "natural-gradient",
           "parameter_relative_errors": {
             "CL": 11.455427750211133,
@@ -80,10 +104,10 @@
             "SIGMA_ADD": 12.146768996506122,
             "V": 0.9232802101571846
           },
-          "wall_clock_ms": 28.787791
+          "wall_clock_ms": 31.925584
         },
         {
-          "avg_step_time_ms": 3.412271,
+          "avg_step_time_ms": 4.38304175,
           "converged": false,
           "delta_nll": 192.91174655317383,
           "final_gradient_norm": 113.98233411092974,
@@ -92,24 +116,48 @@
           "internal_name": "damped_natural_gradient_product_manifold_fisher",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 4509.1551734907,
               "iteration": 0,
               "objective": 81.8993419433659,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 205.0348253408311,
               "iteration": 1,
               "objective": 17.722627561843623,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 129.70503460257117,
               "iteration": 2,
               "objective": -42.51403369298602,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 113.98233411092974,
               "iteration": 3,
               "objective": -88.3795169340258,
@@ -119,12 +167,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 12.161855779522384,
           "memory": {
-            "baseline_live_bytes": 366486,
+            "baseline_live_bytes": 441016,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 309272,
-            "peak_live_bytes": 675758
+            "peak_incremental_bytes": 504617,
+            "peak_live_bytes": 945633
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "fisher",
           "parameter_relative_errors": {
             "CL": 10.247883249195171,
@@ -132,10 +180,10 @@
             "SIGMA_ADD": 35.37791445237255,
             "V": 0.8665076435856678
           },
-          "wall_clock_ms": 13.649084
+          "wall_clock_ms": 17.532167
         },
         {
-          "avg_step_time_ms": 5.9013645,
+          "avg_step_time_ms": 8.15871875,
           "converged": false,
           "delta_nll": 171.34883591944765,
           "final_gradient_norm": 703.2120420774388,
@@ -144,24 +192,48 @@
           "internal_name": "damped_bfgs_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 15,
+                "trial": 14
+              },
               "gradient_norm": 4509.155206761511,
               "iteration": 0,
               "objective": 81.89934195919798,
-              "step": 0.0000152587890625
+              "step": 1.52587890625e-05
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 12,
+                "trial": 12
+              },
               "gradient_norm": 2015.0004301092506,
               "iteration": 1,
               "objective": -15.448178455760347,
               "step": 0.000244140625
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 10,
+                "trial": 10
+              },
               "gradient_norm": 1882.676041296535,
               "iteration": 2,
               "objective": -77.55468943696883,
               "step": 0.001953125
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 8,
+                "trial": 8
+              },
               "gradient_norm": 703.2120420774388,
               "iteration": 3,
               "objective": -88.1749685215857,
@@ -171,10 +243,10 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 19.279208640229438,
           "memory": {
-            "baseline_live_bytes": 373157,
+            "baseline_live_bytes": 450441,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 334713,
-            "peak_live_bytes": 707870
+            "peak_incremental_bytes": 430681,
+            "peak_live_bytes": 881122
           },
           "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
           "optimizer": "bfgs",
@@ -184,10 +256,10 @@
             "SIGMA_ADD": 69.4723607642658,
             "V": 2.4194291092890507
           },
-          "wall_clock_ms": 23.605458
+          "wall_clock_ms": 32.634875
         },
         {
-          "avg_step_time_ms": 3.19596875,
+          "avg_step_time_ms": 4.35089575,
           "converged": false,
           "delta_nll": 170.02147560862073,
           "final_gradient_norm": 859.5630334440822,
@@ -196,24 +268,48 @@
           "internal_name": "damped_lbfgs_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 15,
+                "trial": 14
+              },
               "gradient_norm": 4509.155206761511,
               "iteration": 0,
               "objective": 81.89934195919798,
-              "step": 0.0000152587890625
+              "step": 1.52587890625e-05
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 2015.0004301092506,
               "iteration": 1,
               "objective": -15.448178455760347,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 934.6145141018006,
               "iteration": 2,
               "objective": -39.63166537161043,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 859.5630334440822,
               "iteration": 3,
               "objective": -53.87199567803964,
@@ -223,10 +319,10 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 14.372217650260348,
           "memory": {
-            "baseline_live_bytes": 379655,
+            "baseline_live_bytes": 459623,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 335121,
-            "peak_live_bytes": 714776
+            "peak_incremental_bytes": 411622,
+            "peak_live_bytes": 871245
           },
           "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
           "optimizer": "lbfgs",
@@ -236,10 +332,10 @@
             "SIGMA_ADD": 27.256155797436655,
             "V": 5.349659124207006
           },
-          "wall_clock_ms": 12.783875
+          "wall_clock_ms": 17.403583
         },
         {
-          "avg_step_time_ms": 3.354948,
+          "avg_step_time_ms": 4.4182292499999996,
           "converged": false,
           "delta_nll": 175.9248828487125,
           "final_gradient_norm": 12.919778228067159,
@@ -248,24 +344,48 @@
           "internal_name": "damped_rbfgs_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 0
+              },
               "gradient_norm": 31.457700271878558,
               "iteration": 0,
               "objective": 81.89934195919798,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
               "gradient_norm": 8.068928840546585,
               "iteration": 1,
               "objective": 17.72262761653799,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 0
+              },
               "gradient_norm": 7.38701440181288,
               "iteration": 2,
               "objective": -31.283630546780756,
               "step": 0.5
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
               "gradient_norm": 12.919778228067159,
               "iteration": 3,
               "objective": -73.80321415974622,
@@ -275,10 +395,10 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 21.99249063259193,
           "memory": {
-            "baseline_live_bytes": 386173,
+            "baseline_live_bytes": 468825,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 334432,
-            "peak_live_bytes": 720605
+            "peak_incremental_bytes": 530539,
+            "peak_live_bytes": 999364
           },
           "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
           "optimizer": "rbfgs",
@@ -288,10 +408,10 @@
             "SIGMA_ADD": 72.06432443944541,
             "V": 2.1751842778171437
           },
-          "wall_clock_ms": 13.419792
+          "wall_clock_ms": 17.672916999999998
         },
         {
-          "avg_step_time_ms": 3.09353125,
+          "avg_step_time_ms": 4.109781249999999,
           "converged": false,
           "delta_nll": 153.44902560761403,
           "final_gradient_norm": 4.347851483324109,
@@ -300,6 +420,12 @@
           "internal_name": "riemannian_trust_region_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 27.328338212511824,
               "iteration": 0,
               "objective": 52.82815222591698,
@@ -308,6 +434,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 20.53492410974377,
               "iteration": 1,
               "objective": 6.261369557039501,
@@ -316,6 +448,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 11.476899734973657,
               "iteration": 2,
               "objective": -52.789809745748784,
@@ -324,6 +462,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 4.347851483324109,
               "iteration": 3,
               "objective": -100.62087338169704,
@@ -335,10 +479,10 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 18.344347272697163,
           "memory": {
-            "baseline_live_bytes": 392804,
+            "baseline_live_bytes": 478140,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 121302,
-            "peak_live_bytes": 514106
+            "peak_incremental_bytes": 386522,
+            "peak_live_bytes": 864662
           },
           "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
           "optimizer": "rtr",
@@ -348,10 +492,10 @@
             "SIGMA_ADD": 59.738635550062256,
             "V": 0.8287098890044309
           },
-          "wall_clock_ms": 12.374125
+          "wall_clock_ms": 16.439124999999997
         },
         {
-          "avg_step_time_ms": 8.131406250000001,
+          "avg_step_time_ms": 9.69354175,
           "converged": false,
           "delta_nll": 153.44902560761403,
           "final_gradient_norm": 4.347851483324108,
@@ -360,6 +504,12 @@
           "internal_name": "riemannian_trust_region_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 27.32833821251182,
               "iteration": 0,
               "objective": 52.82815222591698,
@@ -368,6 +518,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 20.534924109743766,
               "iteration": 1,
               "objective": 6.261369557039501,
@@ -376,6 +532,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 11.476899734973657,
               "iteration": 2,
               "objective": -52.789809745748784,
@@ -384,6 +546,12 @@
               "used_curvature_fallback": false
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 4.347851483324108,
               "iteration": 3,
               "objective": -100.62087338169704,
@@ -395,10 +563,10 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 18.344347272697163,
           "memory": {
-            "baseline_live_bytes": 273355,
+            "baseline_live_bytes": 356767,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 336975,
-            "peak_live_bytes": 610330
+            "peak_incremental_bytes": 646927,
+            "peak_live_bytes": 1003694
           },
           "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
           "optimizer": "rtr-matrix-free",
@@ -408,10 +576,10 @@
             "SIGMA_ADD": 59.738635550062256,
             "V": 0.8287098890044309
           },
-          "wall_clock_ms": 32.525625000000005
+          "wall_clock_ms": 38.774167
         },
         {
-          "avg_step_time_ms": 3.587427,
+          "avg_step_time_ms": 5.438125,
           "converged": false,
           "delta_nll": 149.83270460220945,
           "final_gradient_norm": 1344.54316477758,
@@ -420,24 +588,48 @@
           "internal_name": "euclidean_steepest_descent_product_manifold",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 6,
+                "trial": 5
+              },
               "gradient_norm": 4509.155206761511,
               "iteration": 0,
               "objective": 81.89934195919798,
               "step": 0.0625
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 6,
+                "trial": 6
+              },
               "gradient_norm": 1569.1280768864283,
               "iteration": 1,
               "objective": -23.45233699950792,
               "step": 0.03125
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 6,
+                "trial": 6
+              },
               "gradient_norm": 1279.483274428503,
               "iteration": 2,
               "objective": -43.75939817918399,
               "step": 0.03125
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 6,
+                "trial": 6
+              },
               "gradient_norm": 1344.54316477758,
               "iteration": 3,
               "objective": -57.301753126360715,
@@ -447,12 +639,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 15.274765746074394,
           "memory": {
-            "baseline_live_bytes": 286360,
+            "baseline_live_bytes": 372456,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 429323,
-            "peak_live_bytes": 715683
+            "peak_incremental_bytes": 508798,
+            "peak_live_bytes": 881254
           },
-          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
           "optimizer": "euclidean",
           "parameter_relative_errors": {
             "CL": 16.4694670147977,
@@ -460,7 +652,7 @@
             "SIGMA_ADD": 26.57012774100341,
             "V": 6.949693848891025
           },
-          "wall_clock_ms": 14.349708
+          "wall_clock_ms": 21.7525
         }
       ],
       "tier": 1
@@ -477,60 +669,84 @@
       "name": "tier2_1cmt_comb",
       "optimizers": [
         {
-          "avg_step_time_ms": 7.8380624999999995,
+          "avg_step_time_ms": 8.08797925,
           "converged": false,
-          "delta_nll": 25.557094667807398,
-          "final_gradient_norm": 29.770521610776232,
-          "final_objective": -1.4872686857584307,
-          "initial_objective": 24.069825982048968,
+          "delta_nll": 25.557094596182402,
+          "final_gradient_norm": 29.770521178261962,
+          "final_objective": -1.4872686684615726,
+          "initial_objective": 24.06982592772083,
           "internal_name": "damped_natural_gradient_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 153.49985309276758,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 153.49984450738648,
               "iteration": 0,
-              "objective": 24.069825982048968,
+              "objective": 24.06982592772083,
               "step": 1.0
             },
             {
-              "gradient_norm": 36.707887495627865,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 36.70789066627578,
               "iteration": 1,
-              "objective": 0.7300705816408266,
+              "objective": 0.7300706138407849,
               "step": 1.0
             },
             {
-              "gradient_norm": 29.656273119261247,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 29.65627279784755,
               "iteration": 2,
-              "objective": -1.3241064754638412,
+              "objective": -1.3241064523351618,
               "step": 1.0
             },
             {
-              "gradient_norm": 29.770521610776232,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 29.770521178261962,
               "iteration": 3,
-              "objective": -1.4458262030162272,
+              "objective": -1.4458261847583662,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 6.656939991241655,
+          "mean_parameter_rel_error_pct": 6.656939987530737,
           "memory": {
-            "baseline_live_bytes": 416387,
+            "baseline_live_bytes": 510189,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 593891,
-            "peak_live_bytes": 1010278
+            "peak_incremental_bytes": 644991,
+            "peak_live_bytes": 1155180
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "natural-gradient",
           "parameter_relative_errors": {
-            "CL": 18.739518881449165,
-            "Ka": 1.591680077421298,
-            "SIGMA_ADD": 3.2410579830516664,
-            "SIGMA_PROP": 4.93730522940064,
-            "V": 4.7751377848855086
+            "CL": 18.739519052304594,
+            "Ka": 1.5916800800118036,
+            "SIGMA_ADD": 3.2410580453213695,
+            "SIGMA_PROP": 4.937305198387566,
+            "V": 4.775137561628351
           },
-          "wall_clock_ms": 31.352249999999998
+          "wall_clock_ms": 32.351917
         },
         {
-          "avg_step_time_ms": 7.4960105,
+          "avg_step_time_ms": 9.53675,
           "converged": false,
           "delta_nll": 25.567159995818667,
           "final_gradient_norm": 29.725114179267262,
@@ -539,24 +755,48 @@
           "internal_name": "damped_natural_gradient_product_manifold_fisher",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 153.4998366295423,
               "iteration": 0,
               "objective": 24.069825855074583,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 40.83671209889515,
               "iteration": 1,
               "objective": 2.573394610260501,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 29.586993450911365,
               "iteration": 2,
               "objective": -1.3156092634216288,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 29.725114179267262,
               "iteration": 3,
               "objective": -1.4609282804049304,
@@ -566,12 +806,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 6.5627064538944015,
           "memory": {
-            "baseline_live_bytes": 544893,
+            "baseline_live_bytes": 641449,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 472175,
-            "peak_live_bytes": 1017068
+            "peak_incremental_bytes": 576711,
+            "peak_live_bytes": 1218160
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "fisher",
           "parameter_relative_errors": {
             "CL": 18.663861505538893,
@@ -580,341 +820,485 @@
             "SIGMA_PROP": 4.988322623175264,
             "V": 4.852815498490215
           },
-          "wall_clock_ms": 29.984042
+          "wall_clock_ms": 38.147
         },
         {
-          "avg_step_time_ms": 23.202854249999998,
+          "avg_step_time_ms": 19.9549165,
           "converged": false,
-          "delta_nll": 14.038059356596934,
-          "final_gradient_norm": 152.47332518774715,
-          "final_objective": 10.031766625452034,
-          "initial_objective": 24.069825982048968,
+          "delta_nll": 14.03805984925891,
+          "final_gradient_norm": 152.47332636132245,
+          "final_objective": 10.03176607846192,
+          "initial_objective": 24.06982592772083,
           "internal_name": "damped_bfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 153.49985309276758,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 11,
+                "trial": 10
+              },
+              "gradient_norm": 153.49984450738648,
               "iteration": 0,
-              "objective": 24.069825982048968,
+              "objective": 24.06982592772083,
               "step": 0.001953125
             },
             {
-              "gradient_norm": 109.3241700107025,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 8,
+                "trial": 8
+              },
+              "gradient_norm": 109.32415435302158,
               "iteration": 1,
-              "objective": 12.4088338932281,
+              "objective": 12.40883180165885,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 138.13119142470242,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 8,
+                "trial": 8
+              },
+              "gradient_norm": 138.13116869354204,
               "iteration": 2,
-              "objective": 10.982955937880078,
+              "objective": 10.982954066589656,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 152.47332518774715,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 9
+              },
+              "gradient_norm": 152.47332636132245,
               "iteration": 3,
-              "objective": 10.556622283752597,
+              "objective": 10.556621845390332,
               "step": 0.00390625
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 12.631964296335495,
+          "mean_parameter_rel_error_pct": 12.63196456794848,
           "memory": {
-            "baseline_live_bytes": 551574,
+            "baseline_live_bytes": 650884,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 499142,
-            "peak_live_bytes": 1050716
+            "peak_incremental_bytes": 563147,
+            "peak_live_bytes": 1214031
           },
           "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
           "optimizer": "bfgs",
           "parameter_relative_errors": {
-            "CL": 29.4494687610705,
-            "Ka": 11.68559107646805,
-            "SIGMA_ADD": 4.618007439880882,
-            "SIGMA_PROP": 10.662193282479533,
-            "V": 6.7445609217785085
+            "CL": 29.449466966219354,
+            "Ka": 11.685590424626291,
+            "SIGMA_ADD": 4.618007513826783,
+            "SIGMA_PROP": 10.662196278121828,
+            "V": 6.744561656948145
           },
-          "wall_clock_ms": 92.81141699999999
+          "wall_clock_ms": 79.819666
         },
         {
-          "avg_step_time_ms": 12.42678125,
+          "avg_step_time_ms": 12.84898975,
           "converged": false,
-          "delta_nll": 25.019026978223543,
-          "final_gradient_norm": 39.214549767980365,
-          "final_objective": -0.9492009961745733,
-          "initial_objective": 24.069825982048968,
+          "delta_nll": 25.019027253181946,
+          "final_gradient_norm": 39.21455018781122,
+          "final_objective": -0.9492013254611162,
+          "initial_objective": 24.06982592772083,
           "internal_name": "damped_lbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 153.49985309276758,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 11,
+                "trial": 10
+              },
+              "gradient_norm": 153.49984450738648,
               "iteration": 0,
-              "objective": 24.069825982048968,
+              "objective": 24.06982592772083,
               "step": 0.001953125
             },
             {
-              "gradient_norm": 109.3241700107025,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 109.32415435302158,
               "iteration": 1,
-              "objective": 12.4088338932281,
+              "objective": 12.40883180165885,
               "step": 1.0
             },
             {
-              "gradient_norm": 47.52184753604178,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 47.521844354471824,
               "iteration": 2,
-              "objective": 5.452895306270028,
+              "objective": 5.452894929282491,
               "step": 1.0
             },
             {
-              "gradient_norm": 39.214549767980365,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 39.21455018781122,
               "iteration": 3,
-              "objective": 2.324473829753619,
+              "objective": 2.324473463394849,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 4.506268228809597,
+          "mean_parameter_rel_error_pct": 4.5062684649374125,
           "memory": {
-            "baseline_live_bytes": 558155,
+            "baseline_live_bytes": 660149,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 499451,
-            "peak_live_bytes": 1057606
+            "peak_incremental_bytes": 575938,
+            "peak_live_bytes": 1236087
           },
           "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
           "optimizer": "lbfgs",
           "parameter_relative_errors": {
-            "CL": 3.7964249300295427,
-            "Ka": 0.31912873957385957,
-            "SIGMA_ADD": 15.853379257719444,
-            "SIGMA_PROP": 1.7553424928806565,
-            "V": 0.80706572384448
+            "CL": 3.7964254879780204,
+            "Ka": 0.31912866463410516,
+            "SIGMA_ADD": 15.853378539986851,
+            "SIGMA_PROP": 1.7553442589659378,
+            "V": 0.8070653731221511
           },
-          "wall_clock_ms": 49.707125
+          "wall_clock_ms": 51.395959
         },
         {
-          "avg_step_time_ms": 10.689302249999999,
+          "avg_step_time_ms": 10.86080225,
           "converged": false,
-          "delta_nll": 25.575926994809972,
-          "final_gradient_norm": 0.3893793754754896,
-          "final_objective": -1.506101012761003,
-          "initial_objective": 24.069825982048968,
+          "delta_nll": 25.575926917409788,
+          "final_gradient_norm": 0.38937935117280925,
+          "final_objective": -1.5061009896889548,
+          "initial_objective": 24.06982592772083,
           "internal_name": "damped_rbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 5.905370540310094,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 0
+              },
+              "gradient_norm": 5.90537056372,
               "iteration": 0,
-              "objective": 24.069825982048968,
+              "objective": 24.06982592772083,
               "step": 1.0
             },
             {
-              "gradient_norm": 2.5212037318428933,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 2.52120369496103,
               "iteration": 1,
-              "objective": 2.573394705610472,
+              "objective": 2.5733946292987966,
               "step": 1.0
             },
             {
-              "gradient_norm": 1.6081180134371278,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 1.6081179285072174,
               "iteration": 2,
-              "objective": -0.3171822022183486,
+              "objective": -0.31718229814537047,
               "step": 1.0
             },
             {
-              "gradient_norm": 0.3893793754754896,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 0.38937935117280925,
               "iteration": 3,
-              "objective": -1.405754694434406,
+              "objective": -1.4057546811746882,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 6.594782118964128,
+          "mean_parameter_rel_error_pct": 6.594782120036674,
           "memory": {
-            "baseline_live_bytes": 564610,
+            "baseline_live_bytes": 669288,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 499140,
-            "peak_live_bytes": 1063750
+            "peak_incremental_bytes": 681136,
+            "peak_live_bytes": 1350424
           },
           "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
           "optimizer": "rbfgs",
           "parameter_relative_errors": {
-            "CL": 18.601161782392893,
-            "Ka": 1.4985415839002592,
-            "SIGMA_ADD": 3.3085324284404596,
-            "SIGMA_PROP": 4.671143022747653,
-            "V": 4.894531777339372
+            "CL": 18.601161983940486,
+            "Ka": 1.4985415848222328,
+            "SIGMA_ADD": 3.308532430962522,
+            "SIGMA_PROP": 4.671143046029013,
+            "V": 4.894531554429116
           },
-          "wall_clock_ms": 42.757208999999996
+          "wall_clock_ms": 43.443209
         },
         {
-          "avg_step_time_ms": 10.11553125,
+          "avg_step_time_ms": 10.76703125,
           "converged": false,
-          "delta_nll": 21.20490009899677,
-          "final_gradient_norm": 0.6463284141493895,
-          "final_objective": -2.7282396984932893,
-          "initial_objective": 18.47666040050348,
+          "delta_nll": 21.20490002988439,
+          "final_gradient_norm": 0.6463284004247247,
+          "final_objective": -2.728239693777618,
+          "initial_objective": 18.47666033610677,
           "internal_name": "riemannian_trust_region_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 5.241428322744933,
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 5.241428357268601,
               "iteration": 0,
-              "objective": 18.47666040050348,
-              "step": 0.9999999999999998,
+              "objective": 18.47666033610677,
+              "step": 0.9999999999999996,
               "trust_region_radius": 1.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 3.9458958359560805,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 3.945895832989383,
               "iteration": 1,
-              "objective": 9.228044473753004,
-              "step": 2.0000000000000004,
-              "trust_region_radius": 2.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 1.1576776445333918,
-              "iteration": 2,
-              "objective": -0.6589516389320691,
-              "step": 3.9999999999999996,
-              "trust_region_radius": 4.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 0.6463284141493895,
-              "iteration": 3,
-              "objective": -2.7282396984932893,
-              "step": 8.0,
-              "trust_region_radius": 8.0,
-              "used_curvature_fallback": false
-            }
-          ],
-          "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 5.506743221426182,
-          "memory": {
-            "baseline_live_bytes": 571251,
-            "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 209213,
-            "peak_live_bytes": 780464
-          },
-          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-          "optimizer": "rtr",
-          "parameter_relative_errors": {
-            "CL": 12.646397290939822,
-            "Ka": 1.7945040066394302,
-            "SIGMA_ADD": 5.246903721770942,
-            "SIGMA_PROP": 3.0016131099120864,
-            "V": 4.844297977868628
-          },
-          "wall_clock_ms": 40.462125
-        },
-        {
-          "avg_step_time_ms": 23.6417605,
-          "converged": false,
-          "delta_nll": 21.204900098996482,
-          "final_gradient_norm": 0.6463284141499653,
-          "final_objective": -2.7282396984930024,
-          "initial_objective": 18.47666040050348,
-          "internal_name": "riemannian_trust_region_product_manifold",
-          "iterations": [
-            {
-              "gradient_norm": 5.241428322744936,
-              "iteration": 0,
-              "objective": 18.47666040050348,
-              "step": 0.9999999999999997,
-              "trust_region_radius": 1.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 3.945895835956036,
-              "iteration": 1,
-              "objective": 9.228044473753002,
+              "objective": 9.22804446532382,
               "step": 2.0,
               "trust_region_radius": 2.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 1.157677644533431,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.1576776450336665,
               "iteration": 2,
-              "objective": -0.6589516389320025,
-              "step": 4.0,
+              "objective": -0.6589516243234401,
+              "step": 3.9999999999999996,
               "trust_region_radius": 4.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 0.6463284141499653,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 0.6463284004247247,
               "iteration": 3,
-              "objective": -2.7282396984930024,
+              "objective": -2.728239693777618,
               "step": 8.0,
               "trust_region_radius": 8.0,
               "used_curvature_fallback": false
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 5.506743221425328,
+          "mean_parameter_rel_error_pct": 5.506743249634474,
           "memory": {
-            "baseline_live_bytes": 370864,
+            "baseline_live_bytes": 678613,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 475985,
-            "peak_live_bytes": 846849
+            "peak_incremental_bytes": 405213,
+            "peak_live_bytes": 1083826
+          },
+          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+          "optimizer": "rtr",
+          "parameter_relative_errors": {
+            "CL": 12.64639726409801,
+            "Ka": 1.7945039731396495,
+            "SIGMA_ADD": 5.246903749859949,
+            "SIGMA_PROP": 3.001613127689134,
+            "V": 4.844298133385627
+          },
+          "wall_clock_ms": 43.068125
+        },
+        {
+          "avg_step_time_ms": 25.50379175,
+          "converged": false,
+          "delta_nll": 21.204900029884453,
+          "final_gradient_norm": 0.6463284004242135,
+          "final_objective": -2.72823969377768,
+          "initial_objective": 18.47666033610677,
+          "internal_name": "riemannian_trust_region_product_manifold",
+          "iterations": [
+            {
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 5.241428357268602,
+              "iteration": 0,
+              "objective": 18.47666033610677,
+              "step": 0.9999999999999997,
+              "trust_region_radius": 1.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 3.945895832989419,
+              "iteration": 1,
+              "objective": 9.22804446532382,
+              "step": 2.0,
+              "trust_region_radius": 2.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.1576776450333643,
+              "iteration": 2,
+              "objective": -0.6589516243235432,
+              "step": 4.000000000000001,
+              "trust_region_radius": 4.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 0.6463284004242135,
+              "iteration": 3,
+              "objective": -2.72823969377768,
+              "step": 8.0,
+              "trust_region_radius": 8.0,
+              "used_curvature_fallback": false
+            }
+          ],
+          "iterations_count": 4,
+          "mean_parameter_rel_error_pct": 5.506743249642151,
+          "memory": {
+            "baseline_live_bytes": 476302,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 748312,
+            "peak_live_bytes": 1224614
           },
           "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
           "optimizer": "rtr-matrix-free",
           "parameter_relative_errors": {
-            "CL": 12.646397290939772,
-            "Ka": 1.794504006638853,
-            "SIGMA_ADD": 5.246903721769624,
-            "SIGMA_PROP": 3.0016131099096754,
-            "V": 4.844297977868717
+            "CL": 12.646397264098798,
+            "Ka": 1.7945039731444012,
+            "SIGMA_ADD": 5.246903749899119,
+            "SIGMA_PROP": 3.0016131276846583,
+            "V": 4.844298133383774
           },
-          "wall_clock_ms": 94.567042
+          "wall_clock_ms": 102.015167
         },
         {
-          "avg_step_time_ms": 8.549698,
+          "avg_step_time_ms": 9.394,
           "converged": false,
-          "delta_nll": 24.241503447819817,
-          "final_gradient_norm": 58.33148022560731,
-          "final_objective": -0.17167746577084664,
-          "initial_objective": 24.069825982048968,
+          "delta_nll": 24.24150361038994,
+          "final_gradient_norm": 58.331481813947114,
+          "final_objective": -0.17167768266911132,
+          "initial_objective": 24.06982592772083,
           "internal_name": "euclidean_steepest_descent_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 153.49985309276758,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 3
+              },
+              "gradient_norm": 153.49984450738648,
               "iteration": 0,
-              "objective": 24.069825982048968,
+              "objective": 24.06982592772083,
               "step": 0.25
             },
             {
-              "gradient_norm": 80.26440213312077,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 4
+              },
+              "gradient_norm": 80.2643964412362,
               "iteration": 1,
-              "objective": 9.5332528815381,
+              "objective": 9.533252330432173,
               "step": 0.125
             },
             {
-              "gradient_norm": 48.87524289982215,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 4
+              },
+              "gradient_norm": 48.875241404386,
               "iteration": 2,
-              "objective": 4.268056727790504,
+              "objective": 4.268056246153249,
               "step": 0.125
             },
             {
-              "gradient_norm": 58.33148022560731,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 5,
+                "trial": 5
+              },
+              "gradient_norm": 58.331481813947114,
               "iteration": 3,
-              "objective": 1.7122441222974087,
+              "objective": 1.7122439249760948,
               "step": 0.0625
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 5.219868146136228,
+          "mean_parameter_rel_error_pct": 5.219867858812452,
           "memory": {
-            "baseline_live_bytes": 366855,
+            "baseline_live_bytes": 474977,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 690045,
-            "peak_live_bytes": 1056900
+            "peak_incremental_bytes": 735627,
+            "peak_live_bytes": 1210604
           },
-          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
           "optimizer": "euclidean",
           "parameter_relative_errors": {
-            "CL": 0.16186394748674005,
-            "Ka": 0.5258474060453766,
-            "SIGMA_ADD": 17.821408040447768,
-            "SIGMA_PROP": 3.3648539527932932,
-            "V": 4.2253673839079635
+            "CL": 0.16186337695730155,
+            "Ka": 0.5258474848104822,
+            "SIGMA_ADD": 17.82140780573727,
+            "SIGMA_PROP": 3.364853480415375,
+            "V": 4.225367146141834
           },
-          "wall_clock_ms": 34.198792
+          "wall_clock_ms": 37.576
         }
       ],
       "tier": 2
@@ -931,60 +1315,84 @@
       "name": "tier3_1cmt_full_iiv",
       "optimizers": [
         {
-          "avg_step_time_ms": 14.6567395,
+          "avg_step_time_ms": 16.091874999999998,
           "converged": false,
-          "delta_nll": 18.296787162878438,
-          "final_gradient_norm": 81.43376295554968,
-          "final_objective": 17.08704837717734,
-          "initial_objective": 35.38383554005578,
+          "delta_nll": 18.296786906388032,
+          "final_gradient_norm": 81.43376743007236,
+          "final_objective": 17.087048606996586,
+          "initial_objective": 35.38383551338462,
           "internal_name": "damped_natural_gradient_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 100.09290205446392,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 100.09290047512756,
               "iteration": 0,
-              "objective": 35.38383554005578,
+              "objective": 35.38383551338462,
               "step": 1.0
             },
             {
-              "gradient_norm": 79.09850431659308,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 79.09850521550301,
               "iteration": 1,
-              "objective": 23.421541976362214,
+              "objective": 23.42154214709706,
               "step": 1.0
             },
             {
-              "gradient_norm": 46.763593928406024,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 46.763594639278004,
               "iteration": 2,
-              "objective": 18.46482522902533,
+              "objective": 18.464824637008178,
               "step": 1.0
             },
             {
-              "gradient_norm": 81.43376295554968,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 81.43376743007236,
               "iteration": 3,
-              "objective": 17.3138447288948,
+              "objective": 17.313844834002623,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 13.344498553718305,
+          "mean_parameter_rel_error_pct": 13.344499139906873,
           "memory": {
-            "baseline_live_bytes": 594139,
+            "baseline_live_bytes": 709968,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 865999,
-            "peak_live_bytes": 1460138
+            "peak_incremental_bytes": 910610,
+            "peak_live_bytes": 1620578
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "natural-gradient",
           "parameter_relative_errors": {
-            "CL": 16.938360833556153,
-            "Ka": 9.402428545243346,
-            "SIGMA_ADD": 22.501328073367183,
-            "SIGMA_PROP": 8.814246993862872,
-            "V": 9.066128322561973
+            "CL": 16.938360310710017,
+            "Ka": 9.402430647819282,
+            "SIGMA_ADD": 22.501328177526027,
+            "SIGMA_PROP": 8.814247163891654,
+            "V": 9.066129399587386
           },
-          "wall_clock_ms": 58.626958
+          "wall_clock_ms": 64.36749999999999
         },
         {
-          "avg_step_time_ms": 14.143271,
+          "avg_step_time_ms": 17.264073,
           "converged": false,
           "delta_nll": 18.636685890087243,
           "final_gradient_norm": 61.35999264736264,
@@ -993,24 +1401,48 @@
           "internal_name": "damped_natural_gradient_product_manifold_fisher",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 100.09289633222286,
               "iteration": 0,
               "objective": 35.38383550959402,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 62.59175416004585,
               "iteration": 1,
               "objective": 23.927592089989425,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 58.07529293536205,
               "iteration": 2,
               "objective": 19.206204969555053,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 61.35999264736264,
               "iteration": 3,
               "objective": 17.347640367658713,
@@ -1020,12 +1452,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 12.944441155842577,
           "memory": {
-            "baseline_live_bytes": 771646,
+            "baseline_live_bytes": 890229,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 695282,
-            "peak_live_bytes": 1466928
+            "peak_incremental_bytes": 732036,
+            "peak_live_bytes": 1622265
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "fisher",
           "parameter_relative_errors": {
             "CL": 17.19804838229544,
@@ -1034,266 +1466,300 @@
             "SIGMA_PROP": 8.290534790799889,
             "V": 8.46152609444204
           },
-          "wall_clock_ms": 56.573084
+          "wall_clock_ms": 69.056292
         },
         {
-          "avg_step_time_ms": 62.4039585,
+          "avg_step_time_ms": 38.025104,
           "converged": false,
-          "delta_nll": 15.887428461878127,
-          "final_gradient_norm": 41.616490317644406,
-          "final_objective": 19.49640707817765,
-          "initial_objective": 35.38383554005578,
+          "delta_nll": 15.887427407200992,
+          "final_gradient_norm": 41.61646760558151,
+          "final_objective": 19.496408106183626,
+          "initial_objective": 35.38383551338462,
           "internal_name": "damped_bfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 100.09290205446392,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 8
+              },
+              "gradient_norm": 100.09290047512756,
               "iteration": 0,
-              "objective": 35.38383554005578,
+              "objective": 35.38383551338462,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 91.81753723807766,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 9
+              },
+              "gradient_norm": 91.81756619570744,
               "iteration": 1,
-              "objective": 24.208202973130184,
+              "objective": 24.208203699209754,
               "step": 0.00390625
             },
             {
-              "gradient_norm": 71.21937580391818,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 9
+              },
+              "gradient_norm": 71.21939738285893,
               "iteration": 2,
-              "objective": 22.124807919713344,
+              "objective": 22.124809804549397,
               "step": 0.00390625
             },
             {
-              "gradient_norm": 41.616490317644406,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 8,
+                "trial": 8
+              },
+              "gradient_norm": 41.61646760558151,
               "iteration": 3,
-              "objective": 20.64956599583846,
+              "objective": 20.649567064971258,
               "step": 0.0078125
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 20.89901732144978,
+          "mean_parameter_rel_error_pct": 20.899018752687294,
           "memory": {
-            "baseline_live_bytes": 778327,
+            "baseline_live_bytes": 899664,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 723669,
-            "peak_live_bytes": 1501996
+            "peak_incremental_bytes": 776212,
+            "peak_live_bytes": 1675876
           },
           "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
           "optimizer": "bfgs",
           "parameter_relative_errors": {
-            "CL": 24.16545233613845,
-            "Ka": 64.88312540051444,
-            "SIGMA_ADD": 5.9465951223768885,
-            "SIGMA_PROP": 5.039687993232522,
-            "V": 4.460225754986591
+            "CL": 24.1654521125291,
+            "Ka": 64.8831339338934,
+            "SIGMA_ADD": 5.9465944936780595,
+            "SIGMA_PROP": 5.039689074123888,
+            "V": 4.4602241492120225
           },
-          "wall_clock_ms": 249.615834
+          "wall_clock_ms": 152.100416
         },
         {
-          "avg_step_time_ms": 27.84071875,
+          "avg_step_time_ms": 22.897603999999998,
           "converged": false,
-          "delta_nll": 22.384346276166966,
-          "final_gradient_norm": 32.99216403101914,
-          "final_objective": 12.999489263888814,
-          "initial_objective": 35.38383554005578,
+          "delta_nll": 22.384345599897717,
+          "final_gradient_norm": 32.992162770433836,
+          "final_objective": 12.9994899134869,
+          "initial_objective": 35.38383551338462,
           "internal_name": "damped_lbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 100.09290205446392,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 8
+              },
+              "gradient_norm": 100.09290047512756,
               "iteration": 0,
-              "objective": 35.38383554005578,
+              "objective": 35.38383551338462,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 91.81753723807766,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 2,
+                "trial": 2
+              },
+              "gradient_norm": 91.81756619570744,
               "iteration": 1,
-              "objective": 24.208202973130184,
+              "objective": 24.208203699209754,
               "step": 0.5
             },
             {
-              "gradient_norm": 45.93106029480143,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 45.93105622325705,
               "iteration": 2,
-              "objective": 19.336190723891093,
+              "objective": 19.336190326724946,
               "step": 1.0
             },
             {
-              "gradient_norm": 32.99216403101914,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 32.992162770433836,
               "iteration": 3,
-              "objective": 17.40278205432297,
+              "objective": 17.402782320345842,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 8.015026516787689,
+          "mean_parameter_rel_error_pct": 8.015025934503033,
           "memory": {
-            "baseline_live_bytes": 784835,
+            "baseline_live_bytes": 908856,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 724268,
-            "peak_live_bytes": 1509103
+            "peak_incremental_bytes": 776811,
+            "peak_live_bytes": 1685667
           },
           "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
           "optimizer": "lbfgs",
           "parameter_relative_errors": {
-            "CL": 11.3928232738502,
-            "Ka": 5.704430695829732,
-            "SIGMA_ADD": 8.005301320575114,
-            "SIGMA_PROP": 10.170188278207007,
-            "V": 4.802389015476383
+            "CL": 11.392822368695791,
+            "Ka": 5.704427454403049,
+            "SIGMA_ADD": 8.005303680498256,
+            "SIGMA_PROP": 10.170189722523132,
+            "V": 4.8023864463949355
           },
-          "wall_clock_ms": 111.362875
+          "wall_clock_ms": 91.59041599999999
         },
         {
-          "avg_step_time_ms": 18.085979249999998,
+          "avg_step_time_ms": 20.43275,
           "converged": false,
-          "delta_nll": 18.843272594176334,
-          "final_gradient_norm": 1.5459723064814817,
-          "final_objective": 16.540562945879444,
-          "initial_objective": 35.38383554005578,
+          "delta_nll": 18.843272557052593,
+          "final_gradient_norm": 1.5459722990878184,
+          "final_objective": 16.540562956332025,
+          "initial_objective": 35.38383551338462,
           "internal_name": "damped_rbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 5.289947452292905,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 0
+              },
+              "gradient_norm": 5.289947514845805,
               "iteration": 0,
-              "objective": 35.38383554005578,
+              "objective": 35.38383551338462,
               "step": 1.0
             },
             {
-              "gradient_norm": 2.5032056396896714,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 2.503205746974377,
               "iteration": 1,
-              "objective": 23.92759341272059,
+              "objective": 23.92759361297357,
               "step": 1.0
             },
             {
-              "gradient_norm": 1.9285690980766659,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 1.9285691130559726,
               "iteration": 2,
-              "objective": 20.24523078685384,
+              "objective": 20.24523089626298,
               "step": 1.0
             },
             {
-              "gradient_norm": 1.5459723064814817,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 1.5459722990878184,
               "iteration": 3,
-              "objective": 17.624434893566868,
+              "objective": 17.624434912434566,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 13.322898803989762,
+          "mean_parameter_rel_error_pct": 13.322899470707261,
           "memory": {
-            "baseline_live_bytes": 791290,
+            "baseline_live_bytes": 917995,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 724462,
-            "peak_live_bytes": 1515752
+            "peak_incremental_bytes": 776951,
+            "peak_live_bytes": 1694946
           },
           "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
           "optimizer": "rbfgs",
           "parameter_relative_errors": {
-            "CL": 17.087702945164434,
-            "Ka": 7.05124482452133,
-            "SIGMA_ADD": 26.259975478883707,
-            "SIGMA_PROP": 8.35859227414278,
-            "V": 7.856978497236556
+            "CL": 17.087702523755304,
+            "Ka": 7.051246885361195,
+            "SIGMA_ADD": 26.259975677674195,
+            "SIGMA_PROP": 8.358592755879426,
+            "V": 7.85697951086618
           },
-          "wall_clock_ms": 72.34391699999999
+          "wall_clock_ms": 81.731
         },
         {
-          "avg_step_time_ms": 14.970635499999998,
+          "avg_step_time_ms": 16.5197915,
           "converged": false,
-          "delta_nll": 11.662847173706005,
-          "final_gradient_norm": 1.9726462907345783,
-          "final_objective": 19.087769270106044,
-          "initial_objective": 30.75061644381205,
+          "delta_nll": 11.662847118658576,
+          "final_gradient_norm": 1.9726462737549872,
+          "final_objective": 19.087769312817976,
+          "initial_objective": 30.75061643147655,
           "internal_name": "riemannian_trust_region_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 4.180548133179877,
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 4.1805481522207,
               "iteration": 0,
-              "objective": 30.75061644381205,
-              "step": 1.0,
-              "trust_region_radius": 1.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 2.8581523767227126,
-              "iteration": 1,
-              "objective": 23.982439231574503,
-              "step": 2.0,
-              "trust_region_radius": 2.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 1.9726462907345783,
-              "iteration": 2,
-              "objective": 19.087769270106044,
-              "step": 4.0,
-              "trust_region_radius": 4.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 1.9726462907345783,
-              "iteration": 3,
-              "objective": 19.087769270106044,
-              "rejection_reason": "poor-model-agreement",
-              "step": 0.0,
-              "trust_region_radius": 4.0,
-              "used_curvature_fallback": false
-            }
-          ],
-          "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 12.530100836854745,
-          "memory": {
-            "baseline_live_bytes": 798004,
-            "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 327998,
-            "peak_live_bytes": 1126002
-          },
-          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-          "optimizer": "rtr",
-          "parameter_relative_errors": {
-            "CL": 17.705812203460038,
-            "Ka": 7.96994442100265,
-            "SIGMA_ADD": 23.24924191433715,
-            "SIGMA_PROP": 4.96144795984383,
-            "V": 8.764057685630045
-          },
-          "wall_clock_ms": 59.882541999999994
-        },
-        {
-          "avg_step_time_ms": 43.12546875,
-          "converged": false,
-          "delta_nll": 11.662847173706055,
-          "final_gradient_norm": 1.9726462907345805,
-          "final_objective": 19.087769270105994,
-          "initial_objective": 30.75061644381205,
-          "internal_name": "riemannian_trust_region_product_manifold",
-          "iterations": [
-            {
-              "gradient_norm": 4.180548133179819,
-              "iteration": 0,
-              "objective": 30.75061644381205,
+              "objective": 30.75061643147655,
               "step": 0.9999999999999999,
               "trust_region_radius": 1.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 2.858152376722678,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 2.85815236985709,
               "iteration": 1,
-              "objective": 23.98243923157462,
-              "step": 1.9999999999999996,
+              "objective": 23.982439283646652,
+              "step": 2.0,
               "trust_region_radius": 2.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 1.9726462907345805,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.9726462737549872,
               "iteration": 2,
-              "objective": 19.087769270105994,
+              "objective": 19.087769312817976,
               "step": 4.0,
               "trust_region_radius": 4.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 1.9726462907345805,
+              "evaluations": {
+                "gradient": 0,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.9726462737549872,
               "iteration": 3,
-              "objective": 19.087769270105994,
+              "objective": 19.087769312817976,
               "rejection_reason": "poor-model-agreement",
               "step": 0.0,
               "trust_region_radius": 4.0,
@@ -1301,76 +1767,186 @@
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 12.530100836854228,
+          "mean_parameter_rel_error_pct": 12.530101018786064,
           "memory": {
-            "baseline_live_bytes": 486520,
+            "baseline_live_bytes": 927393,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 722975,
-            "peak_live_bytes": 1209495
+            "peak_incremental_bytes": 420936,
+            "peak_live_bytes": 1348329
+          },
+          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+          "optimizer": "rtr",
+          "parameter_relative_errors": {
+            "CL": 17.705812050313728,
+            "Ka": 7.969945090635278,
+            "SIGMA_ADD": 23.249241993593856,
+            "SIGMA_PROP": 4.961447905982505,
+            "V": 8.764058053404955
+          },
+          "wall_clock_ms": 66.079166
+        },
+        {
+          "avg_step_time_ms": 47.94960425,
+          "converged": false,
+          "delta_nll": 11.66284711865859,
+          "final_gradient_norm": 1.972646273754992,
+          "final_objective": 19.08776931281796,
+          "initial_objective": 30.75061643147655,
+          "internal_name": "riemannian_trust_region_product_manifold",
+          "iterations": [
+            {
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 4.1805481522207,
+              "iteration": 0,
+              "objective": 30.75061643147655,
+              "step": 0.9999999999999999,
+              "trust_region_radius": 1.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 2.85815236985709,
+              "iteration": 1,
+              "objective": 23.982439283646652,
+              "step": 2.0,
+              "trust_region_radius": 2.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.972646273754992,
+              "iteration": 2,
+              "objective": 19.08776931281796,
+              "step": 4.0,
+              "trust_region_radius": 4.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 0,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.972646273754992,
+              "iteration": 3,
+              "objective": 19.08776931281796,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0,
+              "trust_region_radius": 4.0,
+              "used_curvature_fallback": false
+            }
+          ],
+          "iterations_count": 4,
+          "mean_parameter_rel_error_pct": 12.530101018786064,
+          "memory": {
+            "baseline_live_bytes": 613985,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 872529,
+            "peak_live_bytes": 1486514
           },
           "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
           "optimizer": "rtr-matrix-free",
           "parameter_relative_errors": {
-            "CL": 17.705812203460038,
-            "Ka": 7.969944421002584,
-            "SIGMA_ADD": 23.249241914333844,
-            "SIGMA_PROP": 4.9614479598447145,
-            "V": 8.764057685629966
+            "CL": 17.705812050313728,
+            "Ka": 7.969945090635278,
+            "SIGMA_ADD": 23.249241993593856,
+            "SIGMA_PROP": 4.961447905982505,
+            "V": 8.764058053404955
           },
-          "wall_clock_ms": 172.501875
+          "wall_clock_ms": 191.798417
         },
         {
-          "avg_step_time_ms": 20.928458250000002,
+          "avg_step_time_ms": 16.86729175,
           "converged": false,
-          "delta_nll": 21.738378015300633,
-          "final_gradient_norm": 80.21982598668501,
-          "final_objective": 13.645457524755145,
-          "initial_objective": 35.38383554005578,
+          "delta_nll": 21.738375570610096,
+          "final_gradient_norm": 80.21980616487635,
+          "final_objective": 13.64545994277452,
+          "initial_objective": 35.38383551338462,
           "internal_name": "euclidean_steepest_descent_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 100.09290205446392,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 3,
+                "trial": 2
+              },
+              "gradient_norm": 100.09290047512756,
               "iteration": 0,
-              "objective": 35.38383554005578,
+              "objective": 35.38383551338462,
               "step": 0.5
             },
             {
-              "gradient_norm": 44.145917904297825,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 2
+              },
+              "gradient_norm": 44.14592141731828,
               "iteration": 1,
-              "objective": 18.741179953618328,
+              "objective": 18.741179766578014,
               "step": 0.5
             },
             {
-              "gradient_norm": 68.95897062334546,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 4
+              },
+              "gradient_norm": 68.95906663333929,
               "iteration": 2,
-              "objective": 16.895178122332773,
+              "objective": 16.89518391170149,
               "step": 0.125
             },
             {
-              "gradient_norm": 80.21982598668501,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 4
+              },
+              "gradient_norm": 80.21980616487635,
               "iteration": 3,
-              "objective": 15.435571692903777,
+              "objective": 15.435573595186861,
               "step": 0.125
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 7.954090202668223,
+          "mean_parameter_rel_error_pct": 7.954090132733167,
           "memory": {
-            "baseline_live_bytes": 484339,
+            "baseline_live_bytes": 614488,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1022493,
-            "peak_live_bytes": 1506832
+            "peak_incremental_bytes": 1063855,
+            "peak_live_bytes": 1678343
           },
-          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
           "optimizer": "euclidean",
           "parameter_relative_errors": {
-            "CL": 9.234147608330856,
-            "Ka": 15.143216278301663,
-            "SIGMA_ADD": 2.251459901446134,
-            "SIGMA_PROP": 3.1269522850812907,
-            "V": 10.014674940181179
+            "CL": 9.23414633771602,
+            "Ka": 15.143213807943944,
+            "SIGMA_ADD": 2.251461755771074,
+            "SIGMA_PROP": 3.1269517148162227,
+            "V": 10.014677047418575
           },
-          "wall_clock_ms": 83.71383300000001
+          "wall_clock_ms": 67.469167
         }
       ],
       "tier": 3
@@ -1387,62 +1963,86 @@
       "name": "tier4_2cmt_mammillary",
       "optimizers": [
         {
-          "avg_step_time_ms": 137.41520825,
+          "avg_step_time_ms": 149.6696665,
           "converged": false,
-          "delta_nll": 22.583772191950796,
-          "final_gradient_norm": 44.296236505733,
-          "final_objective": -6.339586690222678,
-          "initial_objective": 16.24418550172812,
+          "delta_nll": 22.583772800370042,
+          "final_gradient_norm": 44.29622556753998,
+          "final_objective": -6.33958724874994,
+          "initial_objective": 16.244185551620102,
           "internal_name": "damped_natural_gradient_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 161.55786020318627,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 161.5578570374692,
               "iteration": 0,
-              "objective": 16.24418550172812,
+              "objective": 16.244185551620102,
               "step": 1.0
             },
             {
-              "gradient_norm": 78.59307787785808,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 78.5930881517634,
               "iteration": 1,
-              "objective": 0.5469055241342966,
+              "objective": 0.5469059829006557,
               "step": 1.0
             },
             {
-              "gradient_norm": 30.110570808022533,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 2
+              },
+              "gradient_norm": 30.11057055842211,
               "iteration": 2,
-              "objective": -1.4046523670885573,
+              "objective": -1.4046542475796846,
               "step": 0.5
             },
             {
-              "gradient_norm": 44.296236505733,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 44.29622556753998,
               "iteration": 3,
-              "objective": -5.559070902640357,
+              "objective": -5.559071373915973,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 11.03819643691592,
+          "mean_parameter_rel_error_pct": 11.038195885795405,
           "memory": {
-            "baseline_live_bytes": 822927,
+            "baseline_live_bytes": 960615,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2043376,
-            "peak_live_bytes": 2866303
+            "peak_incremental_bytes": 2179884,
+            "peak_live_bytes": 3140499
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "natural-gradient",
           "parameter_relative_errors": {
-            "CL": 14.301107555588615,
-            "Ka": 15.69264405752645,
-            "Q1": 12.21695581269459,
-            "SIGMA_ADD": 18.35087676918168,
-            "SIGMA_PROP": 1.3559586623733584,
-            "V": 13.784744782996395,
-            "V2": 1.5650874180503482
+            "CL": 14.301107438562129,
+            "Ka": 15.692643453776768,
+            "Q1": 12.216955131145994,
+            "SIGMA_ADD": 18.350875571157417,
+            "SIGMA_PROP": 1.3559586231283622,
+            "V": 13.784743774298192,
+            "V2": 1.5650872084989793
           },
-          "wall_clock_ms": 549.660833
+          "wall_clock_ms": 598.678666
         },
         {
-          "avg_step_time_ms": 165.62279175,
+          "avg_step_time_ms": 189.68840624999999,
           "converged": false,
           "delta_nll": 20.879153752053124,
           "final_gradient_norm": 97628.83515816524,
@@ -1451,24 +2051,48 @@
           "internal_name": "damped_natural_gradient_product_manifold_fisher",
           "iterations": [
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 1
+              },
               "gradient_norm": 161.5578512908051,
               "iteration": 0,
               "objective": 16.244185485848543,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 45.999396321779685,
               "iteration": 1,
               "objective": 0.6541791821532144,
               "step": 1.0
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
               "gradient_norm": 39.11696886011244,
               "iteration": 2,
               "objective": -4.595318464938587,
               "step": 0.0625
             },
             {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 12,
+                "trial": 0
+              },
               "gradient_norm": 97628.83515816524,
               "iteration": 3,
               "objective": -4.63496826620458,
@@ -1478,12 +2102,12 @@
           "iterations_count": 4,
           "mean_parameter_rel_error_pct": 13.28585597119117,
           "memory": {
-            "baseline_live_bytes": 1007256,
+            "baseline_live_bytes": 1147698,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1871385,
-            "peak_live_bytes": 2878641
+            "peak_incremental_bytes": 2048989,
+            "peak_live_bytes": 3196687
           },
-          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+          "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
           "optimizer": "fisher",
           "parameter_relative_errors": {
             "CL": 14.504824698269907,
@@ -1494,353 +2118,497 @@
             "V": 7.8036412664379,
             "V2": 1.4267017738750425
           },
-          "wall_clock_ms": 662.491167
+          "wall_clock_ms": 758.7536249999999
         },
         {
-          "avg_step_time_ms": 493.43692725,
+          "avg_step_time_ms": 277.770698,
           "converged": false,
-          "delta_nll": 19.025461479330964,
-          "final_gradient_norm": 81.36173716022716,
-          "final_objective": -2.781275977602846,
-          "initial_objective": 16.24418550172812,
+          "delta_nll": 19.02546325722122,
+          "final_gradient_norm": 81.36173994851151,
+          "final_objective": -2.781277705601117,
+          "initial_objective": 16.244185551620102,
           "internal_name": "damped_bfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 161.55786020318627,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 11,
+                "trial": 10
+              },
+              "gradient_norm": 161.5578570374692,
               "iteration": 0,
-              "objective": 16.24418550172812,
+              "objective": 16.244185551620102,
               "step": 0.001953125
             },
             {
-              "gradient_norm": 81.91311691044278,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 8,
+                "trial": 8
+              },
+              "gradient_norm": 81.91311601814455,
               "iteration": 1,
-              "objective": 1.7421503116245036,
+              "objective": 1.7421500697258852,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 83.50487163944912,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 9,
+                "trial": 9
+              },
+              "gradient_norm": 83.50486901573687,
               "iteration": 2,
-              "objective": -2.1615386068445264,
+              "objective": -2.1615378799180687,
               "step": 0.00390625
             },
             {
-              "gradient_norm": 81.36173716022716,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 6,
+                "trial": 6
+              },
+              "gradient_norm": 81.36173994851151,
               "iteration": 3,
-              "objective": -2.680869005876334,
+              "objective": -2.6808685359881372,
               "step": 0.03125
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 12.015451551294603,
+          "mean_parameter_rel_error_pct": 12.015447148778561,
           "memory": {
-            "baseline_live_bytes": 1015132,
+            "baseline_live_bytes": 1158328,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1846764,
-            "peak_live_bytes": 2861896
+            "peak_incremental_bytes": 2028126,
+            "peak_live_bytes": 3186454
           },
           "metric": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
           "optimizer": "bfgs",
           "parameter_relative_errors": {
-            "CL": 17.079549762109533,
-            "Ka": 2.2686283455986223,
-            "Q1": 4.716726055199812,
-            "SIGMA_ADD": 46.89429165436831,
-            "SIGMA_PROP": 1.9080513525785574,
-            "V": 5.122505081370898,
-            "V2": 6.118408607836493
+            "CL": 17.079548313067708,
+            "Ka": 2.2686238296356853,
+            "Q1": 4.716711385666021,
+            "SIGMA_ADD": 46.89427858456923,
+            "SIGMA_PROP": 1.9080461596525204,
+            "V": 5.122508260692027,
+            "V2": 6.118413508166739
           },
-          "wall_clock_ms": 1973.747709
+          "wall_clock_ms": 1111.082792
         },
         {
-          "avg_step_time_ms": 304.7541875,
+          "avg_step_time_ms": 202.010271,
           "converged": false,
-          "delta_nll": 23.54844464333269,
-          "final_gradient_norm": 28.939730121939398,
-          "final_objective": -7.304259141604572,
-          "initial_objective": 16.24418550172812,
+          "delta_nll": 23.548444749184387,
+          "final_gradient_norm": 28.939730349616354,
+          "final_objective": -7.304259197564285,
+          "initial_objective": 16.244185551620102,
           "internal_name": "damped_lbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 161.55786020318627,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 11,
+                "trial": 10
+              },
+              "gradient_norm": 161.5578570374692,
               "iteration": 0,
-              "objective": 16.24418550172812,
+              "objective": 16.244185551620102,
               "step": 0.001953125
             },
             {
-              "gradient_norm": 81.91311691044278,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 81.91311601814455,
               "iteration": 1,
-              "objective": 1.7421503116245036,
+              "objective": 1.7421500697258852,
               "step": 1.0
             },
             {
-              "gradient_norm": 36.73656753419343,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 36.73656667253791,
               "iteration": 2,
-              "objective": -3.1744078876473862,
+              "objective": -3.174407950979802,
               "step": 1.0
             },
             {
-              "gradient_norm": 28.939730121939398,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 0,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 28.939730349616354,
               "iteration": 3,
-              "objective": -5.369589858410203,
+              "objective": -5.369589747505302,
               "step": 1.0
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 9.53752634108647,
+          "mean_parameter_rel_error_pct": 9.537526561752005,
           "memory": {
-            "baseline_live_bytes": 1021261,
+            "baseline_live_bytes": 1167141,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1872796,
-            "peak_live_bytes": 2894057
+            "peak_incremental_bytes": 2024901,
+            "peak_live_bytes": 3192042
           },
           "metric": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
           "optimizer": "lbfgs",
           "parameter_relative_errors": {
-            "CL": 2.1487054799688523,
-            "Ka": 9.646491435910109,
-            "Q1": 11.290568835290136,
-            "SIGMA_ADD": 22.60354866444528,
-            "SIGMA_PROP": 2.92881543283054,
-            "V": 17.58144352605644,
-            "V2": 0.5631110131039266
+            "CL": 2.1487064538296963,
+            "Ka": 9.646492197892243,
+            "Q1": 11.290568189608164,
+            "SIGMA_ADD": 22.603548698083998,
+            "SIGMA_PROP": 2.9288151168765237,
+            "V": 17.581444198087258,
+            "V2": 0.5631110778861507
           },
-          "wall_clock_ms": 1219.01675
+          "wall_clock_ms": 808.041084
         },
         {
-          "avg_step_time_ms": 207.0118855,
+          "avg_step_time_ms": 294.25728125,
           "converged": false,
-          "delta_nll": 19.032089196662252,
-          "final_gradient_norm": 90.43928679994526,
-          "final_objective": -2.7879036949341325,
-          "initial_objective": 16.24418550172812,
+          "delta_nll": 19.037649308729915,
+          "final_gradient_norm": 147.50141085766913,
+          "final_objective": -2.7934637571098113,
+          "initial_objective": 16.244185551620102,
           "internal_name": "damped_rbfgs_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 6.622001385846319,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 2,
+                "trial": 0
+              },
+              "gradient_norm": 6.62200123652994,
               "iteration": 0,
-              "objective": 16.24418550172812,
+              "objective": 16.244185551620102,
               "step": 1.0
             },
             {
-              "gradient_norm": 3.3281994288089747,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 3.328199382556964,
               "iteration": 1,
-              "objective": 0.6541809528842251,
+              "objective": 0.6541807501298749,
               "step": 1.0
             },
             {
-              "gradient_norm": 2.417970821466084,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 0
+              },
+              "gradient_norm": 2.4179705081119742,
               "iteration": 2,
-              "objective": -2.7471491041778284,
+              "objective": -2.747151399441262,
               "step": 0.0078125
             },
             {
-              "gradient_norm": 90.43928679994526,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 16,
+                "trial": 0
+              },
+              "gradient_norm": 147.50141085766913,
               "iteration": 3,
-              "objective": -2.7647602883186293,
-              "step": 3.814697265625e-6
+              "objective": -2.764762698091668,
+              "step": 7.62939453125e-06
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 16.48388058411754,
+          "mean_parameter_rel_error_pct": 16.486953274987382,
           "memory": {
-            "baseline_live_bytes": 1027793,
+            "baseline_live_bytes": 1176357,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1883094,
-            "peak_live_bytes": 2910887
+            "peak_incremental_bytes": 2090243,
+            "peak_live_bytes": 3266600
           },
           "metric": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
           "optimizer": "rbfgs",
           "parameter_relative_errors": {
-            "CL": 13.497478799000058,
-            "Ka": 13.532995005674975,
-            "Q1": 4.892345058328677,
-            "SIGMA_ADD": 68.74234467744033,
-            "SIGMA_PROP": 0.8503844427702051,
-            "V": 10.132486850668709,
-            "V2": 3.739129254939814
+            "CL": 13.498017178073134,
+            "Ka": 13.534757711260303,
+            "Q1": 4.895166714226796,
+            "SIGMA_ADD": 68.76050708119531,
+            "SIGMA_PROP": 0.8480981553305247,
+            "V": 10.133987520929388,
+            "V2": 3.738138563896213
           },
-          "wall_clock_ms": 828.047542
+          "wall_clock_ms": 1177.029125
         },
         {
-          "avg_step_time_ms": 176.6935835,
+          "avg_step_time_ms": 181.87152074999997,
           "converged": false,
-          "delta_nll": 18.035555083761203,
-          "final_gradient_norm": 1.8693389394762956,
-          "final_objective": -7.822164813194858,
-          "initial_objective": 10.213390270566343,
+          "delta_nll": 18.035554977967408,
+          "final_gradient_norm": 1.8693389713856938,
+          "final_objective": -7.822164678563357,
+          "initial_objective": 10.213390299404052,
           "internal_name": "riemannian_trust_region_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 5.637523464894445,
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 5.637523276181637,
               "iteration": 0,
-              "objective": 10.213390270566343,
-              "step": 1.0000000000000002,
+              "objective": 10.213390299404052,
+              "step": 1.0,
               "trust_region_radius": 1.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 3.8965243201235014,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 3.896524240125713,
               "iteration": 1,
-              "objective": 1.3045827819564764,
-              "step": 1.9999999999999998,
+              "objective": 1.3045827166936066,
+              "step": 2.0,
               "trust_region_radius": 2.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 1.577997404545358,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.5779973574430437,
               "iteration": 2,
-              "objective": -6.582498312893099,
-              "step": 4.000000000000001,
+              "objective": -6.582498330937213,
+              "step": 4.0,
               "trust_region_radius": 4.0,
               "used_curvature_fallback": false
             },
             {
-              "gradient_norm": 1.8693389394762956,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.8693389713856938,
               "iteration": 3,
-              "objective": -7.822164813194858,
-              "step": 8.0,
-              "trust_region_radius": 8.0,
-              "used_curvature_fallback": false
-            }
-          ],
-          "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 7.510968449164041,
-          "memory": {
-            "baseline_live_bytes": 1035607,
-            "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1421188,
-            "peak_live_bytes": 2456795
-          },
-          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
-          "optimizer": "rtr",
-          "parameter_relative_errors": {
-            "CL": 9.714749519645855,
-            "Ka": 2.196363285480696,
-            "Q1": 7.742552640563911,
-            "SIGMA_ADD": 25.143766940730444,
-            "SIGMA_PROP": 0.6606626720840302,
-            "V": 7.104765710703087,
-            "V2": 0.013918374940269373
-          },
-          "wall_clock_ms": 706.774334
-        },
-        {
-          "avg_step_time_ms": 473.89068749999996,
-          "converged": false,
-          "delta_nll": 18.035555083765168,
-          "final_gradient_norm": 1.869338939474389,
-          "final_objective": -7.822164813198825,
-          "initial_objective": 10.213390270566343,
-          "internal_name": "riemannian_trust_region_product_manifold",
-          "iterations": [
-            {
-              "gradient_norm": 5.637523464894444,
-              "iteration": 0,
-              "objective": 10.213390270566343,
-              "step": 1.0000000000000002,
-              "trust_region_radius": 1.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 3.896524320123538,
-              "iteration": 1,
-              "objective": 1.3045827819564684,
-              "step": 1.9999999999999998,
-              "trust_region_radius": 2.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 1.577997404545387,
-              "iteration": 2,
-              "objective": -6.582498312892971,
-              "step": 3.9999999999999996,
-              "trust_region_radius": 4.0,
-              "used_curvature_fallback": false
-            },
-            {
-              "gradient_norm": 1.869338939474389,
-              "iteration": 3,
-              "objective": -7.822164813198825,
+              "objective": -7.822164678563357,
               "step": 8.000000000000002,
               "trust_region_radius": 8.0,
               "used_curvature_fallback": false
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 7.510968449164859,
+          "mean_parameter_rel_error_pct": 7.510968431937341,
           "memory": {
-            "baseline_live_bytes": 632299,
+            "baseline_live_bytes": 1186855,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2190227,
-            "peak_live_bytes": 2822526
+            "peak_incremental_bytes": 1599128,
+            "peak_live_bytes": 2785983
+          },
+          "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+          "optimizer": "rtr",
+          "parameter_relative_errors": {
+            "CL": 9.714749579727373,
+            "Ka": 2.196363399975687,
+            "Q1": 7.742552840773355,
+            "SIGMA_ADD": 25.143766442891117,
+            "SIGMA_PROP": 0.6606628870957365,
+            "V": 7.104765534493218,
+            "V2": 0.013918338604890224
+          },
+          "wall_clock_ms": 727.4860829999999
+        },
+        {
+          "avg_step_time_ms": 503.39615625,
+          "converged": false,
+          "delta_nll": 18.03555497796758,
+          "final_gradient_norm": 1.869338971385926,
+          "final_objective": -7.822164678563517,
+          "initial_objective": 10.213390299404063,
+          "internal_name": "riemannian_trust_region_product_manifold",
+          "iterations": [
+            {
+              "evaluations": {
+                "gradient": 2,
+                "metric": 2,
+                "objective": 2,
+                "trial": 1
+              },
+              "gradient_norm": 5.637523276181727,
+              "iteration": 0,
+              "objective": 10.213390299404063,
+              "step": 1.0,
+              "trust_region_radius": 1.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 3.896524240125111,
+              "iteration": 1,
+              "objective": 1.3045827166935409,
+              "step": 1.9999999999999998,
+              "trust_region_radius": 2.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.5779973574436554,
+              "iteration": 2,
+              "objective": -6.582498330937296,
+              "step": 3.9999999999999996,
+              "trust_region_radius": 4.0,
+              "used_curvature_fallback": false
+            },
+            {
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 1,
+                "trial": 1
+              },
+              "gradient_norm": 1.869338971385926,
+              "iteration": 3,
+              "objective": -7.822164678563517,
+              "step": 7.999999999999998,
+              "trust_region_radius": 8.0,
+              "used_curvature_fallback": false
+            }
+          ],
+          "iterations_count": 4,
+          "mean_parameter_rel_error_pct": 7.510968431938737,
+          "memory": {
+            "baseline_live_bytes": 781623,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 2299793,
+            "peak_live_bytes": 3081416
           },
           "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
           "optimizer": "rtr-matrix-free",
           "parameter_relative_errors": {
-            "CL": 9.714749519646274,
-            "Ka": 2.196363285479541,
-            "Q1": 7.742552640565078,
-            "SIGMA_ADD": 25.143766940730167,
-            "SIGMA_PROP": 0.6606626720887833,
-            "V": 7.104765710704164,
-            "V2": 0.01391837494000292
+            "CL": 9.714749579726684,
+            "Ka": 2.196363399986012,
+            "Q1": 7.742552840763807,
+            "SIGMA_ADD": 25.14376644289213,
+            "SIGMA_PROP": 0.6606628871044101,
+            "V": 7.104765534486946,
+            "V2": 0.013918338611181488
           },
-          "wall_clock_ms": 1895.5627499999998
+          "wall_clock_ms": 2013.584625
         },
         {
-          "avg_step_time_ms": 169.19353125,
+          "avg_step_time_ms": 155.704771,
           "converged": false,
-          "delta_nll": 23.48590424986553,
-          "final_gradient_norm": 17.37846748866924,
-          "final_objective": -7.241718748137412,
-          "initial_objective": 16.24418550172812,
+          "delta_nll": 23.485904812343758,
+          "final_gradient_norm": 17.378462098801553,
+          "final_objective": -7.241719260723656,
+          "initial_objective": 16.244185551620102,
           "internal_name": "euclidean_steepest_descent_product_manifold",
           "iterations": [
             {
-              "gradient_norm": 161.55786020318627,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 3
+              },
+              "gradient_norm": 161.5578570374692,
               "iteration": 0,
-              "objective": 16.24418550172812,
+              "objective": 16.244185551620102,
               "step": 0.25
             },
             {
-              "gradient_norm": 49.78463626939085,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 3,
+                "trial": 3
+              },
+              "gradient_norm": 49.784637396251064,
               "iteration": 1,
-              "objective": -1.111144049718626,
+              "objective": -1.1111439805873333,
               "step": 0.25
             },
             {
-              "gradient_norm": 103.95332905480717,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 4,
+                "trial": 4
+              },
+              "gradient_norm": 103.95333833719036,
               "iteration": 2,
-              "objective": -1.2561807381482377,
+              "objective": -1.2561793454403758,
               "step": 0.125
             },
             {
-              "gradient_norm": 17.37846748866924,
+              "evaluations": {
+                "gradient": 1,
+                "metric": 1,
+                "objective": 5,
+                "trial": 5
+              },
+              "gradient_norm": 17.378462098801553,
               "iteration": 3,
-              "objective": -7.064422509191534,
+              "objective": -7.06442252080476,
               "step": 0.0625
             }
           ],
           "iterations_count": 4,
-          "mean_parameter_rel_error_pct": 9.804564355837583,
+          "mean_parameter_rel_error_pct": 9.80456450807578,
           "memory": {
-            "baseline_live_bytes": 609030,
+            "baseline_live_bytes": 761038,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2274897,
-            "peak_live_bytes": 2883927
+            "peak_incremental_bytes": 2448945,
+            "peak_live_bytes": 3209983
           },
-          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+          "metric": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
           "optimizer": "euclidean",
           "parameter_relative_errors": {
-            "CL": 2.209380824893229,
-            "Ka": 10.797943253369668,
-            "Q1": 12.415105803560053,
-            "SIGMA_ADD": 21.94051536564866,
-            "SIGMA_PROP": 2.895573983679716,
-            "V": 17.187789601328284,
-            "V2": 1.1856416583834701
+            "CL": 2.2093819524506966,
+            "Ka": 10.797943925839348,
+            "Q1": 12.415107681387742,
+            "SIGMA_ADD": 21.94051508428484,
+            "SIGMA_PROP": 2.8955732638229374,
+            "V": 17.187789897971108,
+            "V2": 1.1856397507737853
           },
-          "wall_clock_ms": 676.774125
+          "wall_clock_ms": 622.819084
         }
       ],
       "tier": 4

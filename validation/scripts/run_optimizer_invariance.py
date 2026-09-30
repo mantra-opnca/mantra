@@ -38,6 +38,9 @@ FIX = OUT / "fixtures"
 REPORTS = OUT / "reports"
 FIXED_POINT_TOL = 1e-7  # compiled-model pairs (issue acceptance gate)
 RIDGES = [0.0, 1e-12, 1e-8, 1e-4, 1e-2]
+SLOPE_TARGET, SLOPE_TOL = 2.0, 0.15  # declared before the run; fitted on alpha = 2^-k, k >= SLOPE_K_MIN
+SLOPE_K_MIN = 4
+SLOPE_NOISE_FLOOR = 1e-12  # mapped differences at rounding level carry no order information
 DEFAULT_RIDGE = 1e-6  # FitConfig::default().metric_ridge
 KINDS = ["natural_gradient", "fisher", "rtr_metric"]
 
@@ -300,6 +303,7 @@ def fixed_point_section(pairs):
                 outs[side] = run_example("fixed-point", m, e, "--ridge", ridge, *extra)
             if ridge == 0.0:
                 check_start(pair, outs)
+            eff = {side: rtr_effective_ridge(outs[side]) for side in ("A", "B")}
             for kind in KINDS:
                 oa, ob = outs["A"][kind], outs["B"][kind]
                 if "error" in oa or "error" in ob:
@@ -310,7 +314,56 @@ def fixed_point_section(pairs):
                 t = tensorial_ridge(pair, oa, ob, pair["J"], ridge, kind)
                 rows.append({"pair": pair["name"], "kind": kind, "ridge": ridge,
                              "declared_commute": pair["commute"][kind],
-                             "tensorial_regularizer_direction_rel_err": t, **r})
+                             "tensorial_regularizer_direction_rel_err": t, **r,
+                             **({"rtr_effective_ridge": eff, "rtr_ridge_escalated":
+                                 {sd: (eff[sd] is not None and eff[sd] > 2.0 * ridge + 1e-14)
+                                  for sd in eff}} if kind == "rtr_metric" else {})})
+    return rows
+
+
+def rtr_effective_ridge(out):
+    """Ridge the RTR assembler actually applied: `(G_reg_ii - G_ii) / max(|G_ii|, 1)` against the
+    same dense expected-information blocks the Fisher construction reports unregularized. Equal to
+    the configured ridge unless the Cholesky-failure escalation (x10, up to 5 times) fired."""
+    rtr, fisher = out.get("rtr_metric", {}), out.get("fisher", {})
+    if "error" in rtr or "error" in fisher or not rtr.get("regularized_metric"):
+        return None
+    reg, raw = np.array(rtr["regularized_metric"]), np.array(fisher["raw_metric"])
+    d = np.diag(raw)
+    return float(np.max((np.diag(reg) - d) / np.maximum(np.abs(d), 1.0)))
+
+
+def step_sweep_section(pairs):
+    """Fixed-step retraction sweep x - 2^-k d on the production models. Trial points of the two
+    authorings are compared on the natural scale; for a declared-commuting metric the directions
+    map to first order, so the trial points agree to O(alpha^2): fitted log-log slope 2."""
+    rows = []
+    for pair in pairs:
+        sweeps = {}
+        for side in ("A", "B"):
+            m, e, h = files_for(pair, side)
+            extra = ["--held-request", h] if h else []
+            sweeps[side] = run_example("step-sweep", m, e, "--ridge", 0.0, *extra)
+        for kind in KINDS:
+            diffs, alphas = [], []
+            for ra, rb in zip(sweeps["A"][kind], sweeps["B"][kind]):
+                if "error" in ra or "error" in rb:
+                    diffs.append(None)
+                    alphas.append(ra["alpha"])
+                    continue
+                sa, sb = sci_vector(ra["model"], pair, "A"), sci_vector(rb["model"], pair, "B")
+                diffs.append(float(np.max(np.abs(sa - sb) / np.maximum(np.abs(sa), 1e-3))))
+                alphas.append(ra["alpha"])
+            usable = [(a, d) for a, d in zip(alphas, diffs)
+                      if d is not None and d > SLOPE_NOISE_FLOOR and a <= 2.0 ** -SLOPE_K_MIN]
+            slope = None
+            if len(usable) >= 3:
+                slope = float(np.polyfit(np.log([a for a, _ in usable]), np.log([d for _, d in usable]), 1)[0])
+            rows.append({"pair": pair["name"], "kind": kind,
+                         "declared_commute": pair["commute"][kind],
+                         "alphas": alphas, "mapped_trial_difference": diffs,
+                         "fitted_slope": slope,
+                         "coincident": all(d is not None and d <= SLOPE_NOISE_FLOOR for d in diffs)})
     return rows
 
 
@@ -398,6 +451,24 @@ def stop_reason(fit):
     return f"not_converged:{last.get('rejection_reason', 'max_iterations')}"
 
 
+def trace_summary(trace):
+    """Accepted/rejected iterations, rejection reasons, trust radii, curvature fallbacks and the
+    evaluation counts the production trace carries (issue #42)."""
+    reasons = {}
+    for it in trace:
+        r = it.get("rejection_reason")
+        if r:
+            reasons[r] = reasons.get(r, 0) + 1
+    radii = [it["trust_region_radius"] for it in trace if it.get("trust_region_radius") is not None]
+    totals = {k: sum(it.get("evaluations", {}).get(k, 0) for it in trace)
+              for k in ("objective", "trial", "gradient", "metric")}
+    return {"accepted": sum(1 for it in trace if it["step"] > 0 and not it.get("rejection_reason")),
+            "rejected": sum(reasons.values()), "rejection_reasons": reasons,
+            "radius_min": min(radii) if radii else None, "radius_max": max(radii) if radii else None,
+            "curvature_fallbacks": sum(1 for it in trace if it.get("used_curvature_fallback")),
+            "evaluations": totals}
+
+
 def fit_pair_record(pair, optimizer, ridge=None, max_iterations=60):
     fa = run_fit(pair, "A", optimizer, ridge, max_iterations)
     fb = run_fit(pair, "B", optimizer, ridge, max_iterations)
@@ -432,6 +503,7 @@ def fit_pair_record(pair, optimizer, ridge=None, max_iterations=60):
         "coordinate_gradient_norm_at_stop": {"A": ia[-1]["gradient_norm"] if ia else None,
                                              "B": ib[-1]["gradient_norm"] if ib else None},
         "final_objective": {"A": fa["objective"], "B": fb["objective"]},
+        "trace_summary": {"A": trace_summary(ia), "B": trace_summary(ib)},
     })
     return rec, fa, fb
 
@@ -470,15 +542,20 @@ def fit_section(pairs):
             records.append(rec)
         if MODE == "full":  # iterate-by-iterate mapped distance via deterministic prefixes
             for opt in PRIMARY:
-                dists = []
+                dists, rnorms = [], []
                 for k in range(1, 9):
                     fa, fb = run_fit(pair, "A", opt, None, k), run_fit(pair, "B", opt, None, k)
                     if "error" in fa or "error" in fb:
                         dists.append(None)
+                        rnorms.append(None)
                         continue
+                    na, nb = (final_point_norms(pair, "A", fa, f"{opt}_k{k}"),
+                              final_point_norms(pair, "B", fb, f"{opt}_k{k}"))
+                    rnorms.append({"A": na, "B": nb})
                     sa, sb = sci_vector(fa["model"], pair, "A"), sci_vector(fb["model"], pair, "B")
                     dists.append(float(np.max(np.abs(sa - sb) / np.maximum(np.abs(sa), 1e-3))))
-                paths.append({"pair": pair["name"], "optimizer": opt, "mapped_distance_after_k": dists})
+                paths.append({"pair": pair["name"], "optimizer": opt, "mapped_distance_after_k": dists,
+                              "gradient_norms_after_k": rnorms})
     ridge_rows = []
     if MODE == "full":
         for pair in pairs:
@@ -528,6 +605,10 @@ def main():
         "fixed_point": rows,
     }
     (REPORTS / "production_fixed_point.json").write_text(json.dumps(report, indent=1))
+    sweep = step_sweep_section(pairs)
+    (REPORTS / "production_step_sweep.json").write_text(json.dumps(
+        {"target_slope": SLOPE_TARGET, "tolerance": SLOPE_TOL, "k_min": SLOPE_K_MIN,
+         "noise_floor": SLOPE_NOISE_FLOOR, "rows": sweep}, indent=1))
     records, paths, ridge_rows = fit_section(pairs)
     threads = thread_invariance(pairs)
     shutil.rmtree(REPORTS / "_tmp", ignore_errors=True)

@@ -522,6 +522,7 @@ pub fn fit_trust_region_occasion_experimental(
     for iteration in 0..fit.max_iterations {
         if converged {
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current_obj,
                 gradient_norm: grad_norm,
@@ -678,6 +679,7 @@ pub fn fit_trust_region_occasion_experimental(
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current_obj,
             gradient_norm: grad_norm,

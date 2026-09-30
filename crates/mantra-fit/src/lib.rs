@@ -380,7 +380,7 @@ pub fn fit_with_optimizer(
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
     validate_eta_predictor_policy(optimizer, policy)?;
-    let run = || match optimizer {
+    let run_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
         OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
@@ -403,6 +403,12 @@ pub fn fit_with_optimizer(
         }
     };
 
+    // Counters are per thread and `pool.install` may hop threads: reset inside the closure that
+    // actually runs the fit.
+    let run = || {
+        mantra_engine::eval_counts::reset();
+        run_optimizer()
+    };
     if let Some(threads) = policy.num_threads {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
@@ -447,6 +453,14 @@ pub struct FitIteration {
     /// iteration that accepted a step or whose candidate evaluated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejection_detail: Option<String>,
+    /// Evaluations performed since the previous trace entry (or since the fit started, for the
+    /// first): objective/trial/gradient/metric counts from `mantra_engine::eval_counts`. Issue
+    /// #42: bookkeeping only, deterministic and independent of the rayon thread count.
+    #[serde(
+        default,
+        skip_serializing_if = "mantra_engine::eval_counts::EvalCounts::is_zero"
+    )]
+    pub evaluations: mantra_engine::eval_counts::EvalCounts,
 }
 
 /// Longest `FitIteration::rejection_detail` kept, in characters.
@@ -1650,6 +1664,7 @@ pub(crate) fn full_gradient(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<JointCoordinates> {
+    mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) also support `ImplicitAdjoint` for a
@@ -2737,6 +2752,7 @@ fn run_descent(
         if norm < config.gradient_tolerance {
             converged = true;
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current,
                 gradient_norm: norm,
@@ -2746,6 +2762,7 @@ fn run_descent(
             break;
         }
 
+        mantra_engine::eval_counts::bump_metric();
         let direction = direction_of(
             &model,
             &coordinates,
@@ -2804,6 +2821,7 @@ fn run_descent(
             let target_theta =
                 predict_this_trial.then(|| candidate_coordinates.to_theta_order_vec());
             if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
+                mantra_engine::eval_counts::bump_trial();
                 if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
                     &candidate,
                     &active_population,
@@ -2831,6 +2849,7 @@ fn run_descent(
         }
 
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current,
             gradient_norm: norm,
@@ -5243,6 +5262,60 @@ mod tests {
         }
     }
 
+    /// Issue #42: per-iteration evaluation counts are deterministic and independent of the rayon
+    /// thread count, and internally consistent (every accepted step needed a trial evaluation,
+    /// trials are a subset of objective evaluations, every direction needed a metric assembly).
+    #[test]
+    fn evaluation_counts_are_deterministic_and_thread_invariant() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        for optimizer in [
+            OptimizerKind::Euclidean,
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Rtr,
+        ] {
+            let run = |threads: usize| {
+                let policy = RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..RuntimePolicy::default()
+                };
+                fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap()
+            };
+            let (one, one_again, four) = (run(1), run(1), run(4));
+            let counts =
+                |r: &FitResult| -> Vec<_> { r.iterations.iter().map(|i| i.evaluations).collect() };
+            assert_eq!(counts(&one), counts(&one_again), "{optimizer:?} repeat");
+            assert_eq!(counts(&one), counts(&four), "{optimizer:?} 1 vs 4 threads");
+            let total = |f: fn(&mantra_engine::eval_counts::EvalCounts) -> u64| {
+                one.iterations
+                    .iter()
+                    .map(|i| f(&i.evaluations))
+                    .sum::<u64>()
+            };
+            let accepted = one.iterations.iter().filter(|i| i.step > 0.0).count() as u64;
+            assert!(
+                total(|c| c.trial) >= accepted,
+                "{optimizer:?} trials < accepted steps"
+            );
+            assert!(
+                total(|c| c.objective) >= total(|c| c.trial),
+                "{optimizer:?} trial subset"
+            );
+            assert!(
+                total(|c| c.gradient) >= 1,
+                "{optimizer:?} no gradient counted"
+            );
+            if !matches!(optimizer, OptimizerKind::Bfgs) {
+                assert!(total(|c| c.metric) >= 1, "{optimizer:?} no metric counted");
+            }
+        }
+    }
+
     /// Issue #183 round 4: every optimizer must reach an `iov_lumped` model, not just `Rtr` and
     /// `JointSimultaneous` (the only two rounds 2/3 actually exercised end to end). By code trace
     /// every other variant already routes through the same masked-eta dispatch sites those two
@@ -5331,7 +5404,15 @@ mod tests {
         );
         assert_eq!(via_dispatch.objective, direct.fit.objective);
         assert_eq!(via_dispatch.converged, direct.fit.converged);
-        assert_eq!(via_dispatch.iterations, direct.fit.iterations);
+        // Evaluation counts are per-thread bookkeeping: the direct call does not reset them, so
+        // compare everything else.
+        let strip = |mut trace: Vec<FitIteration>| {
+            trace
+                .iter_mut()
+                .for_each(|i| i.evaluations = Default::default());
+            trace
+        };
+        assert_eq!(strip(via_dispatch.iterations), strip(direct.fit.iterations));
     }
 
     /// Issue #21 round 6: `JointSimultaneous` carries `eta` as shared joint state rather than

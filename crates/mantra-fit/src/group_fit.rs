@@ -206,6 +206,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
     for iteration in 0..fit.max_iterations {
         if converged {
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current_obj,
                 gradient_norm: grad_norm,
@@ -303,6 +304,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current_obj,
             gradient_norm: grad_norm,

@@ -111,7 +111,15 @@
    "condition_B": 1448.2870590402713,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.991314713091715e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "units",
@@ -171,7 +179,15 @@
    "condition_B": 1448.2870590396292,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.989015414985537e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 1.0000542792866773e-12,
+    "B": 1.0000542792866775e-12
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "units",
@@ -231,7 +247,15 @@
    "condition_B": 1448.2870526427923,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.991252979729796e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 1.0000000064761198e-08,
+    "B": 1.0000000064761195e-08
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "units",
@@ -291,7 +315,15 @@
    "condition_B": 1448.2230919640497,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.988432865585085e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 0.00010000000000006372,
+    "B": 0.00010000000000007774
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "units",
@@ -351,7 +383,15 @@
    "condition_B": 1441.9659242756877,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.91597301793599e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 0.010000000000000087,
+    "B": 0.010000000000000083
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "units",
@@ -411,7 +451,15 @@
    "condition_B": 1448.286419293042,
    "metric_symmetry_err_B": 9.09553111410869e-13,
    "control_omit_jacobian_direction_err": 5.991896953518047e-13,
-   "control_euclidean_direction_err": 1.4891196235442332e-13
+   "control_euclidean_direction_err": 1.4891196235442332e-13,
+   "rtr_effective_ridge": {
+    "A": 1.0000000000789733e-06,
+    "B": 1.000000000080944e-06
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -471,7 +519,15 @@
    "condition_B": 1448.287059040272,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.4545473381757495e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -531,7 +587,15 @@
    "condition_B": 1448.2870590396292,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.463730322165336e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 1.0000542792866773e-12,
+    "B": 1.0000542792866773e-12
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -591,7 +655,15 @@
    "condition_B": 1448.2870526427894,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.5530486737473833e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 1.0000000064761198e-08,
+    "B": 1.0000000064761198e-08
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -651,7 +723,15 @@
    "condition_B": 1448.2230919640522,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.5117139715140883e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 0.00010000000000006372,
+    "B": 0.00010000000000006372
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -711,7 +791,15 @@
    "condition_B": 1441.965924275689,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.5076695699380774e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 0.010000000000000087,
+    "B": 0.010000000000000087
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "log_authored",
@@ -771,7 +859,15 @@
    "condition_B": 1448.2864192930454,
    "metric_symmetry_err_B": 1.2862959680192828e-12,
    "control_omit_jacobian_direction_err": 1.5118316630236246e-15,
-   "control_euclidean_direction_err": 1.9684680530377106e-14
+   "control_euclidean_direction_err": 1.9684680530377106e-14,
+   "rtr_effective_ridge": {
+    "A": 1.0000000000789733e-06,
+    "B": 1.0000000000789733e-06
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -831,7 +927,15 @@
    "condition_B": 570.8409994563751,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.13163460346152892,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -891,7 +995,15 @@
    "condition_B": 570.8409994522426,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.1316346034604209,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 1.0000542792866773e-12,
+    "B": 1.0000836926478338e-12
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -951,7 +1063,15 @@
    "condition_B": 570.8409582907084,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.13163459238019265,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 1.0000000064761198e-08,
+    "B": 1.0000000054672918e-08
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -1011,7 +1131,15 @@
    "condition_B": 570.4296983177359,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.13152388553413888,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 0.00010000000000006372,
+    "B": 0.00010000000000006372
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -1071,7 +1199,15 @@
    "condition_B": 532.9593504344168,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.12143260451917774,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 0.010000000000000087,
+    "B": 0.010000000000000087
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "raw_vs_log",
@@ -1131,7 +1267,15 @@
    "condition_B": 570.8368829158823,
    "metric_symmetry_err_B": 8.159926943410181e-14,
    "control_omit_jacobian_direction_err": 0.1316334953373486,
-   "control_euclidean_direction_err": 0.7055003449640642
+   "control_euclidean_direction_err": 0.7055003449640642,
+   "rtr_effective_ridge": {
+    "A": 1.0000000000789733e-06,
+    "B": 1.0000000000789733e-06
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1191,7 +1335,15 @@
    "condition_B": 1262.4090222065447,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 7.15573433840433e-18,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1251,7 +1403,15 @@
    "condition_B": 1262.4090222061675,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 1.0971354589302191e-17,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 1.0000271358132847e-12,
+    "B": 1.0000271358132847e-12
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1311,7 +1471,15 @@
    "condition_B": 1262.4090184666934,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 1.1284039528514166e-17,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 1.0000000064761198e-08,
+    "B": 1.0000000064761198e-08
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1371,7 +1539,15 @@
    "condition_B": 1262.3716284677917,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 1.1277787405292384e-17,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 0.00010000000000006372,
+    "B": 0.00010000000000006372
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1431,7 +1607,15 @@
    "condition_B": 1258.7160519933946,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 7.15573433840433e-18,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 0.010000000000000087,
+    "B": 0.010000000000000087
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "logit_bounded",
@@ -1491,7 +1675,15 @@
    "condition_B": 1262.408648222176,
    "metric_symmetry_err_B": 1.4003293777130235e-14,
    "control_omit_jacobian_direction_err": 1.455417747652461e-17,
-   "control_euclidean_direction_err": 1.5945744496281507e-16
+   "control_euclidean_direction_err": 1.5945744496281507e-16,
+   "rtr_effective_ridge": {
+    "A": 1.0000000000789733e-06,
+    "B": 1.0000000000789733e-06
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1551,7 +1743,15 @@
    "condition_B": 1235.6489442933462,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6847300372945297,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 0.0,
+    "B": 0.0
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1611,7 +1811,15 @@
    "condition_B": 1235.6489442924167,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6847300372946452,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 1.0000542792866773e-12,
+    "B": 1.0000963394732972e-12
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1671,7 +1879,15 @@
    "condition_B": 1235.6489349919875,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6847300384477146,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 1.0000000068550861e-08,
+    "B": 1.0000000068551296e-08
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1731,7 +1947,15 @@
    "condition_B": 1235.555945797047,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6847415665136748,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 0.00010000000000007087,
+    "B": 0.00010000000000007523
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1791,7 +2015,15 @@
    "condition_B": 1226.4961899500925,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6858576294070564,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 0.010000000000000082,
+    "B": 0.010000000000000082
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   },
   {
    "pair": "omega_swap_q2",
@@ -1851,7 +2083,15 @@
    "condition_B": 1235.6480141589398,
    "metric_symmetry_err_B": 1.2862222051536765e-12,
    "control_omit_jacobian_direction_err": 0.6847301526127432,
-   "control_euclidean_direction_err": 1.1686170172053165
+   "control_euclidean_direction_err": 1.1686170172053165,
+   "rtr_effective_ridge": {
+    "A": 1.0000000000430208e-06,
+    "B": 1.0000000000430208e-06
+   },
+   "rtr_ridge_escalated": {
+    "A": false,
+    "B": false
+   }
   }
  ]
 }

@@ -1706,6 +1706,7 @@ pub fn fit_joint_simultaneous_experimental(
     for iteration in 0..fit.max_iterations {
         if converged {
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current.merit,
                 gradient_norm: grad_norm,
@@ -1915,6 +1916,7 @@ pub fn fit_joint_simultaneous_experimental(
             }
         }
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current.merit,
             gradient_norm: grad_norm,

@@ -876,7 +876,7 @@ G1 should not be presented as a credible Riemannian NLME and model-commutability
 7. Euclidean, Fisher-scoring, natural-gradient, and Riemannian trust-region comparator implementations;
 8. product-manifold support for positive/fractional fixed effects, SPD Omega, and ordered sampling times;
 9. eigenspectrum, rank, contribution, boundary, and curvature reports whose parameterization dependence is explicit;
-10. natural-gradient invariance and damping/retraction ablation tests;
+10. natural-gradient invariance and damping/retraction ablation tests (evidence: `validation/optimizer_invariance/`, issue #42);
 11. sampling-design optimization compared with PopED/PFIM or analytical optima and verified by simulation-estimation;
 12. R and CLI interfaces producing the same stable geometric run bundle;
 13. external objective/information comparisons where formulations match, without requiring feature parity with FeRx or NONMEM;

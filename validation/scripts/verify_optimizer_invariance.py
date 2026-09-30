@@ -33,6 +33,7 @@ def main():
     oracle = json.loads((R / "analytical_oracle.json").read_text())
     fp = json.loads((R / "production_fixed_point.json").read_text())
     fits = json.loads((R / "production_fits.json").read_text())
+    sweep = json.loads((R / "production_step_sweep.json").read_text())
     gates = []
 
     def gate(name, ok, detail=""):
@@ -76,13 +77,38 @@ def main():
     gate("bitwise invariance across thread counts (1 vs 4)",
          all(t["fixed_point_bitwise_equal"] and t["rtr_fit_bitwise_equal"] for t in thr),
          f"{len(thr)} models, fixed point + default-RTR fit")
+    srows = sweep["rows"]
+    live = [r for r in srows if r["declared_commute"] and not r["coincident"]]
+    bad_slope = [r for r in live if r["fitted_slope"] is None
+                 or abs(r["fitted_slope"] - sweep["target_slope"]) > sweep["tolerance"]]
+    gate("production fixed-step sweep: first-order agreement, O(α²) remainder (declared-commuting)",
+         bool(live) and not bad_slope,
+         f"{len(live)} non-coincident pair×metric sweeps, slopes "
+         + ", ".join(f"{r['fitted_slope']:.2f}" for r in live)
+         + f" (target {sweep['target_slope']}±{sweep['tolerance']}, fitted on k≥{sweep['k_min']})")
+    noncomm_sweep = [r for r in srows if not r["declared_commute"] and not r["coincident"]]
+    gate("production sweep: non-commuting policy loses first-order agreement (labelled, measured)",
+         bool(noncomm_sweep) and all(r["fitted_slope"] is not None
+                                     and r["fitted_slope"] < sweep["target_slope"] - sweep["tolerance"]
+                                     for r in noncomm_sweep),
+         "; ".join(f"{r['pair']}/{r['kind']}: slope {r['fitted_slope']:.2f}" for r in noncomm_sweep))
+    counted = [f for f in fits["fits"] if "error" not in f]
+    gate("evaluation counts reported for every fit and bitwise thread-invariant",
+         all(f["trace_summary"][sd]["evaluations"]["objective"] > 0 for f in counted for sd in ("A", "B"))
+         and all(t["rtr_fit_bitwise_equal"] for t in thr),
+         f"{len(counted)} pair-fits carry objective/trial/gradient/metric counts; the bitwise thread "
+         "comparison covers the counts (they are part of the fit trace)")
+    rtr_rows = [r for r in rows if r["kind"] == "rtr_metric" and r.get("rtr_effective_ridge")]
+    esc = [r for r in rtr_rows if any(r["rtr_ridge_escalated"].values())]
+    gate("RTR assembler ridge escalation is reported, not hidden", bool(rtr_rows),
+         f"{len(esc)} of {len(rtr_rows)} pair×ridge rows escalated")
     n_fit = len(fits["fits"]) + len(fits["ridge_fits"])
     n_bad = sum(1 for f in fits["fits"] + fits["ridge_fits"] if any(f["failed"].values()))
     gate("failures stay in the denominator", True, f"{n_bad} failed of {n_fit} fits reported, none dropped")
 
     summary = {"mode": fits["mode"], "gates": gates, "passed": all(g["passed"] for g in gates)}
     (R / "summary.json").write_text(json.dumps(summary, indent=1))
-    write_readme(oracle, fp, fits, gates)
+    write_readme(oracle, fp, fits, gates, sweep)
     for g in gates:
         print(("PASS " if g["passed"] else "FAIL ") + g["gate"] + " — " + g["detail"][:160])
     sys.exit(0 if summary["passed"] else 1)
@@ -97,7 +123,7 @@ PAIR_TEXT = {
 }
 
 
-def write_readme(oracle, fp, fits, gates):
+def write_readme(oracle, fp, fits, gates, sweep):
     rows = fp["fixed_point"]
     L = []
     a = L.append
@@ -218,9 +244,9 @@ def write_readme(oracle, fp, fits, gates):
     a("## 3. Production fits (paired authorings)\n")
     a(f"Mode: `{fits['mode']}`. Every fit that errored or hit the iteration cap is reported; none is filtered. "
       "Objective differences are after removing the known observation-density constant "
-      "`n_obs·ln(1000)` (units pair only). Evaluation counts are not exposed by the production trace "
-      "(`FitIteration` records objective, gradient norm, step, radius and rejection reason), so only iteration "
-      "counts and wall time are reported; no production instrumentation was added for this study.\n")
+      "`n_obs·ln(1000)` (units pair only). Evaluation counts come from the production trace "
+      "(`FitIteration::evaluations`, per-thread counters in `mantra_engine::eval_counts`; bookkeeping only, "
+      "deterministic and independent of the rayon thread count).\n")
     a("| pair | optimizer | conv A/B | iters A/B | stop reason | endpoint Δ (natural) | objective Δ | "
       "max trajectory Δ | max step rel Δ | wall ms A/B |\n|---|---|---|---|---|---|---|---|---|---|")
     for f in fits["fits"]:
@@ -237,6 +263,27 @@ def write_readme(oracle, fp, fits, gates):
       "sizes differ), while `NaturalGradient`/`Fisher` reach the 60-iteration cap on both authorings — a "
       "pre-existing property of those two optimizers on this problem, not something this study changes — and "
       "the Euclidean control's endpoint depends on the chart.\n")
+    a("### Evaluation counts and step outcomes\n")
+    a("Totals over the whole fit, side A / side B. `objective` = population Laplace evaluations through "
+      "`evaluate_population_with_predicted_seed` (initial + trials + finite-difference objective "
+      "perturbations); `trial` ⊂ `objective` = line-search / trust-region candidate evaluations; `gradient` = "
+      "analytical Laplace gradient (or gradient+Hessian) evaluations; `metric` = search-metric assemblies "
+      "(their own finite-difference information evaluations go through the information kernels, not "
+      "`objective`). `accepted`/`rejected` are iterations; `reasons` are the trace's rejection reasons; radius is the "
+      "trust-region radius range (RTR only); `fallback` = curvature-disagreement Cauchy-point iterations.\n")
+    a("| pair | optimizer | objective | trial | gradient | metric | accepted | rejected | reasons | radius | fallback |\n"
+      "|---|---|---|---|---|---|---|---|---|---|---|")
+    for f in fits["fits"]:
+        if "error" in f:
+            continue
+        ta, tb = f["trace_summary"]["A"], f["trace_summary"]["B"]
+        ev = lambda k: f"{ta['evaluations'][k]}/{tb['evaluations'][k]}"
+        rs = lambda t: ",".join(f"{k}:{v}" for k, v in sorted(t["rejection_reasons"].items())) or "—"
+        rad = "—" if ta["radius_min"] is None else f"{ta['radius_min']:.2g}–{ta['radius_max']:.2g}"
+        a(f"| `{f['pair']}` | {f['optimizer']} | {ev('objective')} | {ev('trial')} | {ev('gradient')} | "
+          f"{ev('metric')} | {ta['accepted']}/{tb['accepted']} | {ta['rejected']}/{tb['rejected']} | "
+          f"{rs(ta)} / {rs(tb)} | {rad} | {ta['curvature_fallbacks']}/{tb['curvature_fallbacks']} |")
+    a("")
     a("### Stopping\n")
     a("Coordinate and Riemannian gradient norm at each fit's final point (`Fisher` block metric, ridge 0):\n")
     a("| pair | optimizer | coord norm A | coord norm B | Riemannian norm A | Riemannian norm B |\n|---|---|---|---|---|---|")
@@ -254,6 +301,23 @@ def write_readme(oracle, fp, fits, gates):
         a("| pair | optimizer | " + " | ".join(f"k={k}" for k in range(1, 9)) + " |\n|---|---|" + "---|" * 8)
         for p in fits["paths"]:
             a(f"| `{p['pair']}` | {p['optimizer']} | " + " | ".join(fmt(d) for d in p["mapped_distance_after_k"]) + " |")
+    if fits["paths"] and any(p.get("gradient_norms_after_k") for p in fits["paths"]):
+        a("\n### Riemannian versus coordinate gradient norm per iteration\n")
+        a("`√(gᵀG⁻¹g)` (Fisher block metric, ridge 0) and the coordinate norm after `k` iterations, side A / "
+          "side B. The Riemannian norm is a scalar of the point, so it agrees across authorings wherever the "
+          "iterates do; the coordinate norm does not:\n")
+        a("| pair | optimizer | quantity | " + " | ".join(f"k={k}" for k in range(1, 9)) + " |\n|---|---|---|"
+          + "---|" * 8)
+        for p in fits["paths"]:
+            ns = p.get("gradient_norms_after_k") or []
+            for label, key in (("Riemannian", "riemannian_gradient_norm"), ("coordinate", "coordinate_gradient_norm")):
+                cells = []
+                for n in ns:
+                    if not n or "error" in n["A"] or "error" in n["B"]:
+                        cells.append("—")
+                    else:
+                        cells.append(f"{fmt(n['A'][key])}/{fmt(n['B'][key])}")
+                a(f"| `{p['pair']}` | {p['optimizer']} | {label} | " + " | ".join(cells) + " |")
     if fits["ridge_fits"]:
         a("\n### Ridge sweep on full fits\n")
         a("Endpoint difference (natural scale) / iterations A,B by `metric_ridge`:\n")
@@ -266,6 +330,38 @@ def write_readme(oracle, fp, fits, gates):
                     f = next(f for f in fits["ridge_fits"] if f["pair"] == pair and f["optimizer"] == opt and f["ridge"] == x)
                     cells.append("error" if "error" in f else f"{fmt(f['final_natural_rel_diff'])} ({f['iterations']['A']},{f['iterations']['B']})")
                 a(f"| `{pair}` | {opt} | " + " | ".join(cells) + " |")
+    a("\n## Production fixed-step sweep\n")
+    a("The production direction of each metric construction is extracted once per authoring (ridge 0) and "
+      "retracted coordinate-additively, `x − α d` in that authoring's own chart, for `α = 2⁻ᵏ`, `k = 0..8` "
+      "(`retracted_model_experimental`, `#[doc(hidden)]`). Cells are the maximum relative natural-scale distance "
+      "between the two authorings' trial points. Declared-to-commute constructions agree to first order, so the "
+      f"distance decays as `O(α²)`: fitted log-log slope target `{sweep['target_slope']} ± {sweep['tolerance']}` on "
+      f"`k ≥ {sweep['k_min']}`, declared before the run. Rows whose distance is at rounding level "
+      f"(≤ `{sweep['noise_floor']:.0e}`) are *chart-coincident* — the two authorings use the same coordinate "
+      "(`J = I`) — and carry no order information.\n")
+    a("| pair | metric | declared to commute | " + " | ".join(f"α=2⁻{k}" for k in range(0, 9, 2))
+      + " | fitted slope |\n|---|---|---|" + "---|" * 6)
+    for r in sweep["rows"]:
+        d = r["mapped_trial_difference"]
+        slope = "chart-coincident" if r["coincident"] else ("—" if r["fitted_slope"] is None else f"{r['fitted_slope']:.2f}")
+        a(f"| `{r['pair']}` | {r['kind']} | {'yes' if r['declared_commute'] else '**no**'} | "
+          + " | ".join(fmt(d[k]) for k in range(0, 9, 2)) + f" | {slope} |")
+    a("\nThe non-commuting `NaturalGradient` diagonal Omega block loses first-order agreement (slope ≈ 1): its "
+      "directions differ across the chart change, so the trial points differ at `O(α)`, not `O(α²)`.\n")
+    frid = sorted({r["ridge"] for r in rows})
+    a("### RTR assembler ridge\n")
+    a("The ridge the RTR metric assembler *actually applied*, recovered as `(G_reg,ii − G_ii) / max(|G_ii|, 1)` "
+      "against the same dense expected-information blocks the `Fisher` construction reports unregularized "
+      "(configured ridge → applied ridge, side A / side B; an applied value above the configured one means the "
+      "Cholesky-failure escalation ×10 fired):\n")
+    a("| pair | " + " | ".join(f"ridge {x:.0e}" for x in frid) + " |\n|---|" + "---|" * len(frid))
+    for pair in [p["name"] for p in fp["pairs"]]:
+        cells = []
+        for x in frid:
+            r = next((r for r in rows if r["pair"] == pair and r["kind"] == "rtr_metric" and r["ridge"] == x), None)
+            e = (r or {}).get("rtr_effective_ridge")
+            cells.append("—" if not e else f"{e['A']:.1e}/{e['B']:.1e}" + (" **escalated**" if any(r["rtr_ridge_escalated"].values()) else ""))
+        a(f"| `{pair}` | " + " | ".join(cells) + " |")
     a("\n## Thread-count invariance\n")
     a("| pair | side | fixed point bitwise (1 vs 4 threads) | default-RTR fit bitwise |\n|---|---|---|---|")
     for t in fits["thread_invariance"]:
@@ -279,7 +375,14 @@ def write_readme(oracle, fp, fits, gates):
       "SPD chart. The production Omega chart change is a genuine nonlinear one (an eta reordering).\n"
       "* `JointSimultaneous`, group/occasion fitting, Monte Carlo score metrics, hidden-state likelihoods and "
       "stochastic optimizers are out of scope.\n"
-      "* Damped, finite-radius and coordinate-stopping behaviour are *measured*, not required to be invariant.\n")
+      "* Damped, finite-radius and coordinate-stopping behaviour are *measured*, not required to be invariant.\n"
+      "* The fixed-step sweep is a fixed-step retraction comparison at one point per pair; it is not a "
+      "line-search or trust-region trajectory (those are the fit rows above).\n"
+      "* Only the manifold-exponential retraction on the low-dimensional *analytical* fixtures is compared; "
+      "production has one (coordinate-additive) retraction and none was added for this study.\n"
+      "* Evaluation counts are per calling thread and cover the plain-population optimizers "
+      "(`NaturalGradient`, `Fisher`, `Euclidean`, `Bfgs`/`Lbfgs`, `Rtr`); the group/occasion/joint fitters "
+      "carry the field but leave it at whatever their own code paths bump.\n")
     a("## Regeneration\n")
     a("```sh\njust optimizer-invariance        # full: oracle, production pairs, prefixes, ridge fits, README, plot\n"
       "just optimizer-invariance-smoke  # bounded slice run by `just validation`\n```\n")

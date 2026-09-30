@@ -1,6 +1,6 @@
 //! Production side of the optimizer-invariance study (issue #42).
 //!
-//! Two subcommands, both printing one JSON document on stdout; the independent reference and every
+//! Three subcommands (`fixed-point`, `step-sweep`, `fit`), each printing one JSON document on stdout; the independent reference and every
 //! comparison live in `validation/scripts/run_optimizer_invariance.py`, so the production code
 //! here never judges itself.
 //!
@@ -8,6 +8,8 @@
 //!   — gradient, block metric and search direction of the production `NaturalGradient`, `Fisher`
 //!   and RTR metric constructions at the model's own point (`fixed_point_direction_experimental`).
 //!   Both accept `--held-request PATH` (a `mantra.held-parameter-request/v1alpha1` document).
+//! * `step-sweep MODEL EVENTS [same flags]` — the trial model `x - 2^-k d` (k = 0..8) along each
+//!   extracted direction, for the fixed-step retraction-order sweep on production models.
 //! * `fit MODEL EVENTS --optimizer KIND [--ridge R] [--max-iterations N]` — the same fit the CLI
 //!   runs, with `FitConfig::metric_ridge` exposed (the CLI has no such flag: the ridge is a research
 //!   knob of this harness, not a user-facing option) and wall time recorded. A failed fit is
@@ -18,7 +20,9 @@
 use std::time::Instant;
 
 use mantra_data::{compile_events, load_event_document};
-use mantra_fit::fixed_point::{fixed_point_direction_experimental, FixedPointMetric};
+use mantra_fit::fixed_point::{
+    fixed_point_direction_experimental, retracted_model_experimental, FixedPointMetric,
+};
 use mantra_fit::{fit_with_optimizer, FitConfig, FixedEffectMetric, OptimizerKind};
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest};
 use mantra_model::{load_model_package, RuntimePolicy};
@@ -88,6 +92,34 @@ fn main() {
                     Err(e) => json!({ "error": e.to_string() }),
                 };
                 out.insert(name.into(), value);
+            }
+            println!("{}", serde_json::Value::Object(out));
+        }
+        "step-sweep" => {
+            // Trial model after `x - alpha d` for alpha = 2^-k, k = 0..=8, per metric construction.
+            let mut out = serde_json::Map::new();
+            for (name, kind) in [
+                ("natural_gradient", FixedPointMetric::NaturalGradient),
+                ("fisher", FixedPointMetric::Fisher),
+                ("rtr_metric", FixedPointMetric::Rtr),
+            ] {
+                let rows: Vec<_> = (0..=8)
+                    .map(|k| {
+                        let alpha = 0.5f64.powi(k);
+                        match retracted_model_experimental(
+                            &plan,
+                            &population,
+                            &policy,
+                            &config,
+                            kind,
+                            alpha,
+                        ) {
+                            Ok(model) => json!({ "alpha": alpha, "model": model }),
+                            Err(e) => json!({ "alpha": alpha, "error": e.to_string() }),
+                        }
+                    })
+                    .collect();
+                out.insert(name.into(), json!(rows));
             }
             println!("{}", serde_json::Value::Object(out));
         }

@@ -232,6 +232,7 @@ pub(crate) fn run_quasi_newton(
         if norm < config.gradient_tolerance {
             converged = true;
             trace.push(FitIteration {
+                evaluations: mantra_engine::eval_counts::take_delta(),
                 iteration,
                 objective: current_obj,
                 gradient_norm: norm,
@@ -278,6 +279,7 @@ pub(crate) fn run_quasi_newton(
             };
             let target_theta = predict_this_trial.then(|| candidate_coords.to_theta_order_vec());
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
+                mantra_engine::eval_counts::bump_trial();
                 if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
                     &candidate_model,
                     &active_population,
@@ -311,6 +313,7 @@ pub(crate) fn run_quasi_newton(
         }
 
         trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
             iteration,
             objective: current_obj,
             gradient_norm: norm,
