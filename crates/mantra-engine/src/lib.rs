@@ -398,6 +398,19 @@ pub struct PopulationEvaluation {
     pub failures: Vec<SubjectFailure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_failure: Option<String>,
+    /// Identity of the model and events this evaluation was produced from. The engine leaves it
+    /// `None`; the CLI stamps it so downstream consumers (`mantra outputs`, #100) can refuse an
+    /// evaluation from a different model or scenario.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<EvaluationSource>,
+}
+
+/// Semantic hash of the model package and event fingerprint behind an evaluation artifact.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EvaluationSource {
+    pub model_hash: String,
+    pub event_fingerprint: String,
 }
 
 impl PopulationEvaluation {
@@ -8459,6 +8472,7 @@ pub fn evaluate_population_with_predicted_seed(
                 subjects: Vec::new(),
                 failures: Vec::new(),
                 population_failure: Some("population contains zero subjects".into()),
+                source: None,
             });
         } else {
             return Err(MantraError::Validation(
@@ -8531,6 +8545,7 @@ pub fn evaluate_population_with_predicted_seed(
             subjects,
             failures: Vec::new(),
             population_failure: None,
+            source: None,
         });
     }
 
@@ -8592,6 +8607,7 @@ pub fn evaluate_population_with_predicted_seed(
             population_failure: Some(format!(
                 "all {total_subjects} subjects in the population failed numerical evaluation"
             )),
+            source: None,
         });
     }
 
@@ -8613,6 +8629,7 @@ pub fn evaluate_population_with_predicted_seed(
         subjects,
         failures,
         population_failure: None,
+        source: None,
     })
 }
 

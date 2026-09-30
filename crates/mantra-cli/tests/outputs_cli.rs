@@ -116,3 +116,39 @@ fn conditional_modes_use_the_evaluate_population_json() {
     let _ = fs::remove_file(missing_path);
     fs::remove_file(evaluation).unwrap();
 }
+
+#[test]
+fn an_evaluation_from_another_model_or_scenario_is_refused() {
+    let evaluation = temp("stamped");
+    let result = mantra(&[
+        "evaluate-population",
+        MODEL,
+        EVENTS,
+        "--output",
+        evaluation.to_str().unwrap(),
+    ]);
+    assert!(result.status.success());
+    let stamped: Value = serde_json::from_slice(&fs::read(&evaluation).unwrap()).unwrap();
+    assert!(stamped["source"]["model_hash"].is_string());
+    assert!(stamped["source"]["event_fingerprint"].is_string());
+    let modes = json!({"kind": "conditional_modes", "source": "population_evaluation"});
+    for (field, needle) in [
+        ("model_hash", "different model hash"),
+        ("event_fingerprint", "different event fingerprint"),
+    ] {
+        let mut tampered = stamped.clone();
+        tampered["source"][field] = json!("deadbeef");
+        let path = temp(&format!("tampered-{field}"));
+        fs::write(&path, serde_json::to_vec(&tampered).unwrap()).unwrap();
+        let (run, out) = outputs(
+            field,
+            request(modes.clone(), 2.0),
+            &["--evaluation", path.to_str().unwrap()],
+        );
+        assert!(!run.status.success(), "{field} mismatch must be refused");
+        assert!(String::from_utf8_lossy(&run.stderr).contains(needle));
+        let _ = fs::remove_file(out);
+        fs::remove_file(path).unwrap();
+    }
+    fs::remove_file(evaluation).unwrap();
+}

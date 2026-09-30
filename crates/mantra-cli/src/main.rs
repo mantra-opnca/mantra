@@ -1891,8 +1891,11 @@ fn run(cli: Cli) -> Result<()> {
                 evaluation: evaluation.as_ref().map(|evaluation| {
                     engine::output_trace::EvaluationArtifact {
                         evaluation,
-                        model_hash: None,
-                        event_fingerprint: None,
+                        model_hash: evaluation.source.as_ref().map(|s| s.model_hash.clone()),
+                        event_fingerprint: evaluation
+                            .source
+                            .as_ref()
+                            .map(|s| s.event_fingerprint.clone()),
                     }
                 }),
             };
@@ -2083,8 +2086,13 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let result = engine::evaluate_population(&plan, &population, &policy)
+            let mut result = engine::evaluate_population(&plan, &population, &policy)
                 .map_err(anyhow::Error::msg)?;
+            result.source = Some(engine::EvaluationSource {
+                model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+                event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
+                    .map_err(anyhow::Error::msg)?,
+            });
             write_json(&result, output.as_deref())?;
         }
         Command::Diagnostics {

@@ -4551,6 +4551,7 @@ mod tests {
             subjects: Vec::new(),
             failures: Vec::new(),
             population_failure: None,
+            source: None,
         }
     }
 

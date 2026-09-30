@@ -102,6 +102,7 @@ mod tests {
             subjects: Vec::new(),
             failures: Vec::new(),
             population_failure: None,
+            source: None,
         };
         let model = mantra_model::load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"
