@@ -1,0 +1,1167 @@
+{
+  "$defs": {
+    "EvaluationSourceKind": {
+      "enum": [
+        "population_evaluation",
+        "fit_result"
+      ],
+      "type": "string"
+    },
+    "EventSelector": {
+      "additionalProperties": false,
+      "description": "Empty vectors match everything; a populated vector restricts to its members.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "record_classes": {
+          "items": {
+            "$ref": "#/$defs/RecordClass"
+          },
+          "type": "array"
+        },
+        "series": {
+          "description": "Restrict `series_event` records to these declared series ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "GenericOdeSolverMethod": {
+      "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the default and\nthe most thoroughly exercised variant; `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures, but still not the\ndefault: `bdf` remains the conservative, universally-applicable choice.\n`Tsit45`/`Esdirk34`/`Rodas4` remain experimental research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.",
+      "oneOf": [
+        {
+          "enum": [
+            "bdf",
+            "tsit45",
+            "esdirk34",
+            "rodas4"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "rodas4_jet",
+          "description": "Issue #145: the same Rodas4 tableau as `Rodas4`, but propagated through a\nphysical-ODE-state-width jet-valued state (`ForwardValue`/`SecondOrderDual`/\n`HigherOrderDual`) instead of a widened scalar sensitivity system — the Jacobian needed is\n`n_phys x n_phys`, independent of joint (fixed-effect + eta) dimension, avoiding the\nwidened system's documented Jacobian-cost blowup at high dimension (issue #137). At\n`second_order`, the stage-matrix linear solve automatically dispatches to whichever of two\nvalidated formulations is faster for the physical dimension at hand — a direct jet-valued\nLU below a measured crossover, primal-factorization reuse above it (see\n`mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible\neffect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not\n`value_only`, a permanent scope boundary: there is no dual/jet content to propagate at\nthat order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.",
+          "type": "string"
+        }
+      ]
+    },
+    "GenericOdeSolverPolicy": {
+      "additionalProperties": false,
+      "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous. Every field defaults to `Bdf`, so this\npolicy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver\nchoice starts as an explicit research policy, never an automatic default, per the issue's own\ndecision-gate framing.",
+      "properties": {
+        "first_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "higher_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "second_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "value_only": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        }
+      },
+      "type": "object"
+    },
+    "LatentLevel": {
+      "enum": [
+        "subject",
+        "group",
+        "occasion",
+        "period"
+      ],
+      "type": "string"
+    },
+    "LatentValue": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "index": {
+          "description": "Occasion or period index; required for `occasion` and `period` levels.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LatentLevel"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "level",
+        "effect",
+        "value"
+      ],
+      "type": "object"
+    },
+    "OutputExpression": {
+      "description": "A closed output-only expression DAG. No likelihood leaves and no callbacks.",
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "constant",
+              "type": "string"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "quantity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "op": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "add",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "subtract",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "multiply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "divide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "negate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "abs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "exp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "min",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "max",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OutputTraceFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "message"
+      ],
+      "type": "object"
+    },
+    "OutputTraceProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "description": "Echo of the context kind, e.g. `typical_for_subject`.",
+          "type": "string"
+        },
+        "evaluation_event_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluation_model_hash": {
+          "description": "Hashes of the supplied evaluation artifact, when one was used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "solver": {
+          "$ref": "#/$defs/GenericOdeSolverPolicy"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "context",
+        "solver",
+        "threads"
+      ],
+      "type": "object"
+    },
+    "OutputTraceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/TraceContext"
+        },
+        "row_quantities": {
+          "items": {
+            "$ref": "#/$defs/RowQuantity"
+          },
+          "type": "array"
+        },
+        "run_quantities": {
+          "items": {
+            "$ref": "#/$defs/RunQuantity"
+          },
+          "type": "array"
+        },
+        "schedule": {
+          "$ref": "#/$defs/TraceSchedule"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "subject_quantities": {
+          "items": {
+            "$ref": "#/$defs/SubjectQuantity"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "context",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "QuantityValue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ValueStatus"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RecordClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "infusion_start",
+            "infusion_stop",
+            "reset",
+            "series_event",
+            "covariate_value",
+            "observed",
+            "censored",
+            "aggregate",
+            "missing",
+            "excluded"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observation",
+          "description": "Every observation-class state: observed, censored, aggregate, missing and excluded.",
+          "type": "string"
+        }
+      ]
+    },
+    "RowOrigin": {
+      "enum": [
+        "event",
+        "time"
+      ],
+      "type": "string"
+    },
+    "RowQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RowSource"
+        },
+        "unit": {
+          "description": "Declared output unit (UCUM). Checked against the source when the source is unit-bearing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RowSource": {
+      "oneOf": [
+        {
+          "description": "An addressable readable state amount (`CompiledComponent::state_read_names`).",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The residual-free prediction of a declared endpoint.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "endpoint_prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared fixed or residual parameter, in its declared form.",
+          "properties": {
+            "kind": {
+              "const": "population_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An active latent value at the named level.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "random_effect",
+              "type": "string"
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LatentLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared individual-parameter expression at the row's state/covariate context.",
+          "properties": {
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Log-likelihood of the selected observation-class source record (event rows only).",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "record_log_likelihood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Closed post-processing over other quantity ids.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/OutputExpression"
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RunQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RunSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RunSource": {
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "population_objective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "population_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "failed_subject_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Side": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "SubjectLatents": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/LatentValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SubjectQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SubjectSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "SubjectSource": {
+      "description": "Evaluator-owned values read from the supplied evaluation; never recomputed.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "conditional_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "laplace_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "hessian_log_determinant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "convergence_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "iteration_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SubjectValues": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/QuantityValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "values"
+      ],
+      "type": "object"
+    },
+    "TraceContext": {
+      "description": "The mandatory latent/evaluation context, echoed in the report's provenance. \"Without\ncovariates\" is deliberately not a context: a model that reads a covariate needs a separate\nexplicit reference scenario.",
+      "oneOf": [
+        {
+          "description": "Every subject/group/occasion/period random effect is exactly zero; declared covariates and\nseries of each subject still apply.",
+          "properties": {
+            "kind": {
+              "const": "typical_for_subject",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Typed latent values supplied per subject, each with its level and semantic id.",
+          "properties": {
+            "kind": {
+              "const": "explicit_latents",
+              "type": "string"
+            },
+            "subjects": {
+              "items": {
+                "$ref": "#/$defs/SubjectLatents"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The conditional modes of a compatible population evaluation (or fit result) supplied\nto the run beside the request. Evaluator-owned subject/run quantities may only be\nrequested under this context.",
+          "properties": {
+            "kind": {
+              "const": "conditional_modes",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/EvaluationSourceKind"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TraceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_kind": {
+          "description": "Snake-case event state name of the source record (`observed`, `dose`, `reset`, ...).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/RowOrigin"
+        },
+        "requested_row": {
+          "description": "Index of the row in the request's schedule expansion for this subject.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/QuantityValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "origin",
+        "requested_row",
+        "side",
+        "values"
+      ],
+      "type": "object"
+    },
+    "TraceSchedule": {
+      "description": "Closed schedule variants. Repeated events and equal timestamps are never deduplicated.",
+      "oneOf": [
+        {
+          "description": "One row per matching source record.",
+          "properties": {
+            "kind": {
+              "const": "events",
+              "type": "string"
+            },
+            "record_side": {
+              "$ref": "#/$defs/Side",
+              "description": "Relative to the selected record in the total event order."
+            },
+            "selector": {
+              "$ref": "#/$defs/EventSelector",
+              "default": {}
+            }
+          },
+          "required": [
+            "kind",
+            "record_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Explicit finite times, including times between source events. `event_side` is the side\nof a coincident boundary taken as a whole.",
+          "properties": {
+            "event_side": {
+              "$ref": "#/$defs/Side"
+            },
+            "kind": {
+              "const": "times",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values",
+            "event_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stable concatenation of schedules; every requested row identity is kept.",
+          "properties": {
+            "kind": {
+              "const": "union",
+              "type": "string"
+            },
+            "schedules": {
+              "items": {
+                "$ref": "#/$defs/TraceSchedule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "schedules"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ValueStatus": {
+      "enum": [
+        "ok",
+        "non_finite",
+        "unavailable",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.output-trace-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "event_fingerprint": {
+      "description": "`mantra_data::semantic_fingerprint` of the event document.",
+      "type": "string"
+    },
+    "failed_rows": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failed_subjects": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failures": {
+      "items": {
+        "$ref": "#/$defs/OutputTraceFailure"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/OutputTraceProvenance"
+    },
+    "request": {
+      "$ref": "#/$defs/OutputTraceRequest"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "requested_rows": {
+      "description": "Counts keep failed rows and subjects in every denominator.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/TraceRow"
+      },
+      "type": "array"
+    },
+    "run_values": {
+      "items": {
+        "$ref": "#/$defs/QuantityValue"
+      },
+      "type": "array"
+    },
+    "scenario_fingerprint": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.output-trace-report/v1alpha1"
+    },
+    "subject_values": {
+      "items": {
+        "$ref": "#/$defs/SubjectValues"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "event_fingerprint",
+    "scenario_fingerprint",
+    "request_hash",
+    "request",
+    "provenance",
+    "rows",
+    "requested_rows",
+    "failed_rows",
+    "failed_subjects"
+  ],
+  "title": "MANTRA model-output trace report with typed row statuses and provenance",
+  "type": "object"
+}

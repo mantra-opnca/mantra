@@ -25,6 +25,10 @@ pub(crate) struct TrajectoryPoint {
     /// amount vector captures (transit absorption, absorption-model mammillary, transit-dosed
     /// `generic_ode`). Periodic-convergence certification compares this, never the endpoint alone.
     pub state: Option<Vec<f64>>,
+    /// Every readable amount by name (`CompiledComponent::state_read_names`): the disposition
+    /// compartments plus, for an absorption-history kernel, its absorption stages and their
+    /// `unabsorbed` sum (issue #100). `None` where the kernel does not expose them.
+    pub amounts: Option<std::collections::BTreeMap<String, f64>>,
 }
 
 /// Inserts one runtime-only `EventKind::AnalysisProbe { side }` record per requested probe time

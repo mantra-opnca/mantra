@@ -176,6 +176,24 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Read declared model outputs (state amounts, endpoint predictions, parameters, latent
+    /// values, post-processing expressions) at selected source records and arbitrary times
+    /// (issue #100). The request is a separate artifact from the model and events: it never
+    /// changes the model hash or the event fingerprint. `conditional_modes` needs the JSON
+    /// written by `evaluate-population` for the same model and events via --evaluation.
+    Outputs {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        evaluation: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Choose an intervention (dose amount/interval/lag, a banded dosing policy) against declared
     /// exposure/response criteria (issue #66). The decision request is a separate artifact from
     /// the model — it never changes the model hash — and EVENTS is the scenario template the
@@ -834,6 +852,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "output-trace-request.schema.json",
+            contract_schema::<engine::output_trace::OutputTraceRequest>(
+                engine::output_trace::OUTPUT_TRACE_REQUEST_SCHEMA,
+                "MANTRA model-output trace request (issue #100)",
+            )?,
+        ),
+        (
+            "output-trace-report.schema.json",
+            contract_schema::<engine::output_trace::OutputTraceReport>(
+                engine::output_trace::OUTPUT_TRACE_REPORT_SCHEMA,
+                "MANTRA model-output trace report with typed row statuses and provenance",
+            )?,
+        ),
+        (
             "decision-request.schema.json",
             contract_schema::<design::DecisionRequest>(
                 design::DECISION_REQUEST_SCHEMA,
@@ -1067,7 +1099,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 20] = [
+        let cases: [(&str, &[&str]); 22] = [
             (
                 "model-package.schema.json",
                 &[
@@ -1180,6 +1212,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/reports/oral_observed_fail_realisation.json",
                     "validation/derived_metrics/reports/oral_observed_population.json",
                 ],
+            ),
+            (
+                "output-trace-request.schema.json",
+                &["validation/output_traces/fixtures/oral_typical.output-trace-request.json"],
+            ),
+            (
+                "output-trace-report.schema.json",
+                &["validation/output_traces/reports/oral_typical.json"],
             ),
             (
                 "occasion-schedule-report.schema.json",
@@ -1822,6 +1862,46 @@ fn run(cli: Cli) -> Result<()> {
                     &model_hash,
                 )
             }
+            .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
+        }
+        Command::Outputs {
+            model: source,
+            events,
+            request,
+            evaluation,
+            threads,
+            held_request,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let document = load_events(&events)?.document;
+            let plan = compile_checked(&package, &population)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
+            let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
+            let evaluation: Option<engine::PopulationEvaluation> =
+                evaluation.as_deref().map(read_json).transpose()?;
+            let inputs = engine::output_trace::OutputTraceInputs {
+                model_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+                event_fingerprint: data::semantic_fingerprint(&document)
+                    .map_err(anyhow::Error::msg)?,
+                solver: generic_ode_solver,
+                threads: threads.unwrap_or(1),
+                evaluation: evaluation.as_ref().map(|evaluation| {
+                    engine::output_trace::EvaluationArtifact {
+                        evaluation,
+                        model_hash: None,
+                        event_fingerprint: None,
+                    }
+                }),
+            };
+            let report = engine::output_trace::compute_output_traces(
+                &plan,
+                &population,
+                &trace_request,
+                &inputs,
+            )
             .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
         }

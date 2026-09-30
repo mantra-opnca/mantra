@@ -313,8 +313,20 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     &baseline,
                 )?;
                 if let Some(sink) = probes.as_mut() {
+                    let amounts = static_probe_amounts(
+                        model,
+                        record.time,
+                        &historical_doses,
+                        &baseline,
+                        &f_bio,
+                        &transit_rate,
+                        &transit_shape,
+                        &eigenvalues,
+                        &projectors,
+                    );
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
+                        amounts,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: conc.value(),
                         gradient: conc.gradient_vector(),
@@ -743,6 +755,54 @@ pub(crate) fn upper_incomplete_gamma_regularized<T: DualNumber>(a: &T, x: &T) ->
         }
         Ok(log_prefactor.exp().multiply(&h))
     }
+}
+
+/// Every readable amount at a probe of the statically lowered path: the dose history is rebuilt
+/// as lag-free resolved doses so the read uses the same `transit_pre_dose_amounts` superposition
+/// the state-reading dose path does (issue #100). `None` if the read fails.
+#[allow(clippy::too_many_arguments)]
+fn static_probe_amounts<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    t: f64,
+    historical_doses: &[(f64, f64)],
+    baseline: &Baseline<T>,
+    f_bio: &T,
+    ktr: &T,
+    n: &T,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+) -> Option<std::collections::BTreeMap<String, f64>> {
+    let CompiledComponent::TransitAbsorptionLinear(kernel) = &model.kernel else {
+        return None;
+    };
+    let mantra_model::CompiledAbsorptionModel::Transit { n: shape_kind, .. } = &kernel.absorption;
+    let dimension = ktr.dimension();
+    let doses: Vec<ResolvedTransitDose<T>> = historical_doses
+        .iter()
+        .map(|&(time, amount)| ResolvedTransitDose {
+            time,
+            lag: T::constant(0.0, dimension),
+            delivered: f_bio.scale(amount),
+        })
+        .collect();
+    let amounts = transit_pre_dose_amounts(
+        t,
+        &doses,
+        baseline,
+        ktr,
+        n,
+        shape_kind,
+        eigenvalues,
+        projectors,
+        &model.kernel.compartment_names(),
+    )
+    .ok()?;
+    Some(
+        amounts
+            .into_iter()
+            .map(|(id, amount)| (id.0, amount.value()))
+            .collect(),
+    )
 }
 
 /// One dose of the resolving path: its nominal time, lag and delivered amount (recorded
@@ -1186,8 +1246,15 @@ compartment names): absorption-stage state is dose history and cannot be partial
             EventKind::AnalysisProbe { side } => {
                 let conc = concentration(record.time, &histories, &baseline)?;
                 if let Some(sink) = probes.as_mut() {
+                    let amounts = amounts_at(&histories, &baseline).ok().map(|amounts| {
+                        amounts
+                            .into_iter()
+                            .map(|(id, amount)| (id.0, amount.value()))
+                            .collect()
+                    });
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
+                        amounts,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: conc.value(),
                         gradient: conc.gradient_vector(),

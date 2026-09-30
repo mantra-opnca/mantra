@@ -1,0 +1,21 @@
+//! Declarative model-output traces (issue #100): a detachable request/report pair that reads
+//! compartment amounts, endpoint predictions, parameters, latent values and record
+//! log-likelihoods at selected source records and arbitrary times, through the existing kernels
+//! and event scheduler rather than a second model evaluator.
+
+mod compute;
+pub mod report;
+pub mod request;
+
+pub use report::{
+    OutputTraceFailure, OutputTraceProvenance, OutputTraceReport, QuantityValue, RowOrigin,
+    TraceRow, ValueStatus, OUTPUT_TRACE_REPORT_SCHEMA,
+};
+pub use request::{
+    EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,
+    OutputTraceRequest, RecordClass, RowQuantity, RowSource, RunQuantity, RunSource, Side,
+    SubjectLatents, SubjectQuantity, SubjectSource, TraceContext, TraceSchedule,
+    OUTPUT_TRACE_REQUEST_SCHEMA,
+};
+
+pub use compute::{compute_output_traces, EvaluationArtifact, OutputTraceInputs};

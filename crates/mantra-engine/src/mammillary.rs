@@ -1823,6 +1823,25 @@ zero-order-dosed depot"
                         value: ratio.value(),
                         gradient: ratio.gradient_vector(),
                         side,
+                        amounts: absorption.and_then(|absorption| {
+                            pre_dose_amounts(
+                                absorption,
+                                &state,
+                                &dose_histories,
+                                record.time,
+                                &central_clearance,
+                                &central_volume,
+                                &peripherals,
+                                &compartment_names,
+                            )
+                            .ok()
+                            .map(|amounts| {
+                                amounts
+                                    .into_iter()
+                                    .map(|(id, amount)| (id.0, amount.value()))
+                                    .collect()
+                            })
+                        }),
                         state: absorption.is_none().then(|| {
                             state
                                 .compartments

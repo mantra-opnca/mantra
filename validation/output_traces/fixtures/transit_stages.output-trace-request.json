@@ -1,0 +1,50 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "typical_for_subject"
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      0.7,
+      2.0,
+      5.0,
+      11.9,
+      12.1,
+      13.0,
+      20.0,
+      30.5
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "s1",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_1"
+      }
+    },
+    {
+      "id": "s2",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_2"
+      }
+    },
+    {
+      "id": "s3",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_3"
+      }
+    },
+    {
+      "id": "unabsorbed",
+      "source": {
+        "kind": "state",
+        "compartment": "unabsorbed"
+      }
+    }
+  ]
+}

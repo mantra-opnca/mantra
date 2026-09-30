@@ -238,6 +238,22 @@ exist only to match `generic_ode`'s own covariate-handling convention.
 
 ## Decision analysis (issue #66)
 
+## Output traces
+
+`mantra-engine::output_trace` (issue #100) is a detachable request/report pair
+(`mantra.output-trace-request/v1alpha1`, `mantra.output-trace-report/v1alpha1`, CLI
+`mantra outputs MODEL EVENTS REQUEST`). It reads state amounts, endpoint predictions, parameters,
+latent values, record log-likelihoods and closed post-processing expressions at selected source
+records (`events` schedule, `record_side`) and arbitrary times (`times` schedule, `event_side`),
+through the same kernels as ordinary predictions: each requested row becomes a runtime-only
+`analysis_probe` in the subject's own event stream, so a subject executes once however many
+quantities are asked for. Contexts are explicit: `typical_for_subject` (zero latents, the subject's
+declared covariates still apply), `explicit_latents`, and `conditional_modes` from an
+`evaluate-population` JSON passed with `--evaluation`; subject and run objective quantities are
+copied from that artifact and are an error without it. Executable scope: subject-level random
+effects only; occasion/group/period levels, `iov_lumped`, smooth-imputed series covariates and
+categorical-series or marker covariates in `individual_parameter` rows are explicit rejections.
+
 `mantra-design` sits downstream of the derived-metrics layer in `mantra-engine`: a decision request
 resolves against typed dose tags, subject ids and declared covariates, materialises an ordinary
 candidate event document per choice, and scores it with `compute_derived_metrics`. Decisions never

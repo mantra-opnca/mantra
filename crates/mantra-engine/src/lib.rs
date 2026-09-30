@@ -31,6 +31,7 @@ pub mod occasion_execution;
 pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
+pub mod output_trace;
 mod posterior_variance;
 mod record_data;
 pub mod rng;
@@ -4196,6 +4197,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 if let Some(sink) = probes.as_mut() {
                     sink.push(derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
+                        amounts: None,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         gradient: ratio.gradient_vector(),

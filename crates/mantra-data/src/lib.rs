@@ -2466,7 +2466,7 @@ fn json_value<T: Serialize>(value: &T) -> Result<serde_json::Value> {
     serde_json::to_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
 }
 
-fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
+pub fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
     let mut records: Vec<serde_json::Value> = document
         .records
         .iter()

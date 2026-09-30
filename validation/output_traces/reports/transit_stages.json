@@ -1,0 +1,305 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "one-compartment-transit-fixed-n",
+  "model_hash": "4ee2bd2c99ec9005202aedfae2a49886df1d0dd53f416a8fe5de9fb909302dcb",
+  "event_fingerprint": "f6b3be8d6ee899c252103c0d0a75b72ab6c1dbe81462cb21b9db33a35c364bcc",
+  "scenario_fingerprint": "90bf9a025574cad3d1ad70c746c3e581ab2e43621c7ef780fc81ce1cc05958f4",
+  "request_hash": "f35f5823348980559d07d2b0e8792a69c435714a31b396eb1c794b5f043656f6",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "typical_for_subject"
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        0.7,
+        2.0,
+        5.0,
+        11.9,
+        12.1,
+        13.0,
+        20.0,
+        30.5
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "s1",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_1"
+        }
+      },
+      {
+        "id": "s2",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_2"
+        }
+      },
+      {
+        "id": "s3",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_3"
+        }
+      },
+      {
+        "id": "unabsorbed",
+        "source": {
+          "kind": "state",
+          "compartment": "unabsorbed"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "typical_for_subject",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "subject-1",
+      "time": 0.7,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 34.993774911115544
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 36.74346365667132
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 19.290318419752438
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 91.0275569875393
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 2.0,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 4.978706836786395
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 14.936120510359185
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 22.404180765538776
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 42.31900811268436
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 5.0,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 0.055308437014783364
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 0.4148132776108752
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 1.555549791040782
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 2.0256715056664407
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 11.9,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 1.7694711983465263e-6
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 0.0000315850608904855
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 0.0002818966684475831
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 0.0003152512005364151
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 12.1,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 86.07079895336233
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 12.910643438421388
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 0.9685123862916446
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 99.94995477807537
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 13.0,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 22.313016354669767
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 33.46953064888672
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 25.102207626265276
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 80.88475462982177
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 20.0,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 0.000614421244690444
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 0.007373055104722542
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 0.04423833315489345
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 0.052225809504306435
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 30.5,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "values": [
+        {
+          "id": "s1",
+          "status": "ok",
+          "value": 0.005829466461869537
+        },
+        {
+          "id": "s2",
+          "status": "ok",
+          "value": 0.05683729960131582
+        },
+        {
+          "id": "s3",
+          "status": "ok",
+          "value": 0.27708185772988375
+        },
+        {
+          "id": "unabsorbed",
+          "status": "ok",
+          "value": 0.33974862379306914
+        }
+      ]
+    }
+  ],
+  "requested_rows": 8,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

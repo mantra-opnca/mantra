@@ -1,0 +1,976 @@
+//! End-to-end output-trace requests (issue #100) against closed-form solutions computed here
+//! independently of any production formula: the one-compartment oral (Bateman) solution
+//! `A_gut = D e^{-Ka t}`, `C = D Ka / (V (Ka - k)) (e^{-k t} - e^{-Ka t})`, `k = CL / V`.
+
+use mantra_data::compile_event_document;
+use mantra_engine::output_trace::{
+    compute_output_traces, EvaluationArtifact, OutputTraceInputs, OutputTraceReport,
+    OutputTraceRequest, ValueStatus,
+};
+use mantra_engine::{evaluate_population, PopulationEvaluation};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
+};
+use serde_json::json;
+
+const DOSE: f64 = 100.0;
+const CL: f64 = 4.0;
+const V: f64 = 20.0;
+const KA: f64 = 1.2;
+
+fn fixture() -> (
+    ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+    String,
+    String,
+) {
+    let package = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap()
+    .package;
+    let hash = package.semantic_hash().unwrap();
+    let model = package.compile().unwrap();
+    let document = mantra_data::load_event_document(include_bytes!(
+        "../../../fixtures/one_compartment_oral.events.json"
+    ))
+    .unwrap()
+    .document;
+    let fingerprint = mantra_data::semantic_fingerprint(&document).unwrap();
+    (
+        model,
+        compile_event_document(&document).unwrap(),
+        hash,
+        fingerprint,
+    )
+}
+
+fn conc(t: f64, cl: f64, v: f64, ka: f64) -> f64 {
+    let k = cl / v;
+    DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+}
+
+fn request(value: serde_json::Value) -> OutputTraceRequest {
+    serde_json::from_value(value).unwrap()
+}
+
+fn run(
+    request: &OutputTraceRequest,
+    evaluation: Option<&PopulationEvaluation>,
+) -> mantra_types::Result<OutputTraceReport> {
+    let (plan, population, model_hash, event_fingerprint) = fixture();
+    compute_output_traces(
+        &plan,
+        &population,
+        request,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: evaluation.map(|evaluation| EvaluationArtifact {
+                evaluation,
+                model_hash: None,
+                event_fingerprint: None,
+            }),
+        },
+    )
+}
+
+fn value(report: &OutputTraceReport, row: usize, id: &str) -> f64 {
+    report.rows[row]
+        .values
+        .iter()
+        .find(|v| v.id.0 == id)
+        .and_then(|v| v.value)
+        .unwrap_or_else(|| {
+            panic!(
+                "row {row} has no value for {id}: {:?}",
+                report.rows[row].values
+            )
+        })
+}
+
+fn base(schedule: serde_json::Value, quantities: serde_json::Value) -> OutputTraceRequest {
+    request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": schedule,
+        "row_quantities": quantities,
+    }))
+}
+
+#[test]
+fn between_event_times_match_the_bateman_solution() {
+    let times = [0.25, 0.75, 3.0, 12.0, 30.0];
+    let request = base(
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+        json!([
+            {"id": "gut", "source": {"kind": "state", "compartment": "depot"}},
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+        ]),
+    );
+    let report = run(&request, None).unwrap();
+    let subjects = report.requested_rows / times.len();
+    assert_eq!(report.rows.len(), subjects * times.len());
+    for (i, row) in report.rows.iter().enumerate() {
+        let t = row.time;
+        assert_eq!(t, times[i % times.len()]);
+        let c = conc(t, CL, V, KA);
+        assert!(
+            (value(&report, i, "conc") - c).abs() < 1e-9 * c.abs().max(1.0),
+            "t={t}"
+        );
+        assert!((value(&report, i, "central") - c * V).abs() < 1e-7, "t={t}");
+        assert!(
+            (value(&report, i, "gut") - DOSE * (-KA * t).exp()).abs() < 1e-7,
+            "t={t}"
+        );
+    }
+}
+
+#[test]
+fn every_observation_class_record_is_a_row_and_repeats_are_kept() {
+    let (_, population, _, _) = fixture();
+    let observations: usize = population
+        .subjects
+        .iter()
+        .map(|s| s.events.iter().filter(|r| r.event.is_observation()).count())
+        .sum();
+    let request = base(
+        json!({"kind": "events", "selector": {"record_classes": ["observation"]}, "record_side": "after"}),
+        json!([{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+    );
+    let report = run(&request, None).unwrap();
+    assert_eq!(report.rows.len(), observations);
+    assert!(report
+        .rows
+        .iter()
+        .all(|r| r.source_row.is_some() && r.event_kind.is_some()));
+    // Censored records are observation-class and must not be dropped.
+    assert!(report
+        .rows
+        .iter()
+        .any(|r| r.event_kind.as_deref() == Some("censored")));
+}
+
+#[test]
+fn before_and_after_a_dose_boundary_differ_by_the_dose() {
+    let request = base(
+        json!({"kind": "union", "schedules": [
+            {"kind": "times", "values": [0.0], "event_side": "before"},
+            {"kind": "times", "values": [0.0], "event_side": "after"}]}),
+        json!([{"id": "gut", "source": {"kind": "state", "compartment": "depot"}}]),
+    );
+    let report = run(&request, None).unwrap();
+    assert_eq!(value(&report, 0, "gut"), 0.0);
+    assert!((value(&report, 1, "gut") - DOSE).abs() < 1e-9);
+    // The union keeps both requested rows per subject.
+    assert_eq!(report.requested_rows, report.rows.len());
+}
+
+#[test]
+fn explicit_latents_change_individual_parameters_and_predictions() {
+    let eta = 0.3_f64;
+    let (plan, _, _, _) = fixture();
+    let ids: Vec<&str> = plan.eta_ids.iter().map(|i| i.0.as_str()).collect();
+    let latent = |value: f64| {
+        json!(ids
+            .iter()
+            .map(|id| json!({"level": "subject", "effect": id,
+            "value": if *id == "ETA_CL" { value } else { 0.0 }}))
+            .collect::<Vec<_>>())
+    };
+    let quantities = json!([
+        {"id": "cl_i", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+        {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+        {"id": "eta_cl", "source": {"kind": "random_effect", "effect": "ETA_CL"}},
+    ]);
+    let (_, population, _, _) = fixture();
+    let subjects: Vec<_> = population
+        .subjects
+        .iter()
+        .map(|s| json!({"subject": s.subject.0, "values": latent(eta)}))
+        .collect();
+    let explicit = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "explicit_latents", "subjects": subjects},
+        "schedule": {"kind": "times", "values": [4.0], "event_side": "after"},
+        "row_quantities": quantities,
+    }));
+    let typical = base(
+        json!({"kind": "times", "values": [4.0], "event_side": "after"}),
+        quantities,
+    );
+    let with = run(&explicit, None).unwrap();
+    let without = run(&typical, None).unwrap();
+    assert!((value(&with, 0, "cl_i") - CL * eta.exp()).abs() < 1e-12);
+    assert!((value(&without, 0, "cl_i") - CL).abs() < 1e-12);
+    assert!((value(&with, 0, "eta_cl") - eta).abs() < 1e-15);
+    assert!((value(&with, 0, "conc") - conc(4.0, CL * eta.exp(), V, KA)).abs() < 1e-9);
+    assert!(value(&with, 0, "conc") < value(&without, 0, "conc"));
+}
+
+#[test]
+fn conditional_modes_reads_the_supplied_evaluation_exactly() {
+    let (plan, population, _, _) = fixture();
+    let evaluation = evaluate_population(&plan, &population, &RuntimePolicy::default()).unwrap();
+    let request = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "conditional_modes", "source": "population_evaluation"},
+        "schedule": {"kind": "times", "values": [4.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "eta_cl", "source": {"kind": "random_effect", "effect": "ETA_CL"}},
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+        "subject_quantities": [
+            {"id": "cnll", "source": {"kind": "conditional_nll"}},
+            {"id": "lnll", "source": {"kind": "laplace_nll"}}],
+        "run_quantities": [{"id": "obj", "source": {"kind": "population_objective"}}],
+    }));
+    let report = run(&request, Some(&evaluation)).unwrap();
+    for (i, subject) in evaluation.subjects.iter().enumerate() {
+        let eta_cl = plan.eta_ids.iter().position(|id| id.0 == "ETA_CL").unwrap();
+        assert_eq!(value(&report, i, "eta_cl"), subject.eta[eta_cl]);
+        let sv = report
+            .subject_values
+            .iter()
+            .find(|s| s.subject == subject.subject.0)
+            .unwrap();
+        assert_eq!(sv.values[0].value, Some(subject.conditional_nll));
+        assert_eq!(sv.values[1].value, Some(subject.laplace_nll));
+    }
+    assert_eq!(report.run_values[0].value, evaluation.objective);
+    // Nonzero EBEs: the fitted-mode trace differs from the typical one.
+    let typical = run(
+        &base(
+            json!({"kind": "times", "values": [4.0], "event_side": "after"}),
+            json!([{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+        ),
+        None,
+    )
+    .unwrap();
+    assert_ne!(value(&report, 0, "conc"), value(&typical, 0, "conc"));
+}
+
+#[test]
+fn evaluator_owned_quantities_need_a_compatible_source() {
+    let mut r = json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [1.0], "event_side": "after"},
+        "subject_quantities": [{"id": "x", "source": {"kind": "laplace_nll"}}],
+    });
+    assert!(run(&request(r.clone()), None).is_err());
+    r["context"] = json!({"kind": "conditional_modes", "source": "population_evaluation"});
+    assert!(run(&request(r), None).is_err(), "no evaluation supplied");
+}
+
+#[test]
+fn expression_dag_is_checked() {
+    let with = |expr: serde_json::Value, extra: serde_json::Value| {
+        let mut quantities = vec![
+            json!({"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}),
+        ];
+        quantities.push(json!({"id": "e", "source": {"kind": "expression", "expression": expr}}));
+        if !extra.is_null() {
+            quantities.push(extra);
+        }
+        base(
+            json!({"kind": "times", "values": [1.0], "event_side": "after"}),
+            json!(quantities),
+        )
+    };
+    // cycle
+    let cycle = with(
+        json!({"op": "quantity", "id": "f"}),
+        json!({"id": "f", "source": {"kind": "expression", "expression": {"op": "quantity", "id": "e"}}}),
+    );
+    assert!(run(&cycle, None).unwrap_err().to_string().contains("cycle"));
+    // unknown id
+    let unknown = with(
+        json!({"op": "quantity", "id": "nope"}),
+        serde_json::Value::Null,
+    );
+    assert!(run(&unknown, None)
+        .unwrap_err()
+        .to_string()
+        .contains("unknown"));
+    // incompatible units: mg/L + L
+    let bad_units = with(
+        json!({"op": "add", "args": [{"op": "constant", "value": 1.0, "unit": "mg"}, {"op": "constant", "value": 1.0, "unit": "L"}]}),
+        serde_json::Value::Null,
+    );
+    assert!(run(&bad_units, None)
+        .unwrap_err()
+        .to_string()
+        .contains("incompatible"));
+    // compatible: conc (mg/L) + 1 ug/L is fine; value arithmetic is on raw values
+    let ok = with(
+        json!({"op": "multiply", "args": [{"op": "quantity", "id": "conc"}, {"op": "constant", "value": 1000.0}]}),
+        serde_json::Value::Null,
+    );
+    let report = run(&ok, None).unwrap();
+    assert!((value(&report, 0, "e") - 1000.0 * conc(1.0, CL, V, KA)).abs() < 1e-6);
+    assert!(report.rows[0]
+        .values
+        .iter()
+        .all(|v| v.status == ValueStatus::Ok));
+}
+
+#[test]
+fn a_request_change_leaves_model_and_event_identity_unchanged() {
+    let a = run(
+        &base(
+            json!({"kind": "times", "values": [1.0], "event_side": "after"}),
+            json!([{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+        ),
+        None,
+    )
+    .unwrap();
+    let b = run(
+        &base(
+            json!({"kind": "times", "values": [2.0], "event_side": "after"}),
+            json!([{"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+        ),
+        None,
+    )
+    .unwrap();
+    assert_eq!(a.model_hash, b.model_hash);
+    assert_eq!(a.event_fingerprint, b.event_fingerprint);
+    assert_eq!(a.scenario_fingerprint, b.scenario_fingerprint);
+    assert_ne!(a.request_hash, b.request_hash);
+}
+
+const KERNEL_PAIRS: &[(&str, &str)] = &[
+    ("one_compartment_oral", "one_compartment_oral"),
+    ("two_compartment_iv_bolus", "two_compartment_iv_bolus"),
+    (
+        "two_compartment_matrix_exponential",
+        "two_compartment_iv_bolus",
+    ),
+    ("mammillary_two_compartment", "mammillary_two_compartment"),
+    (
+        "mammillary_three_compartment",
+        "mammillary_three_compartment",
+    ),
+    ("mammillary_k0ka", "mammillary_k0ka"),
+    ("mammillary_dual_absorption", "mammillary_dual_absorption"),
+    (
+        "mammillary_multi_depot_absorption",
+        "mammillary_multi_depot_absorption",
+    ),
+    (
+        "one_compartment_iv_bolus_michaelis_menten",
+        "one_compartment_iv_bolus_michaelis_menten",
+    ),
+    (
+        "one_compartment_michaelis_menten_multi_dose",
+        "one_compartment_michaelis_menten_multi_dose",
+    ),
+    (
+        "one_compartment_zero_order_elimination_multi_dose",
+        "one_compartment_zero_order_elimination_multi_dose",
+    ),
+    ("one_compartment_transit_fixed_n", "transit_multi_dose"),
+    (
+        "generic_ode_transit_savic_nonlinear",
+        "generic_ode_transit_nonlinear",
+    ),
+    (
+        "parent_metabolite_enterohepatic",
+        "parent_metabolite_enterohepatic",
+    ),
+];
+
+fn load_pair(
+    model: &str,
+    events: &str,
+) -> Option<(
+    ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+    String,
+    String,
+)> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/");
+    let package = load_model_package(&std::fs::read(format!("{root}{model}.model.json")).ok()?)
+        .ok()?
+        .package;
+    let hash = package.semantic_hash().unwrap();
+    let plan = package.compile().ok()?;
+    let document = mantra_data::load_event_document(
+        &std::fs::read(format!("{root}{events}.events.json")).ok()?,
+    )
+    .ok()?
+    .document;
+    let fingerprint = mantra_data::semantic_fingerprint(&document).unwrap();
+    Some((
+        plan,
+        compile_event_document(&document).unwrap(),
+        hash,
+        fingerprint,
+    ))
+}
+
+/// Between-event reads on every executable kernel: observation rows must reproduce the ordinary
+/// prediction path, and probing never changes a later read.
+#[test]
+fn every_kernel_reproduces_ordinary_predictions_at_observation_rows() {
+    let mut unsupported = Vec::new();
+    for (model, events) in KERNEL_PAIRS {
+        let (plan, population, model_hash, event_fingerprint) =
+            load_pair(model, events).unwrap_or_else(|| panic!("fixture pair {model}/{events}"));
+        let endpoint = plan.endpoints[0].id.0.clone();
+        let request = base(
+            json!({"kind": "events", "selector": {"record_classes": ["observed"]}, "record_side": "after"}),
+            json!([{"id": "y", "source": {"kind": "endpoint_prediction", "endpoint": endpoint}}]),
+        );
+        let inputs = OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        };
+        let report = match compute_output_traces(&plan, &population, &request, &inputs) {
+            Ok(report) => report,
+            Err(error) => {
+                unsupported.push(format!("{model}: {error}"));
+                continue;
+            }
+        };
+        assert_eq!(report.failed_subjects, 0, "{model}: {:?}", report.failures);
+        let eta = vec![0.0; plan.eta_dimension()];
+        for subject in &population.subjects {
+            let predictions = mantra_engine::simulate_subject_predictions(
+                &plan,
+                subject,
+                &eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            for row in report
+                .rows
+                .iter()
+                .filter(|r| r.subject == subject.subject.0)
+            {
+                let expected = predictions
+                    .iter()
+                    .find(|p| Some(p.source_row) == row.source_row)
+                    .unwrap_or_else(|| {
+                        panic!("{model}: no prediction for row {:?}", row.source_row)
+                    });
+                let got = row.values[0].value.expect("value");
+                assert!(
+                    (got - expected.prediction).abs() <= 1e-9 * expected.prediction.abs().max(1.0),
+                    "{model} t={}: {got} vs {}",
+                    row.time,
+                    expected.prediction
+                );
+            }
+        }
+    }
+    assert!(
+        unsupported.is_empty(),
+        "unsupported kernel/model pairs: {unsupported:#?}"
+    );
+}
+
+fn run_on(
+    model_path: &str,
+    events: serde_json::Value,
+    request: &OutputTraceRequest,
+) -> mantra_types::Result<OutputTraceReport> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let package = load_model_package(&std::fs::read(format!("{root}{model_path}")).unwrap())
+        .unwrap()
+        .package;
+    let model_hash = package.semantic_hash().unwrap();
+    let plan = package.compile().unwrap();
+    let document = mantra_data::load_event_document(&serde_json::to_vec(&events).unwrap())
+        .unwrap()
+        .document;
+    let event_fingerprint = mantra_data::semantic_fingerprint(&document).unwrap();
+    let population = compile_event_document(&document).unwrap();
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    compute_output_traces(
+        &plan,
+        &population,
+        request,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+}
+
+fn iv_record(time: f64, order: i64, row: usize, rest: serde_json::Value) -> serde_json::Value {
+    let mut record = json!({"subject": "s", "time": time, "order": order, "source_row": row});
+    for (k, v) in rest.as_object().unwrap() {
+        record[k] = v.clone();
+    }
+    record
+}
+
+#[test]
+fn reset_then_dose_at_one_timestamp_is_resolved_by_record_and_by_boundary() {
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(2.0, 0, 1, json!({"kind": "reset"})),
+            iv_record(2.0, 1, 2, json!({"kind": "dose", "administration": "iv", "amount": 50.0})),
+            iv_record(3.0, 0, 3, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let quantity = json!([{"id": "a", "source": {"kind": "state", "compartment": "Central"}}]);
+    let path = "fixtures/two_compartment_iv_bolus.model.json";
+    let at = |schedule: serde_json::Value| {
+        let r = base(schedule, quantity.clone());
+        run_on(path, events.clone(), &r).unwrap()
+    };
+    // Boundary as a whole: before = state carried in, after = reset then 50 mg dose.
+    let before = at(json!({"kind": "times", "values": [2.0], "event_side": "before"}));
+    let after = at(json!({"kind": "times", "values": [2.0], "event_side": "after"}));
+    assert!(value(&before, 0, "a") > 1.0);
+    assert!((value(&after, 0, "a") - 50.0).abs() < 1e-6);
+    // Record-relative: right after the reset record, before the dose record, nothing is left;
+    // right after the dose record the dose is in.
+    let classes = |class: &str, side: &str| {
+        at(json!({"kind": "events", "selector": {"record_classes": [class]}, "record_side": side}))
+    };
+    assert!(value(&classes("reset", "after"), 0, "a").abs() < 1e-9);
+    assert!(value(&classes("dose", "before"), 1, "a").abs() < 1e-9);
+    assert!((value(&classes("dose", "after"), 1, "a") - 50.0).abs() < 1e-6);
+    // The first dose row is at t=0.
+    assert!(value(&classes("dose", "before"), 0, "a").abs() < 1e-9);
+    assert!((value(&classes("dose", "after"), 0, "a") - 100.0).abs() < 1e-6);
+}
+
+#[test]
+fn infusion_state_is_continuous_and_tracks_the_running_rate() {
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 12.0, "rate": 3.0, "duration": 4.0})),
+            iv_record(6.0, 0, 1, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let request = base(
+        json!({"kind": "times", "values": [0.0, 0.5, 4.0, 5.0], "event_side": "after"}),
+        json!([{"id": "a", "source": {"kind": "state", "compartment": "Central"}}]),
+    );
+    let report = run_on(
+        "fixtures/two_compartment_iv_bolus.model.json",
+        events,
+        &request,
+    )
+    .unwrap();
+    // Independent bound: during the infusion the central amount cannot exceed the dose delivered
+    // so far (rate * t), and after it stops the total in the system is below the full dose.
+    assert!(value(&report, 0, "a").abs() < 1e-12);
+    assert!(value(&report, 1, "a") > 0.0 && value(&report, 1, "a") < 3.0 * 0.5);
+    assert!(value(&report, 2, "a") < 12.0);
+    assert!(value(&report, 3, "a") < value(&report, 2, "a"));
+}
+
+#[test]
+fn state_reading_event_scoped_parameters_are_evaluated_at_each_row() {
+    // F_i = 1 / (1 + (central / V_i) / C50), LAG_i = LAG0 + LAGC * central / V_i, with
+    // V = 20, C50 = 2, LAG0 = 0.5, LAGC = 1.5 at the typical individual.
+    let request = base(
+        json!({"kind": "events", "selector": {"record_classes": ["dose", "observation"]}, "record_side": "before"}),
+        json!([
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "F", "source": {"kind": "individual_parameter", "parameter": "F_i"}},
+            {"id": "lag", "source": {"kind": "individual_parameter", "parameter": "LAG_i"}},
+        ]),
+    );
+    let events: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let report = run_on(
+        "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json",
+        events,
+        &request,
+    )
+    .unwrap();
+    assert_eq!(report.failed_subjects, 0);
+    let mut distinct = std::collections::BTreeSet::new();
+    for (i, _) in report.rows.iter().enumerate() {
+        let c = value(&report, i, "central") / V;
+        assert!(
+            (value(&report, i, "F") - 1.0 / (1.0 + c / 2.0)).abs() < 1e-9,
+            "row {i}"
+        );
+        assert!(
+            (value(&report, i, "lag") - (0.5 + 1.5 * c)).abs() < 1e-9,
+            "row {i}"
+        );
+        distinct.insert(value(&report, i, "F").to_bits());
+    }
+    assert!(
+        distinct.len() > 3,
+        "event-scoped values must not be carried forward"
+    );
+}
+
+#[test]
+fn a_multi_endpoint_request_never_reads_another_endpoints_prediction() {
+    let root = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../validation/multi_endpoint/fixtures/"
+    );
+    let package = load_model_package(
+        &std::fs::read(format!("{root}parent_metabolite_two_endpoint.model.json")).unwrap(),
+    )
+    .unwrap()
+    .package;
+    let plan = package.compile().unwrap();
+    assert!(plan.endpoints.len() >= 2);
+    let ids: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let document = mantra_data::load_event_document(
+        &std::fs::read(format!(
+            "{root}parent_metabolite_two_endpoint.population.events.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .document;
+    let population = compile_event_document(&document).unwrap();
+    let request = base(
+        json!({"kind": "times", "values": [2.0, 6.0], "event_side": "after"}),
+        json!(ids
+            .iter()
+            .map(|id| json!({"id": id, "source": {"kind": "endpoint_prediction", "endpoint": id}}))
+            .collect::<Vec<_>>()),
+    );
+    let report = compute_output_traces(
+        &plan,
+        &population,
+        &request,
+        &OutputTraceInputs {
+            model_hash: package.semantic_hash().unwrap(),
+            event_fingerprint: mantra_data::semantic_fingerprint(&document).unwrap(),
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(report.failed_subjects, 0);
+    // Each endpoint matches the ordinary prediction of a record observed on that endpoint.
+    let eta = vec![0.0; plan.eta_dimension()];
+    for subject in &population.subjects {
+        for (k, id) in ids.iter().enumerate() {
+            let probe = compute_output_traces(
+                &plan,
+                &population,
+                &base(
+                    json!({"kind": "events", "selector": {"record_classes": ["observation"], "endpoints": [id]}, "record_side": "after"}),
+                    json!([{"id": "y", "source": {"kind": "endpoint_prediction", "endpoint": id}}]),
+                ),
+                &OutputTraceInputs {
+                    model_hash: String::new(),
+                    event_fingerprint: String::new(),
+                    solver: GenericOdeSolverPolicy::default(),
+                    threads: 1,
+                    evaluation: None,
+                },
+            )
+            .unwrap();
+            let predictions = mantra_engine::simulate_subject_predictions(
+                &plan,
+                subject,
+                &eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            for row in probe.rows.iter().filter(|r| r.subject == subject.subject.0) {
+                let expected = predictions
+                    .iter()
+                    .find(|p| Some(p.source_row) == row.source_row)
+                    .unwrap();
+                assert_eq!(expected.endpoint, k);
+                let got = row.values[0].value.unwrap();
+                assert!(
+                    (got - expected.prediction).abs() <= 1e-9 * expected.prediction.abs().max(1.0)
+                );
+            }
+        }
+    }
+    // The two endpoints are genuinely different readouts at the same time.
+    assert_ne!(value(&report, 0, &ids[0]), value(&report, 0, &ids[1]));
+}
+
+#[test]
+fn series_covariate_changes_are_resolved_before_and_after_a_shared_timestamp() {
+    // CL_i = CL (WT/70)^0.75 exp(eta); WT steps 50 -> 80 kg at t = 6, where an observation with
+    // a later explicit order shares the timestamp.
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "series_event", "series": "WT", "value": 50.0})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "series_event", "series": "WT", "value": 80.0})),
+            iv_record(6.0, 1, 3, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let cl = |wt: f64| CL * (wt / 70.0_f64).powf(0.75);
+    let quantity = json!([
+        {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+        {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]);
+    let path =
+        "validation/covariates_time_varying/fixtures/oracle_one_compartment_linear.model.json";
+    let at = |schedule: serde_json::Value| {
+        run_on(path, events.clone(), &base(schedule, quantity.clone())).unwrap()
+    };
+    let before = at(json!({"kind": "times", "values": [6.0], "event_side": "before"}));
+    let after = at(json!({"kind": "times", "values": [6.0], "event_side": "after"}));
+    assert!((value(&before, 0, "cl") - cl(50.0)).abs() < 1e-12);
+    assert!((value(&after, 0, "cl") - cl(80.0)).abs() < 1e-12);
+    // Record-relative: before the WT record sees 50, after it 80; the later observation sees 80
+    // even "before" itself, because the series record precedes it in the explicit order.
+    let by = |class: &str, side: &str| {
+        at(json!({"kind": "events", "selector": {"record_classes": [class]}, "record_side": side}))
+    };
+    assert!((value(&by("series_event", "before"), 1, "cl") - cl(50.0)).abs() < 1e-12);
+    assert!((value(&by("series_event", "after"), 1, "cl") - cl(80.0)).abs() < 1e-12);
+    assert!((value(&by("observation", "before"), 0, "cl") - cl(80.0)).abs() < 1e-12);
+    // Between the changes the earlier value governs.
+    let mid = at(json!({"kind": "times", "values": [3.0], "event_side": "after"}));
+    assert!((value(&mid, 0, "cl") - cl(50.0)).abs() < 1e-12);
+}
+
+#[test]
+fn record_log_likelihood_matches_the_closed_form_normal_density_and_censoring() {
+    // combined_normal: variance = SA^2 + (SP f)^2 with SA = 0.05, SP = 0.1.
+    let (sa, sp) = (0.05_f64, 0.1_f64);
+    let request = base(
+        json!({"kind": "events", "selector": {"record_classes": ["observation"]}, "record_side": "after"}),
+        json!([
+            {"id": "f", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+            {"id": "ll", "source": {"kind": "record_log_likelihood", "endpoint": "DV"}}]),
+    );
+    let report = run(&request, None).unwrap();
+    let (_, population, _, _) = fixture();
+    let mut checked = 0;
+    for subject in &population.subjects {
+        for (i, row) in report
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.subject == subject.subject.0)
+        {
+            let record = subject
+                .events
+                .iter()
+                .find(|r| Some(r.source_row) == row.source_row)
+                .unwrap();
+            let f = value(&report, i, "f");
+            let variance = sa * sa + (sp * f) * (sp * f);
+            if let mantra_data::EventKind::Observation { value: y } = record.event {
+                let expected = -0.5 * (2.0 * std::f64::consts::PI * variance).ln()
+                    - 0.5 * (y - f) * (y - f) / variance;
+                assert!((value(&report, i, "ll") - expected).abs() < 1e-9, "row {i}");
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 5);
+}
+
+#[test]
+fn record_log_likelihood_is_rejected_where_the_likelihood_has_no_record_factorization() {
+    let request = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "events", "record_side": "after"},
+        "row_quantities": [{"id": "ll", "source": {"kind": "record_log_likelihood", "endpoint": "SEIZURES"}}],
+    }));
+    let package = load_model_package(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let plan = package.compile().unwrap();
+    let population = mantra_data::SegmentedPopulation {
+        subjects: vec![],
+        total_records: 0,
+        declarations: Default::default(),
+    };
+    let error = compute_output_traces(
+        &plan,
+        &population,
+        &request,
+        &OutputTraceInputs {
+            model_hash: String::new(),
+            event_fingerprint: String::new(),
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("hidden-Markov"), "{error}");
+}
+
+#[test]
+fn transit_absorption_stage_amounts_match_the_erlang_closed_form() {
+    // n = 3 stages, KTR = 1.5, doses of 100 mg at 0, 12, 24, ...: each stage holds
+    // D e^{-x} x^(j-1)/(j-1)!, x = KTR (t - t_dose), summed over the doses already given.
+    let (n, ktr, dose) = (3usize, 1.5_f64, 100.0_f64);
+    let times = [0.7, 5.0, 13.0, 30.5];
+    let (plan, population, model_hash, event_fingerprint) =
+        load_pair("one_compartment_transit_fixed_n", "transit_multi_dose").unwrap();
+    let names = plan.kernel.state_read_names();
+    assert!(names.contains(&"unabsorbed".to_string()), "{names:?}");
+    let mut quantities: Vec<serde_json::Value> = (1..=n)
+        .map(|j| json!({"id": format!("s{j}"), "source": {"kind": "state", "compartment": format!("transit_{j}")}}))
+        .collect();
+    quantities.push(json!({"id": "un", "source": {"kind": "state", "compartment": "unabsorbed"}}));
+    quantities
+        .push(json!({"id": "central", "source": {"kind": "state", "compartment": "central"}}));
+    quantities
+        .push(json!({"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}));
+    let request = base(
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+        json!(quantities),
+    );
+    let report = compute_output_traces(
+        &plan,
+        &population,
+        &request,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(report.failed_subjects, 0, "{:?}", report.failures);
+    for (i, row) in report
+        .rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.subject == "subject-1")
+    {
+        let t = row.time;
+        let mut stage = vec![0.0; n];
+        for td in (0..10).map(|k| 12.0 * k as f64).filter(|td| *td <= t) {
+            let x = ktr * (t - td);
+            let mut term = (-x).exp();
+            for (j, slot) in stage.iter_mut().enumerate() {
+                *slot += dose * term;
+                term *= x / (j as f64 + 1.0);
+            }
+        }
+        for (j, expected) in stage.iter().enumerate() {
+            let got = value(&report, i, &format!("s{}", j + 1));
+            assert!(
+                (got - expected).abs() < 1e-8 * expected.abs().max(1.0),
+                "t={t} stage {}",
+                j + 1
+            );
+        }
+        let total: f64 = stage.iter().sum();
+        assert!((value(&report, i, "un") - total).abs() < 1e-7, "t={t}");
+        assert!((value(&report, i, "central") - value(&report, i, "conc") * 20.0).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn mammillary_absorption_stage_amounts_are_consistent_with_the_prediction() {
+    // k0ka absorption (zero-order fraction then first order, with lag), F = 0.8, TLAG = 0.6,
+    // one dose of 100 mg at t = 0: nothing has entered any stage or the body before the lag
+    // ends; afterwards the unabsorbed sum is the sum of the named stages, is bounded by the
+    // delivered amount, decreases, and the central amount is the prediction times V.
+    let (plan, population, model_hash, event_fingerprint) =
+        load_pair("mammillary_k0ka", "mammillary_k0ka").unwrap();
+    let names = plan.kernel.state_read_names();
+    let stages: Vec<String> = names
+        .iter()
+        .filter(|n| !["central", "unabsorbed"].contains(&n.as_str()))
+        .cloned()
+        .collect();
+    assert!(
+        !stages.is_empty() && names.contains(&"unabsorbed".to_string()),
+        "{names:?}"
+    );
+    let mut quantities: Vec<serde_json::Value> = stages
+        .iter()
+        .map(|s| json!({"id": s, "source": {"kind": "state", "compartment": s}}))
+        .collect();
+    quantities.push(json!({"id": "un", "source": {"kind": "state", "compartment": "unabsorbed"}}));
+    quantities
+        .push(json!({"id": "central", "source": {"kind": "state", "compartment": "central"}}));
+    quantities
+        .push(json!({"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}));
+    let times = [0.3, 1.0, 2.0, 4.0, 8.0, 9.9];
+    let request = base(
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+        json!(quantities),
+    );
+    let report = compute_output_traces(
+        &plan,
+        &population,
+        &request,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(report.failed_subjects, 0, "{:?}", report.failures);
+    let first = report.rows[0].subject.clone();
+    let mut last_un = f64::INFINITY;
+    for (i, row) in report
+        .rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.subject == first)
+    {
+        let sum: f64 = stages.iter().map(|s| value(&report, i, s)).sum();
+        let un = value(&report, i, "un");
+        assert!(
+            (sum - un).abs() < 1e-9 * un.abs().max(1.0),
+            "t={}",
+            row.time
+        );
+        assert!(un <= 0.8 * 100.0 + 1e-9);
+        assert!(
+            un <= last_un + 1e-9,
+            "unabsorbed must decrease after the lag"
+        );
+        if row.time > 0.6 {
+            last_un = un;
+        }
+        let v = 12.0;
+        assert!((value(&report, i, "central") - value(&report, i, "conc") * v).abs() < 1e-7);
+        if row.time < 0.6 {
+            assert!(un.abs() < 1e-12 && value(&report, i, "central").abs() < 1e-12);
+        }
+    }
+}

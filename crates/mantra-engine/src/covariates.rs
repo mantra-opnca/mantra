@@ -267,7 +267,9 @@ a series-backed covariate needs at least one declared occurrence to resolve from
 /// of two values applies at an *exact* declared time boundary is this same kind of arbitrary,
 /// explicit, named convention — not a claim that either is more "correct" — matching the project's
 /// existing `abs`/`min`/`max` kink-convention precedent.
-fn step_backward_breakpoints(points: &[CovariateChangePoint]) -> Vec<CovariateChangePoint> {
+pub(crate) fn step_backward_breakpoints(
+    points: &[CovariateChangePoint],
+) -> Vec<CovariateChangePoint> {
     debug_assert!(!points.is_empty());
     let mut out = Vec::with_capacity(points.len());
     out.push(CovariateChangePoint {

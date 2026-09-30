@@ -640,6 +640,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
+                        amounts: None,
                         endpoint,
                         value,
                         gradient: amounts[endpoint_compartments[endpoint]].gradient_vector(),

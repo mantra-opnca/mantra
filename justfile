@@ -79,6 +79,12 @@ derived-metrics:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/derived_metrics_observed.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_metrics.py .
 
+# Output-trace evidence (issue #100): runs the requests through the real `mantra outputs` CLI,
+# compares every read with an independent numpy closed form and regenerates
+# validation/output_traces/README.md. A couple of seconds; needs the release binary.
+output-traces:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/output_traces_evidence.py .
+
 # Decision-analysis evidence (issue #66): authors the fixtures, runs every case through the real
 # `mantra design` CLI, checks the results against an independent closed-form reference and
 # regenerates the figures and validation/decision/README.md. A few seconds; needs the release
@@ -249,6 +255,7 @@ validation:
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
+    just output-traces
     just units
     just optimizer-invariance-smoke
     just omega-sigma-leaves

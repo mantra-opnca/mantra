@@ -3402,6 +3402,7 @@ fn push_value_prediction_or_probe(
         if let Some(sink) = probes {
             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                 time: record.time,
+                amounts: None,
                 endpoint,
                 value: state.compartments[endpoint_compartment(model, endpoint)?].value,
                 gradient: state.compartments[endpoint_compartment(model, endpoint)?]

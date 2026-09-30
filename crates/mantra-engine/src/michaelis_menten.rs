@@ -234,6 +234,7 @@ one_compartment_michaelis_menten component"
                 if let Some(sink) = probes.as_mut() {
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
+                        amounts: None,
                         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         value: ratio.value(),
                         gradient: ratio.gradient_vector(),
