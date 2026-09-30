@@ -1096,3 +1096,69 @@ fn reports_are_bitwise_identical_across_thread_counts() {
         assert_eq!(serial, at(threads), "threads = {threads}");
     }
 }
+
+#[test]
+fn smooth_covariates_are_read_continuously_and_the_closed_form_approximation_is_named() {
+    // WT is 50 kg at t = 0 and 90 kg at t = 8; linear interpolation in between.
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "series_event", "series": "WT", "value": 50.0})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(2.0, 0, 2, json!({"kind": "observation", "value": 1.0})),
+            iv_record(8.0, 0, 3, json!({"kind": "series_event", "series": "WT", "value": 90.0})),
+            iv_record(8.0, 1, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let cl = |t: f64| CL * ((50.0 + 40.0 * t / 8.0) / 70.0_f64).powf(0.75);
+    let quantity = json!([
+        {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
+        {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]);
+    let schedule =
+        json!({"kind": "times", "values": [0.0, 1.0, 3.0, 5.5, 8.0], "event_side": "after"});
+    for (path, closed_form) in [
+        ("validation/covariates_time_varying/fixtures/oracle_smooth_one_compartment_linear.model.json", true),
+        ("validation/covariates_time_varying/fixtures/oracle_smooth_generic_ode.model.json", false),
+    ] {
+        let report = run_on(path, events.clone(), &base(schedule.clone(), quantity.clone())).unwrap();
+        for (row, t) in [0.0, 1.0, 3.0, 5.5, 8.0].into_iter().enumerate() {
+            assert!((value(&report, row, "cl") - cl(t)).abs() < 1e-12, "{path} t = {t}");
+        }
+        assert_eq!(
+            report.provenance.approximations.is_empty(),
+            !closed_form,
+            "{path}: the approximation is named exactly for the closed-form kernel"
+        );
+    }
+    // generic_ode integrates the continuous coefficient: adding between-event probes leaves the
+    // observation-row prediction unchanged.
+    let ode = "validation/covariates_time_varying/fixtures/oracle_smooth_generic_ode.model.json";
+    let at_obs = run_on(
+        ode,
+        events.clone(),
+        &base(
+            json!({"kind": "events", "selector": {"record_classes": ["observation"]}, "record_side": "after"}),
+            quantity.clone(),
+        ),
+    )
+    .unwrap();
+    let with_probes = run_on(
+        ode,
+        events,
+        &base(
+            json!({"kind": "union", "schedules": [
+                {"kind": "events", "selector": {"record_classes": ["observation"]}, "record_side": "after"},
+                {"kind": "times", "values": [0.7, 4.1, 6.3], "event_side": "after"}]}),
+            quantity,
+        ),
+    )
+    .unwrap();
+    for i in 0..2 {
+        // Extra stops change the adaptive step sequence, so agreement is to solver tolerance.
+        let (a, b) = (value(&at_obs, i, "conc"), value(&with_probes, i, "conc"));
+        assert!(((a - b) / a).abs() < 1e-5, "{a} vs {b}");
+    }
+}

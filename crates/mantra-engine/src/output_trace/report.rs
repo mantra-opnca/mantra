@@ -46,6 +46,10 @@ pub struct OutputTraceProvenance {
     pub evaluation_event_fingerprint: Option<String>,
     pub solver: GenericOdeSolverPolicy,
     pub threads: usize,
+    /// Named numerical approximations in force (never silent), e.g. a smooth-imputed covariate
+    /// resampled at event times on a closed-form kernel. Empty when every read is exact.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approximations: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

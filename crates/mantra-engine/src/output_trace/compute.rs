@@ -144,6 +144,7 @@ pub fn compute_output_traces(
                 .and_then(|e| e.event_fingerprint.clone()),
             solver: inputs.solver,
             threads: inputs.threads,
+            approximations: approximations(plan, request),
         },
         rows,
         subject_values,
@@ -153,6 +154,27 @@ pub fn compute_output_traces(
         failed_subjects,
         failures,
     })
+}
+
+/// Named approximations a report carries rather than hides. A closed-form kernel has no
+/// continuously-varying-coefficient solution, so a smooth-imputed covariate is resampled at the
+/// event times of the stream actually executed (ordinary execution: the subject's own events; a
+/// trace: those plus every requested probe). `generic_ode` evaluates it continuously.
+fn approximations(plan: &ExecutableModelPlan, request: &OutputTraceRequest) -> Vec<String> {
+    let reads_kernel = request.row_quantities.iter().any(|q| {
+        matches!(
+            q.source,
+            RowSource::State { .. }
+                | RowSource::EndpointPrediction { .. }
+                | RowSource::RecordLogLikelihood { .. }
+        )
+    });
+    let closed_form = !matches!(plan.kernel, crate::CompiledComponent::GenericOde(_));
+    if reads_kernel && closed_form && crate::covariates::has_smooth_series_covariate(plan) {
+        vec!["smooth_covariate_resampled_at_executed_event_times".into()]
+    } else {
+        Vec::new()
+    }
 }
 
 fn context_name(context: &TraceContext) -> &'static str {
@@ -189,11 +211,6 @@ fn validate(
     if !plan.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(
             "output traces do not support iov_lumped models".into(),
-        ));
-    }
-    if crate::covariates::has_smooth_series_covariate(plan) {
-        return Err(MantraError::Unsupported(
-            "output traces do not support smooth-imputed series covariates".into(),
         ));
     }
     validate_schedule(&request.schedule, plan)?;
@@ -1020,6 +1037,9 @@ fn evaluate_subject(
     let implicit_changes: Vec<_> = implicit.into_iter().collect();
     let categorical_changes =
         crate::covariates::merged_categorical_series_breakpoints(plan, subject)?;
+    // Smooth-imputed covariates are continuous in time, so the side of a boundary is moot: the
+    // interpolator is read at the row's own time.
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(plan, subject)?;
     let needs_predictions = request
         .row_quantities
         .iter()
@@ -1043,6 +1063,9 @@ fn evaluate_subject(
         };
         let overlay = series_values_at(&series_changes, spec, false).and_then(|mut values| {
             values.extend(series_values_at(&implicit_changes, spec, true)?);
+            for (id, interpolator) in &smooth {
+                values.insert(id.clone(), interpolator.value_at(spec.time));
+            }
             Ok(values)
         });
         for &i in &resolved.order {
