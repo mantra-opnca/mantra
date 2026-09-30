@@ -16,6 +16,7 @@ use mantra_data::{
 use mantra_model::{DualNumber, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::units::UnitSignature;
 use mantra_types::{MantraError, Result, SemanticId, Unit};
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Caller-supplied bindings that are not part of the request.
@@ -63,10 +64,27 @@ pub fn compute_output_traces(
     let mut requested = 0usize;
     let mut failed_rows = 0usize;
     let mut failed_subjects = 0usize;
-    for subject in &population.subjects {
-        let specs = expand_schedule(subject, &request.schedule)?;
+    // Subjects are independent, so they run on the requested number of threads; the ordered
+    // collect keeps rows, failures and counts in population order, hence identical for every
+    // thread count.
+    let per_subject = |subject: &SubjectEvents| {
+        expand_schedule(subject, &request.schedule).map(|specs| {
+            let outcome = evaluate_subject(plan, subject, &specs, request, &resolved, inputs);
+            (specs, outcome)
+        })
+    };
+    let evaluated: Vec<_> = if inputs.threads > 1 {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(inputs.threads)
+            .build()
+            .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;
+        pool.install(|| population.subjects.par_iter().map(per_subject).collect())
+    } else {
+        population.subjects.iter().map(per_subject).collect()
+    };
+    for (subject, evaluated) in population.subjects.iter().zip(evaluated) {
+        let (specs, outcome) = evaluated?;
         requested += specs.len();
-        let outcome = evaluate_subject(plan, subject, &specs, request, &resolved, inputs);
         match outcome {
             Ok(values) => {
                 for (spec, row_values) in specs.iter().zip(values) {

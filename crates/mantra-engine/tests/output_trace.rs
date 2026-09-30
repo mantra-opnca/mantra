@@ -1026,3 +1026,43 @@ fn marker_and_categorical_series_are_read_as_of_each_row_and_side() {
     assert!((value(&typical(form, &form_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12);
     assert!((value(&typical(form, &form_events, time("after", 6.0)), 0, "cl") - 5.4).abs() < 1e-12);
 }
+
+#[test]
+fn reports_are_bitwise_identical_across_thread_counts() {
+    let (plan, population, model_hash, event_fingerprint) = fixture();
+    assert!(population.subjects.len() > 1, "needs several subjects to exercise the pool");
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "union", "schedules": [
+            {"kind": "events", "selector": {"record_classes": ["dose", "observation"]}, "record_side": "after"},
+            {"kind": "times", "values": [0.25, 0.5, 1.0, 2.5, 7.0], "event_side": "after"}]},
+        "row_quantities": [
+            {"id": "depot", "source": {"kind": "state", "compartment": "depot"}},
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+            {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}],
+    }));
+    let at = |threads: usize| {
+        let mut report = compute_output_traces(
+            &plan,
+            &population,
+            &req,
+            &OutputTraceInputs {
+                model_hash: model_hash.clone(),
+                event_fingerprint: event_fingerprint.clone(),
+                solver: GenericOdeSolverPolicy::default(),
+                threads,
+                evaluation: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(report.provenance.threads, threads);
+        report.provenance.threads = 0;
+        serde_json::to_string(&report).unwrap()
+    };
+    let serial = at(1);
+    assert!(serial.contains("subject-2"));
+    for threads in [2, 4, 8] {
+        assert_eq!(serial, at(threads), "threads = {threads}");
+    }
+}
