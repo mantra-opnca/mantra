@@ -1,0 +1,493 @@
+//! Issue #67: the numeric conditional law of one record (variance, CDF/PIT, deviance, KL).
+//!
+//! Every quantity is derived from the record's own `observed_nll`; the checks compare it with
+//! third-party (scipy grid), closed-form and independent-oracle values, so a wrong normaliser, a
+//! mis-specified support edge or a variance taken from the inverse Fisher weight fails here.
+
+use mantra_engine::observation_law::{ObservationLaw, Support};
+use mantra_model::distributions::build;
+use mantra_model::{
+    CompiledCustomLikelihood, DistributionFamily as F, LikelihoodFamily, ResidualError,
+};
+use mantra_reference::distributions::{reference_log_cdf, reference_log_sf};
+
+#[path = "support/library_grid.rs"]
+mod support;
+use support::*;
+
+/// The family of a scipy grid case as a compiled likelihood whose first free parameter is bound to
+/// the prediction (through its natural link); returns it with that prediction.
+fn compiled(case: &Case) -> Option<(ResidualError, f64)> {
+    let specs = specs(case);
+    let primary = specs.iter().find(|s| !s.constant_only)?;
+    let link = natural_link(primary);
+    let built = build(case.family, &bindings(case, Some((&primary.name, link)))).ok()?;
+    let canonical = canonical(case);
+    let index = specs.iter().position(|s| s.name == primary.name)?;
+    let prediction = link_inverse(link, canonical[index]);
+    let parameter_values = built
+        .residual_ids
+        .iter()
+        .map(|id| case.parameters[id.0.strip_prefix("P_").unwrap()])
+        .collect();
+    let expected_information = built.expected_information();
+    Some((
+        ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+            family: LikelihoodFamily::Distribution(case.family),
+            expected_information,
+            parameter_ids: built.residual_ids.clone(),
+            parameter_values,
+            observed_nll: built.observed_nll,
+            censored_nll: built.censored_nll,
+            right_censored_nll: built.right_censored_nll,
+            interval_censored_nll: built.interval_censored_nll,
+            fisher_weight: built.fisher_weight.ok(),
+            expected_observation: built.expected_observation,
+            bindings: None,
+            mixed: None,
+            observed_lag: None,
+            hidden_markov: None,
+            aggregate: None,
+        })),
+        prediction,
+    ))
+}
+
+#[test]
+fn variance_matches_scipy_for_every_family_with_a_finite_variance() {
+    // Fails under a variance taken as 1/fisher_weight (wrong whenever the prediction is not a
+    // location parameter, e.g. a gamma bound by its shape), a truncated pmf tail or a mis-scaled
+    // quadrature.
+    let mut checked = 0;
+    for case in cases() {
+        let Some(scipy) = case.variance.filter(|v| v.is_finite() && *v > 0.0) else {
+            continue;
+        };
+        let Some((residual, prediction)) = compiled(&case) else {
+            continue;
+        };
+        let law = ObservationLaw::new(&residual, prediction, None);
+        let name = case.family.name();
+        match law.variance() {
+            // Barely-finite variance (tail index near 2): honestly reported as not convergent.
+            Err(_) if case.family == F::Pareto => continue,
+            Ok(v) => {
+                // A Pareto with tail index near two has a barely finite variance: the second
+                // moment's tail beyond the integrator's 1e-16 density cut is not negligible
+                // (`~ Y^{2 - alpha}`), so its truncated value is looser by construction.
+                let tolerance = match case.family {
+                    F::Pareto => 2e-2,
+                    f if f.is_discrete() => 1e-8,
+                    _ => 2e-3,
+                };
+                assert!(
+                    (v - scipy).abs() <= tolerance * scipy,
+                    "{name}: variance {v} vs scipy {scipy}"
+                );
+                checked += 1;
+            }
+            Err(reason) => panic!("{name}: no variance ({reason})"),
+        }
+    }
+    assert!(checked >= 20, "only {checked} families were checked");
+}
+
+#[test]
+fn discrete_pit_intervals_match_the_independent_cdf_oracle() {
+    // F(y-) and F(y) from direct pmf enumeration must equal the reference's strict CDF and its
+    // survival complement; a `<=`/`<` slip moves every atom's interval by one pmf.
+    let mut checked = 0;
+    for case in cases().into_iter().filter(|c| c.family.is_discrete()) {
+        let Some((residual, prediction)) = compiled(&case) else {
+            continue;
+        };
+        let law = ObservationLaw::new(&residual, prediction, None);
+        let name = case.family.name();
+        assert_eq!(law.support().unwrap(), Support::Discrete, "{name}");
+        let canonical = canonical(&case);
+        for &y in &case.y {
+            let Ok((lower, upper)) = law.pit_interval(y) else {
+                panic!("{name}: no PIT interval at {y}");
+            };
+            if let Some(Ok(ln_left)) = reference_log_cdf(case.family, y, &canonical) {
+                assert!(
+                    (lower - ln_left.exp()).abs() < 1e-9,
+                    "{name} F({y}-): {lower} vs {}",
+                    ln_left.exp()
+                );
+                checked += 1;
+            }
+            if let Some(Ok(ln_sf)) = reference_log_sf(case.family, y, &canonical) {
+                assert!(
+                    (upper - (1.0 - ln_sf.exp())).abs() < 1e-9,
+                    "{name} F({y}): {upper} vs {}",
+                    1.0 - ln_sf.exp()
+                );
+                checked += 1;
+            }
+            assert!(lower <= upper + 1e-15, "{name}: interval inverted at {y}");
+        }
+    }
+    assert!(checked >= 30, "only {checked} CDF values were compared");
+}
+
+#[test]
+fn every_library_family_is_classified_by_its_support() {
+    for case in cases() {
+        let Some((residual, prediction)) = compiled(&case) else {
+            continue;
+        };
+        let law = ObservationLaw::new(&residual, prediction, None);
+        let expected = if case.family.is_discrete() {
+            Support::Discrete
+        } else {
+            Support::Continuous
+        };
+        assert_eq!(law.support().unwrap(), expected, "{}", case.family.name());
+    }
+}
+
+// ---- closed-form deviance, KL and randomized-PIT moment recovery -------------------------------
+
+use mantra_engine::rng::KeyedRng;
+use mantra_model::{ParameterBinding, ParameterLink};
+use mantra_reference::diagnostics::{
+    reference_bernoulli_unit_deviance, reference_binomial_unit_deviance,
+    reference_cauchy_unit_deviance_and_twice_kl, reference_gamma_unit_deviance,
+    reference_negative_binomial_unit_deviance, reference_poisson_unit_deviance,
+    reference_randomized_pit_score,
+};
+use mantra_reference::distributions::reference_log_density;
+use std::collections::BTreeMap;
+
+/// `family` with `primary` bound to the prediction through `link`, `constants` fixed and every other
+/// parameter a residual parameter taking its value from `residuals`.
+fn law_for(
+    family: F,
+    primary: &str,
+    link: ParameterLink,
+    constants: &[(&str, f64)],
+    residuals: &[(&str, f64)],
+) -> ResidualError {
+    let probe: BTreeMap<String, ParameterBinding> = constants
+        .iter()
+        .chain(residuals)
+        .map(|(k, _)| (k.to_string(), ParameterBinding::Constant { value: 1.0 }))
+        .chain([(
+            primary.to_string(),
+            ParameterBinding::Constant { value: 1.0 },
+        )])
+        .collect();
+    let specs = family.param_specs(&probe).unwrap();
+    let bindings: BTreeMap<String, ParameterBinding> = specs
+        .iter()
+        .map(|s| {
+            let binding = if s.name == primary {
+                ParameterBinding::Prediction { link }
+            } else if let Some((_, v)) = constants.iter().find(|(k, _)| *k == s.name) {
+                ParameterBinding::Constant { value: *v }
+            } else {
+                ParameterBinding::Residual {
+                    id: residual_id(&s.name),
+                }
+            };
+            (s.name.clone(), binding)
+        })
+        .collect();
+    let built = build(family, &bindings).unwrap();
+    let parameter_values = built
+        .residual_ids
+        .iter()
+        .map(|id| {
+            let name = id.0.strip_prefix("P_").unwrap();
+            residuals.iter().find(|(k, _)| *k == name).unwrap().1
+        })
+        .collect();
+    let expected_information = built.expected_information();
+    ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+        family: LikelihoodFamily::Distribution(family),
+        expected_information,
+        parameter_ids: built.residual_ids.clone(),
+        parameter_values,
+        observed_nll: built.observed_nll,
+        censored_nll: built.censored_nll,
+        right_censored_nll: built.right_censored_nll,
+        interval_censored_nll: built.interval_censored_nll,
+        fisher_weight: built.fisher_weight.ok(),
+        expected_observation: built.expected_observation,
+        bindings: None,
+        mixed: None,
+        observed_lag: None,
+        hidden_markov: None,
+        aggregate: None,
+    }))
+}
+
+fn assert_close(actual: f64, expected: f64, tolerance: f64, what: &str) {
+    assert!(
+        (actual - expected).abs() <= tolerance * expected.abs().max(1.0),
+        "{what}: {actual} vs {expected}"
+    );
+}
+
+#[test]
+fn poisson_deviance_and_kl_match_the_closed_form_including_the_zero_edge() {
+    // Fails under an unnormalised saturated term (dropping `- ln y!`), a saturated law that is not
+    // mean-matched, or a missing point-mass edge at y = 0.
+    for lambda in [0.7_f64, 3.3, 9.0] {
+        let residual = law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]);
+        let law = ObservationLaw::new(&residual, lambda.ln(), None);
+        for y in [0.0_f64, 1.0, 2.0, 5.0, 12.0] {
+            let expected = reference_poisson_unit_deviance(y, lambda);
+            assert_close(law.unit_deviance(y).unwrap(), expected, 1e-9, "deviance");
+            // A one-parameter natural exponential family: the KL of the mean-matched member is the
+            // half deviance.
+            assert_close(law.twice_kl(y).unwrap(), expected, 1e-7, "2 KL");
+        }
+    }
+}
+
+#[test]
+fn bernoulli_deviance_is_minus_two_log_likelihood() {
+    // The saturated model has likelihood one at both edges, so the deviance is `-2 ln p(y | mu)`.
+    for x in [-1.3_f64, 0.2, 2.0] {
+        let residual = law_for(F::Bernoulli, "theta", ParameterLink::Logit, &[], &[]);
+        let law = ObservationLaw::new(&residual, x, None);
+        let p = 1.0 / (1.0 + (-x).exp());
+        for y in [0.0, 1.0] {
+            assert_close(
+                law.unit_deviance(y).unwrap(),
+                reference_bernoulli_unit_deviance(y, p),
+                1e-9,
+                "bernoulli",
+            );
+        }
+        assert_close(law.variance().unwrap(), p * (1.0 - p), 1e-12, "variance");
+    }
+}
+
+#[test]
+fn negative_binomial_and_binomial_deviance_match_the_closed_form() {
+    let (mu, phi) = (4.2_f64, 3.5_f64);
+    let residual = law_for(
+        F::NegBinomial2,
+        "mu",
+        ParameterLink::Log,
+        &[],
+        &[("phi", phi)],
+    );
+    let law = ObservationLaw::new(&residual, mu.ln(), None);
+    assert_close(
+        law.variance().unwrap(),
+        mu + mu * mu / phi,
+        1e-8,
+        "NB variance",
+    );
+    for y in [0.0_f64, 1.0, 4.0, 11.0] {
+        let expected = reference_negative_binomial_unit_deviance(y, mu, phi);
+        assert_close(law.unit_deviance(y).unwrap(), expected, 1e-8, "NB deviance");
+        assert_close(law.twice_kl(y).unwrap(), expected, 1e-6, "NB 2KL");
+    }
+
+    let (n, theta) = (8.0_f64, 0.35_f64);
+    let residual = law_for(F::Binomial, "theta", ParameterLink::Logit, &[("n", n)], &[]);
+    let law = ObservationLaw::new(&residual, (theta / (1.0 - theta)).ln(), None);
+    for y in [0.0_f64, 1.0, 3.0, 7.0, 8.0] {
+        let expected = reference_binomial_unit_deviance(y, n, theta);
+        assert_close(
+            law.unit_deviance(y).unwrap(),
+            expected,
+            1e-9,
+            "binomial deviance",
+        );
+        assert_close(law.twice_kl(y).unwrap(), expected, 1e-7, "binomial 2KL");
+    }
+}
+
+#[test]
+fn gamma_deviance_and_variance_are_exact_where_inverse_fisher_weight_is_not() {
+    // A gamma with its shape fixed and its rate bound to the prediction: Var = alpha / beta^2.
+    let (alpha, beta) = (2.5_f64, 0.8_f64);
+    let residual = law_for(
+        F::Gamma,
+        "beta",
+        ParameterLink::Log,
+        &[],
+        &[("alpha", alpha)],
+    );
+    let law = ObservationLaw::new(&residual, beta.ln(), None);
+    assert_close(
+        law.variance().unwrap(),
+        alpha / (beta * beta),
+        1e-3,
+        "variance",
+    );
+    // (mean alpha / beta)
+    let mu = alpha / beta;
+    for y in [0.4_f64, 2.0, 5.5] {
+        let expected = reference_gamma_unit_deviance(y, mu, alpha);
+        assert_close(
+            law.unit_deviance(y).unwrap(),
+            expected,
+            1e-4,
+            "gamma deviance",
+        );
+        assert_close(law.twice_kl(y).unwrap(), expected, 1e-3, "gamma 2KL");
+    }
+}
+
+#[test]
+fn student_t_deviance_and_kl_differ_outside_an_exponential_family() {
+    // For a t with fixed df the location family is not exponential: the deviance is
+    // `(nu + 1) ln(1 + z^2 / nu)` while the KL of the mean-matched member is a different number.
+    // Fails if the two definitions were ever conflated.
+    let (nu, mu, sigma) = (5.0_f64, 1.0_f64, 0.7_f64);
+    let residual = law_for(
+        F::StudentT,
+        "mu",
+        ParameterLink::Identity,
+        &[("nu", nu)],
+        &[("sigma", sigma)],
+    );
+    let law = ObservationLaw::new(&residual, mu, None);
+    for y in [2.4_f64, -0.5] {
+        let z = (y - mu) / sigma;
+        assert_close(
+            law.unit_deviance(y).unwrap(),
+            (nu + 1.0) * (1.0 + z * z / nu).ln(),
+            1e-4,
+            "t deviance",
+        );
+        // Independent KL by midpoint quadrature of the reference density.
+        let (mu_y, mu_m) = (y, mu);
+        let ld = |x: f64, m: f64| reference_log_density(F::StudentT, x, &[nu, m, sigma]).unwrap();
+        let (h, lo, hi) = (0.002, mu_y - 400.0, mu_y + 400.0);
+        let mut kl = 0.0;
+        let mut x = lo + 0.5 * h;
+        while x < hi {
+            let lp = ld(x, mu_y);
+            kl += lp.exp() * (lp - ld(x, mu_m)) * h;
+            x += h;
+        }
+        assert_close(law.twice_kl(y).unwrap(), 2.0 * kl, 2e-3, "t 2KL");
+        assert!(
+            (law.twice_kl(y).unwrap() - law.unit_deviance(y).unwrap()).abs() > 1e-3,
+            "the KL and deviance residuals must differ for a non-exponential family"
+        );
+    }
+}
+
+fn uniform_ks(mut u: Vec<f64>) -> f64 {
+    u.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let n = u.len() as f64;
+    u.iter()
+        .enumerate()
+        .map(|(i, x)| {
+            ((i as f64 + 1.0) / n - x)
+                .abs()
+                .max((x - i as f64 / n).abs())
+        })
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn randomized_pit_is_uniform_and_the_midrank_control_is_not() {
+    // Data drawn from the production Poisson sampler, scored by the law's analytic CDF. The
+    // randomized PIT is exactly U(0,1) so its normal score has mean 0 and variance 1; the tie-blind
+    // mid-p PIT of the same data is visibly not uniform.
+    let lambda = 3.3_f64;
+    let residual = law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]);
+    let law = ObservationLaw::new(&residual, lambda.ln(), None);
+    let mut draw = KeyedRng::new(11, None, 0, "pit-data", "y");
+    let mut jitter = KeyedRng::new(12, None, 0, "pit-jitter", "u");
+    let n = 40_000;
+    let (mut randomized, mut midp) = (Vec::new(), Vec::new());
+    for _ in 0..n {
+        let y = draw.sample_poisson(lambda) as f64;
+        let (lo, hi) = law.pit_interval(y).unwrap();
+        randomized.push(lo + jitter.sample_uniform() * (hi - lo));
+        midp.push(0.5 * (lo + hi));
+    }
+    let z: Vec<f64> = randomized
+        .iter()
+        .map(|&u| mantra_engine::diagnostics::standard_normal_quantile(u))
+        .collect();
+    let mean = z.iter().sum::<f64>() / n as f64;
+    let var = z.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64;
+    assert!(mean.abs() < 0.02, "mean {mean}");
+    assert!((var - 1.0).abs() < 0.04, "variance {var}");
+    let ks = uniform_ks(randomized);
+    assert!(ks < 0.01, "randomized PIT KS {ks}");
+    let control = uniform_ks(midp);
+    assert!(
+        control > 0.05,
+        "mid-p control KS {control} should reject uniformity"
+    );
+}
+
+#[test]
+fn a_supremum_at_infinity_is_an_error_for_a_continuous_law() {
+    // A normal whose scale is the prediction, observed exactly at its mean: the density grows
+    // without bound as the scale shrinks, so no saturated member exists. It must be reported,
+    // never turned into a number from the search's edge.
+    let residual = law_for(F::Normal, "sigma", ParameterLink::Log, &[("mu", 0.0)], &[]);
+    let law = ObservationLaw::new(&residual, 0.5_f64.ln(), None);
+    let error = law.unit_deviance(0.0).unwrap_err();
+    assert!(
+        error.contains("infinity") || error.contains("boundary"),
+        "{error}"
+    );
+    // Away from the mean the supremum is interior (sigma = |y - mu|) and the deviance is finite.
+    assert!(law.unit_deviance(1.3).unwrap() > 0.0);
+}
+
+#[test]
+fn cauchy_deviance_and_kl_match_the_published_closed_forms() {
+    // Non-exponential-family, no mean, no variance: the deviance is `2 ln(1 + z^2)` and the KL of two
+    // equal-scale Cauchy laws is `ln(1 + z^2 / 4)` (Chyzak and Nielsen). Fails if the KL were
+    // computed as half the deviance, or from a mean-matched member that a Cauchy does not have.
+    let sigma = 1.7;
+    let residual = law_for(
+        F::Cauchy,
+        "mu",
+        ParameterLink::Identity,
+        &[],
+        &[("sigma", sigma)],
+    );
+    let law = ObservationLaw::new(&residual, 0.4, None);
+    for y in [-3.0_f64, 0.1, 0.4, 2.2, 9.0] {
+        let (dev, kl2) = reference_cauchy_unit_deviance_and_twice_kl(y, 0.4, sigma);
+        assert_close(law.unit_deviance(y).unwrap(), dev, 1e-6, "cauchy deviance");
+        assert_close(law.twice_kl(y).unwrap(), kl2, 2e-3, "cauchy 2KL");
+    }
+    assert!(law.variance().is_err(), "a Cauchy has no variance");
+}
+
+#[test]
+fn the_normal_score_matches_third_party_quantiles() {
+    // Values from Python's `statistics.NormalDist().inv_cdf`; the production quantile is a rational
+    // approximation, so this bounds its error where it feeds every randomized-PIT score, and the
+    // reference's bisection inverse must agree in the bulk.
+    let table = [
+        (1e-09, -5.997807015007685),
+        (0.0001, -3.71901648545568),
+        (0.02, -2.0537489106318225),
+        (0.3, -0.5244005127080408),
+        (0.5, 0.0),
+        (0.77, 0.7388468491852136),
+        (0.999, 3.090232306167813),
+        (0.999999999, 5.997807019601638),
+    ];
+    for (u, expected) in table {
+        let z = mantra_engine::diagnostics::standard_normal_quantile(u);
+        assert!(
+            (z - expected).abs() < 2e-9 * expected.abs().max(1.0),
+            "{u}: {z} vs {expected}"
+        );
+    }
+    for u in [0.02, 0.3, 0.5, 0.77, 0.98] {
+        let production = mantra_engine::diagnostics::standard_normal_quantile(u);
+        let reference = reference_randomized_pit_score(u, u, 0.5);
+        assert!((production - reference).abs() < 1e-5, "{u}");
+    }
+}

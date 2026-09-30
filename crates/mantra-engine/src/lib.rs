@@ -24,6 +24,7 @@ mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
 pub mod mixture_classification;
+pub mod observation_law;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;

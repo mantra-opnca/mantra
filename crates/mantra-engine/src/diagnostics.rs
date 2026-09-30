@@ -9,7 +9,7 @@
 //! - Parameter-level and empirical-Bayes individual $\eta$-shrinkage and residual $\epsilon$-shrinkage.
 //! - Geometry-informed diagnostics: individual information-weighted distance $d_{\text{info}}^2 = \hat{\eta}^T I(\hat{\eta}) \hat{\eta}$,
 //!   Riemannian leverage / projection $h_{jj}$, and scale-invariant geodesic residuals.
-//! - Full schema serialization (`mantra.diagnostics-report/v1alpha1`) and declared scientific provenance.
+//! - Full schema serialization (`mantra.diagnostics-report/v1alpha2`) and declared scientific provenance.
 
 use super::{
     cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject_predictions,
@@ -18,13 +18,15 @@ use super::{
     PredictionSensitivity, SimulationConfig,
 };
 use crate::iov_lumped;
+use crate::observation_law::{ObservationLaw, Support};
+use crate::rng::KeyedRng;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const DIAGNOSTICS_REPORT_SCHEMA: &str = "mantra.diagnostics-report/v1alpha1";
+pub const DIAGNOSTICS_REPORT_SCHEMA: &str = "mantra.diagnostics-report/v1alpha2";
 
 /// Dispatches to the masked-eta sibling for a model with one or more `iov_lumped` declarations
 /// (issue #183 RQ-d), otherwise the ordinary first-order-only `simulate_subject_with_
@@ -81,6 +83,24 @@ pub struct DiagnosticsProvenance {
     pub npde_seed: Option<u64>,
     pub shrinkage_definition: String,
     pub geometry_metric: String,
+    /// The definitions behind the generalized residuals (Pearson variance, deviance, geodesic/KL,
+    /// randomized PIT); `None` where the report computes no residuals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub residual_definitions: Option<String>,
+}
+
+/// A residual that could not be produced for some records, with the reason. Never a silent `None`
+/// or a substituted number: the affected records carry `None` and are counted here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UnavailableResidual {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SemanticId>,
+    /// `dev_res`, `geodesic_residual`, `pit`, or `variance` (an exact variance that fell back to the
+    /// inverse Fisher weight).
+    pub residual: String,
+    pub reason: String,
+    pub affected_records: usize,
 }
 
 /// A residual record for a single observation or non-observation event row.
@@ -106,7 +126,24 @@ pub struct ResidualRecord {
     pub pde: Option<f64>,
     pub npde: Option<f64>,
     pub geometric_leverage: Option<f64>,
+    /// `sign(y - IPRED) sqrt(2 KL(p_y || p_IPRED))`, where `p_y` is the member of the endpoint's
+    /// family whose mean is `y` (the point mass at `y` on the edge of a discrete support).
     pub geodesic_residual: Option<f64>,
+    /// Deviance residual `sign(y - IPRED) sqrt(2 [ell(y | y) - ell(y | IPRED)])`, residual
+    /// parameters held at their fitted values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dev_res: Option<f64>,
+    /// Discrete endpoints only: the conditional probability-integral-transform interval
+    /// `[F(y-), F(y)]` given the EBEs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pit_lower: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pit_upper: Option<f64>,
+    /// Randomized PIT `u ~ U(F(y-), F(y))` and its normal score `Phi^{-1}(u)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpit: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpit_normal: Option<f64>,
 }
 
 /// Per-parameter $\eta$-shrinkage diagnostic for a random effect.
@@ -238,6 +275,9 @@ pub struct PopulationDiagnostics {
     pub subjects: Vec<SubjectDiagnostic>,
     pub residuals: Vec<ResidualRecord>,
     pub provenance: DiagnosticsProvenance,
+    /// Residuals that could not be produced for some records, and why (issue #67).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable_residuals: Vec<UnavailableResidual>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variability: Vec<crate::variability::ParameterVariabilityDiagnostic>,
     /// Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model
@@ -309,7 +349,7 @@ pub fn standard_normal_quantile(p: f64) -> f64 {
         -5.447_609_879_822_406e+01,
         1.615_858_368_580_409e+02,
         -1.556_989_798_598_866e+02,
-        6.680_133_088_878_688e+01,
+        6.680_131_188_771_972e+01,
         -1.328_068_155_288_572e+01,
     ];
 
@@ -317,7 +357,7 @@ pub fn standard_normal_quantile(p: f64) -> f64 {
         -7.784_894_002_430_293e-03,
         -3.223_964_580_411_365e-01,
         -2.400_758_277_161_838e+00,
-        -2.549_738_039_691_092e+00,
+        -2.549_732_539_343_734e+00,
         4.374_664_141_464_968e+00,
         2.938_163_982_698_783e+00,
     ];
@@ -432,13 +472,165 @@ fn compute_cwres_vector(
     solve_cholesky_forward_substitution(&lower, &r)
 }
 
+/// Declared definitions of the generalized residuals (issue #67), carried in report provenance.
+const RESIDUAL_DEFINITIONS: &str = "wres/iwres = (y - E[Y]) / sqrt(Var[Y]) with Var[Y] the exact variance of the endpoint's law (enumerated for discrete laws, integrated for continuous ones), not the inverse Fisher weight; \
+dev_res = sign(y - IPRED) sqrt(2 [ell(y | y) - ell(y | IPRED)]) with ell(y | y) the log-likelihood of the member of the family whose mean is y (the point mass at y on the edge of a discrete support) and every residual parameter held at its fitted value; \
+geodesic_residual = sign(y - IPRED) sqrt(2 KL(p_y || p_IPRED)) with p_y that same mean-matched member; \
+for a Gaussian error kind both equal (y - IPRED) / sd (a log-normal one on the log scale); \
+discrete endpoints: pit = [F(y-), F(y)] given the EBEs, rpit = u ~ U(F(y-), F(y)) (keyed by subject and source row), rpit_normal = Phi^{-1}(u); \
+npde on a discrete endpoint uses randomized ranks (u ~ U over the ties) on the raw simulated values, with no cross-record Gaussian decorrelation";
+
+/// Residuals that could not be produced, keyed by endpoint and residual name.
+#[derive(Default)]
+struct UnavailableNotes {
+    entries: std::collections::BTreeMap<(usize, String), (String, usize)>,
+    endpoints: Vec<Option<SemanticId>>,
+}
+
+impl UnavailableNotes {
+    fn note(&mut self, endpoint: usize, residual: &str, reason: String) {
+        self.entries
+            .entry((endpoint, residual.to_string()))
+            .and_modify(|(_, count)| *count += 1)
+            .or_insert((reason, 1));
+    }
+
+    fn into_report(self) -> Vec<UnavailableResidual> {
+        self.entries
+            .into_iter()
+            .map(
+                |((endpoint, residual), (reason, affected_records))| UnavailableResidual {
+                    endpoint: self.endpoints.get(endpoint).cloned().flatten(),
+                    residual,
+                    reason,
+                    affected_records,
+                },
+            )
+            .collect()
+    }
+}
+
+/// The variance of `Y | pred` for a record. Library, mixed, lag and user-defined likelihoods use the
+/// exact law's variance: the inverse Fisher weight is the variance only where the prediction binds a
+/// location parameter (a gamma bound by its rate is not one). The fallback is reported, not silent.
+fn record_variance(
+    residual: &ResidualError,
+    pred: f64,
+    lag: Option<mantra_types::ObservedLag>,
+    endpoint: usize,
+    notes: &mut UnavailableNotes,
+) -> f64 {
+    if let ResidualError::Custom(custom) = residual {
+        use mantra_model::LikelihoodFamily as F;
+        if !matches!(
+            custom.family,
+            F::BernoulliLogit | F::ExponentialTte | F::HiddenMarkovLikelihood
+        ) && custom.aggregate.is_none()
+        {
+            match ObservationLaw::new(residual, pred, lag).variance() {
+                Ok(v) => return v,
+                Err(reason) => notes.note(
+                    endpoint,
+                    "variance",
+                    format!("fell back to the inverse Fisher weight: {reason}"),
+                ),
+            }
+        }
+    }
+    residual.variance(pred, lag)
+}
+
+/// The generalized residuals of one observed record.
+#[derive(Default)]
+struct GeneralizedResiduals {
+    dev_res: Option<f64>,
+    geodesic: Option<f64>,
+    pit: Option<(f64, f64, f64, f64)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn generalized_residuals(
+    residual: &ResidualError,
+    ipred_raw: f64,
+    ipred: f64,
+    y: f64,
+    lag: Option<mantra_types::ObservedLag>,
+    endpoint: usize,
+    keyed: (u64, &SubjectId, usize),
+    notes: &mut UnavailableNotes,
+) -> GeneralizedResiduals {
+    let mut out = GeneralizedResiduals::default();
+    let sign = if y >= ipred { 1.0 } else { -1.0 };
+    match residual {
+        ResidualError::Custom(custom) => {
+            if matches!(
+                custom.family,
+                mantra_model::LikelihoodFamily::HiddenMarkovLikelihood
+            ) || custom.aggregate.is_some()
+            {
+                return out;
+            }
+            let law = ObservationLaw::new(residual, ipred_raw, lag);
+            match law.unit_deviance(y) {
+                Ok(d) => out.dev_res = Some(sign * d.sqrt()),
+                Err(reason) => notes.note(endpoint, "dev_res", reason),
+            }
+            match law.twice_kl(y) {
+                Ok(d) => out.geodesic = Some(sign * d.sqrt()),
+                Err(reason) => notes.note(endpoint, "geodesic_residual", reason),
+            }
+            if law.support() == Ok(Support::Discrete) {
+                match law.pit_interval(y) {
+                    Ok((lower, upper)) => {
+                        let mut rng = KeyedRng::new(
+                            keyed.0,
+                            None,
+                            0,
+                            &keyed.1 .0,
+                            &format!("pit:{}", keyed.2),
+                        );
+                        let u = lower + rng.sample_uniform() * (upper - lower);
+                        out.pit = Some((lower, upper, u, standard_normal_quantile(u)));
+                    }
+                    Err(reason) => notes.note(endpoint, "pit", reason),
+                }
+            }
+        }
+        ResidualError::LogNormal { sigma_log } => {
+            if y > 0.0 && ipred > 0.0 && *sigma_log > 0.0 {
+                let z = (y.ln() - ipred.ln()) / sigma_log;
+                out.dev_res = Some(z);
+                out.geodesic = Some(z);
+            } else {
+                notes.note(
+                    endpoint,
+                    "dev_res",
+                    "log-normal residual needs y > 0 and IPRED > 0".into(),
+                );
+            }
+        }
+        gaussian => {
+            let sd = gaussian.variance(ipred_raw, lag).sqrt();
+            if sd > 0.0 {
+                let z = (y - ipred) / sd;
+                out.dev_res = Some(z);
+                out.geodesic = Some(z);
+            }
+        }
+    }
+    out
+}
+
 /// Computes simulation-based NPDE per subject.
 #[allow(clippy::needless_range_loop)]
+#[allow(clippy::too_many_arguments)]
 fn compute_subject_npde(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     observed_indices: &[usize],
     observed_values: &[f64],
+    discrete: &[bool],
+    source_rows: &[usize],
     replicates: usize,
     base_seed: u64,
     generic_ode_solver: GenericOdeSolverPolicy,
@@ -477,73 +669,107 @@ fn compute_subject_npde(
         simulated_replicates.push(sim_obs);
     }
 
-    // 2. Compute empirical mean and covariance of simulated replicates
-    let mut mean_sim = vec![0.0; n_obs];
-    for sim in &simulated_replicates {
-        for (i, &val) in sim.iter().enumerate() {
-            mean_sim[i] += val;
-        }
-    }
-    for val in &mut mean_sim {
-        *val /= replicates as f64;
-    }
+    // 2. Continuous rows are decorrelated jointly (Gaussian); discrete rows are not: a Gaussian
+    // Cholesky transform of integer-valued data has no meaning and turns ties into spurious ranks.
+    let continuous: Vec<usize> = (0..n_obs).filter(|&i| !discrete[i]).collect();
+    let mut npdes = vec![f64::NAN; n_obs];
 
-    let mut cov_sim = vec![vec![0.0; n_obs]; n_obs];
-    for sim in &simulated_replicates {
-        for i in 0..n_obs {
-            let diff_i = sim[i] - mean_sim[i];
-            for j in 0..n_obs {
-                let diff_j = sim[j] - mean_sim[j];
-                cov_sim[i][j] += diff_i * diff_j;
+    if !continuous.is_empty() {
+        let m = continuous.len();
+        let sims: Vec<Vec<f64>> = simulated_replicates
+            .iter()
+            .map(|sim| continuous.iter().map(|&i| sim[i]).collect())
+            .collect();
+        let obs: Vec<f64> = continuous.iter().map(|&i| observed_values[i]).collect();
+
+        let mut mean_sim = vec![0.0; m];
+        for sim in &sims {
+            for (i, &val) in sim.iter().enumerate() {
+                mean_sim[i] += val;
             }
         }
-    }
-    let denom = if replicates > 1 {
-        (replicates - 1) as f64
-    } else {
-        1.0
-    };
-    for i in 0..n_obs {
-        for j in 0..n_obs {
-            cov_sim[i][j] /= denom;
-            if i == j {
-                cov_sim[i][i] = cov_sim[i][i].max(1e-12) + 1e-10;
+        for val in &mut mean_sim {
+            *val /= replicates as f64;
+        }
+
+        let mut cov_sim = vec![vec![0.0; m]; m];
+        for sim in &sims {
+            for i in 0..m {
+                let diff_i = sim[i] - mean_sim[i];
+                for j in 0..m {
+                    let diff_j = sim[j] - mean_sim[j];
+                    cov_sim[i][j] += diff_i * diff_j;
+                }
             }
+        }
+        let denom = if replicates > 1 {
+            (replicates - 1) as f64
+        } else {
+            1.0
+        };
+        for i in 0..m {
+            for j in 0..m {
+                cov_sim[i][j] /= denom;
+                if i == j {
+                    cov_sim[i][i] = cov_sim[i][i].max(1e-12) + 1e-10;
+                }
+            }
+        }
+
+        // Decorrelate observed and simulated data via Cholesky L: V = L L^T => L^{-1} (y - mean)
+        let lower = cholesky(&cov_sim)?;
+        let y_diff: Vec<f64> = obs.iter().zip(&mean_sim).map(|(&y, &mu)| y - mu).collect();
+        let y_star = solve_cholesky_forward_substitution(&lower, &y_diff)?;
+
+        let mut sim_stars = Vec::with_capacity(replicates);
+        for sim in &sims {
+            let diff: Vec<f64> = sim.iter().zip(&mean_sim).map(|(&v, &mu)| v - mu).collect();
+            sim_stars.push(solve_cholesky_forward_substitution(&lower, &diff)?);
+        }
+
+        // Empirical percentile pde and npde = Phi^{-1}(pde)
+        for (slot, &i) in continuous.iter().enumerate() {
+            let mut count_less = 0;
+            let mut count_equal = 0;
+            for star in &sim_stars {
+                if star[slot] < y_star[slot] {
+                    count_less += 1;
+                } else if (star[slot] - y_star[slot]).abs() < 1e-12 {
+                    count_equal += 1;
+                }
+            }
+            // Continuous continuity-corrected empirical quantile estimator
+            let pde =
+                (count_less as f64 + 0.5 * count_equal as f64 + 0.5) / (replicates as f64 + 1.0);
+            npdes[i] = standard_normal_quantile(pde);
         }
     }
 
-    // 3. Decorrelate observed and simulated data via Cholesky L: V = L L^T => L^{-1} (y - mean)
-    let lower = cholesky(&cov_sim)?;
-    let y_diff: Vec<f64> = observed_values
-        .iter()
-        .zip(&mean_sim)
-        .map(|(&y, &m)| y - m)
-        .collect();
-    let y_star = solve_cholesky_forward_substitution(&lower, &y_diff)?;
-
-    let mut sim_stars = Vec::with_capacity(replicates);
-    for sim in &simulated_replicates {
-        let diff: Vec<f64> = sim.iter().zip(&mean_sim).map(|(&s, &m)| s - m).collect();
-        let star = solve_cholesky_forward_substitution(&lower, &diff)?;
-        sim_stars.push(star);
-    }
-
-    // 4. Compute empirical percentile pde and npde = Phi^{-1}(pde)
-    let mut npdes = Vec::with_capacity(n_obs);
-    for i in 0..n_obs {
-        let mut count_less = 0;
-        let mut count_equal = 0;
-        for star in &sim_stars {
-            if star[i] < y_star[i] {
-                count_less += 1;
-            } else if (star[i] - y_star[i]).abs() < 1e-12 {
-                count_equal += 1;
+    // 3. Discrete rows: randomized ranks. With `less` simulated values below the observation and
+    // `equal` ties, `pde = (less + U (equal + 1)) / (K + 1)` with `U ~ U(0, 1)` is exactly uniform
+    // under the model (the observation is exchangeable with the K replicates), where mid-ranks are
+    // not: a tied atom always maps to the same interior point.
+    for i in (0..n_obs).filter(|&i| discrete[i]) {
+        let y = observed_values[i];
+        let mut less = 0usize;
+        let mut equal = 0usize;
+        for sim in &simulated_replicates {
+            if (sim[i] - y).abs() < 1e-9 {
+                equal += 1;
+            } else if sim[i] < y {
+                less += 1;
             }
         }
-        // Continuous continuity-corrected empirical quantile estimator
-        let pde = (count_less as f64 + 0.5 * count_equal as f64 + 0.5) / (replicates as f64 + 1.0);
-        let npde = standard_normal_quantile(pde);
-        npdes.push(npde);
+        let mut rng = KeyedRng::new(
+            base_seed,
+            None,
+            0,
+            &subject.subject.0,
+            &format!("npde_tie:{}", source_rows[i]),
+        );
+        let pde =
+            (less as f64 + rng.sample_uniform() * (equal as f64 + 1.0)) / (replicates as f64 + 1.0);
+        npdes[i] = standard_normal_quantile(pde);
     }
 
     Ok(npdes)
@@ -661,6 +887,12 @@ pub fn compute_population_diagnostics(
     let mut subject_posterior_variances: Vec<Vec<f64>> = Vec::with_capacity(ordered_subjects.len());
 
     let base_seed = config.npde_seed.unwrap_or(20260901);
+    let mut notes = UnavailableNotes {
+        endpoints: (0..model.endpoint_count())
+            .map(|e| (model.endpoint_count() > 1).then(|| model.endpoints[e].id.clone()))
+            .collect(),
+        ..UnavailableNotes::default()
+    };
 
     for subject_events in &ordered_subjects {
         let subject_eval = eval_map.get(&subject_events.subject).ok_or_else(|| {
@@ -753,6 +985,8 @@ pub fn compute_population_diagnostics(
         let mut ipred_obs = Vec::new();
         let mut j_obs = Vec::new();
         let mut var_obs = Vec::new();
+        let mut discrete_obs = Vec::new();
+        let mut source_rows_obs = Vec::new();
 
         for (idx, row) in ipred_sens.iter().enumerate() {
             if row.prediction.record_state == PredictionRecordState::Observed {
@@ -776,8 +1010,21 @@ pub fn compute_population_diagnostics(
                         .map(|&d| d * d_mu_d_pred)
                         .collect();
                     j_obs.push(eta_sens);
-                    let v = residual.variance(pred_raw, row.prediction.lag);
+                    let v = record_variance(
+                        &residual,
+                        pred_raw,
+                        row.prediction.lag,
+                        row.prediction.endpoint,
+                        &mut notes,
+                    );
                     var_obs.push(v);
+                    discrete_obs.push(
+                        matches!(&residual, ResidualError::Custom(_))
+                            && ObservationLaw::new(&residual, pred_raw, row.prediction.lag)
+                                .support()
+                                == Ok(Support::Discrete),
+                    );
+                    source_rows_obs.push(row.prediction.source_row);
                 }
             }
         }
@@ -792,6 +1039,8 @@ pub fn compute_population_diagnostics(
                 subject_events,
                 &observed_indices,
                 &y_obs,
+                &discrete_obs,
+                &source_rows_obs,
                 config.npde_replicates,
                 base_seed,
                 policy.generic_ode_solver,
@@ -900,7 +1149,7 @@ pub fn compute_population_diagnostics(
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
-            let (res, ires, wres, iwres, cwres, pde, npde, leverage, geodesic) =
+            let (res, ires, wres, iwres, cwres, pde, npde, leverage, geodesic, general) =
                 if state == PredictionRecordState::Observed && obs.is_some() {
                     let y = match obs {
                         Some(val) => val,
@@ -908,10 +1157,17 @@ pub fn compute_population_diagnostics(
                     };
                     let res_val = y - pred_val;
                     let ires_val = y - ipred_val;
-                    let pred_sd = residual.variance(pred_raw, p_row.lag).sqrt();
-                    let ipred_sd = resolved_residual
-                        .variance(ipred_raw, ip_row.prediction.lag)
-                        .sqrt();
+                    let endpoint = ip_row.prediction.endpoint;
+                    let pred_sd =
+                        record_variance(residual, pred_raw, p_row.lag, endpoint, &mut notes).sqrt();
+                    let ipred_sd = record_variance(
+                        &resolved_residual,
+                        ipred_raw,
+                        ip_row.prediction.lag,
+                        endpoint,
+                        &mut notes,
+                    )
+                    .sqrt();
                     let wres_val = if pred_sd > 0.0 {
                         res_val / pred_sd
                     } else {
@@ -936,12 +1192,21 @@ pub fn compute_population_diagnostics(
                     let pde_val = npde_val.map(normal_cdf);
                     let lev_val = leverages.get(obs_counter).copied();
 
-                    let geo_val = if y > 0.0 && ipred_val > 0.0 && ipred_sd > 0.0 {
-                        let scale = ipred_sd / ipred_val;
-                        Some((y.ln() - ipred_val.ln()) / scale)
-                    } else {
-                        None
-                    };
+                    let general = generalized_residuals(
+                        &resolved_residual,
+                        ipred_raw,
+                        ipred_val,
+                        y,
+                        ip_row.prediction.lag,
+                        endpoint,
+                        (
+                            base_seed,
+                            &subject_events.subject,
+                            ip_row.prediction.source_row,
+                        ),
+                        &mut notes,
+                    );
+                    let geo_val = general.geodesic;
 
                     obs_counter += 1;
                     (
@@ -954,9 +1219,21 @@ pub fn compute_population_diagnostics(
                         npde_val,
                         lev_val,
                         geo_val,
+                        general,
                     )
                 } else {
-                    (None, None, None, None, None, None, None, None, None)
+                    (
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        GeneralizedResiduals::default(),
+                    )
                 };
 
             all_residuals.push(ResidualRecord {
@@ -978,6 +1255,11 @@ pub fn compute_population_diagnostics(
                 npde,
                 geometric_leverage: leverage,
                 geodesic_residual: geodesic,
+                dev_res: general.dev_res,
+                pit_lower: general.pit.map(|p| p.0),
+                pit_upper: general.pit.map(|p| p.1),
+                rpit: general.pit.map(|p| p.2),
+                rpit_normal: general.pit.map(|p| p.3),
             });
         }
     }
@@ -1144,6 +1426,7 @@ pub fn compute_population_diagnostics(
         geometry_metric:
             "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
                 .into(),
+        residual_definitions: Some(RESIDUAL_DEFINITIONS.into()),
     };
 
     let variability = extract_parameter_variabilities(model);
@@ -1173,6 +1456,7 @@ pub fn compute_population_diagnostics(
         subjects: subject_diagnostics,
         residuals: all_residuals,
         provenance,
+        unavailable_residuals: notes.into_report(),
         variability,
         kappa_shrinkage: None,
         kappa_group_shrinkage: None,
@@ -1252,6 +1536,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
              and eta_level_diagnostics_computed (issue #52 Stage 4)"
                 .into(),
         geometry_metric: "not computed for an occasion-level model (issue #52 Stage 4)".into(),
+        residual_definitions: None,
     };
 
     Ok(PopulationDiagnostics {
@@ -1274,6 +1559,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
         subjects: Vec::new(),
         residuals: Vec::new(),
         provenance,
+        unavailable_residuals: Vec::new(),
         variability: Vec::new(),
         kappa_shrinkage: Some(report),
         // This function only ever runs on a model with no group-level block (the CLI's own
@@ -1389,6 +1675,7 @@ pub fn compute_population_diagnostics_for_group_block(
         geometry_metric: "not computed for a group-level model (issue #81 axis 1 item C, phase \
                           C-xv)"
             .into(),
+        residual_definitions: None,
     };
 
     Ok(PopulationDiagnostics {
@@ -1407,6 +1694,7 @@ pub fn compute_population_diagnostics_for_group_block(
         subjects: Vec::new(),
         residuals: Vec::new(),
         provenance,
+        unavailable_residuals: Vec::new(),
         variability: Vec::new(),
         kappa_shrinkage: None,
         kappa_group_shrinkage: Some(report),
@@ -1688,6 +1976,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         geometry_metric: "not computed for a group+occasion model (issue #81 axis 1 item C, \
                           phase C-xv)"
             .into(),
+        residual_definitions: None,
     };
 
     Ok(PopulationDiagnostics {
@@ -1706,6 +1995,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         subjects: Vec::new(),
         residuals: Vec::new(),
         provenance,
+        unavailable_residuals: Vec::new(),
         variability: Vec::new(),
         kappa_shrinkage: Some(occasion_report),
         kappa_group_shrinkage: Some(group_report),

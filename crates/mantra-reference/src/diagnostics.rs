@@ -174,6 +174,122 @@ near-zero eigenvalue {lambda} (matrix is not positive definite to working precis
     Ok(diagonal)
 }
 
+// ---- generalized residuals (issue #67) ---------------------------------------------------------
+//
+// Oracles for the deviance, geodesic (KL) and randomized-PIT residuals of non-Gaussian and discrete
+// endpoints. Production derives each from the record's own log-density with a numeric saturation
+// search and an enumerated or integrated law; these are the textbook closed forms and direct
+// natural-scale sums over `reference_log_density`, sharing nothing with that path.
+
+fn xlogy(x: f64, y: f64) -> f64 {
+    if x == 0.0 {
+        0.0
+    } else {
+        x * y.ln()
+    }
+}
+
+/// `2 [ell(y | y) - ell(y | mu)]` for `Poisson(mu)`.
+pub fn reference_poisson_unit_deviance(y: f64, mu: f64) -> f64 {
+    2.0 * (xlogy(y, y / mu) - (y - mu))
+}
+
+/// The same for `Bernoulli(p)`, `y` in `{0, 1}`: the saturated likelihood is one.
+pub fn reference_bernoulli_unit_deviance(y: f64, p: f64) -> f64 {
+    -2.0 * (xlogy(y, p) + xlogy(1.0 - y, 1.0 - p))
+}
+
+/// The same for `Binomial(n, theta)`.
+pub fn reference_binomial_unit_deviance(y: f64, n: f64, theta: f64) -> f64 {
+    2.0 * (xlogy(y, y / (n * theta)) + xlogy(n - y, (n - y) / (n * (1.0 - theta))))
+}
+
+/// The same for the mean-`mu`, dispersion-`phi` negative binomial (`Var = mu + mu^2 / phi`).
+pub fn reference_negative_binomial_unit_deviance(y: f64, mu: f64, phi: f64) -> f64 {
+    2.0 * (xlogy(y, y / mu) - (y + phi) * ((y + phi) / (mu + phi)).ln())
+}
+
+/// The same for a gamma with mean `mu` and shape `alpha`.
+pub fn reference_gamma_unit_deviance(y: f64, mu: f64, alpha: f64) -> f64 {
+    2.0 * alpha * ((y - mu) / mu - (y / mu).ln())
+}
+
+/// The same for `Normal(mu, sigma)` with `sigma` held fixed.
+pub fn reference_normal_unit_deviance(y: f64, mu: f64, sigma: f64) -> f64 {
+    ((y - mu) / sigma).powi(2)
+}
+
+/// The same for a Cauchy of fixed scale, `2 ln(1 + z^2)`, and the KL of two Cauchy laws of equal scale
+/// (Chyzak and Nielsen), `2 KL = 2 ln(1 + z^2 / 4)`.
+pub fn reference_cauchy_unit_deviance_and_twice_kl(y: f64, mu: f64, sigma: f64) -> (f64, f64) {
+    let z = (y - mu) / sigma;
+    (2.0 * (1.0 + z * z).ln(), 2.0 * (1.0 + z * z / 4.0).ln())
+}
+
+/// The pmf of a discrete library family at each integer of `start ..= end`, by natural-scale
+/// summation of [`crate::distributions::reference_log_density`].
+pub fn reference_pmf(
+    family: mantra_model::DistributionFamily,
+    params: &[f64],
+    start: i64,
+    end: i64,
+) -> Result<Vec<f64>, String> {
+    (start..=end)
+        .map(|k| {
+            crate::distributions::reference_log_density(family, k as f64, params).map(f64::exp)
+        })
+        .collect()
+}
+
+/// `(F(y-), F(y))` for an integer-valued observation, by direct summation of the pmf from `start`.
+pub fn reference_discrete_pit_interval(
+    family: mantra_model::DistributionFamily,
+    params: &[f64],
+    start: i64,
+    y: i64,
+) -> Result<(f64, f64), String> {
+    if y < start {
+        return Ok((0.0, 0.0));
+    }
+    let pmf = reference_pmf(family, params, start, y)?;
+    let upper: f64 = pmf.iter().sum();
+    Ok((upper - pmf[pmf.len() - 1], upper))
+}
+
+/// `KL(p || q)` between two members of a discrete family (`p_params`, `q_params`) over the integers
+/// of `start ..= end`; the caller chooses `end` so the truncated mass is negligible.
+pub fn reference_discrete_kl(
+    family: mantra_model::DistributionFamily,
+    p_params: &[f64],
+    q_params: &[f64],
+    start: i64,
+    end: i64,
+) -> Result<f64, String> {
+    let mut kl = 0.0;
+    for k in start..=end {
+        let lp = crate::distributions::reference_log_density(family, k as f64, p_params)?;
+        let lq = crate::distributions::reference_log_density(family, k as f64, q_params)?;
+        kl += lp.exp() * (lp - lq);
+    }
+    Ok(kl)
+}
+
+/// The normal score `Phi^{-1}(lower + draw (upper - lower))` of a randomized PIT, by bisection of
+/// the reference normal CDF (independent of production's rational-approximation quantile).
+pub fn reference_randomized_pit_score(lower: f64, upper: f64, draw: f64) -> f64 {
+    let u = lower + draw * (upper - lower);
+    let (mut lo, mut hi) = (-40.0_f64, 40.0_f64);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if crate::likelihood::reference_normal_cdf(mid) < u {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
 /// Independent calculation of eta-shrinkage and epsilon-shrinkage.
 pub fn reference_shrinkage(ebes: &[f64], omega_variance: f64) -> (f64, f64) {
     let n = ebes.len() as f64;

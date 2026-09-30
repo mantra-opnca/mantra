@@ -26,6 +26,13 @@
             "null"
           ]
         },
+        "residual_definitions": {
+          "description": "The definitions behind the generalized residuals (Pearson variance, deviance, geodesic/KL,\nrandomized PIT); `None` where the report computes no residuals.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "shrinkage_definition": {
           "type": "string"
         }
@@ -1665,6 +1672,14 @@
             "null"
           ]
         },
+        "dev_res": {
+          "description": "Deviance residual `sign(y - IPRED) sqrt(2 [ell(y | y) - ell(y | IPRED)])`, residual\nparameters held at their fitted values.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "endpoint": {
           "description": "The endpoint this record was observed on; populated only for multi-endpoint models\n(issue #46), so single-endpoint reports are unchanged.",
           "type": [
@@ -1673,6 +1688,7 @@
           ]
         },
         "geodesic_residual": {
+          "description": "`sign(y - IPRED) sqrt(2 KL(p_y || p_IPRED))`, where `p_y` is the member of the endpoint's\nfamily whose mean is `y` (the point mass at `y` on the edge of a discrete support).",
           "format": "double",
           "type": [
             "number",
@@ -1728,6 +1744,21 @@
             "null"
           ]
         },
+        "pit_lower": {
+          "description": "Discrete endpoints only: the conditional probability-integral-transform interval\n`[F(y-), F(y)]` given the EBEs.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pit_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "pred": {
           "format": "double",
           "type": [
@@ -1739,6 +1770,21 @@
           "$ref": "#/$defs/PredictionRecordState"
         },
         "res": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rpit": {
+          "description": "Randomized PIT `u ~ U(F(y-), F(y))` and its normal score `Phi^{-1}(u)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rpit_normal": {
           "format": "double",
           "type": [
             "number",
@@ -2205,6 +2251,36 @@
       ],
       "type": "object"
     },
+    "UnavailableResidual": {
+      "additionalProperties": false,
+      "description": "A residual that could not be produced for some records, with the reason. Never a silent `None`\nor a substituted number: the affected records carry `None` and are counted here.",
+      "properties": {
+        "affected_records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "residual": {
+          "description": "`dev_res`, `geodesic_residual`, `pit`, or `variance` (an exact variance that fell back to the\ninverse Fisher weight).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "residual",
+        "reason",
+        "affected_records"
+      ],
+      "type": "object"
+    },
     "VariabilityProvenance": {
       "additionalProperties": false,
       "description": "Declares provenance for a parameter variability report.",
@@ -2233,7 +2309,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.diagnostics-report/v1alpha1",
+  "$id": "mantra.diagnostics-report/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "Complete population diagnostics report.",
@@ -2297,11 +2373,18 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.diagnostics-report/v1alpha1"
+      "const": "mantra.diagnostics-report/v1alpha2"
     },
     "subjects": {
       "items": {
         "$ref": "#/$defs/SubjectDiagnostic"
+      },
+      "type": "array"
+    },
+    "unavailable_residuals": {
+      "description": "Residuals that could not be produced for some records, and why (issue #67).",
+      "items": {
+        "$ref": "#/$defs/UnavailableResidual"
       },
       "type": "array"
     },
