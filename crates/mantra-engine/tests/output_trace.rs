@@ -974,3 +974,55 @@ fn mammillary_absorption_stage_amounts_are_consistent_with_the_prediction() {
         }
     }
 }
+
+#[test]
+fn marker_and_categorical_series_are_read_as_of_each_row_and_side() {
+    // Marker: CL_i = 4 (1 + 0.4 ADA); ADA is 0 until its first occurrence at t = 6 (the marker
+    // record is ordered before the observation sharing that timestamp).
+    let marker_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "ADA", "value": {"type": "marker"}, "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 1, json!({"kind": "series_event", "series": "ADA"})),
+            iv_record(6.0, 1, 2, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let cl_row = json!([{"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}]);
+    let typical = |path: &str, events: &serde_json::Value, schedule: serde_json::Value| {
+        run_on(path, events.clone(), &base(schedule, cl_row.clone())).unwrap()
+    };
+    let marker = "validation/categorical_covariates/fixtures/truth_marker.model.json";
+    let time = |side: &str, t: f64| json!({"kind": "times", "values": [t], "event_side": side});
+    assert!((value(&typical(marker, &marker_events, time("after", 3.0)), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!((value(&typical(marker, &marker_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!((value(&typical(marker, &marker_events, time("after", 6.0)), 0, "cl") - 5.6).abs() < 1e-12);
+    let by_record = |side: &str| {
+        typical(
+            marker,
+            &marker_events,
+            json!({"kind": "events", "selector": {"record_classes": ["series_event"]}, "record_side": side}),
+        )
+    };
+    assert!((value(&by_record("before"), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!((value(&by_record("after"), 0, "cl") - 5.6).abs() < 1e-12);
+
+    // Categorical: FORM A -> B at t = 6; CL_i = 4 * (1 if A else 1.35).
+    let form_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "FORM", "value": {"type": "categorical", "levels": ["A", "B"]},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "series_event", "series": "FORM", "value": "A"})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "series_event", "series": "FORM", "value": "B"})),
+            iv_record(6.0, 1, 3, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let form = "validation/categorical_covariates/fixtures/truth_form.model.json";
+    assert!((value(&typical(form, &form_events, time("after", 3.0)), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!((value(&typical(form, &form_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!((value(&typical(form, &form_events, time("after", 6.0)), 0, "cl") - 5.4).abs() < 1e-12);
+}

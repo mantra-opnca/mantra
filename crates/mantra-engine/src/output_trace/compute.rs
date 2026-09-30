@@ -179,20 +179,6 @@ fn validate(
         ));
     }
     validate_schedule(&request.schedule, plan)?;
-    if (!plan.series_backed_categorical_covariates.is_empty()
-        || !plan.has_covariate_occurred_series.is_empty())
-        && request
-            .row_quantities
-            .iter()
-            .any(|q| matches!(q.source, RowSource::IndividualParameter { .. }))
-    {
-        return Err(MantraError::Unsupported(
-            "individual_parameter rows do not yet support series-backed categorical covariates \
-             or has_covariate_occurred markers"
-                .into(),
-        ));
-    }
-
     match &request.context {
         TraceContext::TypicalForSubject => {}
         TraceContext::ExplicitLatents { subjects } => {
@@ -993,6 +979,27 @@ fn evaluate_subject(
         }
         series_changes.push((id.clone(), points));
     }
+    // `has_covariate_occurred` markers and series-backed categorical equality leaves reach the
+    // tape as 0/1 synthetic ids; the ordinary kernels read them from this same merged queue, so
+    // the trace does too. Before an id's first occurrence nothing is in force and the bound
+    // plan's own default stands (0.0 for a marker, unresolved for a categorical equality).
+    let mut implicit: BTreeMap<SemanticId, Vec<crate::covariates::CovariateChangePoint>> =
+        BTreeMap::new();
+    for breakpoint in crate::covariates::merged_series_breakpoints(plan, subject)? {
+        if plan.series_backed_covariates.contains_key(&breakpoint.id) {
+            continue;
+        }
+        implicit.entry(breakpoint.id).or_default().push(
+            crate::covariates::CovariateChangePoint {
+                time: breakpoint.time,
+                order: breakpoint.order,
+                source_row: breakpoint.source_row,
+                value: breakpoint.value,
+            },
+        );
+    }
+    let implicit_changes: Vec<_> = implicit.into_iter().collect();
+    let categorical_changes = crate::covariates::merged_categorical_series_breakpoints(plan, subject)?;
     let needs_predictions = request
         .row_quantities
         .iter()
@@ -1007,7 +1014,17 @@ fn evaluate_subject(
     let mut out = Vec::with_capacity(specs.len());
     for (row, spec) in specs.iter().enumerate() {
         let mut values: Vec<Option<QuantityValue>> = vec![None; request.row_quantities.len()];
-        let overlay = series_values_at(&series_changes, spec);
+        let row_plan = if categorical_changes.is_empty() {
+            Ok(None)
+        } else {
+            bound_plan
+                .with_categorical_covariates(&categorical_levels_at(&categorical_changes, spec))
+                .map(Some)
+        };
+        let overlay = series_values_at(&series_changes, spec, false).and_then(|mut values| {
+            values.extend(series_values_at(&implicit_changes, spec, true)?);
+            Ok(values)
+        });
         for &i in &resolved.order {
             let quantity = &request.row_quantities[i];
             let unit = resolved.symbols[i].clone();
@@ -1073,9 +1090,10 @@ fn evaluate_subject(
                                 parameter.0
                             ),
                         )),
-                        Some(state) => match &overlay {
-                            Err(e) => Err((ValueStatus::Failed, e.to_string())),
-                            Ok(overlay) => {
+                        Some(state) => match (&overlay, &row_plan) {
+                            (Err(e), _) | (_, Err(e)) => Err((ValueStatus::Failed, e.to_string())),
+                            (Ok(overlay), Ok(row_plan)) => {
+                                let bound_plan = row_plan.as_ref().unwrap_or(bound_plan);
                                 let (mut fixed, random) = bound_plan.seed_fixed_and_random(&eta);
                                 let dimension =
                                     fixed.values().next().map_or(0, DualNumber::dimension);
@@ -1163,45 +1181,71 @@ fn named_amounts(
 /// The value of each numeric series-backed covariate in force at a row: the latest breakpoint at
 /// or before the row under the total event order (`execution_order`'s key), with the row placed
 /// just before or just after its anchoring record (or the whole timestamp for a time row).
+/// Whether a change point at `(time, order, source_row)` is in force at the row `spec`.
+fn change_in_force(time: f64, order: Option<i32>, source_row: usize, spec: &RowSpec) -> bool {
+    match spec.key {
+        Some((anchor_order, anchor_row)) => {
+            let key = (order.unwrap_or(0), source_row);
+            let anchor = (anchor_order, anchor_row);
+            match time.total_cmp(&spec.time) {
+                std::cmp::Ordering::Less => true,
+                std::cmp::Ordering::Greater => false,
+                std::cmp::Ordering::Equal => match spec.side {
+                    Side::Before => key < anchor,
+                    Side::After => key <= anchor,
+                },
+            }
+        }
+        None => match spec.side {
+            Side::Before => time < spec.time,
+            Side::After => time <= spec.time,
+        },
+    }
+}
+
 fn series_values_at(
     changes: &[(SemanticId, Vec<crate::covariates::CovariateChangePoint>)],
     spec: &RowSpec,
+    lenient: bool,
 ) -> Result<BTreeMap<SemanticId, f64>> {
     let mut values = BTreeMap::new();
     for (id, points) in changes {
         let mut current: Option<f64> = None;
         for point in points {
-            let in_force = match spec.key {
-                Some((order, source_row)) => {
-                    let key = (point.order.unwrap_or(0), point.source_row);
-                    let anchor = (order, source_row);
-                    match point.time.total_cmp(&spec.time) {
-                        std::cmp::Ordering::Less => true,
-                        std::cmp::Ordering::Greater => false,
-                        std::cmp::Ordering::Equal => match spec.side {
-                            Side::Before => key < anchor,
-                            Side::After => key <= anchor,
-                        },
-                    }
-                }
-                None => match spec.side {
-                    Side::Before => point.time < spec.time,
-                    Side::After => point.time <= spec.time,
-                },
-            };
-            if in_force {
+            if change_in_force(point.time, point.order, point.source_row, spec) {
                 current = Some(point.value);
             }
         }
-        let value = current.ok_or_else(|| {
-            validation(format!(
-                "series-backed covariate `{}` has no value in force at t = {}",
-                id.0, spec.time
-            ))
-        })?;
-        values.insert(id.clone(), value);
+        match (current, lenient) {
+            (Some(value), _) => {
+                values.insert(id.clone(), value);
+            }
+            (None, true) => {}
+            (None, false) => {
+                return Err(validation(format!(
+                    "series-backed covariate `{}` has no value in force at t = {}",
+                    id.0, spec.time
+                )))
+            }
+        }
     }
     Ok(values)
+}
+
+/// The level of each series-backed categorical covariate in force at the row `spec`; an id with
+/// no occurrence yet is left out, so its `categorical_select` stays unresolved and the requested
+/// value fails visibly rather than taking an invented level.
+fn categorical_levels_at(
+    changes: &[crate::covariates::CategoricalCovariateBreakpoint],
+    spec: &RowSpec,
+) -> BTreeMap<SemanticId, String> {
+    let mut levels = BTreeMap::new();
+    for change in changes {
+        if change_in_force(change.time, change.order, change.source_row, spec) {
+            levels.insert(change.id.clone(), change.value.clone());
+        }
+    }
+    levels
 }
 
 /// Log-likelihood of the row's source record alone, scored by the error model of the endpoint it
