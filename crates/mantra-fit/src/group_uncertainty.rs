@@ -275,6 +275,9 @@ pub fn estimate_group_parameter_uncertainty(
                 connection_corrected_draw(&coordinates, &metric, connection, &normal, 1.0)
             }
             (DrawConstruction::ConnectionAware, None) => unreachable!(),
+            (DrawConstruction::SamplingImportanceResampling, _) => {
+                unreachable!("rejected by request validation")
+            }
         }
         .and_then(|draw_coordinates| {
             let point = field.parameter_point_at(&draw_coordinates)?;
@@ -466,6 +469,7 @@ pub fn estimate_group_parameter_uncertainty(
             draw_approximation: request.draws.as_ref().map(|draws| match draws.construction {
                 DrawConstruction::Affine => "tangent Gaussian with affine coordinate retraction",
                 DrawConstruction::ConnectionAware => "second-order Levi-Civita connection correction to the tangent Gaussian; not a Riemannian normal distribution",
+                DrawConstruction::SamplingImportanceResampling => unreachable!("rejected by request validation"),
             }.into()),
             sampling_stream: request.draws.as_ref().map(|_| "KeyedRng(seed, draw, __population__, tangent_standard_normal)".into()),
             d_ofv_assessment: if request.d_ofv.is_some() {

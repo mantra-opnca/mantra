@@ -1,0 +1,424 @@
+{
+  "$defs": {
+    "DofvQualificationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "description": "One-sided DKW tail probability, e.g. 0.01 for a 99% band.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha"
+      ],
+      "type": "object"
+    },
+    "MetricRegularizationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_attempts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "initial_relative_ridge",
+        "multiplier",
+        "maximum_attempts"
+      ],
+      "type": "object"
+    },
+    "SirAdaptation": {
+      "oneOf": [
+        {
+          "description": "Every iteration reuses the initial proposal (times any inflation state).",
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Next proposal: normal in natural space centred at the fixed fitted point with covariance\nequal to the normalized-weight second moment of all evaluated candidates about that point,\n`sum_i w_i (x_i - x_hat)(x_i - x_hat)^T`. Uses every evaluated candidate's weight (failed\ncandidates carry weight zero) and never moves the fitted mode or the dOFV reference.",
+          "properties": {
+            "kind": {
+              "const": "weighted_second_moment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Compatibility policy: Box-Cox transforms fitted from the resampled vectors, normal in\nBox-Cox space centred at the transformed fitted point, covariance the plain sample\ncovariance of the resampled vectors in that space, optionally with pairwise correlations\ncapped.",
+          "properties": {
+            "correlation_cap": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "resample_box_cox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirFirstProposalPolicy": {
+      "oneOf": [
+        {
+          "description": "Use the first proposal as built; an under-dispersed one is diagnosed and reported, and\nmakes the result unqualified.",
+          "properties": {
+            "kind": {
+              "const": "accept",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Screen the first iteration's proposal before accepting it: while its dOFV curve is\nsignificantly below chi-square (under-dispersed), widen its variance by\n`max(D / mean(dOFV), 1.25)` (each step at most `maximum_factor`) and redraw the\niteration's candidates from a fresh stream, up to `maximum_attempts` attempts. Every\nscreened candidate stays in `candidate_counts`; the accepted attempt is iteration 1.",
+          "properties": {
+            "kind": {
+              "const": "screen_and_inflate",
+              "type": "string"
+            },
+            "maximum_attempts": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maximum_factor": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum_attempts",
+            "maximum_factor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirMeasure": {
+      "description": "The measure the importance weights are stated against.",
+      "oneOf": [
+        {
+          "const": "natural",
+          "description": "Lebesgue measure on the natural parameter vector: `w = exp(-dOFV/2) / q_natural`, with the\nBox-Cox Jacobian included in `q_natural` when the proposal is Box-Cox adapted.",
+          "type": "string"
+        },
+        {
+          "const": "declared_coordinate",
+          "description": "Lebesgue measure on the declared coordinates: the natural weight times the coordinate\nJacobian determinant. A sensitivity analysis, not a coordinate-invariant claim.",
+          "type": "string"
+        },
+        {
+          "const": "transformed_space_compatibility",
+          "description": "Compatibility policy: the proposal density in Box-Cox space without the back-transform\nJacobian, as a tool that weights on its transformed scale would. Identical to `natural`\nfor a proposal with no Box-Cox transform.",
+          "type": "string"
+        }
+      ]
+    },
+    "SirProposalSource": {
+      "description": "Where the initial proposal covariance comes from.",
+      "oneOf": [
+        {
+          "const": "fitted_block_covariance",
+          "description": "The conventional source: the inverse of the observed `LaplaceContinuous` Hessian with the\nfixed-effect block kept dense and the residual and Omega coordinates decoupled from every\nother block (their own diagonal information only), pushed to natural scale by the\ncoordinate Jacobian.",
+          "type": "string"
+        },
+        {
+          "const": "full_observed_geometry",
+          "description": "The full dense observed `LaplaceContinuous` Hessian, all cross-block curvature kept.",
+          "type": "string"
+        },
+        {
+          "const": "expected_product_geometry",
+          "description": "The blockwise expected-product information (fixed at eta=0 or conditional Gauss-Newton,\nOmega and residual expected information).",
+          "type": "string"
+        }
+      ]
+    },
+    "SirProposalWidthPolicy": {
+      "oneOf": [
+        {
+          "description": "Never modify the proposal width beyond the requested initial inflation.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "When an iteration's proposal dOFV curve is significantly below chi-square (under-dispersed),\nmultiply the next proposal's covariance by `D / mean(proposal dOFV)`, clamped to\n`[1, maximum_factor]`. Moment heuristic: a Gaussian proposal with covariance `c * Sigma`\nhas mean dOFV `c * D`.",
+          "properties": {
+            "kind": {
+              "const": "inflate_when_under_dispersed",
+              "type": "string"
+            },
+            "maximum_factor": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum_factor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirResampling": {
+      "oneOf": [
+        {
+          "const": "with_replacement",
+          "description": "Multinomial resampling with replacement: iid draws from the weighted candidate set.",
+          "type": "string"
+        },
+        {
+          "const": "capped_no_replacement",
+          "description": "Compatibility policy: sequential weighted resampling without replacement (PsN\n`cap_resampling`). Requires at least as many positive-weight candidates as resamples.",
+          "type": "string"
+        }
+      ]
+    },
+    "SirStage": {
+      "properties": {
+        "candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resamples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "resamples"
+      ],
+      "type": "object"
+    },
+    "SirStopping": {
+      "oneOf": [
+        {
+          "description": "Run every scheduled iteration. The schedule is the whole stopping rule; nothing is called\nconverged.",
+          "properties": {
+            "kind": {
+              "const": "schedule_only",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stop after the first iteration at or beyond `minimum_iterations` at which the resampled\ndOFV curve has been adequate (at or below chi-square within the DKW allowance) with a\nproposal that is not under-dispersed, for `consecutive` iterations in a row; the schedule\nis the upper bound. Effective sample size plays no part.",
+          "properties": {
+            "consecutive": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "resampled_dofv_adequate",
+              "type": "string"
+            },
+            "minimum_iterations": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "minimum_iterations",
+            "consecutive"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SirTypeInflation": {
+      "additionalProperties": false,
+      "description": "Standard-deviation multipliers on the initial proposal by parameter type, applied as\n`S Sigma S` with `S = diag(multiplier)` so correlations are preserved. 1 means no inflation.",
+      "properties": {
+        "fixed_effect_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "omega_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "residual_sd": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "mantra.sir-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "adaptation": {
+      "$ref": "#/$defs/SirAdaptation",
+      "default": {
+        "kind": "none"
+      }
+    },
+    "d_ofv": {
+      "$ref": "#/$defs/DofvQualificationPolicy",
+      "default": {
+        "alpha": 0.01
+      }
+    },
+    "finite_difference_step": {
+      "default": 0.0001,
+      "format": "double",
+      "type": "number"
+    },
+    "first_proposal": {
+      "$ref": "#/$defs/SirFirstProposalPolicy",
+      "default": {
+        "kind": "accept"
+      }
+    },
+    "initial_inflation": {
+      "$ref": "#/$defs/SirTypeInflation",
+      "default": {
+        "fixed_effect_sd": 1.0,
+        "omega_sd": 1.0,
+        "residual_sd": 1.0
+      },
+      "description": "Per-parameter-type standard-deviation multipliers on the initial proposal."
+    },
+    "initial_variance_inflation": {
+      "default": 1.0,
+      "description": "Multiplier on the initial proposal covariance (1 = none). A proposal-width choice that is\nrecorded, never silently applied.",
+      "format": "double",
+      "type": "number"
+    },
+    "maximum_failure_fraction": {
+      "default": 0.0,
+      "description": "Failed *evaluations* above this fraction of all candidates make the result unqualified.",
+      "format": "double",
+      "type": "number"
+    },
+    "measure": {
+      "$ref": "#/$defs/SirMeasure",
+      "default": "natural"
+    },
+    "proposal_source": {
+      "$ref": "#/$defs/SirProposalSource",
+      "default": "fitted_block_covariance"
+    },
+    "proposal_width": {
+      "$ref": "#/$defs/SirProposalWidthPolicy",
+      "default": {
+        "kind": "fixed"
+      }
+    },
+    "quantile_probabilities": {
+      "default": [
+        0.025,
+        0.5,
+        0.975
+      ],
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "regularization": {
+      "$ref": "#/$defs/MetricRegularizationPolicy",
+      "default": {
+        "initial_relative_ridge": 1e-6,
+        "maximum_attempts": 14,
+        "multiplier": 10.0
+      }
+    },
+    "resampling": {
+      "$ref": "#/$defs/SirResampling",
+      "default": "with_replacement"
+    },
+    "retain_candidates": {
+      "default": true,
+      "description": "Keep every candidate record (including failed ones) in each iteration. Denominators are\nreported either way.",
+      "type": "boolean"
+    },
+    "schedule": {
+      "items": {
+        "$ref": "#/$defs/SirStage"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.sir-request/v1alpha1"
+    },
+    "seed": {
+      "default": 20260908,
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stopping": {
+      "$ref": "#/$defs/SirStopping",
+      "default": {
+        "kind": "schedule_only"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "schedule"
+  ],
+  "title": "MANTRA iterative SIR uncertainty request (issue #108)",
+  "type": "object"
+}

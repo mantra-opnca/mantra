@@ -263,6 +263,9 @@ pub fn estimate_group_chain_parameter_uncertainty(
                 connection_corrected_draw(&coordinates, &metric, connection, &normal, 1.0)
             }
             (DrawConstruction::ConnectionAware, None) => unreachable!(),
+            (DrawConstruction::SamplingImportanceResampling, _) => {
+                unreachable!("rejected by request validation")
+            }
         }
         .and_then(|draw_coordinates| {
             let point = field.parameter_point_at(&draw_coordinates)?;

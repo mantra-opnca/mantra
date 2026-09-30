@@ -1,0 +1,20 @@
+{
+  "schema_version": "mantra.sir-request/v1alpha1",
+  "proposal_source": "fitted_block_covariance",
+  "measure": "natural",
+  "resampling": "with_replacement",
+  "adaptation": { "kind": "weighted_second_moment" },
+  "proposal_width": { "kind": "fixed" },
+  "initial_variance_inflation": 1.0,
+  "schedule": [
+    { "candidates": 200, "resamples": 50 },
+    { "candidates": 200, "resamples": 100 }
+  ],
+  "stopping": { "kind": "schedule_only" },
+  "seed": 20260930,
+  "quantile_probabilities": [0.025, 0.5, 0.975],
+  "maximum_failure_fraction": 0.0,
+  "d_ofv": { "alpha": 0.01 },
+  "finite_difference_step": 0.0001,
+  "retain_candidates": true
+}

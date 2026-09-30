@@ -1,0 +1,61 @@
+{
+  "providers": {
+    "geometry": {
+      "provider": "geometry",
+      "draw_construction": "affine",
+      "replicates": 20,
+      "records": 240,
+      "median_prediction_cv_across_replicates": 0.2079734221740569,
+      "record_keys": [
+        "eta",
+        "prediction",
+        "record_state",
+        "replicate",
+        "simulated_observation",
+        "source_row",
+        "subject",
+        "time"
+      ],
+      "source_keys": [
+        "accepted_unqualified",
+        "draw_construction",
+        "fitted_model_hash",
+        "metric_operator",
+        "provider",
+        "qualified",
+        "report_schema_version",
+        "source_model_hash"
+      ]
+    },
+    "sir": {
+      "provider": "sir",
+      "draw_construction": "sampling_importance_resampling",
+      "replicates": 20,
+      "records": 240,
+      "median_prediction_cv_across_replicates": 0.1904657866610883,
+      "record_keys": [
+        "eta",
+        "prediction",
+        "record_state",
+        "replicate",
+        "simulated_observation",
+        "source_row",
+        "subject",
+        "time"
+      ],
+      "source_keys": [
+        "accepted_unqualified",
+        "draw_construction",
+        "fitted_model_hash",
+        "metric_operator",
+        "provider",
+        "qualified",
+        "report_schema_version",
+        "source_model_hash"
+      ]
+    }
+  },
+  "spread_ratio_sir_over_geometry": 0.9158179187996621,
+  "failures": [],
+  "passed": true
+}

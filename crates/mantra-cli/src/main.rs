@@ -358,6 +358,30 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Iterative sampling-importance-resampling over the fitted `LaplaceContinuous` objective
+    /// (issue #108). `--output` receives the full SIR report; `--uncertainty-output` the
+    /// provider-neutral resample report that `simulate`, derived metrics and `decision` accept
+    /// through `--parameter-uncertainty-report`.
+    Sir {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        uncertainty_output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
     Fit {
         model: PathBuf,
         events: PathBuf,
@@ -865,6 +889,20 @@ simulation-estimation replicates",
             contract_schema::<fit::ParameterUncertaintyReport>(
                 fit::PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
                 "MANTRA geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
+            "sir-request.schema.json",
+            contract_schema::<fit::SirRequest>(
+                fit::SIR_REQUEST_SCHEMA,
+                "MANTRA iterative SIR uncertainty request (issue #108)",
+            )?,
+        ),
+        (
+            "sir-report.schema.json",
+            contract_schema::<fit::SirReport>(
+                fit::SIR_REPORT_SCHEMA,
+                "MANTRA iterative SIR uncertainty report with candidate-level failure accounting",
             )?,
         ),
         (
@@ -2510,6 +2548,102 @@ fn run(cli: Cli) -> Result<()> {
                     serde_json::to_vec_pretty(&report)?,
                 )
                 .with_counts(report.diagnostics.len(), report.counts.failed);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Sir {
+            model: source,
+            events,
+            fit_result,
+            request,
+            threads,
+            capture_failures,
+            output,
+            uncertainty_output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let fitted: fit::FitResult = read_json(&fit_result)?;
+            let request_document: fit::SirRequest = request
+                .as_deref()
+                .map(read_json)
+                .transpose()?
+                .unwrap_or_default();
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = fit::estimate_sir_uncertainty(
+                &package,
+                &fitted,
+                &population,
+                &policy,
+                &request_document,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(path) = uncertainty_output.as_deref() {
+                write_json(&report.uncertainty, Some(path))?;
+            }
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.uncertainty.qualification.qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "sir-uncertainty",
+                    status,
+                    bundle::BundleEnvironment::capture(std::env::args().collect()),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&fitted)?,
+                )
+                .with_artifact(
+                    "sir-request",
+                    "sir-request.json",
+                    "sir_request",
+                    serde_json::to_vec_pretty(&request_document)?,
+                )
+                .with_artifact(
+                    "sir-report",
+                    "sir-report.json",
+                    "sir_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "parameter-uncertainty",
+                    "parameter-uncertainty.json",
+                    "parameter_uncertainty_report",
+                    serde_json::to_vec_pretty(&report.uncertainty)?,
+                )
+                .with_counts(
+                    report.diagnostics.len(),
+                    report.candidate_counts.evaluation_failed
+                        + report.candidate_counts.outside_declared_domain,
+                );
                 let manifest = builder
                     .write_atomically(bundle_dir, overwrite)
                     .map_err(anyhow::Error::msg)?;

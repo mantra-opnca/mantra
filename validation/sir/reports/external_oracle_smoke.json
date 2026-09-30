@@ -1,0 +1,1180 @@
+{
+  "runs": [
+    {
+      "label": "positive_only_well_characterized_oral/block_covariance_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 95.71681883686766,
+          "resample_df_ratio": 0.9219209161582168
+        },
+        {
+          "iteration": 2,
+          "ess": 63.71216105736682,
+          "resample_df_ratio": 1.1566083356826835
+        }
+      ]
+    },
+    {
+      "label": "positive_only_well_characterized_oral/block_covariance_psn_compat",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 95.71681883686766,
+          "resample_df_ratio": 0.8988642113184551
+        },
+        {
+          "iteration": 2,
+          "ess": 46.02095294591557,
+          "resample_df_ratio": 0.9112069067519787
+        }
+      ]
+    },
+    {
+      "label": "positive_only_well_characterized_oral/full_observed_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 99.77609348397347,
+          "resample_df_ratio": 0.9372897169999096
+        },
+        {
+          "iteration": 2,
+          "ess": 65.03630889817039,
+          "resample_df_ratio": 1.1552082104209396
+        }
+      ]
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_proposal_inflated",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 5.941291532570331,
+          "resample_df_ratio": 0.12810042446455397
+        },
+        {
+          "iteration": 2,
+          "ess": 97.91979250344502,
+          "resample_df_ratio": 1.0030544518239504
+        }
+      ]
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_first_proposal_screened",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 60.75854641272762,
+          "resample_df_ratio": 0.9676014006454134
+        },
+        {
+          "iteration": 2,
+          "ess": 97.97128682514096,
+          "resample_df_ratio": 1.009500301850675
+        }
+      ]
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/block_covariance_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 95.64940827828346,
+          "resample_df_ratio": 0.9184153084495719
+        },
+        {
+          "iteration": 2,
+          "ess": 58.15402061592653,
+          "resample_df_ratio": 1.0343474413143325
+        }
+      ]
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/block_covariance_psn_compat",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 95.64940827828346,
+          "resample_df_ratio": 0.9432518503803426
+        },
+        {
+          "iteration": 2,
+          "ess": 63.10865462813012,
+          "resample_df_ratio": 0.9169322568504739
+        }
+      ]
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/full_observed_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 99.62658544521483,
+          "resample_df_ratio": 0.98071597073351
+        },
+        {
+          "iteration": 2,
+          "ess": 61.821466086315866,
+          "resample_df_ratio": 1.156668926604985
+        }
+      ]
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_proposal_inflated",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 5.936976843497729,
+          "resample_df_ratio": 0.1275147265815723
+        },
+        {
+          "iteration": 2,
+          "ess": 96.45287640080753,
+          "resample_df_ratio": 1.0001294728181984
+        }
+      ]
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_first_proposal_screened",
+      "iterations": [
+        {
+          "iteration": 1,
+          "ess": 62.632159084398765,
+          "resample_df_ratio": 0.9829005413595036
+        },
+        {
+          "iteration": 2,
+          "ess": 96.51475950274023,
+          "resample_df_ratio": 0.9806983774818816
+        }
+      ]
+    }
+  ],
+  "study": [
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 1.0176942591746236,
+      "final_df_ratio_min": 0.9276562937848088,
+      "final_df_ratio_max": 1.1566083356826835,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 51.24175769315821,
+      "final_mean_max_weight": 0.10211466009469782,
+      "sd_cv_across_seeds": [
+        0.13100478919756797,
+        0.11064880860547412,
+        0.18649694372005338,
+        0.1803824584753231,
+        0.25065417695098613,
+        0.3487242705760352,
+        0.11714972993109996,
+        0.11974700873178488
+      ],
+      "mean_sd": [
+        0.07749903155900614,
+        0.48855957977045955,
+        0.014971179933124946,
+        0.003389952547557381,
+        0.002922962075574594,
+        0.024377176961852622,
+        0.00928086979135267,
+        0.006561338285770661
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_no_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9967673759304677,
+      "final_df_ratio_min": 0.9432631677646252,
+      "final_df_ratio_max": 1.0441986096951898,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 89.05126413050577,
+      "final_mean_max_weight": 0.04538109060179472,
+      "sd_cv_across_seeds": [
+        0.1374838205834189,
+        0.13258837274040747,
+        0.1240678557584043,
+        0.07965514874244518,
+        0.1402070699044738,
+        0.127799396874411,
+        0.047366375611254834,
+        0.032582525747970305
+      ],
+      "mean_sd": [
+        0.07649326124366244,
+        0.4796591286791931,
+        0.015599063729010765,
+        0.0034190676450403276,
+        0.003195293857083513,
+        0.022501798846056107,
+        0.007829893162648783,
+        0.007187869016767413
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_psn_compat",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.8817366909797287,
+      "final_df_ratio_min": 0.8237323942196815,
+      "final_df_ratio_max": 0.9112069067519787,
+      "final_proposal_under_dispersed_fraction": 0.3333333333333333,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 47.90070060450294,
+      "final_mean_max_weight": 0.09279559698304866,
+      "sd_cv_across_seeds": [
+        0.10604583508493144,
+        0.12086343923661932,
+        0.03942471796298711,
+        0.10827536414824586,
+        0.10228847921683751,
+        0.06511771614208765,
+        0.12040389926228512,
+        0.1049759317577241
+      ],
+      "mean_sd": [
+        0.07528013071707482,
+        0.46672992125754975,
+        0.014506445850354677,
+        0.0036707548835912336,
+        0.0028777967056044028,
+        0.016977227856992228,
+        0.00746484594167265,
+        0.006510300771064149
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "full_observed_geometry_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9956389510065172,
+      "final_df_ratio_min": 0.8573437299066319,
+      "final_df_ratio_max": 1.1552082104209396,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 52.43624355978678,
+      "final_mean_max_weight": 0.09888999979107038,
+      "sd_cv_across_seeds": [
+        0.18122705197010944,
+        0.1671901678023279,
+        0.05988932863654117,
+        0.1327228151317062,
+        0.2797095944269713,
+        0.30490177753661496,
+        0.032873486800888065,
+        0.07631801753265724
+      ],
+      "mean_sd": [
+        0.07899916522177465,
+        0.4662172023124695,
+        0.01494482065333697,
+        0.0033320800492103245,
+        0.0030674511727331838,
+        0.02469648737007347,
+        0.009101300609841696,
+        0.0060039936861182265
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "expected_product_geometry_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.7949798953288988,
+      "final_df_ratio_min": 0.7646256920358525,
+      "final_df_ratio_max": 0.8351949126133827,
+      "final_proposal_under_dispersed_fraction": 1.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 6.330860846935669,
+      "final_mean_max_weight": 0.30780189354712645,
+      "sd_cv_across_seeds": [
+        0.49294759697419027,
+        0.43223417439141076,
+        0.29341324130424457,
+        0.12235498404268741,
+        0.04995522497911289,
+        0.12754364955619604,
+        0.1504582254092612,
+        0.2604210430954309
+      ],
+      "mean_sd": [
+        0.017983668608928607,
+        0.20400696756584805,
+        0.016141935740939292,
+        0.00368194104750155,
+        0.0025955581652662807,
+        0.016981533638709877,
+        0.007159770003807092,
+        0.005988603468612827
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_proposal_control",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.12634633138770393,
+      "final_df_ratio_min": 0.11084683739650616,
+      "final_df_ratio_max": 0.13897228856363367,
+      "final_proposal_under_dispersed_fraction": 1.0,
+      "final_significantly_below_fraction": 1.0,
+      "final_mean_ess": 5.519842073509108,
+      "final_mean_max_weight": 0.3740625742441949,
+      "sd_cv_across_seeds": [
+        0.027502581589776524,
+        0.38024382678369895,
+        0.49934957856033907,
+        0.0487992286967387,
+        0.18620581067336917,
+        0.20965440849241276,
+        0.4066148203315815,
+        0.1966132571723867
+      ],
+      "mean_sd": [
+        0.01970014740911644,
+        0.1465478381756166,
+        0.005804126752985466,
+        0.0015894666316786162,
+        0.000697860766273331,
+        0.006356711775348584,
+        0.002011971326436409,
+        0.0016006573323206345
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_proposal_inflated",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9668721704777457,
+      "final_df_ratio_min": 0.9362595702705524,
+      "final_df_ratio_max": 1.0030544518239504,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 88.08899307986313,
+      "final_mean_max_weight": 0.04641340050235399,
+      "sd_cv_across_seeds": [
+        0.06884702404488233,
+        0.16196274293494467,
+        0.11713667053632504,
+        0.08307393907033149,
+        0.12502009766601166,
+        0.13836182944935807,
+        0.04949810789849608,
+        0.016524190047949253
+      ],
+      "mean_sd": [
+        0.07221558454329167,
+        0.46879525947876816,
+        0.01564849395301413,
+        0.0034862269507076344,
+        0.003126843483215895,
+        0.02233538446227031,
+        0.007862180327859906,
+        0.006832559866487607
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_first_proposal_screened",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9888503937242566,
+      "final_df_ratio_min": 0.9599280952163454,
+      "final_df_ratio_max": 1.009500301850675,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 90.32573407022709,
+      "final_mean_max_weight": 0.043498211352413226,
+      "sd_cv_across_seeds": [
+        0.14188720959684323,
+        0.13785126946700793,
+        0.15206836406972876,
+        0.07429897414121711,
+        0.11661430060383299,
+        0.16434647979765243,
+        0.04697398917614619,
+        0.08995275823034558
+      ],
+      "mean_sd": [
+        0.0790287859746915,
+        0.4757128715062322,
+        0.01594738444418179,
+        0.0034276932565683333,
+        0.003068389160523531,
+        0.021777478129726403,
+        0.008190240604992766,
+        0.006828407315811432
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "omega_sd_inflated_1_5",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 1.026221071932058,
+      "final_df_ratio_min": 0.9848890716574691,
+      "final_df_ratio_max": 1.0628421429253798,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 90.55727766110505,
+      "final_mean_max_weight": 0.02829800664227546,
+      "sd_cv_across_seeds": [
+        0.1533644307022666,
+        0.13056401287148295,
+        0.07672520831490473,
+        0.14399146969738827,
+        0.06669249306250537,
+        0.07094651810883935,
+        0.04129724035557818,
+        0.1096611133645758
+      ],
+      "mean_sd": [
+        0.0801369534829977,
+        0.4723586659979426,
+        0.013909223329701815,
+        0.0037297910231415764,
+        0.0034157261612866668,
+        0.020368988839786824,
+        0.00936179309869679,
+        0.007579967678022004
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 1.0062144062510388,
+      "final_df_ratio_min": 0.9701054568109734,
+      "final_df_ratio_max": 1.0343474413143325,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 48.44540788099761,
+      "final_mean_max_weight": 0.10789543606708502,
+      "sd_cv_across_seeds": [
+        0.15746523038165136,
+        0.06285428906692228,
+        0.1265767814041034,
+        0.11968415832785007,
+        0.08866586672423116,
+        0.3179186001364706,
+        0.09099078185202598,
+        0.04456611362016775
+      ],
+      "mean_sd": [
+        0.047808088835728145,
+        0.4583218060311302,
+        0.014750193443013168,
+        0.0032832843022599294,
+        0.0030022361304687475,
+        0.024201333969200975,
+        0.009474962498750891,
+        0.006152462351971733
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_no_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9965527213667381,
+      "final_df_ratio_min": 0.9651984814012945,
+      "final_df_ratio_max": 1.0239554435876423,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 88.5920944596463,
+      "final_mean_max_weight": 0.04528627358070431,
+      "sd_cv_across_seeds": [
+        0.1384656049525367,
+        0.11579743260628005,
+        0.12798593863440091,
+        0.005551406039554285,
+        0.11870504158202824,
+        0.10102123696657508,
+        0.07028249426406935,
+        0.04937472921156173
+      ],
+      "mean_sd": [
+        0.044650440184615135,
+        0.48142173856950615,
+        0.015393644819478964,
+        0.0035632689009924717,
+        0.003192497673686128,
+        0.022014826690227054,
+        0.007854773393102645,
+        0.006897446877411625
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_psn_compat",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.8906369201430953,
+      "final_df_ratio_min": 0.8402825591888979,
+      "final_df_ratio_max": 0.9169322568504739,
+      "final_proposal_under_dispersed_fraction": 0.3333333333333333,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 43.01451628837961,
+      "final_mean_max_weight": 0.11435097493853684,
+      "sd_cv_across_seeds": [
+        0.06410976395046256,
+        0.0879306567567438,
+        0.02571595855480643,
+        0.09283199308389682,
+        0.062831316748215,
+        0.03046056597468385,
+        0.14702243306067594,
+        0.08787915031044018
+      ],
+      "mean_sd": [
+        0.043805850877492614,
+        0.42834639040998895,
+        0.014938605974317782,
+        0.003473629252407321,
+        0.0029444299150890954,
+        0.017956100564280247,
+        0.008169469577109451,
+        0.006431410189991727
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "full_observed_geometry_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 1.0008059213959186,
+      "final_df_ratio_min": 0.8984807801423167,
+      "final_df_ratio_max": 1.156668926604985,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 51.06164961937272,
+      "final_mean_max_weight": 0.10355369623886403,
+      "sd_cv_across_seeds": [
+        0.193357607489285,
+        0.16627383806825663,
+        0.10477068035111575,
+        0.08925470732371302,
+        0.17002336926834327,
+        0.3628624858558898,
+        0.032782116933744554,
+        0.09681737662944369
+      ],
+      "mean_sd": [
+        0.044145527271592065,
+        0.48515910497720743,
+        0.014374660481510926,
+        0.0033767911185467766,
+        0.0030195626616422375,
+        0.023951503684292053,
+        0.009374627839277325,
+        0.0061449949354606915
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "expected_product_geometry_weighted_adaptation",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.7906580540401307,
+      "final_df_ratio_min": 0.7684112339576464,
+      "final_df_ratio_max": 0.8184519992282013,
+      "final_proposal_under_dispersed_fraction": 1.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 6.329730005617183,
+      "final_mean_max_weight": 0.30768145576226286,
+      "sd_cv_across_seeds": [
+        0.49334780936249684,
+        0.4366073681498758,
+        0.2797143098375996,
+        0.129252873182863,
+        0.04067757204038044,
+        0.11464918289733901,
+        0.15668745889156357,
+        0.26272381200737516
+      ],
+      "mean_sd": [
+        0.0102025936525945,
+        0.20357986359897082,
+        0.015987170702991636,
+        0.0036690585107712107,
+        0.002559179962217644,
+        0.01710281302039105,
+        0.007140823968430579,
+        0.005998087035252476
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_proposal_control",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.12639437005774487,
+      "final_df_ratio_min": 0.11078280804006425,
+      "final_df_ratio_max": 0.13911519956819426,
+      "final_proposal_under_dispersed_fraction": 1.0,
+      "final_significantly_below_fraction": 1.0,
+      "final_mean_ess": 5.520852238905398,
+      "final_mean_max_weight": 0.37396261335485037,
+      "sd_cv_across_seeds": [
+        0.028017669675352123,
+        0.3789765729044327,
+        0.4967361490102608,
+        0.05500654196963052,
+        0.18748235869419494,
+        0.1989734783780424,
+        0.40711675808443337,
+        0.18811560803998692
+      ],
+      "mean_sd": [
+        0.011170530066172224,
+        0.14670724412337577,
+        0.005828406886614204,
+        0.0015788644488680082,
+        0.0006965171612311094,
+        0.006302990516082022,
+        0.0020110707039363803,
+        0.0015777639414611695
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_proposal_inflated",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9931618996766157,
+      "final_df_ratio_min": 0.9456021733801206,
+      "final_df_ratio_max": 1.033754052831528,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 87.64414784760491,
+      "final_mean_max_weight": 0.04632108332665228,
+      "sd_cv_across_seeds": [
+        0.09029688475685949,
+        0.10996970094052076,
+        0.14300894161756242,
+        0.03751425305188155,
+        0.16398489521299753,
+        0.12802309702985426,
+        0.08477668645228648,
+        0.055150670820073217
+      ],
+      "mean_sd": [
+        0.042089773056156764,
+        0.47414665190298616,
+        0.015792028567375566,
+        0.0035219793048256003,
+        0.0031328155498398986,
+        0.02234893786074804,
+        0.007888681749686112,
+        0.006872518995910508
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_first_proposal_screened",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 0.9924193210887552,
+      "final_df_ratio_min": 0.967143808743462,
+      "final_df_ratio_max": 1.029415777040922,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 89.93094603546996,
+      "final_mean_max_weight": 0.04341287549464073,
+      "sd_cv_across_seeds": [
+        0.11650819078561231,
+        0.11207395182195526,
+        0.1641569507122398,
+        0.029535810978408364,
+        0.11524090635833391,
+        0.1532856784645041,
+        0.10096640249361909,
+        0.05769983525198146
+      ],
+      "mean_sd": [
+        0.04438313057411944,
+        0.47642961378918375,
+        0.01572184357079575,
+        0.0035455353475898825,
+        0.0030469862202802483,
+        0.021994465404123503,
+        0.008186692250686436,
+        0.006888935551156612
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "omega_sd_inflated_1_5",
+      "runs": 3,
+      "resample_adequate_fraction_all_iterations": 1.0,
+      "final_resample_adequate_fraction": 1.0,
+      "final_mean_df_ratio": 1.0499541004491815,
+      "final_df_ratio_min": 0.9898727208060731,
+      "final_df_ratio_max": 1.1101253347942526,
+      "final_proposal_under_dispersed_fraction": 0.0,
+      "final_significantly_below_fraction": 0.0,
+      "final_mean_ess": 91.07469804456964,
+      "final_mean_max_weight": 0.029139306367407383,
+      "sd_cv_across_seeds": [
+        0.147513496590153,
+        0.14792127771224856,
+        0.08878848099093452,
+        0.12132227332041212,
+        0.06982064034882807,
+        0.10249919815360621,
+        0.05243534335454828,
+        0.1321985008689059
+      ],
+      "mean_sd": [
+        0.04582225191011332,
+        0.4775221262568377,
+        0.013899570603969591,
+        0.003626915111143315,
+        0.003491986950126279,
+        0.022655427780162263,
+        0.00969727032802037,
+        0.007637591507478277
+      ]
+    }
+  ],
+  "adaptation_checks": {
+    "weighted_second_moment": 4,
+    "resample_box_cox": 2
+  },
+  "screening": [
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_first_proposal_screened",
+      "attempts": 3
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_first_proposal_screened",
+      "attempts": 3
+    }
+  ],
+  "resampling_law_z_scores": [
+    {
+      "label": "positive_only_well_characterized_oral/block_covariance_weighted_adaptation iteration 1",
+      "z": -1.3091660162611884
+    },
+    {
+      "label": "positive_only_well_characterized_oral/block_covariance_weighted_adaptation iteration 2",
+      "z": 0.8418877364632359
+    },
+    {
+      "label": "positive_only_well_characterized_oral/full_observed_geometry_weighted_adaptation iteration 1",
+      "z": -0.9793367850868905
+    },
+    {
+      "label": "positive_only_well_characterized_oral/full_observed_geometry_weighted_adaptation iteration 2",
+      "z": 1.2512810314734195
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_proposal_inflated iteration 1",
+      "z": -1.4559841096977504
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_proposal_inflated iteration 2",
+      "z": -0.23656446097325093
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_first_proposal_screened iteration 1",
+      "z": 1.1210428645370987
+    },
+    {
+      "label": "positive_only_well_characterized_oral/under_dispersed_first_proposal_screened iteration 2",
+      "z": -0.3031634360585275
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/block_covariance_weighted_adaptation iteration 1",
+      "z": -1.233053455884942
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/block_covariance_weighted_adaptation iteration 2",
+      "z": 0.2567814001978346
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/full_observed_geometry_weighted_adaptation iteration 1",
+      "z": -1.016855946656057
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/full_observed_geometry_weighted_adaptation iteration 2",
+      "z": 0.8235603749185877
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_proposal_inflated iteration 1",
+      "z": -1.4623497846545725
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_proposal_inflated iteration 2",
+      "z": -0.4990604560744211
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_first_proposal_screened iteration 1",
+      "z": 1.2896230922198928
+    },
+    {
+      "label": "mixed_real_bounded_well_characterized_oral/under_dispersed_first_proposal_screened iteration 2",
+      "z": -0.33480494885744616
+    }
+  ],
+  "per_iteration_df": [
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.179452509530883,
+          "resample_df_ratio": 0.9183252894963321,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.269814958913316,
+          "resample_df_ratio": 1.0176942591746236,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_no_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.179452509530883,
+          "resample_df_ratio": 0.9183252894963321,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.1783719531189958,
+          "resample_df_ratio": 0.9967673759304677,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "block_covariance_psn_compat",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.179452509530883,
+          "resample_df_ratio": 0.8883806188567549,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 0.9500023390251763,
+          "resample_df_ratio": 0.8817366909797285,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "full_observed_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1628965614511129,
+          "resample_df_ratio": 0.9420551693867493,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.255889246556559,
+          "resample_df_ratio": 0.9956389510065174,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "expected_product_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.9133462226931394,
+          "resample_df_ratio": 0.6731175033247485,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 0.889481948064709,
+          "resample_df_ratio": 0.7949798953288983,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_proposal_control",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.04925225039568409,
+          "resample_df_ratio": 0.11539093416572709,
+          "fraction_resample_below_proposal": 0.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 0.051436170866751924,
+          "resample_df_ratio": 0.12634633138770393,
+          "fraction_resample_below_proposal": 0.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_proposal_inflated",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.04925225039568409,
+          "resample_df_ratio": 0.11539093416572709,
+          "fraction_resample_below_proposal": 0.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.199516511871123,
+          "resample_df_ratio": 0.9668721704777457,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "under_dispersed_first_proposal_screened",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.17041148471625,
+          "resample_df_ratio": 1.041332562178651,
+          "fraction_resample_below_proposal": 0.6666666666666666
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.1630378642257233,
+          "resample_df_ratio": 0.9888503937242566,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "positive_only_well_characterized_oral",
+      "arm": "omega_sd_inflated_1_5",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 2.986077827718638,
+          "resample_df_ratio": 1.0230846226673302,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 2.676301340181487,
+          "resample_df_ratio": 1.026221071932058,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1776831154253649,
+          "resample_df_ratio": 0.8902802771418804,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.2758732750809323,
+          "resample_df_ratio": 1.0062144062510388,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_no_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1776831154253649,
+          "resample_df_ratio": 0.8902802771418804,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.1783746248208422,
+          "resample_df_ratio": 0.9965527213667387,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "block_covariance_psn_compat",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1776831154253649,
+          "resample_df_ratio": 0.9196366007681712,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.044697870940673,
+          "resample_df_ratio": 0.8906369201430949,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "full_observed_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1611137581928361,
+          "resample_df_ratio": 0.9614664934456533,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.261728183330997,
+          "resample_df_ratio": 1.000805921395919,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "expected_product_geometry_weighted_adaptation",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.9133455114612267,
+          "resample_df_ratio": 0.6731245328060765,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 0.8895028342174204,
+          "resample_df_ratio": 0.7906580540401303,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_proposal_control",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.049242310169716225,
+          "resample_df_ratio": 0.11532721263061259,
+          "fraction_resample_below_proposal": 0.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 0.051437911015485005,
+          "resample_df_ratio": 0.1263943700577448,
+          "fraction_resample_below_proposal": 0.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_proposal_inflated",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 0.049242310169716225,
+          "resample_df_ratio": 0.11532721263061259,
+          "fraction_resample_below_proposal": 0.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.1997870206050767,
+          "resample_df_ratio": 0.9931618996766157,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "under_dispersed_first_proposal_screened",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 1.1696889299894913,
+          "resample_df_ratio": 1.069824495552065,
+          "fraction_resample_below_proposal": 0.6666666666666666
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 1.1633166878263896,
+          "resample_df_ratio": 0.9924193210887554,
+          "fraction_resample_below_proposal": 0.6666666666666666
+        }
+      ]
+    },
+    {
+      "fixture": "mixed_real_bounded_well_characterized_oral",
+      "arm": "omega_sd_inflated_1_5",
+      "iterations": [
+        {
+          "iteration": 1,
+          "proposal_df_ratio": 2.9845489647111925,
+          "resample_df_ratio": 1.018212891252016,
+          "fraction_resample_below_proposal": 1.0
+        },
+        {
+          "iteration": 2,
+          "proposal_df_ratio": 2.67672649959192,
+          "resample_df_ratio": 1.0499541004491815,
+          "fraction_resample_below_proposal": 1.0
+        }
+      ]
+    }
+  ],
+  "simulation_consumption": {
+    "replicates": 100,
+    "provider": "sir"
+  },
+  "failures": [],
+  "passed": true
+}

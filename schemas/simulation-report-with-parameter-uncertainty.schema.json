@@ -37,11 +37,20 @@
       "type": "object"
     },
     "DrawConstruction": {
-      "enum": [
-        "affine",
-        "connection_aware"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "affine",
+            "connection_aware"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sampling_importance_resampling",
+          "description": "The draws are the final resample of an iterative SIR run (`crate::sir`), not an\naffine/connection pushforward of a local metric. Only `sir::estimate_sir_uncertainty`\nemits it; geometry requests reject it.",
+          "type": "string"
+        }
+      ]
     },
     "MetricOperator": {
       "enum": [
@@ -286,10 +295,19 @@
       "type": "object"
     },
     "UncertaintyProvider": {
-      "enum": [
-        "geometry"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "geometry"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sir",
+          "description": "Iterative sampling-importance-resampling over the declared `LaplaceContinuous`\nobjective (issue #108, `crate::sir`).",
+          "type": "string"
+        }
+      ]
     },
     "UncertaintySimulationSource": {
       "additionalProperties": false,

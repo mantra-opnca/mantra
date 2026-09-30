@@ -31,6 +31,9 @@ pub const PARAMETER_UNCERTAINTY_REPORT_SCHEMA: &str =
 pub enum UncertaintyProvider {
     #[default]
     Geometry,
+    /// Iterative sampling-importance-resampling over the declared `LaplaceContinuous`
+    /// objective (issue #108, `crate::sir`).
+    Sir,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -53,6 +56,10 @@ pub enum ParameterChart {
 pub enum DrawConstruction {
     Affine,
     ConnectionAware,
+    /// The draws are the final resample of an iterative SIR run (`crate::sir`), not an
+    /// affine/connection pushforward of a local metric. Only `sir::estimate_sir_uncertainty`
+    /// emits it; geometry requests reject it.
+    SamplingImportanceResampling,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -157,6 +164,11 @@ impl ParameterUncertaintyRequest {
                 self.schema_version
             )));
         }
+        if self.provider != UncertaintyProvider::Geometry {
+            return Err(MantraError::Validation(
+                "the geometry uncertainty request supports only provider `geometry`; SIR has its own request (`mantra sir`)".into(),
+            ));
+        }
         validate_regularization_and_draws(
             self.finite_difference_step,
             &self.regularization,
@@ -191,6 +203,11 @@ pub(crate) fn validate_regularization_and_draws(
         ));
     }
     if let Some(draws) = draws {
+        if draws.construction == DrawConstruction::SamplingImportanceResampling {
+            return Err(MantraError::Validation(
+                "SamplingImportanceResampling draws are produced by the SIR provider (`mantra sir`), not requested from the geometry provider".into(),
+            ));
+        }
         if draws.count < 2 {
             return Err(MantraError::Validation(
                 "parameter uncertainty draw count must be at least two".into(),
@@ -537,22 +554,40 @@ fn regularized_field_and_metric<'a>(
     policy: &'a RuntimePolicy,
     request: &ParameterUncertaintyRequest,
 ) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
-    let mut ridge = request.regularization.initial_relative_ridge;
+    regularized_field_and_metric_for(
+        model,
+        population,
+        policy,
+        metric_kind(request.metric_operator),
+        request.finite_difference_step,
+        &request.regularization,
+    )
+}
+
+pub(crate) fn regularized_field_and_metric_for<'a>(
+    model: &'a mantra_model::ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    kind: ExperimentalMetricKind,
+    finite_difference_step: f64,
+    regularization: &MetricRegularizationPolicy,
+) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
+    let mut ridge = regularization.initial_relative_ridge;
     let mut last_error = None;
-    for _ in 0..request.regularization.maximum_attempts {
+    for _ in 0..regularization.maximum_attempts {
         let field = PopulationMetricField::new(
             model,
             population,
             policy,
-            metric_kind(request.metric_operator),
-            request.finite_difference_step,
+            kind,
+            finite_difference_step,
             ridge,
         )?;
         match field.metric_at(&field.coordinates()?) {
             Ok(metric) => return Ok((field, metric, ridge)),
             Err(error) => last_error = Some(error),
         }
-        ridge *= request.regularization.multiplier;
+        ridge *= regularization.multiplier;
     }
     Err(last_error.unwrap_or_else(|| {
         MantraError::Numerical("declared metric regularization attempts were exhausted".into())
@@ -822,14 +857,15 @@ pub(crate) fn d_ofv_qualification(
     }
 }
 
-pub fn estimate_parameter_uncertainty(
+/// Validates the package and fit, then recompiles the fitted plan exactly as every supported
+/// population uncertainty provider needs it: series-backed covariates bound, occasion rules
+/// checked against the event declarations, and the fit's held parameters re-applied. Returns the
+/// source and fitted model hashes with the plan.
+pub(crate) fn compile_fitted_plan(
     package: &ModelPackage,
     fit: &FitResult,
     population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    request: &ParameterUncertaintyRequest,
-) -> Result<ParameterUncertaintyReport> {
-    request.validate()?;
+) -> Result<(String, String, mantra_model::ExecutableModelPlan)> {
     package.validate()?;
     validate_fit_structure(&package.scientific_model, &fit.model, fit.held.as_ref())?;
 
@@ -870,6 +906,116 @@ pub fn estimate_parameter_uncertainty(
         }
         None => model,
     };
+    Ok((source_model_hash, fitted_model_hash, model))
+}
+
+/// Per-parameter coordinate/natural summaries of a set of successful draws. The reported
+/// `variance` of each scale is supplied by the caller (`coordinate_variance` per free
+/// coordinate, `natural_variance` per natural parameter): the geometry provider passes its
+/// model-based delta-method variances, the SIR provider the empirical variance of its resample.
+pub(crate) fn build_parameter_summaries(
+    parameters: &[NaturalParameterDescriptor],
+    fitted_point: &ParameterPoint,
+    successful_points: &[ParameterPoint],
+    probabilities: &[f64],
+    coordinate_variance: &[f64],
+    natural_variance: &[f64],
+) -> Vec<ParameterSummary> {
+    // Issues #98/#186: `parameters`/`fitted_point.natural_values` (one entry per natural
+    // parameter, including a replica's) is longer than `coordinates`/`fitted_point.coordinates`
+    // (one entry per *free* coordinate) whenever the model declares covariance replication. A
+    // natural parameter has its own coordinate iff it is `Independent` (never a replica or a
+    // forced-zero cross term) — and, walked in `parameters`' own declared order, the k-th
+    // `Independent` entry is exactly the k-th coordinate (`natural_parameter_descriptors()` and
+    // `coordinates()`/`apply_coordinates()` build both lists in the identical fixed/residual/
+    // omega-lower-triangle order, and covariance replication only ever removes entries from the
+    // *tail* of that correspondence, never reorders it). A `TiedTo`/`FixedZero` parameter has no
+    // coordinate of its own; its `coordinate` summary is honestly omitted rather than fabricated.
+    let mut coordinate_index_of = Vec::with_capacity(parameters.len());
+    let mut next_coordinate_index = 0usize;
+    for descriptor in parameters {
+        if matches!(descriptor.derivation, ParameterDerivation::Independent) {
+            coordinate_index_of.push(Some(next_coordinate_index));
+            next_coordinate_index += 1;
+        } else {
+            coordinate_index_of.push(None);
+        }
+    }
+    debug_assert_eq!(next_coordinate_index, fitted_point.coordinates.len());
+    parameters
+        .iter()
+        .enumerate()
+        .map(|(index, descriptor)| {
+            let natural_values = successful_points
+                .iter()
+                .map(|point| point.natural_values[index])
+                .collect::<Vec<_>>();
+            let coordinate = coordinate_index_of[index].map(|coordinate_index| {
+                let coordinate_values = successful_points
+                    .iter()
+                    .map(|point| point.coordinates[coordinate_index])
+                    .collect::<Vec<_>>();
+                scale_summary(
+                    &coordinate_values,
+                    fitted_point.coordinates[coordinate_index],
+                    coordinate_variance[coordinate_index],
+                    probabilities,
+                    None,
+                    None,
+                )
+            });
+            let mut natural = scale_summary(
+                &natural_values,
+                fitted_point.natural_values[index],
+                natural_variance[index],
+                probabilities,
+                descriptor.lower_bound,
+                descriptor.upper_bound,
+            );
+            // Issue #199: a held parameter's natural-scale variance/SD would otherwise come out
+            // as an honest-looking but misleading exact `0.0` from the delta method (its
+            // natural-Jacobian row is all-zero: it depends on no free coordinate) — force `None`
+            // instead, per `ParameterDerivation::HeldFixed`'s own contract. `median`/`quantiles`/
+            // boundary distances are left alone: since a held value never moves across draws,
+            // they honestly all equal the declared value, which is not a fabricated claim.
+            if matches!(descriptor.derivation, ParameterDerivation::HeldFixed { .. }) {
+                natural.variance = None;
+                natural.standard_deviation = None;
+            }
+            let relative_standard_error_percent = descriptor
+                .percent_rse_meaningful
+                .then(|| {
+                    natural
+                        .standard_deviation
+                        .map(|sd| 100.0 * sd / fitted_point.natural_values[index].abs())
+                })
+                .flatten()
+                .filter(|value| value.is_finite());
+            ParameterSummary {
+                descriptor: descriptor.clone(),
+                coordinate,
+                natural,
+                relative_standard_error_percent,
+                relative_standard_error_status: if relative_standard_error_percent.is_some() {
+                    "reported_for_natural_ratio_scale".into()
+                } else {
+                    "omitted_for_non_ratio_coupled_or_undefined_quantity".into()
+                },
+            }
+        })
+        .collect()
+}
+
+pub fn estimate_parameter_uncertainty(
+    package: &ModelPackage,
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &ParameterUncertaintyRequest,
+) -> Result<ParameterUncertaintyReport> {
+    request.validate()?;
+    let (source_model_hash, fitted_model_hash, model) =
+        compile_fitted_plan(package, fit, population)?;
     let (field, metric, effective_ridge) =
         regularized_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;
@@ -915,6 +1061,9 @@ pub fn estimate_parameter_uncertainty(
                 connection_corrected_draw(&coordinates, &metric, connection, &normal, 1.0)
             }
             (DrawConstruction::ConnectionAware, None) => unreachable!(),
+            (DrawConstruction::SamplingImportanceResampling, _) => {
+                unreachable!("rejected by request validation")
+            }
         }
         .and_then(|draw_coordinates| {
             let point = field.parameter_point_at(&draw_coordinates)?;
@@ -961,93 +1110,22 @@ pub fn estimate_parameter_uncertainty(
         }
     }
 
-    // Issues #98/#186: `parameters`/`fitted_point.natural_values` (one entry per natural
-    // parameter, including a replica's) is longer than `coordinates`/`fitted_point.coordinates`
-    // (one entry per *free* coordinate) whenever the model declares covariance replication. A
-    // natural parameter has its own coordinate iff it is `Independent` (never a replica or a
-    // forced-zero cross term) — and, walked in `parameters`' own declared order, the k-th
-    // `Independent` entry is exactly the k-th coordinate (`natural_parameter_descriptors()` and
-    // `coordinates()`/`apply_coordinates()` build both lists in the identical fixed/residual/
-    // omega-lower-triangle order, and covariance replication only ever removes entries from the
-    // *tail* of that correspondence, never reorders it). A `TiedTo`/`FixedZero` parameter has no
-    // coordinate of its own; its `coordinate` summary is honestly omitted rather than fabricated.
-    let mut coordinate_index_of = Vec::with_capacity(parameters.len());
-    let mut next_coordinate_index = 0usize;
-    for descriptor in &parameters {
-        if matches!(descriptor.derivation, ParameterDerivation::Independent) {
-            coordinate_index_of.push(Some(next_coordinate_index));
-            next_coordinate_index += 1;
-        } else {
-            coordinate_index_of.push(None);
-        }
-    }
-    debug_assert_eq!(next_coordinate_index, coordinates.len());
-    let parameter_summaries = parameters
-        .iter()
-        .enumerate()
-        .map(|(index, descriptor)| {
-            let natural_values = successful_points
-                .iter()
-                .map(|point| point.natural_values[index])
-                .collect::<Vec<_>>();
-            let probabilities = request
-                .draws
-                .as_ref()
-                .map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
-            let coordinate = coordinate_index_of[index].map(|coordinate_index| {
-                let coordinate_values = successful_points
-                    .iter()
-                    .map(|point| point.coordinates[coordinate_index])
-                    .collect::<Vec<_>>();
-                scale_summary(
-                    &coordinate_values,
-                    fitted_point.coordinates[coordinate_index],
-                    coordinate_covariance[coordinate_index][coordinate_index],
-                    probabilities,
-                    None,
-                    None,
-                )
-            });
-            let mut natural = scale_summary(
-                &natural_values,
-                fitted_point.natural_values[index],
-                natural_covariance[index][index],
-                probabilities,
-                descriptor.lower_bound,
-                descriptor.upper_bound,
-            );
-            // Issue #199: a held parameter's natural-scale variance/SD would otherwise come out
-            // as an honest-looking but misleading exact `0.0` from the delta method (its
-            // natural-Jacobian row is all-zero: it depends on no free coordinate) — force `None`
-            // instead, per `ParameterDerivation::HeldFixed`'s own contract. `median`/`quantiles`/
-            // boundary distances are left alone: since a held value never moves across draws,
-            // they honestly all equal the declared value, which is not a fabricated claim.
-            if matches!(descriptor.derivation, ParameterDerivation::HeldFixed { .. }) {
-                natural.variance = None;
-                natural.standard_deviation = None;
-            }
-            let relative_standard_error_percent = descriptor
-                .percent_rse_meaningful
-                .then(|| {
-                    natural
-                        .standard_deviation
-                        .map(|sd| 100.0 * sd / fitted_point.natural_values[index].abs())
-                })
-                .flatten()
-                .filter(|value| value.is_finite());
-            ParameterSummary {
-                descriptor: descriptor.clone(),
-                coordinate,
-                natural,
-                relative_standard_error_percent,
-                relative_standard_error_status: if relative_standard_error_percent.is_some() {
-                    "reported_for_natural_ratio_scale".into()
-                } else {
-                    "omitted_for_non_ratio_coupled_or_undefined_quantity".into()
-                },
-            }
-        })
-        .collect();
+    let probabilities = request
+        .draws
+        .as_ref()
+        .map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
+    let parameter_summaries = build_parameter_summaries(
+        &parameters,
+        &fitted_point,
+        &successful_points,
+        probabilities,
+        &(0..coordinates.len())
+            .map(|i| coordinate_covariance[i][i])
+            .collect::<Vec<_>>(),
+        &(0..parameters.len())
+            .map(|i| natural_covariance[i][i])
+            .collect::<Vec<_>>(),
+    );
     let coordinate_rows = successful_points
         .iter()
         .map(|point| point.coordinates.clone())
@@ -1136,6 +1214,7 @@ pub fn estimate_parameter_uncertainty(
             draw_approximation: request.draws.as_ref().map(|draws| match draws.construction {
                 DrawConstruction::Affine => "tangent Gaussian with affine coordinate retraction",
                 DrawConstruction::ConnectionAware => "second-order Levi-Civita connection correction to the tangent Gaussian; not a Riemannian normal distribution",
+                DrawConstruction::SamplingImportanceResampling => unreachable!("rejected by request validation"),
             }.into()),
             sampling_stream: request.draws.as_ref().map(|_| "KeyedRng(seed, draw, __population__, tangent_standard_normal)".into()),
             d_ofv_assessment: if request.d_ofv.is_some() {

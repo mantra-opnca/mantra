@@ -287,6 +287,14 @@ validation:
     ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode smoke
+    ./target/release/examples/sir_validation --mode smoke
+    ./target/release/mantra sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/conventional.sir-request.json --output validation/sir/reports/sir_report.json --uncertainty-output validation/sir/reports/sir_uncertainty.json
+    ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --replicates 100 --seed 20260901 --parameter-uncertainty-report validation/sir/reports/sir_uncertainty.json --allow-unqualified-parameter-uncertainty --output validation/sir/reports/sir_simulation.json
+    ./target/release/mantra sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/simulation.sir-request.json --uncertainty-output validation/sir/reports/sir_uncertainty_parity.json
+    ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/sir/reports/sir_uncertainty_parity.json --output validation/sir/reports/sir_simulation_parity.json
+    python3 validation/scripts/verify_sir_simulation_parity.py .
+    python3 validation/scripts/verify_sir_oracle.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sir.py . --mode smoke
     ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
     ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
     ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
@@ -749,6 +757,19 @@ geometric-uncertainty-full:
     cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode full
+
+# Full repeated-seed SIR provider study (issue #108): 10 seeds x 7 arms x 2 fixtures on the
+# (1000,200)/(1000,400)/(1000,500) schedule. `just validation` runs a 3-seed two-iteration smoke
+# slice inline instead.
+sir-full:
+    cargo run -q --release -p mantra-fit --example sir_validation -- --mode full
+    cargo run -q --release -p mantra-cli -- sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/conventional.sir-request.json --output validation/sir/reports/sir_report.json --uncertainty-output validation/sir/reports/sir_uncertainty.json
+    cargo run -q --release -p mantra-cli -- simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --replicates 100 --seed 20260901 --parameter-uncertainty-report validation/sir/reports/sir_uncertainty.json --allow-unqualified-parameter-uncertainty --output validation/sir/reports/sir_simulation.json
+    cargo run -q --release -p mantra-cli -- sir validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/sir/fixtures/simulation.sir-request.json --uncertainty-output validation/sir/reports/sir_uncertainty_parity.json
+    cargo run -q --release -p mantra-cli -- simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/sir/reports/sir_uncertainty_parity.json --output validation/sir/reports/sir_simulation_parity.json
+    python3 validation/scripts/verify_sir_simulation_parity.py .
+    python3 validation/scripts/verify_sir_oracle.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sir.py . --mode full
 
 # Every-dose Ka IOV (K = 181) on all 300 subjects of the #16 large-scale cohort, for both the
 # checked-in data and data resimulated with Ka IOV, through every Stage 2 latent treatment (issue

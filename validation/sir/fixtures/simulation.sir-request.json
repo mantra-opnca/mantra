@@ -1,0 +1,8 @@
+{
+  "schema_version": "mantra.sir-request/v1alpha1",
+  "schedule": [
+    { "candidates": 400, "resamples": 100 },
+    { "candidates": 400, "resamples": 20 }
+  ],
+  "seed": 20260930
+}

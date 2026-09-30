@@ -1,0 +1,180 @@
+# Iterative SIR uncertainty provider (issue #108)
+
+`mantra sir` / `fit::estimate_sir_uncertainty` / `mantra_sir()` (R) run frequentist
+sampling-importance-resampling over the fitted `LaplaceContinuous` objective. Candidates are proposed
+in natural parameter space, scored by dOFV against the **fixed fitted mode**, weighted
+`exp(-dOFV/2) / q`, and resampled. This is not posterior sampling and makes no NONMEM/FOCEI or PsN
+equivalence claim: PsN-associated behaviours exist only as separately named compatibility policies.
+
+![SIR study: resample dOFV curves, df ratios, ESS and the per-iteration proposal-vs-resample df](assets/sir-study.svg)
+
+## Contract
+
+* **Request** (`mantra.sir-request/v1alpha1`): proposal source (`fitted_block_covariance` conventional
+  default; `full_observed_geometry` / `expected_product_geometry` explicit alternatives), weight measure,
+  resampling (`with_replacement` default; `capped_no_replacement` compatibility), adaptation (`none`,
+  documented `weighted_second_moment`, compatibility `resample_box_cox` with optional correlation cap),
+  initial inflation (global variance factor and **per-parameter-type SD multipliers** for fixed effects,
+  residual and Omega), proposal-width policy, **first-proposal screening**, schedule, stopping rule, seed,
+  quantiles, failure tolerance and DKW alpha.
+* **Report** (`mantra.sir-report/v1alpha1`): per-iteration proposal/resample dOFV diagnostics, ESS and
+  maximum weight (secondary), candidate records with weights, denominators (requested / evaluated /
+  successful / outside declared domain / evaluation failed, including rejected screening attempts),
+  asymmetry, and `uncertainty`: the final resample as a provider-neutral
+  `ParameterUncertaintyReport` (provider `sir`, construction `sampling_importance_resampling`) that
+  `simulate`, derived metrics and `decision` consume unchanged, one draw per replicate.
+* Direction: probability horizontal, dOFV vertical. The **resample** is adequate when its curve is at or
+  below chi-square within the one-sided DKW allowance, computed from `1/(1/n + 1/ESS)` because a SIR
+  resample carries importance-sampling noise as well as resampling noise. That forward test cannot detect
+  a resample that is far *narrower* than chi-square, so a reverse statistic
+  (`significantly_below_chi_square`) is reported and the **proposal** is diagnosed with it: a proposal
+  significantly below chi-square is under-dispersed, blocks early stopping, and makes the result
+  unqualified.
+* ESS is reported but is neither a stopping rule nor a convergence claim.
+
+## Evidence
+
+Fixtures are the qualified #39 populations (48 subjects, block CL/V IIV, D = 8, converged fit, all
+subjects evaluated, no boundary diagnostics, eta-SD shrinkage below 20%); the harness refuses to run
+otherwise. Full study: 10 seeds x 9 arms x 2 charts on a (1000,200)/(1000,400)/(1000,500) schedule
+(`just sir-full`); `just validation` runs a 3-seed two-iteration smoke slice. Every arm shares the fitted
+point, normal streams, candidate counts, measure and failure handling; an arm differs only in what its
+name says.
+
+**Per-iteration apparent df (PsN-style).** The empirical df of a sample is `mean(dOFV)`, reported as a
+ratio to `D`. Table cells are `proposal df -> resample df (share of seeds with resample below proposal)`.
+For every proposal at least as wide as the target the SIR resample has lower apparent df than the proposal
+at every iteration (the oracle gates this at >= 90% of seeds per iteration), and the relation reverses for
+the under-dispersed control, where the weights pull the resample outward and the proposal never reaches
+chi-square. The conventional block-covariance proposal is *not* under-dispersed on these fixtures
+(df ratio 1.17 at iteration 1).
+
+### positive_only_well_characterized_oral (D = 8, 48 subjects)
+
+Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal → SIR resample, and the share of seeds whose resample df is below the proposal's:
+
+| arm | it 1 | it 2 | it 3 |
+|---|---|---|---|
+| Block cov. + weighted adapt. | 1.17 → 1.03 (100%) | 1.92 → 1.03 (100%) | 2.02 → 1.04 (100%) |
+| Block cov., no adapt. | 1.17 → 1.03 (100%) | 1.16 → 1.00 (100%) | 1.15 → 1.00 (100%) |
+| Block cov. + PsN-compat policy | 1.17 → 0.95 (100%) | 1.06 → 0.92 (100%) | 0.99 → 0.90 (100%) |
+| Full observed geometry | 1.16 → 1.02 (100%) | 2.03 → 1.02 (100%) | 2.10 → 1.05 (100%) |
+| Expected-product geometry | 0.90 → 0.73 (100%) | 1.32 → 0.69 (100%) | 1.12 → 0.81 (90%) |
+| Under-dispersed (control) | 0.05 → 0.14 (0%) | 0.05 → 0.15 (0%) | 0.05 → 0.15 (0%) |
+| Under-dispersed + inflation | 0.05 → 0.14 (0%) | 1.15 → 1.00 (100%) | 1.14 → 1.00 (100%) |
+| Under-dispersed + first-proposal screening | 1.29 → 1.08 (90%) | 1.29 → 1.01 (90%) | 1.27 → 1.01 (90%) |
+| Omega SD x1.5 | 2.95 → 1.07 (100%) | 2.84 → 1.06 (100%) | 2.83 → 1.06 (100%) |
+
+Final-iteration summary over seeds:
+
+| arm | resample adequate | final df ratio [min, max] | proposal under-dispersed | mean ESS | mean max weight |
+|---|---|---|---|---|---|
+| Block cov. + weighted adapt. | 100% | 1.04 [0.99, 1.09] | 0% | 310 | 0.034 |
+| Block cov., no adapt. | 100% | 1.00 [0.92, 1.09] | 0% | 186 | 0.057 |
+| Block cov. + PsN-compat policy | 100% | 0.90 [0.85, 0.97] | 70% | 207 | 0.052 |
+| Full observed geometry | 100% | 1.05 [1.01, 1.08] | 0% | 309 | 0.035 |
+| Expected-product geometry | 100% | 0.81 [0.36, 1.28] | 100% | 40 | 0.217 |
+| Under-dispersed (control) | 100% | 0.15 [0.11, 0.22] | 100% | 11 | 0.424 |
+| Under-dispersed + inflation | 100% | 1.00 [0.92, 1.05] | 0% | 184 | 0.058 |
+| Under-dispersed + first-proposal screening | 100% | 1.01 [0.93, 1.10] | 20% | 213 | 0.051 |
+| Omega SD x1.5 | 90% | 1.06 [1.02, 1.21] | 0% | 378 | 0.019 |
+
+### mixed_real_bounded_well_characterized_oral (D = 8, 48 subjects)
+
+Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal → SIR resample, and the share of seeds whose resample df is below the proposal's:
+
+| arm | it 1 | it 2 | it 3 |
+|---|---|---|---|
+| Block cov. + weighted adapt. | 1.16 → 1.02 (100%) | 1.93 → 1.03 (100%) | 2.07 → 1.04 (100%) |
+| Block cov., no adapt. | 1.16 → 1.02 (100%) | 1.16 → 0.98 (100%) | 1.15 → 1.01 (100%) |
+| Block cov. + PsN-compat policy | 1.16 → 0.95 (100%) | 1.06 → 0.92 (100%) | 0.99 → 0.90 (100%) |
+| Full observed geometry | 1.16 → 1.02 (100%) | 2.01 → 1.02 (100%) | 2.08 → 1.04 (100%) |
+| Expected-product geometry | 0.90 → 0.73 (100%) | 1.32 → 0.69 (100%) | 1.12 → 0.81 (90%) |
+| Under-dispersed (control) | 0.05 → 0.14 (0%) | 0.05 → 0.15 (0%) | 0.05 → 0.15 (0%) |
+| Under-dispersed + inflation | 0.05 → 0.14 (0%) | 1.15 → 0.99 (100%) | 1.14 → 1.01 (100%) |
+| Under-dispersed + first-proposal screening | 1.22 → 1.01 (100%) | 1.22 → 1.00 (100%) | 1.20 → 1.00 (100%) |
+| Omega SD x1.5 | 2.95 → 1.07 (100%) | 2.84 → 1.07 (100%) | 2.83 → 1.06 (100%) |
+
+Final-iteration summary over seeds:
+
+| arm | resample adequate | final df ratio [min, max] | proposal under-dispersed | mean ESS | mean max weight |
+|---|---|---|---|---|---|
+| Block cov. + weighted adapt. | 100% | 1.04 [0.98, 1.09] | 0% | 315 | 0.033 |
+| Block cov., no adapt. | 100% | 1.01 [0.92, 1.07] | 0% | 185 | 0.058 |
+| Block cov. + PsN-compat policy | 100% | 0.90 [0.85, 0.94] | 60% | 190 | 0.056 |
+| Full observed geometry | 100% | 1.04 [0.97, 1.08] | 0% | 318 | 0.033 |
+| Expected-product geometry | 100% | 0.81 [0.36, 1.28] | 100% | 40 | 0.217 |
+| Under-dispersed (control) | 100% | 0.15 [0.11, 0.22] | 100% | 11 | 0.424 |
+| Under-dispersed + inflation | 100% | 1.01 [0.90, 1.07] | 0% | 183 | 0.059 |
+| Under-dispersed + first-proposal screening | 100% | 1.00 [0.92, 1.08] | 30% | 207 | 0.051 |
+| Omega SD x1.5 | 90% | 1.06 [1.00, 1.19] | 0% | 384 | 0.018 |
+
+### Observations and limits
+
+* Weighted second-moment adaptation raises the *next proposal's* df to ~2x (it absorbs the heavy tail of
+  the weights) while the resample stays near 1.0; unadapted reuse of the conventional proposal is
+  steadier (proposal ~1.15, resample ~1.0).
+* The expected-product proposal is under-dispersed on both charts (df 0.90 at iteration 1, ESS ~40 of
+  1000) and is correctly flagged; it is not a better initializer here. Full-observed geometry matches the
+  conventional block covariance (resample df 1.02-1.05, ESS ~310 under the same adaptation). Judged on the
+  resampled-dOFV and summary criteria, no geometry proposal is *better* than the conventional one.
+* The PsN-compatibility arm (capped no-replacement + Box-Cox + correlation cap 0.8) produces a resample
+  systematically narrower than chi-square (df 0.90) and flags its own proposal as under-dispersed in ~70%
+  of seeds. That is a property of the named policy as implemented here, and is not compared with PsN
+  itself (no versioned direct comparison has been run).
+* The under-dispersed control passes the forward at-or-below rule at every seed (df ~0.15) while being
+  wrong; only the df ratio, the reverse statistic and the proposal flag expose it. `first_proposal =
+  screen_and_inflate` widens the 5% start until the first proposal is not significantly below chi-square
+  (df 1.29 at iteration 1), and the `InflateWhenUnderDispersed` width policy recovers by iteration 2.
+  Screening redraws candidates, and all screened candidates stay in the denominators. After screening, ~20%
+  of seeds still flag the final proposal, consistent with the DKW test's own false-positive rate at
+  alpha = 0.01 across three iterations plus a marginal width.
+* Per-type inflation (Omega SD x1.5) puts the first proposal at df ~2.9 (well above chi-square) and the
+  resample returns to ~1.06; 90% of seeds pass the final-iteration adequacy test.
+* Not established: agreement with PsN's SIR; behaviour on sparse or dense-Omega problems; coverage of the
+  resample as a confidence region (it is a dOFV-calibrated sample, not a coverage claim).
+
+## Simulation from SIR uncertainty is the same command as from geometry uncertainty
+
+The SIR resample is a provider-neutral `ParameterUncertaintyReport`, so nothing in the simulation path is
+SIR-specific. Both providers use the identical command shape, with no SIR flag and no unqualified opt-in:
+
+```sh
+mantra sir      MODEL FIT_EVENTS --fit-result FIT --request validation/sir/fixtures/simulation.sir-request.json \
+                --uncertainty-output sir_uncertainty_parity.json
+mantra simulate MODEL EVENTS --replicates 20 --seed 20260901 --parameter-uncertainty-report sir_uncertainty_parity.json
+# geometry, for comparison: same `mantra simulate ...` with parameter_uncertainty_source.json
+```
+
+`verify_sir_simulation_parity.py` checks both simulations: same output schema and source-provenance keys,
+qualified and consumed without opt-in, replicate `i` consumes draw `i` unmodified, every record simulated
+once per replicate, and comparable ensemble spread.
+
+| provider | draw construction | replicates | records | median prediction CV across replicates |
+|---|---|---|---|---|
+| geometry | `affine` | 20 | 240 | 0.208 |
+| SIR | `sampling_importance_resampling` | 20 | 240 | 0.190 |
+
+The SIR request needs `resamples` equal to the replicate count (the same exactly-N contract every
+provider has). R does the same through `mantra_sir()` then `mantra_sir_uncertainty_report()` then
+`mantra_simulate_uncertainty()`.
+
+## Independent oracle
+
+`validation/scripts/verify_sir_oracle.py` (NumPy/SciPy) re-derives from the retained candidates, sharing
+no production algorithm: proposal draw (Cholesky of the recorded covariance and Box-Cox back-transform),
+weights, normalization, ESS, resampling law (`E[w_selected] = sum w^2`), capped no-repeat, the weighted
+second-moment and Box-Cox/correlation-cap updates, screening progression, both dOFV directions, the
+ESS-aware DKW allowance, summaries (variance, quantiles, RSE, covariance), denominators, and one draw per
+replicate in the CLI simulation. It was mutation-tested: perturbing a log weight, a proposal covariance,
+a resampled index, a dOFV value, a draw, ESS, a failed-candidate weight, a summary variance, or the
+under-dispersion flag each fails it. **Not re-derived:** the `LaplaceContinuous` objective itself (no
+independent NumPy Laplace implementation exists in this repository); dOFV is taken from the production
+objective and checked for consistency and against chi-square only.
+
+## Reproduce
+
+```sh
+just sir-full        # on demand
+just validation      # includes the smoke slice
+```

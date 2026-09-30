@@ -8,7 +8,7 @@
         "id": "LOG_CL",
         "value": 0.567074435444293,
         "unit": {
-          "symbol": "L/h"
+          "symbol": "1"
         },
         "domain": "real",
         "role": "structural"
@@ -162,7 +162,13 @@
       "gradient_norm": 0.8112003952135495,
       "step": 1.0000000000000002,
       "trust_region_radius": 1.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 2,
+        "trial": 1,
+        "gradient": 2,
+        "metric": 2
+      }
     },
     {
       "iteration": 1,
@@ -170,7 +176,13 @@
       "gradient_norm": 0.3150230282160386,
       "step": 1.9999999999999998,
       "trust_region_radius": 2.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 2,
@@ -178,7 +190,13 @@
       "gradient_norm": 0.18501456144337158,
       "step": 3.9999999999999996,
       "trust_region_radius": 4.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 3,
@@ -186,7 +204,13 @@
       "gradient_norm": 0.03310531145682494,
       "step": 6.349731802469768,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 4,
@@ -194,7 +218,13 @@
       "gradient_norm": 0.00029054564721057936,
       "step": 0.0747507051550279,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     },
     {
       "iteration": 5,
@@ -202,15 +232,21 @@
       "gradient_norm": 2.586119947943599e-7,
       "step": 0.005672473757822986,
       "trust_region_radius": 8.0,
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "evaluations": {
+        "objective": 1,
+        "trial": 1,
+        "gradient": 1,
+        "metric": 1
+      }
     }
   ],
   "uncertainty": {
     "schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
     "status": "ok",
     "diagnostics": [],
-    "source_model_hash": "6008509bde3fd651df26a80dae808e9b52d86f275b718b5b556b89c4e66c7490",
-    "fitted_model_hash": "3002a1f64efd97bd95cfbaf79f781b6e49399f6ea717b56afb7a78a5ac1622f6",
+    "source_model_hash": "1463c70b1ad9927657e6c572e235c1d86f1ccd367932e0aa3627c6d5540b7c87",
+    "fitted_model_hash": "a844ba605a15c351c9e66c11bdd1028ed20feb846807fdf42ed767a58558b365",
     "request": {
       "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
       "provider": "geometry",

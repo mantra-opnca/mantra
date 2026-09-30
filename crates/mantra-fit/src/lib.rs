@@ -32,6 +32,7 @@ mod rtr;
 pub mod rtr_core;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
+pub mod sir;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
@@ -68,6 +69,12 @@ pub use simulate_uncertainty::{
     parameter_draws_from_uncertainty_report, simulate_population_with_uncertainty_report,
     ConsumedUncertaintyDraw, UncertaintySimulationConfig, UncertaintySimulationReport,
     UncertaintySimulationSource, PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+};
+pub use sir::{
+    estimate_sir_uncertainty, SirAdaptation, SirCandidate, SirCandidateCounts,
+    SirCandidateDisposition, SirFirstProposalPolicy, SirIteration, SirMeasure, SirProposalSource,
+    SirProposalWidthPolicy, SirReport, SirRequest, SirResampling, SirScreeningAttempt, SirStage,
+    SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
     estimate_parameter_uncertainty, DofvQualification, DofvQualificationPolicy, DrawConstruction,

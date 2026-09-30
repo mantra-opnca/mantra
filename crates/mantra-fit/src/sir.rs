@@ -1,0 +1,1663 @@
+//! Supported iterative sampling-importance-resampling (SIR) uncertainty provider (issue #108).
+//!
+//! SIR here is frequentist: candidates are proposed in natural parameter space, scored by the
+//! declared `LaplaceContinuous` objective against the fixed fitted point, importance-weighted by
+//! `exp(-dOFV/2) / q`, and resampled. It is not posterior sampling and makes no claim of
+//! equivalence with NONMEM/FOCEI or with PsN's `sir` (whose Box-Cox adaptation, correlation cap
+//! and capped no-replacement resampling are available only as explicitly named compatibility
+//! policies, never as defaults).
+//!
+//! The extractable result is the final resample, delivered inside a provider-neutral
+//! [`ParameterUncertaintyReport`] (`SirReport::uncertainty`) so every consumer of that contract —
+//! including one-draw-per-replicate stochastic simulation — accepts it unchanged. SIR's own
+//! denominators (every candidate of every iteration, including outside-domain and failed ones)
+//! live in [`SirReport::candidate_counts`] and each iteration's candidate records.
+//!
+//! Direction of the dOFV diagnostic: probability is horizontal, dOFV vertical. The *resample* is
+//! adequate when its dOFV quantile curve lies at or below the chi-square curve within the declared
+//! one-sided DKW allowance. That forward test cannot detect under-dispersion (a sample far
+//! narrower than chi-square passes it), so a reverse-direction statistic
+//! (`SirDofvDiagnostic::significantly_below_chi_square`) diagnoses the *proposal*: a proposal
+//! whose dOFV curve is significantly below chi-square is under-dispersed.
+
+use crate::geometric_uncertainty::{
+    apply_box_cox, box_cox_log_abs_jacobian, deterministic_resample_indices,
+    deterministic_resample_without_replacement, fit_box_cox_transforms, invert_box_cox,
+    normalize_log_weights, standard_normal_draws, BoxCoxTransform, ExperimentalMetricKind,
+    ExperimentalMetricProvenance, NaturalParameterKind, ParameterDerivation, ParameterPoint,
+    PopulationMetricField,
+};
+use crate::uncertainty::{
+    build_parameter_summaries, chi_square_cdf, compile_fitted_plan, d_ofv_qualification,
+    delta_covariance, empirical_matrix_summary, empirical_quantile, inverse_metric,
+    regularized_field_and_metric_for, DofvQualification, DofvQualificationPolicy, DrawConstruction,
+    DrawCounts, DrawQualification, FitQualification, MetricOperator, MetricRegularizationPolicy,
+    MetricReport, ParameterChart, ParameterUncertaintyReport, ParameterUncertaintyRequest,
+    UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
+    UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+    PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
+use crate::FitResult;
+use mantra_data::SegmentedPopulation;
+use mantra_manifolds::MetricTensor;
+use mantra_model::{cholesky, ModelPackage, RuntimePolicy};
+use mantra_types::{Diagnostic, MantraError, Result, Status};
+use rayon::prelude::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const SIR_REQUEST_SCHEMA: &str = "mantra.sir-request/v1alpha1";
+pub const SIR_REPORT_SCHEMA: &str = "mantra.sir-report/v1alpha1";
+
+/// Seed offsets keep the candidate-normal and resampling streams of different iterations disjoint.
+const NORMAL_SEED_STRIDE: u64 = 10_000;
+const RESAMPLE_SEED_OFFSET: u64 = 500_000;
+/// Offset between the candidate-normal streams of successive first-proposal screening attempts.
+const SCREEN_SEED_STRIDE: u64 = 1_000_000_007;
+/// A resampled objective below the fitted objective by more than this is a fit artefact, since
+/// the reference is the fixed fitted mode (no recentering).
+const BELOW_FITTED_TOLERANCE: f64 = 1e-8;
+
+/// Where the initial proposal covariance comes from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirProposalSource {
+    /// The conventional source: the inverse of the observed `LaplaceContinuous` Hessian with the
+    /// fixed-effect block kept dense and the residual and Omega coordinates decoupled from every
+    /// other block (their own diagonal information only), pushed to natural scale by the
+    /// coordinate Jacobian.
+    #[default]
+    FittedBlockCovariance,
+    /// The full dense observed `LaplaceContinuous` Hessian, all cross-block curvature kept.
+    FullObservedGeometry,
+    /// The blockwise expected-product information (fixed at eta=0 or conditional Gauss-Newton,
+    /// Omega and residual expected information).
+    ExpectedProductGeometry,
+}
+
+/// The measure the importance weights are stated against.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirMeasure {
+    /// Lebesgue measure on the natural parameter vector: `w = exp(-dOFV/2) / q_natural`, with the
+    /// Box-Cox Jacobian included in `q_natural` when the proposal is Box-Cox adapted.
+    #[default]
+    Natural,
+    /// Lebesgue measure on the declared coordinates: the natural weight times the coordinate
+    /// Jacobian determinant. A sensitivity analysis, not a coordinate-invariant claim.
+    DeclaredCoordinate,
+    /// Compatibility policy: the proposal density in Box-Cox space without the back-transform
+    /// Jacobian, as a tool that weights on its transformed scale would. Identical to `natural`
+    /// for a proposal with no Box-Cox transform.
+    TransformedSpaceCompatibility,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirResampling {
+    /// Multinomial resampling with replacement: iid draws from the weighted candidate set.
+    #[default]
+    WithReplacement,
+    /// Compatibility policy: sequential weighted resampling without replacement (PsN
+    /// `cap_resampling`). Requires at least as many positive-weight candidates as resamples.
+    CappedNoReplacement,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum SirAdaptation {
+    /// Every iteration reuses the initial proposal (times any inflation state).
+    #[default]
+    None,
+    /// Next proposal: normal in natural space centred at the fixed fitted point with covariance
+    /// equal to the normalized-weight second moment of all evaluated candidates about that point,
+    /// `sum_i w_i (x_i - x_hat)(x_i - x_hat)^T`. Uses every evaluated candidate's weight (failed
+    /// candidates carry weight zero) and never moves the fitted mode or the dOFV reference.
+    WeightedSecondMoment,
+    /// Compatibility policy: Box-Cox transforms fitted from the resampled vectors, normal in
+    /// Box-Cox space centred at the transformed fitted point, covariance the plain sample
+    /// covariance of the resampled vectors in that space, optionally with pairwise correlations
+    /// capped.
+    ResampleBoxCox { correlation_cap: Option<f64> },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum SirProposalWidthPolicy {
+    /// Never modify the proposal width beyond the requested initial inflation.
+    #[default]
+    Fixed,
+    /// When an iteration's proposal dOFV curve is significantly below chi-square (under-dispersed),
+    /// multiply the next proposal's covariance by `D / mean(proposal dOFV)`, clamped to
+    /// `[1, maximum_factor]`. Moment heuristic: a Gaussian proposal with covariance `c * Sigma`
+    /// has mean dOFV `c * D`.
+    InflateWhenUnderDispersed { maximum_factor: f64 },
+}
+
+/// Standard-deviation multipliers on the initial proposal by parameter type, applied as
+/// `S Sigma S` with `S = diag(multiplier)` so correlations are preserved. 1 means no inflation.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirTypeInflation {
+    #[serde(default = "default_variance_inflation")]
+    pub fixed_effect_sd: f64,
+    #[serde(default = "default_variance_inflation")]
+    pub residual_sd: f64,
+    #[serde(default = "default_variance_inflation")]
+    pub omega_sd: f64,
+}
+
+impl Default for SirTypeInflation {
+    fn default() -> Self {
+        Self {
+            fixed_effect_sd: 1.0,
+            residual_sd: 1.0,
+            omega_sd: 1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum SirFirstProposalPolicy {
+    /// Use the first proposal as built; an under-dispersed one is diagnosed and reported, and
+    /// makes the result unqualified.
+    #[default]
+    Accept,
+    /// Screen the first iteration's proposal before accepting it: while its dOFV curve is
+    /// significantly below chi-square (under-dispersed), widen its variance by
+    /// `max(D / mean(dOFV), 1.25)` (each step at most `maximum_factor`) and redraw the
+    /// iteration's candidates from a fresh stream, up to `maximum_attempts` attempts. Every
+    /// screened candidate stays in `candidate_counts`; the accepted attempt is iteration 1.
+    ScreenAndInflate {
+        maximum_attempts: usize,
+        maximum_factor: f64,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SirStage {
+    pub candidates: usize,
+    pub resamples: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum SirStopping {
+    /// Run every scheduled iteration. The schedule is the whole stopping rule; nothing is called
+    /// converged.
+    #[default]
+    ScheduleOnly,
+    /// Stop after the first iteration at or beyond `minimum_iterations` at which the resampled
+    /// dOFV curve has been adequate (at or below chi-square within the DKW allowance) with a
+    /// proposal that is not under-dispersed, for `consecutive` iterations in a row; the schedule
+    /// is the upper bound. Effective sample size plays no part.
+    ResampledDofvAdequate {
+        minimum_iterations: usize,
+        consecutive: usize,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirRequest {
+    pub schema_version: String,
+    #[serde(default)]
+    pub proposal_source: SirProposalSource,
+    #[serde(default)]
+    pub measure: SirMeasure,
+    #[serde(default)]
+    pub resampling: SirResampling,
+    #[serde(default)]
+    pub adaptation: SirAdaptation,
+    #[serde(default)]
+    pub proposal_width: SirProposalWidthPolicy,
+    /// Multiplier on the initial proposal covariance (1 = none). A proposal-width choice that is
+    /// recorded, never silently applied.
+    #[serde(default = "default_variance_inflation")]
+    pub initial_variance_inflation: f64,
+    /// Per-parameter-type standard-deviation multipliers on the initial proposal.
+    #[serde(default)]
+    pub initial_inflation: SirTypeInflation,
+    #[serde(default)]
+    pub first_proposal: SirFirstProposalPolicy,
+    pub schedule: Vec<SirStage>,
+    #[serde(default)]
+    pub stopping: SirStopping,
+    #[serde(default = "default_seed")]
+    pub seed: u64,
+    #[serde(default = "default_quantiles")]
+    pub quantile_probabilities: Vec<f64>,
+    /// Failed *evaluations* above this fraction of all candidates make the result unqualified.
+    #[serde(default)]
+    pub maximum_failure_fraction: f64,
+    #[serde(default)]
+    pub d_ofv: DofvQualificationPolicy,
+    #[serde(default = "default_finite_difference_step")]
+    pub finite_difference_step: f64,
+    #[serde(default)]
+    pub regularization: MetricRegularizationPolicy,
+    /// Keep every candidate record (including failed ones) in each iteration. Denominators are
+    /// reported either way.
+    #[serde(default = "default_true")]
+    pub retain_candidates: bool,
+}
+
+fn default_variance_inflation() -> f64 {
+    1.0
+}
+fn default_seed() -> u64 {
+    20260908
+}
+fn default_quantiles() -> Vec<f64> {
+    vec![0.025, 0.5, 0.975]
+}
+fn default_finite_difference_step() -> f64 {
+    1e-4
+}
+fn default_true() -> bool {
+    true
+}
+
+impl Default for SirRequest {
+    fn default() -> Self {
+        Self {
+            schema_version: SIR_REQUEST_SCHEMA.into(),
+            proposal_source: SirProposalSource::default(),
+            measure: SirMeasure::default(),
+            resampling: SirResampling::default(),
+            adaptation: SirAdaptation::default(),
+            proposal_width: SirProposalWidthPolicy::default(),
+            initial_variance_inflation: 1.0,
+            initial_inflation: SirTypeInflation::default(),
+            first_proposal: SirFirstProposalPolicy::Accept,
+            schedule: vec![
+                SirStage {
+                    candidates: 1000,
+                    resamples: 200,
+                },
+                SirStage {
+                    candidates: 1000,
+                    resamples: 400,
+                },
+            ],
+            stopping: SirStopping::default(),
+            seed: default_seed(),
+            quantile_probabilities: default_quantiles(),
+            maximum_failure_fraction: 0.0,
+            d_ofv: DofvQualificationPolicy::default(),
+            finite_difference_step: default_finite_difference_step(),
+            regularization: MetricRegularizationPolicy::default(),
+            retain_candidates: true,
+        }
+    }
+}
+
+impl SirRequest {
+    pub fn validate(&self) -> Result<()> {
+        let fail = |message: &str| Err(MantraError::Validation(message.into()));
+        if self.schema_version != SIR_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "unsupported SIR request schema {}",
+                self.schema_version
+            )));
+        }
+        if self.schedule.is_empty() {
+            return fail("SIR schedule must contain at least one iteration");
+        }
+        for (index, stage) in self.schedule.iter().enumerate() {
+            if stage.candidates < 2 || stage.resamples < 2 {
+                return Err(MantraError::Validation(format!(
+                    "SIR iteration {} needs at least two candidates and two resamples",
+                    index + 1
+                )));
+            }
+            if self.resampling == SirResampling::CappedNoReplacement
+                && stage.resamples > stage.candidates
+            {
+                return Err(MantraError::Validation(format!(
+                    "SIR iteration {} requests more resamples than candidates under capped no-replacement resampling",
+                    index + 1
+                )));
+            }
+        }
+        if !self.initial_variance_inflation.is_finite() || self.initial_variance_inflation <= 0.0 {
+            return fail("initial_variance_inflation must be positive and finite");
+        }
+        let inflation = self.initial_inflation;
+        if [
+            inflation.fixed_effect_sd,
+            inflation.residual_sd,
+            inflation.omega_sd,
+        ]
+        .iter()
+        .any(|value| !value.is_finite() || *value <= 0.0)
+        {
+            return fail("initial_inflation multipliers must be positive and finite");
+        }
+        if let SirFirstProposalPolicy::ScreenAndInflate {
+            maximum_attempts,
+            maximum_factor,
+        } = self.first_proposal
+        {
+            if maximum_attempts == 0 || !maximum_factor.is_finite() || maximum_factor < 1.25 {
+                return fail("first proposal screening needs maximum_attempts >= 1 and maximum_factor >= 1.25");
+            }
+        }
+        if let SirProposalWidthPolicy::InflateWhenUnderDispersed { maximum_factor } =
+            self.proposal_width
+        {
+            if !maximum_factor.is_finite() || maximum_factor < 1.0 {
+                return fail("proposal width maximum_factor must be finite and at least one");
+            }
+        }
+        if let SirAdaptation::ResampleBoxCox {
+            correlation_cap: Some(cap),
+        } = self.adaptation
+        {
+            if !cap.is_finite() || cap <= 0.0 || cap > 1.0 {
+                return fail("Box-Cox correlation_cap must be in (0,1]");
+            }
+        }
+        if let SirStopping::ResampledDofvAdequate {
+            minimum_iterations,
+            consecutive,
+        } = self.stopping
+        {
+            if minimum_iterations == 0
+                || minimum_iterations > self.schedule.len()
+                || consecutive == 0
+            {
+                return fail("stopping requires 1 <= minimum_iterations <= schedule length and consecutive >= 1");
+            }
+        }
+        if !self.maximum_failure_fraction.is_finite()
+            || self.maximum_failure_fraction < 0.0
+            || self.maximum_failure_fraction >= 1.0
+        {
+            return fail("maximum_failure_fraction must be in [0,1)");
+        }
+        if !self.d_ofv.alpha.is_finite() || self.d_ofv.alpha <= 0.0 || self.d_ofv.alpha >= 1.0 {
+            return fail("d_ofv alpha must be in (0,1)");
+        }
+        if self.quantile_probabilities.is_empty()
+            || self
+                .quantile_probabilities
+                .iter()
+                .any(|p| !p.is_finite() || *p <= 0.0 || *p >= 1.0)
+            || self
+                .quantile_probabilities
+                .windows(2)
+                .any(|pair| pair[0] >= pair[1])
+        {
+            return fail(
+                "quantile_probabilities must be non-empty, strictly increasing, and in (0,1)",
+            );
+        }
+        if !self.finite_difference_step.is_finite() || self.finite_difference_step <= 0.0 {
+            return fail("finite_difference_step must be positive and finite");
+        }
+        if !self.regularization.initial_relative_ridge.is_finite()
+            || self.regularization.initial_relative_ridge <= 0.0
+            || !self.regularization.multiplier.is_finite()
+            || self.regularization.multiplier <= 1.0
+            || self.regularization.maximum_attempts == 0
+        {
+            return fail("regularization requires a positive finite initial ridge, multiplier greater than one, and at least one attempt");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirCandidateDisposition {
+    /// Proposed, inside the declared domain, and evaluated under `LaplaceContinuous`.
+    Evaluated,
+    /// The proposed natural vector lies outside the declared parameter domains (for example a
+    /// negative variance) or outside the Box-Cox back-transform's support: target density zero,
+    /// weight zero, still counted in the denominator.
+    OutsideDeclaredDomain,
+    /// The objective (or the chart/point evaluation) failed for a candidate inside the domain.
+    EvaluationFailed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirCandidate {
+    pub attempt: usize,
+    pub disposition: SirCandidateDisposition,
+    pub standard_normal: Vec<f64>,
+    pub coordinates: Option<Vec<f64>>,
+    pub natural_values: Option<Vec<f64>>,
+    pub d_ofv: Option<f64>,
+    /// Log proposal density in the proposal's own (possibly Box-Cox) space, up to the constant
+    /// covariance determinant that cancels in normalization.
+    pub log_q_proposal_space: Option<f64>,
+    pub log_q_natural: Option<f64>,
+    pub log_q_declared: Option<f64>,
+    /// Log importance weight under the request's `measure`; absent for a failed candidate.
+    pub log_weight: Option<f64>,
+    /// Normalized weight over this iteration's evaluated candidates; exactly zero when failed.
+    pub normalized_weight: f64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirBoxCox {
+    pub lambda: Option<f64>,
+    pub shift: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirProposalRecord {
+    /// Proposal centre in its own space (the fitted natural vector, Box-Cox transformed when the
+    /// compatibility adaptation is active).
+    pub center: Vec<f64>,
+    pub box_cox: Vec<SirBoxCox>,
+    /// Covariance of the proposal in its own space, after any inflation.
+    pub covariance: Vec<Vec<f64>>,
+    pub variance_inflation: f64,
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirDofvDiagnostic {
+    pub qualification: DofvQualification,
+    /// Sample size behind `qualification.one_sided_dkw_allowance`: the candidate count for a
+    /// proposal, `1 / (1/resamples + 1/ESS)` for a resample.
+    pub dkw_effective_sample_size: f64,
+    /// `sup_x (F_empirical(x) - F_chi-square(x))`, the reverse-direction DKW statistic. The
+    /// `qualification` test above only rejects a curve *above* chi-square; a curve far *below* it
+    /// (an under-dispersed sample) passes it trivially, so this is the statistic that detects
+    /// under-dispersion.
+    pub maximum_empirical_cdf_excess_over_chi_square: Option<f64>,
+    /// The empirical CDF exceeds chi-square by more than the same one-sided DKW allowance: the
+    /// sample's dOFV curve is significantly below chi-square (narrower than the reference).
+    pub significantly_below_chi_square: bool,
+    pub mean_d_ofv: Option<f64>,
+    /// `mean_d_ofv / D`: moment-matching estimate of the empirical chi-square degrees of freedom
+    /// over the true `D`.
+    pub empirical_df_ratio: Option<f64>,
+    pub below_fitted_objective: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirIteration {
+    pub iteration: usize,
+    pub candidates_requested: usize,
+    pub candidates_evaluated: usize,
+    pub candidates_successful: usize,
+    pub candidates_outside_domain: usize,
+    pub candidates_evaluation_failed: usize,
+    pub resamples_requested: usize,
+    pub distinct_resampled_candidates: usize,
+    pub proposal: SirProposalRecord,
+    pub effective_sample_size: f64,
+    pub maximum_normalized_weight: f64,
+    /// Diagnostic of the proposal's own dOFV distribution over successful candidates. A curve
+    /// significantly below chi-square (`significantly_below_chi_square`) means the proposal is
+    /// under-dispersed, which is not evidence that the SIR result is done.
+    pub proposal_d_ofv: SirDofvDiagnostic,
+    pub proposal_under_dispersed: bool,
+    pub recommended_variance_inflation: Option<f64>,
+    /// Diagnostic of the SIR resample; adequacy here is the stopping/qualification criterion.
+    pub resample_d_ofv: SirDofvDiagnostic,
+    pub resample_d_ofv_values: Vec<f64>,
+    /// Attempt index of the candidate behind each resampled draw.
+    pub resample_source_attempts: Vec<usize>,
+    pub candidates: Vec<SirCandidate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirScreeningAttempt {
+    pub attempt: usize,
+    /// Global variance multiplier of the proposal drawn in this attempt.
+    pub variance_inflation: f64,
+    pub candidates_requested: usize,
+    pub candidates_successful: usize,
+    pub candidates_outside_domain: usize,
+    pub candidates_evaluation_failed: usize,
+    pub mean_d_ofv: Option<f64>,
+    pub maximum_empirical_cdf_excess_over_chi_square: Option<f64>,
+    pub dkw_allowance: Option<f64>,
+    pub significantly_below_chi_square: bool,
+    /// The attempt whose candidates became iteration 1.
+    pub accepted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirCandidateCounts {
+    pub requested: usize,
+    pub evaluated: usize,
+    pub successful: usize,
+    pub outside_declared_domain: usize,
+    pub evaluation_failed: usize,
+    pub evaluation_failure_fraction: f64,
+    pub outside_domain_fraction: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirStoppingReport {
+    pub iterations_scheduled: usize,
+    pub iterations_executed: usize,
+    pub stopped_before_schedule_end: bool,
+    /// The final resample satisfied the resampled-dOFV adequacy criterion (at or below
+    /// chi-square within the DKW allowance).
+    pub final_resample_adequate: bool,
+    /// The final iteration's proposal was significantly below chi-square. Completion and
+    /// qualification require this to be false: an under-dispersed proposal is not evidence the
+    /// SIR result is done.
+    pub final_proposal_under_dispersed: bool,
+    pub criterion: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirAsymmetry {
+    pub parameter: String,
+    pub natural_skewness: Option<f64>,
+    /// `(q_hi - median) / (median - q_lo)` over the outermost requested quantiles.
+    pub upper_to_lower_quantile_ratio: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirProvenance {
+    pub proposal_source: SirProposalSource,
+    /// Standard-deviation multiplier applied to each natural parameter of the initial proposal
+    /// (parameter-type inflation), in natural-parameter order.
+    pub initial_parameter_sd_multipliers: Vec<f64>,
+    pub proposal_metric: ExperimentalMetricProvenance,
+    pub effective_relative_ridge: f64,
+    pub measure: SirMeasure,
+    pub resampling: SirResampling,
+    pub adaptation: SirAdaptation,
+    pub description: String,
+    pub compatibility_policies: Vec<String>,
+    pub sampling_streams: String,
+    pub non_claims: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirReport {
+    pub schema_version: String,
+    pub status: Status,
+    pub diagnostics: Vec<Diagnostic>,
+    pub request: SirRequest,
+    pub provenance: SirProvenance,
+    pub iterations: Vec<SirIteration>,
+    pub stopping: SirStoppingReport,
+    /// First-proposal screening attempts (empty under `accept`); the last is the accepted one.
+    pub first_proposal_screening: Vec<SirScreeningAttempt>,
+    /// SIR's own denominators across every candidate of every executed iteration, including
+    /// candidates drawn in rejected screening attempts.
+    pub candidate_counts: SirCandidateCounts,
+    pub asymmetry: Vec<SirAsymmetry>,
+    /// The final resample as the provider-neutral report. `counts` describe the resample (every
+    /// draw successful by construction); candidate-level failure accounting is
+    /// `candidate_counts`, and `qualification.draws` applies `maximum_failure_fraction` to it.
+    pub uncertainty: ParameterUncertaintyReport,
+}
+
+struct Proposal {
+    transforms: Vec<BoxCoxTransform>,
+    center: Vec<f64>,
+    lower: Vec<Vec<f64>>,
+    covariance: Vec<Vec<f64>>,
+    variance_inflation: f64,
+    origin: String,
+}
+
+struct Evaluated {
+    record: SirCandidate,
+    point: Option<ParameterPoint>,
+    delta_nll: Option<f64>,
+    log_weight: Option<f64>,
+}
+
+fn identity_transforms(dimension: usize) -> Vec<BoxCoxTransform> {
+    vec![
+        BoxCoxTransform {
+            lambda: None,
+            shift: 0.0,
+        };
+        dimension
+    ]
+}
+
+/// Cholesky of `covariance`, adding a growing relative diagonal ridge if it is numerically not
+/// positive definite. Returns the factor and the covariance actually used.
+type Matrix = Vec<Vec<f64>>;
+
+fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix)> {
+    let mut ridge = 0.0;
+    for attempt in 0..14 {
+        let mut candidate = covariance.to_vec();
+        for (i, row) in candidate.iter_mut().enumerate() {
+            row[i] += ridge * row[i].abs().max(f64::MIN_POSITIVE);
+        }
+        if let Ok(lower) = cholesky(&candidate) {
+            return Ok((lower, candidate));
+        }
+        ridge = if attempt == 0 { 1e-10 } else { ridge * 10.0 };
+    }
+    Err(MantraError::Numerical(
+        "SIR proposal covariance is not positive definite under the declared ridge sequence".into(),
+    ))
+}
+
+fn scale_covariance(covariance: &[Vec<f64>], factor: f64) -> Vec<Vec<f64>> {
+    covariance
+        .iter()
+        .map(|row| row.iter().map(|value| value * factor).collect())
+        .collect()
+}
+
+fn make_proposal(
+    transforms: Vec<BoxCoxTransform>,
+    center: Vec<f64>,
+    covariance: Vec<Vec<f64>>,
+    variance_inflation: f64,
+    origin: String,
+) -> Result<Proposal> {
+    let inflated = scale_covariance(&covariance, variance_inflation);
+    let (lower, used) = stabilized_cholesky(&inflated)?;
+    Ok(Proposal {
+        transforms,
+        center,
+        lower,
+        covariance: used,
+        variance_inflation,
+        origin,
+    })
+}
+
+fn sample_covariance(values: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = values.len();
+    let d = values.first().map_or(0, Vec::len);
+    let center: Vec<f64> = (0..d)
+        .map(|j| values.iter().map(|v| v[j]).sum::<f64>() / n as f64)
+        .collect();
+    let mut cov = vec![vec![0.0; d]; d];
+    for v in values {
+        for i in 0..d {
+            for j in 0..d {
+                cov[i][j] += (v[i] - center[i]) * (v[j] - center[j]);
+            }
+        }
+    }
+    let denominator = (n.saturating_sub(1)).max(1) as f64;
+    for row in &mut cov {
+        for value in row {
+            *value /= denominator;
+        }
+    }
+    cov
+}
+
+fn cap_correlations(covariance: &mut [Vec<f64>], cap: f64) {
+    for i in 0..covariance.len() {
+        for j in 0..i {
+            let denominator = (covariance[i][i] * covariance[j][j]).sqrt();
+            if denominator > 0.0 {
+                let correlation = covariance[i][j] / denominator;
+                if correlation.abs() > cap {
+                    covariance[i][j] = correlation.signum() * cap * denominator;
+                    covariance[j][i] = covariance[i][j];
+                }
+            }
+        }
+    }
+}
+
+/// Second moment of the normalized-weight distribution about `center`.
+fn weighted_second_moment(values: &[Vec<f64>], weights: &[f64], center: &[f64]) -> Vec<Vec<f64>> {
+    let d = center.len();
+    let mut moment = vec![vec![0.0; d]; d];
+    for (value, weight) in values.iter().zip(weights) {
+        for i in 0..d {
+            for j in 0..d {
+                moment[i][j] += weight * (value[i] - center[i]) * (value[j] - center[j]);
+            }
+        }
+    }
+    moment
+}
+
+fn skewness(values: &[f64]) -> Option<f64> {
+    let n = values.len();
+    if n < 3 {
+        return None;
+    }
+    let mean = values.iter().sum::<f64>() / n as f64;
+    let m2 = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n as f64;
+    let m3 = values.iter().map(|v| (v - mean).powi(3)).sum::<f64>() / n as f64;
+    (m2 > 0.0)
+        .then(|| m3 / m2.powf(1.5))
+        .filter(|v| v.is_finite())
+}
+
+fn sample_variance(values: &[f64]) -> f64 {
+    let n = values.len();
+    if n < 2 {
+        return f64::NAN;
+    }
+    let mean = values.iter().sum::<f64>() / n as f64;
+    values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64
+}
+
+/// Dense fixed-effect block kept; every other coordinate keeps only its own information.
+fn block_decouple(metric: &MetricTensor, fixed_dimension: usize) -> Result<MetricTensor> {
+    let full = metric.values();
+    let dimension = full.len();
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for i in 0..fixed_dimension.min(dimension) {
+        for j in 0..fixed_dimension.min(dimension) {
+            values[i][j] = full[i][j];
+        }
+    }
+    for i in fixed_dimension.min(dimension)..dimension {
+        values[i][i] = full[i][i];
+    }
+    MetricTensor::new(values)
+}
+
+fn draw_and_evaluate(
+    field: &PopulationMetricField<'_>,
+    proposal: &Proposal,
+    request: &SirRequest,
+    base_nll: f64,
+    attempt: usize,
+    z: &[f64],
+) -> Evaluated {
+    let mut record = SirCandidate {
+        attempt,
+        disposition: SirCandidateDisposition::Evaluated,
+        standard_normal: z.to_vec(),
+        coordinates: None,
+        natural_values: None,
+        d_ofv: None,
+        log_q_proposal_space: None,
+        log_q_natural: None,
+        log_q_declared: None,
+        log_weight: None,
+        normalized_weight: 0.0,
+        error: None,
+    };
+    let failed = |mut record: SirCandidate, disposition, error: MantraError| {
+        record.disposition = disposition;
+        record.error = Some(error.to_string());
+        Evaluated {
+            record,
+            point: None,
+            delta_nll: None,
+            log_weight: None,
+        }
+    };
+    let mut transformed = proposal.center.clone();
+    for (i, value) in transformed.iter_mut().enumerate() {
+        *value += (0..=i).map(|j| proposal.lower[i][j] * z[j]).sum::<f64>();
+    }
+    let domain = invert_box_cox(&transformed, &proposal.transforms).and_then(|natural| {
+        let coordinates = field.coordinates_from_natural_values(&natural)?;
+        Ok((natural, coordinates))
+    });
+    let (natural, coordinates) = match domain {
+        Ok(pair) => pair,
+        Err(error) => {
+            return failed(
+                record,
+                SirCandidateDisposition::OutsideDeclaredDomain,
+                error,
+            )
+        }
+    };
+    let evaluated = field.parameter_point_at(&coordinates).and_then(|point| {
+        let nll = field.laplace_nll_at(&point.coordinates)?;
+        let log_jacobian = box_cox_log_abs_jacobian(&natural, &proposal.transforms)?;
+        Ok((point, nll, log_jacobian))
+    });
+    let (point, nll, log_jacobian) = match evaluated {
+        Ok(triple) => triple,
+        Err(error) => return failed(record, SirCandidateDisposition::EvaluationFailed, error),
+    };
+    if !nll.is_finite() {
+        return failed(
+            record,
+            SirCandidateDisposition::EvaluationFailed,
+            MantraError::Numerical("LaplaceContinuous objective is not finite".into()),
+        );
+    }
+    let delta_nll = nll - base_nll;
+    let log_q_y = -0.5 * z.iter().map(|value| value * value).sum::<f64>();
+    let log_q_natural = log_q_y + log_jacobian;
+    let log_q_declared = log_q_natural + point.log_abs_natural_jacobian_determinant;
+    let log_weight = -delta_nll
+        - match request.measure {
+            SirMeasure::Natural => log_q_natural,
+            SirMeasure::DeclaredCoordinate => log_q_declared,
+            SirMeasure::TransformedSpaceCompatibility => log_q_y,
+        };
+    if !log_weight.is_finite() {
+        return failed(
+            record,
+            SirCandidateDisposition::EvaluationFailed,
+            MantraError::Numerical("SIR log weight is not finite".into()),
+        );
+    }
+    record.coordinates = Some(point.coordinates.clone());
+    record.natural_values = Some(point.natural_values.clone());
+    record.d_ofv = Some(2.0 * delta_nll);
+    record.log_q_proposal_space = Some(log_q_y);
+    record.log_q_natural = Some(log_q_natural);
+    record.log_q_declared = Some(log_q_declared);
+    record.log_weight = Some(log_weight);
+    Evaluated {
+        record,
+        point: Some(point),
+        delta_nll: Some(delta_nll),
+        log_weight: Some(log_weight),
+    }
+}
+
+/// `effective_n` is the sample size the one-sided DKW allowance is computed from. A plain iid
+/// sample uses its own size; a SIR resample carries both resampling noise (`n` draws) and
+/// importance-sampling noise (`ESS`), whose CDF-estimate variances add, so it uses
+/// `1 / (1/n + 1/ESS)`. Using the raw resample size treats repeated candidates as independent
+/// and rejects an exact SIR far more often than the declared alpha.
+fn dofv_diagnostic(
+    values: &[f64],
+    dimension: usize,
+    policy: &DofvQualificationPolicy,
+    effective_n: f64,
+) -> SirDofvDiagnostic {
+    let below = values
+        .iter()
+        .filter(|value| **value < -2.0 * BELOW_FITTED_TOLERANCE)
+        .count();
+    let mean = (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64);
+    let mut ordered = values.to_vec();
+    ordered.sort_by(f64::total_cmp);
+    let reverse_excess = (!ordered.is_empty()).then(|| {
+        ordered
+            .iter()
+            .enumerate()
+            .map(|(index, value)| {
+                // The supremum of F_empirical - F_chi-square is attained at an empirical jump,
+                // where the empirical CDF has just reached (index + 1) / n.
+                (index + 1) as f64 / ordered.len() as f64 - chi_square_cdf(*value, dimension)
+            })
+            .fold(f64::NEG_INFINITY, f64::max)
+    });
+    let mut qualification = d_ofv_qualification(values, dimension, policy, below);
+    if !values.is_empty() {
+        let allowance = (policy.alpha.recip().ln() / (2.0 * effective_n)).sqrt();
+        qualification.one_sided_dkw_allowance = Some(allowance);
+        qualification.cdf_adequate = qualification
+            .maximum_chi_square_cdf_excess_over_empirical
+            .is_some_and(|excess| excess <= allowance);
+    }
+    SirDofvDiagnostic {
+        dkw_effective_sample_size: effective_n,
+        significantly_below_chi_square: reverse_excess
+            .zip(qualification.one_sided_dkw_allowance)
+            .is_some_and(|(excess, allowance)| excess > allowance),
+        maximum_empirical_cdf_excess_over_chi_square: reverse_excess,
+        qualification,
+        mean_d_ofv: mean,
+        empirical_df_ratio: mean.map(|m| m / dimension as f64),
+        below_fitted_objective: below,
+    }
+}
+
+/// Smallest `x` with `chi_square_cdf(x, df) >= p`, by bisection. Used for the reported chi-square
+/// reference quantiles only.
+pub fn chi_square_quantile(probability: f64, degrees_of_freedom: usize) -> f64 {
+    let mut lower = 0.0;
+    let mut upper = degrees_of_freedom.max(1) as f64;
+    while chi_square_cdf(upper, degrees_of_freedom) < probability {
+        upper *= 2.0;
+        if upper > 1e12 {
+            break;
+        }
+    }
+    for _ in 0..200 {
+        let mid = 0.5 * (lower + upper);
+        if chi_square_cdf(mid, degrees_of_freedom) < probability {
+            lower = mid;
+        } else {
+            upper = mid;
+        }
+    }
+    0.5 * (lower + upper)
+}
+
+pub fn estimate_sir_uncertainty(
+    package: &ModelPackage,
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &SirRequest,
+) -> Result<SirReport> {
+    request.validate()?;
+    let (source_model_hash, fitted_model_hash, model) =
+        compile_fitted_plan(package, fit, population)?;
+    let (kind, operator, block_decouple_source) = match request.proposal_source {
+        SirProposalSource::FittedBlockCovariance => (
+            ExperimentalMetricKind::ObservedLaplaceHessian,
+            MetricOperator::FullObservedLaplaceHessian,
+            true,
+        ),
+        SirProposalSource::FullObservedGeometry => (
+            ExperimentalMetricKind::ObservedLaplaceHessian,
+            MetricOperator::FullObservedLaplaceHessian,
+            false,
+        ),
+        SirProposalSource::ExpectedProductGeometry => (
+            ExperimentalMetricKind::ExpectedBlockProduct,
+            MetricOperator::ExpectedBlockProductInformation,
+            false,
+        ),
+    };
+    let (field, raw_metric, effective_ridge) = regularized_field_and_metric_for(
+        &model,
+        population,
+        policy,
+        kind,
+        request.finite_difference_step,
+        &request.regularization,
+    )?;
+    let coordinates = field.coordinates()?;
+    let fitted_point = field.parameter_point_at(&coordinates)?;
+    let parameters = field.natural_parameter_descriptors()?;
+    let dimension = coordinates.len();
+    if fitted_point.natural_values.len() != dimension
+        || parameters
+            .iter()
+            .any(|descriptor| !matches!(descriptor.derivation, ParameterDerivation::Independent))
+    {
+        return Err(MantraError::Validation(
+            "SIR is not supported for a model with held, covariance-replicated or simplex-reference parameters: its natural-space proposal requires every natural parameter to own one free coordinate".into(),
+        ));
+    }
+    let metric = if block_decouple_source {
+        block_decouple(&raw_metric, model.free_fixed_coordinates().len())?
+    } else {
+        raw_metric
+    };
+    let coordinate_covariance = inverse_metric(&metric)?;
+    let initial_covariance =
+        delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
+    let base_nll = field.laplace_nll_at(&coordinates)?;
+    let sd_multipliers: Vec<f64> = parameters
+        .iter()
+        .map(|descriptor| match descriptor.kind {
+            NaturalParameterKind::ResidualScale => request.initial_inflation.residual_sd,
+            NaturalParameterKind::OmegaVariance | NaturalParameterKind::OmegaCovariance => {
+                request.initial_inflation.omega_sd
+            }
+            _ => request.initial_inflation.fixed_effect_sd,
+        })
+        .collect();
+    let initial_covariance: Vec<Vec<f64>> = initial_covariance
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .map(|(j, value)| value * sd_multipliers[i] * sd_multipliers[j])
+                .collect()
+        })
+        .collect();
+    let parameter_names: Vec<String> = parameters.iter().map(|d| d.parameter.clone()).collect();
+
+    let mut proposal = make_proposal(
+        identity_transforms(dimension),
+        fitted_point.natural_values.clone(),
+        initial_covariance.clone(),
+        request.initial_variance_inflation,
+        match request.proposal_source {
+            SirProposalSource::FittedBlockCovariance => {
+                "fitted block covariance pushed to natural scale".into()
+            }
+            SirProposalSource::FullObservedGeometry => {
+                "inverse full observed Laplace Hessian pushed to natural scale".into()
+            }
+            SirProposalSource::ExpectedProductGeometry => {
+                "inverse blockwise expected-product information pushed to natural scale".into()
+            }
+        },
+    )?;
+
+    let mut iterations: Vec<SirIteration> = Vec::new();
+    let mut final_points: Vec<ParameterPoint> = Vec::new();
+    let mut final_normals: Vec<Vec<f64>> = Vec::new();
+    let mut final_dofv: Vec<f64> = Vec::new();
+    let mut screening: Vec<SirScreeningAttempt> = Vec::new();
+    let mut consecutive_adequate = 0usize;
+    let mut stopped_early = false;
+    let mut cumulative_variance_inflation = request.initial_variance_inflation;
+
+    for (index, stage) in request.schedule.iter().enumerate() {
+        let mut attempt_number = 0usize;
+        let evaluated: Vec<Evaluated> = loop {
+            let normals = standard_normal_draws(
+                request.seed
+                    + NORMAL_SEED_STRIDE * index as u64
+                    + SCREEN_SEED_STRIDE * attempt_number as u64,
+                stage.candidates,
+                dimension,
+            );
+            let evaluated: Vec<Evaluated> = normals
+                .par_iter()
+                .enumerate()
+                .map(|(attempt, z)| {
+                    draw_and_evaluate(&field, &proposal, request, base_nll, attempt, z)
+                })
+                .collect();
+            let SirFirstProposalPolicy::ScreenAndInflate {
+                maximum_attempts,
+                maximum_factor,
+            } = request.first_proposal
+            else {
+                break evaluated;
+            };
+            if index != 0 {
+                break evaluated;
+            }
+            let attempt_dofv: Vec<f64> = evaluated
+                .iter()
+                .filter_map(|item| item.delta_nll.map(|value| 2.0 * value))
+                .collect();
+            let count = |disposition| {
+                evaluated
+                    .iter()
+                    .filter(|item| item.record.disposition == disposition)
+                    .count()
+            };
+            let diagnostic = dofv_diagnostic(
+                &attempt_dofv,
+                dimension,
+                &request.d_ofv,
+                attempt_dofv.len().max(1) as f64,
+            );
+            let flagged = diagnostic.significantly_below_chi_square;
+            let last_attempt = attempt_number + 1 >= maximum_attempts;
+            screening.push(SirScreeningAttempt {
+                attempt: attempt_number,
+                variance_inflation: proposal.variance_inflation,
+                candidates_requested: stage.candidates,
+                candidates_successful: attempt_dofv.len(),
+                candidates_outside_domain: count(SirCandidateDisposition::OutsideDeclaredDomain),
+                candidates_evaluation_failed: count(SirCandidateDisposition::EvaluationFailed),
+                mean_d_ofv: diagnostic.mean_d_ofv,
+                maximum_empirical_cdf_excess_over_chi_square: diagnostic
+                    .maximum_empirical_cdf_excess_over_chi_square,
+                dkw_allowance: diagnostic.qualification.one_sided_dkw_allowance,
+                significantly_below_chi_square: flagged,
+                accepted: !flagged || last_attempt,
+            });
+            if !flagged || last_attempt {
+                break evaluated;
+            }
+            let factor = diagnostic
+                .mean_d_ofv
+                .filter(|mean| *mean > 0.0)
+                .map_or(maximum_factor, |mean| dimension as f64 / mean)
+                .clamp(1.25, maximum_factor);
+            cumulative_variance_inflation = proposal.variance_inflation * factor;
+            proposal = make_proposal(
+                identity_transforms(dimension),
+                fitted_point.natural_values.clone(),
+                initial_covariance.clone(),
+                cumulative_variance_inflation,
+                format!(
+                    "initial proposal widened by {factor:.3} after screening attempt {} found it under-dispersed",
+                    attempt_number + 1
+                ),
+            )?;
+            attempt_number += 1;
+        };
+        let successes: Vec<usize> = evaluated
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.point.is_some())
+            .map(|(attempt, _)| attempt)
+            .collect();
+        let outside = evaluated
+            .iter()
+            .filter(|item| {
+                item.record.disposition == SirCandidateDisposition::OutsideDeclaredDomain
+            })
+            .count();
+        let eval_failed = evaluated
+            .iter()
+            .filter(|item| item.record.disposition == SirCandidateDisposition::EvaluationFailed)
+            .count();
+        if successes.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                "SIR iteration {} has no successful candidate ({outside} outside the declared domain, {eval_failed} failed evaluations out of {})",
+                index + 1,
+                stage.candidates
+            )));
+        }
+        let log_weights: Vec<f64> = successes
+            .iter()
+            .map(|&attempt| evaluated[attempt].log_weight.expect("successful candidate"))
+            .collect();
+        let (weights, ess) = normalize_log_weights(&log_weights)?;
+        let positive = weights.iter().filter(|weight| **weight > 0.0).count();
+        if request.resampling == SirResampling::CappedNoReplacement && positive < stage.resamples {
+            return Err(MantraError::Numerical(format!(
+                "SIR iteration {} has {positive} positive-weight candidates for {} capped no-replacement resamples ({} requested, {outside} outside the declared domain, {eval_failed} failed evaluations)",
+                index + 1,
+                stage.resamples,
+                stage.candidates
+            )));
+        }
+        let resample_seed = request.seed + RESAMPLE_SEED_OFFSET + index as u64;
+        let local_indices = match request.resampling {
+            SirResampling::WithReplacement => {
+                deterministic_resample_indices(&weights, stage.resamples, resample_seed)?
+            }
+            SirResampling::CappedNoReplacement => deterministic_resample_without_replacement(
+                &weights,
+                stage.resamples,
+                resample_seed,
+            )?,
+        };
+        let sources: Vec<usize> = local_indices
+            .iter()
+            .map(|&local| successes[local])
+            .collect();
+        let resample_dofv: Vec<f64> = sources
+            .iter()
+            .map(|&attempt| 2.0 * evaluated[attempt].delta_nll.expect("successful candidate"))
+            .collect();
+        let candidate_dofv: Vec<f64> = successes
+            .iter()
+            .map(|&attempt| 2.0 * evaluated[attempt].delta_nll.expect("successful candidate"))
+            .collect();
+        let proposal_diagnostic = dofv_diagnostic(
+            &candidate_dofv,
+            dimension,
+            &request.d_ofv,
+            candidate_dofv.len() as f64,
+        );
+        let resample_diagnostic = dofv_diagnostic(
+            &resample_dofv,
+            dimension,
+            &request.d_ofv,
+            1.0 / (1.0 / resample_dofv.len() as f64 + 1.0 / ess),
+        );
+        // Under-dispersed means significantly *below* chi-square: the forward test alone is
+        // satisfied by any narrower-than-reference sample, so it cannot be the flag.
+        let proposal_under_dispersed = proposal_diagnostic.significantly_below_chi_square;
+        let recommended_inflation = proposal_under_dispersed
+            .then_some(proposal_diagnostic.mean_d_ofv)
+            .flatten()
+            .filter(|mean| *mean > 0.0)
+            .map(|mean| (dimension as f64 / mean).max(1.0));
+        let mut distinct = sources.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+
+        let mut records = Vec::new();
+        if request.retain_candidates {
+            let mut normalized_by_attempt = vec![0.0; stage.candidates];
+            for (&attempt, &weight) in successes.iter().zip(&weights) {
+                normalized_by_attempt[attempt] = weight;
+            }
+            records = evaluated
+                .iter()
+                .map(|item| {
+                    let mut record = item.record.clone();
+                    record.normalized_weight = normalized_by_attempt[record.attempt];
+                    record
+                })
+                .collect();
+        }
+        let maximum_weight = weights.iter().copied().fold(0.0_f64, f64::max);
+        iterations.push(SirIteration {
+            iteration: index + 1,
+            candidates_requested: stage.candidates,
+            candidates_evaluated: stage.candidates,
+            candidates_successful: successes.len(),
+            candidates_outside_domain: outside,
+            candidates_evaluation_failed: eval_failed,
+            resamples_requested: stage.resamples,
+            distinct_resampled_candidates: distinct.len(),
+            proposal: SirProposalRecord {
+                center: proposal.center.clone(),
+                box_cox: proposal
+                    .transforms
+                    .iter()
+                    .map(|t| SirBoxCox {
+                        lambda: t.lambda,
+                        shift: t.shift,
+                    })
+                    .collect(),
+                covariance: proposal.covariance.clone(),
+                variance_inflation: proposal.variance_inflation,
+                origin: proposal.origin.clone(),
+            },
+            effective_sample_size: ess,
+            maximum_normalized_weight: maximum_weight,
+            proposal_d_ofv: proposal_diagnostic,
+            proposal_under_dispersed,
+            recommended_variance_inflation: recommended_inflation,
+            resample_d_ofv: resample_diagnostic.clone(),
+            resample_d_ofv_values: resample_dofv.clone(),
+            resample_source_attempts: sources.clone(),
+            candidates: records,
+        });
+
+        final_points = sources
+            .iter()
+            .map(|&attempt| {
+                evaluated[attempt]
+                    .point
+                    .clone()
+                    .expect("successful candidate")
+            })
+            .collect();
+        final_normals = sources
+            .iter()
+            .map(|&attempt| evaluated[attempt].record.standard_normal.clone())
+            .collect();
+        final_dofv = resample_dofv;
+
+        // The resample being at or below chi-square is not evidence of completion while the
+        // proposal that produced it is itself significantly below chi-square (under-dispersed).
+        consecutive_adequate =
+            if resample_diagnostic.qualification.cdf_adequate && !proposal_under_dispersed {
+                consecutive_adequate + 1
+            } else {
+                0
+            };
+        let is_last = index + 1 == request.schedule.len();
+        if let SirStopping::ResampledDofvAdequate {
+            minimum_iterations,
+            consecutive,
+        } = request.stopping
+        {
+            if index + 1 >= minimum_iterations && consecutive_adequate >= consecutive {
+                stopped_early = !is_last;
+                break;
+            }
+        }
+        if is_last {
+            break;
+        }
+
+        // Build the next iteration's proposal.
+        let width_factor = match request.proposal_width {
+            SirProposalWidthPolicy::InflateWhenUnderDispersed { maximum_factor } => {
+                recommended_inflation.map(|factor| factor.min(maximum_factor))
+            }
+            SirProposalWidthPolicy::Fixed => None,
+        };
+        proposal = match request.adaptation {
+            SirAdaptation::None => {
+                if let Some(factor) = width_factor {
+                    cumulative_variance_inflation *= factor;
+                }
+                make_proposal(
+                    identity_transforms(dimension),
+                    fitted_point.natural_values.clone(),
+                    initial_covariance.clone(),
+                    cumulative_variance_inflation,
+                    "initial proposal reused (adaptation none)".into(),
+                )?
+            }
+            SirAdaptation::WeightedSecondMoment => {
+                let natural: Vec<Vec<f64>> = successes
+                    .iter()
+                    .map(|&attempt| {
+                        evaluated[attempt]
+                            .point
+                            .as_ref()
+                            .expect("successful candidate")
+                            .natural_values
+                            .clone()
+                    })
+                    .collect();
+                let moment =
+                    weighted_second_moment(&natural, &weights, &fitted_point.natural_values);
+                make_proposal(
+                    identity_transforms(dimension),
+                    fitted_point.natural_values.clone(),
+                    moment,
+                    width_factor.unwrap_or(1.0),
+                    format!(
+                        "normalized-weight second moment of {} evaluated candidates about the fitted point (iteration {})",
+                        successes.len(),
+                        index + 1
+                    ),
+                )?
+            }
+            SirAdaptation::ResampleBoxCox { correlation_cap } => {
+                let resampled: Vec<Vec<f64>> = final_points
+                    .iter()
+                    .map(|point| point.natural_values.clone())
+                    .collect();
+                let transforms = fit_box_cox_transforms(&resampled, &fitted_point.natural_values)?;
+                let center = apply_box_cox(&fitted_point.natural_values, &transforms)?;
+                let transformed: Vec<Vec<f64>> = resampled
+                    .iter()
+                    .map(|values| apply_box_cox(values, &transforms))
+                    .collect::<Result<_>>()?;
+                let mut covariance = sample_covariance(&transformed);
+                if let Some(cap) = correlation_cap {
+                    cap_correlations(&mut covariance, cap);
+                }
+                make_proposal(
+                    transforms,
+                    center,
+                    covariance,
+                    width_factor.unwrap_or(1.0),
+                    format!(
+                        "compatibility: Box-Cox fitted from the iteration {} resample, sample covariance in Box-Cox space{}",
+                        index + 1,
+                        correlation_cap
+                            .map(|cap| format!(", correlations capped at {cap}"))
+                            .unwrap_or_default()
+                    ),
+                )?
+            }
+        };
+    }
+
+    let last = iterations.last().expect("at least one iteration ran");
+    let resample_count = final_points.len();
+    let final_adequate = last.resample_d_ofv.qualification.cdf_adequate;
+    let final_below_fitted = last.resample_d_ofv.below_fitted_objective;
+
+    // Candidate-level denominators over every executed iteration. Rejected screening attempts'
+    // candidates stay in them; the accepted attempt is iteration 1 and is already counted there.
+    let rejected: Vec<&SirScreeningAttempt> = screening.iter().filter(|a| !a.accepted).collect();
+    let requested: usize = iterations
+        .iter()
+        .map(|it| it.candidates_requested)
+        .sum::<usize>()
+        + rejected
+            .iter()
+            .map(|a| a.candidates_requested)
+            .sum::<usize>();
+    let successful: usize = iterations
+        .iter()
+        .map(|it| it.candidates_successful)
+        .sum::<usize>()
+        + rejected
+            .iter()
+            .map(|a| a.candidates_successful)
+            .sum::<usize>();
+    let outside: usize = iterations
+        .iter()
+        .map(|it| it.candidates_outside_domain)
+        .sum::<usize>()
+        + rejected
+            .iter()
+            .map(|a| a.candidates_outside_domain)
+            .sum::<usize>();
+    let eval_failed: usize = iterations
+        .iter()
+        .map(|it| it.candidates_evaluation_failed)
+        .sum::<usize>()
+        + rejected
+            .iter()
+            .map(|a| a.candidates_evaluation_failed)
+            .sum::<usize>();
+    let candidate_counts = SirCandidateCounts {
+        requested,
+        evaluated: requested,
+        successful,
+        outside_declared_domain: outside,
+        evaluation_failed: eval_failed,
+        evaluation_failure_fraction: eval_failed as f64 / requested as f64,
+        outside_domain_fraction: outside as f64 / requested as f64,
+    };
+
+    // Summaries of the final resample.
+    let coordinate_rows: Vec<Vec<f64>> =
+        final_points.iter().map(|p| p.coordinates.clone()).collect();
+    let natural_rows: Vec<Vec<f64>> = final_points
+        .iter()
+        .map(|p| p.natural_values.clone())
+        .collect();
+    let coordinate_variance: Vec<f64> = (0..dimension)
+        .map(|j| sample_variance(&coordinate_rows.iter().map(|r| r[j]).collect::<Vec<_>>()))
+        .collect();
+    let natural_variance: Vec<f64> = (0..dimension)
+        .map(|j| sample_variance(&natural_rows.iter().map(|r| r[j]).collect::<Vec<_>>()))
+        .collect();
+    let parameter_summaries = build_parameter_summaries(
+        &parameters,
+        &fitted_point,
+        &final_points,
+        &request.quantile_probabilities,
+        &coordinate_variance,
+        &natural_variance,
+    );
+    let low = *request.quantile_probabilities.first().unwrap();
+    let high = *request.quantile_probabilities.last().unwrap();
+    let asymmetry: Vec<SirAsymmetry> = (0..dimension)
+        .map(|j| {
+            let column: Vec<f64> = natural_rows.iter().map(|r| r[j]).collect();
+            let median = empirical_quantile(&column, 0.5);
+            let lower_arm = median - empirical_quantile(&column, low);
+            let upper_arm = empirical_quantile(&column, high) - median;
+            SirAsymmetry {
+                parameter: parameter_names[j].clone(),
+                natural_skewness: skewness(&column),
+                upper_to_lower_quantile_ratio: (lower_arm > 0.0).then(|| upper_arm / lower_arm),
+            }
+        })
+        .collect();
+    let coordinate_names = field.parameter_names()?;
+    let empirical_coordinates =
+        empirical_matrix_summary(coordinate_names.clone(), &coordinate_rows);
+    let empirical_natural = empirical_matrix_summary(parameter_names.clone(), &natural_rows);
+
+    let fit_qualification = FitQualification {
+        converged: fit.converged,
+        total_subjects: population.subjects.len(),
+        evaluated_subjects: fit.population_evaluation.evaluated_subjects,
+        failed_subjects: fit.population_evaluation.failed_subjects,
+        all_subjects_evaluated: fit.population_evaluation.evaluated_subjects
+            == population.subjects.len(),
+        no_subject_failures: fit.population_evaluation.failed_subjects == 0,
+        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
+        failures: fit.population_evaluation.failures.clone(),
+        boundary_diagnostics: fit.boundary_diagnostics.clone(),
+    };
+    let failure_fraction = candidate_counts.evaluation_failure_fraction;
+    let draw_qualification = DrawQualification {
+        failure_fraction,
+        maximum_failure_fraction: request.maximum_failure_fraction,
+        failure_fraction_adequate: failure_fraction <= request.maximum_failure_fraction,
+    };
+    let fit_qualified = fit_qualification.converged
+        && fit_qualification.all_subjects_evaluated
+        && fit_qualification.no_subject_failures
+        && fit_qualification.no_boundary_diagnostics;
+    let qualified = fit_qualified
+        && draw_qualification.failure_fraction_adequate
+        && final_adequate
+        && !last.proposal_under_dispersed
+        && final_below_fitted == 0;
+    let mut diagnostics = Vec::new();
+    if !qualified {
+        diagnostics.push(Diagnostic {
+            code: "sir_unqualified".into(),
+            status: Status::Warning,
+            message: "SIR result did not satisfy every fit, failure-fraction and resampled-dOFV qualification condition".into(),
+            context: BTreeMap::new(),
+        });
+    }
+    if last.resample_d_ofv.significantly_below_chi_square {
+        diagnostics.push(Diagnostic {
+            code: "sir_resample_narrower_than_chi_square".into(),
+            status: Status::Warning,
+            message: "the final resample's dOFV curve lies significantly below chi-square: the one-sided adequacy rule is satisfied but the resample is narrower than the reference (see empirical_df_ratio)".into(),
+            context: BTreeMap::new(),
+        });
+    }
+    if last.proposal_under_dispersed {
+        diagnostics.push(Diagnostic {
+            code: "sir_proposal_under_dispersed".into(),
+            status: Status::Warning,
+            message: "the final iteration's proposal dOFV curve lies significantly below chi-square: the proposal is under-dispersed and may need inflation".into(),
+            context: BTreeMap::new(),
+        });
+    }
+
+    let draws: Vec<UncertaintyDraw> = final_points
+        .iter()
+        .zip(&final_normals)
+        .zip(&final_dofv)
+        .enumerate()
+        .map(|(draw, ((point, normal), d_ofv))| UncertaintyDraw {
+            draw,
+            status: Status::Ok,
+            standard_normal: normal.clone(),
+            coordinates: Some(point.coordinates.clone()),
+            natural_values: Some(point.natural_values.clone()),
+            objective: Some(base_nll + 0.5 * d_ofv),
+            delta_objective: Some(0.5 * d_ofv),
+            d_ofv: Some(*d_ofv),
+            error: None,
+        })
+        .collect();
+    let proposal_metric = field.provenance()?;
+    let mut compatibility = Vec::new();
+    if request.resampling == SirResampling::CappedNoReplacement {
+        compatibility.push("capped no-replacement resampling (PsN cap_resampling)".to_string());
+    }
+    if let SirAdaptation::ResampleBoxCox { correlation_cap } = request.adaptation {
+        compatibility.push(format!(
+            "Box-Cox resample adaptation{}",
+            correlation_cap
+                .map(|cap| format!(" with correlation cap {cap}"))
+                .unwrap_or_default()
+        ));
+    }
+    if request.measure == SirMeasure::TransformedSpaceCompatibility {
+        compatibility
+            .push("weights on the Box-Cox transformed scale (no back-transform Jacobian)".into());
+    }
+    let sir_provenance = SirProvenance {
+        proposal_source: request.proposal_source,
+        initial_parameter_sd_multipliers: sd_multipliers.clone(),
+        proposal_metric: proposal_metric.clone(),
+        effective_relative_ridge: effective_ridge,
+        measure: request.measure,
+        resampling: request.resampling,
+        adaptation: request.adaptation,
+        description: "frequentist sampling-importance-resampling over the declared LaplaceContinuous objective; weights exp(-dOFV/2)/q against the fixed fitted mode; not posterior sampling".into(),
+        compatibility_policies: compatibility,
+        sampling_streams: "KeyedRng(seed + 10000*iteration, draw, __population__, tangent_standard_normal) for candidate normals; KeyedRng(seed + 500000 + iteration, 0, __population__, sir_resampling[_without_replacement]) for resampling".into(),
+        non_claims: "no equivalence with PsN or any NONMEM/FOCEI tool is claimed; failed candidates stay in the denominators".into(),
+    };
+    let uncertainty = ParameterUncertaintyReport {
+        schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
+        status: if qualified { Status::Ok } else { Status::Warning },
+        diagnostics: diagnostics.clone(),
+        source_model_hash,
+        fitted_model_hash,
+        request: ParameterUncertaintyRequest {
+            schema_version: PARAMETER_UNCERTAINTY_REQUEST_SCHEMA.into(),
+            provider: UncertaintyProvider::Sir,
+            metric_operator: operator,
+            chart: ParameterChart::ModelDeclaredProduct,
+            finite_difference_step: request.finite_difference_step,
+            regularization: request.regularization.clone(),
+            draws: Some(UncertaintyDrawRequest {
+                count: resample_count,
+                seed: request.seed,
+                construction: DrawConstruction::SamplingImportanceResampling,
+                quantile_probabilities: request.quantile_probabilities.clone(),
+                metric_derivative_step: request.finite_difference_step,
+                maximum_failure_fraction: request.maximum_failure_fraction,
+            }),
+            d_ofv: Some(request.d_ofv.clone()),
+        },
+        runtime_policy: policy.clone(),
+        fitted_point,
+        parameters,
+        metric: MetricReport {
+            parameters: coordinate_names,
+            values: metric.values().to_vec(),
+            log_determinant: metric.log_determinant(),
+        },
+        provenance: UncertaintyProvenance {
+            provider: UncertaintyProvider::Sir,
+            metric: proposal_metric,
+            chart: "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky".into(),
+            covariance_approximation: "empirical covariance of the final SIR resample; the initial proposal metric is reported in `metric`".into(),
+            draw_construction: Some(DrawConstruction::SamplingImportanceResampling),
+            draw_approximation: Some("final iteration's importance resample of natural-space candidates; with replacement unless a capped compatibility policy is declared".into()),
+            sampling_stream: Some("KeyedRng(seed + 10000*iteration, candidate, __population__, tangent_standard_normal); KeyedRng(seed + 500000 + iteration, 0, __population__, sir_resampling)".into()),
+            d_ofv_assessment: "every successful candidate is evaluated under LaplaceContinuous and compared with the fitted objective; the resample's dOFV curve is tested against chi-square".into(),
+            effective_relative_ridge: effective_ridge,
+        },
+        counts: DrawCounts {
+            requested: resample_count,
+            evaluated: resample_count,
+            successful: resample_count,
+            failed: 0,
+        },
+        draws,
+        parameter_summaries,
+        coordinate_matrix_summary: empirical_coordinates.clone(),
+        natural_matrix_summary: empirical_natural.clone(),
+        draw_coordinate_matrix_summary: Some(empirical_coordinates),
+        draw_natural_matrix_summary: Some(empirical_natural),
+        qualification: UncertaintyQualification {
+            qualified,
+            fit: fit_qualification,
+            draws: Some(draw_qualification),
+            d_ofv: Some(last.resample_d_ofv.qualification.clone()),
+        },
+    };
+    let iterations_executed = iterations.len();
+    let criterion = match request.stopping {
+        SirStopping::ScheduleOnly => "requested schedule only".to_string(),
+        SirStopping::ResampledDofvAdequate {
+            minimum_iterations,
+            consecutive,
+        } => format!(
+            "resampled dOFV adequate for {consecutive} consecutive iteration(s), not before iteration {minimum_iterations}"
+        ),
+    };
+    Ok(SirReport {
+        schema_version: SIR_REPORT_SCHEMA.into(),
+        status: uncertainty.status,
+        diagnostics,
+        request: request.clone(),
+        provenance: sir_provenance,
+        stopping: SirStoppingReport {
+            iterations_scheduled: request.schedule.len(),
+            iterations_executed,
+            stopped_before_schedule_end: stopped_early,
+            final_resample_adequate: final_adequate,
+            final_proposal_under_dispersed: last.proposal_under_dispersed,
+            criterion,
+        },
+        iterations,
+        first_proposal_screening: screening,
+        candidate_counts,
+        asymmetry,
+        uncertainty,
+    })
+}
