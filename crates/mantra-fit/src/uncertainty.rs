@@ -909,6 +909,34 @@ pub(crate) fn compile_fitted_plan(
     Ok((source_model_hash, fitted_model_hash, model))
 }
 
+/// Issue #100: the output-trace report of a finished plain population fit, evaluated on the
+/// fitted model: fitted estimates, and the fit's own conditional modes as the `conditional_modes`
+/// context. The report records the fitted package's model hash (what the estimates were produced
+/// from), so it is stamped against the fit's evaluation rather than the source package.
+pub fn fitted_output_trace(
+    package: &ModelPackage,
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+    event_fingerprint: &str,
+    request: &mantra_engine::output_trace::OutputTraceRequest,
+    solver: mantra_model::GenericOdeSolverPolicy,
+    threads: usize,
+) -> Result<mantra_engine::output_trace::OutputTraceReport> {
+    let (_, fitted_hash, plan) = compile_fitted_plan(package, fit, population)?;
+    let inputs = mantra_engine::output_trace::OutputTraceInputs {
+        model_hash: fitted_hash.clone(),
+        event_fingerprint: event_fingerprint.to_string(),
+        solver,
+        threads,
+        evaluation: Some(mantra_engine::output_trace::EvaluationArtifact {
+            evaluation: (&fit.population_evaluation).into(),
+            model_hash: Some(fitted_hash),
+            event_fingerprint: Some(event_fingerprint.to_string()),
+        }),
+    };
+    mantra_engine::output_trace::compute_output_traces(&plan, population, request, &inputs)
+}
+
 /// Per-parameter coordinate/natural summaries of a set of successful draws. The reported
 /// `variance` of each scale is supplied by the caller (`coordinate_variance` per free
 /// coordinate, `natural_variance` per natural parameter): the geometry provider passes its

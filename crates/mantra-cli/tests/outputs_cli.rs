@@ -343,3 +343,139 @@ fn conditional_modes_cover_group_bearing_models() {
         fs::remove_file(evaluation).unwrap();
     }
 }
+
+/// Issue #100: `fit --output-trace-request` evaluates the request on the fitted model and writes
+/// request and report into the verified bundle. The fitted typical value must differ from the
+/// starting one (a trace at the initial estimates would equal the plain `outputs` run), and the
+/// conditional-mode rows must be this fit's own modes.
+#[test]
+fn fit_time_trace_is_evaluated_at_the_fitted_model_and_bundled() {
+    let model = "validation/basic/fixtures/simple_initial.model.json";
+    let events = "validation/basic/fixtures/simple_population.events.json";
+    let request = json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "conditional_modes", "source": "population_evaluation"},
+        "schedule": {"kind": "times", "values": [2.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "cl", "source": {"kind": "population_parameter", "parameter": "CL"}},
+            {"id": "eta_cl", "source": {"kind": "random_effect", "effect": "ETA_CL"}}],
+    });
+    let request_path = temp("fit-request");
+    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+    let bundle = std::env::temp_dir().join(format!("mantra-fit-trace-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&bundle);
+    let run = mantra(&[
+        "fit",
+        model,
+        events,
+        "--max-iterations",
+        "5",
+        "--no-uncertainty",
+        "--output-trace-request",
+        request_path.to_str().unwrap(),
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let verified = mantra(&["verify-bundle", bundle.to_str().unwrap()]);
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+
+    let report: Value =
+        serde_json::from_slice(&fs::read(bundle.join("output-traces.json")).unwrap()).unwrap();
+    let estimates: Value =
+        serde_json::from_slice(&fs::read(bundle.join("estimates.json")).unwrap()).unwrap();
+    let bundled_request: Value =
+        serde_json::from_slice(&fs::read(bundle.join("output-trace-request.json")).unwrap())
+            .unwrap();
+    assert_eq!(bundled_request, request);
+    let fitted_cl = estimates["model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL")
+        .unwrap()["value"]
+        .as_f64()
+        .unwrap();
+    assert_ne!(
+        fitted_cl, 4.2,
+        "the fit must have moved CL for this test to discriminate"
+    );
+    assert_eq!(
+        report["rows"][0]["values"][0]["value"].as_f64().unwrap(),
+        fitted_cl
+    );
+    let subjects = estimates["population_evaluation"]["subjects"]
+        .as_array()
+        .unwrap();
+    let row = &report["rows"][0];
+    let subject = subjects
+        .iter()
+        .find(|s| s["subject"] == row["subject"])
+        .unwrap();
+    assert_eq!(
+        row["values"][1]["value"].as_f64().unwrap(),
+        subject["eta"][0].as_f64().unwrap()
+    );
+    // Plain `outputs` on the source model reports the starting value, not the fitted one.
+    let plain = json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [2.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "cl", "source": {"kind": "population_parameter", "parameter": "CL"}}],
+    });
+    let plain_path = temp("fit-plain");
+    fs::write(&plain_path, serde_json::to_vec(&plain).unwrap()).unwrap();
+    let out = temp("fit-plain-out");
+    let ran = mantra(&[
+        "outputs",
+        model,
+        events,
+        plain_path.to_str().unwrap(),
+        "--output",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ran.status.success());
+    assert_eq!(
+        read(&out)["rows"][0]["values"][0]["value"]
+            .as_f64()
+            .unwrap(),
+        4.2
+    );
+    assert_ne!(report["model_hash"], read_hash_of_source(model));
+    let _ = fs::remove_file(request_path);
+    let _ = fs::remove_file(plain_path);
+    fs::remove_dir_all(bundle).unwrap();
+}
+
+fn read_hash_of_source(model: &str) -> Value {
+    let plain = json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [1.0], "event_side": "after"},
+        "row_quantities": [
+            {"id": "cl", "source": {"kind": "population_parameter", "parameter": "CL"}}],
+    });
+    let path = temp("hash-request");
+    fs::write(&path, serde_json::to_vec(&plain).unwrap()).unwrap();
+    let out = temp("hash-out");
+    let ran = mantra(&[
+        "outputs",
+        model,
+        "validation/basic/fixtures/simple_population.events.json",
+        path.to_str().unwrap(),
+        "--output",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ran.status.success());
+    fs::remove_file(path).unwrap();
+    read(&out)["model_hash"].clone()
+}

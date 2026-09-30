@@ -77,12 +77,13 @@ pub use sir::{
     SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
-    estimate_parameter_uncertainty, DofvQualification, DofvQualificationPolicy, DrawConstruction,
-    DrawCounts, DrawQualification, FitQualification, MatrixSummary, MetricOperator,
-    MetricRegularizationPolicy, ParameterChart, ParameterSummary, ParameterUncertaintyReport,
-    ParameterUncertaintyRequest, QuantileValue, ScaleSummary, UncertaintyDraw,
-    UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider, UncertaintyQualification,
-    PARAMETER_UNCERTAINTY_REPORT_SCHEMA, PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+    estimate_parameter_uncertainty, fitted_output_trace, DofvQualification,
+    DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification, FitQualification,
+    MatrixSummary, MetricOperator, MetricRegularizationPolicy, ParameterChart, ParameterSummary,
+    ParameterUncertaintyReport, ParameterUncertaintyRequest, QuantileValue, ScaleSummary,
+    UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
+    UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+    PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 
 use mantra_data::SegmentedPopulation;

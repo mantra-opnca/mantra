@@ -463,6 +463,12 @@ enum Command {
         /// than silently misfitting.
         #[arg(long)]
         held_request: Option<PathBuf>,
+        /// Issue #100: a `mantra.output-trace-request/v1alpha1` document evaluated at the fitted
+        /// model (fitted estimates, conditional modes from this fit's own evaluation). The report
+        /// is written into the run bundle beside the request, which it echoes by hash; it needs
+        /// `--bundle`, and is computed only when asked for.
+        #[arg(long, requires = "bundle")]
+        output_trace_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -2856,6 +2862,7 @@ fn run(cli: Cli) -> Result<()> {
             uncertainty_d_ofv,
             no_uncertainty,
             held_request,
+            output_trace_request,
             output,
             bundle,
             overwrite,
@@ -2864,6 +2871,9 @@ fn run(cli: Cli) -> Result<()> {
             let plan = compile_checked(&package, &population)?;
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
+            // Read before the fit so a malformed request fails in seconds, not after it.
+            let trace_request: Option<engine::output_trace::OutputTraceRequest> =
+                output_trace_request.as_deref().map(read_json).transpose()?;
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
@@ -2931,6 +2941,25 @@ fn run(cli: Cli) -> Result<()> {
                 .map_err(anyhow::Error::msg)?;
                 result.uncertainty = Some(uncertainty);
             }
+
+            let trace_report = trace_request
+                .as_ref()
+                .map(|request| {
+                    let event_fingerprint =
+                        data::semantic_fingerprint(&load_events(&events)?.document)
+                            .map_err(anyhow::Error::msg)?;
+                    fit::fitted_output_trace(
+                        &package,
+                        &result,
+                        &population,
+                        &event_fingerprint,
+                        request,
+                        generic_ode_solver,
+                        threads.unwrap_or(1),
+                    )
+                    .map_err(anyhow::Error::msg)
+                })
+                .transpose()?;
 
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
@@ -3037,6 +3066,22 @@ fn run(cli: Cli) -> Result<()> {
                         "held_parameter_request",
                         serde_json::to_vec_pretty(held_document)?,
                     );
+                }
+
+                if let (Some(request), Some(report)) = (&trace_request, &trace_report) {
+                    builder = builder
+                        .with_artifact(
+                            "output-trace-request",
+                            "output-trace-request.json",
+                            "output_trace_request",
+                            serde_json::to_vec_pretty(request)?,
+                        )
+                        .with_artifact(
+                            "output-traces",
+                            "output-traces.json",
+                            "output_trace_report",
+                            serde_json::to_vec_pretty(report)?,
+                        );
                 }
 
                 if !result.population_evaluation.failures.is_empty() {
