@@ -122,6 +122,13 @@ pub struct OccasionSubjectEvaluation {
     pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// The `logdet(H)` inside `laplace_nll` (`conditional_nll + 0.5*logdet - 0.5*n*ln 2π`), the
+    /// same quantity `SubjectEvaluation::hessian_log_determinant` reports for the plain path.
+    /// Under `Composed` it is the chosen carrier's own: the arrow form of the truncated Hessian
+    /// for block elimination, the reduced problem's after structural marginalization. `None` for
+    /// results written before it was reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hessian_log_determinant: Option<f64>,
     pub iterations: usize,
     pub converged: bool,
     /// The composed result in full, for the composed treatment.
@@ -219,6 +226,7 @@ fn evaluate_one(
                     kappa_coordinate_provenance,
                     conditional_nll: result.conditional_nll,
                     laplace_nll: result.laplace_nll,
+                    hessian_log_determinant: Some(result.hessian_log_determinant),
                     iterations: result.iterations,
                     converged: result.converged,
                     composed: None,
@@ -258,6 +266,7 @@ fn evaluate_one(
                         kappa_coordinate_provenance,
                         conditional_nll: result.conditional_nll,
                         laplace_nll: result.laplace_nll,
+                        hessian_log_determinant: result.hessian_log_determinant,
                         iterations: result.iterations,
                         converged: result.converged,
                         composed: Some(result),

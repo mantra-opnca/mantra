@@ -64,7 +64,9 @@ whose stamp disagrees. An evaluation without a stamp (older JSON) is accepted un
 - `conditional_modes`: the conditional modes of the supplied evaluation. A plain model takes the
   `evaluate-population` JSON; an occasion-level model takes the occasion-aware evaluation that
   `evaluate-population` writes for it (`[eta; kappa per occasion group; period kappa per period
-  group]`, whose Hessian log-determinant is not reported and so reads as `unavailable`).
+  group]`; its `hessian_log_determinant` is the log-determinant inside that evaluation's own
+  `laplace_nll` — the carrier's, so the arrow form of the truncated Hessian under block elimination — and
+  reads as `unavailable` only for a group evaluation or a file written before it was reported).
 
 Residual noise is out of scope: an endpoint prediction is the residual-free value.
 

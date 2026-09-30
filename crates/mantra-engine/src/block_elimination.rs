@@ -53,6 +53,8 @@ pub struct BlockEliminationResult {
     /// Exact conditional NLL at `mode` (values are never truncated, only derivatives).
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// The arrow `logdet` of the truncated Hessian at `mode` that enters `laplace_nll`.
+    pub hessian_log_determinant: f64,
     pub iterations: usize,
     pub converged: bool,
     /// Why the search stopped; a gradient-norm search can also stop on an exhausted line search.
@@ -659,6 +661,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let posterior_variance = arrow_posterior_variance(&carrier.hessian, &arrow)?;
     Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
+        hessian_log_determinant: logdet,
         conditional_nll: carrier.conditional_nll,
         mode: outcome.point,
         posterior_variance,

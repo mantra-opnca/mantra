@@ -1795,6 +1795,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                     // meaningful quantities for this composed report.
                     conditional_nll: 0.0,
                     laplace_nll: 0.0,
+                    hessian_log_determinant: None,
                     iterations: 0,
                     converged: group.converged,
                     composed: None,

@@ -446,6 +446,12 @@ pub struct ComposedLatentTreatmentResult {
     pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// The `logdet(H)` inside `laplace_nll` (`laplace_nll = conditional_nll + 0.5*logdet -
+    /// 0.5*n*ln 2π`, with `n` the full latent dimension): the carrier's own — the arrow form of the
+    /// truncated Hessian for block elimination, full-width under shrinkage, and of the reduced
+    /// problem under structural marginalization. `None` only in results written before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hessian_log_determinant: Option<f64>,
     pub carrier: ComposedCarrier,
     pub fallback: Option<FallbackReason>,
     pub block_attempt: Option<BlockAttempt>,
@@ -492,6 +498,7 @@ struct PathOutcome {
     kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     conditional_nll: f64,
     laplace_nll: f64,
+    hessian_log_determinant: f64,
     shrunk: Vec<usize>,
     relative_information: Vec<f64>,
     estimated_screening_cost_nats: Vec<f64>,
@@ -776,6 +783,7 @@ pub fn evaluate_subject_occasion_aware_composed(
         kappa_coordinate_provenance,
         conditional_nll: outcome.conditional_nll,
         laplace_nll: outcome.laplace_nll,
+        hessian_log_determinant: Some(outcome.hessian_log_determinant),
         carrier,
         fallback,
         block_attempt,
@@ -1251,6 +1259,7 @@ fn block_path(
             posterior_variance: block.posterior_variance,
             conditional_nll: block.conditional_nll,
             laplace_nll: block.laplace_nll,
+            hessian_log_determinant: block.hessian_log_determinant,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1320,6 +1329,7 @@ fn block_path(
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
         laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        hessian_log_determinant: search.logdet,
         mode: search.mode,
         posterior_variance,
         kappa_coordinate_provenance,
@@ -1399,6 +1409,7 @@ fn joint_path(
             posterior_variance: joint.result.posterior_variance,
             conditional_nll: joint.result.conditional_nll,
             laplace_nll: joint.result.laplace_nll,
+            hessian_log_determinant: joint.result.hessian_log_determinant,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
@@ -1457,6 +1468,7 @@ fn joint_path(
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
         laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        hessian_log_determinant: search.logdet,
         mode: search.mode,
         posterior_variance,
         kappa_coordinate_provenance,
@@ -1753,6 +1765,48 @@ mod tests {
 
     /// The relative rule is exactly the `logdet` half of the nats estimate, so the estimate is
     /// never below it. Anything else means the two rules are not reading the same curvature.
+    /// Every carrier reports the `logdet(H)` inside its own `laplace_nll` (issue #243): the
+    /// identity pins the field to the value the objective actually used, so a stale or
+    /// wrong-carrier logdet (e.g. the joint one on a block result) fails it.
+    #[test]
+    fn every_carrier_reports_the_logdet_inside_its_laplace_nll() {
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let choices = [
+            ("joint", policy(false, None, CarryOverTreatment::Joint)),
+            ("block", policy(false, None, block_with(f64::INFINITY))),
+            (
+                "screened block",
+                policy(true, Some(0.01), block_with(f64::INFINITY)),
+            ),
+            (
+                "screened joint",
+                policy(true, Some(0.01), CarryOverTreatment::Joint),
+            ),
+        ];
+        let mut logdets = Vec::new();
+        for (name, choice) in &choices {
+            let result = composed(&plan, &subject, &schedule, choice);
+            let logdet = result
+                .hessian_log_determinant
+                .unwrap_or_else(|| panic!("{name}: no logdet reported"));
+            assert!(logdet.is_finite(), "{name}");
+            let n = result.reduced_latent_dimension;
+            let expected = result.conditional_nll + 0.5 * logdet
+                - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
+            assert!(
+                (result.laplace_nll - expected).abs() < 1e-9,
+                "{name}: laplace={} expected={expected}",
+                result.laplace_nll
+            );
+            logdets.push(logdet);
+        }
+        // The unscreened carriers are different algebras (full Hessian vs truncated arrow), so the
+        // values differ slightly; both must be in the same neighbourhood, not equal.
+        assert!((logdets[0] - logdets[1]).abs() < 0.5, "{logdets:?}");
+    }
+
     #[test]
     fn the_nats_estimate_contains_the_relative_rules_logdet_term() {
         let plan = oral_ka_iov_plan(0.3);

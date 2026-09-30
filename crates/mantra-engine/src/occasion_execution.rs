@@ -2958,6 +2958,8 @@ pub struct OccasionAwareLaplaceResult {
     pub posterior_variance: Vec<f64>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
+    /// `logdet(H)` of the full-width Hessian at `mode`: the term inside `laplace_nll`.
+    pub hessian_log_determinant: f64,
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
@@ -3152,6 +3154,7 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
     Ok(OccasionAwareLaplaceDetailed {
         result: OccasionAwareLaplaceResult {
             laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
+            hessian_log_determinant: logdet,
             mode: outcome.point,
             posterior_variance,
             conditional_nll,
@@ -5862,6 +5865,25 @@ mod tests {
             detailed.result.laplace_nll.to_bits(),
             laplace_nll_from(detailed.result.conditional_nll, logdet, n).to_bits()
         );
+        // The reported log-determinant is the one inside `laplace_nll`, and equals an independent
+        // textbook Cholesky of the same Hessian (issue #243).
+        assert_eq!(
+            detailed.result.hessian_log_determinant.to_bits(),
+            logdet.to_bits()
+        );
+        let mut lower = vec![vec![0.0_f64; n]; n];
+        for i in 0..n {
+            for j in 0..=i {
+                let dot: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
+                lower[i][j] = if i == j {
+                    (detailed.hessian[i][i] - dot).sqrt()
+                } else {
+                    (detailed.hessian[i][j] - dot) / lower[j][j]
+                };
+            }
+        }
+        let by_hand: f64 = 2.0 * (0..n).map(|i| lower[i][i].ln()).sum::<f64>();
+        assert!((detailed.result.hessian_log_determinant - by_hand).abs() < 1e-10);
         let variance =
             crate::posterior_variance::dense_posterior_variance_diagonal(&detailed.hessian)
                 .unwrap();

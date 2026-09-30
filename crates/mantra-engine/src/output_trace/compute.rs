@@ -69,7 +69,7 @@ struct SubjectEntry<'a> {
     /// Objective terms an evaluation does not report are `None`, never recomputed.
     conditional_nll: Option<f64>,
     laplace_nll: Option<f64>,
-    /// Not reported by the occasion evaluation, which keeps only the diagonal posterior variance.
+    /// `None` for a group evaluation, or an occasion evaluation written before it was reported.
     hessian_log_determinant: Option<f64>,
     iterations: usize,
     converged: bool,
@@ -104,7 +104,7 @@ impl EvaluationData<'_> {
                                 group: None,
                                 conditional_nll: Some(e.conditional_nll),
                                 laplace_nll: Some(e.laplace_nll),
-                                hessian_log_determinant: None,
+                                hessian_log_determinant: e.hessian_log_determinant,
                                 iterations: e.iterations,
                                 converged: e.converged,
                             })
@@ -2067,8 +2067,7 @@ fn subject_quantity_values(
                                 value: None,
                                 unit: None,
                                 reason: Some(
-                                    "the occasion-aware evaluation does not report the Hessian \
-                                     log-determinant"
+                                    "this evaluation does not report the Hessian log-determinant"
                                         .into(),
                                 ),
                             },

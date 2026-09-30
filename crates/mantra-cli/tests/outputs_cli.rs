@@ -270,7 +270,10 @@ fn conditional_modes_cover_occasion_and_lumped_models() {
                     "group {g}"
                 );
             }
-            assert!(own["values"][1]["status"] == "unavailable");
+            assert!(own["values"][1]["status"] == "ok");
+            assert!(own["values"][1]["value"]
+                .as_f64()
+                .is_some_and(f64::is_finite));
         }
         fs::remove_file(evaluation).unwrap();
     }
