@@ -253,7 +253,7 @@ declared covariates still apply), `explicit_latents`, and `conditional_modes` fr
 copied from that artifact, whose model/event stamp is verified, and are an error without it.
 Executable scope: subject-level effects on every kernel, group-only models on every kernel, and
 occasion/period levels (with or without a group vector) and `iov_lumped` etas on the kernels their
-execution paths implement; occasion-level effects on other kernels are explicit rejections. See
+execution paths implement (value-only occasion execution covers every kernel except the dose-history ones, transit absorption and absorption-model mammillary dosing, which are explicit rejections). See
 [`output-traces.md`](output-traces.md).
 
 `mantra-design` sits downstream of the derived-metrics layer in `mantra-engine`: a decision request

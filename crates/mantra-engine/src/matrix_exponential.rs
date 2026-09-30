@@ -485,6 +485,9 @@ impl LinearCompartmentalSystem {
     }
 }
 
+/// The fixed and random maps a `matrix_exponential` kernel is evaluated against.
+pub(crate) type SeedMaps<T> = (BTreeMap<SemanticId, T>, BTreeMap<SemanticId, T>);
+
 /// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
@@ -495,22 +498,54 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     // Issue #64 stage 1: see `crate::simulate_subject_forward`'s own doc comment on this
     // parameter (one-compartment-linear's sibling of this function).
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, T)>> {
+    simulate_subject_forward_with_occasion(
+        model,
+        subject,
+        fixed,
+        random,
+        dose_context,
+        probes,
+        None,
+    )
+}
+
+/// [`simulate_subject_forward`] that can also run under occasion and period draws (issue #100):
+/// with `occasion` set, the seeded maps are the drive's own for the (occasion group, period group)
+/// in force, reseeded — rate matrix and baseline included — at every boundary after the outgoing
+/// interval has been integrated under the outgoing parameters.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let kernel = model.matrix_exponential_kernel()?;
-    let values = model.matrix_exponential_values_forward(fixed, random)?;
     let n = kernel.compartments.len();
     let dim = fixed.values().next().map(|v| v.dimension()).unwrap_or(0);
+    let mut fixed = fixed.clone();
+    let mut random = random.clone();
 
-    // Build rate matrix K of size n x n
-    let mut k_mat = vec![vec![T::constant(0.0, dim); n]; n];
-    for &(from, to, ref rate) in &values.transfers {
-        k_mat[to][from] = k_mat[to][from].add(rate);
-        k_mat[from][from] = k_mat[from][from].subtract(rate);
-    }
-    for &(comp, ref rate) in &values.eliminations {
-        k_mat[comp][comp] = k_mat[comp][comp].subtract(rate);
-    }
+    // The rate matrix K (n x n) of one seeding.
+    let rate_matrix = |fixed: &BTreeMap<SemanticId, T>,
+                       random: &BTreeMap<SemanticId, T>|
+     -> Result<Vec<Vec<T>>> {
+        let values = model.matrix_exponential_values_forward(fixed, random)?;
+        let mut k_mat = vec![vec![T::constant(0.0, dim); n]; n];
+        for &(from, to, ref rate) in &values.transfers {
+            k_mat[to][from] = k_mat[to][from].add(rate);
+            k_mat[from][from] = k_mat[from][from].subtract(rate);
+        }
+        for &(comp, ref rate) in &values.eliminations {
+            k_mat[comp][comp] = k_mat[comp][comp].subtract(rate);
+        }
+        Ok(k_mat)
+    };
 
     // Determine dose compartment index
     let dose_idx = kernel
@@ -541,7 +576,20 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 
     // Declared baseline (issue #105), one slot per compartment in declared order; the same values
     // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
-    let initial = model.initial_state_forward(fixed, random, dim)?;
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut source = crate::occasions::KernelEvents::new(
+        model,
+        &events,
+        subject,
+        dose_context,
+        occasion.as_deref(),
+    )?;
+    let mut active = source.first_keys()?;
+    if let Some(drive) = occasion.as_mut() {
+        (fixed, random) = (drive.params)(active.0, active.1)?;
+    }
+    let mut k_mat = rate_matrix(&fixed, &random)?;
+    let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
     let mut amounts: Vec<T> = (0..n)
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
         .collect();
@@ -550,9 +598,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     let mut predictions = Vec::new();
 
     // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
-    let events = crate::dose_events::events_for_execution(model, subject)?;
-    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
-    while let Some(step) = scheduler.pop() {
+    while let Some((step, group, period)) = source.pop()? {
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
             // Build augmented (n + 1) x (n + 1) matrix
@@ -590,7 +636,19 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             amounts = next_amounts;
             current_time = step.time.clone();
         }
-        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+        if (group, period) != active {
+            // The interval ending at the boundary was integrated under the outgoing pair; reseed
+            // the rate matrix and baseline for the incoming one.
+            active = (group, period);
+            if let Some(drive) = occasion.as_mut() {
+                (fixed, random) = (drive.params)(group, period)?;
+                k_mat = rate_matrix(&fixed, &random)?;
+                initial = model.initial_state_forward(&fixed, &random, dim)?;
+            }
+        }
+        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
+            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
+        let Some(slot) = source.settle(group, contexts, step.slot, &step.time, &mut || {
             kernel
                 .compartments
                 .iter()

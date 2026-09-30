@@ -227,19 +227,12 @@ fn effect_level(plan: &ExecutableModelPlan, id: &SemanticId) -> Option<LatentLev
 }
 
 /// The latent structures a trace can execute: subject-level effects on every kernel, occasion and
-/// period levels (with a group vector supplied alongside) on the kernels the occasion-aware path
-/// implements, and `iov_lumped` etas on the one-compartment kernel. Everything else is an
+/// period levels (with a group vector supplied alongside) on the kernels value-only occasion-aware
+/// execution implements, and `iov_lumped` etas on the one-compartment kernel. Everything else is an
 /// explicit rejection rather than a partial read.
 fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
-    let occasion_kernel = matches!(
-        plan.kernel,
-        crate::CompiledComponent::OneCompartmentLinear(_) | crate::CompiledComponent::GenericOde(_)
-    );
-    if plan.occasion_block.is_some() && !occasion_kernel {
-        return Err(MantraError::Unsupported(
-            "output traces execute occasion-level effects only on the one-compartment analytical              and generic_ode kernels, the kernels occasion-aware execution implements"
-                .into(),
-        ));
+    if plan.occasion_block.is_some() {
+        crate::occasion_execution::require_value_kernel(plan)?;
     }
     if !plan.iov_lumped.is_empty()
         && !matches!(

@@ -1460,12 +1460,60 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     absorption_values: Vec<T>,
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
+    active_covariates: crate::ActiveCovariates,
+    recompute: &RecomputeMammillaryValues<'_, T>,
+    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, T)>> {
+    simulate_subject_forward_with_occasion(
+        model,
+        subject,
+        central_clearance,
+        central_volume,
+        peripherals,
+        depots,
+        absorption_values,
+        initial,
+        dose_context,
+        breakpoints,
+        categorical_breakpoints,
+        active_covariates,
+        recompute,
+        probes,
+        None,
+    )
+}
+
+/// `(bolus targets, zero-order targets)`: each eligible depot with its fraction of the dose.
+type DepotTargets<T> = (Vec<(usize, T)>, Vec<(usize, T)>);
+
+/// Everything a `mammillary_linear` seeding yields, in `mammillary::unpack`'s order.
+pub(crate) type MammillaryParams<T> = (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>);
+
+/// [`simulate_subject_forward`] that can also run under occasion and period draws (issue #100):
+/// with `occasion` set, the structural values and baseline are the drive's own for the (occasion
+/// group, period group) in force, reseeded at every boundary after the outgoing interval has been
+/// integrated under the outgoing parameters. Absorption-model dosing keeps a dose history as its
+/// state, which has no carry-over across a parameter switch, and is rejected under a drive.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    central_clearance: T,
+    central_volume: T,
+    peripherals: Vec<(T, T)>,
+    depots: Vec<DepotSpec<T>>,
+    absorption_values: Vec<T>,
+    initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
     mut categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
     mut active_covariates: crate::ActiveCovariates,
     recompute: &RecomputeMammillaryValues<'_, T>,
-    // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, MammillaryParams<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let mut central_clearance = central_clearance;
     let mut central_volume = central_volume;
@@ -1496,6 +1544,55 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             ))
         }
     };
+    if occasion.is_some() && absorption.is_some() {
+        return Err(MantraError::Unsupported(
+            "occasion-aware mammillary execution does not support absorption-model dosing: its \
+state is a dose history, which has no carry-over across an occasion's parameter switch (issue #100)"
+                .into(),
+        ));
+    }
+    let lowered = if absorption.is_some() {
+        // Absorption histories consume the unified dose record directly; series events carry no
+        // state action and are consumed by occasion rules, exactly as in lowered execution.
+        mantra_data::SubjectEvents {
+            subject: subject.subject.clone(),
+            events: subject
+                .events
+                .iter()
+                .filter(|record| {
+                    !matches!(
+                        record.event,
+                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+                    )
+                })
+                .cloned()
+                .collect(),
+        }
+    } else {
+        // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
+        crate::dose_events::events_for_execution(model, subject)?
+    };
+    let mut source = crate::occasions::KernelEvents::new(
+        model,
+        &lowered,
+        subject,
+        dose_context,
+        occasion.as_deref(),
+    )?;
+    let mut active = source.first_keys()?;
+    let mut initial_store;
+    let mut initial = initial;
+    if let Some(drive) = occasion.as_mut() {
+        (
+            central_clearance,
+            central_volume,
+            peripherals,
+            depots,
+            absorption_values,
+        ) = (drive.params)(active.0, active.1)?;
+        initial_store = (drive.baseline)(active.0, active.1)?;
+        initial = &initial_store;
+    }
     let dimension = central_clearance.dimension();
     let size = peripherals.len() + 1;
     // Compartment order is `CompiledComponent::compartment_names` (issue #105): `central`,
@@ -1522,46 +1619,27 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     // and depot dosing together, so `central_is_zero_order_target` and a nonempty
     // `zero_order_depot_targets` never coexist).
     let one = T::constant(1.0, dimension);
-    let bolus_depot_targets: Vec<(usize, T)> = depots
-        .iter()
-        .enumerate()
-        .filter(|(_, d)| matches!(d.dosing, DepotDosing::Bolus | DepotDosing::Both))
-        .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
-        .collect();
-    let zero_order_depot_targets: Vec<(usize, T)> = depots
-        .iter()
-        .enumerate()
-        .filter(|(_, d)| matches!(d.dosing, DepotDosing::ZeroOrder | DepotDosing::Both))
-        .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
-        .collect();
+    let depot_targets = |depots: &[DepotSpec<T>]| -> DepotTargets<T> {
+        let pick = |wanted: fn(&DepotDosing) -> bool| -> Vec<(usize, T)> {
+            depots
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| wanted(&d.dosing))
+                .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
+                .collect()
+        };
+        (
+            pick(|d| matches!(d, DepotDosing::Bolus | DepotDosing::Both)),
+            pick(|d| matches!(d, DepotDosing::ZeroOrder | DepotDosing::Both)),
+        )
+    };
+    let (mut bolus_depot_targets, mut zero_order_depot_targets) = depot_targets(&depots);
     let central_is_zero_order_target =
         depots.is_empty() && administration == Some(AdministrationRoute::Infusion);
     let mut predictions = Vec::new();
-    let lowered = if absorption.is_some() {
-        // Absorption histories consume the unified dose record directly; series events carry no
-        // state action and are consumed by occasion rules, exactly as in lowered execution.
-        mantra_data::SubjectEvents {
-            subject: subject.subject.clone(),
-            events: subject
-                .events
-                .iter()
-                .filter(|record| {
-                    !matches!(
-                        record.event,
-                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
-                    )
-                })
-                .cloned()
-                .collect(),
-        }
-    } else {
-        // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
-        crate::dose_events::events_for_execution(model, subject)?
-    };
     let mut dose_histories: Vec<ResolvedDose<T>> = Vec::new();
-    let mut scheduler = crate::dose_events::EventScheduler::new(model, &lowered, dose_context)?;
     if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
-        scheduler.request_extras(kernel.event_scoped_fractions.iter().cloned());
+        source.request_extras(kernel.event_scoped_fractions.iter().cloned());
     }
     loop {
         // A pending series-covariate breakpoint at or before the next scheduled record's time ends
@@ -1570,7 +1648,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         // structural value against the newly-updated covariate map, and re-check before touching
         // the scheduler at all. A model with no series-backed covariate never enters this branch.
         if let Some(bp_time) = crate::next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
-            if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
+            if source.peek_time().is_none_or(|next| bp_time <= next) {
                 propagate_to(
                     &mut state,
                     &crate::dose_events::EventTime::fixed(bp_time),
@@ -1595,9 +1673,34 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 continue;
             }
         }
-        let Some(step) = scheduler.pop() else {
+        let Some((step, group, period)) = source.pop()? else {
             break;
         };
+        propagate_to(
+            &mut state,
+            &step.time,
+            &central_clearance,
+            &central_volume,
+            &peripherals,
+            &depots,
+        )?;
+        if (group, period) != active {
+            // The interval ending at the boundary was integrated under the outgoing pair; reseed
+            // the structural values and baseline for the incoming one.
+            active = (group, period);
+            if let Some(drive) = occasion.as_mut() {
+                (
+                    central_clearance,
+                    central_volume,
+                    peripherals,
+                    depots,
+                    absorption_values,
+                ) = (drive.params)(group, period)?;
+                initial_store = (drive.baseline)(group, period)?;
+                initial = &initial_store;
+                (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots);
+            }
+        }
         // The fraction of a dose a depot receives: the event-scoped value fixed at the dose's
         // nominal time when the depot declares one, the seeded individual value otherwise (issue
         // #99). Redefined each iteration so a series-covariate breakpoint's freshly recomputed
@@ -1616,14 +1719,6 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 None => Ok(seeded.clone()),
             }
         };
-        propagate_to(
-            &mut state,
-            &step.time,
-            &central_clearance,
-            &central_volume,
-            &peripherals,
-            &depots,
-        )?;
         // An absorption model keeps the dose in its history with the lag as part of the response,
         // so a dose it must resolve at execution time is never lag-shifted or queued by the
         // scheduler: its quantities are resolved here, against the pre-dose amounts (issue #99).
@@ -1649,7 +1744,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             }
             (_, slot) => slot,
         };
-        let Some(slot) = scheduler.settle(step_slot, &step.time, &mut || {
+        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
+            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
+        let Some(slot) = source.settle(group, contexts, step_slot, &step.time, &mut || {
             if let Some(absorption) = absorption {
                 // An absorption model's amounts include its dose history: each disposition
                 // compartment as a prediction sees it, plus the absorption stages (issue #99).

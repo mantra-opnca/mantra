@@ -1182,6 +1182,106 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     }
 }
 
+/// Seeds the baseline state for one (occasion group, period group) pair.
+pub(crate) type BaselineFn<'s, T> = dyn FnMut(usize, usize) -> Result<Vec<Option<T>>> + 's;
+
+/// Everything a closed-form kernel's forward loop needs to run under occasion and period draws
+/// (issue #100): the schedules, one dose context per occasion group, and the two per-(occasion
+/// group, period group) seeds — the kernel's parameter tuple `P` and its baseline state. The loop
+/// integrates the outgoing interval under the outgoing pair's parameters, then reseeds both.
+pub(crate) struct OccasionDrive<'s, T: mantra_model::DualNumber, P> {
+    pub schedule: &'s SubjectOccasionSchedule,
+    pub period_schedule: Option<&'s SubjectPeriodSchedule>,
+    pub contexts: Vec<Option<crate::dose_events::DoseContext<T>>>,
+    pub params: Box<dyn FnMut(usize, usize) -> Result<P> + 's>,
+    pub baseline: Box<BaselineFn<'s, T>>,
+}
+
+/// The event source of a closed-form kernel loop: the ordinary scheduler, or an occasion feed that
+/// also says which (occasion group, period group) each step is in. `(0, 0)` for the ordinary one.
+pub(crate) enum KernelEvents<'a, T: mantra_model::DualNumber> {
+    Plain(crate::dose_events::EventScheduler<'a, T>),
+    Occasion(Box<OccasionFeed<'a, T>>),
+}
+
+impl<'a, T: mantra_model::DualNumber> KernelEvents<'a, T> {
+    /// `events` is the execution stream (`dose_events::events_for_execution`), `subject` the
+    /// compiled record list the drive's schedules were resolved from.
+    pub fn new<P>(
+        model: &'a mantra_model::ExecutableModelPlan,
+        events: &'a SubjectEvents,
+        subject: &SubjectEvents,
+        dose_context: Option<&'a crate::dose_events::DoseContext<T>>,
+        drive: Option<&OccasionDrive<'_, T, P>>,
+    ) -> Result<Self> {
+        match drive {
+            None => Ok(Self::Plain(crate::dose_events::EventScheduler::new(
+                model,
+                events,
+                dose_context,
+            )?)),
+            Some(drive) => {
+                let mut feed = OccasionFeed::new(model, events, subject, drive.schedule)?;
+                if let Some(period_schedule) = drive.period_schedule {
+                    feed = feed.with_period_schedule(subject, period_schedule)?;
+                }
+                Ok(Self::Occasion(Box::new(feed)))
+            }
+        }
+    }
+
+    /// The (occasion group, period group) of the first step.
+    pub fn first_keys(&self) -> Result<(usize, usize)> {
+        match self {
+            Self::Plain(_) => Ok((0, 0)),
+            Self::Occasion(feed) => Ok((feed.first_group()?, feed.first_period_group()?)),
+        }
+    }
+
+    /// Asks the scheduler to also evaluate these event-scoped parameters at each nominal dose time.
+    pub fn request_extras(&mut self, ids: impl IntoIterator<Item = mantra_model::SemanticId>) {
+        match self {
+            Self::Plain(scheduler) => scheduler.request_extras(ids),
+            Self::Occasion(feed) => feed.scheduler.request_extras(ids),
+        }
+    }
+
+    /// The data time of the step [`Self::pop`] would return next.
+    pub fn peek_time(&self) -> Option<f64> {
+        match self {
+            Self::Plain(scheduler) => scheduler.peek_time(),
+            Self::Occasion(feed) => feed.scheduler.peek_time(),
+        }
+    }
+
+    pub fn pop(&mut self) -> Result<Option<(crate::dose_events::Step<'a, T>, usize, usize)>> {
+        match self {
+            Self::Plain(scheduler) => Ok(scheduler.pop().map(|step| (step, 0, 0))),
+            Self::Occasion(feed) => match feed.pop()? {
+                None => Ok(None),
+                Some((step, group)) => {
+                    let period = feed.period_group_of(step.source_row)?;
+                    Ok(Some((step, group, period)))
+                }
+            },
+        }
+    }
+
+    pub fn settle(
+        &mut self,
+        group: usize,
+        contexts: &[Option<crate::dose_events::DoseContext<T>>],
+        slot: crate::dose_events::Slot<'a, T>,
+        time: &crate::dose_events::EventTime<T>,
+        state: &mut dyn FnMut() -> BTreeMap<mantra_model::SemanticId, T>,
+    ) -> Result<Option<crate::dose_events::Slot<'a, T>>> {
+        match self {
+            Self::Plain(scheduler) => scheduler.settle(slot, time, state),
+            Self::Occasion(feed) => feed.settle(group, contexts, slot, time, state),
+        }
+    }
+}
+
 /// The execution stream of a slice-driven loop (the `generic_ode` occasion passes, which batch
 /// observation runs) with the occasion group of every record: statically lowered boundary actions
 /// for a model without `dose_values`, nominal `Dose` records for one with them (issue #99).

@@ -3775,6 +3775,24 @@ pub fn dose_values_supported(kernel: &CompiledComponent) -> bool {
     )
 }
 
+/// The kernels occasion- and period-level execution exists for. The value path and the
+/// derivative orders share this compile-time gate; a kernel whose derivative orders are not
+/// implemented is rejected explicitly by each derivative entry point.
+const OCCASION_KERNELS: &str = "one-compartment analytical, Michaelis-Menten, zero-order \
+elimination, mammillary, matrix-exponential and generic_ode";
+
+fn kernel_supports_occasion_execution(kernel: &CompiledComponent) -> bool {
+    matches!(
+        kernel,
+        CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::GenericOde(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::MatrixExponential(_)
+    )
+}
+
 /// A human-readable kernel kind name for error messages (issue #52 Stage 2's occasion-execution
 /// kernel-capability rejection names the actual kernel, rather than restating a fixed list).
 fn kernel_kind_name(kernel: &CompiledComponent) -> &'static str {
@@ -5695,6 +5713,37 @@ fitter never touches"
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
+    }
+
+    /// The seeded fixed and random maps (value style, covariates folded in) for one
+    /// (occasion group, period group) pair, with the subject's group vector in scope: what every
+    /// kernel's `*_values_forward` needs, so a kernel without its own `*_with_kappa_and_period`
+    /// evaluator can still be evaluated under an occasion draw (issue #100).
+    pub fn seeds_with_latents_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
+        for (what, got, want) in [
+            ("eta", eta.len(), self.eta_dimension()),
+            ("kappa", kappa.len(), self.kappa_dimension()),
+            ("period", period.len(), self.period_dimension()),
+            ("group", group.len(), self.group_dimension()),
+        ] {
+            if got != want {
+                return Err(MantraError::Validation(format!(
+                    "{what} dimension {got} does not match the compiled dimension {want}"
+                )));
+            }
+        }
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
     }
 
     /// Group- and period-aware sibling of `individual_values_with_kappa_and_period` (issue #81
@@ -14345,29 +14394,11 @@ compartments were declared. Use generic_ode instead, which solves this structure
                 })
             }
         };
-        if occasion.is_some()
-            && !matches!(
-                kernel,
-                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_)
-            )
+        if (occasion.is_some() || period.is_some()) && !kernel_supports_occasion_execution(&kernel)
         {
             return Err(MantraError::Unsupported(format!(
-                "occasion-level random-effect execution is only supported for the \
-one-compartment analytical and generic_ode kernels (issue #52 Stage 2); this package compiles a \
-{} kernel",
-                kernel_kind_name(&kernel)
-            )));
-        }
-        if period.is_some()
-            && !matches!(
-                kernel,
-                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_)
-            )
-        {
-            return Err(MantraError::Unsupported(format!(
-                "period-level random-effect execution is only supported for the \
-one-compartment analytical and generic_ode kernels (issue #81 Stage 2a); this package compiles a \
-{} kernel",
+                "occasion- and period-level random-effect execution is only implemented for the \
+{OCCASION_KERNELS} kernels (issues #52, #81, #100); this package compiles a {} kernel",
                 kernel_kind_name(&kernel)
             )));
         }
@@ -21918,55 +21949,42 @@ mod tests {
     }
 
     #[test]
-    fn occasion_level_block_is_rejected_for_every_unsupported_kernel() {
-        let unsupported: [(&str, &[u8]); 5] = [
-            (
-                "mammillary_linear",
-                include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
-            ),
-            (
-                "one_compartment_michaelis_menten",
-                include_bytes!(
-                    "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
-                ),
-            ),
-            (
-                "one_compartment_zero_order_elimination",
-                include_bytes!(
-                    "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
-                ),
-            ),
-            (
-                "transit_absorption_linear",
-                include_bytes!("../../../fixtures/one_compartment_transit_fixed_n.model.json"),
-            ),
-            (
-                "matrix_exponential",
-                include_bytes!("../../../fixtures/parent_metabolite_enterohepatic.model.json"),
-            ),
-        ];
-        for (expected_kernel, fixture_bytes) in unsupported {
-            let value = with_synthetic_occasion_block(fixture_bytes);
-            let package = load_value(&value).unwrap().package;
-            // The package still validates — only execution is rejected.
-            assert!(
-                package.validate().is_ok(),
-                "{expected_kernel} should validate"
-            );
-            let error = package.compile().unwrap_err().to_string();
-            assert!(
-                error.contains(
-                    "only supported for the one-compartment analytical and generic_ode kernels"
-                ) && error.contains(expected_kernel),
-                "{expected_kernel}: {error}"
-            );
-        }
-        // generic_ode is the other Stage 2-supported kernel: the synthetic block compiles.
-        let ode_value = with_synthetic_occasion_block(include_bytes!(
-            "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+    fn occasion_level_block_is_rejected_only_for_the_dose_history_kernel() {
+        // Transit absorption is a dose-history superposition with no carry-over across an
+        // occasion's parameter switch: still an explicit, kernel-named compile-time rejection.
+        let value = with_synthetic_occasion_block(include_bytes!(
+            "../../../fixtures/one_compartment_transit_fixed_n.model.json"
         ));
-        let plan = load_value(&ode_value).unwrap().package.compile().unwrap();
-        assert_eq!(plan.kappa_dimension(), 1);
+        let package = load_value(&value).unwrap().package;
+        // The package still validates; only execution is rejected.
+        assert!(package.validate().is_ok());
+        let error = package.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("only implemented for the")
+                && error.contains("transit_absorption_linear"),
+            "{error}"
+        );
+        // Every other kernel (value-only for all but the one-compartment analytical and
+        // generic_ode ones, issue #100) compiles an occasion block.
+        let supported: [&[u8]; 6] = [
+            include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
+            include_bytes!(
+                "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+            ),
+            include_bytes!(
+                "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+            ),
+            include_bytes!("../../../fixtures/parent_metabolite_enterohepatic.model.json"),
+            include_bytes!(
+                "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+            ),
+            include_bytes!("../../../fixtures/two_compartment_matrix_exponential.model.json"),
+        ];
+        for fixture_bytes in supported {
+            let value = with_synthetic_occasion_block(fixture_bytes);
+            let plan = load_value(&value).unwrap().package.compile().unwrap();
+            assert_eq!(plan.kappa_dimension(), 1);
+        }
     }
 
     /// Splices a fresh, unused period-level block into an existing fixture's scientific model

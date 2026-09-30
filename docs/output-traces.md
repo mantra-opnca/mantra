@@ -83,9 +83,14 @@ parameter is evaluated with the same masking as execution.
 
 ## Explicit rejections
 
-Occasion-level effects on any kernel other than the one-compartment analytical and `generic_ode`
-kernels, and `iov_lumped` on any kernel but the one-compartment analytical one: occasion-aware
-execution itself exists only for those kernels (`docs/model-ir.md`), so there is nothing to probe.
+Occasion-level effects on `transit_absorption_linear` and on `mammillary_linear` with
+absorption-model dosing (their state is a dose history evaluated by superposition under one
+parameter set, with no carry-over across an occasion's parameter switch), and `iov_lumped` on any
+kernel but the one-compartment analytical one. Occasion-aware *value* execution otherwise covers the
+one-compartment analytical, Michaelis-Menten, zero-order, `mammillary_linear` (direct and depot
+dosing), `matrix_exponential` and `generic_ode` kernels; the derivative orders (and so fitted
+`conditional_modes` from a likelihood-based evaluation) remain limited to the one-compartment analytical and `generic_ode` kernels.
+Occasion execution on a kernel with series-backed covariates is rejected rather than ignored.
 
 Smooth-imputed covariates are supported: an `individual_parameter` row reads the interpolator at
 the row time. A closed-form kernel has no continuously-varying-coefficient solution, so its state

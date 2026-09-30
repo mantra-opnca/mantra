@@ -988,9 +988,13 @@ See `validation/covariates/README.md` (Stage 1) and `validation/covariates_time_
 
 **Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
 covariance, and zero-point evaluation check), and hash. `compile()` populates `occasion_block` for
-the two Stage 2-supported kernels (the analytical one-compartment kernel and `generic_ode`); every
-other kernel still returns an explicit, kernel-named unsupported error when an occasion-level block
-is present. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
+the analytical one-compartment kernel, `generic_ode`, and (value-only execution: simulation and
+output traces, issue #100) the Michaelis-Menten, zero-order-elimination, `mammillary_linear`
+(direct and depot dosing) and `matrix_exponential` kernels; the derivative orders, Laplace,
+information and fit stay explicit, kernel-named rejections for the value-only kernels.
+`transit_absorption_linear` and absorption-model dosing on `mammillary_linear` return an explicit
+unsupported error: their state is a dose history evaluated by superposition under one parameter
+set, which has no carry-over across an occasion's parameter switch. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
 `mantra fit-occasion` surface occasion-aware population evaluation, kappa shrinkage diagnostics,
 and fitting (issue #52 Stage 4) — see `validation/iov/README.md` for the full staged history.
 

@@ -1585,3 +1585,397 @@ fn group_only_models_are_read_with_the_supplied_group_value() {
     }));
     assert_eq!(run_on(path, events, &missing).unwrap().failed_subjects, 1);
 }
+
+/// Writes a scratch model (relative to the repo root, under `target/`) and returns its path.
+fn scratch_model(name: &str, model: &serde_json::Value) -> String {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    // Tests run in parallel threads of one process: the counter keeps two callers that pass the
+    // same `name` from overwriting (and deleting) each other's scratch file.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let relative = format!(
+        "target/mantra-trace-{name}-{}-{}.model.json",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    std::fs::write(
+        format!("{root}{relative}"),
+        serde_json::to_vec(model).unwrap(),
+    )
+    .unwrap();
+    relative
+}
+
+fn with_occasion_kappa(
+    mut model: serde_json::Value,
+    effect: &str,
+    variance: f64,
+) -> serde_json::Value {
+    model["scientific_model"]["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(
+            json!({"id": "IOV", "effects": [effect], "covariance": [[variance]],
+            "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                                   "before_first_boundary": "own_occasion"}}}),
+        );
+    model
+}
+
+/// A native kernel under occasion draws is checked against the `generic_ode` model of the same
+/// dynamics, whose occasion execution is an independent implementation (an ODE solver, no shared
+/// kernel code): same latents, same events, state amounts at each read.
+fn assert_kernel_matches_ode(
+    native: serde_json::Value,
+    ode: serde_json::Value,
+    events: serde_json::Value,
+    context: serde_json::Value,
+    (native_state, ode_state): (&str, &str),
+    times: &[f64],
+    tolerance: f64,
+) {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let native_path = scratch_model("native", &native);
+    let ode_path = scratch_model("ode", &ode);
+    let req = |state: &str| {
+        request(json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": context,
+            "schedule": {"kind": "times", "values": times, "event_side": "after"},
+            "row_quantities": [{"id": "amount", "source": {"kind": "state", "compartment": state}}],
+        }))
+    };
+    let a = run_on(&native_path, events.clone(), &req(native_state));
+    let b = run_on(&ode_path, events, &req(ode_state));
+    let _ = std::fs::remove_file(format!("{root}{native_path}"));
+    let _ = std::fs::remove_file(format!("{root}{ode_path}"));
+    let (a, b) = (a.unwrap(), b.unwrap());
+    for (row, t) in times.iter().enumerate() {
+        let (x, y) = (value(&a, row, "amount"), value(&b, row, "amount"));
+        assert!(
+            ((x - y) / y.max(1e-12)).abs() < tolerance,
+            "t = {t}: native {x} vs ode {y}"
+        );
+        assert_eq!(a.rows[row].occasion_group, b.rows[row].occasion_group);
+    }
+}
+
+#[test]
+fn michaelis_menten_under_occasion_draws_matches_the_generic_ode_model() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let native: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{root}fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let vmax_with_kappa = json!({"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"},
+        {"op": "exp", "arg": {"op": "add", "args": [
+            {"op": "random_effect", "id": "ETA_VMAX"}, {"op": "random_effect", "id": "KAPPA_VMAX"}]}}]});
+    let mut native = with_occasion_kappa(native, "KAPPA_VMAX", 0.04);
+    native["scientific_model"]["individual_parameters"][0]["expression"] = vmax_with_kappa;
+    // The same dynamics as a generic_ode model.
+    let mut ode = native.clone();
+    ode["scientific_model"]["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+        "derivatives": [{"op": "negate", "arg": {"op": "divide",
+            "numerator": {"op": "multiply", "args": [{"op": "individual", "id": "Vmax_i"}, {"op": "state", "id": "Central"}]},
+            "denominator": {"op": "add", "args": [{"op": "individual", "id": "Km_i"}, {"op": "state", "id": "Central"}]}}}],
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}}]);
+    ode["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 400.0})),
+            iv_record(6.0, 0, 1, json!({"kind": "observation", "value": 1.0})),
+            iv_record(12.0, 0, 2, json!({"kind": "dose", "administration": "iv", "amount": 400.0})),
+            iv_record(24.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": 400.0})),
+            iv_record(30.0, 0, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    let context = json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+        latent("subject", "ETA_VMAX", 0.1, None),
+        latent("occasion", "KAPPA_VMAX", 0.3, Some(0)),
+        latent("occasion", "KAPPA_VMAX", -0.4, Some(1)),
+        latent("occasion", "KAPPA_VMAX", 0.2, Some(2))]}]});
+    assert_kernel_matches_ode(
+        native,
+        ode,
+        events,
+        context,
+        ("central", "Central"),
+        &[3.0, 11.99, 12.0, 13.0, 20.0, 24.0, 31.0, 40.0],
+        1e-5,
+    );
+}
+
+fn fixture_model(name: &str) -> serde_json::Value {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    serde_json::from_slice(&std::fs::read(format!("{root}fixtures/{name}.model.json")).unwrap())
+        .unwrap()
+}
+
+/// `base * exp(eta + kappa)` for an individual parameter.
+fn exp_eta_kappa(base: &str, eta: &str, kappa: &str) -> serde_json::Value {
+    json!({"op": "multiply", "args": [{"op": "fixed", "id": base},
+        {"op": "exp", "arg": {"op": "add", "args": [
+            {"op": "random_effect", "id": eta}, {"op": "random_effect", "id": kappa}]}}]})
+}
+
+fn set_individual(model: &mut serde_json::Value, id: &str, expression: serde_json::Value) {
+    for p in model["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if p["id"] == id {
+            p["expression"] = expression.clone();
+        }
+    }
+}
+
+fn dose_events(amount: f64, observe: f64) -> serde_json::Value {
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": amount})),
+            iv_record(observe, 0, 1, json!({"kind": "observation", "value": 1.0})),
+            iv_record(12.0, 0, 2, json!({"kind": "dose", "administration": "iv", "amount": amount})),
+            iv_record(24.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": amount})),
+            iv_record(30.0, 0, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    })
+}
+
+fn three_occasion_context(
+    eta_id: &str,
+    kappa_id: &str,
+    eta: f64,
+    kappas: [f64; 3],
+) -> serde_json::Value {
+    let mut values = vec![latent("subject", eta_id, eta, None)];
+    for (g, k) in kappas.iter().enumerate() {
+        values.push(latent("occasion", kappa_id, *k, Some(g)));
+    }
+    json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]})
+}
+
+#[test]
+fn zero_order_elimination_under_occasion_draws_matches_the_piecewise_closed_form() {
+    let mut model = with_occasion_kappa(
+        fixture_model("one_compartment_zero_order_elimination_multi_dose"),
+        "KAPPA_K0",
+        0.04,
+    );
+    set_individual(
+        &mut model,
+        "K0_i",
+        exp_eta_kappa("K0", "ETA_K0", "KAPPA_K0"),
+    );
+    let path = scratch_model("zero", &model);
+    let (k0, v, eta, kappa) = (20.0_f64, 50.0_f64, 0.1_f64, [0.3_f64, -0.4, 0.2]);
+    let rate: Vec<f64> = kappa.iter().map(|k| k0 * (eta + k).exp()).collect();
+    let times = [3.0, 11.0, 12.0, 15.0, 24.0, 26.0, 40.0];
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": three_occasion_context("ETA_K0", "KAPPA_K0", eta, kappa),
+        "schedule": {"kind": "times", "values": times, "event_side": "after"},
+        "row_quantities": [
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+    }));
+    let report = run_on(&path, dose_events(400.0, 6.0), &req);
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let report = report.unwrap();
+    // Independent closed form: constant elimination rate per dose-opened occasion, floored at zero.
+    let amount_at = |t: f64| {
+        let (mut a, mut clock, mut g) = (0.0_f64, 0.0_f64, 0usize);
+        for (i, td) in [0.0_f64, 12.0, 24.0].iter().enumerate() {
+            if *td > t {
+                break;
+            }
+            a = (a - rate[g] * (td - clock)).max(0.0) + 400.0;
+            clock = *td;
+            g = i;
+        }
+        (a - rate[g] * (t - clock)).max(0.0)
+    };
+    for (row, t) in times.iter().enumerate() {
+        let want = amount_at(*t);
+        assert!(
+            (value(&report, row, "central") - want).abs() < 1e-9,
+            "t = {t}"
+        );
+        assert!(
+            (value(&report, row, "conc") - want / v).abs() < 1e-9,
+            "t = {t}"
+        );
+    }
+}
+
+#[test]
+fn matrix_exponential_and_mammillary_under_occasion_draws_match_the_generic_ode_model() {
+    // Matrix exponential: CL_i carries the occasion draw.
+    let mut native = with_occasion_kappa(
+        fixture_model("two_compartment_matrix_exponential"),
+        "KAPPA_CL",
+        0.04,
+    );
+    set_individual(
+        &mut native,
+        "CL_i",
+        exp_eta_kappa("CL", "ETA_CL", "KAPPA_CL"),
+    );
+    let two_compartment_ode = |central: &str,
+                               peripheral: &str,
+                               k10: serde_json::Value,
+                               k12: serde_json::Value,
+                               k21: serde_json::Value| {
+        json!([{
+            "kind": "generic_ode", "id": "PK", "compartments": [central, peripheral],
+            "derivatives": [
+                {"op": "add", "args": [
+                    {"op": "negate", "arg": {"op": "multiply", "args": [
+                        {"op": "add", "args": [k10.clone(), k12.clone()]}, {"op": "state", "id": central}]}},
+                    {"op": "multiply", "args": [k21.clone(), {"op": "state", "id": peripheral}]}]},
+                {"op": "subtract",
+                    "left": {"op": "multiply", "args": [k12, {"op": "state", "id": central}]},
+                    "right": {"op": "multiply", "args": [k21, {"op": "state", "id": peripheral}]}}],
+            "dosing": {"mode": "direct", "dose_compartment": central}}])
+    };
+    let ind = |id: &str| json!({"op": "individual", "id": id});
+    let mut ode = native.clone();
+    ode["scientific_model"]["components"] = two_compartment_ode(
+        "Central",
+        "Peripheral",
+        ind("k10_i"),
+        ind("k12_i"),
+        ind("k21_i"),
+    );
+    let events = dose_events(400.0, 6.0);
+    let context = three_occasion_context("ETA_CL", "KAPPA_CL", 0.1, [0.3, -0.4, 0.2]);
+    let times = [3.0, 11.99, 12.0, 13.0, 20.0, 24.0, 31.0, 40.0];
+    assert_kernel_matches_ode(
+        native,
+        ode,
+        events.clone(),
+        context.clone(),
+        ("Central", "Central"),
+        &times,
+        1e-5,
+    );
+
+    // Mammillary (direct IV bolus, two compartments).
+    let mut native = with_occasion_kappa(
+        fixture_model("mammillary_two_compartment"),
+        "KAPPA_CL",
+        0.04,
+    );
+    set_individual(
+        &mut native,
+        "CL_i",
+        exp_eta_kappa("CL", "ETA_CL", "KAPPA_CL"),
+    );
+    let rate = |num: &str, den: &str| json!({"op": "divide", "numerator": ind(num), "denominator": ind(den)});
+    let mut ode = native.clone();
+    ode["scientific_model"]["components"] = two_compartment_ode(
+        "Central",
+        "Peripheral",
+        rate("CL_i", "V_i"),
+        rate("Q1_i", "V_i"),
+        rate("Q1_i", "V2_i"),
+    );
+    ode["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    assert_kernel_matches_ode(
+        native,
+        ode,
+        events,
+        context,
+        ("central", "Central"),
+        &times,
+        1e-5,
+    );
+}
+
+#[test]
+fn transit_and_absorption_history_kernels_stay_an_explicit_rejection_under_occasion_draws() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let package = mantra_model::load_model_package(
+        &std::fs::read(format!(
+            "{root}fixtures/one_compartment_transit_fixed_n.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    // Adding an occasion block to a transit model is refused at compile time, by kernel name.
+    let mut value = serde_json::to_value(&package).unwrap();
+    value["scientific_model"]["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(
+            json!({"id": "IOV", "effects": ["KAPPA_X"], "covariance": [[0.04]],
+            "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                                   "before_first_boundary": "own_occasion"}}}),
+        );
+    let error = serde_json::from_value::<mantra_model::ModelPackage>(value)
+        .map_err(|e| e.to_string())
+        .and_then(|p| p.compile().map(|_| ()).map_err(|e| e.to_string()))
+        .unwrap_err();
+    assert!(
+        error.contains("transit_absorption_linear") || error.contains("occasion"),
+        "{error}"
+    );
+}
+
+#[test]
+fn mammillary_depot_dosing_under_a_zero_occasion_draw_equals_the_plain_kernel() {
+    // With every occasion draw exactly zero the occasion path must reproduce the ordinary kernel
+    // read for read, including the depot state and its zero-order forcing across dose boundaries.
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let plain = fixture_model("mammillary_dual_absorption");
+    let mut occasion = with_occasion_kappa(plain.clone(), "KAPPA_CL", 0.04);
+    set_individual(
+        &mut occasion,
+        "CL_i",
+        exp_eta_kappa("CL", "ETA_CL", "KAPPA_CL"),
+    );
+    let events: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{root}fixtures/mammillary_dual_absorption.events.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let req = base(
+        json!({"kind": "union", "schedules": [
+            {"kind": "events", "selector": {"record_classes": ["dose", "observation"]}, "record_side": "after"},
+            {"kind": "times", "values": [1.0, 3.3, 9.0, 11.0, 15.5], "event_side": "after"}]}),
+        json!([
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "depot", "source": {"kind": "state", "compartment": "depot_1"}},
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+    );
+    let path = scratch_model("depot-occasion", &occasion);
+    let with_occasion = run_on(&path, events.clone(), &req);
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let path = scratch_model("depot-plain", &plain);
+    let without = run_on(&path, events, &req);
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let (a, b) = (with_occasion.unwrap(), without.unwrap());
+    assert_eq!(a.rows.len(), b.rows.len());
+    assert_eq!(a.failed_subjects, 0);
+    for row in 0..a.rows.len() {
+        for id in ["central", "depot", "conc"] {
+            let (x, y) = (value(&a, row, id), value(&b, row, id));
+            assert!(
+                (x - y).abs() <= 1e-10 * y.abs().max(1.0),
+                "row {row} {id}: {x} vs {y}"
+            );
+        }
+    }
+}

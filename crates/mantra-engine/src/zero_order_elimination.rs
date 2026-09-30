@@ -95,7 +95,34 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, T)>> {
+    simulate_subject_forward_with_occasion(
+        model,
+        subject,
+        k0,
+        volume,
+        initial,
+        dose_context,
+        probes,
+        None,
+    )
+}
+
+/// [`simulate_subject_forward`] that can also run under occasion and period draws (issue #100):
+/// with `occasion` set, `k0`/`volume`/`initial` are replaced by the drive's own seeds for the
+/// (occasion group, period group) in force, reseeded at every boundary after the outgoing
+/// interval has been integrated under the outgoing parameters.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    mut k0: T,
+    mut volume: T,
+    initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, (T, T)>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {}
@@ -112,21 +139,47 @@ one_compartment_zero_order_elimination component"
             ))
         }
     }
+    let mut initial_store;
+    let mut initial = initial;
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut source = crate::occasions::KernelEvents::new(
+        model,
+        &events,
+        subject,
+        dose_context,
+        occasion.as_deref(),
+    )?;
+    let mut active = source.first_keys()?;
+    if let Some(drive) = occasion.as_mut() {
+        (k0, volume) = (drive.params)(active.0, active.1)?;
+        initial_store = (drive.baseline)(active.0, active.1)?;
+        initial = &initial_store;
+    }
     let dimension = k0.dimension();
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
     let mut time = crate::dose_events::EventTime::<T>::fixed(0.0);
     let mut predictions = Vec::new();
     // A model with `dose_values` resolves each dose against the pre-dose amount (issue #99).
-    let events = crate::dose_events::events_for_execution(model, subject)?;
-    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
-    while let Some(step) = scheduler.pop() {
+    while let Some((step, group, period)) = source.pop()? {
         let elapsed = time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
             central = propagate_elapsed(&central, &k0, &elapsed);
         }
+        if (group, period) != active {
+            // The interval ending at the boundary was integrated under the outgoing pair; reseed
+            // parameters and baseline for the incoming one.
+            active = (group, period);
+            if let Some(drive) = occasion.as_mut() {
+                (k0, volume) = (drive.params)(group, period)?;
+                initial_store = (drive.baseline)(group, period)?;
+                initial = &initial_store;
+            }
+        }
         time = step.time.clone();
-        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+        let contexts: &[Option<crate::dose_events::DoseContext<T>>] =
+            occasion.as_ref().map_or(&[], |drive| &drive.contexts[..]);
+        let Some(slot) = source.settle(group, contexts, step.slot, &step.time, &mut || {
             std::collections::BTreeMap::from([(
                 mantra_model::SemanticId("central".into()),
                 central.clone(),
