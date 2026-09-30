@@ -214,6 +214,16 @@ pub struct ScheduleSimulation {
     pub denominators: ReplicateDenominators,
     pub replicates: Vec<ReplicateOutcome>,
     pub summaries: Vec<ParameterRecovery>,
+    /// Wall-clock cost of this schedule's simulate-and-fit stage. Not deterministic: excluded
+    /// from the thread-invariance comparison.
+    pub runtime: RuntimeReport,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RuntimeReport {
+    pub wall_seconds: f64,
+    /// Sum of fit iterations over every replicate that returned a fit.
+    pub fit_iterations: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -223,6 +233,9 @@ pub struct ReplicateDenominators {
     pub not_converged: usize,
     pub fit_errors: usize,
     pub simulation_failures: usize,
+    /// Of the converged fits, how many produced a fit-reported covariance / did not.
+    pub covariance_succeeded: usize,
+    pub covariance_failed: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -241,8 +254,26 @@ pub struct ReplicateOutcome {
     /// Natural-scale fixed-effect estimates in `parameters` order, when the fit returned any.
     pub estimates: Option<Vec<f64>>,
     pub objective: Option<f64>,
+    /// Optimizer iterations the fit took (an evaluation count; deterministic, unlike wall time).
+    #[serde(default)]
+    pub iterations: usize,
+    /// What the fit-reported covariance did. Only a converged fit is asked for one.
+    pub covariance: CovarianceStatus,
+    /// Fit-reported standard errors of the log estimates in `parameters` order (the full observed
+    /// Laplace Hessian in the model-declared chart, i.e. random effects marginalized).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit_se_log: Option<Vec<f64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CovarianceStatus {
+    /// The fit did not converge (or did not return), so no covariance was requested.
+    NotAttempted,
+    Succeeded,
+    Failed,
 }
 
 /// Recovery of one parameter on the log scale (the information chart).
@@ -261,6 +292,21 @@ pub struct ParameterRecovery {
     /// with no converged estimate is a miss, never dropped.
     pub coverage_all_requested: Option<f64>,
     pub coverage_mc_error: Option<f64>,
+    /// Mean of `estimate / truth - 1` over the converged replicates (natural scale).
+    pub relative_bias: Option<f64>,
+    /// Median of `estimate / truth - 1`: robust to the runaway replicates that dominate the mean.
+    pub median_relative_bias: Option<f64>,
+    /// Mean fit-reported SE of the log estimate over the replicates where it succeeded.
+    pub mean_fit_se: Option<f64>,
+    /// `empirical_sd(converged_only) / mean_fit_se`: 1 means the reported SE is calibrated.
+    pub sd_over_mean_fit_se: Option<f64>,
+    /// Mean width of the fit-SE Wald interval on the log scale, `2 z mean_fit_se`.
+    pub mean_fit_interval_width: Option<f64>,
+    /// Coverage of the fit-SE Wald interval, denominator = every requested replicate (a replicate
+    /// without a fit-reported SE is a miss).
+    pub fit_coverage_all_requested: Option<f64>,
+    /// The same coverage conditional on the covariance having succeeded (denominator = those).
+    pub fit_coverage_given_covariance: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

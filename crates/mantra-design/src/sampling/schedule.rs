@@ -83,7 +83,9 @@ impl Materializer {
             spec.slots.clone()
         };
         let distinct: std::collections::BTreeSet<&String> = slot_ids.iter().collect();
-        if slot_ids.len() != k || distinct.len() != k || slot_ids.iter().any(|s| s.trim().is_empty())
+        if slot_ids.len() != k
+            || distinct.len() != k
+            || slot_ids.iter().any(|s| s.trim().is_empty())
         {
             return Err(MantraError::Validation(format!(
                 "observation_times.slots must name {k} distinct non-empty slot ids"

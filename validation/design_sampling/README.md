@@ -159,6 +159,49 @@ Statistics on the log scale over converged replicates; coverage is of the design
 | reference (0.69, 2.76, 8.49) | V | 395/400 | -0.0007 ± 0.0016 | 0.0311 | 0.0315 | 0.99 | 0.943 ± 0.012 |
 | reference (0.69, 2.76, 8.49) | Ka | 395/400 | -0.0019 ± 0.0028 | 0.0558 | 0.0568 | 0.98 | 0.938 ± 0.012 |
 
+### Fit-reported standard errors
+
+The predicted SE above is the *design's* (`sqrt(diag(G⁻¹))`, eta = 0). Each converged replicate is also asked for its own
+covariance (`mantra_fit::uncertainty`, default: full observed Laplace Hessian in the model-declared chart, random effects
+marginalized). Covariance failures are counted, and in "coverage / all requested" a replicate without a fit-reported SE is a
+miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / median (the mean is dominated by runaway replicates).
+
+| schedule | parameter | mean fit SE | SD / mean fit SE | mean interval width (log) | coverage / all requested | coverage / covariance succeeded | relative bias (mean / median) |
+|---|---|---|---|---|---|---|---|
+| baseline | CL | 0.0526 | 1.04 | 0.206 | 0.902 | 0.950 | -0.0038 / -0.0038 |
+| baseline | V | 0.0550 | 1.02 | 0.216 | 0.877 | 0.924 | -0.0056 / -0.0023 |
+| baseline | Ka | 10.6615 | 0.21 | 41.792 | 0.902 | 0.950 | 2244275909458.1548 / -0.0076 |
+| selected | CL | 0.0487 | 1.02 | 0.191 | 0.922 | 0.937 | -0.0008 / -0.0045 |
+| selected | V | 0.0310 | 1.00 | 0.122 | 0.935 | 0.949 | -0.0003 / 0.0001 |
+| selected | Ka | 0.0556 | 1.00 | 0.218 | 0.935 | 0.949 | -0.0003 / -0.0021 |
+| reference | CL | 0.0487 | 1.02 | 0.191 | 0.925 | 0.937 | -0.0007 / -0.0044 |
+| reference | V | 0.0310 | 1.00 | 0.122 | 0.938 | 0.949 | -0.0002 / 0.0002 |
+| reference | Ka | 0.0556 | 1.00 | 0.218 | 0.938 | 0.949 | -0.0003 / -0.0018 |
+
+| schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
+|---|---|---|---|---|
+| baseline | 380 | 0 | 5.0 | 7109 |
+| selected | 394 | 0 | 3.9 | 4132 |
+| reference | 395 | 0 | 3.9 | 4108 |
+
+Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
+
+### Independent generator
+
+The replicates above are drawn by mantra's own simulator. `validation/scripts/design_sampling_independent_generator.py`
+draws 200 further replicates per schedule with numpy from the closed-form concentration (no mantra code) at the baseline and
+the analytical-optimum schedules; mantra fits them (same start, same `Rtr`). Log-scale SD against the mantra-simulated SD of
+the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generators agree.
+
+| schedule | parameter | converged | bias | SD (independent data) | SD (mantra-simulated) | ratio |
+|---|---|---|---|---|---|---|
+| baseline | CL | 187/200 | -0.0048 | 0.0561 | 0.0545 | 1.03 |
+| baseline | Ka | 187/200 | +0.4690 | 2.7899 | 2.9826 | 0.94 |
+| baseline | V | 187/200 | -0.0106 | 0.0558 | 0.0543 | 1.03 |
+| optimum | CL | 196/200 | +0.0051 | 0.0477 | 0.0486 | 0.98 |
+| optimum | Ka | 196/200 | -0.0076 | 0.0569 | 0.0545 | 1.04 |
+| optimum | V | 196/200 | -0.0052 | 0.0303 | 0.0300 | 1.01 |
+
 ![recovery](assets/recovery_sd.png)
 ![Ka estimates](assets/ka_estimates.png)
 

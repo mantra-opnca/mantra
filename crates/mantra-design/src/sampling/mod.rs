@@ -65,7 +65,11 @@ fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
 
 /// The declared local point must be the compiled model's point, coordinate for coordinate.
 fn check_local_point(point: &LocalPoint, plan: &mantra_model::ExecutableModelPlan) -> Result<()> {
-    let bad = |m: String| Err(MantraError::Validation(format!("information.local_point: {m}")));
+    let bad = |m: String| {
+        Err(MantraError::Validation(format!(
+            "information.local_point: {m}"
+        )))
+    };
     let labels = plan.free_fixed_coordinate_labels();
     let declared: Vec<&str> = point.coordinates.iter().map(|c| c.label.as_str()).collect();
     if declared != labels.iter().map(String::as_str).collect::<Vec<_>>() {

@@ -69,6 +69,17 @@ object's own chart before anything is evaluated; a wrong value, a swapped order 
 an explicit error, never a silent override of either side. The verified point is echoed in the
 report's `criterion.local_point`.
 
+## Simulation-estimation metrics
+
+Every replicate stays in its denominator (simulation failure, fit error, not converged). Each
+converged fit is also asked for its own covariance (`mantra_fit::uncertainty`, the full observed
+Laplace Hessian in the model-declared chart); covariance successes/failures are counted, and the
+report gives fit-reported SE, SD/SE, mean interval width, fit-SE coverage over all requested
+replicates and conditional on covariance success, mean and median relative bias, fit iterations and
+wall time (measured, so excluded from the thread-invariance comparison). The design-predicted SE
+ignores IIV; the fit-reported one does not. An independent numpy generator draws replicate
+datasets that mantra fits and compares with the mantra-simulated recovery (heavy test).
+
 ## Evidence
 
 [`validation/design_sampling/README.md`](../validation/design_sampling/README.md) — regenerate with

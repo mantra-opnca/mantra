@@ -59,8 +59,20 @@ fn the_report_is_bitwise_identical_across_thread_counts() {
         "{}",
         String::from_utf8_lossy(&four.stderr)
     );
+    // wall-clock runtime is measured, not computed: the only field allowed to differ
+    let masked = |bytes: &[u8]| -> Value {
+        let mut report: Value = serde_json::from_slice(bytes).unwrap();
+        for schedule in report["simulation_estimation"]["schedules"]
+            .as_array_mut()
+            .unwrap()
+        {
+            schedule["runtime"]["wall_seconds"] = 0.into();
+        }
+        report
+    };
     assert_eq!(
-        one.stdout, four.stdout,
+        masked(&one.stdout),
+        masked(&four.stdout),
         "report differs between 1 and 4 threads"
     );
     let report: Value = serde_json::from_slice(&one.stdout).unwrap();

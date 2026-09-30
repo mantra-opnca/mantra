@@ -643,7 +643,10 @@ fn a_local_point_that_disagrees_with_the_model_is_rejected() {
 
     let mut swapped = base();
     swapped.information.local_point.coordinates.swap(0, 1);
-    assert!(run(&swapped).unwrap_err().to_string().contains("ordered coordinates"));
+    assert!(run(&swapped)
+        .unwrap_err()
+        .to_string()
+        .contains("ordered coordinates"));
 
     let mut chart = base();
     chart.information.local_point.chart = "identity".into();
@@ -652,4 +655,205 @@ fn a_local_point_that_disagrees_with_the_model_is_rejected() {
     let mut missing = base();
     missing.information.local_point.coordinates.pop();
     assert!(run(&missing).is_err());
+}
+
+/// Fit-reported SE metrics are recomputed here from the raw replicate rows, so a coverage that
+/// silently dropped covariance failures, or a bias on the wrong scale, would disagree.
+#[test]
+fn fit_reported_se_metrics_are_recomputable_from_the_replicates_and_keep_every_denominator() {
+    let r = simulation_report(16);
+    let z = 1.959963984540054;
+    for s in &r.schedules {
+        let d = &s.denominators;
+        let attempted = s
+            .replicates
+            .iter()
+            .filter(|o| o.covariance != CovarianceStatus::NotAttempted)
+            .count();
+        assert_eq!(attempted, d.converged, "only converged fits are asked");
+        assert_eq!(d.covariance_succeeded + d.covariance_failed, d.converged);
+        assert!(d.covariance_succeeded > 0, "{d:?}");
+        assert!(s.runtime.wall_seconds > 0.0 && s.runtime.fit_iterations > 0);
+        for (p, name) in r.parameters.iter().enumerate() {
+            let rec = stat(s, name);
+            let truth = r.truth[p];
+            let rows: Vec<(f64, f64)> = s
+                .replicates
+                .iter()
+                .filter_map(|o| Some((o.estimates.as_ref()?[p], o.fit_se_log.as_ref()?[p])))
+                .collect();
+            assert_eq!(rows.len(), d.covariance_succeeded);
+            let hits = rows
+                .iter()
+                .filter(|(e, se)| (e.ln() - truth.ln()).abs() <= z * se)
+                .count();
+            assert_eq!(
+                rec.fit_coverage_all_requested.unwrap(),
+                hits as f64 / 16.0,
+                "{name}: every requested replicate is in the denominator"
+            );
+            assert_eq!(
+                rec.fit_coverage_given_covariance.unwrap(),
+                hits as f64 / rows.len() as f64
+            );
+            let mean_se = rows.iter().map(|(_, se)| se).sum::<f64>() / rows.len() as f64;
+            assert!((rec.mean_fit_se.unwrap() - mean_se).abs() < 1e-15);
+            assert!((rec.mean_fit_interval_width.unwrap() - 2.0 * z * mean_se).abs() < 1e-12);
+            let converged: Vec<f64> = s
+                .replicates
+                .iter()
+                .filter(|o| o.status == ReplicateStatus::Converged)
+                .map(|o| o.estimates.as_ref().unwrap()[p] / truth - 1.0)
+                .collect();
+            let rel = converged.iter().sum::<f64>() / converged.len() as f64;
+            assert!((rec.relative_bias.unwrap() - rel).abs() < 1e-12);
+        }
+        // Marginalizing the random effects cannot make CL's SE smaller than the eta-zero design
+        // prediction, which ignores IIV.
+        let cl = stat(s, "CL");
+        assert!(
+            cl.mean_fit_se.unwrap() > cl.predicted_se.unwrap(),
+            "fit SE {:?} vs design SE {:?}",
+            cl.mean_fit_se,
+            cl.predicted_se
+        );
+    }
+}
+
+fn log_error_stats(estimates: &[f64], truth: f64) -> (f64, f64) {
+    let e: Vec<f64> = estimates.iter().map(|v| v.ln() - truth.ln()).collect();
+    let mean = e.iter().sum::<f64>() / e.len() as f64;
+    let sd = (e.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (e.len() as f64 - 1.0)).sqrt();
+    (mean, sd)
+}
+
+/// Replicate datasets from an independent numpy generator
+/// (`validation/scripts/design_sampling_independent_generator.py`), fitted with mantra, must
+/// recover the parameters with the same SD as the mantra-simulated replicates (to Monte Carlo
+/// error), so the main simulation-estimation cannot be passing on a shared simulator error.
+/// With `MANTRA_WRITE_EVIDENCE` set the summary is written for the validation README.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
+    use mantra_data::{compile_event_document, EventKind};
+    use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+    use rayon::prelude::*;
+
+    let generated: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("reports/independent_generator.json")).unwrap(),
+    )
+    .unwrap();
+    let (package, template) = load("oral");
+    let o = oracle();
+    let k3 = &o["oral_k3"];
+    let req = request(
+        floats(&k3["baseline_times"]),
+        floats(&k3["optimum_times"]),
+        None,
+    );
+    let materializer = Materializer::new(&template, &req.observation_times).unwrap();
+    let mut start_package = package.clone();
+    for parameter in &mut start_package.scientific_model.parameters {
+        parameter.value *= 1.3;
+    }
+    let start = start_package.compile().unwrap();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 200,
+        ..FitConfig::default()
+    };
+    let truth = [("CL", 4.0), ("V", 20.0), ("Ka", 1.2)];
+    let mantra = simulation_report(200);
+
+    let mut summary = serde_json::Map::new();
+    let mut sd = std::collections::BTreeMap::new();
+    for (label, sim_label) in [("baseline", "baseline"), ("optimum", "selected")] {
+        let entry = &generated["schedules"][label];
+        let document = materializer.materialize(&floats(&entry["times"])).unwrap();
+        let fits: Vec<Option<Vec<f64>>> = entry["observations"]
+            .as_array()
+            .unwrap()
+            .par_iter()
+            .map(|replicate| {
+                let y = floats(replicate);
+                let mut data = document.clone();
+                let mut next = y.iter();
+                for record in &mut data.records {
+                    if let EventKind::Observation { value } = &mut record.event {
+                        *value = *next.next().unwrap();
+                    }
+                }
+                assert!(next.next().is_none());
+                let population = compile_event_document(&data).unwrap();
+                let fit =
+                    fit_with_optimizer(OptimizerKind::Rtr, &start, &population, &policy, &config)
+                        .ok()?;
+                if !fit.converged {
+                    return None;
+                }
+                let plan = fit.model.compile().ok()?;
+                let values: std::collections::BTreeMap<_, _> =
+                    plan.fixed_parameter_values().into_iter().collect();
+                Some(truth.iter().map(|(n, _)| values[*n]).collect())
+            })
+            .collect();
+        let converged: Vec<&Vec<f64>> = fits.iter().flatten().collect();
+        assert!(
+            converged.len() >= 150,
+            "{label}: {} converged of 200",
+            converged.len()
+        );
+        let sim = mantra
+            .schedules
+            .iter()
+            .find(|s| s.label == sim_label)
+            .unwrap();
+        let mut rows = serde_json::Map::new();
+        for (p, (name, value)) in truth.iter().enumerate() {
+            let estimates: Vec<f64> = converged.iter().map(|e| e[p]).collect();
+            let (bias, independent_sd) = log_error_stats(&estimates, *value);
+            let mantra_sd = stat(sim, name).converged_only.sd.unwrap();
+            sd.insert((label, *name), (independent_sd, mantra_sd));
+            rows.insert(
+                name.to_string(),
+                serde_json::json!({
+                    "converged": converged.len(),
+                    "bias": bias,
+                    "independent_sd": independent_sd,
+                    "mantra_simulated_sd": mantra_sd,
+                    "ratio": independent_sd / mantra_sd,
+                }),
+            );
+        }
+        summary.insert(label.into(), Value::Object(rows));
+    }
+    if std::env::var_os("MANTRA_WRITE_EVIDENCE").is_some() {
+        std::fs::write(
+            root().join("reports/independent_generator_recovery.json"),
+            serde_json::to_string_pretty(&Value::Object(summary)).unwrap() + "\n",
+        )
+        .unwrap();
+    }
+    // Well-conditioned schedule: SD of an SD estimate from 200 replicates is ~5%, so the ratio of
+    // two independent ones sits well inside [0.75, 1.33] unless the two generators differ.
+    for name in ["CL", "V", "Ka"] {
+        let (a, b) = sd[&("optimum", name)];
+        assert!(
+            (0.75..1.33).contains(&(a / b)),
+            "{name}: independent {a} vs mantra {b}"
+        );
+    }
+    // The baseline's V and CL are well identified too; its Ka is dominated by runaway replicates,
+    // and the independent data must show the same failure: an SD several times the optimum's.
+    for name in ["CL", "V"] {
+        let (a, b) = sd[&("baseline", name)];
+        assert!(
+            (0.7..1.4).contains(&(a / b)),
+            "{name}: independent {a} vs mantra {b}"
+        );
+    }
+    assert!(
+        sd[&("baseline", "Ka")].0 > 3.0 * sd[&("optimum", "Ka")].0,
+        "the independent data must show the baseline's Ka failure"
+    );
 }

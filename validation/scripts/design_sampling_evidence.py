@@ -31,6 +31,13 @@ subprocess.run([sys.executable, str(HERE / "generate_design_sampling_fixtures.py
 oracle_ns = runpy.run_path(str(HERE / "design_sampling_oracle.py"), run_name="oracle", init_globals={})
 oracle = json.loads((REP / "oracle.json").read_text())
 
+# Independent numpy generator -> replicate datasets, then the mantra fits of them (heavy test).
+subprocess.run([sys.executable, str(HERE / "design_sampling_independent_generator.py"), str(ROOT)], check=True)
+subprocess.run(["cargo", "test", "-q", "--release", "-p", "mantra-design", "--test", "sampling_design",
+                "an_independent_generator", "--", "--ignored"],
+               check=True, cwd=ROOT, env={**__import__("os").environ, "MANTRA_WRITE_EVIDENCE": "1"})
+indep = json.loads((REP / "independent_generator_recovery.json").read_text())
+
 
 def cli(kind, request_name, output):
     cmd = ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "design-sampling",
@@ -246,6 +253,21 @@ for s in sim["schedules"]:
             f"{d['converged']}/{d['requested']} | {fmt(c['bias'], 4)} ± {fmt(c['bias_mc_error'], 4)} | "
             f"{fmt(c['sd'], 4)} | {fmt(p['predicted_se'], 4)} | {fmt(p['sd_over_predicted_se'], 2)} | "
             f"{fmt(p['coverage_all_requested'], 3)} ± {fmt(p['coverage_mc_error'], 3)} |")
+fitse_rows = []
+for s in sim["schedules"]:
+    d = s["denominators"]
+    for p in s["summaries"]:
+        fitse_rows.append(
+            f"| {s['label']} | {p['parameter']} | {fmt(p['mean_fit_se'], 4)} | {fmt(p['sd_over_mean_fit_se'], 2)} | "
+            f"{fmt(p['mean_fit_interval_width'], 3)} | {fmt(p['fit_coverage_all_requested'], 3)} | "
+            f"{fmt(p['fit_coverage_given_covariance'], 3)} | {fmt(p['relative_bias'], 4)} / {fmt(p['median_relative_bias'], 4)} |")
+cov_rows = "\n".join(
+    f"| {s['label']} | {s['denominators']['covariance_succeeded']} | {s['denominators']['covariance_failed']} | "
+    f"{s['runtime']['wall_seconds']:.1f} | {s['runtime']['fit_iterations']} |"
+    for s in sim["schedules"])
+indep_rows = "\n".join(
+    f"| {lab} | {name} | {r['converged']}/200 | {r['bias']:+.4f} | {r['independent_sd']:.4f} | {r['mantra_simulated_sd']:.4f} | {r['ratio']:.2f} |"
+    for lab, rows in indep.items() for name, r in rows.items())
 den_rows = "\n".join(
     f"| {s['label']} | {s['denominators']['requested']} | {s['denominators']['converged']} | "
     f"{s['denominators']['not_converged']} | {s['denominators']['fit_errors']} | {s['denominators']['simulation_failures']} |"
@@ -388,6 +410,34 @@ Statistics on the log scale over converged replicates; coverage is of the design
 | schedule | parameter | converged | bias ± MC error | empirical SD | FIM-predicted SE | SD / SE | coverage ± MC error |
 |---|---|---|---|---|---|---|---|
 {chr(10).join(sim_rows)}
+
+### Fit-reported standard errors
+
+The predicted SE above is the *design's* (`sqrt(diag(G⁻¹))`, eta = 0). Each converged replicate is also asked for its own
+covariance (`mantra_fit::uncertainty`, default: full observed Laplace Hessian in the model-declared chart, random effects
+marginalized). Covariance failures are counted, and in "coverage / all requested" a replicate without a fit-reported SE is a
+miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / median (the mean is dominated by runaway replicates).
+
+| schedule | parameter | mean fit SE | SD / mean fit SE | mean interval width (log) | coverage / all requested | coverage / covariance succeeded | relative bias (mean / median) |
+|---|---|---|---|---|---|---|---|
+{chr(10).join(fitse_rows)}
+
+| schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
+|---|---|---|---|---|
+{cov_rows}
+
+Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
+
+### Independent generator
+
+The replicates above are drawn by mantra's own simulator. `validation/scripts/design_sampling_independent_generator.py`
+draws 200 further replicates per schedule with numpy from the closed-form concentration (no mantra code) at the baseline and
+the analytical-optimum schedules; mantra fits them (same start, same `Rtr`). Log-scale SD against the mantra-simulated SD of
+the table above; a ratio near 1 (Monte Carlo error ≈ 7%) says the two generators agree.
+
+| schedule | parameter | converged | bias | SD (independent data) | SD (mantra-simulated) | ratio |
+|---|---|---|---|---|---|---|
+{indep_rows}
 
 ![recovery](assets/recovery_sd.png)
 ![Ka estimates](assets/ka_estimates.png)

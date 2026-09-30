@@ -9,6 +9,7 @@
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, EventKind};
 use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
+use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -16,8 +17,9 @@ use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 use super::report::{
-    ParameterRecovery, RecoveryStatistics, ReplicateDenominators, ReplicateOutcome,
-    ReplicateStatus, ScheduleEvaluation, ScheduleSimulation, SimulationEstimationReport,
+    CovarianceStatus, ParameterRecovery, RecoveryStatistics, ReplicateDenominators,
+    ReplicateOutcome, ReplicateStatus, RuntimeReport, ScheduleEvaluation, ScheduleSimulation,
+    SimulationEstimationReport,
 };
 use super::request::SimulationEstimationSpec;
 use super::schedule::Materializer;
@@ -119,6 +121,7 @@ pub fn simulate_and_estimate(
 
     let mut out = Vec::new();
     for (label, schedule) in schedules {
+        let started = std::time::Instant::now();
         let document = materializer.materialize(&schedule.times)?;
         let population = compile_event_document(&document)?;
         let report =
@@ -143,6 +146,9 @@ pub fn simulate_and_estimate(
                     status,
                     estimates: None,
                     objective: None,
+                    iterations: 0,
+                    covariance: CovarianceStatus::NotAttempted,
+                    fit_se_log: None,
                     message: Some(message),
                 };
                 if failed_replicates.contains(&replicate) {
@@ -177,6 +183,48 @@ pub fn simulate_and_estimate(
                                 .map(|n| values.get(n).copied().unwrap_or(f64::NAN))
                                 .collect::<Vec<_>>()
                         });
+                        // Fit-reported SEs: only a converged fit is asked, and a failure is
+                        // recorded (never turned into a hit or dropped).
+                        let (covariance, fit_se_log, note) = if result.converged {
+                            match estimate_parameter_uncertainty(
+                                package,
+                                &result,
+                                &population,
+                                policy,
+                                &ParameterUncertaintyRequest::default(),
+                            ) {
+                                Ok(report) => {
+                                    let se: Vec<Option<f64>> = names
+                                        .iter()
+                                        .map(|n| {
+                                            report
+                                                .parameter_summaries
+                                                .iter()
+                                                .find(|s| &s.descriptor.parameter == n)
+                                                .and_then(|s| s.coordinate.as_ref())
+                                                .and_then(|c| c.standard_deviation)
+                                                .filter(|v| v.is_finite() && *v > 0.0)
+                                        })
+                                        .collect();
+                                    if se.iter().all(Option::is_some) {
+                                        (
+                                            CovarianceStatus::Succeeded,
+                                            Some(se.into_iter().flatten().collect()),
+                                            None,
+                                        )
+                                    } else {
+                                        (
+                                            CovarianceStatus::Failed,
+                                            None,
+                                            Some("the covariance report has no finite SE for a parameter".to_string()),
+                                        )
+                                    }
+                                }
+                                Err(e) => (CovarianceStatus::Failed, None, Some(e.to_string())),
+                            }
+                        } else {
+                            (CovarianceStatus::NotAttempted, None, None)
+                        };
                         ReplicateOutcome {
                             replicate,
                             status: if result.converged {
@@ -186,7 +234,10 @@ pub fn simulate_and_estimate(
                             },
                             estimates,
                             objective: Some(result.objective),
-                            message: None,
+                            iterations: result.iterations.len(),
+                            covariance,
+                            fit_se_log,
+                            message: note,
                         }
                     }
                     Err(e) => fail(ReplicateStatus::FitError, e.to_string()),
@@ -201,6 +252,14 @@ pub fn simulate_and_estimate(
             not_converged: count(ReplicateStatus::NotConverged),
             fit_errors: count(ReplicateStatus::FitError),
             simulation_failures: count(ReplicateStatus::SimulationFailed),
+            covariance_succeeded: outcomes
+                .iter()
+                .filter(|o| o.covariance == CovarianceStatus::Succeeded)
+                .count(),
+            covariance_failed: outcomes
+                .iter()
+                .filter(|o| o.covariance == CovarianceStatus::Failed)
+                .count(),
         };
         let summaries = truth
             .iter()
@@ -229,7 +288,50 @@ pub fn simulate_and_estimate(
                     })
                     .count();
                 let coverage = predicted_se.map(|_| hits as f64 / spec.replicates as f64);
+                let converged_estimates: Vec<f64> = pick(true);
+                let relative_bias = (!converged_estimates.is_empty()).then(|| {
+                    converged_estimates
+                        .iter()
+                        .map(|v| v / value - 1.0)
+                        .sum::<f64>()
+                        / converged_estimates.len() as f64
+                });
+                let median_relative_bias = (!converged_estimates.is_empty()).then(|| {
+                    let mut e: Vec<f64> = converged_estimates
+                        .iter()
+                        .map(|v| v / value - 1.0)
+                        .collect();
+                    e.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                    let m = e.len() / 2;
+                    if e.len() % 2 == 1 {
+                        e[m]
+                    } else {
+                        0.5 * (e[m - 1] + e[m])
+                    }
+                });
+                // replicates whose fit-reported SE exists: (log error, se)
+                let reported: Vec<(f64, f64)> = outcomes
+                    .iter()
+                    .filter_map(|o| {
+                        let e = o.estimates.as_ref()?[p];
+                        let se = o.fit_se_log.as_ref()?[p];
+                        (e.is_finite() && e > 0.0).then(|| (e.ln() - truth_log, se))
+                    })
+                    .collect();
+                let fit_hits = reported.iter().filter(|(e, se)| e.abs() <= z * se).count();
+                let mean_fit_se = (!reported.is_empty()).then(|| {
+                    reported.iter().map(|(_, se)| se).sum::<f64>() / reported.len() as f64
+                });
                 ParameterRecovery {
+                    relative_bias,
+                    median_relative_bias,
+                    mean_fit_se,
+                    sd_over_mean_fit_se: converged_only.sd.zip(mean_fit_se).map(|(a, b)| a / b),
+                    mean_fit_interval_width: mean_fit_se.map(|se| 2.0 * z * se),
+                    fit_coverage_all_requested: mean_fit_se
+                        .map(|_| fit_hits as f64 / spec.replicates as f64),
+                    fit_coverage_given_covariance: mean_fit_se
+                        .map(|_| fit_hits as f64 / reported.len() as f64),
                     parameter: name.clone(),
                     sd_over_predicted_se: converged_only.sd.zip(predicted_se).map(|(s, p)| s / p),
                     coverage_mc_error: coverage
@@ -245,6 +347,10 @@ pub fn simulate_and_estimate(
             label: label.to_string(),
             times: schedule.times.clone(),
             denominators,
+            runtime: RuntimeReport {
+                wall_seconds: started.elapsed().as_secs_f64(),
+                fit_iterations: outcomes.iter().map(|o| o.iterations).sum(),
+            },
             replicates: outcomes,
             summaries,
         });

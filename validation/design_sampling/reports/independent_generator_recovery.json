@@ -1,0 +1,48 @@
+{
+  "baseline": {
+    "CL": {
+      "bias": -0.004849589963080423,
+      "converged": 187,
+      "independent_sd": 0.05606328223425995,
+      "mantra_simulated_sd": 0.05446776512817993,
+      "ratio": 1.0292928689533205
+    },
+    "Ka": {
+      "bias": 0.46900081705273955,
+      "converged": 187,
+      "independent_sd": 2.789873009983023,
+      "mantra_simulated_sd": 2.9825903309810067,
+      "ratio": 0.9353859231030911
+    },
+    "V": {
+      "bias": -0.010627977712704009,
+      "converged": 187,
+      "independent_sd": 0.05576782021192051,
+      "mantra_simulated_sd": 0.054321341025812445,
+      "ratio": 1.0266281936121704
+    }
+  },
+  "optimum": {
+    "CL": {
+      "bias": 0.00506261626271057,
+      "converged": 196,
+      "independent_sd": 0.04769333256401393,
+      "mantra_simulated_sd": 0.048599518221211835,
+      "ratio": 0.9813540197441218
+    },
+    "Ka": {
+      "bias": -0.007585391076639227,
+      "converged": 196,
+      "independent_sd": 0.05687797549092526,
+      "mantra_simulated_sd": 0.05449196584232483,
+      "ratio": 1.0437864483638646
+    },
+    "V": {
+      "bias": -0.005203318745831528,
+      "converged": 196,
+      "independent_sd": 0.03028168309648635,
+      "mantra_simulated_sd": 0.030012595320517588,
+      "ratio": 1.0089658282829277
+    }
+  }
+}
