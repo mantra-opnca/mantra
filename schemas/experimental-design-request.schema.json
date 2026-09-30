@@ -1,0 +1,383 @@
+{
+  "$defs": {
+    "ComparatorSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "grid_points": {
+          "description": "Exhaustive search over all `K`-subsets of this many equally spaced interior times.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "grid_points"
+      ],
+      "type": "object"
+    },
+    "DesignCriterion": {
+      "oneOf": [
+        {
+          "const": "log_det",
+          "description": "`Phi_D = log det G(xi, Theta)`, maximized.",
+          "type": "string"
+        }
+      ]
+    },
+    "InformationKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "individual_expected_fim_at_eta_zero",
+            "conditional_gauss_newton",
+            "population_observed_hessian",
+            "subject_score_outer_product",
+            "omega_expected_information_log_cholesky",
+            "residual_expected_information_log_positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "population_conditional_nll_observed_hessian",
+          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
+          "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
+        },
+        {
+          "const": "monte_carlo_expected_fim",
+          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
+          "type": "string"
+        },
+        {
+          "const": "population_mixture_laplace_nll_observed_hessian",
+          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "InformationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/InformationKind",
+          "description": "Only the individual expected FIM at `eta = 0` has a declared expected-information contract\nover observation times today; any other kind is an explicit error, not a fallback."
+        },
+        "step": {
+          "description": "The information operator's finite-difference step for sensitivities it does not get exactly.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "step"
+      ],
+      "type": "object"
+    },
+    "ObservationTimeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "description": "The template's own schedule, which must equal the k-th ordinary observation of every\nsubject. It is the baseline the optimized schedule is compared against.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "endpoint": {
+          "description": "Restricts the movable observations to one endpoint; required for a multi-endpoint model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_time": {
+          "description": "The horizon `T_max`: movable times live in the open interval `(0, T_max)`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_time",
+        "baseline"
+      ],
+      "type": "object"
+    },
+    "OptimizerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "gradient_step": {
+          "description": "Central-difference step of the criterion gradient in *time*, as a fraction of `max_time`\n(shrunk where neighbouring times are closer than four steps). A named approximation.",
+          "format": "double",
+          "type": "number"
+        },
+        "gradient_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "hessian_step": {
+          "description": "Step of the second-difference Hessian model, same units.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_spread": {
+          "description": "Standard deviation of the additive-log-ratio coordinates of the random starts.",
+          "format": "double",
+          "type": "number"
+        },
+        "starts": {
+          "description": "Number of starts: the baseline, the equal-spacing schedule, then keyed random starts.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "starts",
+        "seed",
+        "max_iterations",
+        "gradient_tolerance",
+        "gradient_step",
+        "hessian_step",
+        "start_spread"
+      ],
+      "type": "object"
+    },
+    "ReferenceKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "poped",
+            "pfim"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "analytical",
+          "description": "A closed-form or independently derived optimum (own derivatives, own optimizer).",
+          "type": "string"
+        }
+      ]
+    },
+    "ReferenceSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ReferenceKind"
+        },
+        "log_det": {
+          "description": "The reference's own declared criterion value, if it reports one; compared with the value\nmantra computes at the same times.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Where the reference came from (script path, package version, derivation note).",
+          "type": "string"
+        },
+        "times": {
+          "description": "The reference optimum's times.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "times"
+      ],
+      "type": "object"
+    },
+    "SimulationEstimationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "Confidence level of the design-predicted Wald interval whose coverage is reported.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_multiplier": {
+          "description": "Fits start from the truth times this factor on every fixed effect and residual scale\n(`1.0` would start at the truth, which flatters the optimizer).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicates",
+        "seed",
+        "start_multiplier",
+        "max_iterations",
+        "level"
+      ],
+      "type": "object"
+    },
+    "SingularityPolicy": {
+      "oneOf": [
+        {
+          "description": "A schedule whose information matrix is not positive definite, or whose reciprocal\ncondition number `lambda_min / lambda_max` is below the floor (a rank-deficient matrix can\npass a Cholesky factorization on roundoff), is *not evaluable*; it is counted and reported,\nnever scored `-inf` or silently ridged.",
+          "properties": {
+            "policy": {
+              "const": "non_evaluable",
+              "type": "string"
+            },
+            "reciprocal_condition_floor": {
+              "default": 1e-12,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`log det (G + ridge I)`: an explicit, named regularization, echoed on every value it touches.",
+          "properties": {
+            "policy": {
+              "const": "ridge",
+              "type": "string"
+            },
+            "ridge": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "policy",
+            "ridge"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.experimental-design-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "comparator": {
+      "$ref": "#/$defs/ComparatorSpec",
+      "default": {
+        "grid_points": 30
+      },
+      "description": "The independent comparator search, run on the same criterion."
+    },
+    "criterion": {
+      "$ref": "#/$defs/DesignCriterion",
+      "default": "log_det"
+    },
+    "information": {
+      "$ref": "#/$defs/InformationSpec",
+      "default": {
+        "kind": "individual_expected_fim_at_eta_zero",
+        "step": 1e-6
+      },
+      "description": "The fully declared expected-information object the criterion reads."
+    },
+    "observation_times": {
+      "$ref": "#/$defs/ObservationTimeSpec",
+      "description": "Which observations move, and the horizon they move inside."
+    },
+    "optimizer": {
+      "$ref": "#/$defs/OptimizerSpec",
+      "default": {
+        "gradient_step": 0.00001,
+        "gradient_tolerance": 1e-6,
+        "hessian_step": 0.001,
+        "max_iterations": 100,
+        "seed": 20260929,
+        "start_spread": 1.0,
+        "starts": 8
+      }
+    },
+    "reference": {
+      "$ref": "#/$defs/ReferenceSpec",
+      "description": "Exactly one independent reference (analytical optimum, or an external PopED/PFIM result)."
+    },
+    "schema_version": {
+      "const": "mantra.experimental-design-request/v1alpha1"
+    },
+    "simulation_estimation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SimulationEstimationSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Simulation-estimation of the baseline, selected and reference schedules."
+    },
+    "singularity": {
+      "$ref": "#/$defs/SingularityPolicy",
+      "default": {
+        "policy": "non_evaluable",
+        "reciprocal_condition_floor": 1e-12
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "observation_times",
+    "reference"
+  ],
+  "title": "MANTRA experimental-design request: D-optimal observation times (issue #45)",
+  "type": "object"
+}

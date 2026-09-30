@@ -15,6 +15,7 @@ mod optimize;
 mod reoptimize;
 pub mod report;
 pub mod request;
+pub mod sampling;
 pub mod sensitivity;
 mod units;
 mod worlds;

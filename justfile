@@ -76,6 +76,13 @@ decision:
 decision-sensitivity:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/decision_sensitivity_evidence.py .
 
+# Sampling-design (observation-time) D-optimization (issue #45): `mantra design-sampling` on an oral
+# one-compartment model against an independent sympy/scipy analytical optimum, a grid comparator,
+# and 400-replicate simulation-estimation versus a baseline schedule, plus the IV-bolus boundary
+# supremum; regenerates validation/design_sampling/README.md. Under a minute with the release build.
+design-sampling:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_sampling_evidence.py .
+
 # Geometry-aware decision optimization (issue #66, stage 4): `mantra design` optimize/scan against a
 # closed form, an independent Nelder-Mead search, a closed-form constraint cap and a scan; regenerates
 # validation/decision_optimize/README.md. A few seconds; needs the release binary.
@@ -226,6 +233,7 @@ validation:
     just decision
     just decision-sensitivity
     just decision-optimize
+    just design-sampling
     just decision-uncertainty
     just decision-fresh-draws
     just decision-multiobjective

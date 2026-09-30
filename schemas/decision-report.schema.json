@@ -2526,6 +2526,17 @@
           "description": "`tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.",
           "type": "string"
         },
+        "trial_natural": {
+          "description": "The natural coordinates of the trial point this iteration evaluated (accepted or not).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "value": {
           "format": "double",
           "type": "number"

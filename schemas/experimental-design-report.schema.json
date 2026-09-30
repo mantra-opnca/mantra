@@ -1,0 +1,1850 @@
+{
+  "$defs": {
+    "CanonicalEventDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "covariates": {
+          "description": "Declared time-invariant covariates (issue #60, Stage 1).",
+          "items": {
+            "$ref": "#/$defs/CovariateDeclaration"
+          },
+          "type": "array"
+        },
+        "dose_tags": {
+          "description": "Declared categorical dose tags (issue #52).",
+          "items": {
+            "$ref": "#/$defs/DoseTagDeclaration"
+          },
+          "type": "array"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/EventRecord"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "series": {
+          "description": "Declared event series (issues #52/#60).",
+          "items": {
+            "$ref": "#/$defs/SeriesDeclaration"
+          },
+          "type": "array"
+        },
+        "summary_statistics": {
+          "description": "Declared summary statistics reported by aggregate observations (issue #206).",
+          "items": {
+            "$ref": "#/$defs/SummaryStatisticDeclaration"
+          },
+          "type": "array"
+        },
+        "units": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CanonicalEventUnits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "records"
+      ],
+      "type": "object"
+    },
+    "CanonicalEventUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "concentration": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "concentration"
+      ],
+      "type": "object"
+    },
+    "CensoringDirection": {
+      "description": "Which side of the observed value a censored record bounds (issue #82).",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "`y < lloq` (below the limit of quantification).",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`y > uloq` (the event has not happened by `uloq`).",
+          "type": "string"
+        },
+        {
+          "const": "interval",
+          "description": "`lloq < y < uloq`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ComparatorSearch": {
+      "properties": {
+        "best_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "best_log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "best_times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grid_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grid_times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "not_evaluable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "selected_minus_best": {
+          "description": "`Phi(selected) - Phi(best grid schedule)`: `>= 0` up to tolerance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "grid_points",
+        "grid_times",
+        "evaluations",
+        "not_evaluable",
+        "best_times"
+      ],
+      "type": "object"
+    },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "CriterionDescription": {
+      "properties": {
+        "direction": {
+          "type": "string"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "singularity": {
+          "$ref": "#/$defs/SingularityPolicy"
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "formula",
+        "singularity"
+      ],
+      "type": "object"
+    },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "DoseTagDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        }
+      },
+      "required": [
+        "id",
+        "levels",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "DoseTagValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A dose tag's value: a declared level, or an explicit declared missing state."
+    },
+    "Efficiencies": {
+      "properties": {
+        "baseline_relative_to_selected": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameters": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference_relative_to_selected": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "EvaluationStatus": {
+      "enum": [
+        "evaluable",
+        "not_positive_definite",
+        "computation_failed"
+      ],
+      "type": "string"
+    },
+    "EventRecord": {
+      "oneOf": [
+        {
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bioavailability": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rate": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "tags": {
+              "additionalProperties": {
+                "$ref": "#/$defs/DoseTagValue"
+              },
+              "description": "Declared categorical dose attributes (issue #52), validated against the document's\n`dose_tags` declarations.",
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An occurrence or value change of a declared event series (issues #52/#60). It carries no\nstate action; occasion rules consume it, and it is never an implicit column read.",
+          "properties": {
+            "kind": {
+              "const": "series_event",
+              "type": "string"
+            },
+            "missing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "series": {
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SeriesValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The value of a declared time-invariant covariate (issue #60, Stage 1): \"declared once\", as\nopposed to a [`Self::SeriesEvent`], which may occur any number of times. Exactly one\n`CovariateValue` record per subject per declared covariate id is legal (checked at\n[`compile_records`] once records are grouped by subject); a second occurrence is an\nexplicit error, never a silent overwrite. Carries no state action and never appears in the\nlowered execution stream, exactly like `SeriesEvent`.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "covariate_value",
+              "type": "string"
+            },
+            "missing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SeriesValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A state action (issue #105): set the named compartments (empty = every compartment of the\nstructural component) back to their declared initial amounts, evaluated at the reset time —\nzero for a compartment with no declared `initial_state`. It changes compartment amounts\nonly: active infusions are input processes and continue, while dose-history kernels\n(absorption models) drop the history before the reset because that history is their state.\nA reset that shares a timestamp with any other state action needs explicit `order` on every\nsuch record, because reset-then-dose and dose-then-reset are different states.",
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "observation",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A censored observation (issues #47/#82). `direction` states which limit bounds the\nunobserved value: `left` (`y < lloq`, the default, so every earlier document reads\nunchanged), `right` (`y > uloq`, e.g. an event-free time-to-event record) or `interval`\n(`lloq < y < uloq`). Exactly the limits the direction names are present.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CensoringDirection"
+            },
+            "kind": {
+              "const": "censored_observation",
+              "type": "string"
+            },
+            "lloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "uloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An aggregate (summary-statistic) observation (issue #206): the record summarizes an\nunderlying sample rather than being one observation of it, as in meta-analysis of summary\ndata (MBMA). `value` is the record's own reported summary — the DV, usually a mean or a\nmedian — and `statistics` are the further declared summary values it reports about that\nsample: its size `n`, a reported SD or SE, a count below a reporting threshold, the\nthreshold itself.\n\nThis is a distinct record state, not an `Observation` with extra fields: what an aggregate\nrecord's likelihood scores, what a diagnostic residual means for it, and what simulating it\nrequires are all different. Censoring *of the underlying sample* (`m` of `n` below a\nthreshold) is carried here as declared statistics, never by also being a\n`CensoredObservation`, which says something else entirely — that this record's own value is\nunobserved.\n\nWhether the reported summary was itself observed is orthogonal to its being a summary, so\nthis variant carries its own censoring limits rather than forcing a choice between the two\nstates: `value` present is an observed summary; `value` absent with the limits its\n`direction` names is a summary known only to lie beyond a reporting limit (a study\nreporting \"mean < LLOQ\"), or a fully-censored sample (`n_censored == n`) with no retained\nobservations to summarize. A record with neither a `value` nor any statistic is rejected,\nnever silently skipped, and an observed summary may not also carry limits.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CensoringDirection"
+            },
+            "kind": {
+              "const": "aggregate_observation",
+              "type": "string"
+            },
+            "lloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "statistics": {
+              "additionalProperties": {
+                "$ref": "#/$defs/SummaryStatisticValue"
+              },
+              "type": "object"
+            },
+            "uloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "missing_observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "excluded_observation",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "endpoint": {
+          "description": "The model endpoint an observation-class record belongs to (issue #46). Omitting it is\nlegal only against a model that declares exactly one endpoint; against several, the\nengine rejects the record rather than guessing. Never valid on dose, reset or series\nrecords.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "description": "Required when a timestamp contains both a model action and an observation.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "source_row"
+      ],
+      "type": "object"
+    },
+    "GradientAtStep": {
+      "properties": {
+        "fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "gradient": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "step_used": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fraction",
+        "step_used"
+      ],
+      "type": "object"
+    },
+    "GradientStepStudy": {
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "plateau_max_difference": {
+          "description": "Largest `|g(h_i) - g(h_{i+1})|` over consecutive steps in the plateau (steps `<= 1e-3`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "steps": {
+          "description": "Each entry: the time step as a fraction of `max_time`, the step actually used after the\nneighbour-gap shrink, and the central-difference gradient.",
+          "items": {
+            "$ref": "#/$defs/GradientAtStep"
+          },
+          "type": "array"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "times",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "InformationKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "individual_expected_fim_at_eta_zero",
+            "conditional_gauss_newton",
+            "population_observed_hessian",
+            "subject_score_outer_product",
+            "omega_expected_information_log_cholesky",
+            "residual_expected_information_log_positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "population_conditional_nll_observed_hessian",
+          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
+          "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
+        },
+        {
+          "const": "monte_carlo_expected_fim",
+          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
+          "type": "string"
+        },
+        {
+          "const": "population_mixture_laplace_nll_observed_hessian",
+          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "InformationMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "factorization_status": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "description": "Largest per-subject `cholesky_with_damping_floor` damping applied while assembling this\nmatrix (issue #155), or `0.0` for a kind that never needed it. Nonzero means at least one\nsubject's mathematically-guaranteed-PD covariance lost that property to floating-point\nerror at some extreme scaling and was regularized rather than exact — reported here per\nthe scientific-development spec's requirement that a FIM-shaped report always state\n\"regularization applied\", not silently apply it.",
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "parameters",
+        "chart",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "regularization",
+        "factorization_status",
+        "values"
+      ],
+      "type": "object"
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OptimizationReport": {
+      "properties": {
+        "criterion_evaluations": {
+          "description": "Criterion evaluations (each a full materialize + information solve), all starts.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_evaluable_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "starts": {
+          "items": {
+            "$ref": "#/$defs/StartResult"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "starts",
+        "criterion_evaluations",
+        "not_evaluable_evaluations"
+      ],
+      "type": "object"
+    },
+    "ParameterRecovery": {
+      "description": "Recovery of one parameter on the log scale (the information chart).",
+      "properties": {
+        "all_returned": {
+          "$ref": "#/$defs/RecoveryStatistics",
+          "description": "Statistics over every replicate that returned an estimate, converged or not."
+        },
+        "converged_only": {
+          "$ref": "#/$defs/RecoveryStatistics",
+          "description": "Statistics over the converged replicates."
+        },
+        "coverage_all_requested": {
+          "description": "Coverage of the design-predicted Wald interval over *all requested* replicates: a replicate\nwith no converged estimate is a miss, never dropped.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coverage_mc_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "predicted_se": {
+          "description": "Design-predicted standard error of the log estimate (`sqrt` of `G^-1`'s diagonal).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd_over_predicted_se": {
+          "description": "`empirical_sd(converged_only) / predicted_se`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "converged_only",
+        "all_returned"
+      ],
+      "type": "object"
+    },
+    "RecoveryStatistics": {
+      "properties": {
+        "bias": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bias_mc_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rmse": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count"
+      ],
+      "type": "object"
+    },
+    "ReferenceComparison": {
+      "properties": {
+        "declared_log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ReferenceKind"
+        },
+        "log_det_gap_to_declared": {
+          "description": "`mantra(reference times) - declared`, when the reference declared a value.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_abs_time_difference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "schedule": {
+          "$ref": "#/$defs/ScheduleEvaluation",
+          "description": "The reference times evaluated through mantra's own information operator."
+        },
+        "selected_minus_reference": {
+          "description": "`Phi(selected) - Phi(reference times)`: `>= 0` up to tolerance when the search found the\nreference optimum or better.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "ReferenceKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "poped",
+            "pfim"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "analytical",
+          "description": "A closed-form or independently derived optimum (own derivatives, own optimizer).",
+          "type": "string"
+        }
+      ]
+    },
+    "ReplicateDenominators": {
+      "properties": {
+        "converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fit_errors": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulation_failures": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "converged",
+        "not_converged",
+        "fit_errors",
+        "simulation_failures"
+      ],
+      "type": "object"
+    },
+    "ReplicateOutcome": {
+      "properties": {
+        "estimates": {
+          "description": "Natural-scale fixed-effect estimates in `parameters` order, when the fit returned any.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/ReplicateStatus"
+        }
+      },
+      "required": [
+        "replicate",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ReplicateStatus": {
+      "enum": [
+        "converged",
+        "not_converged",
+        "fit_error",
+        "simulation_failed"
+      ],
+      "type": "string"
+    },
+    "RtrCoreIteration": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "hit_boundary": {
+          "type": "boolean"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "rho": {
+          "description": "Actual over predicted reduction of the trial; `None` when the trial was infeasible or not\nevaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "subproblem": {
+          "description": "`tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.",
+          "type": "string"
+        },
+        "trial_natural": {
+          "description": "The natural coordinates of the trial point this iteration evaluated (accepted or not).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "value",
+        "gradient_norm",
+        "radius",
+        "step_norm",
+        "accepted",
+        "hit_boundary",
+        "subproblem"
+      ],
+      "type": "object"
+    },
+    "ScheduleEvaluation": {
+      "properties": {
+        "fingerprint": {
+          "description": "Fingerprint of the compiled event scenario these times materialize into.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "information": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationMatrix"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The full information object, with its expectation/chart/random-effect labels."
+        },
+        "log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "predicted_se": {
+          "description": "`sqrt(diag(G^-1))` in the information chart: the design-predicted standard errors.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ridge_applied": {
+          "description": "The ridge added before the log-determinant, if the singularity policy asked for one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/EvaluationStatus"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "times",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ScheduleSimulation": {
+      "properties": {
+        "denominators": {
+          "$ref": "#/$defs/ReplicateDenominators"
+        },
+        "label": {
+          "type": "string"
+        },
+        "replicates": {
+          "items": {
+            "$ref": "#/$defs/ReplicateOutcome"
+          },
+          "type": "array"
+        },
+        "summaries": {
+          "items": {
+            "$ref": "#/$defs/ParameterRecovery"
+          },
+          "type": "array"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "times",
+        "denominators",
+        "replicates",
+        "summaries"
+      ],
+      "type": "object"
+    },
+    "SelectedSchedule": {
+      "properties": {
+        "agreeing_starts": {
+          "description": "Number of starts whose final value is within `1e-6 * (1 + |Phi|)` of the selected one.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "boundary_margin": {
+          "format": "double",
+          "type": "number"
+        },
+        "converged": {
+          "description": "Whether the selected start met its own convergence certificate. `false` is reported, not\nhidden: the schedule is then the best iterate found, not a certified stationary point.",
+          "type": "boolean"
+        },
+        "fingerprint": {
+          "description": "Fingerprint of the compiled event scenario these times materialize into.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gradient": {
+          "description": "Central-difference gradient of the criterion in time at the selected schedule.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "gradient_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "information": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationMatrix"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The full information object, with its expectation/chart/random-effect labels."
+        },
+        "log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "predicted_se": {
+          "description": "`sqrt(diag(G^-1))` in the information chart: the design-predicted standard errors.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ridge_applied": {
+          "description": "The ridge added before the log-determinant, if the singularity policy asked for one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start_index": {
+          "description": "Index into `optimization.starts` of the start this schedule came from.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/EvaluationStatus"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "times",
+        "status",
+        "start_index",
+        "converged",
+        "gradient_step",
+        "agreeing_starts",
+        "boundary_margin"
+      ],
+      "type": "object"
+    },
+    "SeriesDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. A series backing a `covariate` expression read is\nresolved between its own declared occurrences per whatever imputation method the *model*\ndeclares (`mantra_model::ScientificModel::covariates`, issue #60, Stage 2/3) — never a property\nof this declaration: how to interpolate a time-varying value is a modeling assumption, not a\nfact about what was measured, so it lives with the model, not the data (see\n`docs/model-ir.md`'s covariate section).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SimulationEstimationReport": {
+      "properties": {
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "schedules": {
+          "items": {
+            "$ref": "#/$defs/ScheduleSimulation"
+          },
+          "type": "array"
+        },
+        "spec": {
+          "$ref": "#/$defs/SimulationEstimationSpec"
+        },
+        "truth": {
+          "description": "The truth fixed effects the data were simulated from (natural scale, in `parameters` order).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "spec",
+        "parameters",
+        "truth",
+        "schedules",
+        "notes"
+      ],
+      "type": "object"
+    },
+    "SimulationEstimationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "Confidence level of the design-predicted Wald interval whose coverage is reported.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_multiplier": {
+          "description": "Fits start from the truth times this factor on every fixed effect and residual scale\n(`1.0` would start at the truth, which flatters the optimizer).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicates",
+        "seed",
+        "start_multiplier",
+        "max_iterations",
+        "level"
+      ],
+      "type": "object"
+    },
+    "SingularityPolicy": {
+      "oneOf": [
+        {
+          "description": "A schedule whose information matrix is not positive definite, or whose reciprocal\ncondition number `lambda_min / lambda_max` is below the floor (a rank-deficient matrix can\npass a Cholesky factorization on roundoff), is *not evaluable*; it is counted and reported,\nnever scored `-inf` or silently ridged.",
+          "properties": {
+            "policy": {
+              "const": "non_evaluable",
+              "type": "string"
+            },
+            "reciprocal_condition_floor": {
+              "default": 1e-12,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`log det (G + ridge I)`: an explicit, named regularization, echoed on every value it touches.",
+          "properties": {
+            "policy": {
+              "const": "ridge",
+              "type": "string"
+            },
+            "ridge": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "policy",
+            "ridge"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StartResult": {
+      "properties": {
+        "boundary_margin": {
+          "format": "double",
+          "type": "number"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "criterion_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final_log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "final_times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "optimizer_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "start_fingerprint": {
+          "description": "Fingerprints of the compiled event scenarios the start and final schedules materialize into.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_log_det": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start_times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "trace": {
+          "items": {
+            "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "label",
+        "start_times",
+        "final_times",
+        "converged",
+        "reason",
+        "gradient_norm",
+        "optimizer_evaluations",
+        "criterion_evaluations",
+        "boundary_margin",
+        "trace"
+      ],
+      "type": "object"
+    },
+    "SummaryStatisticDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared summary statistic reported by aggregate observations (issue #206): the further\nnumbers an MBMA-style record carries about the underlying sample it summarizes — the sample\nsize `n`, a reported SD or SE, a count of underlying observations below a reporting threshold,\nthat threshold, an IQR bound. The model package may only ever *name* one of these; the value\nitself is data and lives here, which is what keeps a dataset-bound quantity out of the model\nartifact.\n\n`value` must be [`DeclaredValueType::Numeric`]: a summary statistic enters likelihood\nexpressions as a number, so a marker or categorical declaration is rejected rather than\nsilently unusable.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "SummaryStatisticValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A summary statistic's value on an aggregate record: a number, or an explicit declared missing\nstate (a study that reports a mean but no SD says so, rather than omitting the key)."
+    }
+  },
+  "$id": "mantra.experimental-design-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "baseline": {
+      "$ref": "#/$defs/ScheduleEvaluation"
+    },
+    "comparator_search": {
+      "$ref": "#/$defs/ComparatorSearch"
+    },
+    "criterion": {
+      "$ref": "#/$defs/CriterionDescription"
+    },
+    "efficiencies": {
+      "$ref": "#/$defs/Efficiencies",
+      "description": "`exp((Phi_A - Phi_B) / p)`: the design efficiency of A relative to B (`1` is equal)."
+    },
+    "gradient_step_study": {
+      "items": {
+        "$ref": "#/$defs/GradientStepStudy"
+      },
+      "type": "array"
+    },
+    "max_time": {
+      "format": "double",
+      "type": "number"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "notes": {
+      "description": "Statements a reader needs to interpret the numbers correctly.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "observation_count": {
+      "description": "`K`: movable observations per subject.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "optimization": {
+      "$ref": "#/$defs/OptimizationReport"
+    },
+    "reference": {
+      "$ref": "#/$defs/ReferenceComparison"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.experimental-design-report/v1alpha1"
+    },
+    "selected": {
+      "$ref": "#/$defs/SelectedSchedule"
+    },
+    "selected_events": {
+      "$ref": "#/$defs/CanonicalEventDocument",
+      "description": "The selected schedule as a full event document (only ordinary observation times differ from\nthe template)."
+    },
+    "simulation_estimation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SimulationEstimationReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subjects": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "template_fingerprint": {
+      "description": "Fingerprint of the compiled baseline (template) event scenario.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_hash",
+    "request_hash",
+    "template_fingerprint",
+    "subjects",
+    "observation_count",
+    "max_time",
+    "criterion",
+    "baseline",
+    "selected",
+    "reference",
+    "comparator_search",
+    "optimization",
+    "gradient_step_study",
+    "efficiencies",
+    "selected_events",
+    "notes"
+  ],
+  "title": "MANTRA experimental-design report with starts, comparator, reference and simulation-estimation replicates",
+  "type": "object"
+}

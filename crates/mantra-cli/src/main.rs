@@ -212,6 +212,24 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// D-optimal observation times for one group under one model (issue #45): a versioned
+    /// experimental-design request (`mantra.experimental-design-request/v1alpha1`) against the
+    /// template EVENTS. It is a design artifact distinct from a `design` decision request. With
+    /// `--bundle` the request, report and selected event document are written as a hash-verified
+    /// run bundle.
+    DesignSampling {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
     EvaluatePopulation {
         model: PathBuf,
         events: PathBuf,
@@ -811,6 +829,21 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
                 design::DECISION_SENSITIVITY_REPORT_SCHEMA,
                 "MANTRA decision sensitivities: criterion gradients with differentiability \
 certificates",
+            )?,
+        ),
+        (
+            "experimental-design-request.schema.json",
+            contract_schema::<design::sampling::ExperimentalDesignRequest>(
+                design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
+                "MANTRA experimental-design request: D-optimal observation times (issue #45)",
+            )?,
+        ),
+        (
+            "experimental-design-report.schema.json",
+            contract_schema::<design::sampling::ExperimentalDesignReport>(
+                design::sampling::EXPERIMENTAL_DESIGN_REPORT_SCHEMA,
+                "MANTRA experimental-design report with starts, comparator, reference and \
+simulation-estimation replicates",
             )?,
         ),
         (
@@ -1827,6 +1860,86 @@ fn run(cli: Cli) -> Result<()> {
                     &inputs,
                 )
                 .map_err(anyhow::Error::msg)?;
+                write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::DesignSampling {
+            model: source,
+            events,
+            request,
+            threads,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, _) = load(&source, &events)?;
+            let template = load_events(&events)?.document;
+            let design_request: design::sampling::ExperimentalDesignRequest = read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = design::sampling::run_experimental_design(
+                &package,
+                &template,
+                &design_request,
+                &policy,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(bundle_dir) = &bundle {
+                let selected_converged = report.selected.converged;
+                let status = if selected_converged {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let not_converged = report
+                    .optimization
+                    .starts
+                    .iter()
+                    .filter(|start| !start.converged)
+                    .count();
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "experimental-design-sampling",
+                    status,
+                    bundle::BundleEnvironment::capture(std::env::args().collect()),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "request",
+                    "request.json",
+                    "experimental_design_request",
+                    serde_json::to_vec_pretty(&design_request)?,
+                )
+                .with_artifact(
+                    "report",
+                    "report.json",
+                    "experimental_design_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "selected_events",
+                    "selected.events.json",
+                    "selected_event_document",
+                    serde_json::to_vec_pretty(&report.selected_events)?,
+                )
+                .with_counts(not_converged, report.optimization.not_evaluable_evaluations);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
                 write_json(&report, output.as_deref())?;
             }
         }

@@ -1,0 +1,134 @@
+//! Issue #45: the `design-sampling` command gives the library's report content, its run bundle
+//! verifies, and the report is bitwise independent of the thread count.
+
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const FIXTURES: &str = "../../validation/design_sampling/fixtures";
+
+fn temporary_directory(label: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("mantra-{label}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&path);
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+/// The committed request, with a smaller comparator grid, fewer starts and 16 replicates so the
+/// command runs in seconds.
+fn small_request(directory: &Path) -> PathBuf {
+    let mut request: Value =
+        serde_json::from_slice(&fs::read(format!("{FIXTURES}/oral.design-request.json")).unwrap())
+            .unwrap();
+    request["comparator"]["grid_points"] = 8.into();
+    request["optimizer"]["starts"] = 4.into();
+    request["simulation_estimation"]["replicates"] = 16.into();
+    let path = directory.join("request.json");
+    fs::write(&path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+    path
+}
+
+fn run(request: &Path, extra: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args([
+            "design-sampling",
+            &format!("{FIXTURES}/oral.model.json"),
+            &format!("{FIXTURES}/oral.events.json"),
+            request.to_str().unwrap(),
+        ])
+        .args(extra)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn the_report_is_bitwise_identical_across_thread_counts() {
+    let directory = temporary_directory("design-sampling-threads");
+    let request = small_request(&directory);
+    let one = run(&request, &["--threads", "1"]);
+    let four = run(&request, &["--threads", "4"]);
+    assert!(
+        one.status.success(),
+        "{}",
+        String::from_utf8_lossy(&one.stderr)
+    );
+    assert!(
+        four.status.success(),
+        "{}",
+        String::from_utf8_lossy(&four.stderr)
+    );
+    assert_eq!(
+        one.stdout, four.stdout,
+        "report differs between 1 and 4 threads"
+    );
+    let report: Value = serde_json::from_slice(&one.stdout).unwrap();
+    assert_eq!(
+        report["schema_version"],
+        "mantra.experimental-design-report/v1alpha1"
+    );
+    assert_eq!(report["observation_count"], 3);
+}
+
+#[test]
+fn the_run_bundle_carries_request_report_and_selected_events_and_verifies() {
+    let directory = temporary_directory("design-sampling-bundle");
+    let request = small_request(&directory);
+    let bundle = directory.join("bundle");
+    let output = run(&request, &["--bundle", bundle.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    for name in ["request.json", "report.json", "selected.events.json"] {
+        assert!(
+            bundle.join(name).exists() || bundle.join("artifacts").join(name).exists(),
+            "{name} missing"
+        );
+    }
+    let verify = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args(["verify-bundle", bundle.to_str().unwrap()])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(
+        verify.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verify.stderr)
+    );
+}
+
+/// The CLI report is the library report: selected times and criterion value agree with the
+/// independent analytical optimum recorded in the request.
+#[test]
+fn the_cli_report_reaches_the_reference_optimum() {
+    let directory = temporary_directory("design-sampling-content");
+    let request = small_request(&directory);
+    let output = run(&request, &[]);
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let requested: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
+    let want = requested["reference"]["times"].as_array().unwrap();
+    for (got, want) in report["selected"]["times"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(want)
+    {
+        assert!((got.as_f64().unwrap() - want.as_f64().unwrap()).abs() < 2e-3);
+    }
+    assert!(
+        report["reference"]["selected_minus_reference"]
+            .as_f64()
+            .unwrap()
+            > -1e-7
+    );
+    assert_eq!(
+        report["simulation_estimation"]["schedules"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+}

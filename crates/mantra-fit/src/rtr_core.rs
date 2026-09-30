@@ -15,12 +15,14 @@
 //! natural-coordinate Hessian *model* and a natural-coordinate metric; the core pulls them back:
 //!
 //! * `g_z = J^T g_x`,
-//! * `H_z = J^T H_x J + diag(g_x . d2x/dz2)`, the second term being the chart's exact curvature
-//!   (zero for a real factor, `x` for a log-positive one, `(u-l) s (1-s) (1-2s)` for a bounded one),
+//! * `H_z = J^T H_x J + sum_i g_i d2x_i/dz2`, the second term being the chart's exact curvature
+//!   (zero for a real factor, `x` for a log-positive one, `(u-l) s (1-s) (1-2s)` for a bounded one,
+//!   both diagonal; a dense `K x K` block per time for the ordered-simplex additive-log-ratio
+//!   chart, from `OrderedSimplexPoint::second_coordinate_derivatives`),
 //! * `G_z = J^T G_x J + ridge I`.
 //!
-//! Only `Real`, `LogPositive` and `Bounded` factors have a diagonal chart whose curvature term is
-//! exact; every other factor is an explicit `Unsupported`.
+//! Only `Real`, `LogPositive`, `Bounded` and `OrderedSimplex` factors have a chart whose curvature
+//! term is implemented exactly; every other factor is an explicit `Unsupported`.
 //!
 //! # Feasibility
 //!
@@ -120,6 +122,9 @@ pub struct RtrCoreIteration {
     /// `tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.
     pub subproblem: String,
     pub note: Option<String>,
+    /// The natural coordinates of the trial point this iteration evaluated (accepted or not).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial_natural: Option<Vec<f64>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -168,45 +173,77 @@ struct Pulled {
     lower: Vec<Vec<f64>>,
 }
 
-fn diagonal_charts(manifold: &ProductManifold) -> Result<()> {
+fn supported_charts(manifold: &ProductManifold) -> Result<()> {
     for factor in &manifold.factors {
         if !matches!(
             factor,
             ManifoldFactor::Real { .. }
                 | ManifoldFactor::LogPositive { .. }
                 | ManifoldFactor::Bounded { .. }
+                | ManifoldFactor::OrderedSimplex { .. }
         ) {
             return Err(MantraError::Unsupported(format!(
-                "the objective-generic RTR core supports real, log-positive and bounded factors \
-(diagonal charts with exact curvature); {factor:?} is not implemented"
+                "the objective-generic RTR core supports real, log-positive, bounded and \
+ordered-simplex factors (exact chart curvature); {factor:?} is not implemented"
             )));
         }
     }
     Ok(())
 }
 
-/// `d2 x / d z2` per coordinate at the natural point `x` (diagonal charts only).
-fn chart_curvature(manifold: &ProductManifold, natural: &[f64]) -> Vec<f64> {
-    let mut out = Vec::with_capacity(natural.len());
-    for factor in &manifold.factors {
-        match factor {
-            ManifoldFactor::Real { dimension } => out.extend(vec![0.0; *dimension]),
-            ManifoldFactor::LogPositive { dimension } => {
-                out.extend_from_slice(&natural[out.len()..out.len() + dimension]);
-            }
-            ManifoldFactor::Bounded { bounds } => {
-                let base = out.len();
-                for (offset, (l, u)) in bounds.iter().enumerate() {
-                    let x = natural[base + offset];
-                    let s = (x - l) / (u - l);
-                    let curvature = (u - l) * s * (1.0 - s) * (1.0 - 2.0 * s);
-                    out.push(curvature);
+/// Adds the chart-curvature term `sum_i g_i d2 x_i / dz_j dz_l` of the natural-space gradient
+/// `g` to `hessian_z`. Real, log-positive and bounded charts are diagonal; the ordered-simplex
+/// (additive-log-ratio) chart contributes a dense `K x K` block from its exact second
+/// coordinate derivatives.
+fn add_chart_curvature(
+    manifold: &ProductManifold,
+    point: &ProductPoint,
+    natural: &[f64],
+    gradient: &[f64],
+    hessian_z: &mut [Vec<f64>],
+) -> Result<()> {
+    let mut offset = 0;
+    for (factor, point_factor) in manifold.factors.iter().zip(&point.factors) {
+        match (factor, point_factor) {
+            (ManifoldFactor::Real { dimension }, _) => offset += dimension,
+            (ManifoldFactor::LogPositive { dimension }, _) => {
+                for j in offset..offset + dimension {
+                    hessian_z[j][j] += gradient[j] * natural[j];
                 }
+                offset += dimension;
             }
-            _ => unreachable!("checked by diagonal_charts"),
+            (ManifoldFactor::Bounded { bounds }, _) => {
+                for (k, (l, u)) in bounds.iter().enumerate() {
+                    let j = offset + k;
+                    let s = (natural[j] - l) / (u - l);
+                    let curvature = (u - l) * s * (1.0 - s) * (1.0 - 2.0 * s);
+                    hessian_z[j][j] += gradient[j] * curvature;
+                }
+                offset += bounds.len();
+            }
+            (
+                ManifoldFactor::OrderedSimplex { count, .. },
+                ProductPointFactor::OrderedSimplex(pt),
+            ) => {
+                let second = pt.second_coordinate_derivatives()?;
+                for (row, block) in second.iter().enumerate() {
+                    let g = gradient[offset + row];
+                    for j in 0..*count {
+                        for l in 0..*count {
+                            hessian_z[offset + j][offset + l] += g * block[j][l];
+                        }
+                    }
+                }
+                offset += count;
+            }
+            _ => {
+                return Err(MantraError::Unsupported(
+                    "unsupported factor in the RTR core curvature pull-back".into(),
+                ))
+            }
         }
     }
-    out
+    Ok(())
 }
 
 fn pull_back(
@@ -255,11 +292,14 @@ fn pull_back(
         }
         out
     };
-    let curvature = chart_curvature(manifold, &natural);
     let mut hessian_z = sandwich(&h_x);
-    for j in 0..d {
-        hessian_z[j][j] += evaluation.gradient[j] * curvature[j];
-    }
+    add_chart_curvature(
+        manifold,
+        point,
+        &natural,
+        &evaluation.gradient,
+        &mut hessian_z,
+    )?;
     let mut metric_z = match config.metric_frame {
         MetricFrame::Natural => sandwich(&g_x),
         MetricFrame::Chart => identity(d),
@@ -377,7 +417,7 @@ pub fn minimize_on_manifold(
     start: &ProductPoint,
     config: &RtrCoreConfig,
 ) -> Result<RtrCoreResult> {
-    diagonal_charts(manifold)?;
+    supported_charts(manifold)?;
     let fit_config = FitConfig {
         max_iterations: config.max_iterations,
         gradient_tolerance: config.gradient_tolerance,
@@ -468,6 +508,7 @@ pub fn minimize_on_manifold(
         let mut trial_state: Option<(ProductPoint, Vec<f64>, ObjectiveEvaluation)> = None;
         let trial_point = point.retract(manifold, &step, 1.0)?;
         let trial_natural = natural_of(manifold, &trial_point)?;
+        let trial_record = trial_natural.clone();
         evaluations += 1;
         match objective.evaluate(&trial_natural) {
             Ok(trial) => match (trial.value, trial.feasible) {
@@ -505,6 +546,7 @@ pub fn minimize_on_manifold(
             hit_boundary,
             subproblem: subproblem.into(),
             note,
+            trial_natural: Some(trial_record),
         });
         let plateau = rtr_plateau_converged(
             accepted,
@@ -671,6 +713,99 @@ mod tests {
         assert!(result.natural[0] <= 2.0);
         assert!(result.natural[0] > 1.99, "{:?}", result.natural);
         assert!(result.iterations.iter().any(|i| i.rho.is_none()));
+    }
+
+    /// f(t) = sum_k (t_k - target_k)^2 on ordered times in (0, T).
+    struct TimeQuadratic {
+        target: Vec<f64>,
+    }
+
+    impl ManifoldObjective for TimeQuadratic {
+        fn evaluate(&mut self, t: &[f64]) -> Result<ObjectiveEvaluation> {
+            let n = t.len();
+            Ok(ObjectiveEvaluation {
+                value: Some(
+                    t.iter()
+                        .zip(&self.target)
+                        .map(|(a, b)| (a - b).powi(2))
+                        .sum(),
+                ),
+                feasible: true,
+                gradient: t
+                    .iter()
+                    .zip(&self.target)
+                    .map(|(a, b)| 2.0 * (a - b))
+                    .collect(),
+                hessian: Some(
+                    (0..n)
+                        .map(|i| (0..n).map(|j| if i == j { 2.0 } else { 0.0 }).collect())
+                        .collect(),
+                ),
+                metric: None,
+                note: None,
+            })
+        }
+    }
+
+    #[test]
+    fn ordered_simplex_hessian_pull_back_matches_finite_differences_of_the_chart_gradient() {
+        // z-space Hessian of f(t(z)) must equal the central difference of its exact z-gradient.
+        let m = ProductManifold::new(vec![ManifoldFactor::OrderedSimplex {
+            max_time: 10.0,
+            count: 3,
+        }]);
+        let coords = [0.3, -0.4, 0.2];
+        let target = vec![2.0, 5.0, 8.5];
+        let mut objective = TimeQuadratic { target };
+        let config = RtrCoreConfig::default();
+        let pulled_at = |z: &[f64], objective: &mut TimeQuadratic| {
+            let point = ProductPoint::from_coordinates(&m, z).unwrap();
+            let natural = natural_of(&m, &point).unwrap();
+            let evaluation = objective.evaluate(&natural).unwrap();
+            pull_back(&m, &point, &evaluation, &config).unwrap()
+        };
+        let base = pulled_at(&coords, &mut objective);
+        let h = 1e-6;
+        for j in 0..3 {
+            let mut plus = coords;
+            let mut minus = coords;
+            plus[j] += h;
+            minus[j] -= h;
+            let gp = pulled_at(&plus, &mut objective).grad_z;
+            let gm = pulled_at(&minus, &mut objective).grad_z;
+            for l in 0..3 {
+                let fd = (gp[l] - gm[l]) / (2.0 * h);
+                assert!(
+                    (fd - base.hessian_z[l][j]).abs() < 1e-5 * (1.0 + fd.abs()),
+                    "H[{l}][{j}] = {} vs FD {fd}",
+                    base.hessian_z[l][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn finds_the_ordered_times_minimising_a_time_space_quadratic() {
+        let m = ProductManifold::new(vec![ManifoldFactor::OrderedSimplex {
+            max_time: 10.0,
+            count: 3,
+        }]);
+        let start = ProductPoint::from_coordinates(&m, &[0.0, 0.0, 0.0]).unwrap();
+        let mut objective = TimeQuadratic {
+            target: vec![2.0, 5.0, 8.5],
+        };
+        let config = RtrCoreConfig {
+            max_iterations: 200,
+            gradient_tolerance: 1e-10,
+            ..RtrCoreConfig::default()
+        };
+        let result = minimize_on_manifold(&m, &mut objective, &start, &config).unwrap();
+        assert!(result.converged, "{:?}", result.reason);
+        for (t, want) in result.natural.iter().zip([2.0, 5.0, 8.5]) {
+            assert!((t - want).abs() < 1e-5, "{:?}", result.natural);
+        }
+        assert!(result.natural.windows(2).all(|w| w[0] < w[1]));
+        assert!(result.active_bounds.is_empty());
     }
 
     #[test]

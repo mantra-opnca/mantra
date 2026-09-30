@@ -242,3 +242,11 @@ exist only to match `generic_ode`'s own covariate-handling convention.
 resolves against typed dose tags, subject ids and declared covariates, materialises an ordinary
 candidate event document per choice, and scores it with `compute_derived_metrics`. Decisions never
 enter the model package or its hash; see [`decision-analysis.md`](decision-analysis.md).
+
+## Sampling design (issue #45)
+
+The same crate holds a separate artifact for experimental design: `mantra.experimental-design-request/v1alpha1`
+and `-report/v1alpha1` (`mantra_design::sampling`, `mantra design-sampling`). It chooses observation times by
+D-optimality over the declared `IndividualExpectedFimAtEtaZero` object, searching on the shared `rtr_core`
+trust-region core over an ordered-simplex chart. It is not a decision request and never enters the model
+package or its hash; see [`experimental-design.md`](experimental-design.md).

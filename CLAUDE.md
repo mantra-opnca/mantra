@@ -161,6 +161,8 @@ crates/
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
+                       and experimental design (#45, `sampling`): D-optimal observation times over the
+                       declared eta-zero expected FIM; a separate artifact from decisions
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
                        uncertainty simulation
   mantra-interop       rebinding plus atomic, hash-verified run bundles

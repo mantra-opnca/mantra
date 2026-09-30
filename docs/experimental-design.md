@@ -1,0 +1,64 @@
+# Experimental design over observation times (issue #45)
+
+`mantra design-sampling` chooses **when to observe**: `K` movable observation times
+`0 < t_1 < … < t_K < T_max` for one group of identical-design subjects under one compiled model,
+maximizing the D-criterion `Φ_D = log det G(ξ, Θ)`. It is the narrow first slice of experimental
+design; multi-group allocation, robust and Bayesian criteria, clinical windows and the PopED/PFIM
+adapters are #49.
+
+It is distinct from a [#66 decision](decision-analysis.md). A decision chooses an intervention
+(dose, interval) against exposure targets; a design chooses observation times against an
+information criterion. Both are detachable analysis artifacts — the scientific model's hash never
+changes — but they have separate request and report contracts:
+
+| artifact | schema |
+|---|---|
+| request | `mantra.experimental-design-request/v1alpha1` |
+| report | `mantra.experimental-design-report/v1alpha1` |
+
+The library entry point is `mantra_design::sampling::run_experimental_design`; the CLI is
+`mantra design-sampling MODEL EVENTS REQUEST [--threads N] [--output F] [--bundle DIR]`, whose report is
+that function's report, verbatim. `--bundle` writes the request, report and selected event document as a
+hash-verified run bundle. The R bindings do not expose it yet (a later generation).
+
+## What is optimized
+
+* **The information object is declared, never "the FIM".** Only `individual_expected_fim_at_eta_zero` is
+  supported: the expected FIM at `η = 0` over the log fixed effects, summed over subjects. It does
+  **not** marginalize random effects, so it is a conditional design approximation; the report states the
+  expectation, chart, random-effect, censoring and missing treatment on every information matrix it
+  carries. Any other kind is an explicit error.
+* **Slots.** The k-th *ordinary* observation of every subject (optionally of one endpoint) moves; each
+  subject must have the same `K`, and the request's `baseline` must equal the template's schedule.
+  Censored, missing, excluded and aggregate observations are distinct states and are rejected, not moved
+  or dropped. A moved time may not coincide with a retained record. Only the selected `time` fields are
+  rewritten, and the result goes through `compile_event_document` like any other document.
+* **Chart.** Times live on the ordered simplex (`ξ_k = ln(Δ_k/Δ_{K+1})`, `Δ` the increments to `T_max`), so
+  strict ordering and the horizon hold by construction. The search is `rtr_core::minimize_on_manifold`
+  with an `OrderedSimplex` factor; the core applies the chart's exact Jacobian and exact curvature term.
+* **Derivatives.** The criterion's gradient and Hessian model in *time* are central finite differences
+  over materialized documents — a named approximation whose step is shrunk near close times and whose
+  convergence in the step is reported (`gradient_step_study`) and checked against an independent analytic
+  gradient at the non-stationary baseline in the validation evidence.
+* **Report traceability.** Every trace row carries the trial schedule it evaluated (`trial_natural`, natural
+  time coordinates); the baseline, each start's start/final schedule, the comparator's best and the selected
+  schedule carry the fingerprint of the event scenario they materialize into.
+* **Singularity.** A schedule whose information is not positive definite, or is numerically rank
+  deficient (reciprocal condition below a floor, default 1e-12 — Cholesky alone passes rank-1 matrices on
+  roundoff), is *not evaluable*: counted and reported, never `-inf`. A ridge is an explicit opt-in named
+  policy, echoed on every value it touches. If no start is evaluable the run is an error naming why.
+* **Evidence of a global optimum** is agreement across starts (the baseline, equal spacing and keyed
+  random starts, every one reported with its trace and status), a separate exhaustive grid comparator on
+  the same criterion, and an independent reference declared in the request (`analytical`, `poped` or
+  `pfim`; exactly one). This is not a proof.
+* **Simulation-estimation** (optional in the request) simulates keyed replicates from the model, fits
+  each with the default `Rtr` from a displaced start, for the baseline, selected and reference schedules
+  on common random numbers. Failed simulations, fit errors and non-converged fits stay in the
+  denominators; coverage counts a replicate without a converged estimate as a miss.
+
+## Evidence
+
+[`validation/design_sampling/README.md`](../validation/design_sampling/README.md) — regenerate with
+`just design-sampling`. Quick tests: `cargo test -p mantra-design --test sampling_design`,
+`cargo test -p mantra-cli --test design_sampling_cli`; the 400-replicate recovery test is
+`#[ignore]`d and runs under `just check-heavy`.
