@@ -170,6 +170,7 @@ fn subject_level_model() -> ExecutableModelPlan {
         covariates: Vec::new(),
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        bounded_variability: Vec::new(),
         residual_effects: vec![ResidualEffectBinding {
             id: SemanticId("ROG_SIGMA_PROP".into()),
             scale: SemanticId("SIGMA_PROP".into()),
@@ -360,6 +361,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
         covariates: Vec::new(),
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        bounded_variability: Vec::new(),
         residual_effects: vec![ResidualEffectBinding {
             id: SemanticId("ROG_SIGMA_ADD".into()),
             scale: SemanticId("SIGMA_ADD".into()),

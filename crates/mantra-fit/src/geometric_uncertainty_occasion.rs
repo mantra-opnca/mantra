@@ -66,6 +66,7 @@ pub enum OccasionNaturalParameterKind {
     FixedBounded,
     /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
     FixedGreaterThan,
+    FixedLessThan,
     /// A `nonnegative` fixed effect on its square chart (issue #190).
     FixedNonnegative,
     ResidualScale,
@@ -421,6 +422,14 @@ impl<'a> OccasionMetricField<'a> {
                         None,
                         false,
                     ),
+                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+                    ParameterDomain::LessThan { upper } => (
+                        OccasionNaturalParameterKind::FixedLessThan,
+                        "reflected_log_less_than".into(),
+                        None,
+                        Some(upper),
+                        false,
+                    ),
                     // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
                     ParameterDomain::Nonnegative => (
                         OccasionNaturalParameterKind::FixedNonnegative,
@@ -517,6 +526,9 @@ impl<'a> OccasionMetricField<'a> {
                 // Rejected for residual parameters by `compile()`; kept exhaustive regardless.
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+                ParameterDomain::LessThan { upper } => {
+                    ("reflected_log_less_than".into(), None, Some(upper))
                 }
             };
             descriptors.push(OccasionNaturalParameterDescriptor {

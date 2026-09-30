@@ -207,6 +207,8 @@ validation:
     ./target/release/examples/population_conditional_nll_closure_step_size_grid --mode smoke
     ./target/release/examples/population_laplace_nll_closure_step_size_grid --mode smoke
     python3 validation/scripts/plot_derivative_diagnostics.py .
+    ./target/release/examples/bounded_variability_declared_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_bounded_variability_declared.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     ./target/release/examples/ift_tensor_contraction_benchmark
     ./target/release/examples/higher_order_dual_scaling

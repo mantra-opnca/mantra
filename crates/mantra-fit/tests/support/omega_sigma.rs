@@ -85,7 +85,7 @@ fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord
     }
 }
 
-fn subject_records(subject: &str, concentrations: &[(f64, f64)]) -> Vec<EventRecord> {
+pub fn subject_records(subject: &str, concentrations: &[(f64, f64)]) -> Vec<EventRecord> {
     let mut records = vec![record(
         subject,
         0,

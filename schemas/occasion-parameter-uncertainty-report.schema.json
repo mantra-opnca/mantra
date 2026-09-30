@@ -518,6 +518,7 @@
             "fixed_real",
             "fixed_positive",
             "fixed_bounded",
+            "fixed_less_than",
             "residual_scale",
             "omega_variance",
             "omega_covariance",

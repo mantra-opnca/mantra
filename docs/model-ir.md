@@ -35,8 +35,9 @@ errors.
 Each parameter declares a domain, which also fixes the unconstrained chart its estimation
 coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
 "upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`
-(the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), and `nonnegative`
-(`[0, inf)`). A structural `nonnegative` parameter is charted by the square `p = theta^2`, so
+(the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), `less_than`
+`{"less_than": {"upper": U}}` (the open half-line `(-inf, U)`, reflected log `ln(U-p)`; issue
+#109), and `nonnegative` (`[0, inf)`). A structural `nonnegative` parameter is charted by the square `p = theta^2`, so
 `p = 0` is the finite coordinate `0` rather than a boundary at infinity (issue #190); the chart is
 two-to-one and optimizers reflect onto the canonical `theta >= 0`. Residual parameters
 (`role: residual`) live on the chart their domain names — identity for `real`, scaled logit for
@@ -1132,6 +1133,38 @@ uncertainty`) invocation reproduces the identical held analysis from a bundle's 
 an ordinary fit replay, not a claim that `mantra verify-bundle`'s hash/size check itself re-runs
 anything. See `validation/parameter_holding/README.md`'s "Run bundle artifacts" section for the
 worked transcript.
+
+**Bounded variability (issue #109).** A model may declare `ScientificModel.bounded_variability`, a
+list of `BoundedVariabilityDeclaration`s saying that random effects act *additively on the chart*
+of a population parameter, so the individual value stays inside the parameter's declared domain
+while the effects remain real-valued and Gaussian (which is what keeps the SHASH assessment of the
+EBEs valid). This is the model-level counterpart of the reporting in issues #69/#70, whose
+`P = L + (U-L)·expit(logit((θ-L)/(U-L)) + η + κ)` convention no model could previously request.
+A declaration is `{id, parameter, effects, form}`: `parameter` is an individual parameter whose
+authored expression is exactly `fixed(population)` (the declaration owns how the effects enter, so
+covariates or other structure around the typical value are an explicit `Unsupported` error rather
+than a silent composition), `effects` are subject-level etas and/or occasion-level kappas (each
+claimed by at most one declaration, summed onto one chart coordinate `S`), and `form` is required
+and never defaulted, since several placements are defensible per domain and it must match the
+population parameter's domain:
+
+| `form` | domain | individual value |
+|---|---|---|
+| `additive` | `real` | `θ + S` |
+| `exponential` | `positive`, `greater_than{L}` | `L + (θ-L)·exp(S)` (`θ·exp(S)` for `positive`) |
+| `inverse_logit` | `bounded{L,U}` | `L + (U-L)·expit(logit((θ-L)/(U-L)) + S)` |
+| `reflected_exponential` | `less_than{U}` | `U - (U-θ)·exp(S)` |
+
+`nonnegative` is rejected for `exponential`: `0` is a legitimate value there and `exp(S)` would pin
+every subject at it. `compile()` rewrites the parameter's expression (before `random_effect_
+transforms`, so a declared SHASH transform on the same effect composes) and restores the original
+model on the plan, so `mantra_engine::diagnostics::extract_parameter_variabilities` reads the
+declaration for the eta-to-parameter link instead of scanning expressions. The `inverse_logit`
+form is written internally as `ln((θ-L)/(U-θ))` with range `(θ-L)+(U-θ)`, the same number, so the
+unit check (issue #71) sees a dimensionless log-odds and a range in the parameter's own unit.
+Evidence: `validation/bounded_variability/README.md` (parameter recovery through the default `Rtr`
+with the log-scale model as the control) and `fixtures/one_compartment_oral_bounded_{iiv,iov}.
+model.json`.
 
 **Random-effect transforms (issue #110).** A model may declare `ScientificModel.
 random_effect_transforms`, a list of `RandomEffectTransformDeclaration`s: each names one raw

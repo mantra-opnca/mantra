@@ -301,7 +301,7 @@ impl ParamDomain {
                 ParameterDomain::Positive | ParameterDomain::Nonnegative => true,
                 ParameterDomain::Bounded { lower, .. } => *lower >= 0.0,
                 ParameterDomain::GreaterThan { lower } => *lower >= 0.0,
-                ParameterDomain::Real => false,
+                ParameterDomain::Real | ParameterDomain::LessThan { .. } => false,
             },
             Self::Unit => {
                 matches!(declared, ParameterDomain::Bounded { lower, upper } if *lower >= 0.0 && *upper <= 1.0)

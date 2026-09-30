@@ -2337,6 +2337,7 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
         let collapsed = match domain {
             Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => value < 1e-6,
             Some(ParameterDomain::GreaterThan { lower }) => value - lower < 1e-6,
+            Some(ParameterDomain::LessThan { upper }) => upper - value < 1e-6,
             Some(ParameterDomain::Bounded { lower, upper }) => {
                 let tolerance = 1e-6 * (upper - lower);
                 value - lower < tolerance || upper - value < tolerance
@@ -4739,6 +4740,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -4863,6 +4865,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -6226,6 +6229,7 @@ mod tests {
             covariates: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            bounded_variability: Vec::new(),
             residual_effects: vec![ResidualEffectBinding {
                 id: SemanticId("ROG_SIGMA_PROP".into()),
                 scale: SemanticId("SIGMA_PROP".into()),

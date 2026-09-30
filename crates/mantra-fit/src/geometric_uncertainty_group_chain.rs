@@ -53,6 +53,7 @@ pub enum GroupChainNaturalParameterKind {
     FixedPositive,
     FixedBounded,
     FixedGreaterThan,
+    FixedLessThan,
     FixedNonnegative,
     ResidualScale,
     OmegaVariance,
@@ -473,6 +474,14 @@ impl<'a> GroupChainMetricField<'a> {
                         None,
                         true,
                     ),
+                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+                    ParameterDomain::LessThan { upper } => (
+                        GroupChainNaturalParameterKind::FixedLessThan,
+                        "reflected_log_less_than".into(),
+                        None,
+                        Some(upper),
+                        false,
+                    ),
                 };
             descriptors.push(GroupChainNaturalParameterDescriptor {
                 parameter: id.0.clone(),
@@ -564,6 +573,9 @@ impl<'a> GroupChainMetricField<'a> {
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+                ParameterDomain::LessThan { upper } => {
+                    ("reflected_log_less_than".into(), None, Some(upper))
                 }
             };
             descriptors.push(GroupChainNaturalParameterDescriptor {

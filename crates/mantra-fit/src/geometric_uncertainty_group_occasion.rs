@@ -62,6 +62,7 @@ pub enum GroupOccasionNaturalParameterKind {
     FixedPositive,
     FixedBounded,
     FixedGreaterThan,
+    FixedLessThan,
     FixedNonnegative,
     ResidualScale,
     OmegaVariance,
@@ -491,6 +492,14 @@ impl<'a> GroupOccasionMetricField<'a> {
                         None,
                         false,
                     ),
+                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+                    ParameterDomain::LessThan { upper } => (
+                        GroupOccasionNaturalParameterKind::FixedLessThan,
+                        "reflected_log_less_than".into(),
+                        None,
+                        Some(upper),
+                        false,
+                    ),
                     ParameterDomain::Nonnegative => (
                         GroupOccasionNaturalParameterKind::FixedNonnegative,
                         "square_nonnegative".into(),
@@ -645,6 +654,9 @@ impl<'a> GroupOccasionMetricField<'a> {
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+                ParameterDomain::LessThan { upper } => {
+                    ("reflected_log_less_than".into(), None, Some(upper))
                 }
             };
             descriptors.push(GroupOccasionNaturalParameterDescriptor {

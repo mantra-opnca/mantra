@@ -1536,6 +1536,28 @@
             "greater_than"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(-∞, upper)`, charted by the reflected log `ln(upper - value)` (issue\n#109: an upper-only bounded parameter, the mirror image of `GreaterThan`).",
+          "properties": {
+            "less_than": {
+              "properties": {
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "less_than"
+          ],
+          "type": "object"
         }
       ]
     },

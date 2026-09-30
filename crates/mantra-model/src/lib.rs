@@ -74,6 +74,11 @@ pub enum ParameterDomain {
     GreaterThan {
         lower: f64,
     },
+    /// The open half-line `(-∞, upper)`, charted by the reflected log `ln(upper - value)` (issue
+    /// #109: an upper-only bounded parameter, the mirror image of `GreaterThan`).
+    LessThan {
+        upper: f64,
+    },
 }
 
 impl ParameterDomain {
@@ -132,6 +137,20 @@ impl ParameterDomain {
                     )))
                 }
             }
+            Self::LessThan { upper } => {
+                if !upper.is_finite() {
+                    return Err(MantraError::Validation(format!(
+                        "less_than domain upper bound {upper} must be finite"
+                    )));
+                }
+                if value < upper {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "parameter value {value} is outside open less_than domain (-inf, {upper})"
+                    )))
+                }
+            }
         }
     }
 
@@ -147,6 +166,7 @@ impl ParameterDomain {
                 Ok((num / den).ln())
             }
             Self::GreaterThan { lower } => Ok((value - lower).ln()),
+            Self::LessThan { upper } => Ok((upper - value).ln()),
             // Square chart `p = theta^2` (issue #190): `p = 0` is the finite coordinate `0`, so a
             // parameter whose boundary value is legitimate (e.g. `tukey_gh`'s `h = 0`) is not
             // pushed to a coordinate at infinity. The chart is two-to-one; `theta >= 0` is the
@@ -166,6 +186,7 @@ impl ParameterDomain {
             Self::Nonnegative => "square_nonnegative",
             Self::Bounded { .. } => "scaled_logit_bounded",
             Self::GreaterThan { .. } => "shifted_log_greater_than",
+            Self::LessThan { .. } => "reflected_log_less_than",
         }
     }
 
@@ -180,6 +201,7 @@ impl ParameterDomain {
             Self::Nonnegative => format!("sqrt_{id}"),
             Self::Bounded { .. } => format!("logit_{id}"),
             Self::GreaterThan { .. } => format!("log_shifted_{id}"),
+            Self::LessThan { .. } => format!("log_reflected_{id}"),
         }
     }
 
@@ -225,6 +247,20 @@ impl ParameterDomain {
                     lower + f64::EPSILON * lower.abs().max(f64::MIN_POSITIVE)
                 })
             }
+            Self::LessThan { upper } => {
+                if !upper.is_finite() {
+                    return Err(MantraError::Validation(format!(
+                        "less_than domain upper bound {upper} must be finite"
+                    )));
+                }
+                // Mirror of `GreaterThan`: keep the value strictly inside the open domain.
+                let value = upper - coordinate.exp();
+                Ok(if value < upper {
+                    value
+                } else {
+                    upper - f64::EPSILON * upper.abs().max(f64::MIN_POSITIVE)
+                })
+            }
             Self::Nonnegative => Ok(coordinate * coordinate),
         }
     }
@@ -262,6 +298,11 @@ impl ParameterDomain {
             Self::GreaterThan { lower } => {
                 let shifted = value - lower;
                 (shifted, shifted, shifted, shifted)
+            }
+            // p = upper - exp(theta): every derivative is `-exp(theta) = value - upper`.
+            Self::LessThan { upper } => {
+                let d = value - upper;
+                (d, d, d, d)
             }
             // p = theta^2 at the canonical theta = sqrt(p) >= 0.
             Self::Nonnegative => (2.0 * value.max(0.0).sqrt(), 2.0, 0.0, 0.0),
@@ -2138,6 +2179,48 @@ pub struct ScientificModel {
     /// zero-cost-when-unused precedent as `iov_lumped`/`random_effect_transforms`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub residual_effects: Vec<ResidualEffectBinding>,
+    /// Declared placement of random effects on a bounded parameter's chart (issue #109): empty
+    /// for every model that doesn't use it, so the semantic hash of every existing package is
+    /// unaffected — same zero-cost-when-unused precedent as `random_effect_transforms`.
+    /// `compile()` desugars each entry into an ordinary individual-parameter expression, so no
+    /// evaluator or derivative code sees it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bounded_variability: Vec<BoundedVariabilityDeclaration>,
+}
+
+/// Declares that the random effects `effects` (subject-level etas and/or occasion-level kappas)
+/// act *additively on the chart* of `parameter`'s population value, so the individual value stays
+/// inside the parameter's declared domain while the effects remain real-valued and Gaussian
+/// (issue #109; the model-level counterpart of the reporting in issues #69/#70). `parameter` must
+/// name an individual parameter whose authored expression is exactly `fixed(population)` for a
+/// structural population parameter; the declaration then owns the parameter's expression. With
+/// `S = sum(effects)`, `form` selects the placement and must match the population parameter's
+/// domain — there is deliberately no default, since several placements are defensible per domain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BoundedVariabilityDeclaration {
+    pub id: SemanticId,
+    /// The individual parameter this declaration defines. At most one declaration per parameter.
+    pub parameter: SemanticId,
+    /// Random effects summed onto the chart coordinate. Each effect belongs to at most one
+    /// declaration.
+    pub effects: Vec<SemanticId>,
+    pub form: BoundedVariabilityForm,
+}
+
+/// Where the summed effects `S` enter (issue #109); each form is valid for one domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BoundedVariabilityForm {
+    /// `real`: `theta + S`.
+    Additive,
+    /// `positive` / `greater_than`: `lower + (theta - lower) * exp(S)`.
+    Exponential,
+    /// `bounded`: `L + (U - L) * expit(logit((theta - L) / (U - L)) + S)` (written as
+    /// `ln((theta - L) / (U - theta))` inside, which is the same number).
+    InverseLogit,
+    /// `less_than`: `upper - (upper - theta) * exp(S)`.
+    ReflectedExponential,
 }
 
 /// A population-level finite mixture (issue #175): each subject belongs to exactly one of
@@ -2646,6 +2729,8 @@ pub fn domain_lies_within(domain: &ParameterDomain, lower: Option<f64>, inclusiv
         ParameterDomain::Bounded { lower, .. } | ParameterDomain::GreaterThan { lower } => {
             lower >= bound
         }
+        // Unbounded below.
+        ParameterDomain::LessThan { .. } => false,
     }
 }
 
@@ -13096,7 +13181,10 @@ model-sourced {name} would make event times depend on them (issue #99)"
         let desugared_aggregate = desugared_mbma.desugar_aggregate_likelihoods()?;
         let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
-        let desugared = desugared_tbs.desugar_random_effect_transforms()?;
+        // Bounded-variability declarations wrap `RandomEffect` leaves, which a declared
+        // random-effect transform then rewrites, so this pass runs first (issue #109).
+        let desugared_bounded = desugared_tbs.desugar_bounded_variability()?;
+        let desugared = desugared_bounded.desugar_random_effect_transforms()?;
         let mut plan = desugared.compile_desugared()?;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
@@ -14324,6 +14412,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 | ParameterDomain::Real
                 | ParameterDomain::Bounded { .. }
                 | ParameterDomain::GreaterThan { .. }
+                | ParameterDomain::LessThan { .. }
                 | ParameterDomain::Nonnegative => Ok(p.id.clone()),
             })
             .collect::<Result<Vec<_>>>()?;
@@ -15302,6 +15391,216 @@ for n",
             };
         }
         Ok(model)
+    }
+
+    /// Validates and expands `bounded_variability` declarations (issue #109) into ordinary
+    /// individual-parameter expressions. A no-op clone when there are none.
+    fn desugar_bounded_variability(&self) -> Result<ScientificModel> {
+        if self.bounded_variability.is_empty() {
+            return Ok(self.clone());
+        }
+        let subject_effects: BTreeSet<SemanticId> = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_subject())
+            .flat_map(|block| block.effects.iter().cloned())
+            .collect();
+        let occasion_effects: BTreeSet<SemanticId> = self
+            .occasion_block()?
+            .map(|occasion| occasion.effects.iter().cloned().collect())
+            .unwrap_or_default();
+        let mut claimed_effects: BTreeSet<SemanticId> = BTreeSet::new();
+        let mut claimed_parameters: BTreeSet<SemanticId> = BTreeSet::new();
+        let mut desugared = self.clone();
+        for declaration in &self.bounded_variability {
+            let name = &declaration.id.0;
+            if !claimed_parameters.insert(declaration.parameter.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "bounded_variability declaration {name} targets individual parameter {}, \
+already targeted by another declaration",
+                    declaration.parameter.0
+                )));
+            }
+            if declaration.effects.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "bounded_variability declaration {name} names no random effects"
+                )));
+            }
+            let mut sum = Vec::with_capacity(declaration.effects.len());
+            for effect in &declaration.effects {
+                if !claimed_effects.insert(effect.clone()) {
+                    return Err(MantraError::Validation(format!(
+                        "bounded_variability declaration {name} claims effect {}, already \
+claimed by another declaration",
+                        effect.0
+                    )));
+                }
+                if !subject_effects.contains(effect) && !occasion_effects.contains(effect) {
+                    return Err(MantraError::Validation(format!(
+                        "bounded_variability declaration {name} references unresolved random \
+effect {}",
+                        effect.0
+                    )));
+                }
+                sum.push(Expression::RandomEffect { id: effect.clone() });
+            }
+            let target = desugared
+                .individual_parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == declaration.parameter)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "bounded_variability declaration {name} references unresolved \
+individual parameter {}",
+                        declaration.parameter.0
+                    ))
+                })?;
+            let Expression::Fixed { id: population } = &target.expression else {
+                return Err(MantraError::Unsupported(format!(
+                    "bounded_variability declaration {name}: individual parameter {}'s \
+expression must be exactly a fixed(population) leaf — the declaration owns how the random \
+effects enter, so covariate or other structure around the typical value is not composed with it",
+                    declaration.parameter.0
+                )));
+            };
+            let population_parameter = self
+                .parameters
+                .iter()
+                .find(|p| p.id == *population)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "bounded_variability declaration {name} references unresolved \
+population parameter {}",
+                        population.0
+                    ))
+                })?;
+            if population_parameter.role != ParameterRole::Structural {
+                return Err(MantraError::Validation(format!(
+                    "bounded_variability declaration {name}: population parameter {} must have \
+role 'structural'",
+                    population.0
+                )));
+            }
+            let theta = || Expression::Fixed {
+                id: population.clone(),
+            };
+            let constant = |value: f64| Expression::Constant { value };
+            let s = if sum.len() == 1 {
+                sum.remove(0)
+            } else {
+                Expression::Add { args: sum }
+            };
+            let exp_s = || Expression::Exp {
+                arg: Box::new(s.clone()),
+            };
+            let expected = |form: &str| {
+                MantraError::Validation(format!(
+                    "bounded_variability declaration {name}: form {:?} requires a {form} \
+population parameter, but {} declares domain {:?}",
+                    declaration.form, population.0, population_parameter.domain
+                ))
+            };
+            target.expression = match (declaration.form, population_parameter.domain) {
+                (BoundedVariabilityForm::Additive, ParameterDomain::Real) => Expression::Add {
+                    args: vec![theta(), s.clone()],
+                },
+                (BoundedVariabilityForm::Exponential, ParameterDomain::Positive) => {
+                    Expression::Multiply {
+                        args: vec![theta(), exp_s()],
+                    }
+                }
+                (BoundedVariabilityForm::Exponential, ParameterDomain::GreaterThan { lower }) => {
+                    Expression::Add {
+                        args: vec![
+                            constant(lower),
+                            Expression::Multiply {
+                                args: vec![
+                                    Expression::Subtract {
+                                        left: Box::new(theta()),
+                                        right: Box::new(constant(lower)),
+                                    },
+                                    exp_s(),
+                                ],
+                            },
+                        ],
+                    }
+                }
+                (
+                    BoundedVariabilityForm::InverseLogit,
+                    ParameterDomain::Bounded { lower, upper },
+                ) => {
+                    // Written with `theta`-anchored differences rather than `logit(..)` and a bare
+                    // `U - L` literal so the unit check (issue #71) sees a dimensionless log-odds
+                    // and a range in the parameter's own unit: `logit((theta-L)/(U-L)) =
+                    // ln((theta-L)/(U-theta))` and `U - L = (theta-L) + (U-theta)`.
+                    let above = || Expression::Subtract {
+                        left: Box::new(theta()),
+                        right: Box::new(constant(lower)),
+                    };
+                    let below = || Expression::Subtract {
+                        left: Box::new(constant(upper)),
+                        right: Box::new(theta()),
+                    };
+                    Expression::Add {
+                        args: vec![
+                            constant(lower),
+                            Expression::Multiply {
+                                args: vec![
+                                    Expression::Add {
+                                        args: vec![above(), below()],
+                                    },
+                                    Expression::Expit {
+                                        arg: Box::new(Expression::Add {
+                                            args: vec![
+                                                Expression::Log {
+                                                    arg: Box::new(Expression::Divide {
+                                                        numerator: Box::new(above()),
+                                                        denominator: Box::new(below()),
+                                                    }),
+                                                },
+                                                s.clone(),
+                                            ],
+                                        }),
+                                    },
+                                ],
+                            },
+                        ],
+                    }
+                }
+                (
+                    BoundedVariabilityForm::ReflectedExponential,
+                    ParameterDomain::LessThan { upper },
+                ) => Expression::Subtract {
+                    left: Box::new(constant(upper)),
+                    right: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Subtract {
+                                left: Box::new(constant(upper)),
+                                right: Box::new(theta()),
+                            },
+                            exp_s(),
+                        ],
+                    }),
+                },
+                (BoundedVariabilityForm::Additive, _) => return Err(expected("real")),
+                (BoundedVariabilityForm::Exponential, ParameterDomain::Nonnegative) => {
+                    return Err(MantraError::Validation(format!(
+                        "bounded_variability declaration {name}: population parameter {} is \
+nonnegative, whose boundary value 0 is legitimate; exp(S) would pin the individual value at 0 \
+for every subject. Declare it positive or greater_than",
+                        population.0
+                    )))
+                }
+                (BoundedVariabilityForm::Exponential, _) => {
+                    return Err(expected("positive or greater_than"))
+                }
+                (BoundedVariabilityForm::InverseLogit, _) => return Err(expected("bounded")),
+                (BoundedVariabilityForm::ReflectedExponential, _) => {
+                    return Err(expected("less_than"))
+                }
+            };
+        }
+        Ok(desugared)
     }
 
     /// Validates and expands `random_effect_transforms` declarations (issue #110) into ordinary
@@ -21256,6 +21555,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -23000,6 +23300,7 @@ got {a1}"
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -23177,6 +23478,7 @@ got {a1}"
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -24069,6 +24371,7 @@ got {a1}"
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -24292,6 +24595,7 @@ got {a1}"
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -26252,6 +26556,7 @@ got {a1}"
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -29726,6 +30031,7 @@ but the order-{} entry is {}",
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -30257,5 +30563,268 @@ but the order-{} entry is {}",
         omega_sigma_model(ok, Expression::Constant { value: 1.0 })
             .compile()
             .expect("structural and likelihood fixed reads");
+    }
+
+    // ---- bounded_variability (issue #109) ----
+
+    fn bv_model(
+        domain: ParameterDomain,
+        value: f64,
+        form: BoundedVariabilityForm,
+    ) -> ScientificModel {
+        let mut model = mixture_base_model();
+        model.parameters[1].domain = domain;
+        model.parameters[1].value = value;
+        model.individual_parameters[1].expression = Expression::Fixed {
+            id: SemanticId("V".into()),
+        };
+        model.bounded_variability = vec![BoundedVariabilityDeclaration {
+            id: SemanticId("BV".into()),
+            parameter: SemanticId("V_i".into()),
+            effects: vec![SemanticId("ETA_V".into())],
+            form,
+        }];
+        model
+    }
+
+    fn bv_volume(model: &ScientificModel, eta_v: f64) -> f64 {
+        model
+            .compile()
+            .expect("compiles")
+            .individual_values(&[0.0, eta_v])
+            .expect("evaluates")
+            .volume
+            .value
+    }
+
+    #[test]
+    fn bounded_variability_inverse_logit_matches_chart_and_stays_inside_bounds() {
+        let (l, u, v) = (10.0_f64, 40.0_f64, 20.0_f64);
+        let model = bv_model(
+            ParameterDomain::Bounded { lower: l, upper: u },
+            v,
+            BoundedVariabilityForm::InverseLogit,
+        );
+        for eta in [-8.0, -1.0, 0.0, 0.7, 8.0] {
+            let z = ((v - l) / (u - v)).ln() + eta;
+            let expected = l + (u - l) / (1.0 + (-z).exp());
+            let got = bv_volume(&model, eta);
+            assert!(
+                (got - expected).abs() < 1e-10,
+                "eta {eta}: {got} vs {expected}"
+            );
+            assert!(got > l && got < u, "eta {eta}: {got} left ({l}, {u})");
+        }
+        // The multiplicative-on-bounded form this replaces breaches the bound.
+        assert!(v * 2.0_f64.exp() > u);
+    }
+
+    #[test]
+    fn bounded_variability_typical_value_is_the_population_value_at_zero_effect() {
+        for (domain, value, form) in [
+            (
+                ParameterDomain::Positive,
+                20.0,
+                BoundedVariabilityForm::Exponential,
+            ),
+            (
+                ParameterDomain::GreaterThan { lower: 5.0 },
+                20.0,
+                BoundedVariabilityForm::Exponential,
+            ),
+            (
+                ParameterDomain::Bounded {
+                    lower: 10.0,
+                    upper: 40.0,
+                },
+                20.0,
+                BoundedVariabilityForm::InverseLogit,
+            ),
+            (
+                ParameterDomain::LessThan { upper: 100.0 },
+                20.0,
+                BoundedVariabilityForm::ReflectedExponential,
+            ),
+            (
+                ParameterDomain::Real,
+                20.0,
+                BoundedVariabilityForm::Additive,
+            ),
+        ] {
+            let got = bv_volume(&bv_model(domain, value, form), 0.0);
+            assert!((got - value).abs() < 1e-10, "{form:?}: {got}");
+        }
+    }
+
+    #[test]
+    fn bounded_variability_shifted_and_reflected_forms_are_chart_additive() {
+        let greater = bv_model(
+            ParameterDomain::GreaterThan { lower: 5.0 },
+            20.0,
+            BoundedVariabilityForm::Exponential,
+        );
+        let less = bv_model(
+            ParameterDomain::LessThan { upper: 100.0 },
+            20.0,
+            BoundedVariabilityForm::ReflectedExponential,
+        );
+        for eta in [-1.5, -0.4, 0.6] {
+            let g = bv_volume(&greater, eta);
+            assert!((g - (5.0 + 15.0 * eta.exp())).abs() < 1e-10);
+            assert!(g > 5.0);
+        }
+        for eta in [-3.0, -1.0] {
+            let l = bv_volume(&less, eta);
+            assert!((l - (100.0 - 80.0 * eta.exp())).abs() < 1e-10);
+            assert!(l < 100.0);
+        }
+    }
+
+    #[test]
+    fn bounded_variability_sums_several_effects_onto_one_chart_coordinate() {
+        let mut model = bv_model(
+            ParameterDomain::Bounded {
+                lower: 10.0,
+                upper: 40.0,
+            },
+            20.0,
+            BoundedVariabilityForm::InverseLogit,
+        );
+        model.random_effects[0]
+            .effects
+            .push(SemanticId("ETA_X".into()));
+        model.random_effects[0].covariance = vec![
+            vec![0.04, 0.0, 0.0],
+            vec![0.0, 0.09, 0.0],
+            vec![0.0, 0.0, 0.01],
+        ];
+        model.bounded_variability[0]
+            .effects
+            .push(SemanticId("ETA_X".into()));
+        let got = model
+            .compile()
+            .expect("compiles")
+            .individual_values(&[0.0, 0.3, -0.8])
+            .expect("evaluates")
+            .volume
+            .value;
+        let z = (10.0_f64 / 20.0).ln() + 0.3 - 0.8;
+        assert!((got - (10.0 + 30.0 / (1.0 + (-z).exp()))).abs() < 1e-10);
+    }
+
+    #[test]
+    fn bounded_variability_rejects_form_domain_mismatch_and_misuse() {
+        let bounded = ParameterDomain::Bounded {
+            lower: 10.0,
+            upper: 40.0,
+        };
+        for (domain, value, form) in [
+            (bounded, 20.0, BoundedVariabilityForm::Exponential),
+            (bounded, 20.0, BoundedVariabilityForm::Additive),
+            (
+                ParameterDomain::Positive,
+                20.0,
+                BoundedVariabilityForm::InverseLogit,
+            ),
+            (
+                ParameterDomain::Real,
+                20.0,
+                BoundedVariabilityForm::ReflectedExponential,
+            ),
+            (
+                ParameterDomain::Nonnegative,
+                20.0,
+                BoundedVariabilityForm::Exponential,
+            ),
+        ] {
+            let err = bv_model(domain, value, form).compile().unwrap_err();
+            assert!(
+                err.to_string().contains("bounded_variability"),
+                "{domain:?}/{form:?}: {err}"
+            );
+        }
+        let mut unknown_effect = bv_model(bounded, 20.0, BoundedVariabilityForm::InverseLogit);
+        unknown_effect.bounded_variability[0].effects = vec![SemanticId("NOPE".into())];
+        assert!(unknown_effect.compile().is_err());
+        let mut no_effect = bv_model(bounded, 20.0, BoundedVariabilityForm::InverseLogit);
+        no_effect.bounded_variability[0].effects.clear();
+        assert!(no_effect.compile().is_err());
+        let mut double = bv_model(bounded, 20.0, BoundedVariabilityForm::InverseLogit);
+        let again = double.bounded_variability[0].clone();
+        double.bounded_variability.push(again);
+        assert!(double.compile().is_err());
+        let mut covariate_wrapped = bv_model(bounded, 20.0, BoundedVariabilityForm::InverseLogit);
+        covariate_wrapped.individual_parameters[1].expression = Expression::Multiply {
+            args: vec![
+                Expression::Fixed {
+                    id: SemanticId("V".into()),
+                },
+                Expression::Constant { value: 1.0 },
+            ],
+        };
+        assert!(matches!(
+            covariate_wrapped.compile(),
+            Err(MantraError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn bounded_variability_is_absent_from_canonical_form_when_unused() {
+        let json = serde_json::to_string(&mixture_base_model()).unwrap();
+        assert!(!json.contains("bounded_variability"));
+    }
+
+    #[test]
+    fn less_than_domain_chart_round_trips_with_exact_derivatives() {
+        let d = ParameterDomain::LessThan { upper: 3.0 };
+        for value in [-40.0, 0.0, 2.9] {
+            let c = d.to_coordinate(value).unwrap();
+            assert!((d.from_coordinate(c).unwrap() - value).abs() < 1e-9);
+            let (d1, d2, d3, d4) = d.coordinate_derivatives(value);
+            let h = 1e-5;
+            let fd =
+                (d.from_coordinate(c + h).unwrap() - d.from_coordinate(c - h).unwrap()) / (2.0 * h);
+            assert!(
+                (d1 - fd).abs() < 1e-6 * (1.0 + d1.abs()),
+                "{value}: {d1} {fd}"
+            );
+            assert_eq!((d2, d3, d4), (d1, d1, d1));
+        }
+        assert!(d.validate_value(3.0).is_err());
+        assert!(d.validate_value(4.0).is_err());
+    }
+
+    #[test]
+    fn bounded_variability_puts_the_occasion_kappa_on_the_same_chart_as_the_eta() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral_bounded_iov.model.json");
+        let plan = load_model_package(bytes)
+            .expect("loads")
+            .package
+            .scientific_model
+            .compile()
+            .expect("compiles");
+        assert_eq!(plan.model.bounded_variability.len(), 3);
+        let (l, u, ka) = (0.01_f64, 10.0_f64, 1.2_f64);
+        let center = ((ka - l) / (u - ka)).ln();
+        for (eta, kappa) in [
+            (0.0, 0.0),
+            (0.4, -0.9),
+            (-1.5, 2.0),
+            (6.0, 6.0),
+            (-6.0, -6.0),
+        ] {
+            let got = plan
+                .individual_values_with_kappa(&[0.0, 0.0, eta], &[kappa])
+                .expect("evaluates")
+                .absorption_rate
+                .expect("oral model has an absorption rate")
+                .value;
+            let expected = l + (u - l) / (1.0 + (-(center + eta + kappa)).exp());
+            assert!(
+                (got - expected).abs() < 1e-9,
+                "({eta}, {kappa}): {got} vs {expected}"
+            );
+            assert!(got > l && got < u);
+        }
     }
 }

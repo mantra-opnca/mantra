@@ -68,6 +68,7 @@ pub enum GroupNaturalParameterKind {
     FixedPositive,
     FixedBounded,
     FixedGreaterThan,
+    FixedLessThan,
     FixedNonnegative,
     ResidualScale,
     OmegaVariance,
@@ -512,6 +513,14 @@ impl<'a> GroupMetricField<'a> {
                         None,
                         false,
                     ),
+                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+                    ParameterDomain::LessThan { upper } => (
+                        GroupNaturalParameterKind::FixedLessThan,
+                        "reflected_log_less_than".into(),
+                        None,
+                        Some(upper),
+                        false,
+                    ),
                     ParameterDomain::Nonnegative => (
                         GroupNaturalParameterKind::FixedNonnegative,
                         "square_nonnegative".into(),
@@ -606,6 +615,9 @@ impl<'a> GroupMetricField<'a> {
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+                ParameterDomain::LessThan { upper } => {
+                    ("reflected_log_less_than".into(), None, Some(upper))
                 }
             };
             descriptors.push(GroupNaturalParameterDescriptor {
@@ -889,6 +901,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms,
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,

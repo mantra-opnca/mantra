@@ -288,6 +288,61 @@
       ],
       "type": "object"
     },
+    "BoundedVariabilityDeclaration": {
+      "additionalProperties": false,
+      "description": "Declares that the random effects `effects` (subject-level etas and/or occasion-level kappas)\nact *additively on the chart* of `parameter`'s population value, so the individual value stays\ninside the parameter's declared domain while the effects remain real-valued and Gaussian\n(issue #109; the model-level counterpart of the reporting in issues #69/#70). `parameter` must\nname an individual parameter whose authored expression is exactly `fixed(population)` for a\nstructural population parameter; the declaration then owns the parameter's expression. With\n`S = sum(effects)`, `form` selects the placement and must match the population parameter's\ndomain — there is deliberately no default, since several placements are defensible per domain.",
+      "properties": {
+        "effects": {
+          "description": "Random effects summed onto the chart coordinate. Each effect belongs to at most one\ndeclaration.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "form": {
+          "$ref": "#/$defs/BoundedVariabilityForm"
+        },
+        "id": {
+          "type": "string"
+        },
+        "parameter": {
+          "description": "The individual parameter this declaration defines. At most one declaration per parameter.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "parameter",
+        "effects",
+        "form"
+      ],
+      "type": "object"
+    },
+    "BoundedVariabilityForm": {
+      "description": "Where the summed effects `S` enter (issue #109); each form is valid for one domain.",
+      "oneOf": [
+        {
+          "const": "additive",
+          "description": "`real`: `theta + S`.",
+          "type": "string"
+        },
+        {
+          "const": "exponential",
+          "description": "`positive` / `greater_than`: `lower + (theta - lower) * exp(S)`.",
+          "type": "string"
+        },
+        {
+          "const": "inverse_logit",
+          "description": "`bounded`: `L + (U - L) * expit(logit((theta - L) / (U - L)) + S)` (written as\n`ln((theta - L) / (U - theta))` inside, which is the same number).",
+          "type": "string"
+        },
+        {
+          "const": "reflected_exponential",
+          "description": "`less_than`: `upper - (upper - theta) * exp(S)`.",
+          "type": "string"
+        }
+      ]
+    },
     "CategoricalComparison": {
       "description": "The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's\nresolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared\nlabel set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.",
       "enum": [
@@ -3935,6 +3990,28 @@
             "greater_than"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(-∞, upper)`, charted by the reflected log `ln(upper - value)` (issue\n#109: an upper-only bounded parameter, the mirror image of `GreaterThan`).",
+          "properties": {
+            "less_than": {
+              "properties": {
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "less_than"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4373,6 +4450,13 @@
     "ScientificModel": {
       "additionalProperties": false,
       "properties": {
+        "bounded_variability": {
+          "description": "Declared placement of random effects on a bounded parameter's chart (issue #109): empty\nfor every model that doesn't use it, so the semantic hash of every existing package is\nunaffected — same zero-cost-when-unused precedent as `random_effect_transforms`.\n`compile()` desugars each entry into an ordinary individual-parameter expression, so no\nevaluator or derivative code sees it.",
+          "items": {
+            "$ref": "#/$defs/BoundedVariabilityDeclaration"
+          },
+          "type": "array"
+        },
         "components": {
           "items": {
             "$ref": "#/$defs/StructuralComponent"

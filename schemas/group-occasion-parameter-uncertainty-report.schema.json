@@ -364,6 +364,7 @@
         "fixed_positive",
         "fixed_bounded",
         "fixed_greater_than",
+        "fixed_less_than",
         "fixed_nonnegative",
         "residual_scale",
         "omega_variance",

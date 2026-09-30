@@ -35,6 +35,7 @@ pub enum NaturalParameterKind {
     FixedBounded,
     /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
     FixedGreaterThan,
+    FixedLessThan,
     /// A `nonnegative` fixed effect on its square chart (issue #190).
     FixedNonnegative,
     ResidualScale,
@@ -618,6 +619,14 @@ impl<'a> PopulationMetricField<'a> {
                         None,
                         false,
                     ),
+                    // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
+                    ParameterDomain::LessThan { upper } => (
+                        NaturalParameterKind::FixedLessThan,
+                        "reflected_log_less_than".into(),
+                        None,
+                        Some(upper),
+                        false,
+                    ),
                     // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
                     ParameterDomain::Nonnegative => (
                         NaturalParameterKind::FixedNonnegative,
@@ -668,6 +677,9 @@ impl<'a> PopulationMetricField<'a> {
                 // Residual charts follow the declared domain (`residual_chart_derivatives`).
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+                ParameterDomain::LessThan { upper } => {
+                    ("reflected_log_less_than".into(), None, Some(upper))
                 }
             };
             let derivation = if self.model.held_residual_parameter_ids.contains(&id) {
@@ -2013,6 +2025,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,

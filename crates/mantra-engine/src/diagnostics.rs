@@ -2052,8 +2052,29 @@ pub fn extract_parameter_variabilities(
         let eta_id = &model.eta_ids[k].0;
         let omega_sd = omega[k][k].sqrt();
 
-        let mut matched_param = None;
+        // A `bounded_variability` declaration (issue #109) states the eta-to-parameter link
+        // directly: the declared parameter's expression is a bare `fixed(population)` leaf, so the
+        // expression scan below would find no eta in it.
+        let mut matched_param = model
+            .model
+            .bounded_variability
+            .iter()
+            .find(|declaration| declaration.effects.iter().any(|e| &e.0 == eta_id))
+            .and_then(|declaration| {
+                let target = model
+                    .model
+                    .individual_parameters
+                    .iter()
+                    .find(|ip| ip.id == declaration.parameter)?;
+                match &target.expression {
+                    mantra_model::Expression::Fixed { id } => param_map.get(&id.0).copied(),
+                    _ => None,
+                }
+            });
         for ip in &model.model.individual_parameters {
+            if matched_param.is_some() {
+                break;
+            }
             let mut fixed_ids = Vec::new();
             let mut random_ids = Vec::new();
             collect_expression_ids(&ip.expression, &mut fixed_ids, &mut random_ids);
@@ -2420,6 +2441,7 @@ mod tests {
             }],
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
