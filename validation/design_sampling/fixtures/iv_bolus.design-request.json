@@ -1,5 +1,22 @@
 {
   "schema_version": "mantra.experimental-design-request/v1alpha1",
+  "information": {
+    "kind": "individual_expected_fim_at_eta_zero",
+    "step": 1e-06,
+    "local_point": {
+      "chart": "log-positive",
+      "coordinates": [
+        {
+          "label": "log_CL",
+          "natural_value": 4.0
+        },
+        {
+          "label": "log_V",
+          "natural_value": 20.0
+        }
+      ]
+    }
+  },
   "observation_times": {
     "max_time": 24.0,
     "baseline": [

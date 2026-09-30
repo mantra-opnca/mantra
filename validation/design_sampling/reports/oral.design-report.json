@@ -1,11 +1,316 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha1",
   "model_hash": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
-  "request_hash": "614903d5b825524aa4059c0f4bdeccb585df61bc52d9cc429e3019790a56a3a5",
+  "request_hash": "46e9d896e45de1244c1ec068a188c4d474959f8ee7895cfd2e14d341664b9d57",
   "template_fingerprint": "7674dab87fefcf78fdfd2a19a4dc89f611a7dd9bbec20550eae8f3f90e4768a6",
   "subjects": 24,
   "observation_count": 3,
   "max_time": 24.0,
+  "slots": [
+    {
+      "id": "slot_1",
+      "lineage": [
+        {
+          "subject": "subject-1",
+          "source_row": 1
+        },
+        {
+          "subject": "subject-2",
+          "source_row": 5
+        },
+        {
+          "subject": "subject-3",
+          "source_row": 9
+        },
+        {
+          "subject": "subject-4",
+          "source_row": 13
+        },
+        {
+          "subject": "subject-5",
+          "source_row": 17
+        },
+        {
+          "subject": "subject-6",
+          "source_row": 21
+        },
+        {
+          "subject": "subject-7",
+          "source_row": 25
+        },
+        {
+          "subject": "subject-8",
+          "source_row": 29
+        },
+        {
+          "subject": "subject-9",
+          "source_row": 33
+        },
+        {
+          "subject": "subject-10",
+          "source_row": 37
+        },
+        {
+          "subject": "subject-11",
+          "source_row": 41
+        },
+        {
+          "subject": "subject-12",
+          "source_row": 45
+        },
+        {
+          "subject": "subject-13",
+          "source_row": 49
+        },
+        {
+          "subject": "subject-14",
+          "source_row": 53
+        },
+        {
+          "subject": "subject-15",
+          "source_row": 57
+        },
+        {
+          "subject": "subject-16",
+          "source_row": 61
+        },
+        {
+          "subject": "subject-17",
+          "source_row": 65
+        },
+        {
+          "subject": "subject-18",
+          "source_row": 69
+        },
+        {
+          "subject": "subject-19",
+          "source_row": 73
+        },
+        {
+          "subject": "subject-20",
+          "source_row": 77
+        },
+        {
+          "subject": "subject-21",
+          "source_row": 81
+        },
+        {
+          "subject": "subject-22",
+          "source_row": 85
+        },
+        {
+          "subject": "subject-23",
+          "source_row": 89
+        },
+        {
+          "subject": "subject-24",
+          "source_row": 93
+        }
+      ]
+    },
+    {
+      "id": "slot_2",
+      "lineage": [
+        {
+          "subject": "subject-1",
+          "source_row": 2
+        },
+        {
+          "subject": "subject-2",
+          "source_row": 6
+        },
+        {
+          "subject": "subject-3",
+          "source_row": 10
+        },
+        {
+          "subject": "subject-4",
+          "source_row": 14
+        },
+        {
+          "subject": "subject-5",
+          "source_row": 18
+        },
+        {
+          "subject": "subject-6",
+          "source_row": 22
+        },
+        {
+          "subject": "subject-7",
+          "source_row": 26
+        },
+        {
+          "subject": "subject-8",
+          "source_row": 30
+        },
+        {
+          "subject": "subject-9",
+          "source_row": 34
+        },
+        {
+          "subject": "subject-10",
+          "source_row": 38
+        },
+        {
+          "subject": "subject-11",
+          "source_row": 42
+        },
+        {
+          "subject": "subject-12",
+          "source_row": 46
+        },
+        {
+          "subject": "subject-13",
+          "source_row": 50
+        },
+        {
+          "subject": "subject-14",
+          "source_row": 54
+        },
+        {
+          "subject": "subject-15",
+          "source_row": 58
+        },
+        {
+          "subject": "subject-16",
+          "source_row": 62
+        },
+        {
+          "subject": "subject-17",
+          "source_row": 66
+        },
+        {
+          "subject": "subject-18",
+          "source_row": 70
+        },
+        {
+          "subject": "subject-19",
+          "source_row": 74
+        },
+        {
+          "subject": "subject-20",
+          "source_row": 78
+        },
+        {
+          "subject": "subject-21",
+          "source_row": 82
+        },
+        {
+          "subject": "subject-22",
+          "source_row": 86
+        },
+        {
+          "subject": "subject-23",
+          "source_row": 90
+        },
+        {
+          "subject": "subject-24",
+          "source_row": 94
+        }
+      ]
+    },
+    {
+      "id": "slot_3",
+      "lineage": [
+        {
+          "subject": "subject-1",
+          "source_row": 3
+        },
+        {
+          "subject": "subject-2",
+          "source_row": 7
+        },
+        {
+          "subject": "subject-3",
+          "source_row": 11
+        },
+        {
+          "subject": "subject-4",
+          "source_row": 15
+        },
+        {
+          "subject": "subject-5",
+          "source_row": 19
+        },
+        {
+          "subject": "subject-6",
+          "source_row": 23
+        },
+        {
+          "subject": "subject-7",
+          "source_row": 27
+        },
+        {
+          "subject": "subject-8",
+          "source_row": 31
+        },
+        {
+          "subject": "subject-9",
+          "source_row": 35
+        },
+        {
+          "subject": "subject-10",
+          "source_row": 39
+        },
+        {
+          "subject": "subject-11",
+          "source_row": 43
+        },
+        {
+          "subject": "subject-12",
+          "source_row": 47
+        },
+        {
+          "subject": "subject-13",
+          "source_row": 51
+        },
+        {
+          "subject": "subject-14",
+          "source_row": 55
+        },
+        {
+          "subject": "subject-15",
+          "source_row": 59
+        },
+        {
+          "subject": "subject-16",
+          "source_row": 63
+        },
+        {
+          "subject": "subject-17",
+          "source_row": 67
+        },
+        {
+          "subject": "subject-18",
+          "source_row": 71
+        },
+        {
+          "subject": "subject-19",
+          "source_row": 75
+        },
+        {
+          "subject": "subject-20",
+          "source_row": 79
+        },
+        {
+          "subject": "subject-21",
+          "source_row": 83
+        },
+        {
+          "subject": "subject-22",
+          "source_row": 87
+        },
+        {
+          "subject": "subject-23",
+          "source_row": 91
+        },
+        {
+          "subject": "subject-24",
+          "source_row": 95
+        }
+      ]
+    }
+  ],
   "criterion": {
     "name": "d_optimality",
     "direction": "maximize",
@@ -13,6 +318,23 @@
     "singularity": {
       "policy": "non_evaluable",
       "reciprocal_condition_floor": 1e-12
+    },
+    "local_point": {
+      "chart": "log-positive",
+      "coordinates": [
+        {
+          "label": "log_CL",
+          "natural_value": 4.0
+        },
+        {
+          "label": "log_V",
+          "natural_value": 20.0
+        },
+        {
+          "label": "log_Ka",
+          "natural_value": 1.2
+        }
+      ]
     }
   },
   "baseline": {

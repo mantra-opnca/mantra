@@ -12,7 +12,7 @@ use mantra_information::InformationMatrix;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::request::{ReferenceKind, SimulationEstimationSpec, SingularityPolicy};
+use super::request::{LocalPoint, ReferenceKind, SimulationEstimationSpec, SingularityPolicy};
 
 pub const EXPERIMENTAL_DESIGN_REPORT_SCHEMA: &str = "mantra.experimental-design-report/v1alpha1";
 
@@ -27,6 +27,8 @@ pub struct ExperimentalDesignReport {
     /// `K`: movable observations per subject.
     pub observation_count: usize,
     pub max_time: f64,
+    /// The movable slots, in schedule order, with each subject's source-row lineage.
+    pub slots: Vec<SlotIdentity>,
     pub criterion: CriterionDescription,
     pub baseline: ScheduleEvaluation,
     pub selected: SelectedSchedule,
@@ -45,12 +47,28 @@ pub struct ExperimentalDesignReport {
     pub notes: Vec<String>,
 }
 
+/// One movable observation slot: a declared identity and the template records it rewrites.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlotIdentity {
+    pub id: String,
+    /// `(subject, source_row)` of the template observation this slot moves, per subject.
+    pub lineage: Vec<SlotLineage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SlotLineage {
+    pub subject: String,
+    pub source_row: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CriterionDescription {
     pub name: String,
     pub direction: String,
     pub formula: String,
     pub singularity: SingularityPolicy,
+    /// The declared local point, verified against the compiled model before any evaluation.
+    pub local_point: LocalPoint,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

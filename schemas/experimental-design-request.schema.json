@@ -81,6 +81,10 @@
           "$ref": "#/$defs/InformationKind",
           "description": "Only the individual expected FIM at `eta = 0` has a declared expected-information contract\nover observation times today; any other kind is an explicit error, not a fallback."
         },
+        "local_point": {
+          "$ref": "#/$defs/LocalPoint",
+          "description": "The local parameter point the criterion is evaluated at, declared by the request. It must\nequal the point the model package compiles to (chart, ordered coordinate labels and\nvalues); a disagreement is an explicit error, never a silent override of either side."
+        },
         "step": {
           "description": "The information operator's finite-difference step for sensitivities it does not get exactly.",
           "format": "double",
@@ -89,7 +93,48 @@
       },
       "required": [
         "kind",
-        "step"
+        "step",
+        "local_point"
+      ],
+      "type": "object"
+    },
+    "LocalCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "The chart coordinate's label, e.g. `log_CL`.",
+          "type": "string"
+        },
+        "natural_value": {
+          "description": "The parameter's natural-scale value at the local point.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "natural_value"
+      ],
+      "type": "object"
+    },
+    "LocalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "description": "The information chart's name, as the information object reports it (`log-positive`).",
+          "type": "string"
+        },
+        "coordinates": {
+          "description": "The information coordinates in matrix order.",
+          "items": {
+            "$ref": "#/$defs/LocalCoordinate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chart",
+        "coordinates"
       ],
       "type": "object"
     },
@@ -115,6 +160,13 @@
           "description": "The horizon `T_max`: movable times live in the open interval `(0, T_max)`.",
           "format": "double",
           "type": "number"
+        },
+        "slots": {
+          "description": "Stable semantic identities of the `K` movable slots, in baseline order. A slot is the same\nscientific observation opportunity for every subject; its identity is this id (with each\nsubject's `source_row` lineage reported beside it), not its position in a schedule.\nDefaults to `slot_1 ... slot_K`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -325,10 +377,6 @@
     },
     "information": {
       "$ref": "#/$defs/InformationSpec",
-      "default": {
-        "kind": "individual_expected_fim_at_eta_zero",
-        "step": 1e-6
-      },
       "description": "The fully declared expected-information object the criterion reads."
     },
     "observation_times": {
@@ -375,6 +423,7 @@
   },
   "required": [
     "schema_version",
+    "information",
     "observation_times",
     "reference"
   ],

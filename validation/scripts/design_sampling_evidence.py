@@ -43,6 +43,10 @@ def cli(kind, request_name, output):
 # The IV-bolus request: K = 2, reference is the boundary supremum's t_2 with t_1 -> 0.
 iv_request = {
     "schema_version": "mantra.experimental-design-request/v1alpha1",
+    "information": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6,
+                    "local_point": {"chart": "log-positive", "coordinates": [
+                        {"label": "log_CL", "natural_value": 4.0},
+                        {"label": "log_V", "natural_value": 20.0}]}},
     "observation_times": {"max_time": 24.0, "baseline": [1.0, 6.0]},
     "optimizer": {"starts": 6, "seed": 20260929, "max_iterations": 300, "gradient_tolerance": 1e-6,
                   "gradient_step": 1e-5, "hessian_step": 1e-3, "start_spread": 1.0},

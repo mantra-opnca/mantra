@@ -17,7 +17,6 @@ pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA: &str = "mantra.experimental-design
 pub struct ExperimentalDesignRequest {
     pub schema_version: String,
     /// The fully declared expected-information object the criterion reads.
-    #[serde(default)]
     pub information: InformationSpec,
     /// Which observations move, and the horizon they move inside.
     pub observation_times: ObservationTimeSpec,
@@ -45,15 +44,38 @@ pub struct InformationSpec {
     pub kind: InformationKind,
     /// The information operator's finite-difference step for sensitivities it does not get exactly.
     pub step: f64,
+    /// The local parameter point the criterion is evaluated at, declared by the request. It must
+    /// equal the point the model package compiles to (chart, ordered coordinate labels and
+    /// values); a disagreement is an explicit error, never a silent override of either side.
+    pub local_point: LocalPoint,
 }
 
-impl Default for InformationSpec {
-    fn default() -> Self {
+impl InformationSpec {
+    pub fn eta_zero_fim(step: f64, local_point: LocalPoint) -> Self {
         Self {
             kind: InformationKind::IndividualExpectedFimAtEtaZero,
-            step: 1e-6,
+            step,
+            local_point,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LocalPoint {
+    /// The information chart's name, as the information object reports it (`log-positive`).
+    pub chart: String,
+    /// The information coordinates in matrix order.
+    pub coordinates: Vec<LocalCoordinate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LocalCoordinate {
+    /// The chart coordinate's label, e.g. `log_CL`.
+    pub label: String,
+    /// The parameter's natural-scale value at the local point.
+    pub natural_value: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -64,6 +86,12 @@ pub struct ObservationTimeSpec {
     /// The template's own schedule, which must equal the k-th ordinary observation of every
     /// subject. It is the baseline the optimized schedule is compared against.
     pub baseline: Vec<f64>,
+    /// Stable semantic identities of the `K` movable slots, in baseline order. A slot is the same
+    /// scientific observation opportunity for every subject; its identity is this id (with each
+    /// subject's `source_row` lineage reported beside it), not its position in a schedule.
+    /// Defaults to `slot_1 ... slot_K`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slots: Vec<String>,
     /// Restricts the movable observations to one endpoint; required for a multi-endpoint model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,

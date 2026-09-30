@@ -38,6 +38,30 @@ fn floats(v: &Value) -> Vec<f64> {
         .collect()
 }
 
+fn oral_information() -> InformationSpec {
+    let coordinate = |label: &str, natural_value| LocalCoordinate {
+        label: label.into(),
+        natural_value,
+    };
+    InformationSpec::eta_zero_fim(
+        1e-6,
+        LocalPoint {
+            chart: "log-positive".into(),
+            coordinates: vec![
+                coordinate("log_CL", 4.0),
+                coordinate("log_V", 20.0),
+                coordinate("log_Ka", 1.2),
+            ],
+        },
+    )
+}
+
+fn iv_information() -> InformationSpec {
+    let mut info = oral_information();
+    info.local_point.coordinates.pop();
+    info
+}
+
 fn request(
     baseline: Vec<f64>,
     reference: Vec<f64>,
@@ -45,10 +69,11 @@ fn request(
 ) -> ExperimentalDesignRequest {
     ExperimentalDesignRequest {
         schema_version: EXPERIMENTAL_DESIGN_REQUEST_SCHEMA.into(),
-        information: InformationSpec::default(),
+        information: oral_information(),
         observation_times: ObservationTimeSpec {
             max_time: 24.0,
             baseline,
+            slots: Vec::new(),
             endpoint: None,
         },
         criterion: DesignCriterion::LogDet,
@@ -211,6 +236,7 @@ fn the_iv_bolus_optimum_approaches_its_boundary_supremum_without_exceeding_it() 
         vec![1e-3, sup["supremum_t2"].as_f64().unwrap()],
         None,
     );
+    req.information = iv_information();
     req.comparator.grid_points = 24;
     req.optimizer.max_iterations = 200;
     let report =
@@ -245,7 +271,8 @@ fn a_singular_schedule_is_not_evaluable() {
     let mut seen = std::collections::BTreeSet::new();
     one.records
         .retain(|r| !r.event.is_observation() || seen.insert(r.subject.0.clone()));
-    let req = request(vec![1.0], vec![2.0], None);
+    let mut req = request(vec![1.0], vec![2.0], None);
+    req.information = iv_information();
     let err = run_experimental_design(&package, &one, &req, &RuntimePolicy::default())
         .expect_err("with no evaluable schedule there is nothing to select");
     let message = err.to_string();
@@ -513,4 +540,116 @@ fn trace_rows_carry_trial_schedules_and_candidates_carry_fingerprints() {
         report.selected.schedule.fingerprint
     );
     assert!(report.comparator_search.best_fingerprint.is_some());
+}
+
+fn quick(mut req: ExperimentalDesignRequest) -> ExperimentalDesignRequest {
+    req.optimizer.starts = 1;
+    req.optimizer.max_iterations = 3;
+    req
+}
+
+/// A slot is identified by its declared id and by the template rows it rewrites, not by its
+/// position in a schedule.
+#[test]
+fn slots_carry_declared_identity_and_source_row_lineage() {
+    let (package, template) = load("oral");
+    let o = oracle();
+    let k3 = &o["oral_k3"];
+    let mut req = quick(request(
+        floats(&k3["baseline_times"]),
+        floats(&k3["optimum_times"]),
+        None,
+    ));
+    req.observation_times.slots = vec!["early".into(), "mid".into(), "late".into()];
+    let report =
+        run_experimental_design(&package, &template, &req, &RuntimePolicy::default()).unwrap();
+    let ids: Vec<&str> = report.slots.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["early", "mid", "late"]);
+    // independent derivation: each subject's k-th observation by time
+    for (k, slot) in report.slots.iter().enumerate() {
+        assert_eq!(slot.lineage.len(), report.subjects);
+        for entry in &slot.lineage {
+            let mut rows: Vec<_> = template
+                .records
+                .iter()
+                .filter(|r| r.subject.0 == entry.subject && r.event.is_observation())
+                .collect();
+            rows.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap());
+            assert_eq!(rows[k].source_row, entry.source_row, "slot {}", slot.id);
+        }
+    }
+    // the default ids are positional names, echoed
+    let default = run_experimental_design(
+        &package,
+        &template,
+        &quick(request(
+            floats(&k3["baseline_times"]),
+            floats(&k3["optimum_times"]),
+            None,
+        )),
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    assert_eq!(default.slots[0].id, "slot_1");
+    assert_eq!(default.slots[0].lineage, report.slots[0].lineage);
+}
+
+#[test]
+fn malformed_slot_declarations_are_rejected() {
+    let (package, template) = load("oral");
+    let o = oracle();
+    let k3 = &o["oral_k3"];
+    for slots in [
+        vec!["a".to_string(), "a".into(), "b".into()],
+        vec!["a".to_string(), "b".into()],
+        vec!["a".to_string(), " ".into(), "b".into()],
+    ] {
+        let mut req = quick(request(
+            floats(&k3["baseline_times"]),
+            floats(&k3["optimum_times"]),
+            None,
+        ));
+        req.observation_times.slots = slots.clone();
+        assert!(
+            run_experimental_design(&package, &template, &req, &RuntimePolicy::default()).is_err(),
+            "{slots:?} must be rejected"
+        );
+    }
+}
+
+/// The request's own local point must be the compiled model's point; a wrong value, a swapped
+/// coordinate order and a wrong chart are each an explicit error naming the disagreement.
+#[test]
+fn a_local_point_that_disagrees_with_the_model_is_rejected() {
+    let (package, template) = load("oral");
+    let o = oracle();
+    let k3 = &o["oral_k3"];
+    let base = || {
+        quick(request(
+            floats(&k3["baseline_times"]),
+            floats(&k3["optimum_times"]),
+            None,
+        ))
+    };
+    let run = |req: &ExperimentalDesignRequest| {
+        run_experimental_design(&package, &template, req, &RuntimePolicy::default())
+    };
+    assert!(run(&base()).is_ok());
+
+    let mut wrong_value = base();
+    wrong_value.information.local_point.coordinates[1].natural_value = 21.0;
+    let e = run(&wrong_value).unwrap_err().to_string();
+    assert!(e.contains("local_point") && e.contains("V"), "{e}");
+
+    let mut swapped = base();
+    swapped.information.local_point.coordinates.swap(0, 1);
+    assert!(run(&swapped).unwrap_err().to_string().contains("ordered coordinates"));
+
+    let mut chart = base();
+    chart.information.local_point.chart = "identity".into();
+    assert!(run(&chart).unwrap_err().to_string().contains("chart"));
+
+    let mut missing = base();
+    missing.information.local_point.coordinates.pop();
+    assert!(run(&missing).is_err());
 }

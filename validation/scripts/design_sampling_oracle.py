@@ -138,7 +138,11 @@ print(json.dumps({k: out[k] for k in ("oral_k3", "iv_bolus_k2")}, indent=1)[:250
 # The design request that declares this oracle's optimum as its independent reference.
 request = {
     "schema_version": "mantra.experimental-design-request/v1alpha1",
-    "information": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
+    "information": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6,
+                    "local_point": {"chart": "log-positive", "coordinates": [
+                        {"label": "log_CL", "natural_value": 4.0},
+                        {"label": "log_V", "natural_value": 20.0},
+                        {"label": "log_Ka", "natural_value": 1.2}]}},
     "observation_times": {"max_time": T_MAX, "baseline": baseline["oral"]},
     "criterion": "log_det",
     "singularity": {"policy": "non_evaluable", "reciprocal_condition_floor": 1e-12},

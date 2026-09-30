@@ -188,6 +188,10 @@
         "formula": {
           "type": "string"
         },
+        "local_point": {
+          "$ref": "#/$defs/LocalPoint",
+          "description": "The declared local point, verified against the compiled model before any evaluation."
+        },
         "name": {
           "type": "string"
         },
@@ -199,7 +203,8 @@
         "name",
         "direction",
         "formula",
-        "singularity"
+        "singularity",
+        "local_point"
       ],
       "type": "object"
     },
@@ -841,6 +846,46 @@
         "regularization",
         "factorization_status",
         "values"
+      ],
+      "type": "object"
+    },
+    "LocalCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "The chart coordinate's label, e.g. `log_CL`.",
+          "type": "string"
+        },
+        "natural_value": {
+          "description": "The parameter's natural-scale value at the local point.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "natural_value"
+      ],
+      "type": "object"
+    },
+    "LocalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "description": "The information chart's name, as the information object reports it (`log-positive`).",
+          "type": "string"
+        },
+        "coordinates": {
+          "description": "The information coordinates in matrix order.",
+          "items": {
+            "$ref": "#/$defs/LocalCoordinate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chart",
+        "coordinates"
       ],
       "type": "object"
     },
@@ -1600,6 +1645,43 @@
         }
       ]
     },
+    "SlotIdentity": {
+      "description": "One movable observation slot: a declared identity and the template records it rewrites.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "lineage": {
+          "description": "`(subject, source_row)` of the template observation this slot moves, per subject.",
+          "items": {
+            "$ref": "#/$defs/SlotLineage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "lineage"
+      ],
+      "type": "object"
+    },
+    "SlotLineage": {
+      "properties": {
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row"
+      ],
+      "type": "object"
+    },
     "StartResult": {
       "properties": {
         "boundary_margin": {
@@ -1816,6 +1898,13 @@
         }
       ]
     },
+    "slots": {
+      "description": "The movable slots, in schedule order, with each subject's source-row lineage.",
+      "items": {
+        "$ref": "#/$defs/SlotIdentity"
+      },
+      "type": "array"
+    },
     "subjects": {
       "format": "uint",
       "minimum": 0,
@@ -1834,6 +1923,7 @@
     "subjects",
     "observation_count",
     "max_time",
+    "slots",
     "criterion",
     "baseline",
     "selected",

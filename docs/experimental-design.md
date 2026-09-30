@@ -56,6 +56,19 @@ hash-verified run bundle. The R bindings do not expose it yet (a later generatio
   on common random numbers. Failed simulations, fit errors and non-converged fits stay in the
   denominators; coverage counts a replicate without a converged estimate as a miss.
 
+## Slot identity and the declared local point
+
+A movable observation is a *slot*: `observation_times.slots` names the `K` slots (default
+`slot_1 ... slot_K`), and the report lists each slot with the `(subject, source_row)` template row
+it rewrites, so a schedule's `k`-th time is tied to a declared scientific opportunity and its
+template lineage rather than to a bare position.
+
+`information.local_point` declares the chart and the ordered coordinates (`label`, `natural_value`)
+the criterion is evaluated at. It is checked against the compiled model and the information
+object's own chart before anything is evaluated; a wrong value, a swapped order or a wrong chart is
+an explicit error, never a silent override of either side. The verified point is echoed in the
+report's `criterion.local_point`.
+
 ## Evidence
 
 [`validation/design_sampling/README.md`](../validation/design_sampling/README.md) — regenerate with

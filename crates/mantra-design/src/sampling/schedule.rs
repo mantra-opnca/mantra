@@ -13,7 +13,7 @@ use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use nalgebra::DMatrix;
 
-use super::report::{EvaluationStatus, ScheduleEvaluation};
+use super::report::{EvaluationStatus, ScheduleEvaluation, SlotIdentity, SlotLineage};
 use super::request::{InformationSpec, ObservationTimeSpec, SingularityPolicy};
 
 /// Where the movable observations of a template are, per subject.
@@ -22,6 +22,7 @@ pub struct Materializer {
     /// For each subject (first-appearance order), the record indices of its movable observations
     /// in record order.
     slots: Vec<Vec<usize>>,
+    slot_ids: Vec<String>,
     max_time: f64,
 }
 
@@ -76,6 +77,18 @@ impl Materializer {
                 "observation_times.baseline must name at least one time".into(),
             ));
         }
+        let slot_ids: Vec<String> = if spec.slots.is_empty() {
+            (1..=k).map(|i| format!("slot_{i}")).collect()
+        } else {
+            spec.slots.clone()
+        };
+        let distinct: std::collections::BTreeSet<&String> = slot_ids.iter().collect();
+        if slot_ids.len() != k || distinct.len() != k || slot_ids.iter().any(|s| s.trim().is_empty())
+        {
+            return Err(MantraError::Validation(format!(
+                "observation_times.slots must name {k} distinct non-empty slot ids"
+            )));
+        }
         for (subject, indices) in order.iter().zip(&slots) {
             if indices.len() != k {
                 return Err(MantraError::Validation(format!(
@@ -96,6 +109,7 @@ impl Materializer {
         Ok(Self {
             template: template.clone(),
             slots,
+            slot_ids,
             max_time: spec.max_time,
         })
     }
@@ -106,6 +120,28 @@ impl Materializer {
 
     pub fn subjects(&self) -> usize {
         self.slots.len()
+    }
+
+    /// The slots with the per-subject template rows each one rewrites.
+    pub fn slot_identities(&self) -> Vec<SlotIdentity> {
+        self.slot_ids
+            .iter()
+            .enumerate()
+            .map(|(k, id)| SlotIdentity {
+                id: id.clone(),
+                lineage: self
+                    .slots
+                    .iter()
+                    .map(|indices| {
+                        let record = &self.template.records[indices[k]];
+                        SlotLineage {
+                            subject: record.subject.0.clone(),
+                            source_row: record.source_row,
+                        }
+                    })
+                    .collect(),
+            })
+            .collect()
     }
 
     pub fn max_time(&self) -> f64 {

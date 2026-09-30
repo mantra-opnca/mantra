@@ -63,6 +63,35 @@ fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
     Ok(())
 }
 
+/// The declared local point must be the compiled model's point, coordinate for coordinate.
+fn check_local_point(point: &LocalPoint, plan: &mantra_model::ExecutableModelPlan) -> Result<()> {
+    let bad = |m: String| Err(MantraError::Validation(format!("information.local_point: {m}")));
+    let labels = plan.free_fixed_coordinate_labels();
+    let declared: Vec<&str> = point.coordinates.iter().map(|c| c.label.as_str()).collect();
+    if declared != labels.iter().map(String::as_str).collect::<Vec<_>>() {
+        return bad(format!(
+            "coordinates {declared:?} are not the model's ordered coordinates {labels:?}"
+        ));
+    }
+    let values: std::collections::BTreeMap<String, f64> =
+        plan.fixed_parameter_values().into_iter().collect();
+    for c in &point.coordinates {
+        let id = c.label.trim_start_matches("log_");
+        let Some(&model) = values.get(id) else {
+            return bad(format!("{} has no compiled parameter {id}", c.label));
+        };
+        if !c.natural_value.is_finite()
+            || (c.natural_value - model).abs() > 1e-12 * model.abs().max(1.0)
+        {
+            return bad(format!(
+                "{id} is declared as {} but the model package compiles to {model}",
+                c.natural_value
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Efficiency of `a` relative to `b` in `p` parameters: `exp((Phi_a - Phi_b) / p)`.
 fn efficiency(a: Option<f64>, b: Option<f64>, p: usize) -> Option<f64> {
     Some(((a? - b?) / p as f64).exp())
@@ -102,6 +131,7 @@ fn run_inner(
         package.compile()?,
         &baseline_population.declarations,
     )?;
+    check_local_point(&request.information.local_point, &plan)?;
     let materializer = Materializer::new(template, &request.observation_times)?;
     let (k, max_time) = (materializer.count(), materializer.max_time());
     let eval = Evaluator {
@@ -113,6 +143,15 @@ fn run_inner(
     };
 
     let baseline = eval.evaluate(&request.observation_times.baseline);
+    if let Some(info) = &baseline.information {
+        let point = &request.information.local_point;
+        if info.chart != point.chart {
+            return Err(MantraError::Validation(format!(
+                "information.local_point: chart {:?} is not the information object's {:?}",
+                point.chart, info.chart
+            )));
+        }
+    }
     let parameters = baseline
         .information
         .as_ref()
@@ -228,11 +267,13 @@ fn run_inner(
         subjects: materializer.subjects(),
         observation_count: k,
         max_time,
+        slots: materializer.slot_identities(),
         criterion: CriterionDescription {
             name: "d_optimality".into(),
             direction: "maximize".into(),
             formula: "Phi_D = log det G(xi, Theta)".into(),
             singularity: request.singularity.clone(),
+            local_point: request.information.local_point.clone(),
         },
         efficiencies: Efficiencies {
             baseline_relative_to_selected: efficiency(baseline.log_det, selected_value, parameters),
