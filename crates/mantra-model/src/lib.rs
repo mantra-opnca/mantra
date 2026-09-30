@@ -12086,6 +12086,37 @@ parameter"
             }
         }
     }
+    // A plain `fixed` read of a residual parameter outside its likelihood is a constant in every
+    // structural derivative (the kernels seed `[fixed; eta]` only), so the fit would optimize an
+    // objective whose gradient omits d(prediction)/d(sigma) — reject it (issue #241).
+    let residual_ids: BTreeSet<&str> = model
+        .parameters
+        .iter()
+        .filter(|p| p.role == ParameterRole::Residual)
+        .map(|p| p.id.0.as_str())
+        .collect();
+    if !residual_ids.is_empty() {
+        for section in ["individual_parameters", "components"] {
+            let Some(part) = value.get(section) else {
+                continue;
+            };
+            let mut fixed_reads = Vec::new();
+            collect_op_objects(part, "fixed", &mut fixed_reads);
+            for object in fixed_reads {
+                let id = object
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
+                if residual_ids.contains(id) {
+                    return Err(MantraError::Validation(format!(
+                        "`fixed` read of residual parameter {id} in {section} is not \
+differentiated (the structural derivative kernels do not see residual coordinates); read it \
+with {{\"op\":\"sigma\",\"id\":\"{id}\",\"form\":\"scale\"}} (or \"variance\") — issue #241"
+                    )));
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -30123,5 +30154,36 @@ but the order-{} entry is {}",
         let mut zero = omega_sigma_model(omega_leaf("ETA_CL", "ETA_V", OmegaForm::Sd), ok);
         zero.random_effects[0].covariance = vec![vec![0.04, 0.0], vec![0.0, 0.0]];
         assert!(zero.compile().is_err());
+    }
+
+    #[test]
+    fn plain_fixed_read_of_residual_parameter_outside_likelihood_is_rejected() {
+        let ok = Expression::Constant { value: 1.0 };
+        // Individual-parameter expression (the issue's repro shape).
+        let read = omega_sigma_model(
+            ok.clone(),
+            Expression::Exp {
+                arg: Box::new(fixed("SIGMA_PROP")),
+            },
+        );
+        let message = read.compile().unwrap_err().to_string();
+        assert!(
+            message.contains("SIGMA_PROP") && message.contains("sigma"),
+            "{message}"
+        );
+        // The differentiated spelling still compiles.
+        let sigma = omega_sigma_model(
+            ok.clone(),
+            Expression::Sigma {
+                id: SemanticId("SIGMA_PROP".into()),
+                form: SigmaForm::Scale,
+            },
+        );
+        sigma.compile().expect("sigma leaf compiles");
+        // The structural `fixed` reads the helper already makes, and the residual parameter
+        // inside its own likelihood, are unaffected.
+        omega_sigma_model(ok, Expression::Constant { value: 1.0 })
+            .compile()
+            .expect("structural and likelihood fixed reads");
     }
 }

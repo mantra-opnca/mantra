@@ -316,6 +316,10 @@ variance and SD scales are never conflated):
   declared (`scale`) or squared (`variance`); a structural parameter is an error (use `fixed`). It is
   sugar for `fixed` (and `multiply` of it by itself) and never reaches an evaluator. There is no
   off-diagonal sigma: residual parameters have no covariance structure.
+  A plain `fixed` read of a residual parameter in an individual-parameter or component expression
+  is a compile error (issue #241): the structural kernels do not seed residual coordinates, so it
+  would be silently constant in every derivative. `fixed` inside the endpoint's own likelihood is
+  unaffected.
 
 *Derivative contract.* Both leaves are differentiated exactly through the default `Rtr` (dense and
 implicit-adjoint Laplace gradient backends, every optimizer built on them, the exact Laplace
