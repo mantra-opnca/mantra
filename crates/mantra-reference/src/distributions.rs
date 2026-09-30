@@ -250,8 +250,7 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
 }
 
 /// `ln P(Y < y)` (the strict left tail, matching production's own convention) for a family whose
-/// CDF is closed-form; `None` for the four families with no production CDF at all (`skew_normal`,
-/// `beta_binomial`, `shifted_binomial`, `ordered_logistic`). Covers the original elementary-CDF
+/// CDF is closed-form; `None` only for a family with no production CDF (none remains). Covers the original elementary-CDF
 /// families below plus, via [`extended_log_cdf`], the issue #82 stage 8 incomplete-gamma/-beta and
 /// elementary discrete step families (issue #204) — by a genuinely different algorithm from
 /// production's continued-fraction/series evaluation in each case (direct pmf summation for the
@@ -381,12 +380,16 @@ fn extended_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>>
         | F::Binomial
         | F::Bernoulli
         | F::Geometric
-        | F::DiscreteUniform => Some(discrete_log_cdf(family, y, p)),
+        | F::DiscreteUniform
+        | F::BetaBinomial
+        | F::ShiftedBinomial
+        | F::OrderedLogistic => Some(discrete_log_cdf(family, y, p)),
         F::Gamma
         | F::GammaMean
         | F::InvGamma
         | F::ChiSquare
         | F::StudentT
+        | F::SkewNormal
         | F::Beta
         | F::BetaProportion => Some(continuous_log_cdf(family, y, p)),
         _ => None,
@@ -401,12 +404,16 @@ fn extended_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> 
         | F::Binomial
         | F::Bernoulli
         | F::Geometric
-        | F::DiscreteUniform => Some(discrete_log_sf(family, y, p)),
+        | F::DiscreteUniform
+        | F::BetaBinomial
+        | F::ShiftedBinomial
+        | F::OrderedLogistic => Some(discrete_log_sf(family, y, p)),
         F::Gamma
         | F::GammaMean
         | F::InvGamma
         | F::ChiSquare
         | F::StudentT
+        | F::SkewNormal
         | F::Beta
         | F::BetaProportion => Some(continuous_log_sf(family, y, p)),
         _ => None,
@@ -418,8 +425,19 @@ fn extended_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> 
 /// The integer lower bound of a discrete stage-8 family's support.
 fn discrete_lower_bound(family: F, p: &[f64]) -> f64 {
     match family {
-        F::DiscreteUniform => p[0],
-        F::Poisson | F::NegBinomial2 | F::Binomial | F::Bernoulli | F::Geometric => 0.0,
+        F::DiscreteUniform | F::ShiftedBinomial | F::OrderedLogistic => {
+            if family == F::DiscreteUniform {
+                p[0]
+            } else {
+                1.0
+            }
+        }
+        F::Poisson
+        | F::NegBinomial2
+        | F::Binomial
+        | F::Bernoulli
+        | F::Geometric
+        | F::BetaBinomial => 0.0,
         _ => unreachable!("discrete_lower_bound called for a non-stage-8-discrete family"),
     }
 }
@@ -427,7 +445,9 @@ fn discrete_lower_bound(family: F, p: &[f64]) -> f64 {
 /// The integer upper bound of a discrete stage-8 family's support, `None` when unbounded above.
 fn discrete_upper_bound(family: F, p: &[f64]) -> Option<f64> {
     match family {
-        F::Binomial => Some(p[0]),
+        F::Binomial | F::BetaBinomial => Some(p[0]),
+        F::ShiftedBinomial => Some(p[0] + 1.0),
+        F::OrderedLogistic => Some((cutpoints(p).len() + 1) as f64),
         F::Bernoulli => Some(1.0),
         F::DiscreteUniform => Some(p[1]),
         F::Poisson | F::NegBinomial2 | F::Geometric => None,
@@ -601,6 +621,16 @@ fn adaptive_simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64, tol: f64) -> f64 {
     recurse(f, a, b, fa, fb, fm, whole, tol, 40)
 }
 
+/// Composite Simpson's rule on `n` (even) panels.
+fn composite_simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64, n: usize) -> f64 {
+    let h = (b - a) / n as f64;
+    let mut total = f(a) + f(b);
+    for i in 1..n {
+        total += f(a + h * i as f64) * if i % 2 == 1 { 4.0 } else { 2.0 };
+    }
+    total * h / 3.0
+}
+
 /// The substituted integrand `density(y(u)) * dy/du`, `0.0` outside the family's support.
 fn substituted_density<'a>(
     family: F,
@@ -615,9 +645,43 @@ fn substituted_density<'a>(
     }
 }
 
+/// `ln P(Y < y)` (`left`) or `ln P(Y > y)` of a skew-normal by composite Simpson in the log of the
+/// distance from the threshold, `t = y -/+ e^u`. A deep tail is a positive integral peaked within a
+/// tiny distance of `y` (scale `~1/((1 + alpha^2) |z|)`), which the logarithmic variable resolves
+/// at every scale from `1e-14 omega` out to the far end of the window (14 scales past the
+/// threshold or the location, whichever is further into the tail), whereas an adaptive rule with a
+/// halving absolute tolerance cannot converge there. The mass is never formed as `1 - F`.
+fn skew_normal_log_mass(y: f64, p: &[f64], left: bool) -> Result<f64, String> {
+    let (omega, window) = (p[1], 14.0 * p[1]);
+    let sign = if left { -1.0 } else { 1.0 };
+    let reach = if left {
+        y - y.min(p[0]) + window
+    } else {
+        y.max(p[0]) - y + window
+    };
+    let integrand = |u: f64| {
+        let distance = u.exp();
+        reference_log_density(F::SkewNormal, y + sign * distance, p)
+            .map(f64::exp)
+            .unwrap_or(0.0)
+            * distance
+    };
+    let mass = composite_simpson(&integrand, (1e-14 * omega).ln(), reach.ln(), 6000);
+    if mass > 0.0 && mass.is_finite() {
+        Ok(mass.ln())
+    } else {
+        Err(format!(
+            "mass {mass} is not representable on the natural scale"
+        ))
+    }
+}
+
 /// `ln P(Y < y)` for a stage-8 continuous family, by quadrature from the substituted support's
 /// lower bound up to `y`'s image.
 fn continuous_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    if family == F::SkewNormal {
+        return skew_normal_log_mass(y, p, true);
+    }
     let sub = Substitution::for_family(family, p);
     let (lower, _) = sub.bounds();
     let target = sub.inverse(y);
@@ -635,6 +699,9 @@ fn continuous_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
 /// `ln P(Y > y)` for a stage-8 continuous family, by quadrature from `y`'s image up to the
 /// substituted support's upper bound -- a direct right-tail integral, not `1 - CDF`.
 fn continuous_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    if family == F::SkewNormal {
+        return skew_normal_log_mass(y, p, false);
+    }
     let sub = Substitution::for_family(family, p);
     let (_, upper) = sub.bounds();
     let target = sub.inverse(y);

@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "schema_version": "mantra.diagnostics-report/v1alpha2",
   "model_id": "oral-one-compartment",
   "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "eta_shrinkage": [
@@ -41,7 +41,7 @@
     "sd_shrinkage_fraction": 0.9016004435371463,
     "sd_shrinkage_percent": 90.16004435371462,
     "sd_iwres": 0.09839955646285373,
-    "sd_npde": 0.21495024826769507,
+    "sd_npde": 0.21495024945577063,
     "observation_count": 10
   },
   "subjects": [
@@ -128,10 +128,11 @@
       "wres": -1.25874401293506,
       "iwres": 0.09173100227432444,
       "cwres": -0.32682391298409597,
-      "pde": 0.36138619957882373,
-      "npde": -0.3547561523386292,
+      "pde": 0.36138619836564256,
+      "npde": -0.3547561555771281,
       "geometric_leverage": 0.5754793101132554,
-      "geodesic_residual": 0.0912977996200792
+      "geodesic_residual": 0.09173100227432444,
+      "dev_res": 0.09173100227432444
     },
     {
       "subject": "subject-1",
@@ -146,10 +147,11 @@
       "wres": -1.1293952313367095,
       "iwres": 0.06540148033995218,
       "cwres": -0.10460126536387788,
-      "pde": 0.5792078991054737,
-      "npde": 0.19986756412509218,
+      "pde": 0.5792078991690635,
+      "npde": 0.1998675642877039,
       "geometric_leverage": 0.329629288546451,
-      "geodesic_residual": 0.06518501894075668
+      "geodesic_residual": 0.06540148033995218,
+      "dev_res": 0.06540148033995218
     },
     {
       "subject": "subject-1",
@@ -164,10 +166,11 @@
       "wres": -0.9609357351298788,
       "iwres": -0.032228133787297726,
       "cwres": -0.15869721229176972,
-      "pde": 0.5198020482837128,
-      "npde": 0.049656602987952644,
+      "pde": 0.5198020482837713,
+      "npde": 0.04965660298809848,
       "geometric_leverage": 0.31941291424143486,
-      "geodesic_residual": -0.032280831132186064
+      "geodesic_residual": -0.032228133787297726,
+      "dev_res": -0.032228133787297726
     },
     {
       "subject": "subject-1",
@@ -182,10 +185,11 @@
       "wres": -0.6185289131892131,
       "iwres": 0.04553262026582154,
       "cwres": -0.0646958236657337,
-      "pde": 0.5297030401321414,
-      "npde": 0.07452322789998232,
+      "pde": 0.5297030401325851,
+      "npde": 0.07452322790109756,
       "geometric_leverage": 0.44116423734039906,
-      "geodesic_residual": 0.04542718068598369
+      "geodesic_residual": 0.04553262026582154,
+      "dev_res": 0.04553262026582154
     },
     {
       "subject": "subject-1",
@@ -200,10 +204,11 @@
       "wres": -0.3127366313665553,
       "iwres": 0.1799965778884634,
       "cwres": -0.0520214266092214,
-      "pde": 0.36138619957882373,
-      "npde": -0.3547561523386292,
+      "pde": 0.36138619836564256,
+      "npde": -0.3547561555771281,
       "geometric_leverage": 0.861659062188976,
-      "geodesic_residual": 0.17825232442520467
+      "geodesic_residual": 0.1799965778884634,
+      "dev_res": 0.1799965778884634
     },
     {
       "subject": "subject-1",
@@ -236,10 +241,11 @@
       "wres": -0.16479713375059488,
       "iwres": 0.13656379982433695,
       "cwres": -0.04065760446137168,
-      "pde": 0.41089112790865884,
-      "npde": -0.2252533625566094,
+      "pde": 0.410891127791865,
+      "npde": -0.22525336285689082,
       "geometric_leverage": 0.5976163526154784,
-      "geodesic_residual": 0.13561341323515372
+      "geodesic_residual": 0.13656379982433695,
+      "dev_res": 0.13656379982433695
     },
     {
       "subject": "subject-2",
@@ -254,10 +260,11 @@
       "wres": -0.17556580833224902,
       "iwres": 0.1558944318062728,
       "cwres": -0.03453526288760608,
-      "pde": 0.5693069291602648,
-      "npde": 0.17460993853850926,
+      "pde": 0.5693069291923397,
+      "npde": 0.17460993862014404,
       "geometric_leverage": 0.3253313344843664,
-      "geodesic_residual": 0.15467537215025545
+      "geodesic_residual": 0.1558944318062728,
+      "dev_res": 0.1558944318062728
     },
     {
       "subject": "subject-2",
@@ -272,10 +279,11 @@
       "wres": -0.4770702158003744,
       "iwres": -0.13514484402510957,
       "cwres": -0.2449033704382023,
-      "pde": 0.49009896224777594,
-      "npde": -0.024820650041349174,
+      "pde": 0.49009896224777433,
+      "npde": -0.024820650041353712,
       "geometric_leverage": 0.33689233278539066,
-      "geodesic_residual": -0.13607662844420262
+      "geodesic_residual": -0.13514484402510957,
+      "dev_res": -0.13514484402510957
     },
     {
       "subject": "subject-2",
@@ -290,10 +298,11 @@
       "wres": -0.13586969320058928,
       "iwres": 0.1686909946024455,
       "cwres": 0.136953073770816,
-      "pde": 0.559405960811822,
-      "npde": 0.14946323351328203,
+      "pde": 0.5594059608264491,
+      "npde": 0.14946323355035893,
       "geometric_leverage": 0.43024524723767116,
-      "geodesic_residual": 0.16725779769625468
+      "geodesic_residual": 0.1686909946024455,
+      "dev_res": 0.1686909946024455
     },
     {
       "subject": "subject-2",
@@ -308,10 +317,11 @@
       "wres": -0.007424694366256923,
       "iwres": 0.08606731732898512,
       "cwres": -0.006955122049227288,
-      "pde": 0.5495049919547175,
-      "npde": 0.12441070352465944,
+      "pde": 0.5495049919605247,
+      "npde": 0.12441070353932915,
       "geometric_leverage": 0.862404752504419,
-      "geodesic_residual": 0.08566849235496352
+      "geodesic_residual": 0.08606731732898512,
+      "dev_res": 0.08606731732898512
     },
     {
       "subject": "subject-2",
@@ -337,7 +347,8 @@
     "npde_replicates": 100,
     "npde_seed": 20260901,
     "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
-    "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+    "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})",
+    "residual_definitions": "wres/iwres = (y - E[Y]) / sqrt(Var[Y]) with Var[Y] the exact variance of the endpoint's law (enumerated for discrete laws, integrated for continuous ones), not the inverse Fisher weight; dev_res = sign(y - IPRED) sqrt(2 [ell(y | y) - ell(y | IPRED)]) with ell(y | y) the log-likelihood of the member of the family whose mean is y (the point mass at y on the edge of a discrete support) and every residual parameter held at its fitted value; geodesic_residual = sign(y - IPRED) sqrt(2 KL(p_y || p_IPRED)) with p_y that same mean-matched member; for a Gaussian error kind both equal (y - IPRED) / sd (a log-normal one on the log scale); discrete endpoints: pit = [F(y-), F(y)] given the EBEs, rpit = u ~ U(F(y-), F(y)) (keyed by subject and source row), rpit_normal = Phi^{-1}(u); npde on a discrete endpoint uses randomized ranks (u ~ U over the ties) on the raw simulated values, with no cross-record Gaussian decorrelation"
   },
   "variability": [
     {

@@ -129,14 +129,24 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
   `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the tail it
   serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail (`F(lloq)`
   within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative precision.
-  `skew_normal`, `beta_binomial`, `shifted_binomial` and `ordered_logistic` still **reject a censored
-  record of any direction with an explicit error naming the direction**: `skew_normal`'s CDF needs
-  Owen's T function, a different special function from the incomplete gamma/beta family and out of
-  scope for issue #82 — an explicit, permanent limitation, the same treatment as the already-rejected
-  Stan families below; `beta_binomial`'s and `shifted_binomial`'s CDFs are sums that do not reduce to a
-  single regularized-incomplete-beta call the way `binomial`/`neg_binomial_2`'s do; `ordered_logistic`'s
-  "censoring" would mean a cutpoint-indexed sum of the elementary logistic CDF, a different shape of
-  computation from every other family's single-argument `F(lloq)`/`F(uloq)` and not implemented.
+  `beta_binomial`, `shifted_binomial` and `ordered_logistic` (finite supports) take their CDF as a
+  log-sum-exp of their own pmf over the support points on the correct side of the threshold, unrolled
+  into the expression graph (`ordered_logistic` is the cutpoint-indexed `expit`); a support wider than
+  512 points is not unrolled and that family **rejects a censored record of any direction with an
+  explicit error naming the direction**. `skew_normal`'s CDF `Phi(z) - 2 T(z, alpha)` needs Owen's T; it is the `ln_skew_normal_cdf` expression
+  leaf (a dual-number algorithm that switches formula by region, since `Phi - 2T` cancels exactly where `F`
+  is small, `z < 0` with `alpha > 0` and, by reflection `S(z; alpha) = F(-z; -alpha)`, the mirrored right
+  tail; those tails are integrated directly as positive terms; see `docs/model-ir.md`). It agrees with
+  80-digit quadrature to `~1e-13` relative down to `F ~ 1e-25`, and a probability below `~1e-300` is a
+  record error. Every library family now has a CDF.
+- **Generalized residuals** (issue #67). `mantra diagnostics` reports Pearson (exact variance), deviance
+  (`dev_res`), geodesic (`sign(y-IPRED) sqrt(2 KL)` to the saturated member) and randomized-PIT
+  (`pit_lower/upper`, `rpit`, `rpit_normal`) residuals for every library `distribution`,
+  `mixed_likelihood` (including hurdles), `observed_lag_likelihood` and user-defined likelihood, from the
+  declared log-density alone, so it does not depend on the censoring CDF. A
+  residual that cannot be produced (heavy-tailed variance, no finite saturated likelihood, an
+  unnormalised density, a hidden-Markov or aggregate record) is listed in `unavailable_residuals` with the
+  reason. A user-defined likelihood is simulated by inverse CDF from its declared density.
 - **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
   closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
   [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which
@@ -283,11 +293,10 @@ records. It is documented, with its evidence and a seizure-count worked example,
   structurally cannot represent without silently dropping real curvature -- proven, not merely unimplemented; only
   the dense occasion-aware carrier is available); diagnostics beyond state decoding (IWRES/CWRES/NPDE need a
   per-record residual, which a chain does not have -- state decoding's forward pseudo-residuals are the
-  chain-appropriate diagnostic instead). A discrete or `mixed_likelihood` emission still has no CDF (hence no
-  censoring, no decoding pseudo-residual there) for a family that itself has none (`skew_normal`, `beta_binomial`,
-  `shifted_binomial`, `ordered_logistic`, and a `mixed_likelihood` with a non-empty `exclude` list): the same
-  permanent/documented gap as the plain `distribution`/`mixed_likelihood` kinds, not specific to hidden-Markov
-  chains.
+  chain-appropriate diagnostic instead). A `mixed_likelihood` emission with a non-empty `exclude` list, or a
+  `beta_binomial`/`shifted_binomial` emission wider than 512 support points, has no CDF (hence no censoring, no
+  decoding pseudo-residual there): the same documented gap as the plain `distribution`/`mixed_likelihood` kinds,
+  not specific to hidden-Markov chains.
 - `hidden_markov_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Transform-both-sides (dTBS)

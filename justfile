@@ -303,6 +303,8 @@ validation:
     ./target/release/examples/diagnostics_independent_oracle_validation --npde-replicates 100
     python3 validation/scripts/verify_diagnostics_oracle.py .
     python3 validation/scripts/plot_diagnostics.py .
+    ./target/release/examples/generalized_residuals_evidence
+    python3 validation/scripts/plot_generalized_residuals.py .
     ./target/release/mantra bind-data fixtures/one_compartment_oral_iov.csv --binding fixtures/one_compartment_oral_iov.binding.json --output fixtures/one_compartment_oral_iov.events.json
     ./target/release/mantra inspect-occasions fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/formulation_occasion_schedule.json
     ./target/release/examples/iov_occasion_gallery

@@ -15,6 +15,7 @@ import pathlib
 import sys
 
 import numpy as np
+import mpmath as mp
 import scipy
 from scipy import special, stats
 
@@ -97,7 +98,39 @@ def frozen(family, p):
         return stats.binom(int(p["n"]), p["theta"], loc=1)
     if family == "discrete_uniform":
         return stats.randint(int(p["lower"]), int(p["upper"]) + 1)
+    if family == "ordered_logistic":
+        # scipy has no ordered-logistic; its finite-pmf `rv_discrete` supplies the CDF/SF by
+        # scipy's own cumulative sums, independent of production's cutpoint-indexed `expit` form.
+        K = 2 + sum(1 for key in p if key.startswith("d"))
+        ks = np.arange(1, K + 1)
+        return stats.rv_discrete(values=(ks, [np.exp(ordered_logistic_logpmf(p, k)) for k in ks]))
     return None
+
+
+def skew_normal_mass(p, y, left):
+    """`ln P(Y < y)` (`left`) or `ln P(Y > y)` of a skew-normal by 30-digit tanh-sinh quadrature of
+    its density over positive pieces, so a deep tail keeps full relative accuracy. scipy's own
+    skewnorm `logcdf`/`logsf` lose digits there (it computes `Phi - 2 T`), so the reference values
+    for this family are not scipy's."""
+    mp.mp.dps = 30
+    xi, om, al = (mp.mpf(str(p[k])) for k in ("xi", "omega", "alpha"))
+    dens = lambda t: 2 / om * mp.npdf((t - xi) / om) * mp.ncdf(al * (t - xi) / om)
+    y = mp.mpf(y)
+    # Breakpoints cluster geometrically at the threshold, where a deep-tail integrand is peaked,
+    # and the location `xi`, where the bulk is.
+    offsets = [0] + [0.002 * 1.25**k for k in range(60) if 0.002 * 1.25**k < 40] + [40]
+    sign = -1 if left else 1
+    pieces = sorted({y + sign * o * om for o in offsets} | ({xi} if min(y, y + sign * 40 * om) < xi < max(y, y + sign * 40 * om) else set()))
+    return float(mp.log(mp.quad(dens, pieces)))
+
+
+def mp_mass_between(p, lo, hi):
+    """`P(lo < Y < hi)` of a skew-normal by the same quadrature (a positive integral, not `F(hi) - F(lo)`)."""
+    mp.mp.dps = 30
+    xi, om, al = (mp.mpf(str(p[k])) for k in ("xi", "omega", "alpha"))
+    dens = lambda t: 2 / om * mp.npdf((t - xi) / om) * mp.ncdf(al * (t - xi) / om)
+    pieces = [mp.mpf(lo) + (mp.mpf(hi) - mp.mpf(lo)) * i / 16 for i in range(17)]  # moderate tails only
+    return float(mp.quad(dens, pieces))
 
 
 def ordered_logistic_logpmf(p, y):
@@ -123,7 +156,7 @@ CASES = {
     "double_exponential": [({"mu": -0.2, "sigma": 0.9}, grid(-4, 3))],
     "logistic": [({"mu": 0.5, "sigma": 1.2}, grid(-5, 6))],
     "gumbel": [({"mu": 0.5, "beta": 1.4}, grid(-2, 8))],
-    "skew_normal": [({"xi": 0.2, "omega": 1.3, "alpha": 3.0}, grid(-2, 5)), ({"xi": 0.0, "omega": 0.8, "alpha": -2.0}, grid(-3, 2))],
+    "skew_normal": [({"xi": 0.2, "omega": 1.3, "alpha": 3.0}, grid(-2, 5)), ({"xi": 0.0, "omega": 0.8, "alpha": -2.0}, grid(-3, 2)), ({"xi": -0.5, "omega": 1.1, "alpha": 0.6}, grid(-4, 4)), ({"xi": 0.0, "omega": 1.0, "alpha": 8.0}, grid(-2, 4))],
     "lognormal": [({"mu": 0.3, "sigma": 0.6}, grid(0.2, 5))],
     "gamma": [({"alpha": 2.5, "beta": 1.4}, grid(0.2, 6)), ({"alpha": 0.7, "beta": 0.9}, grid(0.1, 4))],
     "gamma_mean": [({"mu": 3.0, "alpha": 4.0}, grid(0.5, 9))],
@@ -158,11 +191,12 @@ CENSORED = {
     "gamma", "gamma_mean", "inv_gamma", "chi_square", "exponential", "weibull", "weibull_ph",
     "gompertz", "log_logistic", "frechet", "rayleigh", "pareto", "beta", "beta_proportion",
     "poisson", "neg_binomial_2", "binomial", "bernoulli", "geometric", "discrete_uniform",
+    "skew_normal", "beta_binomial", "shifted_binomial", "ordered_logistic",
 }
 
 DISCRETE = {
     "poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial",
-    "geometric", "shifted_binomial", "discrete_uniform",
+    "geometric", "shifted_binomial", "discrete_uniform", "ordered_logistic",
 }
 
 
@@ -173,8 +207,12 @@ def discrete_bounds(family, params):
     than compare against `-inf`."""
     if family in {"poisson", "neg_binomial_2", "geometric"}:
         return 0, None
-    if family == "binomial":
+    if family in {"binomial", "beta_binomial"}:
         return 0, int(params["n"])
+    if family == "shifted_binomial":
+        return 1, int(params["n"]) + 1
+    if family == "ordered_logistic":
+        return 1, 2 + sum(1 for key in params if key.startswith("d"))
     if family == "bernoulli":
         return 0, 1
     if family == "discrete_uniform":
@@ -214,6 +252,9 @@ for family, sets in CASES.items():
                         None if upper is not None and y >= upper else float(d.logsf(y))
                         for y in ys
                     ]
+            elif family == "skew_normal":
+                logcdf = [skew_normal_mass(params, y, True) for y in ys]
+                logsf = [skew_normal_mass(params, y, False) for y in ys]
             elif family in CENSORED:
                 logcdf = [float(d.logcdf(y)) for y in ys]
                 logsf = [float(d.logsf(y)) for y in ys]
@@ -239,6 +280,11 @@ for family, sets in CASES.items():
                         ]
                         for lo, hi in zip(ys[:-2], ys[2:])
                     ]
+            elif family == "skew_normal":
+                interval = [
+                    [float(lo), float(hi), float(np.log(mp_mass_between(params, lo, hi)))]
+                    for lo, hi in zip(ys[:-2], ys[2:])
+                ]
             elif family in CENSORED:
                 interval = [
                     [float(lo), float(hi), float(np.log(d.cdf(hi) - d.cdf(lo)))]

@@ -11685,7 +11685,7 @@
       "right_vs_scipy": 4.535556941797959e-16,
       "sampler": "Box-Muller normal",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.24158929183422198,
+      "sampler_statistic": 0.2415892918342285,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11883,14 +11883,14 @@
     },
     {
       "ad_error": [
-        1.015568310927749e-15,
-        4.968037203845199e-9,
-        1.1104801345523817e-9,
-        4.781812217469206e-6,
-        0.0004751279494176752
+        7.935323371115291e-16,
+        3.406056555410597e-7,
+        1.553958917400201e-6,
+        2.612916536611185e-6,
+        0.000025079135286698963
       ],
-      "cases": 2,
-      "censored_vs_scipy": null,
+      "cases": 4,
+      "censored_vs_scipy": 1.891426303566303e-14,
       "family": "skew_normal",
       "fisher": {
         "closed_form": [],
@@ -11901,23 +11901,23 @@
           "alpha"
         ]
       },
-      "has_censoring": false,
+      "has_censoring": true,
       "has_mean": true,
-      "interval_vs_scipy": null,
-      "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 2.3431220443579264e-11,
-      "nll_vs_scipy": 4.440892098500626e-16,
+      "interval_vs_scipy": 2.5684276034616418e-15,
+      "mean_vs_scipy": 5.551115123125783e-17,
+      "nll_vs_reference": 7.935323371115291e-16,
+      "nll_vs_scipy": 4.977465698557923e-16,
       "normalisation": 3.1086244689504383e-15,
       "parameters": [
         "xi",
         "omega",
         "alpha"
       ],
-      "right_vs_scipy": null,
+      "right_vs_scipy": 4.7936560823706756e-14,
       "sampler": "Azzalini construction",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 1.1358161548429757,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.33120974195614034,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
     {
@@ -11953,7 +11953,7 @@
       "right_vs_scipy": 3.260631818646575e-16,
       "sampler": "Box-Muller normal",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.38032879572141187,
+      "sampler_statistic": 0.3803287957214053,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12630,7 +12630,7 @@
         3.2993900725419856e-6
       ],
       "cases": 1,
-      "censored_vs_scipy": null,
+      "censored_vs_scipy": 8.9186491303933e-15,
       "family": "beta_binomial",
       "fisher": {
         "closed_form": [],
@@ -12640,9 +12640,9 @@
           "beta"
         ]
       },
-      "has_censoring": false,
+      "has_censoring": true,
       "has_mean": true,
-      "interval_vs_scipy": null,
+      "interval_vs_scipy": 7.323223938482938e-15,
       "mean_vs_scipy": 1.221245327087672e-16,
       "nll_vs_reference": 1.2925613046791415e-15,
       "nll_vs_scipy": 4.9352340724112855e-15,
@@ -12652,7 +12652,7 @@
         "alpha",
         "beta"
       ],
-      "right_vs_scipy": null,
+      "right_vs_scipy": 2.0818898595205846e-14,
       "sampler": "beta-binomial mixture",
       "sampler_limit": 1.0,
       "sampler_statistic": 0.21728674316068153,
@@ -12703,7 +12703,7 @@
         4.105387036990038e-7
       ],
       "cases": 1,
-      "censored_vs_scipy": null,
+      "censored_vs_scipy": 2.060851489460447e-15,
       "family": "shifted_binomial",
       "fisher": {
         "closed_form": [
@@ -12712,9 +12712,9 @@
         "max_relative_error": 3.240722031842974e-8,
         "unsupported": []
       },
-      "has_censoring": false,
+      "has_censoring": true,
       "has_mean": true,
-      "interval_vs_scipy": null,
+      "interval_vs_scipy": 2.6645352591003757e-15,
       "mean_vs_scipy": 0.0,
       "nll_vs_reference": 2.091471185902934e-15,
       "nll_vs_scipy": 2.2816049300759276e-15,
@@ -12723,7 +12723,7 @@
         "n",
         "theta"
       ],
-      "right_vs_scipy": null,
+      "right_vs_scipy": 2.55351295663786e-15,
       "sampler": "1 + Knuth beta splitting",
       "sampler_limit": 1.0,
       "sampler_statistic": 0.14146466719717618,
@@ -12767,7 +12767,7 @@
         1.558328979189838e-7
       ],
       "cases": 1,
-      "censored_vs_scipy": null,
+      "censored_vs_scipy": 5.551115123125783e-17,
       "family": "ordered_logistic",
       "fisher": {
         "closed_form": [],
@@ -12779,9 +12779,9 @@
           "d3"
         ]
       },
-      "has_censoring": false,
+      "has_censoring": true,
       "has_mean": false,
-      "interval_vs_scipy": null,
+      "interval_vs_scipy": 1.1102230246251565e-16,
       "mean_vs_scipy": null,
       "nll_vs_reference": 2.1402138195536772e-16,
       "nll_vs_scipy": 2.1402138195536772e-16,
@@ -12792,7 +12792,7 @@
         "d2",
         "d3"
       ],
-      "right_vs_scipy": null,
+      "right_vs_scipy": 2.220446049250313e-16,
       "sampler": "latent logistic + cutpoints",
       "sampler_limit": 1.0,
       "sampler_statistic": 0.0005197981585440892,
@@ -17567,5 +17567,5 @@
   ],
   "sampler_draws": 25000,
   "schema": "mantra.likelihood-library-evidence/v1",
-  "scipy_grid_cases": 42
+  "scipy_grid_cases": 44
 }

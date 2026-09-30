@@ -261,6 +261,16 @@ pub fn sample_aggregate_summary(
                 .into(),
         )
     })?;
+    // A user-authored term's density reads the record's declared statistics (`summary`,
+    // `has_summary`), which the record-free law behind `sample_observation_noise_with_lag` does not
+    // have, so its reported value keeps the Gaussian draw around the prediction with the model's
+    // Fisher-weight variance (the behaviour this path has always had).
+    if let ResidualError::Custom(custom) = value_residual {
+        if matches!(custom.family, LikelihoodFamily::UserDefined) {
+            let variance = value_residual.variance(prediction, record.lag);
+            return Ok(prediction + variance.sqrt() * rng.sample_standard_normal());
+        }
+    }
     sample_observation_noise_with_lag(value_residual, prediction, record.lag, rng)
 }
 
@@ -354,14 +364,18 @@ pub fn sample_observation_noise_with_lag(
 record at a time"
                     .into(),
             )),
-            // A user-authored likelihood has no declared sampler. This Gaussian draw around the
-            // prediction with the model's Fisher-weight variance has always been the behaviour for
-            // plain `custom`, and is kept unchanged here; it is not the distribution the
-            // likelihood expressions encode. Built-in and library families never reach this arm.
+            // A user-authored likelihood declares no sampler, so it is drawn by inverse CDF from
+            // the density it does declare (`observation_law`). An unnormalised or unlocatable
+            // density is an explicit error, never a Gaussian stand-in.
             LikelihoodFamily::UserDefined => {
-                let variance = residual.variance(prediction, lag);
-                let z = rng.sample_standard_normal();
-                Ok(prediction + variance.sqrt() * z)
+                let u = rng.sample_uniform().clamp(1e-12, 1.0 - 1e-12);
+                crate::observation_law::ObservationLaw::new(residual, prediction, lag)
+                    .quantile(u)
+                    .map_err(|reason| {
+                        MantraError::Unsupported(format!(
+                            "cannot sample a user-defined likelihood: {reason}"
+                        ))
+                    })
             }
         },
     }

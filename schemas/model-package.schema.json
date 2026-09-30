@@ -1619,6 +1619,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "`ln F(z; alpha)`, the log CDF of the standard skew-normal `F(z; alpha) = Phi(z) - 2 T(z, alpha)`\n(issue #67), which gives the `skew_normal` distribution its left, right and interval\ncensoring; the survival function is the same operator at `(-z, -alpha)`. A leaf because the\naccurate evaluation switches formula across `(z, alpha)` to avoid the cancellation in\n`Phi - 2 T`, which a graph of elementary operators cannot do (a `select` may not read a\nparameter); the algorithm is differentiated as written, so it carries every derivative\norder. Requires finite arguments; a `F` that underflows (`< ~1e-300`) is a domain error.\nUsed by `Cdf` construction, not directly authored by a model.",
+          "properties": {
+            "alpha": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_skew_normal_cdf",
+              "type": "string"
+            },
+            "z": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "z",
+            "alpha"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "`ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor\nunderflows; its derivative is the softmax of the arguments. Requires at least one argument.",
           "properties": {
             "args": {

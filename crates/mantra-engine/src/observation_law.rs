@@ -180,6 +180,17 @@ impl<'a> ObservationLaw<'a> {
 
     fn table_at(&self, prediction: f64) -> Result<PmfTable, Unavailable> {
         let pmf = |k: i64| self.log_pdf_at(prediction, k as f64).map_or(0.0, f64::exp);
+        // The built-in Bernoulli-logit density is written for `y in {0, 1}` without a support
+        // guard, so enumerating the integers would sum a non-density: its support is declared here.
+        if matches!(
+            self.custom().map(|c| &c.family),
+            Ok(LikelihoodFamily::BernoulliLogit)
+        ) {
+            return Ok(PmfTable {
+                lo: 0,
+                probs: vec![pmf(0), pmf(1)],
+            });
+        }
         let mut lo = None;
         for k in -2..=2 {
             if pmf(k) > 0.0 {
@@ -237,6 +248,29 @@ impl<'a> ObservationLaw<'a> {
         let table = self.pmf_table()?;
         let k = y.round() as i64;
         Ok((table.cdf_left(k), table.cdf(k)))
+    }
+
+    /// The inverse CDF at `u` in `(0, 1)`: the draw a uniform variate `u` produces from this law.
+    /// A user-authored likelihood declares no sampler, so simulation (and the simulation-based NPDE)
+    /// draws from the density it does declare.
+    pub fn quantile(&self, u: f64) -> Result<f64, Unavailable> {
+        if !(u > 0.0 && u < 1.0) {
+            return Err(format!("quantile level {u} is outside (0, 1)"));
+        }
+        match self.support()? {
+            Support::Discrete => {
+                let table = self.pmf_table()?;
+                let mut cumulative = 0.0;
+                for (i, p) in table.probs.iter().enumerate() {
+                    cumulative += p;
+                    if u <= cumulative {
+                        return Ok((table.lo + i as i64) as f64);
+                    }
+                }
+                Ok(table.hi() as f64)
+            }
+            Support::Continuous => self.integrator(self.prediction)?.quantile(u),
+        }
     }
 
     /// The variance of `Y | prediction`.
@@ -299,38 +333,8 @@ impl<'a> ObservationLaw<'a> {
             return Err("the observation is outside the support at every prediction".into());
         }
         let last = offsets.len() - 1;
-        // The maximum sits on the edge of the searched (finite) domain or of the parameter's own
-        // domain: a supremum at the boundary or at infinity. Walk to a domain boundary first, so a
-        // limit such as `lambda -> 0` is evaluated where it is approached, not at a coarse sample.
-        let edge_value = if best == 0 || best == last {
-            Some(values[best])
-        } else {
-            let (before, after) = (values[best - 1], values[best + 1]);
-            let infeasible = if !before.is_finite() {
-                Some(base + offsets[best - 1])
-            } else if !after.is_finite() {
-                Some(base + offsets[best + 1])
-            } else {
-                None
-            };
-            infeasible.map(|bad| {
-                let (mut good, mut bad) = (base + offsets[best], bad);
-                for _ in 0..200 {
-                    let mid = 0.5 * (good + bad);
-                    if mid == good || mid == bad {
-                        break;
-                    }
-                    if f(mid).is_finite() {
-                        good = mid;
-                    } else {
-                        bad = mid;
-                    }
-                }
-                f(good)
-            })
-        };
-        if let Some(value) = edge_value {
-            return match support {
+        let boundary = |value: f64| -> Result<Saturated, Unavailable> {
+            match support {
                 Support::Discrete if value > -1e-9 => Ok(Saturated::PointMass),
                 Support::Discrete => Err(
                     "the saturated likelihood is approached only at a boundary and is not one"
@@ -340,10 +344,42 @@ impl<'a> ObservationLaw<'a> {
                     "the saturated likelihood is approached only at a boundary or at infinity"
                         .into(),
                 ),
-            };
+            }
+        };
+        // The maximum sits on the edge of the searched (finite) grid: a supremum at infinity.
+        if best == 0 || best == last {
+            return boundary(values[best]);
         }
-        // Golden-section refinement between the neighbouring samples.
-        let (mut lo, mut hi) = (base + offsets[best - 1], base + offsets[best + 1]);
+        // A neighbouring sample outside the parameter's domain only says the domain ends between
+        // the samples: walk to that boundary so the bracket is feasible, and remember its value so
+        // a supremum that really is approached there (`lambda -> 0` for `y = 0`) is still found.
+        let mut lo = base + offsets[best - 1];
+        let mut hi = base + offsets[best + 1];
+        let walk = |good: f64, bad: f64| {
+            let (mut good, mut bad) = (good, bad);
+            for _ in 0..200 {
+                let mid = 0.5 * (good + bad);
+                if mid == good || mid == bad {
+                    break;
+                }
+                if f(mid).is_finite() {
+                    good = mid;
+                } else {
+                    bad = mid;
+                }
+            }
+            good
+        };
+        let mut boundary_value = f64::NEG_INFINITY;
+        if !f(lo).is_finite() {
+            lo = walk(base + offsets[best], lo);
+            boundary_value = boundary_value.max(f(lo));
+        }
+        if !f(hi).is_finite() {
+            hi = walk(base + offsets[best], hi);
+            boundary_value = boundary_value.max(f(hi));
+        }
+        // Golden-section refinement of the bracket.
         let phi = 0.618_033_988_749_894_9;
         let (mut x1, mut x2) = (hi - phi * (hi - lo), lo + phi * (hi - lo));
         let (mut f1, mut f2) = (f(x1), f(x2));
@@ -365,6 +401,10 @@ impl<'a> ObservationLaw<'a> {
         let mut p = 0.5 * (lo + hi);
         if f(p) < values[best] {
             p = base + offsets[best];
+        }
+        // The supremum is at the domain boundary when nothing interior beats it.
+        if boundary_value.is_finite() && boundary_value >= f(p) - 1e-12 {
+            return boundary(boundary_value);
         }
         if support == Support::Discrete && f(p) > -1e-12 {
             return Ok(Saturated::PointMass);
@@ -597,6 +637,46 @@ impl<'a> Integrator<'a> {
             });
         }
         Err("could not locate the density's support".into())
+    }
+
+    /// The inverse CDF at `u`, from the cumulative trapezoid over the grid, linearly interpolated
+    /// in `y` between grid points.
+    fn quantile(&self, u: f64) -> Result<f64, Unavailable> {
+        let mut cumulative = Vec::with_capacity(GRID_POINTS);
+        let mut points = Vec::with_capacity(GRID_POINTS);
+        let mut total = 0.0;
+        let mut previous: Option<(f64, f64)> = None;
+        for i in 0..GRID_POINTS {
+            let t = self.t_lo + i as f64 * self.h;
+            let (y, p, dy_dt) = self.density(t);
+            let flux = p * dy_dt;
+            if let Some((_, before)) = previous {
+                total += 0.5 * (before + flux) * self.h;
+            }
+            previous = Some((y, flux));
+            cumulative.push(total);
+            points.push(y);
+        }
+        if !(total.is_finite() && total > 0.0) {
+            return Err("the density has no mass on the located support".into());
+        }
+        if (total - 1.0).abs() > 1e-3 {
+            return Err(format!(
+                "the density does not integrate to one (mass {total:.6}); an unnormalised \
+                 likelihood cannot be sampled"
+            ));
+        }
+        let target = u * total;
+        let k = cumulative
+            .partition_point(|c| *c < target)
+            .clamp(1, GRID_POINTS - 1);
+        let (c0, c1) = (cumulative[k - 1], cumulative[k]);
+        let w = if c1 > c0 {
+            (target - c0) / (c1 - c0)
+        } else {
+            0.0
+        };
+        Ok(points[k - 1] + w.clamp(0.0, 1.0) * (points[k] - points[k - 1]))
     }
 
     /// `int f(y, p(y)) p(y) dy`.

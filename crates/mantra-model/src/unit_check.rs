@@ -258,6 +258,13 @@ impl Checker<'_> {
                 }
                 dimensionless
             }
+            E::LnSkewNormalCdf { z, alpha } => {
+                for e in [z, alpha] {
+                    let t = self.infer(e)?;
+                    self.require_dimensionless("skew-normal cdf", t)?;
+                }
+                dimensionless
+            }
             E::LgammaIx { x, a, b } | E::LnLgammaIx { x, a, b } => {
                 for e in [x, a, b] {
                     let t = self.infer(e)?;

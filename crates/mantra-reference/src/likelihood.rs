@@ -18,66 +18,19 @@ pub fn reference_standard_normal_pdf(t: f64) -> f64 {
     (-0.5 * t * t).exp() / (2.0 * PI).sqrt()
 }
 
-/// Adaptive Simpson's rule numerical integration over [a, b].
-fn simpson_quadrature<F>(f: &F, a: f64, b: f64, eps: f64, depth: usize) -> f64
-where
-    F: Fn(f64) -> f64,
-{
-    let c = 0.5 * (a + b);
-    let h = b - a;
-    let fa = f(a);
-    let fb = f(b);
-    let fc = f(c);
-    let whole = (h / 6.0) * (fa + 4.0 * fc + fb);
-    simpson_step(f, a, b, eps, whole, fa, fb, fc, depth)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn simpson_step<F>(
-    f: &F,
-    a: f64,
-    b: f64,
-    eps: f64,
-    whole: f64,
-    fa: f64,
-    fb: f64,
-    fc: f64,
-    depth: usize,
-) -> f64
-where
-    F: Fn(f64) -> f64,
-{
-    let c = 0.5 * (a + b);
-    let d = 0.5 * (a + c);
-    let e = 0.5 * (c + b);
-    let fd = f(d);
-    let fe = f(e);
-    let left = (c - a) / 6.0 * (fa + 4.0 * fd + fc);
-    let right = (b - c) / 6.0 * (fc + 4.0 * fe + fb);
-    let delta = left + right - whole;
-    if depth == 0 || delta.abs() <= 15.0 * eps {
-        left + right + delta / 15.0
-    } else {
-        simpson_step(f, a, c, 0.5 * eps, left, fa, fc, fd, depth - 1)
-            + simpson_step(f, c, b, 0.5 * eps, right, fc, fb, fe, depth - 1)
-    }
-}
-
 /// Upper tail of standard normal distribution via Laplace continued fraction:
 /// Q(x) = integral_x^inf phi(t) dt.
 fn normal_tail_continued_fraction(x: f64) -> f64 {
     let mut f = 0.0;
-    for k in (1..=50).rev() {
+    for k in (1..=400).rev() {
         f = (k as f64) / (x + f);
     }
     reference_standard_normal_pdf(x) / (x + f)
 }
 
-/// Independent numerical quadrature evaluation of the standard normal CDF:
-/// Phi(z) = 0.5 + integral_0^z phi(t) dt.
-///
-/// Uses adaptive Simpson numerical quadrature for central values and Laplace continued fraction
-/// for extreme tails, providing an algorithmically independent and numerically stable oracle.
+/// Independent evaluation of the standard normal CDF from its Maclaurin series
+/// (`Phi(z) = 1/2 + phi(z) sum z^(2k+1) / (2k+1)!!`) for `|z| <= 2.5` and the Laplace continued
+/// fraction for the tails, accurate to `~1e-14` relative in the left tail down to `Phi(-37)`.
 pub fn reference_normal_cdf(z: f64) -> f64 {
     if z.is_nan() {
         return f64::NAN;
@@ -88,22 +41,24 @@ pub fn reference_normal_cdf(z: f64) -> f64 {
     if z <= -37.0 {
         return 0.0;
     }
-    if z.abs() > 5.0 {
+    if z.abs() > 2.5 {
         let tail = normal_tail_continued_fraction(z.abs());
         if z > 0.0 {
             1.0 - tail
         } else {
             tail
         }
-    } else if z == 0.0 {
-        0.5
     } else {
-        let integral = simpson_quadrature(&reference_standard_normal_pdf, 0.0, z.abs(), 1e-12, 20);
-        if z > 0.0 {
-            0.5 + integral
-        } else {
-            0.5 - integral
+        // Maclaurin series of the error function, `Phi(z) = 1/2 + phi(z) sum z^(2k+1) / (2k+1)!!`:
+        // every term is positive for `z > 0`, and for `z < 0` the cancellation against `1/2` costs
+        // at most a factor `~1/Phi(-2.5) ~ 160` of the `1e-16` rounding.
+        let (mut term, mut total, mut k) = (z, z, 0.0_f64);
+        while term.abs() > 1e-18 * total.abs() && k < 200.0 {
+            k += 1.0;
+            term *= z * z / (2.0 * k + 1.0);
+            total += term;
         }
+        0.5 + reference_standard_normal_pdf(z) * total
     }
 }
 

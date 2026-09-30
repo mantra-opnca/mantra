@@ -228,9 +228,10 @@ fn censored_derivatives_are_exact_through_the_joint_and_third_order_paths() {
 /// usable as a censored emission automatically -- no hidden-Markov-specific code needed. This
 /// scenario's emissions were `poisson`, deliberately chosen as "a discrete emission without a CDF"
 /// when this test was written (stage 7g); now that `poisson` has one, the record is scored, not
-/// rejected. A family that still genuinely lacks a CDF (`skew_normal`, `beta_binomial`) is checked
-/// once at the family level, not per consumer kind: `censoring_direction.rs`'s
-/// `a_family_without_a_cdf_rejects_every_direction_by_name`.
+/// rejected. Every library family now has a CDF (issue #67 closed `skew_normal`, `beta_binomial`,
+/// `shifted_binomial` and `ordered_logistic`); the one remaining rejection, a finite support wider
+/// than the unrolling limit, is checked once at the family level, not per consumer kind:
+/// `censoring_direction.rs`'s `a_family_without_a_cdf_rejects_every_direction_by_name`.
 #[test]
 fn a_discrete_emission_with_a_cdf_scores_a_censored_record() {
     let scenario = two_state();

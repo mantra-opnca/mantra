@@ -19,6 +19,7 @@ both tails); `sqrt`, `abs`, `negate`, `pow`,
 (`ln B(a, b)`), `lgamma_p`/`lgamma_q` (the regularized lower/upper incomplete gamma functions
 `P(a, x)`/`Q(a, x) = 1 - P(a, x)`), `lgamma_ix` (the regularized incomplete beta function
 `I_x(a, b)`) and their log-space-native siblings `ln_lgamma_p`/`ln_lgamma_q`/`ln_lgamma_ix`
+and `ln_skew_normal_cdf` (`ln F(z; alpha)`, the skew-normal log CDF, issue #67)
 (never authored directly, produced only by the compiler's own `Cdf` construction) — issue #82,
 stages 8a/8e; see below for why they propagate derivatives differently from every other operator
 here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
@@ -90,6 +91,16 @@ stay finite deep in a tail where `lgamma_p(a, x).log()` would underflow to an ex
 `log`'s own domain check — not a rare pathology: a family's observed value looking "surprising"
 under a trial parameter is routine during a conditional-mode search or a genuinely mismatched fit.
 Same domain requirements and derivative-propagation technique as `lgamma_p`/`lgamma_q`/`lgamma_ix`.
+
+`ln_skew_normal_cdf(z, alpha)` (issue #67) is `ln F(z; alpha)` for the standard skew-normal
+`F = Phi(z) - 2 T(z, alpha)` (Owen's T); the survival function is the same operator at
+`(-z, -alpha)`. It is a leaf because the accurate evaluation changes formula across `(z, alpha)` —
+`Phi - 2 T` cancels exactly where `F` is small, so that tail is integrated directly as positive terms —
+and a graph of elementary operators cannot switch formula on a parameter (a `select` may read only data).
+The algorithm is written once over the dual-number types, branching on plain values across regions where
+the function it computes is smooth, so every derivative order is the derivative of the algorithm itself
+and the scalar value is the same code. It agrees with 80-digit quadrature to `~1e-13` relative down to
+`F ~ 1e-25`; a value below `~1e-300` is a domain error like any other `ln` of an underflowed probability.
 They are never authored directly by a model; the compiler produces them only when building a
 family's `Cdf` for censoring.
 
@@ -121,7 +132,7 @@ imputed covariate is rejected explicitly at compile time (`reject_smooth_covaria
 a smooth covariate can cross its threshold at an undeclared instant mid-segment, which nothing in
 the tape/solver detects (no root-finding is wired into the ordinary segment drivers) — declare
 the covariate `step_forward`/`step_backward` instead. `lbeta`, `lgamma_p`, `lgamma_q`,
-`lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, and `logsumexp` remain legal only
+`lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, `ln_skew_normal_cdf`, and `logsumexp` remain legal only
 inside likelihood expressions. `trigamma` has no such restriction: like `lgamma`/`digamma`, it is
 legal anywhere an expression is.
 

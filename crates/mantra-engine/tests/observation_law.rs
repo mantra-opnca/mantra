@@ -491,3 +491,100 @@ fn the_normal_score_matches_third_party_quantiles() {
         assert!((production - reference).abs() < 1e-5, "{u}");
     }
 }
+
+/// The same law under the `UserDefined` tag, so `sample_observation_noise_with_lag` takes the arm a
+/// user-authored likelihood takes (no declared sampler).
+fn as_user_defined(residual: ResidualError) -> ResidualError {
+    match residual {
+        ResidualError::Custom(mut custom) => {
+            custom.family = LikelihoodFamily::UserDefined;
+            ResidualError::Custom(custom)
+        }
+        other => other,
+    }
+}
+
+#[test]
+fn user_defined_discrete_likelihood_is_sampled_from_its_own_pmf_not_a_gaussian() {
+    // Fails under the former Gaussian stand-in: a Gaussian draw is neither integer-valued nor has
+    // the Poisson zero mass exp(-lambda).
+    let lambda = 2.4_f64;
+    let residual = as_user_defined(law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]));
+    let mut rng = KeyedRng::new(31, None, 0, "user-sampler", "y");
+    let n = 60_000;
+    let draws: Vec<f64> = (0..n)
+        .map(|_| {
+            mantra_engine::simulate::sample_observation_noise_with_lag(
+                &residual,
+                lambda.ln(),
+                None,
+                &mut rng,
+            )
+            .unwrap()
+        })
+        .collect();
+    assert!(draws.iter().all(|y| *y >= 0.0 && *y == y.round()));
+    let mut counts = [0usize; 12];
+    for y in &draws {
+        counts[(*y as usize).min(11)] += 1;
+    }
+    let mut pmf = lambda.exp().recip();
+    let mut chi2 = 0.0;
+    let mut tail = 1.0;
+    for (k, &observed) in counts.iter().enumerate().take(11) {
+        let expected = pmf * n as f64;
+        chi2 += (observed as f64 - expected).powi(2) / expected;
+        tail -= pmf;
+        pmf *= lambda / (k as f64 + 1.0);
+    }
+    chi2 += (counts[11] as f64 - tail * n as f64).powi(2) / (tail * n as f64);
+    // 11 degrees of freedom: the 99.9th percentile is 31.3.
+    assert!(chi2 < 31.3, "chi-square {chi2}");
+}
+
+#[test]
+fn user_defined_continuous_likelihood_is_sampled_with_the_exact_gamma_moments() {
+    let (alpha, beta) = (2.5_f64, 0.8_f64);
+    let residual = as_user_defined(law_for(
+        F::Gamma,
+        "beta",
+        ParameterLink::Log,
+        &[],
+        &[("alpha", alpha)],
+    ));
+    let mut rng = KeyedRng::new(32, None, 0, "user-sampler", "y");
+    // Each continuous draw relocates and integrates the density (~1 ms), hence the modest n.
+    let n = 4_000;
+    let draws: Vec<f64> = (0..n)
+        .map(|_| {
+            mantra_engine::simulate::sample_observation_noise_with_lag(
+                &residual,
+                beta.ln(),
+                None,
+                &mut rng,
+            )
+            .unwrap()
+        })
+        .collect();
+    let mean = draws.iter().sum::<f64>() / n as f64;
+    let var = draws.iter().map(|y| (y - mean).powi(2)).sum::<f64>() / n as f64;
+    assert!(draws.iter().all(|y| *y > 0.0));
+    let (m, v) = (alpha / beta, alpha / (beta * beta));
+    assert!((mean - m).abs() < 0.03 * m, "mean {mean} vs {m}");
+    assert!((var - v).abs() < 0.12 * v, "variance {var} vs {v}");
+}
+
+#[test]
+fn saturated_search_finds_an_interior_maximum_when_the_neighbouring_sample_leaves_the_domain() {
+    // A Poisson bound to its rate through the identity link has a domain that ends at zero. With a
+    // prediction of 5 and y = 1 the geometric offset grid straddles the maximum at 1 with a sample
+    // below zero; reading that infeasible sample as "the supremum is at the boundary" made the
+    // deviance unavailable for every prediction a few times larger than the observation.
+    for (mu, y) in [(5.0_f64, 1.0_f64), (9.0, 2.0), (30.0, 3.0), (4.0, 0.0)] {
+        let residual = law_for(F::Poisson, "lambda", ParameterLink::Identity, &[], &[]);
+        let law = ObservationLaw::new(&residual, mu, None);
+        let expected = reference_poisson_unit_deviance(y, mu);
+        assert_close(law.unit_deviance(y).unwrap(), expected, 1e-9, "deviance");
+        assert_close(law.twice_kl(y).unwrap(), expected, 1e-7, "2 KL");
+    }
+}

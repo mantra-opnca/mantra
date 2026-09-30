@@ -15,11 +15,13 @@ the escape hatch for anything the library does not cover.
   of their declared domain (stage 1), a probability or a shift is a legal residual parameter.
 - Data outside a family's support is a **record error**, never a silently wrong finite value.
 - A family with a closed-form CDF scores left, right and interval-censored records (issue #82,
-  stages 4 and 8); every library family has one now except `skew_normal` (needs Owen's T function),
-  `beta_binomial` and `shifted_binomial` (their CDFs are sums that do not reduce to a single
-  regularized-incomplete-beta call), and `ordered_logistic` (its "censoring" would be a
-  cutpoint-indexed sum, a different shape of computation) — those **reject a censored record of any
-  direction explicitly** rather than approximating the CDF.
+  stages 4 and 8; issue #67 closed the last four): every library family has one. `beta_binomial`,
+  `shifted_binomial` and `ordered_logistic` take theirs as a log-sum-exp of their own pmf (the
+  cutpoint-indexed `expit` for the ordinal), and `skew_normal` from Owen's T (the
+  `ln_skew_normal_cdf` leaf), with the cancelling `z < 0, alpha > 0` tail integrated directly as positive
+  terms; its reference values are 30-digit quadrature, since scipy's own `skewnorm.logcdf` loses digits in
+  that tail. A finite support wider than 512 points is not unrolled and **rejects a censored record
+  of any direction explicitly** rather than approximating the CDF.
 - Every family declares whether a closed-form Fisher weight exists for the parameter the prediction
   drives; where it does not, expected-information consumers reject it (`Unsupported`) instead of
   inheriting a default weight.
@@ -101,7 +103,7 @@ One row per family, Stan names and parametrisation (`weibull_ph`, `gompertz` and
 | `double_exponential` | mu, sigma | real line | all three | yes | mu | inverse CDF |
 | `logistic` | mu, sigma | real line | all three | yes | mu | inverse CDF |
 | `gumbel` | mu, beta | real line | all three | yes | mu | inverse CDF |
-| `skew_normal` | xi, omega, alpha | real line | rejected | yes | none | Azzalini construction |
+| `skew_normal` | xi, omega, alpha | real line | all three | yes | none | Azzalini construction |
 | `lognormal` | mu, sigma | y > 0 | all three | yes | mu, sigma | Box-Muller normal |
 | `gamma` | alpha, beta | y > 0 | all three | yes | beta | Marsaglia-Tsang gamma |
 | `gamma_mean` | mu, alpha | y > 0 | all three | yes | mu | Marsaglia-Tsang gamma |
@@ -121,15 +123,15 @@ One row per family, Stan names and parametrisation (`weibull_ph`, `gompertz` and
 | `neg_binomial_2` | mu, phi | integer y >= 0 | all three | yes | mu | gamma-Poisson mixture |
 | `binomial` | n, theta | integer 0 <= y <= n | all three | yes | theta | Knuth beta splitting |
 | `bernoulli` | theta | y in {0, 1} | all three | yes | theta | uniform inversion |
-| `beta_binomial` | n, alpha, beta | integer 0 <= y <= n | rejected | yes | none | beta-binomial mixture |
+| `beta_binomial` | n, alpha, beta | integer 0 <= y <= n | all three | yes | none | beta-binomial mixture |
 | `geometric` | p | integer y >= 0 | all three | yes | p | inverse CDF |
-| `shifted_binomial` | n, theta | integer 1 <= y <= n + 1 | rejected | yes | theta | 1 + Knuth beta splitting |
+| `shifted_binomial` | n, theta | integer 1 <= y <= n + 1 | all three | yes | theta | 1 + Knuth beta splitting |
 | `discrete_uniform` | lower, upper | integer lower <= y <= upper | all three | yes | none | uniform inversion |
-| `ordered_logistic` | eta, c1, d2, d3 | integer 1 <= y <= K | rejected | none | none | latent logistic + cutpoints |
+| `ordered_logistic` | eta, c1, d2, d3 | integer 1 <= y <= K | all three | none | none | latent logistic + cutpoints |
 
 ### Accuracy against scipy, the independent oracle and quadrature
 
-Largest error over each family's scipy cases (42 cases in all). *nll* is the negative log-density/mass; *left*, *right* and *interval* the censored contributions `-ln P(Y < lloq)`, `-ln P(Y > uloq)` and `-ln P(lloq < Y < uloq)`; *AD dk* the exact AD derivative of order k with respect to the prediction against Richardson-extrapolated stencils of the oracle; *norm.* is `|integral - 1|`; *Fisher* the closed-form weight against `E[score^2]` by quadrature; *sampler* the goodness-of-fit statistic divided by its pass limit (25,000 draws; below 1 passes).
+Largest error over each family's scipy cases (44 cases in all). *nll* is the negative log-density/mass; *left*, *right* and *interval* the censored contributions `-ln P(Y < lloq)`, `-ln P(Y > uloq)` and `-ln P(lloq < Y < uloq)`; *AD dk* the exact AD derivative of order k with respect to the prediction against Richardson-extrapolated stencils of the oracle; *norm.* is `|integral - 1|`; *Fisher* the closed-form weight against `E[score^2]` by quadrature; *sampler* the goodness-of-fit statistic divided by its pass limit (25,000 draws; below 1 passes).
 
 | family | nll vs scipy | nll vs oracle | left vs scipy | right vs scipy | interval vs scipy | mean vs scipy | AD d1 | AD d2 | AD d3 | AD d4 | norm. | Fisher | sampler |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -139,7 +141,7 @@ Largest error over each family's scipy cases (42 cases in all). *nll* is the neg
 | `double_exponential` | 2.0e-16 | 2.0e-16 | 1.2e-16 | 0 | 4.4e-16 | 0 | 7.0e-14 | 1.2e-11 | 2.4e-09 | 2.4e-07 | 5.4e-07 | 5.4e-07 | 0.52 |
 | `logistic` | 1.2e-16 | 1.7e-16 | 8.7e-17 | 8.7e-17 | 1.8e-16 | 0 | 3.0e-11 | 1.4e-11 | 1.5e-09 | 1.9e-07 | 7.3e-15 | 1.1e-10 | 0.35 |
 | `gumbel` | 1.4e-16 | 0 | 0 | 1.7e-16 | 1.1e-15 | 0 | 1.0e-10 | 2.8e-11 | 5.5e-10 | 1.2e-07 | 3.8e-15 | 8.7e-10 | 0.46 |
-| `skew_normal` | 4.4e-16 | 2.3e-11 | n/a | n/a | n/a | 0 | 5.0e-09 | 1.1e-09 | 4.8e-06 | 4.8e-04 | 3.1e-15 | n/a | 0.23 |
+| `skew_normal` | 5.0e-16 | 7.9e-16 | 1.9e-14 | 4.8e-14 | 2.6e-15 | 5.6e-17 | 3.4e-07 | 1.6e-06 | 2.6e-06 | 2.5e-05 | 3.1e-15 | n/a | 0.33 |
 | `lognormal` | 3.4e-16 | 1.2e-16 | 5.4e-16 | 3.3e-16 | 1.1e-15 | 0 | 1.7e-14 | 2.5e-12 | 1.8e-09 | 5.3e-07 | 8.9e-16 | 1.1e-07 | 0.38 |
 | `gamma` | 1.8e-15 | 4.4e-16 | 1.7e-15 | 2.5e-15 | 3.7e-15 | 1.1e-16 | 2.5e-09 | 1.1e-09 | 5.6e-09 | 4.7e-07 | 7.0e-13 | 3.3e-09 | 0.38 |
 | `gamma_mean` | 5.8e-16 | 3.9e-16 | 4.8e-16 | 6.9e-16 | 8.7e-16 | 0 | 1.6e-09 | 1.1e-10 | 1.1e-09 | 7.7e-07 | 9.3e-15 | 3.3e-09 | 0.32 |
@@ -159,11 +161,11 @@ Largest error over each family's scipy cases (42 cases in all). *nll* is the neg
 | `neg_binomial_2` | 2.8e-15 | 3.9e-16 | 2.7e-15 | 4.5e-15 | 9.4e-15 | 7.4e-16 | 4.9e-10 | 1.2e-10 | 6.2e-09 | 1.1e-06 | 5.6e-16 | 3.8e-09 | 0.49 |
 | `binomial` | 6.7e-15 | 5.4e-15 | 4.1e-15 | 5.6e-15 | 6.2e-15 | 0 | 3.9e-10 | 4.9e-11 | 5.7e-09 | 1.4e-06 | 5.9e-15 | 4.1e-08 | 0.16 |
 | `bernoulli` | 0 | 0 | 0 | 0 | n/a | 0 | 4.3e-11 | 1.9e-12 | 6.5e-10 | 6.2e-08 | 0 | 5.6e-08 | 0.16 |
-| `beta_binomial` | 4.9e-15 | 1.3e-15 | n/a | n/a | n/a | 1.2e-16 | 3.3e-10 | 2.2e-10 | 8.8e-09 | 3.3e-06 | 4.9e-15 | n/a | 0.22 |
+| `beta_binomial` | 4.9e-15 | 1.3e-15 | 8.9e-15 | 2.1e-14 | 7.3e-15 | 1.2e-16 | 3.3e-10 | 2.2e-10 | 8.8e-09 | 3.3e-06 | 4.9e-15 | n/a | 0.22 |
 | `geometric` | 4.0e-16 | 2.0e-16 | 1.7e-16 | 2.0e-16 | 9.0e-16 | 0 | 2.9e-10 | 2.2e-11 | 4.9e-09 | 7.6e-07 | 0 | 1.3e-08 | 0.35 |
-| `shifted_binomial` | 2.3e-15 | 2.1e-15 | n/a | n/a | n/a | 0 | 1.8e-10 | 8.3e-11 | 3.4e-09 | 4.1e-07 | 2.0e-15 | 3.2e-08 | 0.14 |
+| `shifted_binomial` | 2.3e-15 | 2.1e-15 | 2.1e-15 | 2.6e-15 | 2.7e-15 | 0 | 1.8e-10 | 8.3e-11 | 3.4e-09 | 4.1e-07 | 2.0e-15 | 3.2e-08 | 0.14 |
 | `discrete_uniform` | 0 | 0 | 0 | 1.4e-16 | 0 | 0 | n/a | n/a | n/a | n/a | 0 | n/a | 0.16 |
-| `ordered_logistic` | 2.1e-16 | 2.1e-16 | n/a | n/a | n/a | n/a | 3.9e-11 | 1.4e-11 | 1.4e-10 | 1.6e-07 | 0 | n/a | 0.00 |
+| `ordered_logistic` | 2.1e-16 | 2.1e-16 | 5.6e-17 | 2.2e-16 | 1.1e-16 | n/a | 3.9e-11 | 1.4e-11 | 1.4e-10 | 1.6e-07 | 0 | n/a | 0.00 |
 
 ### Parameter recovery through the production optimizers
 

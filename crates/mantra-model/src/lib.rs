@@ -7,6 +7,7 @@ pub mod held;
 mod higher_order_dual;
 pub mod mbma;
 mod seeding;
+mod skew_normal;
 mod special_functions;
 mod tensor;
 mod unit_check;
@@ -1024,6 +1025,18 @@ pub enum Expression {
         x: Box<Expression>,
         a: Box<Expression>,
         b: Box<Expression>,
+    },
+    /// `ln F(z; alpha)`, the log CDF of the standard skew-normal `F(z; alpha) = Phi(z) - 2 T(z, alpha)`
+    /// (issue #67), which gives the `skew_normal` distribution its left, right and interval
+    /// censoring; the survival function is the same operator at `(-z, -alpha)`. A leaf because the
+    /// accurate evaluation switches formula across `(z, alpha)` to avoid the cancellation in
+    /// `Phi - 2 T`, which a graph of elementary operators cannot do (a `select` may not read a
+    /// parameter); the algorithm is differentiated as written, so it carries every derivative
+    /// order. Requires finite arguments; a `F` that underflows (`< ~1e-300`) is a domain error.
+    /// Used by `Cdf` construction, not directly authored by a model.
+    LnSkewNormalCdf {
+        z: Box<Expression>,
+        alpha: Box<Expression>,
     },
     /// `ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor
     /// underflows; its derivative is the softmax of the arguments. Requires at least one argument.
@@ -10301,12 +10314,13 @@ fn lower_tape_expression(
         | Expression::LnLgammaP { .. }
         | Expression::LnLgammaQ { .. }
         | Expression::LnLgammaIx { .. }
+        | Expression::LnSkewNormalCdf { .. }
         | Expression::Logsumexp { .. } => {
             // Defensive only: these operators are likelihood-only, and
             // `validate_ode_component_references` rejects them inside a `generic_ode` component's
             // `derivatives`.
             return Err(MantraError::Validation(
-                "lbeta, lgamma_p, lgamma_q, lgamma_ix and logsumexp are only valid inside likelihood expressions"
+                "lbeta, lgamma_p, lgamma_q, lgamma_ix, ln_skew_normal_cdf and logsumexp are only valid inside likelihood expressions"
                     .into(),
             ));
         }
@@ -11038,6 +11052,11 @@ fn evaluate_expression_forward<T: DualNumber>(
             let b = evaluate(b, cache, visiting)?;
             ln_incomplete_beta_ix_dual(&x, &a, &b)?
         }
+        Expression::LnSkewNormalCdf { z, alpha } => {
+            let z = evaluate(z, cache, visiting)?;
+            let alpha = evaluate(alpha, cache, visiting)?;
+            skew_normal::ln_skew_normal_cdf(&z, &alpha)?
+        }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
                 return Err(MantraError::Validation(
@@ -11521,6 +11540,15 @@ fn evaluate_expression(
                 ));
             }
             special_functions::ln_regularized_incomplete_beta(x, a, b)
+        }
+        Expression::LnSkewNormalCdf { z, alpha } => {
+            let z = eval(z, cache, visiting)?;
+            let alpha = eval(alpha, cache, visiting)?;
+            skew_normal::ln_skew_normal_cdf(
+                &ForwardValue::constant(z, 0),
+                &ForwardValue::constant(alpha, 0),
+            )?
+            .value()
         }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
@@ -15512,6 +15540,10 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
         | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnSkewNormalCdf {
+            z: left,
+            alpha: right,
+        }
         | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
@@ -15746,6 +15778,10 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
             x: Box::new(desugar_condition_expression(x)?),
             a: Box::new(desugar_condition_expression(a)?),
             b: Box::new(desugar_condition_expression(b)?),
+        },
+        Expression::LnSkewNormalCdf { z, alpha } => Expression::LnSkewNormalCdf {
+            z: Box::new(desugar_condition_expression(z)?),
+            alpha: Box::new(desugar_condition_expression(alpha)?),
         },
         Expression::Exp { arg } => Expression::Exp {
             arg: Box::new(desugar_condition_expression(arg)?),
@@ -16236,6 +16272,10 @@ fn resolve_categorical_selects(
             a: Box::new(resolve_categorical_selects(a, categorical)?),
             b: Box::new(resolve_categorical_selects(b, categorical)?),
         },
+        Expression::LnSkewNormalCdf { z, alpha } => Expression::LnSkewNormalCdf {
+            z: Box::new(resolve_categorical_selects(z, categorical)?),
+            alpha: Box::new(resolve_categorical_selects(alpha, categorical)?),
+        },
         Expression::Logsumexp { args } => Expression::Logsumexp {
             args: args
                 .iter()
@@ -16529,6 +16569,10 @@ fn mask_transformed_random_effects(
             a: Box::new(mask_transformed_random_effects(a, masked_effects)),
             b: Box::new(mask_transformed_random_effects(b, masked_effects)),
         },
+        Expression::LnSkewNormalCdf { z, alpha } => Expression::LnSkewNormalCdf {
+            z: Box::new(mask_transformed_random_effects(z, masked_effects)),
+            alpha: Box::new(mask_transformed_random_effects(alpha, masked_effects)),
+        },
         Expression::Logsumexp { args } => Expression::Logsumexp {
             args: args
                 .iter()
@@ -16719,6 +16763,10 @@ fn substitute_random_effect_transforms(
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
         | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnSkewNormalCdf {
+            z: left,
+            alpha: right,
+        }
         | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
@@ -16869,6 +16917,10 @@ fn substitute_fixed_parameters(
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
         | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnSkewNormalCdf {
+            z: left,
+            alpha: right,
+        }
         | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
@@ -17890,6 +17942,7 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
         | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnSkewNormalCdf { z: left, alpha: right }
         | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
@@ -18241,6 +18294,25 @@ fn visit_expression_references(
             )?;
             visit_expression_references(
                 b,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::LnSkewNormalCdf { z, alpha } => {
+            require_likelihood_only_operator("ln_skew_normal_cdf", allow_likelihood_leaves)?;
+            visit_expression_references(
+                z,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                alpha,
                 definitions,
                 fixed,
                 random,

@@ -157,14 +157,13 @@ fn the_builtin_gaussian_errors_reject_right_and_interval_records() {
 
 #[test]
 fn a_family_without_a_cdf_rejects_every_direction_by_name() {
-    // `skew_normal` is a permanent, documented gap (its CDF needs Owen's T, a different special
-    // function from the regularized incomplete gamma/beta that closed this gap for `gamma` and
-    // most other families in issue #82 stage 8) -- not `gamma` itself, which now has one.
+    // The only family left without a CDF is one whose finite-sum CDF would unroll past the graph
+    // limit: a `beta_binomial` with a 600-point support. Its density still scores.
     let plan = plan_with(
-        json!({"kind": "distribution", "family": "skew_normal",
-               "parameters": {"xi": {"prediction": {"link": "identity"}},
-                              "omega": {"residual": {"id": "SHAPE"}},
-                              "alpha": {"constant": {"value": 0.0}}}}),
+        json!({"kind": "distribution", "family": "beta_binomial",
+               "parameters": {"n": {"constant": {"value": 600.0}},
+                              "alpha": {"prediction": {"link": "log"}},
+                              "beta": {"residual": {"id": "SHAPE"}}}}),
         Some(("SHAPE", 2.0)),
     );
     for (observation, direction) in [

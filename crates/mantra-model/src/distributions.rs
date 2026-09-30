@@ -1127,9 +1127,27 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let nll = omega.clone().ln() + c(0.5) * z.clone().sq() + c(0.5 * ln_2pi())
                 - c(std::f64::consts::LN_2)
                 - (alpha.clone() * z).log_ndtr();
-            let delta = alpha.clone() / (c(1.0) + alpha.sq()).sqrt();
-            let mean = xi + omega * delta * c((2.0 / pi).sqrt());
-            (nll, None, Some(mean))
+            let delta = alpha.clone() / (c(1.0) + alpha.clone().sq()).sqrt();
+            let mean = xi.clone() + omega.clone() * delta * c((2.0 / pi).sqrt());
+            let (xi_cdf, omega_cdf, alpha_cdf) = (xi.clone(), omega.clone(), alpha.clone());
+            let (xi_sf, omega_sf, alpha_sf) = (xi, omega, alpha);
+            // ln F(z) is the `ln_skew_normal_cdf` leaf (Phi - 2 Owen's T, evaluated region by
+            // region to avoid cancellation), and by reflection S(z) = F(-z; -alpha).
+            let cdf = Cdf::new(
+                move |x| {
+                    E(Expression::LnSkewNormalCdf {
+                        z: boxed((x - xi_cdf.clone()) / omega_cdf.clone()),
+                        alpha: boxed(alpha_cdf.clone()),
+                    })
+                },
+                move |x| {
+                    E(Expression::LnSkewNormalCdf {
+                        z: boxed(-((x - xi_sf.clone()) / omega_sf.clone())),
+                        alpha: boxed(-alpha_sf.clone()),
+                    })
+                },
+            );
+            (nll, Some(cdf), Some(mean))
         }
         F::Lognormal => {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
@@ -1437,10 +1455,16 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         }
         F::BetaBinomial => {
             let (n, alpha, beta) = (p.p("n"), p.p("alpha"), p.p("beta"));
-            let log_pmf = lchoose(n.clone(), y())
-                + (y() + alpha.clone()).lbeta(n.clone() - y() + beta.clone())
-                - alpha.clone().lbeta(beta.clone());
-            (-log_pmf, None, Some(n * alpha.clone() / (alpha + beta)))
+            let pmf = {
+                let (n, alpha, beta) = (n.clone(), alpha.clone(), beta.clone());
+                move || {
+                    lchoose(n.clone(), y())
+                        + (y() + alpha.clone()).lbeta(n.clone() - y() + beta.clone())
+                        - alpha.clone().lbeta(beta.clone())
+                }
+            };
+            let cdf = finite_support_cdf(0, p.k("n") as i64, pmf.clone());
+            (-pmf(), cdf, Some(n * alpha.clone() / (alpha + beta)))
         }
         F::Geometric => {
             let prob = p.p("p");
@@ -1455,11 +1479,17 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         }
         F::ShiftedBinomial => {
             let (n, theta) = (p.p("n"), p.p("theta"));
-            let k = y() - c(1.0);
-            let log_pmf = lchoose(n.clone(), k.clone())
-                + k.clone() * theta.clone().ln()
-                + (n.clone() - k) * (c(1.0) - theta.clone()).ln();
-            (-log_pmf, None, Some(c(1.0) + n * theta))
+            let pmf = {
+                let (n, theta) = (n.clone(), theta.clone());
+                move || {
+                    let k = y() - c(1.0);
+                    lchoose(n.clone(), k.clone())
+                        + k.clone() * theta.clone().ln()
+                        + (n.clone() - k) * (c(1.0) - theta.clone()).ln()
+                }
+            };
+            let cdf = finite_support_cdf(1, p.k("n") as i64 + 1, pmf.clone());
+            (-pmf(), cdf, Some(c(1.0) + n * theta))
         }
         F::DiscreteUniform => {
             let (lower, upper) = (p.p("lower"), p.p("upper"));
@@ -1566,7 +1596,114 @@ fn ordered_logistic(p: &Params) -> Formulas {
             otherwise: boxed(nll),
         });
     }
-    (nll, None, None)
+    // P(Y < x) = P(Y <= x-1) = expit(c_{x-1} - eta) for 2 <= x <= K, `0` below and `1` above;
+    // P(Y > x) = expit(eta - c_x) for 1 <= x <= K-1, `1` below and `0` above. Each is a chain of
+    // data-only selects over the (compile-time) category count, in log form (`-softplus`).
+    let kf = k as f64;
+    let (cut_cdf, eta_cdf) = (cutpoints.clone(), eta.clone());
+    let (cut_sf, eta_sf) = (cutpoints, eta);
+    let cdf = Cdf::new(
+        move |x| {
+            let x = x.clone() + require_integer_threshold(x);
+            let mut value = c(0.0);
+            for m in (1..k).rev() {
+                let log_f = -(eta_cdf.clone() - cut_cdf[m - 1].clone()).softplus();
+                value = select_value(
+                    SelectComparison::Eq,
+                    x.clone(),
+                    c((m + 1) as f64),
+                    log_f,
+                    value,
+                );
+            }
+            let above = select_value(SelectComparison::Ge, x.clone(), c(kf + 1.0), c(0.0), value);
+            select_value(SelectComparison::Ge, c(1.0), x.clone(), ln_zero(x), above)
+        },
+        move |x| {
+            let x = x.clone() + require_integer_threshold(x);
+            let mut value = ln_zero(x.clone());
+            for m in (1..k).rev() {
+                let log_s = -(cut_sf[m - 1].clone() - eta_sf.clone()).softplus();
+                value = select_value(SelectComparison::Eq, x.clone(), c(m as f64), log_s, value);
+            }
+            select_value(SelectComparison::Gt, c(1.0), x, c(0.0), value)
+        },
+    );
+    (nll, Some(cdf), None)
+}
+
+/// `ln 0` as a data-dependent value: a censoring threshold outside the support carries no
+/// probability, which is a record error exactly as for `bernoulli`'s step-function CDF.
+fn ln_zero(x: E) -> E {
+    select_value(SelectComparison::Eq, x.clone(), x, c(0.0), c(1.0)).ln()
+}
+
+/// Most support points a finite-sum CDF unrolls into the expression graph.
+const FINITE_SUPPORT_CDF_LIMIT: i64 = 512;
+
+/// `Cdf` of a discrete family on the integers `lower..=upper`, from its own log-pmf (`log_pmf`
+/// reads the observation leaf): `ln P(Y < x) = ln sum_{k < x} pmf(k)` and
+/// `ln P(Y > x) = ln sum_{k > x} pmf(k)`, each formed as a shifted log-sum-exp so a tail whose pmf
+/// underflows in natural scale stays finite. `x` outside the support that carries no mass is a
+/// record error. `None` (censoring rejected explicitly) when the support exceeds
+/// `FINITE_SUPPORT_CDF_LIMIT` points, since each is a node of the compiled graph.
+fn finite_support_cdf(
+    lower: i64,
+    upper: i64,
+    log_pmf: impl Fn() -> E + Clone + 'static,
+) -> Option<Cdf> {
+    if upper - lower + 1 > FINITE_SUPPORT_CDF_LIMIT {
+        return None;
+    }
+    let terms: Rc<Vec<(f64, E)>> = Rc::new(
+        (lower..=upper)
+            .map(|k| (k as f64, at_point(k as f64, &log_pmf)))
+            .collect(),
+    );
+    // `ln sum_{k in mask} exp(l_k)` over the terms whose `keep(k)` holds on the data value `x`.
+    fn masked_log_sum(terms: &[(f64, E)], x: &E, keep_below: bool) -> E {
+        let pick = |k: f64, l: &E, otherwise: E| {
+            let (cmp, lhs, rhs) = if keep_below {
+                (SelectComparison::Gt, x.clone(), c(k))
+            } else {
+                (SelectComparison::Gt, c(k), x.clone())
+            };
+            select_value(cmp, lhs, rhs, l.clone(), otherwise)
+        };
+        let mut shift = c(-1e300);
+        for (k, l) in terms {
+            shift = shift.max(pick(*k, l, c(-1e300)));
+        }
+        let mut sum = c(0.0);
+        for (k, l) in terms {
+            sum = sum + pick(*k, &(l.clone() - shift.clone()).exp(), c(0.0));
+        }
+        shift + sum.ln()
+    }
+    let below = Rc::clone(&terms);
+    let above = terms;
+    Some(Cdf::new(
+        move |x| {
+            let x = x.clone() + require_integer_threshold(x);
+            select_value(
+                SelectComparison::Ge,
+                c(lower as f64),
+                x.clone(),
+                ln_zero(x.clone()),
+                masked_log_sum(&below, &x, true),
+            )
+        },
+        move |x| {
+            let x = x.clone() + require_integer_threshold(x);
+            select_value(
+                SelectComparison::Ge,
+                x.clone(),
+                c(upper as f64),
+                ln_zero(x.clone()),
+                masked_log_sum(&above, &x, false),
+            )
+        },
+    ))
 }
 
 /// The conditions a value must satisfy to lie in the family's support.

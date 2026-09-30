@@ -311,3 +311,50 @@ fn discrete_npde_is_standard_normal_under_the_generating_model() {
     let mr = zr.iter().sum::<f64>() / n;
     assert!(mr.abs() < 0.15, "rpit mean {mr}");
 }
+
+#[test]
+fn builtin_bernoulli_logit_has_a_pit_on_its_own_two_point_support() {
+    // The built-in density carries no support guard, so summing it over the integers gives mass
+    // ~1.1 and the PIT used to be unavailable for every record.
+    let model = plan_with(json!({"kind": "bernoulli_logit"}), &[]);
+    let mut events: Value = serde_json::from_slice(EVENTS).unwrap();
+    for r in events["records"].as_array_mut().unwrap() {
+        if r["kind"] == "observation" {
+            r["value"] = json!(if r["value"].as_f64().unwrap() > 1.0 {
+                1.0
+            } else {
+                0.0
+            });
+        }
+    }
+    let document = load_event_document(&serde_json::to_vec(&events).unwrap())
+        .unwrap()
+        .document;
+    let population = compile_events(&document.records).unwrap();
+    let policy = RuntimePolicy::default();
+    let evaluation = evaluate_population(&model, &population, &policy).unwrap();
+    let diag = compute_population_diagnostics(
+        &model,
+        &population,
+        "hash",
+        &policy,
+        &evaluation,
+        &DiagnosticsConfig::default(),
+    )
+    .unwrap();
+    assert!(
+        diag.unavailable_residuals.is_empty(),
+        "{:?}",
+        diag.unavailable_residuals
+    );
+    for r in &diag.residuals {
+        let (y, p) = (r.observation.unwrap(), r.ipred.unwrap());
+        let (lower, upper) = if y == 0.0 {
+            (0.0, 1.0 - p)
+        } else {
+            (1.0 - p, 1.0)
+        };
+        assert!((r.pit_lower.unwrap() - lower).abs() < 1e-12);
+        assert!((r.pit_upper.unwrap() - upper).abs() < 1e-12);
+    }
+}
