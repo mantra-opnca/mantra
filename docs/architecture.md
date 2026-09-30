@@ -250,9 +250,10 @@ through the same kernels as ordinary predictions: each requested row becomes a r
 quantities are asked for. Contexts are explicit: `typical_for_subject` (zero latents, the subject's
 declared covariates still apply), `explicit_latents`, and `conditional_modes` from an
 `evaluate-population` JSON passed with `--evaluation`; subject and run objective quantities are
-copied from that artifact and are an error without it. Executable scope: subject-level random
-effects only; occasion/group/period levels, `iov_lumped`, smooth-imputed series covariates and
-categorical-series or marker covariates in `individual_parameter` rows are explicit rejections.
+copied from that artifact, whose model/event stamp is verified, and are an error without it.
+Executable scope: subject-level random effects only; occasion/group/period levels, `iov_lumped`
+and smooth-imputed series covariates are explicit rejections. See
+[`output-traces.md`](output-traces.md).
 
 `mantra-design` sits downstream of the derived-metrics layer in `mantra-engine`: a decision request
 resolves against typed dose tags, subject ids and declared covariates, materialises an ordinary

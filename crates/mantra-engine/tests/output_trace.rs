@@ -989,15 +989,40 @@ fn marker_and_categorical_series_are_read_as_of_each_row_and_side() {
             iv_record(6.0, 1, 2, json!({"kind": "observation", "value": 1.0})),
         ]
     });
-    let cl_row = json!([{"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}]);
+    let cl_row =
+        json!([{"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}}]);
     let typical = |path: &str, events: &serde_json::Value, schedule: serde_json::Value| {
         run_on(path, events.clone(), &base(schedule, cl_row.clone())).unwrap()
     };
     let marker = "validation/categorical_covariates/fixtures/truth_marker.model.json";
     let time = |side: &str, t: f64| json!({"kind": "times", "values": [t], "event_side": side});
-    assert!((value(&typical(marker, &marker_events, time("after", 3.0)), 0, "cl") - 4.0).abs() < 1e-12);
-    assert!((value(&typical(marker, &marker_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12);
-    assert!((value(&typical(marker, &marker_events, time("after", 6.0)), 0, "cl") - 5.6).abs() < 1e-12);
+    assert!(
+        (value(
+            &typical(marker, &marker_events, time("after", 3.0)),
+            0,
+            "cl"
+        ) - 4.0)
+            .abs()
+            < 1e-12
+    );
+    assert!(
+        (value(
+            &typical(marker, &marker_events, time("before", 6.0)),
+            0,
+            "cl"
+        ) - 4.0)
+            .abs()
+            < 1e-12
+    );
+    assert!(
+        (value(
+            &typical(marker, &marker_events, time("after", 6.0)),
+            0,
+            "cl"
+        ) - 5.6)
+            .abs()
+            < 1e-12
+    );
     let by_record = |side: &str| {
         typical(
             marker,
@@ -1023,14 +1048,19 @@ fn marker_and_categorical_series_are_read_as_of_each_row_and_side() {
     });
     let form = "validation/categorical_covariates/fixtures/truth_form.model.json";
     assert!((value(&typical(form, &form_events, time("after", 3.0)), 0, "cl") - 4.0).abs() < 1e-12);
-    assert!((value(&typical(form, &form_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12);
+    assert!(
+        (value(&typical(form, &form_events, time("before", 6.0)), 0, "cl") - 4.0).abs() < 1e-12
+    );
     assert!((value(&typical(form, &form_events, time("after", 6.0)), 0, "cl") - 5.4).abs() < 1e-12);
 }
 
 #[test]
 fn reports_are_bitwise_identical_across_thread_counts() {
     let (plan, population, model_hash, event_fingerprint) = fixture();
-    assert!(population.subjects.len() > 1, "needs several subjects to exercise the pool");
+    assert!(
+        population.subjects.len() > 1,
+        "needs several subjects to exercise the pool"
+    );
     let req = request(json!({
         "schema_version": "mantra.output-trace-request/v1alpha1",
         "context": {"kind": "typical_for_subject"},

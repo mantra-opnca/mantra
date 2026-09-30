@@ -1007,17 +1007,19 @@ fn evaluate_subject(
         if plan.series_backed_covariates.contains_key(&breakpoint.id) {
             continue;
         }
-        implicit.entry(breakpoint.id).or_default().push(
-            crate::covariates::CovariateChangePoint {
+        implicit
+            .entry(breakpoint.id)
+            .or_default()
+            .push(crate::covariates::CovariateChangePoint {
                 time: breakpoint.time,
                 order: breakpoint.order,
                 source_row: breakpoint.source_row,
                 value: breakpoint.value,
-            },
-        );
+            });
     }
     let implicit_changes: Vec<_> = implicit.into_iter().collect();
-    let categorical_changes = crate::covariates::merged_categorical_series_breakpoints(plan, subject)?;
+    let categorical_changes =
+        crate::covariates::merged_categorical_series_breakpoints(plan, subject)?;
     let needs_predictions = request
         .row_quantities
         .iter()

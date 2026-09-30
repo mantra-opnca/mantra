@@ -188,7 +188,10 @@ def main():
         "nonzero EBEs; subject/run objective values equal to the supplied evaluation; record",
         "log-likelihood vs the closed-form density and its rejection on a hidden-Markov endpoint;",
         "expression cycle, unknown-id and unit rejection; every executable kernel reproducing the",
-        "ordinary prediction path at its observation rows.",
+        "ordinary prediction path at its observation rows; a `has_covariate_occurred` marker and a",
+        "series-backed categorical covariate read as of each row and side; byte-identical reports for 1,",
+        "2, 4 and 8 threads; and refusal of an evaluation stamped with another model hash or event",
+        "fingerprint (`cargo test -p mantra-cli --test outputs_cli`).",
         "",
     ]
     (OUT / "README.md").write_text("\n".join(lines))
