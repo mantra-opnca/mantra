@@ -1,0 +1,854 @@
+{
+  "tolerances": {
+    "fixed_point": 1e-10,
+    "slope_target": 2.0,
+    "slope_tol": 0.15,
+    "slope_fit_k": [
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "fixed_point": [
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "gradient_pullback_rel_err": 3.469446951953614e-18,
+      "metric_pullback_rel_err": 0.0,
+      "direction_rel_err": 1.1102230246251565e-16,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -9.934058747157824,
+      "directional_derivative_z": -9.934058747157827,
+      "metric_symmetry_err": 0.0,
+      "metric_condition_z": 1.0,
+      "jacobian_analytic_vs_complex_step": 0.0
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "gradient_pullback_rel_err": 2.446644398900461e-16,
+      "metric_pullback_rel_err": 0.0,
+      "direction_rel_err": 5.551115123125783e-17,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -2.3565403268862406,
+      "directional_derivative_z": -2.3565403268862397,
+      "metric_symmetry_err": 0.0,
+      "metric_condition_z": 6.377551020408164,
+      "jacobian_analytic_vs_complex_step": 0.0
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "gradient_pullback_rel_err": 2.4668627802623225e-16,
+      "metric_pullback_rel_err": 1.0011747182902919e-16,
+      "direction_rel_err": 5.551115123125783e-17,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -2.3565403268862406,
+      "directional_derivative_z": -2.35654032688624,
+      "metric_symmetry_err": 0.0,
+      "metric_condition_z": 1.582860556645048,
+      "jacobian_analytic_vs_complex_step": 0.0
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "gradient_pullback_rel_err": 6.049421283422458e-16,
+      "metric_pullback_rel_err": 7.056117233632001e-16,
+      "direction_rel_err": 1.6653345369377348e-16,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -2.3565403268862406,
+      "directional_derivative_z": -2.3565403268862406,
+      "metric_symmetry_err": 0.0,
+      "metric_condition_z": 1.1438497209600602,
+      "jacobian_analytic_vs_complex_step": 1.1102230246251565e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "gradient_pullback_rel_err": 8.027809773699383e-16,
+      "metric_pullback_rel_err": 2.424326051859778e-16,
+      "direction_rel_err": 3.387999773988765e-16,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -3.8561435711437078,
+      "directional_derivative_z": -3.856143571143704,
+      "metric_symmetry_err": 1.044661369504354e-14,
+      "metric_condition_z": 1.929991810672663,
+      "jacobian_analytic_vs_complex_step": null
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "gradient_pullback_rel_err": 4.241228017300199e-16,
+      "metric_pullback_rel_err": 8.05766973827181e-16,
+      "direction_rel_err": 5.003707553108401e-16,
+      "metric_cosine": 1.0,
+      "solve_residual": 0.0,
+      "directional_derivative_x": -3.8561435711437078,
+      "directional_derivative_z": -3.8561435711437104,
+      "metric_symmetry_err": 3.2368285245694686e-15,
+      "metric_condition_z": 2.0772486005258632,
+      "jacobian_analytic_vs_complex_step": null
+    }
+  ],
+  "adversarial": [
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "omit_jacobian_metric_pullback_err": 0.047952,
+      "omit_jacobian_direction_err": 0.4544731511074631,
+      "untransformed_ridge_max_err": 0.45266009893629905,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "omit_jacobian_metric_pullback_err": 2.4238185715358913,
+      "omit_jacobian_direction_err": 0.08364636428194415,
+      "untransformed_ridge_max_err": 0.0001376556652485222,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "omit_jacobian_metric_pullback_err": 0.096220402948754,
+      "omit_jacobian_direction_err": 0.01446221064327008,
+      "untransformed_ridge_max_err": 9.103941369187352e-06,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "omit_jacobian_metric_pullback_err": 0.27026549008532746,
+      "omit_jacobian_direction_err": 0.04439818617599259,
+      "untransformed_ridge_max_err": 4.447214474140315e-05,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "omit_jacobian_metric_pullback_err": 0.6339788175968012,
+      "omit_jacobian_direction_err": 0.46452113697518554,
+      "untransformed_ridge_max_err": 0.00017028423881204727,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "omit_jacobian_metric_pullback_err": 0.3784050972126859,
+      "omit_jacobian_direction_err": 0.03880671197172579,
+      "untransformed_ridge_max_err": 4.274391250654438e-05,
+      "detected_omitted_jacobian": true,
+      "detected_untransformed_ridge": true
+    }
+  ],
+  "ridge": [
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "ridge": 0.0,
+      "coordinate_policy_err": 1.1102230246251565e-16,
+      "plain_lambda_I_err": 1.1102230246251565e-16,
+      "tensorial_err": 1.1102230246251565e-16
+    },
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 9.477213180897337e-09,
+      "plain_lambda_I_err": 9.477658546863665e-09,
+      "tensorial_err": 1.1102230246251565e-16
+    },
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 9.475239285350323e-05,
+      "plain_lambda_I_err": 9.475684735749113e-05,
+      "tensorial_err": 1.1102230246251565e-16
+    },
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 0.307338349029184,
+      "plain_lambda_I_err": 0.30738288952341963,
+      "tensorial_err": 1.1102230246251565e-16
+    },
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "ridge": 0.01,
+      "coordinate_policy_err": 0.4482506174706447,
+      "plain_lambda_I_err": 0.45266009893629905,
+      "tensorial_err": 5.551115123125783e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "ridge": 0.0,
+      "coordinate_policy_err": 5.551115123125783e-17,
+      "plain_lambda_I_err": 5.551115123125783e-17,
+      "tensorial_err": 5.551115123125783e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 1.1102230246251565e-16,
+      "plain_lambda_I_err": 1.3688227106298761e-14,
+      "tensorial_err": 1.1443916996305594e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 1.1102230246251565e-16,
+      "plain_lambda_I_err": 1.377416770482568e-10,
+      "tensorial_err": 6.206335383118183e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 1.1443916996305594e-16,
+      "plain_lambda_I_err": 1.3774084738790117e-06,
+      "tensorial_err": 6.206335383118183e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "ridge": 0.01,
+      "coordinate_policy_err": 1.1443916996305594e-16,
+      "plain_lambda_I_err": 0.0001376556652485222,
+      "tensorial_err": 6.206335383118183e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "ridge": 0.0,
+      "coordinate_policy_err": 5.551115123125783e-17,
+      "plain_lambda_I_err": 5.551115123125783e-17,
+      "tensorial_err": 5.551115123125783e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 2.7755575615628914e-17,
+      "plain_lambda_I_err": 9.43689570931383e-16,
+      "tensorial_err": 2.7755575615628914e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 5.551115123125783e-17,
+      "plain_lambda_I_err": 9.109407672625025e-12,
+      "tensorial_err": 2.7755575615628914e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 2.7755575615628914e-17,
+      "plain_lambda_I_err": 9.109324133893537e-08,
+      "tensorial_err": 2.7755575615628914e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "ridge": 0.01,
+      "coordinate_policy_err": 2.7755575615628914e-17,
+      "plain_lambda_I_err": 9.103941369187352e-06,
+      "tensorial_err": 2.7755575615628914e-17
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "ridge": 0.0,
+      "coordinate_policy_err": 1.6653345369377348e-16,
+      "plain_lambda_I_err": 1.6653345369377348e-16,
+      "tensorial_err": 1.6653345369377348e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 1.6653345369377348e-16,
+      "plain_lambda_I_err": 4.2747190916300094e-15,
+      "tensorial_err": 1.7554167342883506e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 1.7554167342883506e-16,
+      "plain_lambda_I_err": 4.4510561902910695e-11,
+      "tensorial_err": 1.942890293094024e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 1.7554167342883506e-16,
+      "plain_lambda_I_err": 4.4510337701697544e-07,
+      "tensorial_err": 2.220446049250313e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "ridge": 0.01,
+      "coordinate_policy_err": 2.0206364052201326e-16,
+      "plain_lambda_I_err": 4.447214474140315e-05,
+      "tensorial_err": 1.6653345369377348e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "ridge": 0.0,
+      "coordinate_policy_err": 3.387999773988765e-16,
+      "plain_lambda_I_err": 3.387999773988765e-16,
+      "tensorial_err": 3.387999773988765e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 2.718800706915688e-13,
+      "plain_lambda_I_err": 1.6702169869592866e-14,
+      "tensorial_err": 3.3306690738754696e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 2.7171155062146295e-09,
+      "plain_lambda_I_err": 1.704445793950511e-10,
+      "tensorial_err": 3.8956806801599406e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 2.716055478465621e-05,
+      "plain_lambda_I_err": 1.70443417885121e-06,
+      "tensorial_err": 4.0125770192081414e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "ridge": 0.01,
+      "coordinate_policy_err": 0.0026144783727089726,
+      "plain_lambda_I_err": 0.00017028423881204727,
+      "tensorial_err": 3.925231146709438e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "ridge": 0.0,
+      "coordinate_policy_err": 5.003707553108401e-16,
+      "plain_lambda_I_err": 5.003707553108401e-16,
+      "tensorial_err": 5.003707553108401e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "ridge": 1e-12,
+      "coordinate_policy_err": 3.299067006313989e-13,
+      "plain_lambda_I_err": 4.6961909010566336e-15,
+      "tensorial_err": 5.026748538604307e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "ridge": 1e-08,
+      "coordinate_policy_err": 3.3029598883472887e-09,
+      "plain_lambda_I_err": 4.2829572208311563e-11,
+      "tensorial_err": 3.9350319887992495e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "ridge": 0.0001,
+      "coordinate_policy_err": 3.301748436009172e-05,
+      "plain_lambda_I_err": 4.2828384366119406e-07,
+      "tensorial_err": 5.003707553108401e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "ridge": 0.01,
+      "coordinate_policy_err": 0.0031853970831697688,
+      "plain_lambda_I_err": 4.274391250654438e-05,
+      "tensorial_err": 3.905555678715502e-16
+    }
+  ],
+  "retraction": [
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 2.220446049250313e-16,
+          "chart_vs_exponential": 0.0,
+          "natural_additive_vs_exponential": 2.220446049250313e-16
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 4.440892098500626e-16,
+          "natural_additive_vs_exponential": 4.440892098500626e-16
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 4.440892098500626e-16,
+          "natural_additive_vs_exponential": 4.440892098500626e-16
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 0.0,
+          "natural_additive_vs_exponential": 0.0
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 0.0,
+          "natural_additive_vs_exponential": 0.0
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 4.440892098500626e-16,
+          "natural_additive_vs_exponential": 4.440892098500626e-16
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 0.0,
+          "natural_additive_vs_exponential": 0.0
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 4.440892098500626e-16,
+          "chart_vs_exponential": 4.440892098500626e-16,
+          "natural_additive_vs_exponential": 0.0
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 4.440892098500626e-16,
+          "chart_vs_exponential": 4.440892098500626e-16,
+          "natural_additive_vs_exponential": 0.0
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": null,
+        "chart_vs_exponential": null,
+        "natural_additive_vs_exponential": null
+      }
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 1.1102230246251565e-16,
+          "chart_vs_exponential": 0.04548289956313289,
+          "natural_additive_vs_exponential": 0.045482899563132916
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 0.011587786527306632,
+          "natural_additive_vs_exponential": 0.011587786527306632
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 2.220446049250313e-16,
+          "chart_vs_exponential": 0.002916245034149354,
+          "natural_additive_vs_exponential": 0.0029162450341491423
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 0.0007309165638478384,
+          "natural_additive_vs_exponential": 0.0007309165638478384
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 2.482534153247273e-16,
+          "chart_vs_exponential": 0.00018292427812573658,
+          "natural_additive_vs_exponential": 0.0001829242781259827
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 2.482534153247273e-16,
+          "chart_vs_exponential": 4.575310509576002e-05,
+          "natural_additive_vs_exponential": 4.5753105095587066e-05
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 1.144088167748823e-05,
+          "natural_additive_vs_exponential": 1.144088167748823e-05
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 1.1102230246251565e-16,
+          "chart_vs_exponential": 2.86053672638865e-06,
+          "natural_additive_vs_exponential": 2.8605367264255993e-06
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 0.0,
+          "chart_vs_exponential": 7.151731327319523e-07,
+          "natural_additive_vs_exponential": 7.151731327319523e-07
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": null,
+        "chart_vs_exponential": 1.9996988507065276,
+        "natural_additive_vs_exponential": 1.9996988507045075
+      }
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 0.009192205641581852,
+          "chart_vs_exponential": 0.048386534186104786,
+          "natural_additive_vs_exponential": 0.045482899563132916
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.0023541041883377023,
+          "chart_vs_exponential": 0.012447293934075501,
+          "natural_additive_vs_exponential": 0.011587786527306632
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 0.0005957268259183524,
+          "chart_vs_exponential": 0.0031493763723207443,
+          "natural_additive_vs_exponential": 0.0029162450341491423
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.0001498442547049894,
+          "chart_vs_exponential": 0.0007915810976566029,
+          "natural_additive_vs_exponential": 0.0007309165638478384
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 3.757592044006941e-05,
+          "chart_vs_exponential": 0.00019839442261387135,
+          "natural_additive_vs_exponential": 0.0001829242781259827
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 9.408386787979062e-06,
+          "chart_vs_exponential": 4.9659037443749016e-05,
+          "natural_additive_vs_exponential": 4.5753105095587066e-05
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 2.3539006407391483e-06,
+          "chart_vs_exponential": 1.2422188998268718e-05,
+          "natural_additive_vs_exponential": 1.144088167748823e-05
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 5.887008477367672e-07,
+          "chart_vs_exponential": 3.106468130615135e-06,
+          "natural_additive_vs_exponential": 2.8605367264255993e-06
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 1.4720343510798983e-07,
+          "chart_vs_exponential": 7.767316521196486e-07,
+          "natural_additive_vs_exponential": 7.151731327319523e-07
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": 1.9990047353012257,
+        "chart_vs_exponential": 1.9992188129747697,
+        "natural_additive_vs_exponential": 1.9996988507045075
+      }
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 0.007443967115520089,
+          "chart_vs_exponential": 0.04771168613538707,
+          "natural_additive_vs_exponential": 0.045482899563132916
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.0018649029379904647,
+          "chart_vs_exponential": 0.012236414959314953,
+          "natural_additive_vs_exponential": 0.011587786527306632
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 0.0004664493970842898,
+          "chart_vs_exponential": 0.0030905342943897247,
+          "natural_additive_vs_exponential": 0.0029162450341491423
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.00011662298610026767,
+          "chart_vs_exponential": 0.0007760471699756631,
+          "natural_additive_vs_exponential": 0.0007309165638478384
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 2.9155970758476535e-05,
+          "chart_vs_exponential": 0.00019440422991114927,
+          "natural_additive_vs_exponential": 0.0001829242781259827
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 7.28895092871884e-06,
+          "chart_vs_exponential": 4.864790915906192e-05,
+          "natural_additive_vs_exponential": 4.5753105095587066e-05
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 1.8222281283897246e-06,
+          "chart_vs_exponential": 1.2167694188486685e-05,
+          "natural_additive_vs_exponential": 1.144088167748823e-05
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 4.55555556833076e-07,
+          "chart_vs_exponential": 3.042629379698243e-06,
+          "natural_additive_vs_exponential": 2.8605367264255993e-06
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 1.1388868781381234e-07,
+          "chart_vs_exponential": 7.607450234996874e-07,
+          "natural_additive_vs_exponential": 7.151731327319523e-07
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": 2.0000058460172916,
+        "chart_vs_exponential": 1.999384909128912,
+        "natural_additive_vs_exponential": 1.9996988507045075
+      }
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 0.04511672899757373,
+          "chart_vs_exponential": 0.05125551281207375,
+          "natural_additive_vs_exponential": 0.07149348873490705
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.011439858898606166,
+          "chart_vs_exponential": 0.013390204738252608,
+          "natural_additive_vs_exponential": 0.01871720479400584
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 0.002880988799769653,
+          "chart_vs_exponential": 0.00342764455303753,
+          "natural_additive_vs_exponential": 0.004794828809525305
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.0007229362110612746,
+          "chart_vs_exponential": 0.0008674646121964551,
+          "natural_additive_vs_exponential": 0.0012138129498362174
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 0.00018107406537133566,
+          "chart_vs_exponential": 0.00021822048555015375,
+          "natural_additive_vs_exponential": 0.00030538423237486383
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 4.531126314344547e-05,
+          "chart_vs_exponential": 5.472665122309562e-05,
+          "natural_additive_vs_exponential": 7.659014560315541e-05
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 1.1333174535953378e-05,
+          "chart_vs_exponential": 1.3703245247438383e-05,
+          "natural_additive_vs_exponential": 1.9178218172815926e-05
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 2.8339644424990492e-06,
+          "chart_vs_exponential": 3.4285179836635592e-06,
+          "natural_additive_vs_exponential": 4.798400479988854e-06
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 7.085750220849432e-07,
+          "chart_vs_exponential": 8.574683852146138e-07,
+          "natural_additive_vs_exponential": 1.2000815332219832e-06
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": 1.9993863354060815,
+        "chart_vs_exponential": 1.9979561276864264,
+        "natural_additive_vs_exponential": 1.9979231982373653
+      }
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "rows": [
+        {
+          "k": 0,
+          "alpha": 1.0,
+          "chart_vs_natural_additive": 0.05759707091262235,
+          "chart_vs_exponential": 0.018920262302011024,
+          "natural_additive_vs_exponential": 0.07149348873490705
+        },
+        {
+          "k": 1,
+          "alpha": 0.5,
+          "chart_vs_natural_additive": 0.015091085222372866,
+          "chart_vs_exponential": 0.0049332208458791335,
+          "natural_additive_vs_exponential": 0.01871720479400584
+        },
+        {
+          "k": 2,
+          "alpha": 0.25,
+          "chart_vs_natural_additive": 0.00386689411499611,
+          "chart_vs_exponential": 0.0012617403786759505,
+          "natural_additive_vs_exponential": 0.004794828809525305
+        },
+        {
+          "k": 3,
+          "alpha": 0.125,
+          "chart_vs_natural_additive": 0.0009789933798511534,
+          "chart_vs_exponential": 0.0003191919365772336,
+          "natural_additive_vs_exponential": 0.0012138129498362174
+        },
+        {
+          "k": 4,
+          "alpha": 0.0625,
+          "chart_vs_natural_additive": 0.0002463144952540226,
+          "chart_vs_exponential": 8.028065781781205e-05,
+          "natural_additive_vs_exponential": 0.00030538423237486383
+        },
+        {
+          "k": 5,
+          "alpha": 0.03125,
+          "chart_vs_natural_additive": 6.177644742218617e-05,
+          "chart_vs_exponential": 2.01313288883355e-05,
+          "natural_additive_vs_exponential": 7.659014560315541e-05
+        },
+        {
+          "k": 6,
+          "alpha": 0.015625,
+          "chart_vs_natural_additive": 1.546896914266981e-05,
+          "chart_vs_exponential": 5.04053009513021e-06,
+          "natural_additive_vs_exponential": 1.9178218172815926e-05
+        },
+        {
+          "k": 7,
+          "alpha": 0.0078125,
+          "chart_vs_natural_additive": 3.870357558561933e-06,
+          "chart_vs_exponential": 1.261098040655833e-06,
+          "natural_additive_vs_exponential": 4.798400479988854e-06
+        },
+        {
+          "k": 8,
+          "alpha": 0.00390625,
+          "chart_vs_natural_additive": 9.679793065811588e-07,
+          "chart_vs_exponential": 3.153954055864102e-07,
+          "natural_additive_vs_exponential": 1.2000815332219832e-06
+        }
+      ],
+      "log_log_slopes": {
+        "chart_vs_natural_additive": 1.9979137368059012,
+        "chart_vs_exponential": 1.9980184032749915,
+        "natural_additive_vs_exponential": 1.9979231982373653
+      }
+    }
+  ],
+  "stopping": [
+    {
+      "case": "gauss_1p_mean/natural->affine_scale_1e3",
+      "coordinate_grad_norm_natural": 21.83654780095919,
+      "coordinate_grad_norm_chart": 0.021836547800959193,
+      "coordinate_norm_ratio": 0.0010000000000000002,
+      "riemannian_norm_natural": 3.1518341877639795,
+      "riemannian_norm_chart": 3.15183418776398,
+      "riemannian_norm_rel_diff": 1.408986588108288e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->affine_perm_scale",
+      "coordinate_grad_norm_natural": 7.549675151544032,
+      "coordinate_grad_norm_chart": 14.633764002069473,
+      "coordinate_norm_ratio": 1.9383302868437495,
+      "riemannian_norm_natural": 1.5351027089045999,
+      "riemannian_norm_chart": 1.5351027089045997,
+      "riemannian_norm_rel_diff": 1.4464478737287568e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->log_sigma",
+      "coordinate_grad_norm_natural": 7.549675151544032,
+      "coordinate_grad_norm_chart": 7.200874137033901,
+      "coordinate_norm_ratio": 0.9537992022823929,
+      "riemannian_norm_natural": 1.5351027089045999,
+      "riemannian_norm_chart": 1.5351027089045997,
+      "riemannian_norm_rel_diff": 1.4464478737287568e-16
+    },
+    {
+      "case": "gauss_2p_mean_sd/natural->scaled_logit_sigma",
+      "coordinate_grad_norm_natural": 7.549675151544032,
+      "coordinate_grad_norm_chart": 6.566007654451942,
+      "coordinate_norm_ratio": 0.8697073082818784,
+      "riemannian_norm_natural": 1.5351027089045999,
+      "riemannian_norm_chart": 1.5351027089045999,
+      "riemannian_norm_rel_diff": 0.0
+    },
+    {
+      "case": "gauss_2d_spd/natural->log_cholesky",
+      "coordinate_grad_norm_natural": 13.826967457125326,
+      "coordinate_grad_norm_chart": 19.068962280460276,
+      "coordinate_norm_ratio": 1.3791138468785245,
+      "riemannian_norm_natural": 1.963706589881418,
+      "riemannian_norm_chart": 1.9637065898814172,
+      "riemannian_norm_rel_diff": 4.522969084468772e-16
+    },
+    {
+      "case": "gauss_2d_spd/natural->matrix_log",
+      "coordinate_grad_norm_natural": 13.826967457125326,
+      "coordinate_grad_norm_chart": 11.277363887806521,
+      "coordinate_norm_ratio": 0.8156064533148994,
+      "riemannian_norm_natural": 1.963706589881418,
+      "riemannian_norm_chart": 1.9637065898814188,
+      "riemannian_norm_rel_diff": 3.392226813351579e-16
+    }
+  ],
+  "failures": [],
+  "passed": true
+}

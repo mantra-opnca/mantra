@@ -4,6 +4,8 @@
 
 mod bfgs;
 #[doc(hidden)]
+pub mod fixed_point;
+#[doc(hidden)]
 pub mod geometric_uncertainty;
 #[doc(hidden)]
 pub mod geometric_uncertainty_group;

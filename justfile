@@ -48,6 +48,25 @@ units:
     python3 validation/scripts/run_units_cases.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_units.py .
 
+# Optimizer chart-invariance study (issue #42): independent analytical oracle, production fixed-point
+# extraction on paired authorings, paired fits, thread-count bitwise check, gate + README + figure.
+# Full mode adds iterate-by-iterate paths and ridge-swept fits (~1 min); needs the release example.
+# See validation/optimizer_invariance/README.md.
+optimizer-invariance:
+    cargo build -q --release -p mantra-fit --example optimizer_invariance
+    python3 validation/scripts/optimizer_invariance_oracle.py .
+    python3 validation/scripts/run_optimizer_invariance.py . full
+    python3 validation/scripts/verify_optimizer_invariance.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py .
+
+# Bounded slice of the above, run by `just validation` (final-fit pairs only; no prefixes or ridge fits).
+optimizer-invariance-smoke:
+    cargo build -q --release -p mantra-fit --example optimizer_invariance
+    python3 validation/scripts/optimizer_invariance_oracle.py .
+    python3 validation/scripts/run_optimizer_invariance.py . smoke
+    python3 validation/scripts/verify_optimizer_invariance.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizer_invariance.py .
+
 # Derived-metrics evidence (issue #64): authors the fixtures, runs every case through the real
 # `mantra metrics` CLI, checks each result against an independent numpy/scipy reference and
 # regenerates the figures and validation/derived_metrics/README.md. A few seconds; needs the release
@@ -229,6 +248,7 @@ validation:
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
     just units
+    just optimizer-invariance-smoke
     just omega-sigma-leaves
     just decision
     just decision-sensitivity
