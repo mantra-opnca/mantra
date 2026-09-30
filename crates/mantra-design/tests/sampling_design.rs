@@ -194,6 +194,26 @@ fn every_start_is_reported_and_the_converged_ones_agree() {
     }
 }
 
+/// The oral optimum is interior: no chart constraint is active, and the report carries the
+/// software provenance and stage runtimes.
+#[test]
+fn an_interior_optimum_has_no_active_boundary_constraint() {
+    let report = oral_report();
+    let b = report.selected.boundary.as_ref().unwrap();
+    assert_eq!(b.constraints.len(), 4, "K + 1 constraints for K = 3");
+    assert!(b.active.is_empty() && b.pressing.is_empty(), "{b:?}");
+    assert_eq!(b.constraints[0].label, "lower_bound");
+    assert_eq!(b.constraints[3].label, "upper_bound");
+    assert!(b.constraints[1].label.starts_with("spacing:slot_1..slot_2"));
+    assert!(report
+        .optimization
+        .starts
+        .iter()
+        .all(|s| s.boundary.is_some()));
+    assert!(!report.provenance.engine_version.is_empty());
+    assert!(report.runtime.total_wall_seconds >= report.runtime.search_wall_seconds);
+}
+
 /// The finite-difference gradient is a named approximation: it must plateau over the step ladder.
 #[test]
 fn the_finite_difference_gradient_plateaus_over_the_step_ladder() {
@@ -253,6 +273,12 @@ fn the_iv_bolus_optimum_approaches_its_boundary_supremum_without_exceeding_it() 
         phi < phi_sup && phi > phi_sup - 0.1,
         "Phi {phi} vs supremum {phi_sup}"
     );
+    // the collapsing t_1 is reported as an active lower bound the criterion still presses into;
+    // t_2 sits interior. A never-active or sign-flipped diagnostic fails here.
+    let b = report.selected.boundary.as_ref().unwrap();
+    assert_eq!(b.active, vec!["lower_bound".to_string()], "{b:?}");
+    assert_eq!(b.pressing, vec!["lower_bound".to_string()], "{b:?}");
+    assert!(b.constraints[0].closing_derivative.unwrap() > 0.0);
     // the fixed-schedule closed form matches mantra's information at the baseline
     let closed = sup["closed_form_log_det_baseline"].as_f64().unwrap();
     assert!((report.baseline.log_det.unwrap() - closed).abs() < 1e-6);
@@ -321,12 +347,20 @@ fn a_baseline_that_disagrees_with_the_template_is_rejected() {
 }
 
 /// The report is a deterministic function of the request (no clocks, thread-order or hash-map
-/// dependence): two runs serialize identically.
+/// dependence): two runs serialize identically once the measured wall-clock runtime is set aside.
 #[test]
 fn the_report_is_deterministic() {
-    let a = serde_json::to_string(&oral_report()).unwrap();
-    let b = serde_json::to_string(&oral_report()).unwrap();
-    assert_eq!(a, b);
+    let unclocked = || {
+        let mut report = oral_report();
+        report.runtime = DesignRuntime {
+            search_wall_seconds: 0.0,
+            comparator_wall_seconds: 0.0,
+            simulation_estimation_wall_seconds: 0.0,
+            total_wall_seconds: 0.0,
+        };
+        serde_json::to_string(&report).unwrap()
+    };
+    assert_eq!(unclocked(), unclocked());
 }
 
 fn simulation_report(replicates: usize) -> SimulationEstimationReport {

@@ -13,7 +13,10 @@ use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use nalgebra::DMatrix;
 
-use super::report::{EvaluationStatus, ScheduleEvaluation, SlotIdentity, SlotLineage};
+use super::report::{
+    BoundaryConstraint, BoundaryDiagnostics, EvaluationStatus, ScheduleEvaluation, SlotIdentity,
+    SlotLineage, ACTIVE_GAP_FRACTION,
+};
 use super::request::{InformationSpec, ObservationTimeSpec, SingularityPolicy};
 
 /// Where the movable observations of a template are, per subject.
@@ -333,6 +336,71 @@ fn inverse_diagonal(matrix: &[Vec<f64>]) -> Option<Vec<f64>> {
     let dense = DMatrix::from_fn(n, n, |i, j| matrix[i][j]);
     let inverse = dense.try_inverse()?;
     Some((0..n).map(|i| inverse[(i, i)]).collect())
+}
+
+/// Active-boundary diagnostics at `times` from the central-difference gradient at `step`.
+pub fn boundary_diagnostics(
+    eval: &Evaluator<'_>,
+    times: &[f64],
+    step: f64,
+) -> Option<BoundaryDiagnostics> {
+    let max_time = eval.materializer.max_time();
+    let k = times.len();
+    if k == 0 {
+        return None;
+    }
+    let ids: Vec<String> = eval
+        .materializer
+        .slot_identities()
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    let g = fd_gradient(eval, times, step);
+    let mut constraints = Vec::with_capacity(k + 1);
+    for i in 0..=k {
+        let (label, gap, closing) = if i == 0 {
+            (
+                "lower_bound".to_string(),
+                times[0],
+                g.as_ref().map(|g| -g[0]),
+            )
+        } else if i == k {
+            (
+                "upper_bound".to_string(),
+                max_time - times[k - 1],
+                g.as_ref().map(|g| g[k - 1]),
+            )
+        } else {
+            (
+                format!("spacing:{}..{}", ids[i - 1], ids[i]),
+                times[i] - times[i - 1],
+                g.as_ref().map(|g| 0.5 * (g[i - 1] - g[i])),
+            )
+        };
+        let fraction = gap / max_time;
+        constraints.push(BoundaryConstraint {
+            label,
+            gap,
+            gap_fraction_of_max_time: fraction,
+            active: fraction < ACTIVE_GAP_FRACTION,
+            closing_derivative: closing,
+        });
+    }
+    let labels = |pressing_only: bool| -> Vec<String> {
+        constraints
+            .iter()
+            .filter(|c| {
+                c.active && (!pressing_only || c.closing_derivative.is_some_and(|d| d > 0.0))
+            })
+            .map(|c| c.label.clone())
+            .collect()
+    };
+    Some(BoundaryDiagnostics {
+        active_gap_fraction: ACTIVE_GAP_FRACTION,
+        active: labels(false),
+        pressing: labels(true),
+        constraints,
+    })
 }
 
 /// The step actually usable at `times`: at most `fraction * T_max`, and at most a quarter of the

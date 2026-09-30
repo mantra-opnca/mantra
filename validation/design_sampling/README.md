@@ -130,6 +130,33 @@ K = 2, baseline (1, 6). Closed-form `Φ` at the baseline 15.539037 vs
 mantra 15.539037. The supremum is `Φ_sup` = 16.339037 at `(0, 5)`.
 mantra selects t = (0.0000, 5.0000), Φ = 16.339036: pass; pass.
 
+## Active-boundary diagnostics
+
+Each report lists the K + 1 chart constraints (`0 < t_1 < ... < t_K < T_max`) at the selected schedule. A gap is
+**active** when it is below 1% of `T_max` (a recorded definition, not a
+tolerance on optimality). `closing derivative` is the criterion's gradient along the direction that shrinks the gap
+(`lower_bound`: t_1 toward 0; `spacing`: the two slots toward each other; `upper_bound`: t_K toward `T_max`); a positive
+value on an active constraint means the criterion is still increasing into the boundary, so the value is a boundary
+supremum rather than an interior optimum (pass; pass).
+
+| case | constraint | gap | gap / T_max | status | closing derivative |
+|---|---|---|---|---|---|
+| oral (K=3) | `lower_bound` | 0.691 | 2.88e-02 | interior | -1.525e-08 |
+| oral (K=3) | `spacing:slot_1..slot_2` | 2.068 | 8.61e-02 | interior | +7.435e-09 |
+| oral (K=3) | `spacing:slot_2..slot_3` | 5.727 | 2.39e-01 | interior | -3.331e-11 |
+| oral (K=3) | `upper_bound` | 15.51 | 6.46e-01 | interior | +4.441e-10 |
+| IV bolus (K=2) | `lower_bound` | 4.878e-07 | 2.03e-08 | active | +0.8 |
+| IV bolus (K=2) | `spacing:slot_1..slot_2` | 5 | 2.08e-01 | interior | -0.4 |
+| IV bolus (K=2) | `upper_bound` | 19 | 7.92e-01 | interior | +0 |
+
+## Provenance and runtime
+
+Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
+rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
+stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
+search 0.67 s, comparator 1.46 s, simulation-estimation
+13.10 s.
+
 ## Simulation-estimation
 
 400 keyed replicates per schedule (fixed before running: Monte Carlo error of an SD ratio ≈ 1/√(2·400) = 3.5%,
@@ -181,8 +208,8 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
 | baseline | 380 | 0 | 5.0 | 7109 |
-| selected | 394 | 0 | 3.9 | 4132 |
-| reference | 395 | 0 | 3.9 | 4108 |
+| selected | 394 | 0 | 4.0 | 4132 |
+| reference | 395 | 0 | 4.1 | 4108 |
 
 Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
 

@@ -17,7 +17,7 @@ use super::report::{
     ComparatorSearch, GradientAtStep, GradientStepStudy, OptimizationReport, StartResult,
 };
 use super::request::{ComparatorSpec, OptimizerSpec};
-use super::schedule::{fd_gradient, fd_hessian, safe_step, Evaluator};
+use super::schedule::{boundary_diagnostics, fd_gradient, fd_hessian, safe_step, Evaluator};
 
 /// `-Phi_D` over schedule times, with a finite-difference gradient and Hessian model. The
 /// chart's exact Jacobian and curvature are applied by the trust-region core, not here.
@@ -153,6 +153,11 @@ pub fn optimize(
                     boundary_margin: OrderedSimplexPoint::new(final_times.clone(), max_time)
                         .map(|p| p.boundary_margin())
                         .unwrap_or(f64::NAN),
+                    boundary: boundary_diagnostics(
+                        eval,
+                        &final_times,
+                        safe_step(&final_times, max_time, spec.gradient_step),
+                    ),
                     final_times,
                     converged: result.converged
                         && matches!(
@@ -182,6 +187,7 @@ pub fn optimize(
                 optimizer_evaluations: 0,
                 criterion_evaluations: objective.evaluations.get(),
                 boundary_margin: f64::NAN,
+                boundary: None,
                 trace: Vec::new(),
                 failure: Some(error.to_string()),
             },

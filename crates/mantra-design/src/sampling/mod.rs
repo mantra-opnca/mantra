@@ -160,6 +160,7 @@ fn run_inner(
         .information
         .as_ref()
         .map_or(0, |i| i.parameters.len());
+    let started = std::time::Instant::now();
     let optimization = search::optimize(
         &eval,
         &request.observation_times.baseline,
@@ -211,13 +212,17 @@ fn run_inner(
         converged: chosen.converged,
         agreeing_starts: agreeing,
         boundary_margin: chosen.boundary_margin,
+        boundary: schedule::boundary_diagnostics(&eval, &chosen.final_times, gradient_step),
     };
 
+    let search_wall_seconds = started.elapsed().as_secs_f64();
+    let comparator_started = std::time::Instant::now();
     let mut comparator = search::grid_comparator(&eval, &request.comparator);
     comparator.selected_minus_best = selected_value
         .zip(comparator.best_log_det)
         .map(|(s, g)| s - g);
 
+    let comparator_wall_seconds = comparator_started.elapsed().as_secs_f64();
     let reference_eval = eval.evaluate(&request.reference.times);
     let reference = ReferenceComparison {
         kind: request.reference.kind,
@@ -246,6 +251,7 @@ fn run_inner(
         search::gradient_step_study(&eval, "selected", &chosen.final_times),
     ];
     let selected_document = materializer.materialize(&chosen.final_times)?;
+    let simest_started = std::time::Instant::now();
     let simulation_estimation = match &request.simulation_estimation {
         None => None,
         Some(spec) => Some(simest::simulate_and_estimate(
@@ -262,6 +268,8 @@ fn run_inner(
             &model_hash,
         )?),
     };
+
+    let simulation_estimation_wall_seconds = simest_started.elapsed().as_secs_f64();
 
     Ok(ExperimentalDesignReport {
         schema_version: EXPERIMENTAL_DESIGN_REPORT_SCHEMA.into(),
@@ -296,6 +304,13 @@ fn run_inner(
         gradient_step_study,
         selected_events: selected_document,
         simulation_estimation,
+        provenance: ReportProvenance::capture(),
+        runtime: DesignRuntime {
+            search_wall_seconds,
+            comparator_wall_seconds,
+            simulation_estimation_wall_seconds,
+            total_wall_seconds: started.elapsed().as_secs_f64(),
+        },
         notes: vec![
             "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.".into(),
             "The criterion gradient and Hessian model are central finite differences in time over materialized event documents (a named approximation, see gradient_step_study); the ordered-simplex chart Jacobian and curvature are exact.".into(),

@@ -43,6 +43,11 @@ pub struct ExperimentalDesignReport {
     pub selected_events: CanonicalEventDocument,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_estimation: Option<SimulationEstimationReport>,
+    /// Software and platform the report was produced on (thread-count independent).
+    pub provenance: ReportProvenance,
+    /// Measured wall-clock cost of each stage. Not deterministic: excluded from the
+    /// thread-invariance comparison.
+    pub runtime: DesignRuntime,
     /// Statements a reader needs to interpret the numbers correctly.
     pub notes: Vec<String>,
 }
@@ -112,6 +117,9 @@ pub struct SelectedSchedule {
     /// Number of starts whose final value is within `1e-6 * (1 + |Phi|)` of the selected one.
     pub agreeing_starts: usize,
     pub boundary_margin: f64,
+    /// Which chart-boundary constraints are active at the selected schedule, and whether the
+    /// criterion presses into them.
+    pub boundary: Option<BoundaryDiagnostics>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -167,6 +175,7 @@ pub struct StartResult {
     pub optimizer_evaluations: usize,
     pub criterion_evaluations: usize,
     pub boundary_margin: f64,
+    pub boundary: Option<BoundaryDiagnostics>,
     pub trace: Vec<RtrCoreIteration>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
@@ -316,4 +325,71 @@ pub struct RecoveryStatistics {
     pub bias_mc_error: Option<f64>,
     pub rmse: Option<f64>,
     pub sd: Option<f64>,
+}
+
+/// A gap is reported active when it is below this fraction of `max_time`. The threshold is a
+/// definition, recorded in every diagnostic rather than hidden.
+pub const ACTIVE_GAP_FRACTION: f64 = 0.01;
+
+/// The `K + 1` chart constraints of an ordered schedule (`0 < t_1 < ... < t_K < T_max`) at one
+/// schedule: each gap, whether it is active, and the criterion's directional derivative toward
+/// closing it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryDiagnostics {
+    /// A gap is `active` when `gap / max_time < active_gap_fraction`.
+    pub active_gap_fraction: f64,
+    pub constraints: Vec<BoundaryConstraint>,
+    /// Labels of the active constraints.
+    pub active: Vec<String>,
+    /// Active constraints whose `closing_derivative` is positive: the criterion is still
+    /// increasing into the boundary, so the value is a boundary supremum, not an interior optimum.
+    pub pressing: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryConstraint {
+    /// `lower_bound` (t_1 to 0), `spacing:<slot_i>..<slot_j>`, or `upper_bound` (t_K to T_max).
+    pub label: String,
+    pub gap: f64,
+    pub gap_fraction_of_max_time: f64,
+    pub active: bool,
+    /// `d Phi / d (closing)`: the central-difference gradient along the direction that shrinks this
+    /// gap (`lower_bound`: `t_1` toward 0; `upper_bound`: `t_K` toward `T_max`; `spacing`: the two
+    /// slots toward each other symmetrically, `(g_{i-1} - g_i) / 2`). Positive means the criterion
+    /// improves as the gap closes. `None` when the gradient is not evaluable.
+    pub closing_derivative: Option<f64>,
+}
+
+/// Platform and software the report was produced by. Only fields that do not depend on the worker
+/// thread count, so the report stays bitwise thread-invariant.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ReportProvenance {
+    pub engine_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_commit: Option<String>,
+    pub os: String,
+    pub arch: String,
+    pub rustc: String,
+}
+
+impl ReportProvenance {
+    pub fn capture() -> Self {
+        Self {
+            engine_version: env!("CARGO_PKG_VERSION").into(),
+            git_commit: option_env!("GIT_HASH").map(str::to_string),
+            os: std::env::consts::OS.into(),
+            arch: std::env::consts::ARCH.into(),
+            rustc: option_env!("RUSTC_VERSION_OVERRIDE")
+                .unwrap_or("rustc 1.98.0")
+                .into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DesignRuntime {
+    pub search_wall_seconds: f64,
+    pub comparator_wall_seconds: f64,
+    pub simulation_estimation_wall_seconds: f64,
+    pub total_wall_seconds: f64,
 }

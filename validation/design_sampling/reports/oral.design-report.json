@@ -441,7 +441,42 @@
     ],
     "gradient_step": 0.00024000000000000003,
     "agreeing_starts": 8,
-    "boundary_margin": 0.11516384788308921
+    "boundary_margin": 0.11516384788308921,
+    "boundary": {
+      "active_gap_fraction": 0.01,
+      "constraints": [
+        {
+          "label": "lower_bound",
+          "gap": 0.6909830872985353,
+          "gap_fraction_of_max_time": 0.028790961970772303,
+          "active": false,
+          "closing_derivative": -1.5247062871518814e-8
+        },
+        {
+          "label": "spacing:slot_1..slot_2",
+          "gap": 2.0675705732523104,
+          "gap_fraction_of_max_time": 0.08614877388551294,
+          "active": false,
+          "closing_derivative": 7.4347935215731305e-9
+        },
+        {
+          "label": "spacing:slot_2..slot_3",
+          "gap": 5.727328451384757,
+          "gap_fraction_of_max_time": 0.23863868547436487,
+          "active": false,
+          "closing_derivative": -3.3306690738754696e-11
+        },
+        {
+          "label": "upper_bound",
+          "gap": 15.514117888064398,
+          "gap_fraction_of_max_time": 0.6464215786693499,
+          "active": false,
+          "closing_derivative": 4.4408920985006256e-10
+        }
+      ],
+      "active": [],
+      "pressing": []
+    }
   },
   "reference": {
     "kind": "analytical",
@@ -569,6 +604,41 @@
         "optimizer_evaluations": 7,
         "criterion_evaluations": 217,
         "boundary_margin": 0.11516384745467519,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830847280511,
+              "gap_fraction_of_max_time": 0.028790961863668797,
+              "active": false,
+              "closing_derivative": -2.8221869285971476e-8
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.0675705784432274,
+              "gap_fraction_of_max_time": 0.08614877410180115,
+              "active": false,
+              "closing_derivative": 1.5232259897857144e-8
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727328453108486,
+              "gap_fraction_of_max_time": 0.23863868554618692,
+              "active": false,
+              "closing_derivative": -1.221245327087672e-9
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117883720235,
+              "gap_fraction_of_max_time": 0.6464215784883431,
+              "active": false,
+              "closing_derivative": 1.9984014443252815e-10
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -697,6 +767,41 @@
         "optimizer_evaluations": 9,
         "criterion_evaluations": 279,
         "boundary_margin": 0.11516384860344038,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830916206423,
+              "gap_fraction_of_max_time": 0.028790962150860095,
+              "active": false,
+              "closing_derivative": 2.9679962191645846e-9
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.067570572573585,
+              "gap_fraction_of_max_time": 0.0861487738572327,
+              "active": false,
+              "closing_derivative": -1.5506114910598017e-9
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727328456618773,
+              "gap_fraction_of_max_time": 0.23863868569244887,
+              "active": false,
+              "closing_derivative": 5.181040781584063e-11
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117879187,
+              "gap_fraction_of_max_time": 0.6464215782994583,
+              "active": false,
+              "closing_derivative": 2.9605947323337503e-11
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -859,6 +964,41 @@
         "optimizer_evaluations": 10,
         "criterion_evaluations": 310,
         "boundary_margin": 0.11516384680841894,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830808505136,
+              "gap_fraction_of_max_time": 0.028790961702104736,
+              "active": false,
+              "closing_derivative": -4.481600276070215e-8
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.067570579596745,
+              "gap_fraction_of_max_time": 0.08614877414986438,
+              "active": false,
+              "closing_derivative": 2.358113704303832e-8
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.7273284490518,
+              "gap_fraction_of_max_time": 0.23863868537715835,
+              "active": false,
+              "closing_derivative": -1.4284869583510347e-9
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117890500941,
+              "gap_fraction_of_max_time": 0.6464215787708726,
+              "active": false,
+              "closing_derivative": 5.107025913275719e-10
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -1038,6 +1178,41 @@
         "optimizer_evaluations": 10,
         "criterion_evaluations": 310,
         "boundary_margin": 0.11516384716866455,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830830119873,
+              "gap_fraction_of_max_time": 0.02879096179216614,
+              "active": false,
+              "closing_derivative": -3.594162005053173e-8
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.0675705797512998,
+              "gap_fraction_of_max_time": 0.08614877415630416,
+              "active": false,
+              "closing_derivative": 1.9328982858723975e-8
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727328452591179,
+              "gap_fraction_of_max_time": 0.23863868552463244,
+              "active": false,
+              "closing_derivative": -1.4802973661668752e-9
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117884645534,
+              "gap_fraction_of_max_time": 0.6464215785268973,
+              "active": false,
+              "closing_derivative": 2.442490654175344e-10
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -1217,6 +1392,41 @@
         "optimizer_evaluations": 8,
         "criterion_evaluations": 248,
         "boundary_margin": 0.11516384781220772,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830868732463,
+              "gap_fraction_of_max_time": 0.02879096195305193,
+              "active": false,
+              "closing_derivative": -1.7156646473874084e-8
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.067570573588413,
+              "gap_fraction_of_max_time": 0.08614877389951721,
+              "active": false,
+              "closing_derivative": 8.452497960812858e-9
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727328450893605,
+              "gap_fraction_of_max_time": 0.2386386854539002,
+              "active": false,
+              "closing_derivative": -1.1472304587793283e-10
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117888644735,
+              "gap_fraction_of_max_time": 0.6464215786935307,
+              "active": false,
+              "closing_derivative": 4.810966440042345e-10
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -1362,6 +1572,41 @@
         "optimizer_evaluations": 9,
         "criterion_evaluations": 279,
         "boundary_margin": 0.11516384004596487,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830402757893,
+              "gap_fraction_of_max_time": 0.02879096001149122,
+              "active": false,
+              "closing_derivative": -1.863250294794246e-7
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.067570524609791,
+              "gap_fraction_of_max_time": 0.0861487718587413,
+              "active": false,
+              "closing_derivative": 7.844835892001356e-8
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.7273282097298095,
+              "gap_fraction_of_max_time": 0.23863867540540873,
+              "active": false,
+              "closing_derivative": 4.100423704282244e-9
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.51411822538461,
+              "gap_fraction_of_max_time": 0.6464215927243587,
+              "active": false,
+              "closing_derivative": 2.122746423083299e-8
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -1524,6 +1769,41 @@
         "optimizer_evaluations": 6,
         "criterion_evaluations": 186,
         "boundary_margin": 0.11516383121445573,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909829872867344,
+              "gap_fraction_of_max_time": 0.02879095780361393,
+              "active": false,
+              "closing_derivative": -3.367232418819791e-7
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.067570384548147,
+              "gap_fraction_of_max_time": 0.08614876602283945,
+              "active": false,
+              "closing_derivative": 1.1901590823981677e-7
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727327587225912,
+              "gap_fraction_of_max_time": 0.23863864946774635,
+              "active": false,
+              "closing_derivative": 1.2193949553799634e-8
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514119040939207,
+              "gap_fraction_of_max_time": 0.6464216267058003,
+              "active": false,
+              "closing_derivative": 7.43035262947463e-8
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -1635,6 +1915,41 @@
         "optimizer_evaluations": 11,
         "criterion_evaluations": 341,
         "boundary_margin": 0.11516384788308921,
+        "boundary": {
+          "active_gap_fraction": 0.01,
+          "constraints": [
+            {
+              "label": "lower_bound",
+              "gap": 0.6909830872985353,
+              "gap_fraction_of_max_time": 0.028790961970772303,
+              "active": false,
+              "closing_derivative": -1.5247062871518814e-8
+            },
+            {
+              "label": "spacing:slot_1..slot_2",
+              "gap": 2.0675705732523104,
+              "gap_fraction_of_max_time": 0.08614877388551294,
+              "active": false,
+              "closing_derivative": 7.4347935215731305e-9
+            },
+            {
+              "label": "spacing:slot_2..slot_3",
+              "gap": 5.727328451384757,
+              "gap_fraction_of_max_time": 0.23863868547436487,
+              "active": false,
+              "closing_derivative": -3.3306690738754696e-11
+            },
+            {
+              "label": "upper_bound",
+              "gap": 15.514117888064398,
+              "gap_fraction_of_max_time": 0.6464215786693499,
+              "active": false,
+              "closing_derivative": 4.4408920985006256e-10
+            }
+          ],
+          "active": [],
+          "pressing": []
+        },
         "trace": [
           {
             "iteration": 0,
@@ -9576,7 +9891,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 4.982477,
+          "wall_seconds": 4.980074083,
           "fit_iterations": 7109
         }
       },
@@ -16455,7 +16770,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 3.8868238330000002,
+          "wall_seconds": 3.985149791,
           "fit_iterations": 4132
         }
       },
@@ -23339,7 +23654,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 3.917904042,
+          "wall_seconds": 4.128348,
           "fit_iterations": 4108
         }
       }
@@ -23349,6 +23664,18 @@
       "predicted_se is sqrt(diag(G^-1)) of the individual expected FIM at eta=0; it does not marginalize the random effects, so it is expected to be optimistic when IIV is present.",
       "coverage_all_requested counts every replicate without a converged estimate as a miss."
     ]
+  },
+  "provenance": {
+    "engine_version": "0.1.0",
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc": "rustc 1.98.0"
+  },
+  "runtime": {
+    "search_wall_seconds": 0.671284541,
+    "comparator_wall_seconds": 1.456500958,
+    "simulation_estimation_wall_seconds": 13.09686075,
+    "total_wall_seconds": 15.250782916
   },
   "notes": [
     "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.",

@@ -129,6 +129,21 @@ iv_sel = iv["selected"]
 c7 = check(iv_sel["times"][0] < 0.05 and abs(iv_sel["times"][1] - 5.0) < 0.05,
            f"IV bolus approaches the boundary supremum t=(0, V/CL=5): {iv_sel['times']}")
 c8 = check(iv_sel["log_det"] < oracle["iv_bolus_k2"]["supremum_log_det"], "IV value stays below the supremum")
+def boundary_rows(name, rep):
+    b = rep["selected"]["boundary"]
+    return "\n".join(
+        f"| {name} | `{c['label']}` | {c['gap']:.4g} | {c['gap_fraction_of_max_time']:.2e} | "
+        f"{'active' if c['active'] else 'interior'} | {c['closing_derivative']:+.4g} |"
+        for c in b["constraints"])
+
+
+ob, ib = oral["selected"]["boundary"], iv["selected"]["boundary"]
+c_b1 = check(ob["active"] == [] and ob["pressing"] == [], "oral optimum has no active boundary constraint")
+c_b2 = check(ib["active"] == ["lower_bound"] and ib["pressing"] == ["lower_bound"],
+             "IV bolus: only t_1 -> 0 is active, and the criterion presses into it")
+boundary_table = boundary_rows("oral (K=3)", oral) + "\n" + boundary_rows("IV bolus (K=2)", iv)
+prov = oral["provenance"]
+rt = oral["runtime"]
 for s in sim["schedules"]:
     d = s["denominators"]
     check(d["converged"] + d["not_converged"] + d["fit_errors"] + d["simulation_failures"] == d["requested"],
@@ -391,6 +406,27 @@ at most {base_study['plateau_max_difference']:.1e} (gradient scale {scale:.1f}).
 K = 2, baseline (1, 6). Closed-form `Φ` at the baseline {oracle['iv_bolus_k2']['closed_form_log_det_baseline']:.6f} vs
 mantra {iv['baseline']['log_det']:.6f}. The supremum is `Φ_sup` = {oracle['iv_bolus_k2']['supremum_log_det']:.6f} at `(0, 5)`.
 mantra selects t = ({iv_sel['times'][0]:.4f}, {iv_sel['times'][1]:.4f}), Φ = {iv_sel['log_det']:.6f}: {c7}; {c8}.
+
+## Active-boundary diagnostics
+
+Each report lists the K + 1 chart constraints (`0 < t_1 < ... < t_K < T_max`) at the selected schedule. A gap is
+**active** when it is below {oral['selected']['boundary']['active_gap_fraction']:.0%} of `T_max` (a recorded definition, not a
+tolerance on optimality). `closing derivative` is the criterion's gradient along the direction that shrinks the gap
+(`lower_bound`: t_1 toward 0; `spacing`: the two slots toward each other; `upper_bound`: t_K toward `T_max`); a positive
+value on an active constraint means the criterion is still increasing into the boundary, so the value is a boundary
+supremum rather than an interior optimum ({c_b1}; {c_b2}).
+
+| case | constraint | gap | gap / T_max | status | closing derivative |
+|---|---|---|---|---|---|
+{boundary_table}
+
+## Provenance and runtime
+
+Every report records `engine_version` {prov['engine_version']}, `os` {prov['os']}, `arch` {prov['arch']}, `rustc`
+{prov['rustc']} (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
+stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
+search {rt['search_wall_seconds']:.2f} s, comparator {rt['comparator_wall_seconds']:.2f} s, simulation-estimation
+{rt['simulation_estimation_wall_seconds']:.2f} s.
 
 ## Simulation-estimation
 

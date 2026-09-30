@@ -62,6 +62,14 @@ fn the_report_is_bitwise_identical_across_thread_counts() {
     // wall-clock runtime is measured, not computed: the only field allowed to differ
     let masked = |bytes: &[u8]| -> Value {
         let mut report: Value = serde_json::from_slice(bytes).unwrap();
+        for key in [
+            "search_wall_seconds",
+            "comparator_wall_seconds",
+            "simulation_estimation_wall_seconds",
+            "total_wall_seconds",
+        ] {
+            report["runtime"][key] = 0.into();
+        }
         for schedule in report["simulation_estimation"]["schedules"]
             .as_array_mut()
             .unwrap()

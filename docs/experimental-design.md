@@ -80,6 +80,15 @@ wall time (measured, so excluded from the thread-invariance comparison). The des
 ignores IIV; the fit-reported one does not. An independent numpy generator draws replicate
 datasets that mantra fits and compares with the mantra-simulated recovery (heavy test).
 
+## Boundary diagnostics, provenance and runtime
+
+`selected.boundary` (and each start's `boundary`) lists the K + 1 chart constraints with their gaps, which are
+active (gap below `active_gap_fraction` of `max_time`, recorded in the report), and the criterion's derivative
+toward closing each one. An active constraint with a positive closing derivative is *pressing*: the value is a
+boundary supremum (as for IV bolus), not a certified interior optimum. `provenance` records engine version, git
+commit when the build sets `GIT_HASH`, OS, architecture and rustc; it is independent of the thread count.
+`runtime` holds measured stage wall-clock and is the only part of the report allowed to differ between runs.
+
 ## Evidence
 
 [`validation/design_sampling/README.md`](../validation/design_sampling/README.md) — regenerate with

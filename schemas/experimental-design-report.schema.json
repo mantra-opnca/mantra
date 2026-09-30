@@ -1,5 +1,76 @@
 {
   "$defs": {
+    "BoundaryConstraint": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "closing_derivative": {
+          "description": "`d Phi / d (closing)`: the central-difference gradient along the direction that shrinks this\ngap (`lower_bound`: `t_1` toward 0; `upper_bound`: `t_K` toward `T_max`; `spacing`: the two\nslots toward each other symmetrically, `(g_{i-1} - g_i) / 2`). Positive means the criterion\nimproves as the gap closes. `None` when the gradient is not evaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "gap_fraction_of_max_time": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "description": "`lower_bound` (t_1 to 0), `spacing:<slot_i>..<slot_j>`, or `upper_bound` (t_K to T_max).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "gap",
+        "gap_fraction_of_max_time",
+        "active"
+      ],
+      "type": "object"
+    },
+    "BoundaryDiagnostics": {
+      "description": "The `K + 1` chart constraints of an ordered schedule (`0 < t_1 < ... < t_K < T_max`) at one\nschedule: each gap, whether it is active, and the criterion's directional derivative toward\nclosing it.",
+      "properties": {
+        "active": {
+          "description": "Labels of the active constraints.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "active_gap_fraction": {
+          "description": "A gap is `active` when `gap / max_time < active_gap_fraction`.",
+          "format": "double",
+          "type": "number"
+        },
+        "constraints": {
+          "items": {
+            "$ref": "#/$defs/BoundaryConstraint"
+          },
+          "type": "array"
+        },
+        "pressing": {
+          "description": "Active constraints whose `closing_derivative` is positive: the criterion is still\nincreasing into the boundary, so the value is a boundary supremum, not an interior optimum.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "active_gap_fraction",
+        "constraints",
+        "active",
+        "pressing"
+      ],
+      "type": "object"
+    },
     "CanonicalEventDocument": {
       "additionalProperties": false,
       "properties": {
@@ -295,6 +366,33 @@
           "type": "object"
         }
       ]
+    },
+    "DesignRuntime": {
+      "properties": {
+        "comparator_wall_seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "search_wall_seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "simulation_estimation_wall_seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "total_wall_seconds": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "search_wall_seconds",
+        "comparator_wall_seconds",
+        "simulation_estimation_wall_seconds",
+        "total_wall_seconds"
+      ],
+      "type": "object"
     },
     "DoseAdministration": {
       "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
@@ -1309,6 +1407,36 @@
       ],
       "type": "string"
     },
+    "ReportProvenance": {
+      "description": "Platform and software the report was produced by. Only fields that do not depend on the worker\nthread count, so the report stays bitwise thread-invariant.",
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "rustc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "os",
+        "arch",
+        "rustc"
+      ],
+      "type": "object"
+    },
     "RtrCoreIteration": {
       "properties": {
         "accepted": {
@@ -1517,6 +1645,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "boundary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which chart-boundary constraints are active at the selected schedule, and whether the\ncriterion presses into them."
         },
         "boundary_margin": {
           "format": "double",
@@ -1816,6 +1955,16 @@
     },
     "StartResult": {
       "properties": {
+        "boundary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryDiagnostics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "boundary_margin": {
           "format": "double",
           "type": "number"
@@ -2004,11 +2153,19 @@
     "optimization": {
       "$ref": "#/$defs/OptimizationReport"
     },
+    "provenance": {
+      "$ref": "#/$defs/ReportProvenance",
+      "description": "Software and platform the report was produced on (thread-count independent)."
+    },
     "reference": {
       "$ref": "#/$defs/ReferenceComparison"
     },
     "request_hash": {
       "type": "string"
+    },
+    "runtime": {
+      "$ref": "#/$defs/DesignRuntime",
+      "description": "Measured wall-clock cost of each stage. Not deterministic: excluded from the\nthread-invariance comparison."
     },
     "schema_version": {
       "const": "mantra.experimental-design-report/v1alpha1"
@@ -2065,6 +2222,8 @@
     "gradient_step_study",
     "efficiencies",
     "selected_events",
+    "provenance",
+    "runtime",
     "notes"
   ],
   "title": "MANTRA experimental-design report with starts, comparator, reference and simulation-estimation replicates",
