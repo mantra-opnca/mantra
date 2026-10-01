@@ -1,0 +1,112 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "explicit_latents",
+    "subjects": [
+      {
+        "subject": "t-1",
+        "values": [
+          {
+            "level": "subject",
+            "effect": "ETA_KTR",
+            "value": 0.1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_KTR",
+            "value": 0.3,
+            "index": 0
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_KTR",
+            "value": -0.4,
+            "index": 1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_KTR",
+            "value": 0.2,
+            "index": 2
+          }
+        ]
+      }
+    ]
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      0.2,
+      0.426,
+      0.651,
+      0.877,
+      1.103,
+      1.328,
+      1.554,
+      1.779,
+      2.005,
+      2.231,
+      2.456,
+      2.682,
+      2.908,
+      3.133,
+      3.359,
+      3.585,
+      3.81,
+      4.036,
+      4.262,
+      4.487,
+      4.713,
+      4.938,
+      5.164,
+      5.39,
+      5.615,
+      5.841,
+      6.067,
+      6.292,
+      6.518,
+      6.744,
+      6.969,
+      7.195,
+      7.421,
+      7.646,
+      7.872,
+      8.097,
+      8.323,
+      8.549,
+      8.774,
+      9.0
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "transit_1",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_1"
+      }
+    },
+    {
+      "id": "transit_2",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_2"
+      }
+    },
+    {
+      "id": "transit_3",
+      "source": {
+        "kind": "state",
+        "compartment": "transit_3"
+      }
+    },
+    {
+      "id": "central",
+      "source": {
+        "kind": "state",
+        "compartment": "central"
+      }
+    }
+  ]
+}

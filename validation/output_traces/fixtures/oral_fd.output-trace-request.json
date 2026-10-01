@@ -1,0 +1,23 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "typical_for_subject"
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      1.3699000000000001,
+      1.3701
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "central",
+      "source": {
+        "kind": "state",
+        "compartment": "central"
+      }
+    }
+  ]
+}

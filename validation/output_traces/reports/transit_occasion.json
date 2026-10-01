@@ -1,0 +1,1375 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "one-compartment-transit-fixed-n",
+  "model_hash": "38d7ee9bcdebad9569902f499ba988ceeef0ca86d3d48272dc151164d00be543",
+  "event_fingerprint": "7efe6f59abb27340e895ebf641f0d1f7951e0c23b57795b1e4f80fe8ceed8190",
+  "scenario_fingerprint": "94d4ca6b11b2620211a3a16cbf5130a1b62fb6bc1227b83fc2c3c8e871e45207",
+  "request_hash": "4554fc76a768fa72c61a49158aa3922ab8c7eaad2c76169c0b93312b0f3b49c1",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "explicit_latents",
+      "subjects": [
+        {
+          "subject": "t-1",
+          "values": [
+            {
+              "level": "subject",
+              "effect": "ETA_KTR",
+              "value": 0.1
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_KTR",
+              "value": 0.3,
+              "index": 0
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_KTR",
+              "value": -0.4,
+              "index": 1
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_KTR",
+              "value": 0.2,
+              "index": 2
+            }
+          ]
+        }
+      ]
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        0.2,
+        0.426,
+        0.651,
+        0.877,
+        1.103,
+        1.328,
+        1.554,
+        1.779,
+        2.005,
+        2.231,
+        2.456,
+        2.682,
+        2.908,
+        3.133,
+        3.359,
+        3.585,
+        3.81,
+        4.036,
+        4.262,
+        4.487,
+        4.713,
+        4.938,
+        5.164,
+        5.39,
+        5.615,
+        5.841,
+        6.067,
+        6.292,
+        6.518,
+        6.744,
+        6.969,
+        7.195,
+        7.421,
+        7.646,
+        7.872,
+        8.097,
+        8.323,
+        8.549,
+        8.774,
+        9.0
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "transit_1",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_1"
+        }
+      },
+      {
+        "id": "transit_2",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_2"
+        }
+      },
+      {
+        "id": "transit_3",
+        "source": {
+          "kind": "state",
+          "compartment": "transit_3"
+        }
+      },
+      {
+        "id": "central",
+        "source": {
+          "kind": "state",
+          "compartment": "central"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "explicit_latents",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "t-1",
+      "time": 0.2,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 63.91939118009263
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 28.60695792619673
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 6.401484953802772
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.8764421600019316
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 0.426,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 38.547613990212334
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 36.74651457228843
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 17.514784878180407
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 4.660071520529664
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 0.651,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 23.29883521946984
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 33.940970028222395
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 24.722039441139678
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 9.222245519987979
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 0.877,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 14.050736245770134
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 27.57450510487623
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 27.057419571438665
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 12.53099058739282
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 1.103,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 8.473521838689194
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 20.91454964688
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 25.810896299021955
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 13.917413342019284
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 1.328,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 5.121541091968145
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 15.21975945003757
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 22.614392187566295
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 13.651718327018674
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 1.554,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 97.4582080901448
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 16.86564421264119
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 19.32735124284513
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.279905556644257
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 1.779,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 75.89854404392538
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 32.111254169929026
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 20.708090212604176
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 7.857039008034329
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 2.005,
+      "origin": "time",
+      "requested_row": 8,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 59.042653586294634
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 39.807659377855614
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 24.24442588553288
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.92709537426652
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 2.231,
+      "origin": "time",
+      "requested_row": 9,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 45.93019518916845
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 42.50178385233764
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 28.085492817995526
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 7.181881858677338
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 2.456,
+      "origin": "time",
+      "requested_row": 10,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 35.76953661293211
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 42.042876506627145
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 31.266218495340915
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 7.863576569276992
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 2.682,
+      "origin": "time",
+      "requested_row": 11,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 27.825676839826855
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 39.69387264854424
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 33.41360847300512
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 8.572234614524566
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 2.908,
+      "origin": "time",
+      "requested_row": 12,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 21.646025218972166
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 36.31460464794114
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 34.430311171150414
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 9.106435624594177
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 3.133,
+      "origin": "time",
+      "requested_row": 13,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 91.32044469189906
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 51.16392268700082
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 36.85129129172591
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 12.84754496519351
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 3.359,
+      "origin": "time",
+      "requested_row": 14,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 57.78750382365025
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 58.82017422369994
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 44.185361383359385
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 17.57545257864193
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 3.585,
+      "origin": "time",
+      "requested_row": 15,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 36.5678858598969
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 53.954901527039084
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 48.82168682455614
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 21.338329546433762
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 3.81,
+      "origin": "time",
+      "requested_row": 16,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 23.187030035618953
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 44.77530546242145
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 48.94931443632076
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 23.467998400251645
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 4.036,
+      "origin": "time",
+      "requested_row": 17,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 14.672733924622332
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 35.04805160237761
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 45.476916855790215
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 23.717094894179166
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 4.262,
+      "origin": "time",
+      "requested_row": 18,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 9.284894205598762
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 26.427166234441408
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 39.89875695787708
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 22.371286323915626
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 4.487,
+      "origin": "time",
+      "requested_row": 19,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 5.887382214208478
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 19.439142491859204
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 33.54414246697312
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 19.991705040746012
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 4.713,
+      "origin": "time",
+      "requested_row": 20,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 3.725530721654964
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 14.00588452172431
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 27.24576646183043
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 17.09982876936865
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 4.938,
+      "origin": "time",
+      "requested_row": 21,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 2.3622911390775827
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 9.957082472863187
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 21.567117614707104
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 14.139033144197136
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 5.164,
+      "origin": "time",
+      "requested_row": 22,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 1.4948559294973587
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 6.9848830323556745
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 16.68744084099206
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.356027414597069
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 5.39,
+      "origin": "time",
+      "requested_row": 23,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.9459436277723021
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 4.852894179501063
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 12.681453697344345
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 8.910818975087103
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 5.615,
+      "origin": "time",
+      "requested_row": 24,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.5998056161407125
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 3.350389615048302
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 9.505195261825955
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.865804074634946
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 5.841,
+      "origin": "time",
+      "requested_row": 25,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.3795565106271661
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 2.2938097188830064
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 7.024792617191067
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 5.198195026875818
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 6.067,
+      "origin": "time",
+      "requested_row": 26,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.24018305411410704
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 1.5614292205120472
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 5.13464932290304
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.8809007115958156
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 6.292,
+      "origin": "time",
+      "requested_row": 27,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.15229569768204804
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 1.0594562843028144
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 3.7226473083470393
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.866603499304615
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 6.518,
+      "origin": "time",
+      "requested_row": 28,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.09637259478772055
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.7145233883014687
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 2.672565448982988
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.0925246870731655
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 6.744,
+      "origin": "time",
+      "requested_row": 29,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.06098450033374103
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.4800564620232344
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 1.9044870566427
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.5134869306926737
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 6.969,
+      "origin": "time",
+      "requested_row": 30,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.038669160321800816
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.32201184783995723
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 1.3502889340427005
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.0874404661812231
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 7.195,
+      "origin": "time",
+      "requested_row": 31,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.02446981349568086
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.21496627678388655
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.9502687909195889
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.7745800286546761
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 7.421,
+      "origin": "time",
+      "requested_row": 32,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.015484478264603821
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.14311621707447442
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.6651983891883588
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.5481812539760822
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 7.646,
+      "origin": "time",
+      "requested_row": 33,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.009818425489043853
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.09522043743635092
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.4641515401464812
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.38631649902041176
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 7.872,
+      "origin": "time",
+      "requested_row": 34,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.0062130917387076484
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.06309854013945061
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.32193823754830236
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.27040526971407575
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 8.097,
+      "origin": "time",
+      "requested_row": 35,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.003939608248380059
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.04180443071399606
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.2227714870444722
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.18867719909434005
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 8.323,
+      "origin": "time",
+      "requested_row": 36,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.00249298092541091
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.027594603469654984
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.15333595224970803
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.13087276001269157
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 8.549,
+      "origin": "time",
+      "requested_row": 37,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.001577556320991613
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.01818373598425473
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.10518661354090073
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.09041805641551329
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 8.774,
+      "origin": "time",
+      "requested_row": 38,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.001000299714833343
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.01198568951049364
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.07205351697039447
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.06234461996738909
+        }
+      ]
+    },
+    {
+      "subject": "t-1",
+      "time": 9.0,
+      "origin": "time",
+      "requested_row": 39,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "transit_1",
+          "status": "ok",
+          "value": 0.0006329888535995681
+        },
+        {
+          "id": "transit_2",
+          "status": "ok",
+          "value": 0.007874191716629212
+        },
+        {
+          "id": "transit_3",
+          "status": "ok",
+          "value": 0.049132380589266535
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.0427729965296083
+        }
+      ]
+    }
+  ],
+  "requested_rows": 40,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

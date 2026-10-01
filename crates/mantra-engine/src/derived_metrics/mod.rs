@@ -6,6 +6,7 @@
 //! the `TrajectoryEvaluator` this contract runs on.
 
 mod compute;
+pub(crate) use compute::endpoint_window_integral;
 mod periodic;
 pub(crate) mod primitives;
 pub(crate) mod probe;

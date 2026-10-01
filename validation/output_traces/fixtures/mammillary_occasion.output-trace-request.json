@@ -1,0 +1,97 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "explicit_latents",
+    "subjects": [
+      {
+        "subject": "k-1",
+        "values": [
+          {
+            "level": "subject",
+            "effect": "ETA_CL",
+            "value": 0.1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": 0.3,
+            "index": 0
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": -0.4,
+            "index": 1
+          },
+          {
+            "level": "occasion",
+            "effect": "KAPPA_CL",
+            "value": 0.2,
+            "index": 2
+          }
+        ]
+      }
+    ]
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      0.5,
+      1.333,
+      2.167,
+      3.0,
+      3.833,
+      4.667,
+      5.5,
+      6.333,
+      7.167,
+      8.0,
+      8.833,
+      9.667,
+      10.5,
+      11.333,
+      12.167,
+      13.0,
+      13.833,
+      14.667,
+      15.5,
+      16.333,
+      17.167,
+      18.0,
+      18.833,
+      19.667,
+      20.5,
+      21.333,
+      22.167,
+      23.0,
+      23.833,
+      24.667,
+      25.5,
+      26.333,
+      27.167,
+      28.0,
+      28.833,
+      29.667,
+      30.5,
+      31.333,
+      32.167,
+      33.0,
+      33.833,
+      34.667,
+      35.5,
+      36.333,
+      37.167,
+      38.0
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "amount",
+      "source": {
+        "kind": "state",
+        "compartment": "central"
+      }
+    }
+  ]
+}

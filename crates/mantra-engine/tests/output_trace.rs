@@ -1651,8 +1651,10 @@ fn assert_kernel_matches_ode(
     let (a, b) = (a.unwrap(), b.unwrap());
     for (row, t) in times.iter().enumerate() {
         let (x, y) = (value(&a, row, "amount"), value(&b, row, "amount"));
+        // Relative to the reference, with an absolute floor: an amount that has all but washed out
+        // is below the ODE solver's own absolute tolerance.
         assert!(
-            ((x - y) / y.max(1e-12)).abs() < tolerance,
+            ((x - y) / y.max(1e-12)).abs() < tolerance || (x - y).abs() < 1e-7,
             "t = {t}: native {x} vs ode {y}"
         );
         assert_eq!(a.rows[row].occasion_group, b.rows[row].occasion_group);
@@ -1902,34 +1904,104 @@ fn matrix_exponential_and_mammillary_under_occasion_draws_match_the_generic_ode_
 }
 
 #[test]
-fn transit_and_absorption_history_kernels_stay_an_explicit_rejection_under_occasion_draws() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let package = mantra_model::load_model_package(
-        &std::fs::read(format!(
-            "{root}fixtures/one_compartment_transit_fixed_n.model.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap()
-    .package;
-    // Adding an occasion block to a transit model is refused at compile time, by kernel name.
-    let mut value = serde_json::to_value(&package).unwrap();
-    value["scientific_model"]["random_effects"]
-        .as_array_mut()
-        .unwrap()
-        .push(
-            json!({"id": "IOV", "effects": ["KAPPA_X"], "covariance": [[0.04]],
-            "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
-                                   "before_first_boundary": "own_occasion"}}}),
+fn a_transit_without_a_finite_stage_state_stays_an_explicit_rejection_under_occasion_draws() {
+    // A transit chain with a fitted continuous shape (a Gamma density) or more stages than the cap
+    // has no finite absorption state, so it is refused at compile time, by kernel name.
+    let transit = fixture_model("one_compartment_transit_fixed_n");
+    for shape in [json!(2.5), json!(17.0)] {
+        let mut model = with_occasion_kappa(transit.clone(), "KAPPA_X", 0.04);
+        model["scientific_model"]["components"][0]["absorption"]["n"] = shape;
+        let error = serde_json::from_value::<mantra_model::ModelPackage>(model)
+            .map_err(|e| e.to_string())
+            .and_then(|p| p.compile().map(|_| ()).map_err(|e| e.to_string()))
+            .unwrap_err();
+        assert!(
+            error.contains("transit_absorption_linear") && error.contains("integer number"),
+            "{error}"
         );
-    let error = serde_json::from_value::<mantra_model::ModelPackage>(value)
-        .map_err(|e| e.to_string())
-        .and_then(|p| p.compile().map(|_| ()).map_err(|e| e.to_string()))
-        .unwrap_err();
-    assert!(
-        error.contains("transit_absorption_linear") || error.contains("occasion"),
-        "{error}"
+    }
+}
+
+/// The transit stage amounts under occasion draws against the explicit stage chain as a
+/// `generic_ode` model: `transit_j` is the chain's `j`-th compartment, and the dose in flight at a
+/// boundary follows the next occasion's ktr in both.
+#[test]
+fn transit_stage_amounts_under_occasion_draws_match_the_generic_ode_chain() {
+    let mut native = with_occasion_kappa(
+        fixture_model("one_compartment_transit_fixed_n"),
+        "KAPPA_KTR",
+        0.04,
     );
+    native["scientific_model"]["random_effects"][0] =
+        json!({"id": "IIV", "effects": ["ETA_KTR"], "covariance": [[0.09]]});
+    set_individual(&mut native, "CL_i", json!({"op": "fixed", "id": "CL"}));
+    set_individual(&mut native, "V_i", json!({"op": "fixed", "id": "V"}));
+    set_individual(
+        &mut native,
+        "KTR_i",
+        exp_eta_kappa("KTR", "ETA_KTR", "KAPPA_KTR"),
+    );
+    let ind = |id: &str| json!({"op": "individual", "id": id});
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let ktr_times = |e: serde_json::Value| json!({"op": "multiply", "args": [ind("KTR_i"), e]});
+    let between = |a: &str, b: &str| json!({"op": "subtract", "left": state(a), "right": state(b)});
+    let mut ode = native.clone();
+    ode["scientific_model"]["components"] = json!([{
+        "kind": "generic_ode", "id": "PK",
+        "compartments": ["Gut1", "Gut2", "Gut3", "Central"],
+        "derivatives": [
+            {"op": "negate", "arg": ktr_times(state("Gut1"))},
+            ktr_times(between("Gut1", "Gut2")),
+            ktr_times(between("Gut2", "Gut3")),
+            {"op": "subtract", "left": ktr_times(state("Gut3")),
+                "right": {"op": "multiply", "args": [
+                    {"op": "divide", "numerator": ind("CL_i"), "denominator": ind("V_i")},
+                    state("Central")]}}],
+        "dosing": {"mode": "direct", "dose_compartment": "Gut1"}}]);
+    ode["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    let events = dose_events(400.0, 6.0);
+    let context = three_occasion_context("ETA_KTR", "KAPPA_KTR", 0.1, [0.3, -0.4, 0.2]);
+    let times = [3.0, 11.99, 12.0, 13.0, 20.0, 24.0, 31.0, 40.0];
+    for (native_state, ode_state) in [
+        ("transit_1", "Gut1"),
+        ("transit_2", "Gut2"),
+        ("transit_3", "Gut3"),
+    ] {
+        assert_kernel_matches_ode(
+            native.clone(),
+            ode.clone(),
+            events.clone(),
+            context.clone(),
+            (native_state, ode_state),
+            &times,
+            1e-5,
+        );
+    }
+    // The central amount: the native kernel reads a concentration (V = 20), the chain an amount.
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let native_path = scratch_model("transit_native", &native);
+    let ode_path = scratch_model("transit_ode", &ode);
+    let req = |state: &str| {
+        request(json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": context,
+            "schedule": {"kind": "times", "values": times, "event_side": "after"},
+            "row_quantities": [{"id": "amount", "source": {"kind": "state", "compartment": state}}],
+        }))
+    };
+    let a = run_on(&native_path, events.clone(), &req("central"));
+    let b = run_on(&ode_path, events, &req("Central"));
+    let _ = std::fs::remove_file(format!("{root}{native_path}"));
+    let _ = std::fs::remove_file(format!("{root}{ode_path}"));
+    let (a, b) = (a.unwrap(), b.unwrap());
+    for (row, t) in times.iter().enumerate() {
+        let (x, y) = (value(&a, row, "amount"), value(&b, row, "amount"));
+        assert!(
+            ((x - y) / y.max(1e-12)).abs() < 1e-5,
+            "t = {t}: staged {x} vs ode {y}"
+        );
+    }
 }
 
 #[test]
@@ -1978,4 +2050,502 @@ fn mammillary_depot_dosing_under_a_zero_occasion_draw_equals_the_plain_kernel() 
             );
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Opt-in derived sources (issue #100): component flows, residual scale, covariance cells, AUC.
+// ---------------------------------------------------------------------------------------------
+
+fn times_request(
+    times: &[f64],
+    quantities: serde_json::Value,
+    context: serde_json::Value,
+) -> OutputTraceRequest {
+    request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": context,
+        "schedule": {"kind": "times", "values": times, "event_side": "after"},
+        "row_quantities": quantities,
+    }))
+}
+
+fn typical() -> serde_json::Value {
+    json!({"kind": "typical_for_subject"})
+}
+
+/// `k*A_central`, `Ka*A_depot` and their difference against the Bateman amounts, written here from
+/// the textbook solution and never from the production rate laws.
+#[test]
+fn component_flows_of_the_oral_kernel_match_the_bateman_fluxes() {
+    let times = [0.25, 3.0, 12.0, 30.0];
+    let request = times_request(
+        &times,
+        json!([
+            {"id": "elim", "source": {"kind": "component_flow",
+                "flow": {"flow": "elimination", "from": "central"}}},
+            {"id": "absorb", "source": {"kind": "component_flow",
+                "flow": {"flow": "transfer", "from": "depot", "to": "central"}}},
+            {"id": "net_central", "source": {"kind": "component_flow",
+                "flow": {"flow": "net_internal_rate", "compartment": "central"}}},
+            {"id": "net_depot", "source": {"kind": "component_flow",
+                "flow": {"flow": "net_internal_rate", "compartment": "depot"}}},
+        ]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    assert_eq!(report.failed_rows, 0);
+    for (i, row) in report.rows.iter().enumerate() {
+        let t = row.time;
+        let elim = CL * conc(t, CL, V, KA);
+        let absorb = KA * DOSE * (-KA * t).exp();
+        assert!((value(&report, i, "elim") - elim).abs() < 1e-8, "t={t}");
+        assert!((value(&report, i, "absorb") - absorb).abs() < 1e-8, "t={t}");
+        assert!(
+            (value(&report, i, "net_central") - (absorb - elim)).abs() < 1e-8,
+            "t={t}"
+        );
+        assert!(
+            (value(&report, i, "net_depot") + absorb).abs() < 1e-8,
+            "t={t}"
+        );
+    }
+}
+
+/// Across every kernel that declares flows, the net internal rate of each compartment equals the
+/// central time difference of the kernel's own state read. The finite difference shares nothing
+/// with the flow definitions, so a wrong rate law, a wrong sign or a missed transfer fails it.
+#[test]
+fn net_internal_rates_are_the_time_derivative_of_the_state_on_every_kernel() {
+    let h = 1e-4;
+    let mut checked = Vec::new();
+    let mut declared_absent = Vec::new();
+    let mut state_hidden = Vec::new();
+    for (model, events) in KERNEL_PAIRS {
+        let (plan, population, model_hash, event_fingerprint) =
+            load_pair(model, events).unwrap_or_else(|| panic!("fixture pair {model}/{events}"));
+        let names = plan.kernel.compartment_names();
+        let mut quantities = Vec::new();
+        for name in &names {
+            quantities.push(json!({"id": format!("a_{name}"),
+                "source": {"kind": "state", "compartment": name}}));
+            quantities.push(json!({"id": format!("r_{name}"),
+                "source": {"kind": "component_flow",
+                    "flow": {"flow": "net_internal_rate", "compartment": name}}}));
+        }
+        // The net internal rate excludes dose and infusion input, so read between infusions: those
+        // fixtures run one from t = 0 to 4 and again from 10 to 14.
+        let t = if ["mammillary_three_compartment", "mammillary_dual_absorption"].contains(model) {
+            6.3
+        } else {
+            1.37
+        };
+        let request = times_request(&[t - h, t, t + h], json!(quantities), typical());
+        let inputs = OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        };
+        let report = match compute_output_traces(&plan, &population, &request, &inputs) {
+            Ok(report) => report,
+            Err(error) => {
+                assert!(
+                    error.to_string().contains("dose history"),
+                    "{model}: unexpected rejection {error}"
+                );
+                declared_absent.push(*model);
+                continue;
+            }
+        };
+        assert_eq!(report.failed_rows, 0, "{model}");
+        // A kernel whose probe read exposes no state (transit-dosed `generic_ode` keeps a dose
+        // history) answers a flow as `unavailable`, exactly as it answers the state itself.
+        let state_status = format!("{:?}", report.rows[0].values[0].status);
+        let flow_status = format!("{:?}", report.rows[0].values[1].status);
+        if state_status == "Unavailable" {
+            assert_eq!(flow_status, "Unavailable", "{model}");
+            state_hidden.push(*model);
+            continue;
+        }
+        let per_subject = 3;
+        for subject in 0..report.rows.len() / per_subject {
+            let base = subject * per_subject;
+            for name in &names {
+                let (lo, hi) = (
+                    value(&report, base, &format!("a_{name}")),
+                    value(&report, base + 2, &format!("a_{name}")),
+                );
+                let rate = value(&report, base + 1, &format!("r_{name}"));
+                let fd = (hi - lo) / (2.0 * h);
+                assert!(
+                    (rate - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                    "{model} subject {subject} `{name}`: rate {rate} vs finite difference {fd}"
+                );
+            }
+        }
+        checked.push(*model);
+    }
+    assert!(
+        checked.contains(&"two_compartment_matrix_exponential")
+            && checked.contains(&"mammillary_three_compartment")
+            && checked.contains(&"one_compartment_michaelis_menten_multi_dose"),
+        "{checked:?}"
+    );
+    assert!(
+        !declared_absent.is_empty(),
+        "the dose-history rejection is untested"
+    );
+}
+
+#[test]
+fn named_flows_on_nonlinear_kernels_follow_their_rate_laws_under_occasion_draws() {
+    // Michaelis-Menten elimination `Vmax A / (Km + A)` under an occasion draw on Vmax.
+    let mut model = with_occasion_kappa(
+        fixture_model("one_compartment_michaelis_menten_multi_dose"),
+        "KAPPA_VMAX",
+        0.04,
+    );
+    model["scientific_model"]["individual_parameters"][0]["expression"] = json!({
+        "op": "multiply", "args": [{"op": "fixed", "id": "VMAX"},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_VMAX"},
+                {"op": "random_effect", "id": "KAPPA_VMAX"}]}}]});
+    let path = scratch_model("mm_flow", &model);
+    let (eta, kappa) = (0.1_f64, [0.3_f64, -0.4, 0.2]);
+    let times = [3.0, 13.0, 31.0];
+    let req = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": three_occasion_context("ETA_VMAX", "KAPPA_VMAX", eta, kappa),
+        "schedule": {"kind": "times", "values": times, "event_side": "after"},
+        "row_quantities": [
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "elim", "source": {"kind": "component_flow",
+                "flow": {"flow": "elimination", "from": "central"}}}],
+    }));
+    let report = run_on(&path, dose_events(400.0, 6.0), &req);
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let report = report.unwrap();
+    let param = |id: &str| {
+        model["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()["value"]
+            .as_f64()
+            .unwrap()
+    };
+    let (vmax, km) = (param("VMAX"), param("KM"));
+    for (row, t) in times.iter().enumerate() {
+        // Occasion in force: the dose at 0 opens 0, the dose at 12 opens 1, the dose at 24 opens 2.
+        let g = usize::from(*t >= 12.0) + usize::from(*t >= 24.0);
+        let a = value(&report, row, "central");
+        let want = vmax * (eta + kappa[g]).exp() * a / (km + a);
+        assert!(
+            (value(&report, row, "elim") - want).abs() < 1e-9 * want.max(1.0),
+            "t={t}: {} vs {want}",
+            value(&report, row, "elim")
+        );
+    }
+}
+
+#[test]
+fn a_generic_ode_component_answers_only_its_net_internal_rate() {
+    let request = times_request(
+        &[1.0],
+        json!([{"id": "e", "source": {"kind": "component_flow",
+            "flow": {"flow": "elimination", "from": "Central"}}}]),
+        typical(),
+    );
+    let (plan, population, model_hash, event_fingerprint) = load_pair(
+        "one_compartment_iv_bolus_michaelis_menten",
+        "one_compartment_iv_bolus_michaelis_menten",
+    )
+    .unwrap();
+    let error = compute_output_traces(
+        &plan,
+        &population,
+        &request,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("net_internal_rate"), "{error}");
+}
+
+#[test]
+fn flow_requests_name_only_what_the_component_declares() {
+    for (flow, needle) in [
+        (
+            json!({"flow": "transfer", "from": "central", "to": "peripheral_9"}),
+            "no transfer",
+        ),
+        (
+            json!({"flow": "elimination", "from": "depot"}),
+            "no elimination",
+        ),
+        (
+            json!({"flow": "net_internal_rate", "compartment": "liver"}),
+            "not a compartment",
+        ),
+    ] {
+        let request = times_request(
+            &[1.0],
+            json!([{"id": "f", "source": {"kind": "component_flow", "flow": flow}}]),
+            typical(),
+        );
+        let error = run(&request, None).unwrap_err();
+        assert!(error.to_string().contains(needle), "{needle}: {error}");
+    }
+}
+
+#[test]
+fn residual_scale_follows_the_combined_error_model_at_each_prediction() {
+    let times = [0.5, 4.0, 20.0];
+    let request = times_request(
+        &times,
+        json!([
+            {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
+            {"id": "var", "source": {"kind": "residual_scale", "endpoint": "DV", "form": "variance"}},
+            {"id": "sd", "source": {"kind": "residual_scale", "endpoint": "DV",
+                "form": "standard_deviation"}},
+        ]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    for (i, row) in report.rows.iter().enumerate() {
+        let c = conc(row.time, CL, V, KA);
+        let variance = 0.05_f64.powi(2) + (0.1 * c).powi(2);
+        assert!(
+            (value(&report, i, "var") - variance).abs() < 1e-12,
+            "t={}",
+            row.time
+        );
+        assert!(
+            (value(&report, i, "sd") - variance.sqrt()).abs() < 1e-12,
+            "t={}",
+            row.time
+        );
+    }
+}
+
+/// Units follow the form: SD in the endpoint's unit, variance in its square (checked through the
+/// dimension test on a declared unit, since the report prints symbols only where they are exact).
+#[test]
+fn residual_scale_units_follow_the_form() {
+    let mut model = fixture_model("one_compartment_oral");
+    model["scientific_model"]["endpoints"][0]["unit"] = json!({"symbol": "mg/L"});
+    let path = scratch_model("residual_units", &model);
+    let ask = |form: &str, unit: &str| {
+        request(json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "typical_for_subject"},
+            "schedule": {"kind": "times", "values": [1.0], "event_side": "after"},
+            "row_quantities": [{"id": "s", "unit": unit, "source": {"kind": "residual_scale",
+                "endpoint": "DV", "form": form}}],
+        }))
+    };
+    let events = || {
+        serde_json::from_slice::<serde_json::Value>(
+            &std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/one_compartment_oral.events.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let sd = run_on(&path, events(), &ask("standard_deviation", "mg/L")).unwrap();
+    assert_eq!(sd.rows[0].values[0].unit.as_deref(), Some("mg/L"));
+    let variance = run_on(&path, events(), &ask("variance", "mg2/L2")).unwrap();
+    assert_eq!(variance.rows[0].values[0].unit.as_deref(), Some("mg2/L2"));
+    // The wrong dimension for the form is refused.
+    assert!(run_on(&path, events(), &ask("variance", "mg/L")).is_err());
+    assert!(run_on(&path, events(), &ask("standard_deviation", "mg2/L2")).is_err());
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+}
+
+#[test]
+fn residual_scale_is_rejected_without_a_per_record_scale() {
+    let request = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": {"kind": "typical_for_subject"},
+        "schedule": {"kind": "times", "values": [1.0], "event_side": "after"},
+        "row_quantities": [{"id": "s", "source": {"kind": "residual_scale",
+            "endpoint": "SEIZURES", "form": "standard_deviation"}}],
+    }));
+    let hidden = load_model_package(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let poisson = load_model_package(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/custom_likelihood/fixtures/one_compartment_poisson.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let population = mantra_data::SegmentedPopulation {
+        subjects: vec![],
+        total_records: 0,
+        declarations: Default::default(),
+    };
+    let inputs = OutputTraceInputs {
+        model_hash: String::new(),
+        event_fingerprint: String::new(),
+        solver: GenericOdeSolverPolicy::default(),
+        threads: 1,
+        evaluation: None,
+    };
+    let error = compute_output_traces(&hidden.compile().unwrap(), &population, &request, &inputs)
+        .unwrap_err();
+    assert!(error.to_string().contains("hidden-Markov"), "{error}");
+    let plan = poisson.compile().unwrap();
+    let endpoint = plan.endpoints[0].id.0.clone();
+    let mut custom = request;
+    if let Some(q) = custom.row_quantities.first_mut() {
+        q.source = mantra_engine::output_trace::RowSource::ResidualScale {
+            endpoint: mantra_types::SemanticId(endpoint),
+            form: mantra_engine::output_trace::ResidualScaleForm::StandardDeviation,
+        };
+    }
+    let error = compute_output_traces(&plan, &population, &custom, &inputs).unwrap_err();
+    assert!(error.to_string().contains("normal-family"), "{error}");
+}
+
+#[test]
+fn residual_parameters_and_covariance_cells_are_read_in_their_declared_forms() {
+    let cell = |row: &str, col: &str, form: &str| json!({"kind": "covariance_cell", "block": "IIV", "row": row, "col": col, "form": form});
+    let request = times_request(
+        &[1.0],
+        json!([
+            {"id": "sig_scale", "source": {"kind": "residual_parameter",
+                "parameter": "SIGMA_PROP", "form": "scale"}},
+            {"id": "sig_var", "source": {"kind": "residual_parameter",
+                "parameter": "SIGMA_ADD", "form": "variance"}},
+            {"id": "w_cl", "source": cell("ETA_CL", "ETA_CL", "variance")},
+            {"id": "sd_cl", "source": cell("ETA_CL", "ETA_CL", "sd")},
+            {"id": "cov", "source": cell("ETA_CL", "ETA_V", "variance")},
+            {"id": "corr", "source": cell("ETA_CL", "ETA_V", "sd")},
+            {"id": "zero", "source": cell("ETA_CL", "ETA_KA", "variance")},
+        ]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    // Declared Omega: diag(0.09, 0.09, 0.16) with Cov(CL, V) = 0.01.
+    assert_eq!(value(&report, 0, "sig_scale"), 0.1);
+    assert!((value(&report, 0, "sig_var") - 0.0025).abs() < 1e-15);
+    assert_eq!(value(&report, 0, "w_cl"), 0.09);
+    assert!((value(&report, 0, "sd_cl") - 0.3).abs() < 1e-15);
+    assert_eq!(value(&report, 0, "cov"), 0.01);
+    assert!((value(&report, 0, "corr") - 0.01 / 0.09).abs() < 1e-15);
+    assert_eq!(value(&report, 0, "zero"), 0.0);
+    for bad in [
+        json!({"kind": "covariance_cell", "block": "NOPE", "row": "ETA_CL", "col": "ETA_CL", "form": "variance"}),
+        json!({"kind": "covariance_cell", "block": "IIV", "row": "ETA_X", "col": "ETA_CL", "form": "variance"}),
+        json!({"kind": "residual_parameter", "parameter": "CL", "form": "scale"}),
+    ] {
+        let request = times_request(&[1.0], json!([{"id": "q", "source": bad}]), typical());
+        assert!(run(&request, None).is_err());
+    }
+}
+
+/// `AUC(0,t) = D ka / (V (ka - k)) * [(1 - e^{-kt}) / k - (1 - e^{-ka t}) / ka]`, integrated by hand.
+#[test]
+fn cumulative_integral_reproduces_the_bateman_auc() {
+    let times = [0.5, 3.0, 12.0, 30.0];
+    let request = times_request(
+        &times,
+        json!([{"id": "auc", "source": {"kind": "cumulative_integral", "endpoint": "DV"}}]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    assert_eq!(report.failed_rows, 0);
+    let k = CL / V;
+    for (i, row) in report.rows.iter().enumerate() {
+        let t = row.time;
+        let want = DOSE * KA / (V * (KA - k))
+            * ((1.0 - (-k * t).exp()) / k - (1.0 - (-KA * t).exp()) / KA);
+        assert!(
+            (value(&report, i, "auc") - want).abs() < 1e-6 * want,
+            "t={t}: {} vs {want}",
+            value(&report, i, "auc")
+        );
+    }
+}
+
+#[test]
+fn cumulative_integral_windows_are_explicit_and_only_on_plain_models() {
+    // A row before the window start has no integral; an explicit start moves the window.
+    let request = times_request(
+        &[1.0, 5.0],
+        json!([{"id": "auc", "source": {"kind": "cumulative_integral", "endpoint": "DV", "from": 2.0}}]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    let first = &report.rows[0].values[0];
+    assert_eq!(format!("{:?}", first.status), "Unavailable");
+    let k = CL / V;
+    let part = |t: f64| {
+        DOSE * KA / (V * (KA - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-KA * t).exp()) / KA)
+    };
+    assert!((value(&report, 1, "auc") - (part(5.0) - part(2.0))).abs() < 1e-6);
+    // An occasion-level model is an explicit rejection, not a silent plain read.
+    let model = with_occasion_kappa(fixture_model("one_compartment_oral"), "KAPPA_CL", 0.04);
+    let path = scratch_model("auc_occasion", &model);
+    let req = times_request(
+        &[1.0],
+        json!([{"id": "auc", "source": {"kind": "cumulative_integral", "endpoint": "DV"}}]),
+        typical(),
+    );
+    let events = dose_events(100.0, 6.0);
+    let error = run_on(&path, events, &req);
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let _ = std::fs::remove_file(format!("{root}{path}"));
+    assert!(error
+        .unwrap_err()
+        .to_string()
+        .contains("plain single-level"));
+}
+
+#[test]
+fn derived_sources_compose_in_expressions_and_are_absent_unless_requested() {
+    // `elim / central` is the elimination rate constant `k = CL / V`, at every row.
+    let request = times_request(
+        &[2.0, 9.0],
+        json!([
+            {"id": "elim", "source": {"kind": "component_flow",
+                "flow": {"flow": "elimination", "from": "central"}}},
+            {"id": "central", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "k", "source": {"kind": "expression", "expression": {"op": "divide", "args": [
+                {"op": "quantity", "id": "elim"}, {"op": "quantity", "id": "central"}]}}},
+        ]),
+        typical(),
+    );
+    let report = run(&request, None).unwrap();
+    for i in 0..report.rows.len() {
+        assert!((value(&report, i, "k") - CL / V).abs() < 1e-12);
+    }
+    // A request without the new sources reports none of their values.
+    let plain = times_request(
+        &[2.0],
+        json!([{"id": "c", "source": {"kind": "state", "compartment": "central"}}]),
+        typical(),
+    );
+    assert_eq!(run(&plain, None).unwrap().rows[0].values.len(), 1);
 }

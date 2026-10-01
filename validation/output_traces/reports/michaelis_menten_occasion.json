@@ -1,0 +1,856 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "one-compartment-michaelis-menten-multi-dose",
+  "model_hash": "3475c6a00fc9abaa6b1a10b6bb39291d5b1bdd5d0c31bc537df1343b32b9ea4a",
+  "event_fingerprint": "450cd044c3ab998d940fab716e0494d2ce7a74efbb245471c76861b326db1034",
+  "scenario_fingerprint": "6e546a366a81a5464008f8ee416c06c13788cce0009057c4c768ac59239c1221",
+  "request_hash": "3285d2ae33954c8674dc8512baa0940c0b98c8b8ce3d1e057818da0f370c86fd",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "explicit_latents",
+      "subjects": [
+        {
+          "subject": "k-1",
+          "values": [
+            {
+              "level": "subject",
+              "effect": "ETA_VMAX",
+              "value": 0.1
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_VMAX",
+              "value": 0.3,
+              "index": 0
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_VMAX",
+              "value": -0.4,
+              "index": 1
+            },
+            {
+              "level": "occasion",
+              "effect": "KAPPA_VMAX",
+              "value": 0.2,
+              "index": 2
+            }
+          ]
+        }
+      ]
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        0.5,
+        1.333,
+        2.167,
+        3.0,
+        3.833,
+        4.667,
+        5.5,
+        6.333,
+        7.167,
+        8.0,
+        8.833,
+        9.667,
+        10.5,
+        11.333,
+        12.167,
+        13.0,
+        13.833,
+        14.667,
+        15.5,
+        16.333,
+        17.167,
+        18.0,
+        18.833,
+        19.667,
+        20.5,
+        21.333,
+        22.167,
+        23.0,
+        23.833,
+        24.667,
+        25.5,
+        26.333,
+        27.167,
+        28.0,
+        28.833,
+        29.667,
+        30.5,
+        31.333,
+        32.167,
+        33.0,
+        33.833,
+        34.667,
+        35.5,
+        36.333,
+        37.167,
+        38.0
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "amount",
+        "source": {
+          "kind": "state",
+          "compartment": "central"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "explicit_latents",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "k-1",
+      "time": 0.5,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 375.26918269695716
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 1.333,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 334.7115432199586
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 2.167,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 295.037579946929
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 3.0,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 256.52127246956195
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 3.833,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 219.34055552355574
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 4.667,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 183.74110911895545
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 5.5,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 150.17279987165648
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 6.333,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 119.04679755587762
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 7.167,
+      "origin": "time",
+      "requested_row": 8,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 90.87875713223248
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 8.0,
+      "origin": "time",
+      "requested_row": 9,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 66.34445078294817
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 8.833,
+      "origin": "time",
+      "requested_row": 10,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 45.976036459934086
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 9.667,
+      "origin": "time",
+      "requested_row": 11,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 30.099009239134457
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 10.5,
+      "origin": "time",
+      "requested_row": 12,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 18.65625830389429
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 11.333,
+      "origin": "time",
+      "requested_row": 13,
+      "side": "after",
+      "occasion_group": 0,
+      "occasion": 0,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 11.025600545581467
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 12.167,
+      "origin": "time",
+      "requested_row": 14,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 402.9135279041868
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 13.0,
+      "origin": "time",
+      "requested_row": 15,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 382.4081439889178
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 13.833,
+      "origin": "time",
+      "requested_row": 16,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 362.09142115066476
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 14.667,
+      "origin": "time",
+      "requested_row": 17,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 341.9551064198327
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 15.5,
+      "origin": "time",
+      "requested_row": 18,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 322.06510339500227
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 16.333,
+      "origin": "time",
+      "requested_row": 19,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 302.41683256659576
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 17.167,
+      "origin": "time",
+      "requested_row": 20,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 283.0092691750511
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 18.0,
+      "origin": "time",
+      "requested_row": 21,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 263.91378105929607
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 18.833,
+      "origin": "time",
+      "requested_row": 22,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 245.13484064783808
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 19.667,
+      "origin": "time",
+      "requested_row": 23,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 226.68197545681082
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 20.5,
+      "origin": "time",
+      "requested_row": 24,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 208.6348922440877
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 21.333,
+      "origin": "time",
+      "requested_row": 25,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 191.01114904583523
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 22.167,
+      "origin": "time",
+      "requested_row": 26,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 173.83532268896911
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 23.0,
+      "origin": "time",
+      "requested_row": 27,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 157.1989552415091
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 23.833,
+      "origin": "time",
+      "requested_row": 28,
+      "side": "after",
+      "occasion_group": 1,
+      "occasion": 1,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 141.1372469032283
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 24.667,
+      "origin": "time",
+      "requested_row": 29,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 506.7616687214069
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 25.5,
+      "origin": "time",
+      "requested_row": 30,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 468.12825379031005
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 26.333,
+      "origin": "time",
+      "requested_row": 31,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 429.95575759095465
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 27.167,
+      "origin": "time",
+      "requested_row": 32,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 392.26420457419624
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 28.0,
+      "origin": "time",
+      "requested_row": 33,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 355.22226259676347
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 28.833,
+      "origin": "time",
+      "requested_row": 34,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 318.87941916160753
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 29.667,
+      "origin": "time",
+      "requested_row": 35,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 283.3098719405256
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 30.5,
+      "origin": "time",
+      "requested_row": 36,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 248.74243847193654
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 31.333,
+      "origin": "time",
+      "requested_row": 37,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 215.31165738244894
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 32.167,
+      "origin": "time",
+      "requested_row": 38,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 183.2007066300147
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 33.0,
+      "origin": "time",
+      "requested_row": 39,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 152.7603615704289
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 33.833,
+      "origin": "time",
+      "requested_row": 40,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 124.28592183896667
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 34.667,
+      "origin": "time",
+      "requested_row": 41,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 98.14540353495977
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 35.5,
+      "origin": "time",
+      "requested_row": 42,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 74.84769254315397
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 36.333,
+      "origin": "time",
+      "requested_row": 43,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 54.80471754268676
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 37.167,
+      "origin": "time",
+      "requested_row": 44,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 38.34519394257769
+        }
+      ]
+    },
+    {
+      "subject": "k-1",
+      "time": 38.0,
+      "origin": "time",
+      "requested_row": 45,
+      "side": "after",
+      "occasion_group": 2,
+      "occasion": 2,
+      "values": [
+        {
+          "id": "amount",
+          "status": "ok",
+          "value": 25.622030517394172
+        }
+      ]
+    }
+  ],
+  "requested_rows": 46,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

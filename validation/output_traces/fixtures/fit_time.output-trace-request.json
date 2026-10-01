@@ -1,0 +1,53 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "conditional_modes",
+    "source": "population_evaluation"
+  },
+  "schedule": {
+    "kind": "times",
+    "values": [
+      2.0
+    ],
+    "event_side": "after"
+  },
+  "row_quantities": [
+    {
+      "id": "cl",
+      "source": {
+        "kind": "population_parameter",
+        "parameter": "CL"
+      }
+    },
+    {
+      "id": "eta_cl",
+      "source": {
+        "kind": "random_effect",
+        "effect": "ETA_CL"
+      }
+    },
+    {
+      "id": "conc",
+      "source": {
+        "kind": "endpoint_prediction",
+        "endpoint": "DV"
+      }
+    }
+  ],
+  "subject_quantities": [
+    {
+      "id": "laplace_nll",
+      "source": {
+        "kind": "laplace_nll"
+      }
+    }
+  ],
+  "run_quantities": [
+    {
+      "id": "objective",
+      "source": {
+        "kind": "population_objective"
+      }
+    }
+  ]
+}

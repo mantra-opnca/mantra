@@ -1,6 +1,7 @@
 //! The `mantra.output-trace-request/v1alpha1` request contract (issue #100): a detachable,
 //! typed ask for model outputs (state amounts, endpoint predictions, parameters, latent values,
-//! record log-likelihoods and closed post-processing expressions) at selected source records and
+//! record log-likelihoods and closed post-processing expressions, plus the opt-in component-,
+//! likelihood-internal and cumulative-integral sources) at selected source records and
 //! arbitrary times, under an explicit evaluation context. Changing only a request never changes
 //! the model hash or the event fingerprint.
 
@@ -164,6 +165,60 @@ pub enum RowSource {
     RecordLogLikelihood { endpoint: SemanticId },
     /// Closed post-processing over other quantity ids.
     Expression { expression: OutputExpression },
+    /// Opt-in, component-internal (issue #100): one flux of the structural component's own
+    /// dynamics at the row's state and latents, in amount per time. Computed only when asked for.
+    ComponentFlow { flow: ComponentFlow },
+    /// Opt-in, likelihood-internal: the endpoint's residual standard deviation or variance at the
+    /// row's own residual-free prediction and latents. Built-in normal-family error models only:
+    /// a `custom` likelihood has no declared per-record variance, and a hidden-Markov chain has no
+    /// record-local factorization. The form is never defaulted.
+    ResidualScale {
+        endpoint: SemanticId,
+        form: ResidualScaleForm,
+    },
+    /// Opt-in, likelihood-internal: a declared residual parameter in an explicit form (the
+    /// `sigma` leaf's contract, `docs/model-ir.md`).
+    ResidualParameter {
+        parameter: SemanticId,
+        form: mantra_model::SigmaForm,
+    },
+    /// Opt-in: a covariance cell of a declared random-effect block in an explicit form (the
+    /// `omega` leaf's contract), at the model's own Omega.
+    CovarianceCell {
+        block: SemanticId,
+        row: SemanticId,
+        col: SemanticId,
+        form: mantra_model::OmegaForm,
+    },
+    /// Opt-in cumulative integral of an endpoint's residual-free prediction over `[from, row
+    /// time]` (an AUC for a concentration endpoint), by the same adaptive quadrature
+    /// `mantra metrics` applies (issue #64), never a second evaluator. `from` defaults to the
+    /// subject's first dose. Plain single-level models only.
+    CumulativeIntegral {
+        endpoint: SemanticId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<f64>,
+    },
+}
+
+/// A flux of a structural component's own dynamics. Dose and infusion inputs are not fluxes of the
+/// component: `net_internal_rate` is what the dynamics alone do to a compartment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "flow", rename_all = "snake_case")]
+pub enum ComponentFlow {
+    /// Amount per time moving from one compartment into another.
+    Transfer { from: SemanticId, to: SemanticId },
+    /// Amount per time leaving the system from a compartment (the elimination sink).
+    Elimination { from: SemanticId },
+    /// `d(amount)/dt` of a compartment from the component's dynamics alone.
+    NetInternalRate { compartment: SemanticId },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResidualScaleForm {
+    StandardDeviation,
+    Variance,
 }
 
 /// A closed output-only expression DAG. No likelihood leaves and no callbacks.

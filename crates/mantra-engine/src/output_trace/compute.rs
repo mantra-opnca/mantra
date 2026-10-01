@@ -227,8 +227,8 @@ fn effect_level(plan: &ExecutableModelPlan, id: &SemanticId) -> Option<LatentLev
 }
 
 /// The latent structures a trace can execute: subject-level effects on every kernel, occasion and
-/// period levels (with a group vector supplied alongside) on the kernels value-only occasion-aware
-/// execution implements, and `iov_lumped` etas on the one-compartment kernel. Everything else is an
+/// period levels (with a group vector supplied alongside) on the kernels occasion-aware execution
+/// implements, and `iov_lumped` etas on the same closed-form kernels. Everything else is an
 /// explicit rejection rather than a partial read.
 fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
     if plan.occasion_block.is_some() {
@@ -239,9 +239,12 @@ fn validate_structure(plan: &ExecutableModelPlan) -> Result<()> {
             plan.kernel,
             crate::CompiledComponent::OneCompartmentLinear(_)
         )
+        && !crate::occasion_kernel_loops::covers(plan)
     {
         return Err(MantraError::Unsupported(
-            "output traces execute iov_lumped models only on the one-compartment analytical              kernel, the only kernel lumped-eta execution implements"
+            "output traces execute iov_lumped models on the one-compartment analytical, \
+Michaelis-Menten, zero-order, mammillary and matrix-exponential kernels, the kernels lumped-eta \
+execution implements"
                 .into(),
         ));
     }
@@ -584,6 +587,119 @@ fn validate(
                 None
             }
             RowSource::Expression { .. } => None,
+            RowSource::ComponentFlow { flow } => {
+                super::derived::validate_flow(&plan.kernel, flow).map_err(|reason| {
+                    validation(format!(
+                        "quantity `{}` (component_flow): {reason}",
+                        quantity.id.0
+                    ))
+                })?;
+                None
+            }
+            RowSource::ResidualScale { endpoint, form } => {
+                let index = plan.endpoint_index(Some(endpoint))?;
+                match plan.endpoint_residual(index) {
+                    mantra_model::ResidualError::Additive { .. }
+                    | mantra_model::ResidualError::Proportional { .. }
+                    | mantra_model::ResidualError::Combined { .. }
+                    | mantra_model::ResidualError::Power { .. }
+                    | mantra_model::ResidualError::CombinedSd { .. }
+                    | mantra_model::ResidualError::LogNormal { .. } => {}
+                    residual if crate::hidden_markov::is_hidden_markov(residual) => {
+                        return Err(validation(format!(
+                            "quantity `{}` (residual_scale) on endpoint `{}`: a hidden-Markov \
+                             likelihood is a subject-level forward-algorithm marginal with no \
+                             per-record residual scale",
+                            quantity.id.0, endpoint.0
+                        )))
+                    }
+                    _ => {
+                        return Err(validation(format!(
+                            "quantity `{}` (residual_scale) on endpoint `{}`: only the built-in \
+                             normal-family error models declare a per-record residual scale; a \
+                             custom likelihood has none",
+                            quantity.id.0, endpoint.0
+                        )))
+                    }
+                }
+                endpoints.insert(index);
+                match &plan.model.endpoints[index].unit {
+                    Some(unit) => {
+                        let sig = unit_ty(unit)?;
+                        match (form, sig) {
+                            (ResidualScaleForm::Variance, Some(sig)) => {
+                                Some(sig.mul(&sig).map_err(|e| validation(e.to_string()))?)
+                            }
+                            (_, sig) => sig,
+                        }
+                    }
+                    None => None,
+                }
+            }
+            RowSource::ResidualParameter { parameter, form } => {
+                match plan.model.parameters.iter().find(|p| p.id == *parameter) {
+                    Some(p) if p.role == mantra_model::ParameterRole::Residual => {
+                        let sig = unit_ty(&p.unit)?;
+                        match (form, sig) {
+                            (mantra_model::SigmaForm::Variance, Some(sig)) => {
+                                Some(sig.mul(&sig).map_err(|e| validation(e.to_string()))?)
+                            }
+                            (_, sig) => sig,
+                        }
+                    }
+                    Some(_) => {
+                        return Err(validation(format!(
+                            "quantity `{}` (residual_parameter): `{}` is not a residual \
+                             parameter; read a structural one with `population_parameter`",
+                            quantity.id.0, parameter.0
+                        )))
+                    }
+                    None => {
+                        return Err(validation(format!(
+                            "quantity `{}` names unknown residual parameter `{}`",
+                            quantity.id.0, parameter.0
+                        )))
+                    }
+                }
+            }
+            RowSource::CovarianceCell {
+                block,
+                row,
+                col,
+                form,
+            } => {
+                covariance_cell(plan, block, row, col, *form).map_err(|reason| {
+                    validation(format!(
+                        "quantity `{}` (covariance_cell): {reason}",
+                        quantity.id.0
+                    ))
+                })?;
+                None
+            }
+            RowSource::CumulativeIntegral { endpoint, from } => {
+                if !plan.group_chain.is_empty()
+                    || plan.occasion_block.is_some()
+                    || plan.period_block.is_some()
+                    || !plan.iov_lumped.is_empty()
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "quantity `{}` (cumulative_integral) is available on plain single-level \
+                         models only: the shared derived-metrics trajectory evaluator (issue #64) \
+                         does not execute occasion, period, group or lumped-IOV structure",
+                        quantity.id.0
+                    )));
+                }
+                if let Some(from) = from {
+                    if !from.is_finite() {
+                        return Err(validation(format!(
+                            "quantity `{}`: `from` must be finite",
+                            quantity.id.0
+                        )));
+                    }
+                }
+                plan.endpoint_index(Some(endpoint))?;
+                None
+            }
         };
         units[i] = source_units[i];
     }
@@ -678,6 +794,24 @@ fn validate(
                     .iter()
                     .find(|p| p.id == *parameter)
                     .map(|p| p.unit.symbol.clone()),
+                RowSource::ResidualParameter {
+                    parameter,
+                    form: mantra_model::SigmaForm::Scale,
+                } => plan
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *parameter)
+                    .map(|p| p.unit.symbol.clone()),
+                RowSource::ResidualScale {
+                    endpoint,
+                    form: ResidualScaleForm::StandardDeviation,
+                } => plan
+                    .model
+                    .endpoints
+                    .iter()
+                    .find(|e| e.id == *endpoint)
+                    .and_then(|e| e.unit.as_ref().map(|u| u.symbol.clone())),
                 _ => None,
             })
         })
@@ -687,6 +821,43 @@ fn validate(
         symbols,
         endpoints: endpoints.into_iter().collect(),
     })
+}
+
+/// One cell of a declared random-effect block's covariance in `form`, or why it cannot be read.
+fn covariance_cell(
+    plan: &ExecutableModelPlan,
+    block: &SemanticId,
+    row: &SemanticId,
+    col: &SemanticId,
+    form: mantra_model::OmegaForm,
+) -> std::result::Result<f64, String> {
+    let declared = plan
+        .model
+        .random_effects
+        .iter()
+        .find(|b| b.id == *block)
+        .ok_or_else(|| format!("unknown random-effect block `{}`", block.0))?;
+    let position = |effect: &SemanticId| {
+        declared
+            .effects
+            .iter()
+            .position(|e| e == effect)
+            .ok_or_else(|| {
+                format!(
+                    "`{}` is not an effect of block `{}` (effects: {})",
+                    effect.0,
+                    block.0,
+                    declared
+                        .effects
+                        .iter()
+                        .map(|e| e.0.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            })
+    };
+    let (i, j) = (position(row)?, position(col)?);
+    mantra_model::omega_cell_value(&declared.covariance, i, j, form).map_err(|e| e.to_string())
 }
 
 fn collect_refs(expression: &OutputExpression, out: &mut Vec<SemanticId>) {
@@ -1605,6 +1776,120 @@ fn evaluate_subject(
             }
             Ok(values)
         });
+        let evaluate_at_row = |job: RowJob<'_>| -> std::result::Result<f64, (ValueStatus, String)> {
+            // Evaluated at this row's own context: series-backed covariates at the value
+            // in force at the row, and (event-scoped, issue #99) state amounts at the
+            // row — never a value carried over from another row.
+            let event_scoped = match job {
+                RowJob::Individual(parameter) => {
+                    bound_plan.event_scoped_parameters.contains(parameter)
+                }
+                RowJob::OdeNetRate(_) => true,
+            };
+            let point = &reads.points[&(row, 0)];
+            let state = match (named_amounts(point, &compartments), event_scoped) {
+                (Some(state), _) => Some(state),
+                (None, false) => Some(BTreeMap::new()),
+                (None, true) => None,
+            };
+            match state {
+                None => Err((
+                    ValueStatus::Unavailable,
+                    "this row's value needs the component state, which this kernel's probe \
+                     read does not expose"
+                        .to_string(),
+                )),
+                Some(state) => match (&overlay, &row_plan) {
+                    (Err(e), _) | (_, Err(e)) => Err((ValueStatus::Failed, e.to_string())),
+                    (Ok(overlay), Ok(row_plan)) => {
+                        let bound_plan = row_plan.as_ref().unwrap_or(bound_plan);
+                        let masked;
+                        let bound_plan = if lumped_masked_indices.is_empty() {
+                            bound_plan
+                        } else {
+                            // Transform-masked-to-zero, as execution does (issue #110):
+                            // an inactive group's transformed output is hard zero too.
+                            masked = bound_plan
+                                .with_transform_masked_definitions(&lumped_masked_indices);
+                            &masked
+                        };
+                        let (mut fixed, mut random) = bound_plan.seed_fixed_and_random(&row_eta);
+                        if structure.is_none() {
+                            if let Some(group) = &group_only {
+                                let dim = fixed.values().next().map_or(0, DualNumber::dimension);
+                                let ids = plan
+                                    .group_chain
+                                    .iter()
+                                    .flat_map(|t| t.group_effect_ids.iter());
+                                for (id, v) in ids.zip(group) {
+                                    random.insert(
+                                        id.clone(),
+                                        mantra_model::ForwardValue::constant(*v, dim),
+                                    );
+                                }
+                            }
+                        }
+                        if let Some(st) = &structure {
+                            let dim = fixed.values().next().map_or(0, DualNumber::dimension);
+                            let cst = |v: f64| mantra_model::ForwardValue::constant(v, dim);
+                            let group = st.schedule.record_group[position];
+                            if let Some(block) = &plan.occasion_block {
+                                for (id, v) in block.kappa_ids.iter().zip(&st.kappa_by_group[group])
+                                {
+                                    random.insert(id.clone(), cst(*v));
+                                }
+                            }
+                            if let (Some(block), Some(ps)) =
+                                (&plan.period_block, &st.period_schedule)
+                            {
+                                let period = ps.record_period_group[position];
+                                for (id, v) in
+                                    block.kappa_ids.iter().zip(&st.period_by_group[period])
+                                {
+                                    random.insert(id.clone(), cst(*v));
+                                }
+                            }
+                            let ids = plan
+                                .group_chain
+                                .iter()
+                                .flat_map(|t| t.group_effect_ids.iter());
+                            for (id, v) in ids.zip(&st.group) {
+                                random.insert(id.clone(), cst(*v));
+                            }
+                        }
+                        let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
+                        let constant =
+                            |value: f64| mantra_model::ForwardValue::constant(value, dimension);
+                        for (id, value) in &bound_plan.resolved_covariates {
+                            fixed.insert(id.clone(), constant(*value));
+                        }
+                        for (id, value) in overlay {
+                            fixed.insert(id.clone(), constant(*value));
+                        }
+                        let amounts: BTreeMap<SemanticId, mantra_model::ForwardValue> = state
+                            .iter()
+                            .map(|(name, amount)| (SemanticId(name.clone()), constant(*amount)))
+                            .collect();
+                        match job {
+                            RowJob::Individual(parameter) => bound_plan
+                                .evaluate_individual_with_state(
+                                    parameter, &fixed, &random, &amounts,
+                                )
+                                .map(|v| DualNumber::value(&v))
+                                .map_err(|e| (ValueStatus::Failed, e.to_string())),
+                            RowJob::OdeNetRate(index) => {
+                                let mut scratch = Vec::new();
+                                bound_plan
+                                    .ode_tape_forward(&fixed, &random, &amounts, &mut scratch)
+                                    .and_then(|()| bound_plan.ode_tape_compartment(&scratch, index))
+                                    .map(DualNumber::value)
+                                    .map_err(|e| (ValueStatus::Failed, e.to_string()))
+                            }
+                        }
+                    }
+                },
+            }
+        };
         for &i in &resolved.order {
             let quantity = &request.row_quantities[i];
             let unit = resolved.symbols[i].clone();
@@ -1683,118 +1968,92 @@ fn evaluate_subject(
                     }
                 }
                 RowSource::IndividualParameter { parameter } => {
-                    // Evaluated at this row's own context: series-backed covariates at the value
-                    // in force at the row, and (event-scoped, issue #99) state amounts at the
-                    // row — never a value carried over from another row.
-                    let event_scoped = bound_plan.event_scoped_parameters.contains(parameter);
-                    let point = &reads.points[&(row, 0)];
-                    let state = match (named_amounts(point, &compartments), event_scoped) {
-                        (Some(state), _) => Some(state),
-                        (None, false) => Some(BTreeMap::new()),
-                        (None, true) => None,
-                    };
-                    match state {
-                        None => Err((
-                            ValueStatus::Unavailable,
-                            format!(
-                                "event-scoped parameter `{}` needs a state this kernel's probe \
-                                 read does not expose",
-                                parameter.0
-                            ),
-                        )),
-                        Some(state) => match (&overlay, &row_plan) {
-                            (Err(e), _) | (_, Err(e)) => Err((ValueStatus::Failed, e.to_string())),
-                            (Ok(overlay), Ok(row_plan)) => {
-                                let bound_plan = row_plan.as_ref().unwrap_or(bound_plan);
-                                let masked;
-                                let bound_plan = if lumped_masked_indices.is_empty() {
-                                    bound_plan
-                                } else {
-                                    // Transform-masked-to-zero, as execution does (issue #110):
-                                    // an inactive group's transformed output is hard zero too.
-                                    masked = bound_plan
-                                        .with_transform_masked_definitions(&lumped_masked_indices);
-                                    &masked
-                                };
-                                let (mut fixed, mut random) =
-                                    bound_plan.seed_fixed_and_random(&row_eta);
-                                if structure.is_none() {
-                                    if let Some(group) = &group_only {
-                                        let dim =
-                                            fixed.values().next().map_or(0, DualNumber::dimension);
-                                        let ids = plan
-                                            .group_chain
-                                            .iter()
-                                            .flat_map(|t| t.group_effect_ids.iter());
-                                        for (id, v) in ids.zip(group) {
-                                            random.insert(
-                                                id.clone(),
-                                                mantra_model::ForwardValue::constant(*v, dim),
-                                            );
-                                        }
-                                    }
-                                }
-                                if let Some(st) = &structure {
-                                    let dim =
-                                        fixed.values().next().map_or(0, DualNumber::dimension);
-                                    let cst = |v: f64| mantra_model::ForwardValue::constant(v, dim);
-                                    let group = st.schedule.record_group[position];
-                                    if let Some(block) = &plan.occasion_block {
-                                        for (id, v) in
-                                            block.kappa_ids.iter().zip(&st.kappa_by_group[group])
-                                        {
-                                            random.insert(id.clone(), cst(*v));
-                                        }
-                                    }
-                                    if let (Some(block), Some(ps)) =
-                                        (&plan.period_block, &st.period_schedule)
-                                    {
-                                        let period = ps.record_period_group[position];
-                                        for (id, v) in
-                                            block.kappa_ids.iter().zip(&st.period_by_group[period])
-                                        {
-                                            random.insert(id.clone(), cst(*v));
-                                        }
-                                    }
-                                    let ids = plan
-                                        .group_chain
-                                        .iter()
-                                        .flat_map(|t| t.group_effect_ids.iter());
-                                    for (id, v) in ids.zip(&st.group) {
-                                        random.insert(id.clone(), cst(*v));
-                                    }
-                                }
-                                let dimension =
-                                    fixed.values().next().map_or(0, DualNumber::dimension);
-                                let constant = |value: f64| {
-                                    mantra_model::ForwardValue::constant(value, dimension)
-                                };
-                                for (id, value) in &bound_plan.resolved_covariates {
-                                    fixed.insert(id.clone(), constant(*value));
-                                }
-                                for (id, value) in overlay {
-                                    fixed.insert(id.clone(), constant(*value));
-                                }
-                                let amounts: BTreeMap<SemanticId, mantra_model::ForwardValue> =
-                                    state
-                                        .iter()
-                                        .map(|(name, amount)| {
-                                            (SemanticId(name.clone()), constant(*amount))
-                                        })
-                                        .collect();
-                                bound_plan
-                                    .evaluate_individual_with_state(
-                                        parameter, &fixed, &random, &amounts,
-                                    )
-                                    .map(|v| DualNumber::value(&v))
-                                    .map_err(|e| (ValueStatus::Failed, e.to_string()))
-                            }
-                        },
-                    }
+                    evaluate_at_row(RowJob::Individual(parameter))
                 }
                 RowSource::RecordLogLikelihood { endpoint } => {
                     record_log_likelihood(plan, &predictions, &eta, endpoint, spec)
                 }
+                RowSource::ComponentFlow { flow } => component_flow_at_row(
+                    plan,
+                    flow,
+                    named_amounts(&reads.points[&(row, 0)], &compartments),
+                    &evaluate_at_row,
+                ),
+                RowSource::ResidualScale { endpoint, form } => {
+                    let ep = plan.endpoint_index(Some(endpoint))?;
+                    let pos = resolved.endpoints.iter().position(|&e| e == ep).unwrap();
+                    let prediction = reads.points[&(row, pos)].value;
+                    let residual = match &structure {
+                        Some(st) => {
+                            let group = st.schedule.record_group[position];
+                            let period = st
+                                .period_schedule
+                                .as_ref()
+                                .map(|ps| ps.record_period_group[position]);
+                            let rho: &[f64] = period.map_or(&[], |p| &st.period_by_group[p]);
+                            plan.resolved_endpoint_residual_occasion_aware(
+                                ep,
+                                &row_eta,
+                                &st.group,
+                                &st.kappa_by_group[group],
+                                group,
+                                rho,
+                                period,
+                            )
+                        }
+                        None => plan.resolved_endpoint_residual(
+                            ep,
+                            &row_eta,
+                            group_only.as_deref().unwrap_or(&[]),
+                        ),
+                    };
+                    match residual {
+                        Ok(residual) => {
+                            let variance = residual.variance(prediction, None);
+                            Ok(match form {
+                                ResidualScaleForm::Variance => variance,
+                                ResidualScaleForm::StandardDeviation => variance.sqrt(),
+                            })
+                        }
+                        Err(e) => Err((ValueStatus::Failed, e.to_string())),
+                    }
+                }
+                RowSource::ResidualParameter { parameter, form } => fixed
+                    .get(&parameter.0)
+                    .copied()
+                    .or_else(|| {
+                        plan.model
+                            .parameters
+                            .iter()
+                            .find(|p| p.id == *parameter)
+                            .map(|p| p.value)
+                    })
+                    .map(|v| match form {
+                        mantra_model::SigmaForm::Scale => v,
+                        mantra_model::SigmaForm::Variance => v * v,
+                    })
+                    .ok_or_else(|| {
+                        (
+                            ValueStatus::Unavailable,
+                            format!("parameter `{}` has no value", parameter.0),
+                        )
+                    }),
+                RowSource::CovarianceCell {
+                    block,
+                    row: cell_row,
+                    col,
+                    form,
+                } => covariance_cell(plan, block, cell_row, col, *form)
+                    .map_err(|reason| (ValueStatus::Failed, reason)),
+                RowSource::CumulativeIntegral { endpoint, from } => cumulative_integral_at_row(
+                    plan,
+                    subject,
+                    &eta,
+                    inputs.solver,
+                    endpoint,
+                    *from,
+                    spec.time,
+                ),
                 RowSource::Expression { expression } => {
                     eval_expression(expression, &values, &request.row_quantities, spec.time)
                 }
@@ -1827,6 +2086,107 @@ fn evaluate_subject(
         out.push((values.into_iter().map(Option::unwrap).collect(), identity));
     }
     Ok(out)
+}
+
+type RowEvaluator<'a> = dyn Fn(RowJob<'_>) -> std::result::Result<f64, (ValueStatus, String)> + 'a;
+
+/// What the per-row evaluation context is asked for: an individual parameter, or the compiled
+/// `generic_ode` derivative of one compartment, both at the row's state, covariates and latents.
+#[derive(Clone, Copy)]
+enum RowJob<'a> {
+    Individual(&'a SemanticId),
+    OdeNetRate(usize),
+}
+
+/// One component flux at a row. A `generic_ode` component answers only its net internal rate, from
+/// its compiled derivative tape; every other kernel's flows come from its declared rate laws.
+fn component_flow_at_row(
+    plan: &ExecutableModelPlan,
+    flow: &ComponentFlow,
+    amounts: Option<BTreeMap<String, f64>>,
+    evaluate_at_row: &RowEvaluator<'_>,
+) -> std::result::Result<f64, (ValueStatus, String)> {
+    if let (
+        mantra_model::CompiledComponent::GenericOde(ode),
+        ComponentFlow::NetInternalRate { compartment },
+    ) = (&plan.kernel, flow)
+    {
+        let index = ode
+            .compartments
+            .iter()
+            .position(|c| c == compartment)
+            .ok_or_else(|| (ValueStatus::Failed, "unknown compartment".to_string()))?;
+        return evaluate_at_row(RowJob::OdeNetRate(index));
+    }
+    let amounts = amounts.ok_or_else(|| {
+        (
+            ValueStatus::Unavailable,
+            "this kernel's probe read does not expose the component state".to_string(),
+        )
+    })?;
+    let failure = std::cell::RefCell::new(None);
+    let parameter = |id: &SemanticId| -> std::result::Result<f64, String> {
+        evaluate_at_row(RowJob::Individual(id)).map_err(|(status, reason)| {
+            *failure.borrow_mut() = Some(status);
+            reason
+        })
+    };
+    super::derived::separable_flow_value(&plan.kernel, flow, &amounts, &parameter)
+        .map_err(|reason| (failure.borrow().unwrap_or(ValueStatus::Unavailable), reason))
+}
+
+/// `cumulative_integral` at one row: the shared #64 window integral from `from` (default: the
+/// subject's first dose) to the row's time.
+fn cumulative_integral_at_row(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+    endpoint: &SemanticId,
+    from: Option<f64>,
+    time: f64,
+) -> std::result::Result<f64, (ValueStatus, String)> {
+    let start = match from {
+        Some(start) => start,
+        None => sorted_records(subject)
+            .iter()
+            .find(|r| class_matches(RecordClass::Dose, &r.event))
+            .map(|r| r.time)
+            .ok_or_else(|| {
+                (
+                    ValueStatus::Unavailable,
+                    "the subject has no dose to start the cumulative integral from; name `from`"
+                        .to_string(),
+                )
+            })?,
+    };
+    if time < start {
+        return Err((
+            ValueStatus::Unavailable,
+            format!("the row at t={time} precedes the integral's start t={start}"),
+        ));
+    }
+    if time == start {
+        return Ok(0.0);
+    }
+    let index = plan
+        .endpoint_index(Some(endpoint))
+        .map_err(|e| (ValueStatus::Failed, e.to_string()))?;
+    let policy = mantra_model::RuntimePolicy {
+        generic_ode_solver: solver,
+        ..mantra_model::RuntimePolicy::default()
+    };
+    let result = crate::derived_metrics::endpoint_window_integral(
+        plan, subject, eta, &policy, endpoint, index, start, time,
+    )
+    .map_err(|e| (ValueStatus::Failed, e.to_string()))?;
+    match result.value {
+        Some(value) => Ok(value),
+        None => Err((
+            ValueStatus::Failed,
+            format!("the integral metric reported status {:?}", result.status),
+        )),
+    }
 }
 
 /// Every readable amount of a probe read, by name: the kernel's own named amounts (disposition

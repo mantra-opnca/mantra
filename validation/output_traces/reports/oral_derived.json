@@ -1,0 +1,5349 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3",
+  "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "b79c4be5bdd713cc1164840f5e1dcbfdb16c304990af8f00d6b92f2b6ca144d6",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "typical_for_subject"
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        0.1,
+        0.6085,
+        1.117,
+        1.6255,
+        2.134,
+        2.6426,
+        3.1511,
+        3.6596,
+        4.1681,
+        4.6766,
+        5.1851,
+        5.6936,
+        6.2021,
+        6.7106,
+        7.2191,
+        7.7277,
+        8.2362,
+        8.7447,
+        9.2532,
+        9.7617,
+        10.2702,
+        10.7787,
+        11.2872,
+        11.7957,
+        12.3043,
+        12.8128,
+        13.3213,
+        13.8298,
+        14.3383,
+        14.8468,
+        15.3553,
+        15.8638,
+        16.3723,
+        16.8809,
+        17.3894,
+        17.8979,
+        18.4064,
+        18.9149,
+        19.4234,
+        19.9319,
+        20.4404,
+        20.9489,
+        21.4574,
+        21.966,
+        22.4745,
+        22.983,
+        23.4915,
+        24.0
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "elimination",
+        "source": {
+          "kind": "component_flow",
+          "flow": {
+            "flow": "elimination",
+            "from": "central"
+          }
+        }
+      },
+      {
+        "id": "absorption",
+        "source": {
+          "kind": "component_flow",
+          "flow": {
+            "flow": "transfer",
+            "from": "depot",
+            "to": "central"
+          }
+        }
+      },
+      {
+        "id": "net_central",
+        "source": {
+          "kind": "component_flow",
+          "flow": {
+            "flow": "net_internal_rate",
+            "compartment": "central"
+          }
+        }
+      },
+      {
+        "id": "central",
+        "source": {
+          "kind": "state",
+          "compartment": "central"
+        }
+      },
+      {
+        "id": "auc",
+        "source": {
+          "kind": "cumulative_integral",
+          "endpoint": "DV"
+        }
+      },
+      {
+        "id": "conc",
+        "source": {
+          "kind": "endpoint_prediction",
+          "endpoint": "DV"
+        }
+      },
+      {
+        "id": "sd",
+        "source": {
+          "kind": "residual_scale",
+          "endpoint": "DV",
+          "form": "standard_deviation"
+        }
+      },
+      {
+        "id": "omega_cl",
+        "source": {
+          "kind": "covariance_cell",
+          "block": "IIV",
+          "row": "ETA_CL",
+          "col": "ETA_CL",
+          "form": "sd"
+        }
+      },
+      {
+        "id": "corr",
+        "source": {
+          "kind": "covariance_cell",
+          "block": "IIV",
+          "row": "ETA_CL",
+          "col": "ETA_V",
+          "form": "sd"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "typical_for_subject",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "subject-1",
+      "time": 0.1,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.2386776781503466
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 106.4304524060589
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 104.19177472790855
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.193388390751732
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 0.02864198438312911
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5596694195375866
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07504864150439629
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 0.6085,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 9.686432038058792
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 57.8175141515666
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 48.13108211350781
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 48.432160190293956
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 0.8466445041834609
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.421608009514698
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.24726878799690302
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 1.117,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 12.913293986345664
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 31.408914150930553
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 18.49562016458489
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 64.56646993172832
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 2.3148587356233983
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.228323496586416
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.32668138298060306
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 1.6255,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.926392922514822
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 17.062647929732815
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 3.1362550072179936
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 69.63196461257411
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 4.037290528154861
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.4815982306287054
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3517318046397985
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 2.134,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.80842727855889
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 9.269150565824004
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.539276712734885
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 69.04213639279445
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 5.808392867214689
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.4521068196397224
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.348812865218631
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 2.6426,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.140484074795948
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 5.034789625034127
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.10569444976182
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 65.70242037397973
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 7.525480401139798
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.2851210186989865
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3322953521717971
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 3.1511,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 12.232369400439774
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.7351102416153927
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.49725915882438
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 61.16184700219887
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 9.139723615341365
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.0580923501099435
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3098697923612587
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 3.6596,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 11.246465234053785
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.4858273316114385
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.760637902442346
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 56.23232617026892
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 10.6323710955923
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.811616308513446
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.285572867518936
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 4.1681,
+      "origin": "time",
+      "requested_row": 8,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 10.26593457243483
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.8071641229567702
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.45877044947806
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 51.32967286217414
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 11.999422589786814
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.566483643108707
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.2614734841306962
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 4.6766,
+      "origin": "time",
+      "requested_row": 9,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 9.331349071307288
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.4384856217996606
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.892863449507628
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 46.65674535653644
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 13.244462484884725
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.332837267826822
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.23858184587603712
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 5.1851,
+      "origin": "time",
+      "requested_row": 10,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 8.460588369507022
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.23820389813749476
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.222384471369526
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 42.30294184753511
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 14.374638717131306
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.1151470923767555
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.21734413317110365
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 5.6936,
+      "origin": "time",
+      "requested_row": 11,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 7.659607172123145
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.1294024119993208
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -7.530204760123825
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 38.29803586061573
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 15.398532188786943
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.9149017930307863
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.197910304859361
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 6.2021,
+      "origin": "time",
+      "requested_row": 12,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 6.928245479654414
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.07029685224368794
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -6.857948627410726
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 34.64122739827207
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 16.325047962401698
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.7320613699136036
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.18027857857069401
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 6.7106,
+      "origin": "time",
+      "requested_row": 13,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 6.263349806935717
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.038188217352523736
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -6.225161589583194
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 31.316749034678583
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 17.16285684709718
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.565837451733929
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.16437295778967428
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 7.2191,
+      "origin": "time",
+      "requested_row": 14,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 5.660437016496312
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.020745451581646653
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -5.639691564914665
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 28.302185082481557
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 17.920131746798692
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.415109254124078
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.15008444959780493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 7.7277,
+      "origin": "time",
+      "requested_row": 15,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 5.114467443252604
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.011268452664371749
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -5.103198990588232
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 25.57233721626302
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 18.604568083366377
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.278616860813151
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.1372902427980837
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 8.2362,
+      "origin": "time",
+      "requested_row": 16,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 4.620712464694756
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.006121499126047893
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.614590965568707
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 23.103562323473778
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 19.222834082727427
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.155178116173689
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.12587440089575772
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 8.7447,
+      "origin": "time",
+      "requested_row": 17,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 4.174332704446521
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.003325456712320882
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.171007247734201
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 20.871663522232605
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 19.781391298299333
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.0435831761116303
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.1157180126628192
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 9.2532,
+      "origin": "time",
+      "requested_row": 18,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.770916295649179
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0018065284528856257
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.7691097671962934
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 18.854581478245894
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 20.285978248456463
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.9427290739122947
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.10671167259487281
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 9.7617,
+      "origin": "time",
+      "requested_row": 19,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.40640067085764
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0009813825087525074
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.4054192883488876
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 17.0320033542882
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 20.74179468000069
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.85160016771441
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.09875337187413964
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 10.2702,
+      "origin": "time",
+      "requested_row": 20,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.0770741041696463
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0005331284026813717
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.076540975766965
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 15.38537052084823
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.153546271743643
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.7692685260424115
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.0917482460409715
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 10.7787,
+      "origin": "time",
+      "requested_row": 21,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.779560971908706
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0002896178515621676
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.7792713540571437
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 13.897804859543529
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.525488413188253
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6948902429771764
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.08560796982669776
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 11.2872,
+      "origin": "time",
+      "requested_row": 22,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.510799674832727
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.00015733264167059656
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.5106423421910566
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 12.553998374163635
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.861467591485194
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6276999187081818
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.08025005843899792
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 11.7957,
+      "origin": "time",
+      "requested_row": 23,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.2680179344102838
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000085469731929611
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.267932464678354
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.340089672051418
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.164959733234358
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5670044836025709
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07559722775508493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 12.3043,
+      "origin": "time",
+      "requested_row": 24,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.0486669188237645
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.00004642519468399627
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.0486204936290804
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 10.243334594118823
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.439156635067032
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5121667297059411
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07157616635568566
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 12.8128,
+      "origin": "time",
+      "requested_row": 25,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.8505651976689361
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000025220125348996295
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.8505399775435871
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 9.25282598834468
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.68678819940176
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.46264129941723403
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06812025924249458
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 13.3213,
+      "origin": "time",
+      "requested_row": 26,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.671618286653988
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000013700636625188898
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.6716045860173627
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 8.358091433269939
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.91047423315336
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.4179045716634969
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06516473210389581
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 13.8298,
+      "origin": "time",
+      "requested_row": 27,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.5099746227130226
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 7.442764115482009e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.5099671799489072
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 7.549873113565113
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.1125301118414
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.37749365567825566
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06264993695745699
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 14.3383,
+      "origin": "time",
+      "requested_row": 28,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.3639613694236457
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.043223624868814e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.3639573262000209
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.819806847118228
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.295047386746184
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.3409903423559114
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06052060918232745
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 14.8468,
+      "origin": "time",
+      "requested_row": 29,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.2320672797426444
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.196449736555785e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.2320650832929079
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.160336398713222
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.459915379574607
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.3080168199356611
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05872600457746786
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 15.3553,
+      "origin": "time",
+      "requested_row": 30,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.1129271494425557
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.1932042085286615e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.1129259562383471
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 5.564635747212778
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.608840747579862
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2782317873606389
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05722000764574362
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 15.8638,
+      "origin": "time",
+      "requested_row": 31,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.0053077377870838
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 6.481988909443681e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.0053070895881928
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 5.026538688935418
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.743365121969212
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2513269344467709
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05596116760561841
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 16.3723,
+      "origin": "time",
+      "requested_row": 32,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.9080950300558253
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.5212899788512294e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.9080946779268274
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 4.540475150279126
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.86488106476148
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2270237575139563
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.054912638479293244
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 16.8809,
+      "origin": "time",
+      "requested_row": 33,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.8202663156345973
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.912683813511958e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.8202661243662159
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 4.101331578172986
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.974666987924667
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2050665789086493
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05404186356754339
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 17.3894,
+      "origin": "time",
+      "requested_row": 34,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.7409469877830683
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.0390505814377688e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.7409468838780102
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.7047349389153417
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.073816162745004
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.18523674694576708
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.053320976399448106
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 17.8979,
+      "origin": "time",
+      "requested_row": 35,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.6692977928907582
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 5.644561339199157e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.6692977364451448
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.3464889644537905
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.163377664263113
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.16732444822268952
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.0527254654766582
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 18.4064,
+      "origin": "time",
+      "requested_row": 36,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.6045770358181322
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.0663639750717966e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.6045770051544924
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.0228851790906606
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.244278613348335
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.15114425895453304
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05223452756701404
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 18.9149,
+      "origin": "time",
+      "requested_row": 37,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.5461147416614162
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.6657783417678613e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.5461147250036328
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.7305737083070807
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.317356491012056
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.13652868541535404
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05183050086013493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 19.4234,
+      "origin": "time",
+      "requested_row": 38,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.49330572104124243
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 9.049211073639435e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.4933057119920314
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.466528605206212
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.38336776838438
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.12332643026031061
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05149848623025256
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 19.9319,
+      "origin": "time",
+      "requested_row": 39,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.44560330570058504
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.9159134202917054e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.44560330078467164
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.228016528502925
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.44299578763422
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.11140082642514626
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05122598404405772
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 20.4404,
+      "origin": "time",
+      "requested_row": 40,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.40251368971847623
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.670531669462404e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.40251368704794455
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.012568448592381
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.49685780753478
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.10062842242961904
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.051002556739900194
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 20.9489,
+      "origin": "time",
+      "requested_row": 41,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.3635908178447155
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.4507455253714564e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.36359081639396995
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.8179540892235773
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.545511397312175
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.09089770446117887
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05081952308673428
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 21.4574,
+      "origin": "time",
+      "requested_row": 42,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.328431768086147
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 7.881062050123438e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.3284317672980408
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.6421588404307348
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.589460211126507
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.08210794202153673
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05066968661270879
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 21.966,
+      "origin": "time",
+      "requested_row": 43,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.2966666473784128
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.280811835176419e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.2966666469503316
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.483333236892064
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.629166612402642
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.0741666618446032
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05054707644653366
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 22.4745,
+      "origin": "time",
+      "requested_row": 44,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.2679791312895864
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.3255176809378757e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.26797913105703464
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.3398956564479318
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.665026008066768
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.0669947828223966
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.050446833490856505
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 22.983,
+      "origin": "time",
+      "requested_row": 45,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.24206568361500957
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.263319363844867e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.24206568348867763
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.2103284180750478
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.69741781837159
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.06051642090375239
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05036489225631285
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 23.4915,
+      "origin": "time",
+      "requested_row": 46,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.21865805333574923
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 6.862884028565001e-11
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.21865805326712037
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.093290266678746
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.726677357080185
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.054664513333937306
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05029793325953227
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 24.0,
+      "origin": "time",
+      "requested_row": 47,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.19751392916902416
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.728208285052143e-11
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.19751392913174207
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.9875696458451207
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.753107515252015
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.04937848229225604
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.050243231834097485
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 0.1,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.2386776781503466
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 106.4304524060589
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 104.19177472790855
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.193388390751732
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 0.02864198438312911
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5596694195375866
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07504864150439629
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 0.6085,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 9.686432038058792
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 57.8175141515666
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 48.13108211350781
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 48.432160190293956
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 0.8466445041834609
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.421608009514698
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.24726878799690302
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 1.117,
+      "origin": "time",
+      "requested_row": 2,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 12.913293986345664
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 31.408914150930553
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 18.49562016458489
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 64.56646993172832
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 2.3148587356233983
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.228323496586416
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.32668138298060306
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 1.6255,
+      "origin": "time",
+      "requested_row": 3,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.926392922514822
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 17.062647929732815
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": 3.1362550072179936
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 69.63196461257411
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 4.037290528154861
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.4815982306287054
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3517318046397985
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 2.134,
+      "origin": "time",
+      "requested_row": 4,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.80842727855889
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 9.269150565824004
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.539276712734885
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 69.04213639279445
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 5.808392867214689
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.4521068196397224
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.348812865218631
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 2.6426,
+      "origin": "time",
+      "requested_row": 5,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 13.140484074795948
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 5.034789625034127
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.10569444976182
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 65.70242037397973
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 7.525480401139798
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.2851210186989865
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3322953521717971
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 3.1511,
+      "origin": "time",
+      "requested_row": 6,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 12.232369400439774
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.7351102416153927
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.49725915882438
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 61.16184700219887
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 9.139723615341365
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 3.0580923501099435
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.3098697923612587
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 3.6596,
+      "origin": "time",
+      "requested_row": 7,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 11.246465234053785
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.4858273316114385
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.760637902442346
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 56.23232617026892
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 10.6323710955923
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.811616308513446
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.285572867518936
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 4.1681,
+      "origin": "time",
+      "requested_row": 8,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 10.26593457243483
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.8071641229567702
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -9.45877044947806
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 51.32967286217414
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 11.999422589786814
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.566483643108707
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.2614734841306962
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 4.6766,
+      "origin": "time",
+      "requested_row": 9,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 9.331349071307288
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.4384856217996606
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.892863449507628
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 46.65674535653644
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 13.244462484884725
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.332837267826822
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.23858184587603712
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 5.1851,
+      "origin": "time",
+      "requested_row": 10,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 8.460588369507022
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.23820389813749476
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -8.222384471369526
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 42.30294184753511
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 14.374638717131306
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 2.1151470923767555
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.21734413317110365
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 5.6936,
+      "origin": "time",
+      "requested_row": 11,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 7.659607172123145
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.1294024119993208
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -7.530204760123825
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 38.29803586061573
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 15.398532188786943
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.9149017930307863
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.197910304859361
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 6.2021,
+      "origin": "time",
+      "requested_row": 12,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 6.928245479654414
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.07029685224368794
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -6.857948627410726
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 34.64122739827207
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 16.325047962401698
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.7320613699136036
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.18027857857069401
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 6.7106,
+      "origin": "time",
+      "requested_row": 13,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 6.263349806935717
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.038188217352523736
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -6.225161589583194
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 31.316749034678583
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 17.16285684709718
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.565837451733929
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.16437295778967428
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 7.2191,
+      "origin": "time",
+      "requested_row": 14,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 5.660437016496312
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.020745451581646653
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -5.639691564914665
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 28.302185082481557
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 17.920131746798692
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.415109254124078
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.15008444959780493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 7.7277,
+      "origin": "time",
+      "requested_row": 15,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 5.114467443252604
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.011268452664371749
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -5.103198990588232
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 25.57233721626302
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 18.604568083366377
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.278616860813151
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.1372902427980837
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 8.2362,
+      "origin": "time",
+      "requested_row": 16,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 4.620712464694756
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.006121499126047893
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.614590965568707
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 23.103562323473778
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 19.222834082727427
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.155178116173689
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.12587440089575772
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 8.7447,
+      "origin": "time",
+      "requested_row": 17,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 4.174332704446521
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.003325456712320882
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -4.171007247734201
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 20.871663522232605
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 19.781391298299333
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 1.0435831761116303
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.1157180126628192
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 9.2532,
+      "origin": "time",
+      "requested_row": 18,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.770916295649179
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0018065284528856257
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.7691097671962934
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 18.854581478245894
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 20.285978248456463
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.9427290739122947
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.10671167259487281
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 9.7617,
+      "origin": "time",
+      "requested_row": 19,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.40640067085764
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0009813825087525074
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.4054192883488876
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 17.0320033542882
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 20.74179468000069
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.85160016771441
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.09875337187413964
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 10.2702,
+      "origin": "time",
+      "requested_row": 20,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 3.0770741041696463
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0005331284026813717
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -3.076540975766965
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 15.38537052084823
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.153546271743643
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.7692685260424115
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.0917482460409715
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 10.7787,
+      "origin": "time",
+      "requested_row": 21,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.779560971908706
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.0002896178515621676
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.7792713540571437
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 13.897804859543529
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.525488413188253
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6948902429771764
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.08560796982669776
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 11.2872,
+      "origin": "time",
+      "requested_row": 22,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.510799674832727
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.00015733264167059656
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.5106423421910566
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 12.553998374163635
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 21.861467591485194
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.6276999187081818
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.08025005843899792
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 11.7957,
+      "origin": "time",
+      "requested_row": 23,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.2680179344102838
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000085469731929611
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.267932464678354
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 11.340089672051418
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.164959733234358
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5670044836025709
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07559722775508493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 12.3043,
+      "origin": "time",
+      "requested_row": 24,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 2.0486669188237645
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.00004642519468399627
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -2.0486204936290804
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 10.243334594118823
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.439156635067032
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.5121667297059411
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.07157616635568566
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 12.8128,
+      "origin": "time",
+      "requested_row": 25,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.8505651976689361
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000025220125348996295
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.8505399775435871
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 9.25282598834468
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.68678819940176
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.46264129941723403
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06812025924249458
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 13.3213,
+      "origin": "time",
+      "requested_row": 26,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.671618286653988
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 0.000013700636625188898
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.6716045860173627
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 8.358091433269939
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 22.91047423315336
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.4179045716634969
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06516473210389581
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 13.8298,
+      "origin": "time",
+      "requested_row": 27,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.5099746227130226
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 7.442764115482009e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.5099671799489072
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 7.549873113565113
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.1125301118414
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.37749365567825566
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06264993695745699
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 14.3383,
+      "origin": "time",
+      "requested_row": 28,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.3639613694236457
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.043223624868814e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.3639573262000209
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.819806847118228
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.295047386746184
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.3409903423559114
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.06052060918232745
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 14.8468,
+      "origin": "time",
+      "requested_row": 29,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.2320672797426444
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.196449736555785e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.2320650832929079
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 6.160336398713222
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.459915379574607
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.3080168199356611
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05872600457746786
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 15.3553,
+      "origin": "time",
+      "requested_row": 30,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.1129271494425557
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.1932042085286615e-6
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.1129259562383471
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 5.564635747212778
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.608840747579862
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2782317873606389
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05722000764574362
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 15.8638,
+      "origin": "time",
+      "requested_row": 31,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 1.0053077377870838
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 6.481988909443681e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -1.0053070895881928
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 5.026538688935418
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.743365121969212
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2513269344467709
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05596116760561841
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 16.3723,
+      "origin": "time",
+      "requested_row": 32,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.9080950300558253
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.5212899788512294e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.9080946779268274
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 4.540475150279126
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.86488106476148
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2270237575139563
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.054912638479293244
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 16.8809,
+      "origin": "time",
+      "requested_row": 33,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.8202663156345973
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.912683813511958e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.8202661243662159
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 4.101331578172986
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 23.974666987924667
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.2050665789086493
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05404186356754339
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 17.3894,
+      "origin": "time",
+      "requested_row": 34,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.7409469877830683
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.0390505814377688e-7
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.7409468838780102
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.7047349389153417
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.073816162745004
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.18523674694576708
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.053320976399448106
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 17.8979,
+      "origin": "time",
+      "requested_row": 35,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.6692977928907582
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 5.644561339199157e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.6692977364451448
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.3464889644537905
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.163377664263113
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.16732444822268952
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.0527254654766582
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 18.4064,
+      "origin": "time",
+      "requested_row": 36,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.6045770358181322
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.0663639750717966e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.6045770051544924
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 3.0228851790906606
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.244278613348335
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.15114425895453304
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05223452756701404
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 18.9149,
+      "origin": "time",
+      "requested_row": 37,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.5461147416614162
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.6657783417678613e-8
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.5461147250036328
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.7305737083070807
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.317356491012056
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.13652868541535404
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05183050086013493
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 19.4234,
+      "origin": "time",
+      "requested_row": 38,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.49330572104124243
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 9.049211073639435e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.4933057119920314
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.466528605206212
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.38336776838438
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.12332643026031061
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05149848623025256
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 19.9319,
+      "origin": "time",
+      "requested_row": 39,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.44560330570058504
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.9159134202917054e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.44560330078467164
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.228016528502925
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.44299578763422
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.11140082642514626
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05122598404405772
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 20.4404,
+      "origin": "time",
+      "requested_row": 40,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.40251368971847623
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.670531669462404e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.40251368704794455
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 2.012568448592381
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.49685780753478
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.10062842242961904
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.051002556739900194
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 20.9489,
+      "origin": "time",
+      "requested_row": 41,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.3635908178447155
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.4507455253714564e-9
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.36359081639396995
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.8179540892235773
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.545511397312175
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.09089770446117887
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05081952308673428
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 21.4574,
+      "origin": "time",
+      "requested_row": 42,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.328431768086147
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 7.881062050123438e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.3284317672980408
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.6421588404307348
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.589460211126507
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.08210794202153673
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05066968661270879
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 21.966,
+      "origin": "time",
+      "requested_row": 43,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.2966666473784128
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 4.280811835176419e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.2966666469503316
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.483333236892064
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.629166612402642
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.0741666618446032
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05054707644653366
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 22.4745,
+      "origin": "time",
+      "requested_row": 44,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.2679791312895864
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 2.3255176809378757e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.26797913105703464
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.3398956564479318
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.665026008066768
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.0669947828223966
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.050446833490856505
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 22.983,
+      "origin": "time",
+      "requested_row": 45,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.24206568361500957
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 1.263319363844867e-10
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.24206568348867763
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.2103284180750478
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.69741781837159
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.06051642090375239
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05036489225631285
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 23.4915,
+      "origin": "time",
+      "requested_row": 46,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.21865805333574923
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 6.862884028565001e-11
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.21865805326712037
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 1.093290266678746
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.726677357080185
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.054664513333937306
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.05029793325953227
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 24.0,
+      "origin": "time",
+      "requested_row": 47,
+      "side": "after",
+      "values": [
+        {
+          "id": "elimination",
+          "status": "ok",
+          "value": 0.19751392916902416
+        },
+        {
+          "id": "absorption",
+          "status": "ok",
+          "value": 3.728208285052143e-11
+        },
+        {
+          "id": "net_central",
+          "status": "ok",
+          "value": -0.19751392913174207
+        },
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 0.9875696458451207
+        },
+        {
+          "id": "auc",
+          "status": "ok",
+          "value": 24.753107515252015
+        },
+        {
+          "id": "conc",
+          "status": "ok",
+          "value": 0.04937848229225604
+        },
+        {
+          "id": "sd",
+          "status": "ok",
+          "value": 0.050243231834097485
+        },
+        {
+          "id": "omega_cl",
+          "status": "ok",
+          "value": 0.3
+        },
+        {
+          "id": "corr",
+          "status": "ok",
+          "value": 0.11111111111111112
+        }
+      ]
+    }
+  ],
+  "requested_rows": 96,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

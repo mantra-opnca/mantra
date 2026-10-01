@@ -1,0 +1,174 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "one-compartment-transit-fixed-n",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 1.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KTR",
+        "value": 1.5,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_KTR"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      },
+      {
+        "id": "IOV",
+        "effects": [
+          "KAPPA_KTR"
+        ],
+        "covariance": [
+          [
+            0.04
+          ]
+        ],
+        "level": {
+          "occasion": {
+            "trigger": {
+              "kind": "dose"
+            },
+            "sharing": {
+              "mode": "independent"
+            },
+            "before_first_boundary": "own_occasion"
+          }
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "CL"
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      },
+      {
+        "id": "KTR_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "KTR"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "random_effect",
+                    "id": "ETA_KTR"
+                  },
+                  {
+                    "op": "random_effect",
+                    "id": "KAPPA_KTR"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "transit_absorption_linear",
+        "id": "PK",
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [],
+        "absorption": {
+          "model": "transit",
+          "rate": "KTR_i",
+          "n": 3.0
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.transit_absorption",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

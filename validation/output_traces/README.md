@@ -59,6 +59,70 @@ clearance and `KAPPA_CL` it reads are that group's, and state carries across eac
 | 32.346 | 2 | 0.05 | 4.5205 | 1.43847 | 1.43847 |
 | 35 | 2 | 0.05 | 4.5205 | 1.12396 | 1.12396 |
 
+## More kernels under occasion draws
+
+Michaelis-Menten, zero-order elimination, `mammillary_linear` and `matrix_exponential` run
+their own forward loop under an occasion drive (issue #100), reseeding parameters at each
+dose-opened boundary and carrying state across it. Values come back through `mantra outputs`
+under explicit latents (`ETA = 0.1`, `KAPPA = 0.3, -0.4, 0.2`) and are compared with an
+independent integrator written here: fixed-step RK4 (h = 0.002) for the nonlinear and
+two-compartment kernels, an exact piecewise closed form for zero-order elimination.
+
+| kernel | rows | max relative error of the state amount |
+| --- | --- | --- |
+| `michaelis_menten` | 46 | 1.59e-14 |
+| `mammillary` | 46 | 7.59e-15 |
+| `matrix_exponential` | 46 | 5.43e-14 |
+| `zero_order` | 46 | 1.03e-15 |
+
+`transit_absorption_linear` with three stages keeps no absorption state in its ordinary
+closed form, so under occasion draws it runs as an explicit stage chain whose amounts carry
+across each boundary and follow the incoming occasion's `ktr` (docs/model-ir.md). Doses 1.5 h
+apart leave amounts in the chain at both boundaries; the stage amounts and central read
+through `mantra outputs` agree with an RK4 integration of the same chain to
+4.06e-11 (max relative error over 40 times x 4 amounts).
+
+Because the same loop answers the second-order pass, these kernels also run the Laplace
+objective, the joint Jacobian and fitted `conditional_modes`: gradients, Hessians and Laplace
+objectives are checked against the `generic_ode` model of the same dynamics, finite
+differences and a hand-derived zero-order closed form
+(`cargo test -p mantra-engine --test occasion_kernel_derivatives`), and parameters are
+recovered through the occasion-aware fit with a naive control that has no occasion effect
+(`cargo test -p mantra-fit --release --test occasion_kernel_recovery -- --ignored`).
+
+## Opt-in derived values
+
+Computed only when a request names them (`component_flow`, `residual_scale`,
+`residual_parameter`, `covariance_cell`, `cumulative_integral`; `docs/output-traces.md`).
+On the oral one-compartment fixture, every value below is regenerated through the real CLI
+and compared with a closed form that shares no code with the engine:
+
+| quantity | closed form | max relative error |
+| --- | --- | --- |
+| `component_flow` elimination | `(CL/V) * A_central` | 7.62e-16 |
+| `component_flow` transfer depot to central | `Ka * D * exp(-Ka t)` | 6.43e-16 |
+| `component_flow` net internal rate of central | absorption minus elimination | 7.62e-16 |
+| `cumulative_integral` of `DV` from the first dose | Bateman AUC | 3.53e-09 |
+| `residual_scale` SD | `sqrt(sigma_add^2 + (sigma_prop * pred)^2)` | 7.56e-16 |
+| `covariance_cell` SD / correlation | `sqrt(0.09)`, `0.01 / 0.09` | 0.00e+00 |
+| net internal rate vs a central difference of the state read | `dA/dt` at t = 1.37 h | 6.85e-09 |
+
+![kernels and derived values](assets/output_trace_derived.png)
+
+## Fit-time trace in the run bundle
+
+`mantra fit MODEL EVENTS --bundle DIR --output-trace-request REQUEST` evaluates the request on
+the fitted model, with the fit's own conditional modes as the `conditional_modes` context, and
+writes the request and the report into the hash-verified bundle. On
+`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `446bc7ec4d120e25...`.
+
+| subject | `CL` in the trace | trace `eta_cl` | fit's conditional mode | `DV` at t = 2 |
+| --- | --- | --- | --- | --- |
+| simple-01 | 4.02671 | 0.0670889 | 0.0670889 | 2.94708 |
+| simple-02 | 4.02671 | -0.0765557 | -0.0765557 | 2.88143 |
+| simple-03 | 4.02671 | -0.0673894 | -0.0673894 | 4.34525 |
+| simple-04 | 4.02671 | -0.0155146 | -0.0155146 | 3.97538 |
+
 ## Covered by `cargo test -p mantra-engine --test output_trace`
 
 Every observation-class record (observed, censored, aggregate, missing, excluded) is a row and
@@ -71,8 +135,8 @@ expression cycle, unknown-id and unit rejection; every executable kernel reprodu
 ordinary prediction path at its observation rows; a `has_covariate_occurred` marker and a
 series-backed categorical covariate read as of each row and side; byte-identical reports for 1,
 2, 4 and 8 threads; smooth-imputed covariates read continuously, with the closed-form kernels'
-event-time resampling named in the report's provenance; occasion, period and group levels (and
+event-time resampling named in the report's provenance; occasion, period and group levels including group-only models (and
 `generic_ode` under occasion draws) against independent closed forms, with a missing supplied
 value an error rather than a zero; and refusal of an evaluation stamped with another model hash
-or event fingerprint, plus fitted-mode reads for occasion and `iov_lumped` models
+or event fingerprint, plus fitted-mode reads for occasion, group-bearing and `iov_lumped` models
 (`cargo test -p mantra-cli --test outputs_cli`).

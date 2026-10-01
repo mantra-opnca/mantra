@@ -1,5 +1,65 @@
 {
   "$defs": {
+    "ComponentFlow": {
+      "description": "A flux of a structural component's own dynamics. Dose and infusion inputs are not fluxes of the\ncomponent: `net_internal_rate` is what the dynamics alone do to a compartment.",
+      "oneOf": [
+        {
+          "description": "Amount per time moving from one compartment into another.",
+          "properties": {
+            "flow": {
+              "const": "transfer",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Amount per time leaving the system from a compartment (the elimination sink).",
+          "properties": {
+            "flow": {
+              "const": "elimination",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`d(amount)/dt` of a compartment from the component's dynamics alone.",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "flow": {
+              "const": "net_internal_rate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "compartment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "EvaluationSourceKind": {
       "enum": [
         "population_evaluation",
@@ -71,6 +131,21 @@
         "value"
       ],
       "type": "object"
+    },
+    "OmegaForm": {
+      "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
+      "oneOf": [
+        {
+          "const": "variance",
+          "description": "`Omega_ij`: variance on the diagonal, covariance off it.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "`sqrt(Omega_ii)` on the diagonal, correlation off it.",
+          "type": "string"
+        }
+      ]
     },
     "OutputExpression": {
       "description": "A closed output-only expression DAG. No likelihood leaves and no callbacks.",
@@ -362,6 +437,13 @@
         }
       ]
     },
+    "ResidualScaleForm": {
+      "enum": [
+        "standard_deviation",
+        "variance"
+      ],
+      "type": "string"
+    },
     "RowQuantity": {
       "additionalProperties": false,
       "properties": {
@@ -515,6 +597,118 @@
             "expression"
           ],
           "type": "object"
+        },
+        {
+          "description": "Opt-in, component-internal (issue #100): one flux of the structural component's own\ndynamics at the row's state and latents, in amount per time. Computed only when asked for.",
+          "properties": {
+            "flow": {
+              "$ref": "#/$defs/ComponentFlow"
+            },
+            "kind": {
+              "const": "component_flow",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "flow"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: the endpoint's residual standard deviation or variance at the\nrow's own residual-free prediction and latents. Built-in normal-family error models only:\na `custom` likelihood has no declared per-record variance, and a hidden-Markov chain has no\nrecord-local factorization. The form is never defaulted.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/ResidualScaleForm"
+            },
+            "kind": {
+              "const": "residual_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: a declared residual parameter in an explicit form (the\n`sigma` leaf's contract, `docs/model-ir.md`).",
+          "properties": {
+            "form": {
+              "$ref": "#/$defs/SigmaForm"
+            },
+            "kind": {
+              "const": "residual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in: a covariance cell of a declared random-effect block in an explicit form (the\n`omega` leaf's contract), at the model's own Omega.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "col": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/OmegaForm"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "row",
+            "col",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in cumulative integral of an endpoint's residual-free prediction over `[from, row\ntime]` (an AUC for a concentration endpoint), by the same adaptive quadrature\n`mantra metrics` applies (issue #64), never a second evaluator. `from` defaults to the\nsubject's first dose. Plain single-level models only.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "from": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "cumulative_integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -580,6 +774,21 @@
         "after"
       ],
       "type": "string"
+    },
+    "SigmaForm": {
+      "description": "Form of an `Expression::Sigma` read (issue #97).",
+      "oneOf": [
+        {
+          "const": "scale",
+          "description": "The residual parameter as declared.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "The declared parameter squared.",
+          "type": "string"
+        }
+      ]
     },
     "SubjectLatents": {
       "additionalProperties": false,

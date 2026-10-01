@@ -1,0 +1,102 @@
+{
+  "schema_version": "mantra.output-trace-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3",
+  "scenario_fingerprint": "0b346d3e66c34115c2bcf2490cf4fc81342df7d81ae3c4678c345e915bcf6a9d",
+  "request_hash": "a3f77b6405682d4c0c0d2f155c07d959bd1e079c56764e9cfcd4a4b41fc7361a",
+  "request": {
+    "schema_version": "mantra.output-trace-request/v1alpha1",
+    "context": {
+      "kind": "typical_for_subject"
+    },
+    "schedule": {
+      "kind": "times",
+      "values": [
+        1.3699000000000001,
+        1.3701
+      ],
+      "event_side": "after"
+    },
+    "row_quantities": [
+      {
+        "id": "central",
+        "source": {
+          "kind": "state",
+          "compartment": "central"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "context": "typical_for_subject",
+    "solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "threads": 1
+  },
+  "rows": [
+    {
+      "subject": "subject-1",
+      "time": 1.3699000000000001,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "values": [
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 68.05421089052125
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "time": 1.3701,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "values": [
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 68.05612561992369
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 1.3699000000000001,
+      "origin": "time",
+      "requested_row": 0,
+      "side": "after",
+      "values": [
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 68.05421089052125
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "time": 1.3701,
+      "origin": "time",
+      "requested_row": 1,
+      "side": "after",
+      "values": [
+        {
+          "id": "central",
+          "status": "ok",
+          "value": 68.05612561992369
+        }
+      ]
+    }
+  ],
+  "requested_rows": 4,
+  "failed_rows": 0,
+  "failed_subjects": 0
+}

@@ -4,6 +4,7 @@
 //! and event scheduler rather than a second model evaluator.
 
 mod compute;
+mod derived;
 pub mod report;
 pub mod request;
 
@@ -12,9 +13,9 @@ pub use report::{
     TraceRow, ValueStatus, OUTPUT_TRACE_REPORT_SCHEMA,
 };
 pub use request::{
-    EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,
-    OutputTraceRequest, RecordClass, RowQuantity, RowSource, RunQuantity, RunSource, Side,
-    SubjectLatents, SubjectQuantity, SubjectSource, TraceContext, TraceSchedule,
+    ComponentFlow, EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,
+    OutputTraceRequest, RecordClass, ResidualScaleForm, RowQuantity, RowSource, RunQuantity,
+    RunSource, Side, SubjectLatents, SubjectQuantity, SubjectSource, TraceContext, TraceSchedule,
     OUTPUT_TRACE_REQUEST_SCHEMA,
 };
 

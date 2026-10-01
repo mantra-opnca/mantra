@@ -881,3 +881,61 @@ fn run(
         failures,
     })
 }
+
+/// The integral of one endpoint's residual-free prediction over `[start, end]` for a subject, by
+/// the `integral` metric of a continuous-trajectory request (issue #100's `cumulative_integral`
+/// output quantity): the same scenario reduction, segment partition at every dose/reset/covariate
+/// boundary and adaptive quadrature `mantra metrics` runs, reached through the same entry point
+/// rather than reimplemented. The window reads `after` at its start and `before` at its end.
+/// A zero-length window integrates to exactly zero.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn endpoint_window_integral(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    policy: &RuntimePolicy,
+    endpoint: &mantra_types::SemanticId,
+    endpoint_index: usize,
+    start: f64,
+    end: f64,
+) -> Result<MetricResult> {
+    use crate::derived_metrics::request::{
+        EndpointTarget, EventSide, MetricSpec, NumericsPolicy, PopulationSpec, Window,
+    };
+    if end <= start {
+        return Err(MantraError::Validation(format!(
+            "cumulative integral window [{start}, {end}] has no positive length"
+        )));
+    }
+    let request = DerivedMetricRequest {
+        schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
+        target: EndpointTarget {
+            endpoint: endpoint.clone(),
+            scale: None,
+        },
+        trajectory: TrajectorySpec::ContinuousPrediction {
+            window: Window { start, end },
+            event_side: Some(EventSide::After),
+            end_event_side: Some(EventSide::Before),
+        },
+        metrics: vec![MetricSpec {
+            id: "integral".into(),
+            kind: MetricKind::Integral,
+        }],
+        population: PopulationSpec::Typical,
+        numerics: NumericsPolicy::default(),
+        regimen: None,
+    };
+    let mut results = evaluate_scenario(
+        model,
+        &scenario_without_observations(subject),
+        eta,
+        &request,
+        endpoint_index,
+        policy,
+        None,
+    )?;
+    results
+        .pop()
+        .ok_or_else(|| MantraError::Numerical("the integral metric returned no result".into()))
+}
