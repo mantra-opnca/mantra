@@ -4,8 +4,8 @@
 
 use mantra_data::compile_event_document;
 use mantra_engine::output_trace::{
-    compute_output_traces, EvaluationArtifact, OutputTraceInputs, OutputTraceReport,
-    OutputTraceRequest, ValueStatus,
+    compute_output_trace_sensitivities, compute_output_traces, EvaluationArtifact,
+    OutputTraceInputs, OutputTraceReport, OutputTraceRequest, TraceSensitivityReport, ValueStatus,
 };
 use mantra_engine::{evaluate_population, PopulationEvaluation};
 use mantra_model::{
@@ -2548,4 +2548,335 @@ fn derived_sources_compose_in_expressions_and_are_absent_unless_requested() {
         typical(),
     );
     assert_eq!(run(&plain, None).unwrap().rows[0].values.len(), 1);
+}
+
+// ------------------------------------------------------------ sensitivities (issue #65)
+
+/// Closed-form partial derivatives of the Bateman concentration with respect to the *log* of CL,
+/// V and Ka, written from the quotient/product rule on `C = f g h` with `f = D Ka / V`,
+/// `g = 1 / (Ka - k)`, `h = e^{-k t} - e^{-Ka t}`; no production formula and no differencing.
+fn dconc_dlog(t: f64, cl: f64, v: f64, ka: f64) -> [f64; 3] {
+    let k = cl / v;
+    let (f, g) = (DOSE * ka / v, 1.0 / (ka - k));
+    let h = (-k * t).exp() - (-ka * t).exp();
+    let c = f * g * h;
+    let dk = f * (g * g * h - g * t * (-k * t).exp());
+    let dka = DOSE / v * g * h + f * (-g * g * h + g * t * (-ka * t).exp());
+    [cl * dk / v, -c - k * dk, ka * dka]
+}
+
+fn sensitivity_inputs() -> (
+    ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+    OutputTraceInputs<'static>,
+) {
+    let (plan, population, model_hash, event_fingerprint) = fixture();
+    (
+        plan,
+        population,
+        OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+}
+
+fn sensitivity_request(
+    context: serde_json::Value,
+    schedule: serde_json::Value,
+) -> OutputTraceRequest {
+    request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": context,
+        "schedule": schedule,
+    }))
+}
+
+fn sensitivities(request: &OutputTraceRequest) -> mantra_types::Result<TraceSensitivityReport> {
+    let (plan, population, inputs) = sensitivity_inputs();
+    compute_output_trace_sensitivities(&plan, &population, request, &inputs)
+}
+
+#[test]
+fn off_event_time_sensitivities_match_the_closed_form_log_derivatives() {
+    let times = [0.25, 0.75, 3.0, 12.0, 30.0];
+    let report = sensitivities(&sensitivity_request(
+        json!({"kind": "typical_for_subject"}),
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+    ))
+    .unwrap();
+    assert_eq!(
+        report
+            .fixed_parameters
+            .iter()
+            .map(|p| p.0.as_str())
+            .collect::<Vec<_>>()[..3],
+        ["CL", "V", "Ka"]
+    );
+    assert_eq!(report.failed_rows, 0);
+    for (i, row) in report.rows.iter().enumerate() {
+        let t = times[i % times.len()];
+        assert_eq!(row.time, t);
+        assert_eq!(row.status, ValueStatus::Ok);
+        let expected = dconc_dlog(t, CL, V, KA);
+        assert!(
+            (row.value.unwrap() - conc(t, CL, V, KA)).abs() < 1e-9,
+            "t={t}"
+        );
+        for (j, e) in expected.iter().enumerate() {
+            let got = row.fixed_log_derivatives[j];
+            assert!(
+                (got - e).abs() < 1e-7 * e.abs().max(1.0),
+                "t={t} parameter {j}: {got} vs {e}"
+            );
+            // eta enters each individual parameter as theta * exp(eta): at eta = 0 the eta derivative
+            // equals the log-parameter derivative.
+            assert!(
+                (row.eta_derivatives[j] - e).abs() < 1e-7 * e.abs().max(1.0),
+                "t={t} eta {j}"
+            );
+        }
+        // The residual parameters never enter the residual-free prediction.
+        assert!(row.fixed_log_derivatives[3..].iter().all(|d| *d == 0.0));
+    }
+}
+
+#[test]
+fn explicit_eta_sensitivities_are_taken_at_the_individual_realisation() {
+    let (_, population, _) = sensitivity_inputs();
+    let eta: [f64; 3] = [0.3, -0.2, 0.1];
+    let subjects: Vec<_> = population
+        .subjects
+        .iter()
+        .map(|s| {
+            json!({"subject": s.subject.0, "values": [
+                {"effect": "ETA_CL", "level": "subject", "value": eta[0]},
+                {"effect": "ETA_V", "level": "subject", "value": eta[1]},
+                {"effect": "ETA_KA", "level": "subject", "value": eta[2]},
+            ]})
+        })
+        .collect();
+    let times = [1.5, 6.0];
+    let report = sensitivities(&sensitivity_request(
+        json!({"kind": "explicit_latents", "subjects": subjects}),
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+    ))
+    .unwrap();
+    let (cl, v, ka) = (CL * eta[0].exp(), V * eta[1].exp(), KA * eta[2].exp());
+    for (i, row) in report.rows.iter().enumerate() {
+        let t = times[i % times.len()];
+        // Individual values: d/d log theta of C(theta * exp(eta)) is the partial at the individual
+        // parameters, and so is d/d eta.
+        let expected = dconc_dlog(t, cl, v, ka);
+        for (j, e) in expected.iter().enumerate() {
+            assert!((row.fixed_log_derivatives[j] - e).abs() < 1e-7 * e.abs().max(1.0));
+            assert!((row.eta_derivatives[j] - e).abs() < 1e-7 * e.abs().max(1.0));
+        }
+    }
+    // A wrong implementation that ignored the realisation would equal the typical curve.
+    let typical = dconc_dlog(times[0], CL, V, KA);
+    assert!((report.rows[0].fixed_log_derivatives[0] - typical[0]).abs() > 1e-3);
+}
+
+#[test]
+fn a_probe_at_a_bolus_time_reads_the_side_of_the_boundary_it_names() {
+    // Two-compartment mammillary with a 100 mg IV bolus at t = 0 (V = 10 L in the fixture): before the
+    // dose nothing is in the body; after it C = D / V and so dC/dlnV = -D / V and dC/dlnCL = 0
+    // exactly. Reading the wrong side fails both.
+    let (plan, population, model_hash, event_fingerprint) =
+        load_pair("mammillary_two_compartment", "mammillary_two_compartment").unwrap();
+    let inputs = OutputTraceInputs {
+        model_hash,
+        event_fingerprint,
+        solver: GenericOdeSolverPolicy::default(),
+        threads: 1,
+        evaluation: None,
+    };
+    let at_zero = |side: &str| {
+        let request = sensitivity_request(
+            json!({"kind": "typical_for_subject"}),
+            json!({"kind": "times", "values": [0.0], "event_side": side}),
+        );
+        compute_output_trace_sensitivities(&plan, &population, &request, &inputs).unwrap()
+    };
+    let v1_index = plan
+        .fixed_parameter_ids
+        .iter()
+        .position(|p| p.0 == "V")
+        .unwrap();
+    let cl_index = plan
+        .fixed_parameter_ids
+        .iter()
+        .position(|p| p.0 == "CL")
+        .unwrap();
+    let v1 = plan
+        .fixed_parameter_values()
+        .into_iter()
+        .find(|(id, _)| id == "V")
+        .unwrap()
+        .1;
+    let (before, after) = (at_zero("before"), at_zero("after"));
+    let (b, a) = (&before.rows[0], &after.rows[0]);
+    assert_eq!(b.value.unwrap(), 0.0);
+    assert!(b.fixed_log_derivatives.iter().all(|d| *d == 0.0));
+    assert!((a.value.unwrap() - 100.0 / v1).abs() < 1e-9);
+    assert!((a.fixed_log_derivatives[v1_index] + 100.0 / v1).abs() < 1e-8);
+    assert!(a.fixed_log_derivatives[cl_index].abs() < 1e-12);
+}
+
+#[test]
+fn every_kernel_probe_gradient_equals_the_ordinary_sensitivity_pass_at_observation_rows() {
+    let mut checked = 0;
+    let mut unsupported = Vec::new();
+    for (model, events) in KERNEL_PAIRS {
+        let (plan, population, model_hash, event_fingerprint) =
+            load_pair(model, events).unwrap_or_else(|| panic!("fixture pair {model}/{events}"));
+        let request = sensitivity_request(
+            json!({"kind": "typical_for_subject"}),
+            json!({"kind": "events", "selector": {"record_classes": ["observed"]}, "record_side": "after"}),
+        );
+        let inputs = OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        };
+        let report = match compute_output_trace_sensitivities(&plan, &population, &request, &inputs)
+        {
+            Ok(report) => report,
+            Err(error) => {
+                unsupported.push(format!("{model}: {error}"));
+                continue;
+            }
+        };
+        assert_eq!(report.failed_subjects, 0, "{model}: {:?}", report.failures);
+        let eta = vec![0.0; plan.eta_dimension()];
+        for subject in &population.subjects {
+            let reference = mantra_engine::simulate_subject_with_sensitivities(
+                &plan,
+                subject,
+                &eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            for row in report
+                .rows
+                .iter()
+                .filter(|r| r.subject == subject.subject.0 && r.endpoint == plan.endpoints[0].id)
+            {
+                let expected = reference
+                    .iter()
+                    .find(|p| Some(p.prediction.source_row) == row.source_row)
+                    .unwrap_or_else(|| {
+                        panic!("{model}: no prediction for row {:?}", row.source_row)
+                    });
+                assert_eq!(
+                    row.fixed_log_derivatives.len(),
+                    expected.fixed_log_derivatives.len(),
+                    "{model}"
+                );
+                // Both are the same forward pass, differing only in how the stream is chunked
+                // (an extra probe splits a run), so agreement is to solver tolerance.
+                let pairs = row
+                    .fixed_log_derivatives
+                    .iter()
+                    .zip(&expected.fixed_log_derivatives)
+                    .chain(row.eta_derivatives.iter().zip(&expected.eta_derivatives));
+                for (got, want) in pairs {
+                    assert!(
+                        (got - want).abs() <= 1e-5 * want.abs().max(1.0),
+                        "{model} t={}: {got} vs {want}",
+                        row.time
+                    );
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 0);
+    assert!(
+        unsupported.is_empty(),
+        "unsupported kernel/model pairs: {unsupported:#?}"
+    );
+}
+
+#[test]
+fn probe_gradients_match_central_differences_of_probe_values_between_events() {
+    // Independent of the dual-number path: central differences of the trace values (the value-only
+    // probe path) with respect to each declared parameter, at times that are not events.
+    let (plan, population, inputs) = sensitivity_inputs();
+    let times = [0.4, 2.2, 9.0];
+    let request = sensitivity_request(
+        json!({"kind": "typical_for_subject"}),
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+    );
+    let report = compute_output_trace_sensitivities(&plan, &population, &request, &inputs).unwrap();
+    let value_request = base(
+        json!({"kind": "times", "values": times, "event_side": "after"}),
+        json!([{"id": "c", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+    );
+    let h = 1e-5;
+    for (j, id) in ["CL", "V", "Ka"].iter().enumerate() {
+        let shifted = |sign: f64| {
+            let mut package = load_model_package(include_bytes!(
+                "../../../fixtures/one_compartment_oral.model.json"
+            ))
+            .unwrap()
+            .package;
+            let parameter = package
+                .scientific_model
+                .parameters
+                .iter_mut()
+                .find(|p| p.id.0 == *id)
+                .unwrap();
+            parameter.value *= (sign * h).exp();
+            let plan = package.compile().unwrap();
+            compute_output_traces(&plan, &population, &value_request, &inputs).unwrap()
+        };
+        let (plus, minus) = (shifted(1.0), shifted(-1.0));
+        for (i, row) in report.rows.iter().enumerate() {
+            let fd = (value(&plus, i, "c") - value(&minus, i, "c")) / (2.0 * h);
+            assert!(
+                (row.fixed_log_derivatives[j] - fd).abs() < 1e-6 * fd.abs().max(1.0),
+                "{id} t={}: {} vs {fd}",
+                row.time,
+                row.fixed_log_derivatives[j]
+            );
+        }
+    }
+}
+
+#[test]
+fn sensitivity_requests_reject_quantities_and_unsupported_structures() {
+    let with_quantity = base(
+        json!({"kind": "times", "values": [1.0], "event_side": "after"}),
+        json!([{"id": "c", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
+    );
+    let error = sensitivities(&with_quantity).unwrap_err().to_string();
+    assert!(
+        error.contains("quantities are not differentiated"),
+        "{error}"
+    );
+    // An occasion-level model is an explicit rejection of the first-order kernels, not a partial read.
+    let Some((plan, population, model_hash, event_fingerprint)) =
+        load_pair("one_compartment_iov", "one_compartment_iov")
+    else {
+        return;
+    };
+    let inputs = OutputTraceInputs {
+        model_hash,
+        event_fingerprint,
+        solver: GenericOdeSolverPolicy::default(),
+        threads: 1,
+        evaluation: None,
+    };
+    let request = sensitivity_request(
+        json!({"kind": "typical_for_subject"}),
+        json!({"kind": "times", "values": [1.0], "event_side": "after"}),
+    );
+    assert!(compute_output_trace_sensitivities(&plan, &population, &request, &inputs).is_err());
 }

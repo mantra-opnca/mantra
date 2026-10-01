@@ -1,0 +1,389 @@
+{
+  "$defs": {
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_version": {
+          "type": "string"
+        },
+        "events_sha256": {
+          "type": "string"
+        },
+        "model_sha256": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string"
+        },
+        "runtime_policy_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_sha256",
+        "events_sha256",
+        "request_sha256",
+        "runtime_policy_sha256",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "MetricSensitivityRow": {
+      "additionalProperties": false,
+      "properties": {
+        "error_estimate": {
+          "description": "Per parameter: `|D(h) - D(2h)| / 3`, the leading truncation error of the central difference,\nin the same definition and chart as `sensitivities`.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "quantity": {
+          "description": "`value` or `time` of the derived metric.",
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sensitivities": {
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "metric",
+        "quantity",
+        "status",
+        "sensitivities",
+        "error_estimate"
+      ],
+      "type": "object"
+    },
+    "RowOrigin": {
+      "enum": [
+        "event",
+        "time"
+      ],
+      "type": "string"
+    },
+    "SensitivityChart": {
+      "oneOf": [
+        {
+          "const": "model_chart",
+          "description": "The coordinate each parameter's domain declares (`log_CL` for a positive parameter,\nthe identity for a real one, `logit_` for a bounded one, ...); labelled in the report.",
+          "type": "string"
+        },
+        {
+          "const": "natural",
+          "description": "The parameter's natural value (`d y / d theta`).",
+          "type": "string"
+        }
+      ]
+    },
+    "SensitivityDefinition": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`d y / d c`, in output units per chart unit.",
+          "properties": {
+            "kind": {
+              "const": "absolute",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(d y / d c) / y`: the fractional change of `y` per chart unit. On the log chart this is the\nelasticity `d ln y / d ln theta` (percent change in `y` per percent change in `theta`).\nUndefined (a typed entry, not zero) where `y = 0`.",
+          "properties": {
+            "kind": {
+              "const": "relative",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(d y / d c) * s`, the change in `y` across a caller-declared spread `s` of the parameter,\nexpressed in chart units (an SD or a range the caller states: it is never inferred). Every\nreported parameter needs one; a random effect takes the entry for its own id.",
+          "properties": {
+            "kind": {
+              "const": "scaled",
+              "type": "string"
+            },
+            "scales": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "scales"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SensitivityDenominators": {
+      "additionalProperties": false,
+      "properties": {
+        "failed": {
+          "description": "Rows whose value or derivative could not be produced (typed, kept).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ok": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undefined_entries": {
+          "description": "Individual (row, parameter) entries left undefined by the definition (zero value for a\nrelative sensitivity, a vanishing chart Jacobian, a missing scale), counted among `ok` rows.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "ok",
+        "failed",
+        "undefined_entries"
+      ],
+      "type": "object"
+    },
+    "SensitivitySource": {
+      "oneOf": [
+        {
+          "const": "exact_forward",
+          "description": "First-order forward derivative through the kernel (dual numbers / forward sensitivities).",
+          "type": "string"
+        },
+        {
+          "const": "central_finite_difference",
+          "description": "Central finite difference in the model chart; `error_estimate` is the step-doubling gap.",
+          "type": "string"
+        }
+      ]
+    },
+    "Side": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "TrajectorySensitivityRow": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/RowOrigin"
+        },
+        "random_effect_sensitivities": {
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sensitivities": {
+          "description": "One entry per reported parameter (`None` where undefined), then per random effect below.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "status": {
+          "$ref": "#/$defs/ValueStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "The residual-free endpoint prediction `y` the sensitivities are of.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "endpoint",
+        "time",
+        "origin",
+        "side",
+        "status",
+        "sensitivities",
+        "random_effect_sensitivities"
+      ],
+      "type": "object"
+    },
+    "ValueStatus": {
+      "enum": [
+        "ok",
+        "non_finite",
+        "unavailable",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.local-sensitivity-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor_kind": {
+      "type": "string"
+    },
+    "chart": {
+      "$ref": "#/$defs/SensitivityChart"
+    },
+    "coordinate_labels": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "definition": {
+      "$ref": "#/$defs/SensitivityDefinition"
+    },
+    "denominators": {
+      "$ref": "#/$defs/SensitivityDenominators"
+    },
+    "lineage": {
+      "$ref": "#/$defs/Lineage"
+    },
+    "metric_rows": {
+      "items": {
+        "$ref": "#/$defs/MetricSensitivityRow"
+      },
+      "type": "array"
+    },
+    "natural_values": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "parameters": {
+      "description": "Reported parameters, and the label of the chart coordinate each is differentiated in.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "random_effects": {
+      "description": "Subject-level random effects, in the order of `random_effect_sensitivities` (trajectory only).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.local-sensitivity-report/v1alpha1"
+    },
+    "source": {
+      "$ref": "#/$defs/SensitivitySource"
+    },
+    "statement": {
+      "description": "One sentence stating exactly what every number is.",
+      "type": "string"
+    },
+    "trajectory_rows": {
+      "items": {
+        "$ref": "#/$defs/TrajectorySensitivityRow"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "lineage",
+    "anchor_kind",
+    "definition",
+    "chart",
+    "statement",
+    "source",
+    "parameters",
+    "coordinate_labels",
+    "natural_values",
+    "random_effects",
+    "trajectory_rows",
+    "metric_rows",
+    "denominators"
+  ],
+  "title": "MANTRA local-sensitivity report with the stated definition, chart and denominators (issue #65)",
+  "type": "object"
+}

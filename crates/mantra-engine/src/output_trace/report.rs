@@ -125,3 +125,62 @@ pub struct OutputTraceFailure {
     pub subject: String,
     pub message: String,
 }
+
+pub const TRACE_SENSITIVITY_REPORT_SCHEMA: &str = "mantra.output-trace-sensitivity-report/v1alpha1";
+
+/// Exact first-order sensitivities of endpoint predictions along a trace schedule (issue #65).
+///
+/// Every derivative is of the residual-free endpoint prediction, in the joint coordinate of
+/// `PredictionSensitivity`: with respect to the **log** of each declared population parameter
+/// (`fixed_parameters` order) and to each subject-level random effect (`eta_ids` order), at the
+/// context's latent values. It is the same forward pass the likelihood derivatives use, answering a
+/// runtime-only probe, so a time that is not an event is read exactly like a record that is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TraceSensitivityReport {
+    pub schema_version: String,
+    pub model_id: SemanticId,
+    pub model_hash: String,
+    pub event_fingerprint: String,
+    pub request_hash: String,
+    pub request: OutputTraceRequest,
+    /// Population parameter ids, in the order of every row's `fixed_log_derivatives`.
+    pub fixed_parameters: Vec<SemanticId>,
+    /// Subject-level random-effect ids, in the order of every row's `eta_derivatives`.
+    pub eta_ids: Vec<SemanticId>,
+    pub rows: Vec<TraceSensitivityRow>,
+    /// Counts keep failed rows and subjects in every denominator.
+    pub requested_rows: usize,
+    pub failed_rows: usize,
+    pub failed_subjects: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<OutputTraceFailure>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TraceSensitivityRow {
+    pub subject: String,
+    pub time: f64,
+    pub origin: RowOrigin,
+    pub requested_row: usize,
+    pub side: Side,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_row: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_kind: Option<String>,
+    pub endpoint: SemanticId,
+    pub status: ValueStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// `d value / d log(parameter)`, in `fixed_parameters` order; empty unless `status` is `ok`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed_log_derivatives: Vec<f64>,
+    /// `d value / d eta`, in `eta_ids` order; empty unless `status` is `ok`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub eta_derivatives: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}

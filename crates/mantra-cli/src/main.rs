@@ -272,6 +272,22 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Local parametric sensitivity of a model endpoint (issue #65): exact per-parameter curves over
+    /// time at event or non-event times, or finite-difference bars for #64 derived metrics, from a
+    /// versioned `mantra.local-sensitivity-request/v1alpha1`. The request must state the
+    /// definition (absolute/relative/scaled), the chart and the realisation; none is defaulted.
+    /// A request with `anchor.kind = fit_report` needs `--fit-report`.
+    ExploreSensitivity {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     EvaluatePopulation {
         model: PathBuf,
         events: PathBuf,
@@ -939,6 +955,27 @@ certificates",
             )?,
         ),
         (
+            "local-sensitivity-request.schema.json",
+            contract_schema::<explore::SensitivityRequest>(
+                explore::SENSITIVITY_REQUEST_SCHEMA,
+                "MANTRA local-sensitivity request: per-parameter sensitivity curves and metric bars (issue #65)",
+            )?,
+        ),
+        (
+            "local-sensitivity-report.schema.json",
+            contract_schema::<explore::SensitivityReport>(
+                explore::SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA local-sensitivity report with the stated definition, chart and denominators (issue #65)",
+            )?,
+        ),
+        (
+            "output-trace-sensitivity-report.schema.json",
+            contract_schema::<engine::output_trace::TraceSensitivityReport>(
+                engine::output_trace::TRACE_SENSITIVITY_REPORT_SCHEMA,
+                "MANTRA output-trace sensitivity report: exact endpoint derivatives at schedule rows (issue #65)",
+            )?,
+        ),
+        (
             "experimental-design-request.schema.json",
             contract_schema::<design::sampling::ExperimentalDesignRequest>(
                 design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
@@ -1150,7 +1187,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 22] = [
+        let cases: [(&str, &[&str]); 23] = [
             (
                 "model-package.schema.json",
                 &[
@@ -1267,6 +1304,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "output-trace-request.schema.json",
                 &["validation/output_traces/fixtures/oral_typical.output-trace-request.json"],
+            ),
+            (
+                "local-sensitivity-request.schema.json",
+                &[
+                    "validation/explore/fixtures/sensitivity_trajectory.request.json",
+                    "validation/explore/fixtures/sensitivity_metrics.request.json",
+                ],
             ),
             (
                 "output-trace-report.schema.json",
@@ -2268,6 +2312,61 @@ fn run(cli: Cli) -> Result<()> {
             if output.is_some() || bundle.is_none() {
                 write_json(&exploration.report, output.as_deref())?;
             }
+        }
+        Command::ExploreSensitivity {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            output,
+        } => {
+            let (mut package, population) = load(&source, &events)?;
+            let request_bytes = fs::read(&request)?;
+            let sensitivity_request: explore::SensitivityRequest =
+                serde_json::from_slice(&request_bytes)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
+                (explore::AnchorSpec::FitReport, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    package.scientific_model = fitted.model;
+                    "fit_report"
+                }
+                (explore::AnchorSpec::FitReport, None) => {
+                    anyhow::bail!("request anchor.kind = fit_report requires --fit-report")
+                }
+                (explore::AnchorSpec::Model, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request anchors at the model's own values; \
+                     set anchor.kind = fit_report so the report records the right provenance"
+                ),
+                (explore::AnchorSpec::Model, None) => "model",
+            };
+            let plan = compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let policy_bytes = serde_json::to_vec_pretty(&policy)?;
+            let lineage = explore::Lineage {
+                model_sha256: bundle::compute_sha256(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: bundle::compute_sha256(&fs::read(&events)?),
+                request_sha256: bundle::compute_sha256(&request_bytes),
+                runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let report = explore::run_sensitivity(
+                &plan,
+                &population,
+                &sensitivity_request,
+                &policy,
+                lineage,
+                anchor_kind,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
         }
         Command::EvaluatePopulation {
             model: source,

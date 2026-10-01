@@ -159,6 +159,16 @@ converges to the exact value as probes are added. The report names this in
 `provenance.approximations` (`smooth_covariate_resampled_at_executed_event_times`); `generic_ode`
 evaluates the covariate continuously and reports none.
 
+## Sensitivities of endpoint predictions
+
+`compute_output_trace_sensitivities` (used by `mantra explore-sensitivity`, issue #65) takes the same context and schedule
+and returns, per (row, endpoint), the residual-free prediction with its exact first-order derivative with respect to each
+declared population parameter's chart coordinate and each subject-level random effect
+(`mantra.output-trace-sensitivity-report/v1alpha1`). The probe is answered by the kernel's own first-order
+sensitivity pass, so a `times` row that is not an event reads exactly what an observation there would. It differentiates
+nothing but the prediction (quantities in the request are an error), and models with occasion, group or `iov_lumped`
+effects are explicit errors of the first-order kernels.
+
 ## Determinism
 
 Subjects run on `--threads` worker threads; rows, failures and counts are collected in population

@@ -10,7 +10,8 @@ pub mod request;
 
 pub use report::{
     OutputTraceFailure, OutputTraceProvenance, OutputTraceReport, QuantityValue, RowOrigin,
-    TraceRow, ValueStatus, OUTPUT_TRACE_REPORT_SCHEMA,
+    TraceRow, TraceSensitivityReport, TraceSensitivityRow, ValueStatus, OUTPUT_TRACE_REPORT_SCHEMA,
+    TRACE_SENSITIVITY_REPORT_SCHEMA,
 };
 pub use request::{
     ComponentFlow, EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,
@@ -19,4 +20,7 @@ pub use request::{
     OUTPUT_TRACE_REQUEST_SCHEMA,
 };
 
-pub use compute::{compute_output_traces, EvaluationArtifact, EvaluationData, OutputTraceInputs};
+pub use compute::{
+    compute_output_trace_sensitivities, compute_output_traces, EvaluationArtifact, EvaluationData,
+    OutputTraceInputs,
+};

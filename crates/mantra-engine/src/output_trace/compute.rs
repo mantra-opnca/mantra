@@ -356,6 +356,196 @@ pub fn compute_output_traces(
     })
 }
 
+/// Exact first-order sensitivities of every endpoint's prediction at each row of the request's
+/// schedule (issue #65). The request carries a context and a schedule only: quantities are
+/// derived reads and have no sensitivity here, so naming one is an explicit error rather than a
+/// silently ignored field. Models with occasion, group or `iov_lumped` effects are rejected by the
+/// first-order kernels' own guards.
+pub fn compute_output_trace_sensitivities(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &OutputTraceRequest,
+    inputs: &OutputTraceInputs<'_>,
+) -> Result<TraceSensitivityReport> {
+    if !request.row_quantities.is_empty()
+        || !request.subject_quantities.is_empty()
+        || !request.run_quantities.is_empty()
+    {
+        return Err(validation(
+            "a trace sensitivity request takes a context and a schedule only; quantities are not \
+             differentiated",
+        ));
+    }
+    validate(plan, request, inputs)?;
+    let endpoint_ids: Vec<SemanticId> = plan.endpoints.iter().map(|e| e.id.clone()).collect();
+    let per_subject = |subject: &SubjectEvents| {
+        expand_schedule(subject, &request.schedule).map(|specs| {
+            let outcome = sensitivity_rows(plan, subject, &specs, &endpoint_ids, request, inputs);
+            (specs, outcome)
+        })
+    };
+    let evaluated: Vec<_> = if inputs.threads > 1 {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(inputs.threads)
+            .build()
+            .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;
+        pool.install(|| population.subjects.par_iter().map(per_subject).collect())
+    } else {
+        population.subjects.iter().map(per_subject).collect()
+    };
+    let (mut rows, mut failures) = (Vec::new(), Vec::new());
+    let (mut requested, mut failed_rows, mut failed_subjects) = (0usize, 0usize, 0usize);
+    for (subject, evaluated) in population.subjects.iter().zip(evaluated) {
+        let (specs, outcome) = evaluated?;
+        requested += specs.len() * endpoint_ids.len();
+        match outcome {
+            Ok(subject_rows) => {
+                failed_rows += subject_rows
+                    .iter()
+                    .filter(|r| r.status != ValueStatus::Ok)
+                    .count();
+                rows.extend(subject_rows);
+            }
+            Err(error) => {
+                failed_subjects += 1;
+                failed_rows += specs.len() * endpoint_ids.len();
+                failures.push(OutputTraceFailure {
+                    subject: subject.subject.0.clone(),
+                    message: error.to_string(),
+                });
+                for spec in &specs {
+                    for endpoint in &endpoint_ids {
+                        rows.push(sensitivity_row(
+                            spec,
+                            &subject.subject.0,
+                            endpoint,
+                            ValueStatus::Failed,
+                            None,
+                            Vec::new(),
+                            Vec::new(),
+                            Some(error.to_string()),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(TraceSensitivityReport {
+        schema_version: TRACE_SENSITIVITY_REPORT_SCHEMA.into(),
+        model_id: plan.model.id.clone(),
+        model_hash: inputs.model_hash.clone(),
+        event_fingerprint: inputs.event_fingerprint.clone(),
+        request_hash: canonical_hash(request)?,
+        request: request.clone(),
+        fixed_parameters: plan.fixed_parameter_ids.clone(),
+        eta_ids: plan.eta_ids.clone(),
+        rows,
+        requested_rows: requested,
+        failed_rows,
+        failed_subjects,
+        failures,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sensitivity_row(
+    spec: &RowSpec,
+    subject: &str,
+    endpoint: &SemanticId,
+    status: ValueStatus,
+    value: Option<f64>,
+    fixed_log_derivatives: Vec<f64>,
+    eta_derivatives: Vec<f64>,
+    reason: Option<String>,
+) -> TraceSensitivityRow {
+    TraceSensitivityRow {
+        subject: subject.into(),
+        time: spec.time,
+        origin: spec.origin,
+        requested_row: spec.requested_row,
+        side: spec.side,
+        source_row: spec.source_row,
+        order: spec.order,
+        event_kind: spec.event_kind.clone(),
+        endpoint: endpoint.clone(),
+        status,
+        value,
+        fixed_log_derivatives,
+        eta_derivatives,
+        reason,
+    }
+}
+
+fn sensitivity_rows(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    specs: &[RowSpec],
+    endpoint_ids: &[SemanticId],
+    request: &OutputTraceRequest,
+    inputs: &OutputTraceInputs<'_>,
+) -> Result<Vec<TraceSensitivityRow>> {
+    if specs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let supplied = supplied_for(plan, request, inputs, &subject.subject.0)?;
+    let (stream, probe_ids, _) = build_stream(subject, specs, endpoint_ids);
+    let points =
+        crate::evaluate_probes_with_sensitivities(plan, &stream, &supplied.eta, inputs.solver)?;
+    if points.len() != probe_ids.len() {
+        return Err(MantraError::Numerical(format!(
+            "output trace sensitivities returned {} reads for {} requested probes",
+            points.len(),
+            probe_ids.len()
+        )));
+    }
+    let p = plan.fixed_parameter_ids.len();
+    let width = p + plan.eta_ids.len();
+    let mut by_id: BTreeMap<(usize, usize), TrajectoryPoint> =
+        probe_ids.into_iter().zip(points).collect();
+    let mut rows = Vec::with_capacity(specs.len() * endpoint_ids.len());
+    for (row, spec) in specs.iter().enumerate() {
+        for (ep, endpoint) in endpoint_ids.iter().enumerate() {
+            let point = by_id.remove(&(row, ep)).ok_or_else(|| {
+                MantraError::Numerical("a requested probe was not answered".into())
+            })?;
+            let finite = point.value.is_finite()
+                && point.gradient.len() == width
+                && point.gradient.iter().all(|g| g.is_finite());
+            rows.push(if finite {
+                sensitivity_row(
+                    spec,
+                    &subject.subject.0,
+                    endpoint,
+                    ValueStatus::Ok,
+                    Some(point.value),
+                    point.gradient[..p].to_vec(),
+                    point.gradient[p..].to_vec(),
+                    None,
+                )
+            } else {
+                sensitivity_row(
+                    spec,
+                    &subject.subject.0,
+                    endpoint,
+                    ValueStatus::NonFinite,
+                    Some(point.value).filter(|v| v.is_finite()),
+                    Vec::new(),
+                    Vec::new(),
+                    Some(if point.gradient.len() == width {
+                        "a prediction or sensitivity is not finite".into()
+                    } else {
+                        format!(
+                            "the read carries {} derivative coordinates, expected {width}",
+                            point.gradient.len()
+                        )
+                    }),
+                )
+            });
+        }
+    }
+    Ok(rows)
+}
+
 /// Named approximations a report carries rather than hides. A closed-form kernel has no
 /// continuously-varying-coefficient solution, so a smooth-imputed covariate is resampled at the
 /// event times of the stream actually executed (ordinary execution: the subject's own events; a

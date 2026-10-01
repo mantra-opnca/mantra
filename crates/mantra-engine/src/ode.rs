@@ -2745,11 +2745,6 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut integral: Option<&mut WindowIntegral>,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
-    if probes.is_some() && !value_only {
-        return Err(MantraError::Unsupported(
-            "trajectory probes are only evaluated on the value-only generic_ode path".into(),
-        ));
-    }
     if integral.is_some() && !value_only {
         return Err(MantraError::Unsupported(
             "an output integral is only evaluated on the value-only generic_ode path".into(),
@@ -2951,7 +2946,14 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+                push_value_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )?;
             }
             continue;
         }
@@ -3002,7 +3004,14 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
         // siblings do; it never did, so every observation silently vanished from the returned
         // list rather than erroring, surfacing downstream as a missing-prediction/empty-
         // sensitivities failure far from this cause.
-        push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
+        push_value_prediction_or_probe(
+            &mut predictions,
+            probes.as_deref_mut(),
+            subject,
+            record,
+            &state,
+            model,
+        )?;
         i += 1;
     }
     crate::record_data::attach_record_data(

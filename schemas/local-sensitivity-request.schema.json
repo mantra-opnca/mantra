@@ -1,0 +1,2168 @@
+{
+  "$defs": {
+    "AnchorSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter values the model package itself declares.",
+          "properties": {
+            "kind": {
+              "const": "model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The fitted point of a `mantra fit` result (`FitResult.model`), supplied out of band.",
+          "properties": {
+            "kind": {
+              "const": "fit_report",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BoundaryConvention": {
+      "description": "Whether an exact-equality boundary counts as \"above\"/\"below\" a threshold: `Strict` requires\n`value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).",
+      "enum": [
+        "strict",
+        "non_strict"
+      ],
+      "type": "string"
+    },
+    "BurnInPolicy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A finite repeated-dose simulation, reported as such and never called converged steady\nstate.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "fixed_cycles",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares the complete component state at the same phase of successive cycles under a\ndeclared scaled norm; endpoint equality alone is insufficient because hidden compartments\ncan differ.",
+          "properties": {
+            "absolute_tolerance": {
+              "format": "double",
+              "type": "number"
+            },
+            "consecutive_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "periodic_convergence",
+              "type": "string"
+            },
+            "maximum_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "relative_tolerance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "absolute_tolerance",
+            "relative_tolerance",
+            "consecutive_cycles",
+            "maximum_cycles"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CensoringPolicy": {
+      "oneOf": [
+        {
+          "const": "keep_value",
+          "description": "Use the drawn value as if uncensored; the count is still reported.",
+          "type": "string"
+        },
+        {
+          "const": "fail_realisation",
+          "description": "Any censored sample makes the realisation's metrics `censored_realisation` (no value).",
+          "type": "string"
+        },
+        {
+          "const": "drop_flagged",
+          "description": "Remove censored samples from the schedule before reducing; the count is reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "ComponentFlow": {
+      "description": "A flux of a structural component's own dynamics. Dose and infusion inputs are not fluxes of the\ncomponent: `net_internal_rate` is what the dynamics alone do to a compartment.",
+      "oneOf": [
+        {
+          "description": "Amount per time moving from one compartment into another.",
+          "properties": {
+            "flow": {
+              "const": "transfer",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Amount per time leaving the system from a compartment (the elimination sink).",
+          "properties": {
+            "flow": {
+              "const": "elimination",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`d(amount)/dt` of a compartment from the component's dynamics alone.",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "flow": {
+              "const": "net_internal_rate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "compartment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CrossingDirection": {
+      "enum": [
+        "rising",
+        "falling",
+        "either"
+      ],
+      "type": "string"
+    },
+    "DerivedMetricRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricSpec"
+          },
+          "type": "array"
+        },
+        "numerics": {
+          "$ref": "#/$defs/NumericsPolicy",
+          "default": {
+            "absolute_tolerance": 1e-8,
+            "maximum_refinements": 20,
+            "relative_tolerance": 1e-6
+          }
+        },
+        "population": {
+          "$ref": "#/$defs/PopulationSpec",
+          "default": {
+            "kind": "typical"
+          }
+        },
+        "regimen": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodicRegimen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stage 3 (issue #64): repeated-dosing steady-state certification. Accepted by the schema\nnow; rejected as `MantraError::Unsupported` at compute time until Stage 3 lands."
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/EndpointTarget"
+        },
+        "trajectory": {
+          "$ref": "#/$defs/TrajectorySpec"
+        }
+      },
+      "required": [
+        "schema_version",
+        "target",
+        "trajectory",
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "EndpointTarget": {
+      "additionalProperties": false,
+      "description": "A declared compiled endpoint id, generic across PK and PD: a PD response must be declared as\nan endpoint before it can be analysed. No PK-specific concentration accessor exists anywhere\nin this module.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scale"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "type": "object"
+    },
+    "EvaluationSourceKind": {
+      "enum": [
+        "population_evaluation",
+        "fit_result"
+      ],
+      "type": "string"
+    },
+    "EventSelector": {
+      "additionalProperties": false,
+      "description": "Empty vectors match everything; a populated vector restricts to its members.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "record_classes": {
+          "items": {
+            "$ref": "#/$defs/RecordClass"
+          },
+          "type": "array"
+        },
+        "series": {
+          "description": "Restrict `series_event` records to these declared series ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "EventSide": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "IndividualEffectSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: supported.",
+          "properties": {
+            "eta": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "eta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: type exists; rejected as `MantraError::Unsupported` at compute time until a later\nstage wires an EBE lookup.",
+          "properties": {
+            "diagnostics_report": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "ebe",
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "diagnostics_report",
+            "subject"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IntegrationMethod": {
+      "description": "The quadrature behind a continuous-trajectory integral.",
+      "oneOf": [
+        {
+          "const": "adaptive_probe",
+          "description": "Adaptive Simpson refinement over batched trajectory probes, for every kernel. The\nreference definition: the other method must agree with it.",
+          "type": "string"
+        },
+        {
+          "const": "ode_output_integral",
+          "description": "diffsol's own error-controlled output integration (`integrate_out`, `out_atol` =\n`absolute_tolerance`, `out_rtol` = `relative_tolerance`) of the endpoint compartment,\nper segment between event boundaries. `generic_ode` with a diffsol-backed solver only;\nany other kernel, solver or metric is an explicit `Unsupported`. Not available for the\nnoisy `observed_outcome` trajectory (no continuous trajectory to integrate).",
+          "type": "string"
+        }
+      ]
+    },
+    "LatentLevel": {
+      "enum": [
+        "subject",
+        "group",
+        "occasion",
+        "period"
+      ],
+      "type": "string"
+    },
+    "LatentValue": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "index": {
+          "description": "Occasion or period index; required for `occasion` and `period` levels.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LatentLevel"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "level",
+        "effect",
+        "value"
+      ],
+      "type": "object"
+    },
+    "MetricSpec": {
+      "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "maximum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "minimum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_maximum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "time_of_minimum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "value_at_time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "first_crossing",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_above",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_below",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`integral / (window.end - window.start)`.",
+          "properties": {
+            "kind": {
+              "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "User-facing report key; CLI/R alias resolution (`auc`, `cmax`, ...) happens upstream of\nthis type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "NumericsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
+        },
+        "integration_method": {
+          "$ref": "#/$defs/IntegrationMethod",
+          "description": "How a continuous-trajectory `integral` / `time_weighted_average` is quadratured (issue #64\nstage 4). It changes the numerical method only, never the estimand; the report echoes it."
+        },
+        "maximum_refinements": {
+          "default": 20,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_tolerance": {
+          "default": 1e-6,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "ObservationCensoring": {
+      "additionalProperties": false,
+      "description": "Reporting limits applied to simulated observations, in the endpoint's own (unscaled) units. A\nsimulated value below `lloq` or above `uloq` is a distinct censored state, counted in every\ncertificate; `policy` declares what the metric does with it. Absent limits mean no censoring.",
+      "properties": {
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CensoringPolicy"
+        },
+        "uloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "policy"
+      ],
+      "type": "object"
+    },
+    "OmegaForm": {
+      "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
+      "oneOf": [
+        {
+          "const": "variance",
+          "description": "`Omega_ij`: variance on the diagonal, covariance off it.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "`sqrt(Omega_ii)` on the diagonal, correlation off it.",
+          "type": "string"
+        }
+      ]
+    },
+    "OutputExpression": {
+      "description": "A closed output-only expression DAG. No likelihood leaves and no callbacks.",
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "constant",
+              "type": "string"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "quantity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "op": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "add",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "subtract",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "multiply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "divide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "negate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "abs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "exp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "min",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "max",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OutputTraceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/TraceContext"
+        },
+        "row_quantities": {
+          "items": {
+            "$ref": "#/$defs/RowQuantity"
+          },
+          "type": "array"
+        },
+        "run_quantities": {
+          "items": {
+            "$ref": "#/$defs/RunQuantity"
+          },
+          "type": "array"
+        },
+        "schedule": {
+          "$ref": "#/$defs/TraceSchedule"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "subject_quantities": {
+          "items": {
+            "$ref": "#/$defs/SubjectQuantity"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "context",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "PeriodicRegimen": {
+      "additionalProperties": false,
+      "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.\n\nThe regimen *replaces* the scenario's own dosing: an event document that also carries dose or\nreset records is rejected rather than merged, so which doses ran is never ambiguous. Every time\nin the trajectory window, `value_at_time` and a sampled schedule is then **relative to the start\nof the final cycle** (the steady-state cycle for `periodic_convergence`), and every reported\ntime (`time_of_maximum`, `first_crossing`, ...) is relative to it too.",
+      "properties": {
+        "burn_in": {
+          "$ref": "#/$defs/BurnInPolicy"
+        },
+        "cycle": {
+          "items": {
+            "$ref": "#/$defs/RegimenAction"
+          },
+          "type": "array"
+        },
+        "period": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cycle",
+        "period",
+        "burn_in"
+      ],
+      "type": "object"
+    },
+    "PopulationSpec": {
+      "description": "Stage 1 implements `Typical`/`Individual`; `Population`/`ParameterUncertainty` are accepted by\nthe schema now and rejected as `MantraError::Unsupported` at compute time until Stage 2 lands.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed population parameters at their supplied/fit values, all random effects exactly zero,\nno residual noise.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit typed latent-effect vector or a referenced EBE/mode result; the report states\nits source.",
+          "properties": {
+            "kind": {
+              "const": "individual",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/IndividualEffectSource"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Draws the supported subject/group/occasion/period effects, computes the metric separately\nfor every draw, then summarizes the *distribution of metrics* — never a metric of the mean\ncurve.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "population",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Uses per-replicate `ExecutableModelPlan`s (issue #24) as an outer draw axis, with the inner\nvariability axis kept separate: the report states `parameter_draw` and `variability_draw`\nids so epistemic parameter uncertainty is never conflated with population variability.",
+          "properties": {
+            "kind": {
+              "const": "parameter_uncertainty",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "variability_draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "variability_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RecordClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "infusion_start",
+            "infusion_stop",
+            "reset",
+            "series_event",
+            "covariate_value",
+            "observed",
+            "censored",
+            "aggregate",
+            "missing",
+            "excluded"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observation",
+          "description": "Every observation-class state: observed, censored, aggregate, missing and excluded.",
+          "type": "string"
+        }
+      ]
+    },
+    "RegimenAction": {
+      "description": "The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration\nand a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields\nexactly, plus where in the cycle it happens. Deliberately not a raw `EventKind` reuse:\n`EventKind`'s own `#[derive(Deserialize)]` carries no allow-list (only `EventRecord`'s custom\n`Deserialize` impl restricts which `kind` strings a *document* may name), so embedding it here\nwould let a request author an `occasion_switch` or `analysis_probe` record — exactly the\nauthoring hole those variants are designed never to have.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bioavailability": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "offset": {
+              "description": "Time from the start of the cycle, in `[0, period)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "description": "Explicit order among records at the same instant (see `EventRecord::order`).",
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "rate": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "offset",
+            "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            },
+            "offset": {
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ResidualScaleForm": {
+      "enum": [
+        "standard_deviation",
+        "variance"
+      ],
+      "type": "string"
+    },
+    "RowQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RowSource"
+        },
+        "unit": {
+          "description": "Declared output unit (UCUM). Checked against the source when the source is unit-bearing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RowSource": {
+      "oneOf": [
+        {
+          "description": "An addressable readable state amount (`CompiledComponent::state_read_names`).",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The residual-free prediction of a declared endpoint.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "endpoint_prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared fixed or residual parameter, in its declared form.",
+          "properties": {
+            "kind": {
+              "const": "population_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An active latent value at the named level.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "random_effect",
+              "type": "string"
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LatentLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared individual-parameter expression at the row's state/covariate context.",
+          "properties": {
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Log-likelihood of the selected observation-class source record (event rows only).",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "record_log_likelihood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Closed post-processing over other quantity ids.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/OutputExpression"
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, component-internal (issue #100): one flux of the structural component's own\ndynamics at the row's state and latents, in amount per time. Computed only when asked for.",
+          "properties": {
+            "flow": {
+              "$ref": "#/$defs/ComponentFlow"
+            },
+            "kind": {
+              "const": "component_flow",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "flow"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: the endpoint's residual standard deviation or variance at the\nrow's own residual-free prediction and latents. Built-in normal-family error models only:\na `custom` likelihood has no declared per-record variance, and a hidden-Markov chain has no\nrecord-local factorization. The form is never defaulted.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/ResidualScaleForm"
+            },
+            "kind": {
+              "const": "residual_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: a declared residual parameter in an explicit form (the\n`sigma` leaf's contract, `docs/model-ir.md`).",
+          "properties": {
+            "form": {
+              "$ref": "#/$defs/SigmaForm"
+            },
+            "kind": {
+              "const": "residual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in: a covariance cell of a declared random-effect block in an explicit form (the\n`omega` leaf's contract), at the model's own Omega.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "col": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/OmegaForm"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "row",
+            "col",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in cumulative integral of an endpoint's residual-free prediction over `[from, row\ntime]` (an AUC for a concentration endpoint), by the same adaptive quadrature\n`mantra metrics` applies (issue #64), never a second evaluator. `from` defaults to the\nsubject's first dose. Plain single-level models only.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "from": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "cumulative_integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RunQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RunSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RunSource": {
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "population_objective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "population_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "failed_subject_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SampleInterpolation": {
+      "oneOf": [
+        {
+          "enum": [
+            "linear_trapezoid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "linear_up_log_down",
+          "description": "Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA\nconvention). It applies to `integral` and `time_weighted_average` only; a falling segment\nwith a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`\nstatus rather than a substituted value. Crossings and durations are defined on the\nlinear interpolant and a request combining them with this rule is rejected; sample extrema\nand `value_at_time` do not depend on the rule.",
+          "type": "string"
+        }
+      ]
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "description": "An explicit multiplicative factor plus the unit of the scaled trajectory, recorded verbatim in\nthe report's provenance and never inferred or silently converted. `output_unit` must be a UCUM\nunit (issue #71); when the endpoint declares a unit, it must be the same dimension and the\nfactor must equal the conversion between them (`mg/L` -> `ug/L` is `1000`).",
+      "properties": {
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "output_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "factor",
+        "output_unit"
+      ],
+      "type": "object"
+    },
+    "SensitivityChart": {
+      "oneOf": [
+        {
+          "const": "model_chart",
+          "description": "The coordinate each parameter's domain declares (`log_CL` for a positive parameter,\nthe identity for a real one, `logit_` for a bounded one, ...); labelled in the report.",
+          "type": "string"
+        },
+        {
+          "const": "natural",
+          "description": "The parameter's natural value (`d y / d theta`).",
+          "type": "string"
+        }
+      ]
+    },
+    "SensitivityDefinition": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`d y / d c`, in output units per chart unit.",
+          "properties": {
+            "kind": {
+              "const": "absolute",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(d y / d c) / y`: the fractional change of `y` per chart unit. On the log chart this is the\nelasticity `d ln y / d ln theta` (percent change in `y` per percent change in `theta`).\nUndefined (a typed entry, not zero) where `y = 0`.",
+          "properties": {
+            "kind": {
+              "const": "relative",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(d y / d c) * s`, the change in `y` across a caller-declared spread `s` of the parameter,\nexpressed in chart units (an SD or a range the caller states: it is never inferred). Every\nreported parameter needs one; a random effect takes the entry for its own id.",
+          "properties": {
+            "kind": {
+              "const": "scaled",
+              "type": "string"
+            },
+            "scales": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "scales"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SensitivityTarget": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Endpoint predictions along an output-trace schedule (`events`, `times` or their union).\nThe trace request's context is the realisation; it carries no quantities.",
+          "properties": {
+            "kind": {
+              "const": "trajectory",
+              "type": "string"
+            },
+            "trace": {
+              "$ref": "#/$defs/OutputTraceRequest"
+            }
+          },
+          "required": [
+            "kind",
+            "trace"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`population` must be `typical`). Sensitivities are central differences in the model chart\nwith step `finite_difference_step` (a coordinate step, required, never defaulted).",
+          "properties": {
+            "finite_difference_step": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "derived_metrics",
+              "type": "string"
+            },
+            "request": {
+              "$ref": "#/$defs/DerivedMetricRequest"
+            }
+          },
+          "required": [
+            "kind",
+            "request",
+            "finite_difference_step"
+          ],
+          "title": "64 derived metrics of every subject under the typical realisation (the request's",
+          "type": "object"
+        }
+      ]
+    },
+    "Side": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "SigmaForm": {
+      "description": "Form of an `Expression::Sigma` read (issue #97).",
+      "oneOf": [
+        {
+          "const": "scale",
+          "description": "The residual parameter as declared.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "The declared parameter squared.",
+          "type": "string"
+        }
+      ]
+    },
+    "SubjectLatents": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/LatentValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SubjectQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SubjectSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "SubjectSource": {
+      "description": "Evaluator-owned values read from the supplied evaluation; never recomputed.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "conditional_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "laplace_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "hessian_log_determinant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "convergence_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "iteration_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TiePolicy": {
+      "enum": [
+        "first",
+        "last"
+      ],
+      "type": "string"
+    },
+    "TraceContext": {
+      "description": "The mandatory latent/evaluation context, echoed in the report's provenance. \"Without\ncovariates\" is deliberately not a context: a model that reads a covariate needs a separate\nexplicit reference scenario.",
+      "oneOf": [
+        {
+          "description": "Every subject/group/occasion/period random effect is exactly zero; declared covariates and\nseries of each subject still apply.",
+          "properties": {
+            "kind": {
+              "const": "typical_for_subject",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Typed latent values supplied per subject, each with its level and semantic id.",
+          "properties": {
+            "kind": {
+              "const": "explicit_latents",
+              "type": "string"
+            },
+            "subjects": {
+              "items": {
+                "$ref": "#/$defs/SubjectLatents"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The conditional modes of a compatible population evaluation (or fit result) supplied\nto the run beside the request. Evaluator-owned subject/run quantities may only be\nrequested under this context.",
+          "properties": {
+            "kind": {
+              "const": "conditional_modes",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/EvaluationSourceKind"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TraceSchedule": {
+      "description": "Closed schedule variants. Repeated events and equal timestamps are never deduplicated.",
+      "oneOf": [
+        {
+          "description": "One row per matching source record.",
+          "properties": {
+            "kind": {
+              "const": "events",
+              "type": "string"
+            },
+            "record_side": {
+              "$ref": "#/$defs/Side",
+              "description": "Relative to the selected record in the total event order."
+            },
+            "selector": {
+              "$ref": "#/$defs/EventSelector",
+              "default": {}
+            }
+          },
+          "required": [
+            "kind",
+            "record_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Explicit finite times, including times between source events. `event_side` is the side\nof a coincident boundary taken as a whole.",
+          "properties": {
+            "event_side": {
+              "$ref": "#/$defs/Side"
+            },
+            "kind": {
+              "const": "times",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values",
+            "event_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stable concatenation of schedules; every requested row identity is kept.",
+          "properties": {
+            "kind": {
+              "const": "union",
+              "type": "string"
+            },
+            "schedules": {
+              "items": {
+                "$ref": "#/$defs/TraceSchedule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "schedules"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TrajectorySpec": {
+      "description": "Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is\nrequired by validation when the answer can differ; existing source-record ordering remains\nauthoritative — no simultaneous record is dropped or reordered.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between\nevent boundaries.",
+          "properties": {
+            "end_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *end* reads, when it differs from the\nstart: the usual steady-state window reads `after` the dose at its start and `before`\nthe next dose at its end."
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *start* (and, unless\n`end_event_side` is given, the end) reads."
+            },
+            "kind": {
+              "const": "continuous_prediction",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/Window"
+            }
+          },
+          "required": [
+            "kind",
+            "window"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral\nmust name its interpolation rule. Never labeled as the continuous-trajectory metric.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "sampled_prediction",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The *observable* estimand (issue #64, residual unexplained variability): at the explicit\nschedule each value is drawn through the target endpoint's own compiled error model — the\nsampler `mantra simulate` uses — and the sampled reducers then run on the noisy samples.\nA distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs\na `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.",
+          "properties": {
+            "censoring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObservationCensoring"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "observed_outcome",
+              "type": "string"
+            },
+            "noise_draws": {
+              "description": "Residual-noise draws per (parameter draw, subject, variability draw).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "description": "Required: the stream key of the noise draws.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation",
+            "noise_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.local-sensitivity-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor": {
+      "$ref": "#/$defs/AnchorSpec"
+    },
+    "chart": {
+      "$ref": "#/$defs/SensitivityChart"
+    },
+    "definition": {
+      "$ref": "#/$defs/SensitivityDefinition"
+    },
+    "parameters": {
+      "description": "Declared population parameters to report, in report order. Absent: every declared\npopulation parameter in the model's own order.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.local-sensitivity-request/v1alpha1"
+    },
+    "target": {
+      "$ref": "#/$defs/SensitivityTarget"
+    }
+  },
+  "required": [
+    "schema_version",
+    "anchor",
+    "target",
+    "definition",
+    "chart"
+  ],
+  "title": "MANTRA local-sensitivity request: per-parameter sensitivity curves and metric bars (issue #65)",
+  "type": "object"
+}

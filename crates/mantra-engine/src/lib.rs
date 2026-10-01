@@ -1141,13 +1141,29 @@ pub(crate) trait KernelDispatch {
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>>;
+    fn simulate_subject_with_sensitivities_probing(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+    ) -> Result<Vec<PredictionSensitivity>>;
     fn simulate_subject_with_sensitivities(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
-    ) -> Result<Vec<PredictionSensitivity>>;
+    ) -> Result<Vec<PredictionSensitivity>> {
+        self.simulate_subject_with_sensitivities_probing(
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+            None,
+        )
+    }
     fn simulate_subject_with_second_order_sensitivities(
         &self,
         model: &ExecutableModelPlan,
@@ -1308,12 +1324,13 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let (breakpoints, categorical_breakpoints, active_covariates) =
@@ -1355,7 +1372,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -1677,12 +1694,13 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
@@ -1693,7 +1711,7 @@ impl KernelDispatch for GenericOdeDispatch {
             &random,
             false,
             generic_ode_solver,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -1928,12 +1946,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
@@ -1979,7 +1998,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2310,12 +2329,13 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_michaelis_menten_values(eta)?;
@@ -2329,7 +2349,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2530,12 +2550,13 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_zero_order_elimination_values(eta)?;
@@ -2548,7 +2569,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2753,12 +2774,13 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let values = model.differentiated_transit_absorption_values(eta)?;
@@ -2774,7 +2796,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -2977,12 +2999,13 @@ impl KernelDispatch for MatrixExponentialDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities(
+    fn simulate_subject_with_sensitivities_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
@@ -2992,7 +3015,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -3137,6 +3160,42 @@ pub fn simulate_subject_with_sensitivities(
         eta,
         generic_ode_solver,
     )
+}
+
+/// Trajectory probes with their exact first-order gradient (issue #65, parametric sensitivity):
+/// the first-order sibling of [`evaluate_probes`]. `subject` must already carry its
+/// `EventKind::AnalysisProbe` records. Each returned [`derived_metrics::probe::TrajectoryPoint`]'s
+/// `gradient` is the derivative of the endpoint read-out in the joint
+/// `[fixed_log_coordinates(); eta_ids]` coordinate of [`PredictionSensitivity`], through the very
+/// same forward pass `simulate_subject_with_sensitivities` runs (never a second implementation),
+/// and carries the same rejections (occasion, group, IOV-lumped and non-subject residual bindings).
+pub(crate) fn evaluate_probes_with_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    const WHO: &str = "evaluate_probes_with_sensitivities";
+    reject_occasion_level_random_effects(model, WHO)?;
+    reject_group_level_random_effects(model, WHO)?;
+    reject_non_subject_residual_effect_bindings(model, WHO)?;
+    reject_iov_lumped(model, WHO)?;
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    let mut probes = Vec::new();
+    kernel_dispatch(&model.kernel).simulate_subject_with_sensitivities_probing(
+        model,
+        subject,
+        eta,
+        generic_ode_solver,
+        Some(&mut probes),
+    )?;
+    Ok(probes)
 }
 
 /// A prediction and its exact directional (Jacobian-vector-product) forward sensitivities — the

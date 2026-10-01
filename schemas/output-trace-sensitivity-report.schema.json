@@ -1,0 +1,1262 @@
+{
+  "$defs": {
+    "ComponentFlow": {
+      "description": "A flux of a structural component's own dynamics. Dose and infusion inputs are not fluxes of the\ncomponent: `net_internal_rate` is what the dynamics alone do to a compartment.",
+      "oneOf": [
+        {
+          "description": "Amount per time moving from one compartment into another.",
+          "properties": {
+            "flow": {
+              "const": "transfer",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Amount per time leaving the system from a compartment (the elimination sink).",
+          "properties": {
+            "flow": {
+              "const": "elimination",
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`d(amount)/dt` of a compartment from the component's dynamics alone.",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "flow": {
+              "const": "net_internal_rate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "compartment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EvaluationSourceKind": {
+      "enum": [
+        "population_evaluation",
+        "fit_result"
+      ],
+      "type": "string"
+    },
+    "EventSelector": {
+      "additionalProperties": false,
+      "description": "Empty vectors match everything; a populated vector restricts to its members.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "record_classes": {
+          "items": {
+            "$ref": "#/$defs/RecordClass"
+          },
+          "type": "array"
+        },
+        "series": {
+          "description": "Restrict `series_event` records to these declared series ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "LatentLevel": {
+      "enum": [
+        "subject",
+        "group",
+        "occasion",
+        "period"
+      ],
+      "type": "string"
+    },
+    "LatentValue": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "index": {
+          "description": "Occasion or period index; required for `occasion` and `period` levels.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LatentLevel"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "level",
+        "effect",
+        "value"
+      ],
+      "type": "object"
+    },
+    "OmegaForm": {
+      "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
+      "oneOf": [
+        {
+          "const": "variance",
+          "description": "`Omega_ij`: variance on the diagonal, covariance off it.",
+          "type": "string"
+        },
+        {
+          "const": "sd",
+          "description": "`sqrt(Omega_ii)` on the diagonal, correlation off it.",
+          "type": "string"
+        }
+      ]
+    },
+    "OutputExpression": {
+      "description": "A closed output-only expression DAG. No likelihood leaves and no callbacks.",
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "constant",
+              "type": "string"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "quantity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "op": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "add",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "subtract",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "multiply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "divide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "negate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "abs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "exp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "min",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/OutputExpression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "max",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OutputTraceFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "message"
+      ],
+      "type": "object"
+    },
+    "OutputTraceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/TraceContext"
+        },
+        "row_quantities": {
+          "items": {
+            "$ref": "#/$defs/RowQuantity"
+          },
+          "type": "array"
+        },
+        "run_quantities": {
+          "items": {
+            "$ref": "#/$defs/RunQuantity"
+          },
+          "type": "array"
+        },
+        "schedule": {
+          "$ref": "#/$defs/TraceSchedule"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "subject_quantities": {
+          "items": {
+            "$ref": "#/$defs/SubjectQuantity"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "context",
+        "schedule"
+      ],
+      "type": "object"
+    },
+    "RecordClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "infusion_start",
+            "infusion_stop",
+            "reset",
+            "series_event",
+            "covariate_value",
+            "observed",
+            "censored",
+            "aggregate",
+            "missing",
+            "excluded"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observation",
+          "description": "Every observation-class state: observed, censored, aggregate, missing and excluded.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResidualScaleForm": {
+      "enum": [
+        "standard_deviation",
+        "variance"
+      ],
+      "type": "string"
+    },
+    "RowOrigin": {
+      "enum": [
+        "event",
+        "time"
+      ],
+      "type": "string"
+    },
+    "RowQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RowSource"
+        },
+        "unit": {
+          "description": "Declared output unit (UCUM). Checked against the source when the source is unit-bearing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RowSource": {
+      "oneOf": [
+        {
+          "description": "An addressable readable state amount (`CompiledComponent::state_read_names`).",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The residual-free prediction of a declared endpoint.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "endpoint_prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared fixed or residual parameter, in its declared form.",
+          "properties": {
+            "kind": {
+              "const": "population_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An active latent value at the named level.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "random_effect",
+              "type": "string"
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LatentLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A declared individual-parameter expression at the row's state/covariate context.",
+          "properties": {
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Log-likelihood of the selected observation-class source record (event rows only).",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "record_log_likelihood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Closed post-processing over other quantity ids.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/OutputExpression"
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, component-internal (issue #100): one flux of the structural component's own\ndynamics at the row's state and latents, in amount per time. Computed only when asked for.",
+          "properties": {
+            "flow": {
+              "$ref": "#/$defs/ComponentFlow"
+            },
+            "kind": {
+              "const": "component_flow",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "flow"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: the endpoint's residual standard deviation or variance at the\nrow's own residual-free prediction and latents. Built-in normal-family error models only:\na `custom` likelihood has no declared per-record variance, and a hidden-Markov chain has no\nrecord-local factorization. The form is never defaulted.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/ResidualScaleForm"
+            },
+            "kind": {
+              "const": "residual_scale",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in, likelihood-internal: a declared residual parameter in an explicit form (the\n`sigma` leaf's contract, `docs/model-ir.md`).",
+          "properties": {
+            "form": {
+              "$ref": "#/$defs/SigmaForm"
+            },
+            "kind": {
+              "const": "residual_parameter",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in: a covariance cell of a declared random-effect block in an explicit form (the\n`omega` leaf's contract), at the model's own Omega.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "col": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/OmegaForm"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "row",
+            "col",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opt-in cumulative integral of an endpoint's residual-free prediction over `[from, row\ntime]` (an AUC for a concentration endpoint), by the same adaptive quadrature\n`mantra metrics` applies (issue #64), never a second evaluator. `from` defaults to the\nsubject's first dose. Plain single-level models only.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "from": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "cumulative_integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RunQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RunSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "RunSource": {
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "population_objective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "population_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "failed_subject_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Side": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "SigmaForm": {
+      "description": "Form of an `Expression::Sigma` read (issue #97).",
+      "oneOf": [
+        {
+          "const": "scale",
+          "description": "The residual parameter as declared.",
+          "type": "string"
+        },
+        {
+          "const": "variance",
+          "description": "The declared parameter squared.",
+          "type": "string"
+        }
+      ]
+    },
+    "SubjectLatents": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/LatentValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SubjectQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SubjectSource"
+        }
+      },
+      "required": [
+        "id",
+        "source"
+      ],
+      "type": "object"
+    },
+    "SubjectSource": {
+      "description": "Evaluator-owned values read from the supplied evaluation; never recomputed.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "conditional_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "laplace_nll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "hessian_log_determinant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "convergence_status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "iteration_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TraceContext": {
+      "description": "The mandatory latent/evaluation context, echoed in the report's provenance. \"Without\ncovariates\" is deliberately not a context: a model that reads a covariate needs a separate\nexplicit reference scenario.",
+      "oneOf": [
+        {
+          "description": "Every subject/group/occasion/period random effect is exactly zero; declared covariates and\nseries of each subject still apply.",
+          "properties": {
+            "kind": {
+              "const": "typical_for_subject",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Typed latent values supplied per subject, each with its level and semantic id.",
+          "properties": {
+            "kind": {
+              "const": "explicit_latents",
+              "type": "string"
+            },
+            "subjects": {
+              "items": {
+                "$ref": "#/$defs/SubjectLatents"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The conditional modes of a compatible population evaluation (or fit result) supplied\nto the run beside the request. Evaluator-owned subject/run quantities may only be\nrequested under this context.",
+          "properties": {
+            "kind": {
+              "const": "conditional_modes",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/EvaluationSourceKind"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TraceSchedule": {
+      "description": "Closed schedule variants. Repeated events and equal timestamps are never deduplicated.",
+      "oneOf": [
+        {
+          "description": "One row per matching source record.",
+          "properties": {
+            "kind": {
+              "const": "events",
+              "type": "string"
+            },
+            "record_side": {
+              "$ref": "#/$defs/Side",
+              "description": "Relative to the selected record in the total event order."
+            },
+            "selector": {
+              "$ref": "#/$defs/EventSelector",
+              "default": {}
+            }
+          },
+          "required": [
+            "kind",
+            "record_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Explicit finite times, including times between source events. `event_side` is the side\nof a coincident boundary taken as a whole.",
+          "properties": {
+            "event_side": {
+              "$ref": "#/$defs/Side"
+            },
+            "kind": {
+              "const": "times",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values",
+            "event_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stable concatenation of schedules; every requested row identity is kept.",
+          "properties": {
+            "kind": {
+              "const": "union",
+              "type": "string"
+            },
+            "schedules": {
+              "items": {
+                "$ref": "#/$defs/TraceSchedule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "schedules"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TraceSensitivityRow": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "eta_derivatives": {
+          "description": "`d value / d eta`, in `eta_ids` order; empty unless `status` is `ok`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "event_kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fixed_log_derivatives": {
+          "description": "`d value / d log(parameter)`, in `fixed_parameters` order; empty unless `status` is `ok`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "order": {
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/RowOrigin"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ValueStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "origin",
+        "requested_row",
+        "side",
+        "endpoint",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ValueStatus": {
+      "enum": [
+        "ok",
+        "non_finite",
+        "unavailable",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.output-trace-sensitivity-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Exact first-order sensitivities of endpoint predictions along a trace schedule (issue #65).\n\nEvery derivative is of the residual-free endpoint prediction, in the joint coordinate of\n`PredictionSensitivity`: with respect to the **log** of each declared population parameter\n(`fixed_parameters` order) and to each subject-level random effect (`eta_ids` order), at the\ncontext's latent values. It is the same forward pass the likelihood derivatives use, answering a\nruntime-only probe, so a time that is not an event is read exactly like a record that is.",
+  "properties": {
+    "eta_ids": {
+      "description": "Subject-level random-effect ids, in the order of every row's `eta_derivatives`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "event_fingerprint": {
+      "type": "string"
+    },
+    "failed_rows": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failed_subjects": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failures": {
+      "items": {
+        "$ref": "#/$defs/OutputTraceFailure"
+      },
+      "type": "array"
+    },
+    "fixed_parameters": {
+      "description": "Population parameter ids, in the order of every row's `fixed_log_derivatives`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/OutputTraceRequest"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "requested_rows": {
+      "description": "Counts keep failed rows and subjects in every denominator.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/TraceSensitivityRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.output-trace-sensitivity-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "event_fingerprint",
+    "request_hash",
+    "request",
+    "fixed_parameters",
+    "eta_ids",
+    "rows",
+    "requested_rows",
+    "failed_rows",
+    "failed_subjects"
+  ],
+  "title": "MANTRA output-trace sensitivity report: exact endpoint derivatives at schedule rows (issue #65)",
+  "type": "object"
+}
