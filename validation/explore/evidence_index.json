@@ -29,6 +29,9 @@
     {"id": 10, "item": "#66 consumes the indexed design substrate without decision-to-parameter leakage", "status": "done",
      "evidence": ["crates/mantra-design/tests/optimize.rs", "docs/decision-analysis.md"]},
     {"id": 11, "item": "simulation linking profile/radial diagnostics to coverage, boundary hits or recovery failure", "status": "open",
-     "evidence": []}
+     "evidence": []},
+    {"id": 12, "item": "two-axis profile end-to-end on a real model (follow-up gap, not an original completion item)", "status": "done",
+     "detail": "7x7 log CL x log V profile with a df = 2 Wilks set checked against scipy and three cells re-fit through the #199 held-parameter path",
+     "evidence": ["validation/scripts/explore_2d.py", "validation/explore/two_axis.md"]}
   ]
 }
