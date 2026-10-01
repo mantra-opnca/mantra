@@ -134,6 +134,7 @@ explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evaluands.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_followups.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_sensitivity_curves.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_structured.py .
 
 # Issue #65 item 11: simulation linking profile/radial diagnostics to interval coverage (K = 30 replicates x two
 # subject counts, fit + profile + radial audit each, ~4 min). On demand rather than in `just explore`/`just

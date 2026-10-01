@@ -183,6 +183,32 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   are described above. Evidence: `validation/explore/` (`confounded.md`, `failures.md`, `two_axis.md`,
   `profile_oracle.md`, `evaluands.md`, `followups.md`; on demand: `coverage.md` via `just explore-coverage`).
 
+## Occasion, period and group models (implemented)
+
+`mantra explore` evaluates a model with an occasion/period, group or group+occasion random-effect structure through
+the same field that structure's own fit and uncertainty code use (`OccasionMetricField`, `GroupMetricField`,
+`GroupOccasionMetricField`, `GroupChainMetricField`), never through the subject-level evaluator and never through a
+second objective written for exploration. A plan with only `iov_lumped` groups is a subject-level plan and is
+unchanged.
+
+* **Objective.** `laplace_continuous_observed_nll` is that structure's own Laplace objective: the joint
+  `[eta; occasion kappa; period kappa]` Laplace for an occasion model, the group-hub Laplace over each group's
+  `[group effect; member latents]` for group models, re-solved at every point. The report's `random_effect_treatment`
+  names which one.
+* **Coordinates and charts.** The axis labels are the structure's natural parameter names (`CL`, `omega_variance[..]`,
+  `pi_variance[..]`, `sigma_group_variance[..]`, the residual parameters), but a coordinate is the chart value, not the
+  natural value: `CL` is log-positive, a variance is its log-Cholesky coordinate. Each axis's `chart` field is read from the
+  structure's parameter descriptors (the field refuses to report if they cannot be paired one to one with the
+  coordinates), and the anchor's `natural_values` carry the natural-scale values beside the chart ones.
+* **Evaluands.** The negative log likelihood (held, materialized or profiled, grids and Sobol' designs) and the spectral
+  functionals of the structure's `expected_block_product` metric (expected block product with variance-component cross
+  terms, dense across Omega, the occasion/period/group covariances and the residual). A multi-tier group chain combined
+  with an occasion block is an explicit error.
+* **Not available for these structures, and rejected rather than substituted:** `observed_laplace_hessian` (the
+  observed-Hessian metric exists for the subject-level structure only), and therefore `gradient_activity` (it needs the
+  adjoint chart gradient, built for the subject-level structure only) and the radial audit under the observed metric.
+  `derived_metric` evaluates through #64, which states its own structure limits.
+
 ## Local parametric sensitivity (implemented)
 
 `mantra explore-sensitivity MODEL EVENTS REQUEST` (`mantra.local-sensitivity-request/v1alpha1`) is the PMx-style

@@ -1,10 +1,10 @@
+use crate::field::SurfaceField;
 use crate::minimize::{minimize, MinimizeSettings};
 use crate::report::*;
 use crate::request::*;
 use crate::sensitivity::{aggregate, failure_indicator, mean_variance, pick_freeze};
 use crate::sobol::ScrambledSobol;
 use mantra_data::SegmentedPopulation;
-use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
 use mantra_information::population_laplace_nll_implicit_adjoint_gradient_cached;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use sha2::{Digest, Sha256};
@@ -83,27 +83,17 @@ pub fn run_exploration_with(
         ) => RadialMetric::ObservedLaplaceHessian,
         _ => RadialMetric::ExpectedBlockProduct,
     };
-    let field = PopulationMetricField::new(
-        plan,
-        population,
-        policy,
-        match metric_kind {
-            RadialMetric::ObservedLaplaceHessian => ExperimentalMetricKind::ObservedLaplaceHessian,
-            RadialMetric::ExpectedBlockProduct => ExperimentalMetricKind::ExpectedBlockProduct,
-        },
-        1e-5,
-        0.0,
-    )
-    .map_err(|e| e.to_string())?;
-    let metric_description = match metric_kind {
-        RadialMetric::ObservedLaplaceHessian => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
-        RadialMetric::ExpectedBlockProduct => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
+    let field =
+        SurfaceField::new(plan, population, policy, metric_kind).map_err(|e| e.to_string())?;
+    let structured = !field.is_plain();
+    let metric_description = match (metric_kind, structured) {
+        (RadialMetric::ObservedLaplaceHessian, _) => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
+        (RadialMetric::ExpectedBlockProduct, false) => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
+        (RadialMetric::ExpectedBlockProduct, true) => "expected block product with variance-component cross terms (the structure's own blockwise expected information, dense across Omega, the occasion/period/group covariances and the residual) in the model's chart coordinates",
     };
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
-    let descriptors = field
-        .natural_parameter_descriptors()
-        .map_err(|e| e.to_string())?;
+    let natural_names = field.natural_parameter_names().map_err(|e| e.to_string())?;
     let model_hash = lineage.model_sha256.clone();
     let objective = |c: &[f64]| -> Result<f64, String> {
         match evaluand.kind {
@@ -161,12 +151,7 @@ pub fn run_exploration_with(
             }
         }
     };
-    let natural = |c: &[f64]| {
-        field
-            .parameter_point_at(c)
-            .map(|p| p.natural_values)
-            .map_err(|e| e.to_string())
-    };
+    let natural = |c: &[f64]| field.natural_values_at(c).map_err(|e| e.to_string());
     let gradient = |c: &[f64]| -> Result<Vec<f64>, String> {
         let candidate = field.apply_coordinates(c).map_err(|e| e.to_string())?;
         let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
@@ -190,19 +175,26 @@ pub fn run_exploration_with(
         Ok(g)
     };
     let metric = |c: &[f64]| -> Result<Vec<Vec<f64>>, String> {
-        field
-            .metric_at(c)
-            .map(|m| m.values().to_vec())
-            .map_err(|e| e.to_string())
+        field.metric_at_values(c).map_err(|e| e.to_string())
     };
-    let charts = labels.iter().map(|l| chart_of_label(l)).collect();
+    let charts = match field.coordinate_charts().map_err(|e| e.to_string())? {
+        Some(charts) => charts,
+        None => labels.iter().map(|l| chart_of_label(l)).collect(),
+    };
+    // A structured plan states its latent levels: the conditional-mode wording below is per
+    // subject for the plain structure only.
+    let structure_prefix = if structured {
+        format!("{}; ", field.structure_description())
+    } else {
+        String::new()
+    };
     let context = SurfaceContext {
         anchor_kind: match request.anchor {
             AnchorSpec::Model => "model".into(),
             AnchorSpec::FitReport => "fit_report".into(),
         },
         coordinate_labels: labels,
-        natural_parameter_names: descriptors.into_iter().map(|d| d.parameter).collect(),
+        natural_parameter_names: natural_names,
         anchor,
         charts,
         evaluand_description: match evaluand.kind {
@@ -228,7 +220,8 @@ pub fn run_exploration_with(
                 )
             }
         },
-        random_effect_treatment: match (evaluand.kind, metric_kind) {
+        random_effect_treatment: structure_prefix
+            + &match (evaluand.kind, metric_kind) {
             (EvaluandKind::LaplaceContinuousObservedNll, _) => "conditional eta modes solved per subject at each candidate \
                  (no reuse of anchor modes); Laplace log-determinant included exactly"
                 .to_string(),
@@ -245,7 +238,9 @@ pub fn run_exploration_with(
         },
         objective: &objective,
         natural: &natural,
-        gradient: evaluand.kind.is_nll().then_some(&gradient as &Vector),
+        // The adjoint chart gradient is built for the plain structure only; a structured plan has
+        // none, so `gradient_activity` is reported as unavailable rather than computed another way.
+        gradient: (evaluand.kind.is_nll() && !structured).then_some(&gradient as &Vector),
         metric: evaluand.kind.is_nll().then_some(&metric as &crate::radial::MetricFn),
         metric_description: metric_description.into(),
     };
@@ -691,7 +686,11 @@ pub fn explore_surface_with(
         .iter()
         .any(|s| matches!(s, SummarySpec::GradientActivity { .. }));
     if want_gradient && ctx.gradient.is_none() {
-        return Err("gradient_activity needs a surface that provides a gradient".into());
+        return Err(
+            "gradient_activity needs a surface that provides a gradient; the adjoint chart \
+             gradient exists only for a plan without occasion/period or group random-effect levels"
+                .into(),
+        );
     }
 
     let mut checkpoint: std::collections::HashMap<usize, &PointRecord> = Default::default();
