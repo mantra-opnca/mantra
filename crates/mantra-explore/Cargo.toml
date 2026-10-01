@@ -15,5 +15,6 @@ mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true
+rayon.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

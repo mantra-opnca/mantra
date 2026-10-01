@@ -58,6 +58,7 @@
       ]
     },
     "grid_index": {
+      "description": "Tensor-grid design only; empty for a Sobol' design.",
       "items": {
         "format": "uint",
         "minimum": 0,
@@ -91,6 +92,23 @@
       "format": "uint",
       "minimum": 0,
       "type": "integer"
+    },
+    "replicate": {
+      "description": "Sobol' design only: which independent scramble, and the index within it.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "sequence_index": {
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
     },
     "status": {
       "$ref": "#/$defs/PointStatus"

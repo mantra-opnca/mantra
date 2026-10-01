@@ -1,11 +1,13 @@
 use crate::minimize::{minimize, MinimizeSettings};
 use crate::report::*;
 use crate::request::*;
+use crate::sobol::ScrambledSobol;
 use mantra_data::SegmentedPopulation;
 use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use sha2::{Digest, Sha256};
 
+#[derive(Debug, Clone)]
 pub struct Exploration {
     pub report: ExplorationReport,
     pub points: Vec<PointRecord>,
@@ -35,6 +37,24 @@ pub fn run_exploration(
     request: &ExplorationRequest,
     policy: &RuntimePolicy,
     lineage: Lineage,
+) -> Result<Exploration, String> {
+    run_exploration_with(
+        plan,
+        population,
+        request,
+        policy,
+        lineage,
+        &ExploreOptions::default(),
+    )
+}
+
+pub fn run_exploration_with(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &ExplorationRequest,
+    policy: &RuntimePolicy,
+    lineage: Lineage,
+    options: &ExploreOptions,
 ) -> Result<Exploration, String> {
     let field = PopulationMetricField::new(
         plan,
@@ -77,7 +97,7 @@ pub fn run_exploration(
         objective: &objective,
         natural: &natural,
     };
-    explore_surface(request, &context, lineage)
+    explore_surface_with(request, &context, lineage, options)
 }
 
 fn chart_of_label(label: &str) -> String {
@@ -92,15 +112,57 @@ fn chart_of_label(label: &str) -> String {
     }
 }
 
+/// Runtime options that never change a value: worker count and previously completed points.
+///
+/// `resume` is a checkpoint: records from an earlier run of the *same* request. Each is verified
+/// against the point the design regenerates for its id (bitwise-equal axis values) and is rejected
+/// otherwise, so a checkpoint from a different request, seed or range cannot be spliced in.
+#[derive(Debug, Clone, Default)]
+pub struct ExploreOptions {
+    pub threads: Option<usize>,
+    pub resume: Vec<PointRecord>,
+}
+
 pub fn explore_surface(
     request: &ExplorationRequest,
     ctx: &SurfaceContext<'_>,
     lineage: Lineage,
 ) -> Result<Exploration, String> {
+    explore_surface_with(request, ctx, lineage, &ExploreOptions::default())
+}
+
+struct Planned {
+    point_id: usize,
+    grid_index: Vec<usize>,
+    replicate: Option<usize>,
+    sequence_index: Option<usize>,
+    axis_values: Vec<f64>,
+}
+
+pub fn explore_surface_with(
+    request: &ExplorationRequest,
+    ctx: &SurfaceContext<'_>,
+    lineage: Lineage,
+    options: &ExploreOptions,
+) -> Result<Exploration, String> {
     request.validate()?;
-    let DesignSpec::TensorGrid {
-        points_per_axis, ..
-    } = request.design;
+    let (grid_points, design_label) = match request.design {
+        DesignSpec::TensorGrid {
+            points_per_axis, ..
+        } => (
+            Some(points_per_axis),
+            format!("tensor_grid:{points_per_axis}_per_axis"),
+        ),
+        DesignSpec::ScrambledSobol {
+            log2_points,
+            replicates,
+            seed,
+            ..
+        } => (
+            None,
+            format!("scrambled_sobol:2^{log2_points}x{replicates}_seed{seed}"),
+        ),
+    };
     let mut axes = Vec::new();
     for spec in &request.axes {
         let index = ctx
@@ -120,9 +182,12 @@ pub fn explore_surface(
             }
             AxisRange::ChartAbsolute { min, max } => (min, max),
         };
-        let values = (0..points_per_axis)
-            .map(|k| min + (max - min) * k as f64 / (points_per_axis - 1) as f64)
-            .collect();
+        let values = match grid_points {
+            Some(n) => (0..n)
+                .map(|k| min + (max - min) * k as f64 / (n - 1) as f64)
+                .collect(),
+            None => Vec::new(),
+        };
         axes.push(ResolvedAxis {
             coordinate: spec.coordinate.clone(),
             coordinate_index: index,
@@ -133,38 +198,113 @@ pub fn explore_surface(
             values,
         });
     }
-    if axes.len() == 2 && axes[0].coordinate_index == axes[1].coordinate_index {
-        return Err("axes must name distinct coordinates".into());
+    for (i, a) in axes.iter().enumerate() {
+        if axes[..i]
+            .iter()
+            .any(|b| b.coordinate_index == a.coordinate_index)
+        {
+            return Err("axes must name distinct coordinates".into());
+        }
     }
     let profile = match &request.nuisance_treatment {
         NuisanceTreatment::HeldAtAnchor => None,
         NuisanceTreatment::Profiled { profile } => Some(profile.clone()),
     };
 
-    let total: usize = points_per_axis.pow(axes.len() as u32);
-    let mut points: Vec<PointRecord> = Vec::with_capacity(total);
-    let mut warm: Option<Vec<f64>> = None;
-    for point_id in 0..total {
-        // Row-major, last axis fastest: a stable id -> grid index map.
-        let mut rem = point_id;
-        let mut grid_index = vec![0; axes.len()];
-        for a in (0..axes.len()).rev() {
-            grid_index[a] = rem % points_per_axis;
-            rem /= points_per_axis;
+    // The design as a list of stable, independently regenerable points.
+    let planned: Vec<Planned> = match request.design {
+        DesignSpec::TensorGrid {
+            points_per_axis, ..
+        } => {
+            let total = points_per_axis.pow(axes.len() as u32);
+            (0..total)
+                .map(|point_id| {
+                    // Row-major, last axis fastest: a stable id -> grid index map.
+                    let mut rem = point_id;
+                    let mut grid_index = vec![0; axes.len()];
+                    for a in (0..axes.len()).rev() {
+                        grid_index[a] = rem % points_per_axis;
+                        rem /= points_per_axis;
+                    }
+                    let axis_values = grid_index
+                        .iter()
+                        .zip(&axes)
+                        .map(|(&k, axis)| axis.values[k])
+                        .collect();
+                    Planned {
+                        point_id,
+                        grid_index,
+                        replicate: None,
+                        sequence_index: None,
+                        axis_values,
+                    }
+                })
+                .collect()
         }
-        let axis_values: Vec<f64> = grid_index
-            .iter()
-            .zip(&axes)
-            .map(|(&k, axis)| axis.values[k])
-            .collect();
-        let mut start = match (&profile, &warm) {
+        DesignSpec::ScrambledSobol {
+            log2_points,
+            replicates,
+            seed,
+            ..
+        } => {
+            let n = 1usize << log2_points;
+            let mut out = Vec::with_capacity(n * replicates);
+            for r in 0..replicates {
+                let sobol = ScrambledSobol::new(axes.len(), seed, r as u64, true)?;
+                for i in 0..n {
+                    let u = sobol.point(i as u64);
+                    out.push(Planned {
+                        point_id: r * n + i,
+                        grid_index: Vec::new(),
+                        replicate: Some(r),
+                        sequence_index: Some(i),
+                        axis_values: u
+                            .iter()
+                            .zip(&axes)
+                            .map(|(u, axis)| axis.min + (axis.max - axis.min) * u)
+                            .collect(),
+                    });
+                }
+            }
+            out
+        }
+    };
+    let total = planned.len();
+
+    let mut checkpoint: std::collections::HashMap<usize, &PointRecord> = Default::default();
+    for record in &options.resume {
+        let plan = planned.get(record.point_id).ok_or_else(|| {
+            format!(
+                "resume point {} is outside this request's design",
+                record.point_id
+            )
+        })?;
+        let same = plan.axis_values.len() == record.axis_values.len()
+            && plan
+                .axis_values
+                .iter()
+                .zip(&record.axis_values)
+                .all(|(a, b)| a.to_bits() == b.to_bits());
+        if !same || checkpoint.insert(record.point_id, record).is_some() {
+            return Err(format!(
+                "resume point {} does not match the point this request generates (different request, seed or range, or a duplicate)",
+                record.point_id
+            ));
+        }
+    }
+
+    let profile_settings = profile.clone();
+    let evaluate = |plan: &Planned,
+                    start_hint: Option<&Vec<f64>>|
+     -> (PointRecord, Option<Vec<f64>>) {
+        let mut start = match (&profile_settings, start_hint) {
             (Some(p), Some(w)) if p.warm_start => w.clone(),
             _ => ctx.anchor.clone(),
         };
-        for (axis, value) in axes.iter().zip(&axis_values) {
+        for (axis, value) in axes.iter().zip(&plan.axis_values) {
             start[axis.coordinate_index] = *value;
         }
-        let outcome = match &profile {
+        let outcome = match &profile_settings {
             None => (ctx.objective)(&start).map(|value| (start.clone(), value, 0.0, 0, 1, true)),
             Some(p) => {
                 let mut free = vec![true; start.len()];
@@ -193,43 +333,104 @@ pub fn explore_surface(
                 })
             }
         };
-        let record = match outcome {
-            Ok((x, value, gnorm, iterations, evaluations, converged)) => {
-                warm = Some(x.clone());
-                PointRecord {
-                    point_id,
-                    grid_index,
-                    axis_values,
-                    status: if converged {
+        let base = |status,
+                    nll,
+                    coordinates,
+                    natural_values,
+                    gradient_max_norm,
+                    iterations,
+                    evaluations,
+                    failure| {
+            PointRecord {
+                point_id: plan.point_id,
+                grid_index: plan.grid_index.clone(),
+                replicate: plan.replicate,
+                sequence_index: plan.sequence_index,
+                axis_values: plan.axis_values.clone(),
+                status,
+                nll,
+                coordinates,
+                natural_values,
+                gradient_max_norm,
+                iterations,
+                evaluations,
+                failure,
+            }
+        };
+        match outcome {
+            Ok((x, value, gnorm, iterations, evaluations, converged)) => (
+                base(
+                    if converged {
                         PointStatus::Evaluated
                     } else {
                         PointStatus::ProfileNotConverged
                     },
-                    nll: Some(value),
-                    natural_values: (ctx.natural)(&x).ok(),
-                    coordinates: Some(x),
-                    gradient_max_norm: profile.as_ref().map(|_| gnorm),
+                    Some(value),
+                    Some(x.clone()),
+                    (ctx.natural)(&x).ok(),
+                    profile_settings.as_ref().map(|_| gnorm),
                     iterations,
                     evaluations,
-                    failure: None,
-                }
+                    None,
+                ),
+                Some(x),
+            ),
+            Err(failure) => (
+                base(
+                    PointStatus::EvaluationFailed,
+                    None,
+                    None,
+                    None,
+                    None,
+                    0,
+                    0,
+                    Some(failure),
+                ),
+                None,
+            ),
+        }
+    };
+
+    let points: Vec<PointRecord> = if grid_points.is_some() {
+        // A grid is walked in order so a profile may warm start from its neighbour; warm starts
+        // are a performance policy and the values are order invariant (tested).
+        let mut warm: Option<Vec<f64>> = None;
+        let mut out = Vec::with_capacity(total);
+        for plan in &planned {
+            if let Some(done) = checkpoint.get(&plan.point_id) {
+                out.push((*done).clone());
+                continue;
             }
-            Err(failure) => PointRecord {
-                point_id,
-                grid_index,
-                axis_values,
-                status: PointStatus::EvaluationFailed,
-                nll: None,
-                coordinates: None,
-                natural_values: None,
-                gradient_max_norm: None,
-                iterations: 0,
-                evaluations: 0,
-                failure: Some(failure),
-            },
+            let (record, x) = evaluate(plan, warm.as_ref());
+            if x.is_some() {
+                warm = x;
+            }
+            out.push(record);
+        }
+        out
+    } else {
+        // Space-filling points are independent: every point starts from the anchor, so the value
+        // of a point cannot depend on which worker ran it or what ran before. Results are collected
+        // by stable id.
+        use rayon::prelude::*;
+        let work = || -> Vec<PointRecord> {
+            planned
+                .par_iter()
+                .map(|plan| match checkpoint.get(&plan.point_id) {
+                    Some(done) => (*done).clone(),
+                    None => evaluate(plan, None).0,
+                })
+                .collect()
         };
-        points.push(record);
-    }
+        match options.threads {
+            Some(n) => rayon::ThreadPoolBuilder::new()
+                .num_threads(n.max(1))
+                .build()
+                .map_err(|e| e.to_string())?
+                .install(work),
+            None => work(),
+        }
+    };
 
     let failed = points
         .iter()
@@ -286,7 +487,7 @@ pub fn explore_surface(
                 description: ctx.evaluand_description.clone(),
             })
             .collect(),
-        design: format!("tensor_grid:{points_per_axis}_per_axis"),
+        design: design_label,
         denominators,
         summaries,
         point_table: PointTableRecord {

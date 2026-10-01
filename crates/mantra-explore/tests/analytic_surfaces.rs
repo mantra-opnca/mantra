@@ -250,3 +250,220 @@ fn chi_square_quantiles() {
     assert!((chi_square_quantile(0.95, 2).unwrap() - 5.991464547107979).abs() < 1e-12);
     assert!(chi_square_quantile(0.95, 3).is_err());
 }
+
+// ---- Stage 2: scrambled Sobol' designs ------------------------------------------------------
+
+fn sobol_request(
+    log2_points: u32,
+    replicates: usize,
+    seed: u64,
+    axes: usize,
+) -> ExplorationRequest {
+    let mut r = request(NuisanceTreatment::HeldAtAnchor, 2, vec![]);
+    r.axes = ["x", "y", "z"][..axes]
+        .iter()
+        .map(|c| AxisSpec {
+            coordinate: (*c).into(),
+            range: AxisRange::ChartAbsolute {
+                min: -1.0,
+                max: 1.0,
+            },
+        })
+        .collect();
+    r.design = DesignSpec::ScrambledSobol {
+        log2_points,
+        replicates,
+        seed,
+        max_candidates: 1 << 20,
+    };
+    r
+}
+
+fn run_with(
+    request: &ExplorationRequest,
+    objective: &(dyn Fn(&[f64]) -> Result<f64, String> + Sync),
+    options: &ExploreOptions,
+) -> Result<Exploration, String> {
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let ctx = SurfaceContext {
+        anchor_kind: "model".into(),
+        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+        anchor: vec![0.0; 3],
+        charts: vec!["identity".into(); 3],
+        evaluand_description: "analytic".into(),
+        random_effect_treatment: "none".into(),
+        objective,
+        natural: &natural,
+    };
+    explore_surface_with(request, &ctx, lineage(), options)
+}
+
+#[test]
+fn sobol_design_integrates_a_known_surface_better_than_its_replicate_spread() {
+    // Mean of the quadratic over the cube [-1, 1]^3 is tr(diag H) / 6 = 7 / 6.
+    let exact = (H[0][0] + H[1][1] + H[2][2]) / 6.0;
+    let out = run_with(
+        &sobol_request(8, 8, 3, 3),
+        &quad,
+        &ExploreOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(out.report.denominators.requested, 8 * 256);
+    let mut means = Vec::new();
+    for r in 0..8 {
+        let vals: Vec<f64> = out
+            .points
+            .iter()
+            .filter(|p| p.replicate == Some(r))
+            .map(|p| p.nll.unwrap())
+            .collect();
+        assert_eq!(vals.len(), 256);
+        means.push(vals.iter().sum::<f64>() / 256.0);
+    }
+    let grand = means.iter().sum::<f64>() / 8.0;
+    assert!((grand - exact).abs() < 5e-3, "grand {grand} exact {exact}");
+    // The points really cover the box (a degenerate or constant design would fail this).
+    for k in 0..3 {
+        let lo = out
+            .points
+            .iter()
+            .map(|p| p.axis_values[k])
+            .fold(f64::MAX, f64::min);
+        let hi = out
+            .points
+            .iter()
+            .map(|p| p.axis_values[k])
+            .fold(f64::MIN, f64::max);
+        assert!(lo > -1.0 && lo < -0.98 && hi < 1.0 && hi > 0.98);
+    }
+}
+
+#[test]
+fn sobol_values_are_bitwise_thread_count_invariant() {
+    let req = sobol_request(7, 2, 11, 3);
+    let one = run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: Some(1),
+            resume: vec![],
+        },
+    )
+    .unwrap();
+    let many = run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: Some(6),
+            resume: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        one.report.point_table.sha256,
+        many.report.point_table.sha256
+    );
+    assert_eq!(one.points, many.points);
+}
+
+#[test]
+fn sobol_resume_reuses_verified_points_and_rejects_foreign_ones() {
+    let req = sobol_request(6, 1, 5, 2);
+    let full = run_with(&req, &quad, &ExploreOptions::default()).unwrap();
+    // Resume from the first half; the objective must only be called for the missing half.
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let counting = |c: &[f64]| {
+        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        quad(c)
+    };
+    let half = full.points[..32].to_vec();
+    let resumed = run_with(
+        &req,
+        &counting,
+        &ExploreOptions {
+            threads: None,
+            resume: half,
+        },
+    )
+    .unwrap();
+    // 32 new points plus the one anchor evaluation.
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 33);
+    assert_eq!(
+        resumed.report.point_table.sha256,
+        full.report.point_table.sha256
+    );
+    // A checkpoint from another seed must not be spliced in.
+    let other = run_with(
+        &sobol_request(6, 1, 6, 2),
+        &quad,
+        &ExploreOptions::default(),
+    )
+    .unwrap();
+    let err = run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: None,
+            resume: other.points[..4].to_vec(),
+        },
+    )
+    .unwrap_err();
+    assert!(err.contains("does not match"), "{err}");
+}
+
+#[test]
+fn sobol_failures_stay_in_the_denominator_and_profiles_work_per_point() {
+    let failing = |c: &[f64]| {
+        if c[0] > 0.5 {
+            Err("injected".to_string())
+        } else {
+            quad(c)
+        }
+    };
+    let out = run_with(
+        &sobol_request(6, 1, 1, 2),
+        &failing,
+        &ExploreOptions::default(),
+    )
+    .unwrap();
+    let d = &out.report.denominators;
+    assert_eq!(d.requested, 64);
+    assert!(d.failed > 0 && d.successful + d.failed == 64);
+    // A profiled Sobol' design reproduces the Schur complement at every random point.
+    let mut req = sobol_request(5, 1, 2, 1);
+    req.nuisance_treatment = NuisanceTreatment::Profiled {
+        profile: ProfilePolicy::default(),
+    };
+    let out = run_with(&req, &quad, &ExploreOptions::default()).unwrap();
+    let schur = H[0][0] - H[0][1] * H[0][1] / H[1][1];
+    for p in &out.points {
+        let x = p.axis_values[0];
+        assert!((p.nll.unwrap() - 0.5 * schur * x * x).abs() < 1e-8);
+    }
+}
+
+#[test]
+fn sobol_requests_are_validated() {
+    let mut r = sobol_request(6, 1, 1, 2);
+    r.summaries = vec![SummarySpec::ProfileConfidenceSet {
+        evaluand: "nll".into(),
+        level: 0.9,
+    }];
+    assert!(r.validate().is_err());
+    let mut r = sobol_request(6, 1, 1, 2);
+    r.design = DesignSpec::ScrambledSobol {
+        log2_points: 6,
+        replicates: 0,
+        seed: 1,
+        max_candidates: 100,
+    };
+    assert!(r.validate().is_err());
+    r.design = DesignSpec::ScrambledSobol {
+        log2_points: 6,
+        replicates: 3,
+        seed: 1,
+        max_candidates: 100,
+    };
+    assert!(r.validate().unwrap_err().contains("exceed"));
+}

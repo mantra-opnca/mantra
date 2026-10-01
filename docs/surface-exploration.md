@@ -36,9 +36,28 @@ hashed bundle artifact; the report carries only its row count and SHA-256.
   grid-interpolated and `range_ended_before_*_crossing` is set when the range stops first.
 * **Point table.** NDJSON, row-major with the last axis fastest, `point_id` stable.
 
-## Decision gates still open (stages 2-5)
+## Stage 2 decisions (implemented)
 
-* Sobol' implementation: in-house Owen-scrambled generator vs a dependency (none exists today).
+* **Generator: in-house.** No QMC dependency exists in the workspace and the generator is ~100 lines.
+  Joe-Kuo direction numbers for 10 dimensions (more axes are rejected), natural-order indexed
+  generation (`point(i)` costs O(log i), no state, nothing skipped) and Owen's nested uniform
+  scramble from a keyed SplitMix64 hash. Evidence: digital-net checks and an independent SciPy
+  comparison at equal budget (`validation/explore/space_filling.md`). Reversible: swapping in a
+  dependency only changes `sobol.rs`.
+* **Design.** `scrambled_sobol {log2_points, replicates, seed, max_candidates}`; counts are powers of
+  two so the net property holds; replicates are independent scrambles keyed by `(seed, replicate)`;
+  `point_id = replicate * 2^m + index`.
+* **Scheduling.** Points are independent: each starts from the anchor (no neighbour warm start) and is
+  evaluated in parallel, collected by stable id, so results are bitwise thread-count invariant.
+  `--threads` is a runtime option, not part of the request.
+* **Checkpoint/resume.** `mantra explore --resume points.ndjson` reuses earlier records after
+  verifying each against the point the design regenerates (bitwise axis values); any mismatch or
+  duplicate is an error. Failed records are reused too, so a resume never silently retries and
+  re-denominates.
+* `profile_confidence_set` still requires a tensor grid.
+
+## Decision gates still open (stages 3-5)
+
 * Profile branch policy for multi-start/continuation (preserve every start's status).
 * Whether the chart gradient for activity/DGSM should reuse `population_laplace_nll_implicit_adjoint_gradient`
   (not for `population_mixture` plans) or finite differences.

@@ -127,6 +127,21 @@ pub enum DesignSpec {
         #[serde(default = "default_max_candidates")]
         max_candidates: usize,
     },
+    /// Owen-scrambled Sobol' points over the axes' chart box: `2^log2_points` points per
+    /// replicate (a power of two, so the net property holds), `replicates` independent scrambles
+    /// keyed by `seed`. Nothing is skipped or thinned.
+    ScrambledSobol {
+        log2_points: u32,
+        #[serde(default = "default_replicates")]
+        replicates: usize,
+        seed: u64,
+        #[serde(default = "default_max_candidates")]
+        max_candidates: usize,
+    },
+}
+
+fn default_replicates() -> usize {
+    1
 }
 
 fn default_max_candidates() -> usize {
@@ -149,11 +164,22 @@ impl ExplorationRequest {
                 self.schema_version
             ));
         }
-        if self.axes.is_empty() || self.axes.len() > 2 {
-            return Err("stage 1 supports one or two axes".into());
+        let sobol = matches!(self.design, DesignSpec::ScrambledSobol { .. });
+        let max_axes = if sobol {
+            crate::sobol::MAX_DIMENSIONS
+        } else {
+            2
+        };
+        if self.axes.is_empty() || self.axes.len() > max_axes {
+            return Err(format!(
+                "this design supports 1..={max_axes} axes, got {}",
+                self.axes.len()
+            ));
         }
-        if self.axes.len() == 2 && self.axes[0].coordinate == self.axes[1].coordinate {
-            return Err("axes must name distinct coordinates".into());
+        for (i, a) in self.axes.iter().enumerate() {
+            if self.axes[..i].iter().any(|b| b.coordinate == a.coordinate) {
+                return Err("axes must name distinct coordinates".into());
+            }
         }
         for axis in &self.axes {
             let (AxisRange::ChartOffsetFromAnchor { min, max }
@@ -168,19 +194,40 @@ impl ExplorationRequest {
         if self.evaluands.is_empty() {
             return Err("at least one evaluand is required".into());
         }
-        let DesignSpec::TensorGrid {
-            points_per_axis,
-            max_candidates,
-        } = self.design;
-        if points_per_axis < 2 {
-            return Err("points_per_axis must be at least 2".into());
-        }
-        let total = points_per_axis.checked_pow(self.axes.len() as u32);
-        if total.is_none_or(|n| n > max_candidates) {
-            return Err(format!(
-                "tensor grid of {points_per_axis}^{} points exceeds max_candidates = {max_candidates}",
-                self.axes.len()
-            ));
+        match self.design {
+            DesignSpec::TensorGrid {
+                points_per_axis,
+                max_candidates,
+            } => {
+                if points_per_axis < 2 {
+                    return Err("points_per_axis must be at least 2".into());
+                }
+                let total = points_per_axis.checked_pow(self.axes.len() as u32);
+                if total.is_none_or(|n| n > max_candidates) {
+                    return Err(format!(
+                        "tensor grid of {points_per_axis}^{} points exceeds max_candidates = {max_candidates}",
+                        self.axes.len()
+                    ));
+                }
+            }
+            DesignSpec::ScrambledSobol {
+                log2_points,
+                replicates,
+                max_candidates,
+                ..
+            } => {
+                if !(1..=24).contains(&log2_points) || replicates == 0 {
+                    return Err(
+                        "scrambled_sobol needs 1 <= log2_points <= 24 and replicates >= 1".into(),
+                    );
+                }
+                let total = (1usize << log2_points).checked_mul(replicates);
+                if total.is_none_or(|n| n > max_candidates) {
+                    return Err(format!(
+                        "2^{log2_points} x {replicates} Sobol' points exceed max_candidates = {max_candidates}"
+                    ));
+                }
+            }
         }
         for summary in &self.summaries {
             let SummarySpec::ProfileConfidenceSet { evaluand, level } = summary;
@@ -189,6 +236,12 @@ impl ExplorationRequest {
             }
             if !(*level > 0.0 && *level < 1.0) {
                 return Err("confidence level must lie in (0, 1)".into());
+            }
+            if sobol {
+                return Err(
+                    "profile_confidence_set needs a tensor_grid design (crossings are read along a grid)"
+                        .into(),
+                );
             }
             if !matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
                 return Err(

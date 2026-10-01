@@ -80,3 +80,59 @@ fn fit_report_flag_without_fit_report_anchor_is_rejected() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("anchor.kind = fit_report"));
 }
+
+#[test]
+fn sobol_design_is_thread_invariant_and_resumes_from_a_partial_table() {
+    let dir = temporary_directory("explore-sobol");
+    let run = |name: &str, threads: &str, extra: &[&str]| {
+        let out = dir.join(name);
+        let mut args = vec!["--threads", threads, "--output", out.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let output = explore("sobol_held.request.json", &args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&fs::read(out).unwrap()).unwrap()
+    };
+    let one = run("one.json", "1", &[]);
+    let four = run("four.json", "4", &[]);
+    assert_eq!(one["denominators"]["requested"], 32);
+    assert_eq!(one["point_table"]["sha256"], four["point_table"]["sha256"]);
+    assert_eq!(one["design"], "scrambled_sobol:2^4x2_seed20260930");
+
+    // Build a partial checkpoint through a bundle, then resume from its first 10 rows.
+    let bundle = dir.join("bundle");
+    let output = explore(
+        "sobol_held.request.json",
+        &["--bundle", bundle.to_str().unwrap()],
+    );
+    assert!(output.status.success());
+    let table = fs::read_to_string(bundle.join("points.ndjson")).unwrap();
+    let partial: String = table.lines().take(10).map(|l| format!("{l}\n")).collect();
+    let partial_path = dir.join("partial.ndjson");
+    fs::write(&partial_path, partial).unwrap();
+    let resumed = run(
+        "resumed.json",
+        "2",
+        &["--resume", partial_path.to_str().unwrap()],
+    );
+    assert_eq!(
+        one["point_table"]["sha256"],
+        resumed["point_table"]["sha256"]
+    );
+
+    // A checkpoint whose points do not belong to this request is refused.
+    let mut forged: Value = serde_json::from_str(table.lines().next().unwrap()).unwrap();
+    forged["axis_values"][0] = Value::from(123.0);
+    let bad = dir.join("bad.ndjson");
+    fs::write(&bad, format!("{forged}\n")).unwrap();
+    let output = explore(
+        "sobol_held.request.json",
+        &["--resume", bad.to_str().unwrap()],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("does not match"));
+    let _ = fs::remove_dir_all(dir);
+}

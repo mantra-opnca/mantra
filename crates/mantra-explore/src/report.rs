@@ -100,7 +100,13 @@ pub enum PointStatus {
 #[serde(deny_unknown_fields)]
 pub struct PointRecord {
     pub point_id: usize,
+    /// Tensor-grid design only; empty for a Sobol' design.
     pub grid_index: Vec<usize>,
+    /// Sobol' design only: which independent scramble, and the index within it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replicate: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequence_index: Option<usize>,
     pub axis_values: Vec<f64>,
     pub status: PointStatus,
     pub nll: Option<f64>,

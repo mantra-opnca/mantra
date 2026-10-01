@@ -127,6 +127,44 @@
             "points_per_axis"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Owen-scrambled Sobol' points over the axes' chart box: `2^log2_points` points per\nreplicate (a power of two, so the net property holds), `replicates` independent scrambles\nkeyed by `seed`. Nothing is skipped or thinned.",
+          "properties": {
+            "kind": {
+              "const": "scrambled_sobol",
+              "type": "string"
+            },
+            "log2_points": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_candidates": {
+              "default": 10000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "replicates": {
+              "default": 1,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "log2_points",
+            "seed"
+          ],
+          "type": "object"
         }
       ]
     },

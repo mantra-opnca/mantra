@@ -10,11 +10,13 @@ mod minimize;
 mod report;
 mod request;
 mod run;
+mod sobol;
 
 pub use minimize::{minimize, MinimizeResult, MinimizeSettings};
 pub use report::*;
 pub use request::*;
 pub use run::{
-    chi_square_quantile, explore_surface, point_table_ndjson, run_exploration, Exploration,
-    SurfaceContext,
+    chi_square_quantile, explore_surface, explore_surface_with, point_table_ndjson,
+    run_exploration, run_exploration_with, Exploration, ExploreOptions, SurfaceContext,
 };
+pub use sobol::{ScrambledSobol, MAX_DIMENSIONS as MAX_SOBOL_DIMENSIONS};

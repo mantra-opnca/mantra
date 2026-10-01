@@ -248,8 +248,8 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// Parameter-space surface exploration (issue #65, stage 1): 1D/2D endpoint-inclusive slices
-    /// and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
+    /// Parameter-space surface exploration (issue #65, stages 1-2): 1D/2D endpoint-inclusive slices,
+    /// scrambled-Sobol' designs over up to 10 axes, and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
     /// `mantra.surface-exploration-request/v1alpha1`. A request with `anchor.kind = fit_report`
     /// needs `--fit-report`. With `--bundle` the request, report and NDJSON point table are
     /// written as a hash-verified run bundle.
@@ -261,6 +261,10 @@ enum Command {
         fit_report: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
+        /// A `points.ndjson` from an earlier run of the same request: its points are verified
+        /// against the design and reused, only the missing ones are evaluated.
+        #[arg(long)]
+        resume: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -2143,6 +2147,7 @@ fn run(cli: Cli) -> Result<()> {
             request,
             fit_report,
             threads,
+            resume,
             output,
             bundle,
             overwrite,
@@ -2184,12 +2189,25 @@ fn run(cli: Cli) -> Result<()> {
                 runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
             };
-            let exploration = explore::run_exploration(
+            let resumed = match &resume {
+                Some(path) => fs::read_to_string(path)?
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .map(serde_json::from_str::<explore::PointRecord>)
+                    .collect::<Result<Vec<_>, _>>()
+                    .with_context(|| format!("parse {}", path.display()))?,
+                None => Vec::new(),
+            };
+            let exploration = explore::run_exploration_with(
                 &plan,
                 &population,
                 &exploration_request,
                 &policy,
                 lineage,
+                &explore::ExploreOptions {
+                    threads,
+                    resume: resumed,
+                },
             )
             .map_err(anyhow::Error::msg)?;
             if let Some(bundle_dir) = &bundle {

@@ -1326,6 +1326,7 @@ dependencies = [
  "mantra-fit",
  "mantra-model",
  "mantra-types",
+ "rayon",
  "schemars",
  "serde",
  "serde_json",
