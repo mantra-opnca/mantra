@@ -29,6 +29,17 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 | 9 | 4.87970 | -27.801780 | -27.801780 | -1.11e-08 |
 | 12 | 5.66941 | -24.013276 | -24.013276 | -1.42e-08 |
 
+* **Chart equality** (reparameterization ablation, objective arm): four held-slice points computed in the
+  log chart are re-evaluated with CL written natural-scale into the model and no chart
+  (`mantra evaluate-population`). Max |difference| = 3.55e-14.
+
+| grid k | CL | explore NLL (log chart) | natural-scale NLL | difference |
+|---|---|---|---|---|
+| 0 | 3.11144 | -22.086695779 | -22.086695779 | +0.00e+00 |
+| 4 | 3.80032 | -26.642564505 | -26.642564505 | +7.11e-15 |
+| 8 | 4.64172 | -25.450967631 | -25.450967631 | -3.55e-14 |
+| 12 | 5.66941 | -18.511650109 | -18.511650109 | +1.07e-14 |
+
 ![slice vs profile](assets/cl_slice_vs_profile.png)
 
 95% Wilks (chi-square, df = 1) threshold 1.9207; reference minimum
@@ -44,7 +55,7 @@ projections for plotting): [`projections.md`](projections.md).
 ## Evidence index
 
 [`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
-script and states which are done, partial or open (done 6, open 1, partial 4).
+script and states which are done, partial or open (done 7, open 1, partial 3).
 
 ## Scope and limits
 
