@@ -164,6 +164,51 @@ pub enum SummaryResult {
     SobolIndices(SobolIndicesResult),
     GradientActivity(GradientActivityResult),
     FisherRadialAudit(FisherRadialAuditResult),
+    Projections(ProjectionsResult),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectionsResult {
+    pub evaluand: String,
+    pub bins: usize,
+    /// What a cell's `min_nll`/`mean_nll` are: over the evaluated points in the cell, with the
+    /// failed points counted beside them (never imputed). Under `profiled` treatment each value is
+    /// already a profile over the nuisance coordinates; under `held_at_anchor` it is a slice value.
+    pub reading: String,
+    pub axes: Vec<AxisProjection>,
+    pub pairs: Vec<PairProjection>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AxisProjection {
+    pub coordinate: String,
+    /// `bins + 1` edges over the axis's resolved box.
+    pub edges: Vec<f64>,
+    pub cells: Vec<ProjectionCell>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PairProjection {
+    pub x: String,
+    pub y: String,
+    pub x_edges: Vec<f64>,
+    pub y_edges: Vec<f64>,
+    /// Row-major with `y` fastest: `cells[ix * bins + iy]`.
+    pub cells: Vec<ProjectionCell>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectionCell {
+    pub points: usize,
+    pub failed: usize,
+    pub evaluated: usize,
+    pub min_nll: Option<f64>,
+    pub mean_nll: Option<f64>,
+    pub min_point_id: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

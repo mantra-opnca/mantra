@@ -236,6 +236,10 @@ pub enum SummarySpec {
     /// Reads `q(r, v)`, its even/odd parts, the +- asymmetry and the first failing radius off a
     /// `fisher_radial` design.
     FisherRadialAudit { evaluand: String },
+    /// Plotting-ready binned projections of the evaluated points onto each axis and each axis pair:
+    /// per-cell point, failure and evaluated counts with the minimum and mean objective. Any
+    /// box design (grid, Sobol', Saltelli); a radial design has no box.
+    Projections { evaluand: String, bins: usize },
 }
 
 impl SummarySpec {
@@ -244,7 +248,8 @@ impl SummarySpec {
             Self::ProfileConfidenceSet { evaluand, .. }
             | Self::SobolIndices { evaluand }
             | Self::GradientActivity { evaluand }
-            | Self::FisherRadialAudit { evaluand } => evaluand,
+            | Self::FisherRadialAudit { evaluand }
+            | Self::Projections { evaluand, .. } => evaluand,
         }
     }
 }
@@ -420,6 +425,14 @@ impl ExplorationRequest {
                 SummarySpec::SobolIndices { .. } => {
                     if !matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
                         return Err("sobol_indices requires a saltelli_sobol design".into());
+                    }
+                }
+                SummarySpec::Projections { bins, .. } => {
+                    if radial {
+                        return Err("projections need a box design, not fisher_radial".into());
+                    }
+                    if !(1..=200).contains(bins) {
+                        return Err("projections need 1 <= bins <= 200".into());
                     }
                 }
                 SummarySpec::FisherRadialAudit { .. } => {

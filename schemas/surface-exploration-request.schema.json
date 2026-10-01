@@ -506,6 +506,30 @@
             "evaluand"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Plotting-ready binned projections of the evaluated points onto each axis and each axis pair:\nper-cell point, failure and evaluated counts with the minimum and mean objective. Any\nbox design (grid, Sobol', Saltelli); a radial design has no box.",
+          "properties": {
+            "bins": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "projections",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "bins"
+          ],
+          "type": "object"
         }
       ]
     }

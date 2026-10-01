@@ -7,6 +7,7 @@
 //! chart-coordinate field the uncertainty and geometry code use.
 
 mod minimize;
+mod projections;
 mod radial;
 mod report;
 mod request;

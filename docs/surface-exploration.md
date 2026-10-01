@@ -103,6 +103,12 @@ hashed bundle artifact; the report carries only its row count and SHA-256.
   curvature 4-35x; the natural-scale ray is far from the metric's quadratic where the log chart is not; the
   geodesic arm loses positive definiteness of both metrics at moderate radius, so it is a research arm.
 
+## Stage 5 decisions (implemented so far)
+
+* **Projections.** `projections {evaluand, bins}` bins any box design's points onto each axis and axis pair and
+  reports per-cell counts (points, failed, evaluated) with min and mean objective. Failures are counted, never
+  imputed. Under `held_at_anchor` a cell minimum is a projection of a slice, not a profile (the report says so).
+
 ## Decision gates still open (stage 5)
 
 * Profile branch policy for multi-start/continuation (preserve every start's status).

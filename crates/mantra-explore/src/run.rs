@@ -706,6 +706,15 @@ pub fn explore_surface_with(
                     evaluand, &axes, &points,
                 )?));
             }
+            SummarySpec::Projections { evaluand, bins } => {
+                summaries.push(SummaryResult::Projections(crate::projections::projections(
+                    evaluand,
+                    *bins,
+                    &axes,
+                    &points,
+                    profile.is_some(),
+                )));
+            }
             SummarySpec::FisherRadialAudit { evaluand } => {
                 let DesignSpec::FisherRadial {
                     ref radii, curve, ..

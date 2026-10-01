@@ -103,6 +103,34 @@
       ],
       "type": "object"
     },
+    "AxisProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/ProjectionCell"
+          },
+          "type": "array"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "edges": {
+          "description": "`bins + 1` edges over the axis's resolved box.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinate",
+        "edges",
+        "cells"
+      ],
+      "type": "object"
+    },
     "Denominators": {
       "additionalProperties": false,
       "properties": {
@@ -245,6 +273,46 @@
       ],
       "type": "object"
     },
+    "PairProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "description": "Row-major with `y` fastest: `cells[ix * bins + iy]`.",
+          "items": {
+            "$ref": "#/$defs/ProjectionCell"
+          },
+          "type": "array"
+        },
+        "x": {
+          "type": "string"
+        },
+        "x_edges": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "y": {
+          "type": "string"
+        },
+        "y_edges": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "x_edges",
+        "y_edges",
+        "cells"
+      ],
+      "type": "object"
+    },
     "PointTableRecord": {
       "additionalProperties": false,
       "properties": {
@@ -268,6 +336,54 @@
         "point_schema",
         "rows",
         "sha256"
+      ],
+      "type": "object"
+    },
+    "ProjectionCell": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean_nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_point_id": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "failed",
+        "evaluated"
       ],
       "type": "object"
     },
@@ -773,6 +889,48 @@
             "coordinates",
             "metric_matrix",
             "directions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "axes": {
+              "items": {
+                "$ref": "#/$defs/AxisProjection"
+              },
+              "type": "array"
+            },
+            "bins": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "projections",
+              "type": "string"
+            },
+            "pairs": {
+              "items": {
+                "$ref": "#/$defs/PairProjection"
+              },
+              "type": "array"
+            },
+            "reading": {
+              "description": "What a cell's `min_nll`/`mean_nll` are: over the evaluated points in the cell, with the\nfailed points counted beside them (never imputed). Under `profiled` treatment each value is\nalready a profile over the nuisance coordinates; under `held_at_anchor` it is a slice value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "bins",
+            "reading",
+            "axes",
+            "pairs"
           ],
           "type": "object"
         }

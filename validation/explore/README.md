@@ -38,7 +38,8 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/resume):
 [`space_filling.md`](space_filling.md). Stage 3 (Saltelli first/total Sobol' indices, failure-indicator
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
-reparameterization ablation, geodesic arm): [`radial.md`](radial.md).
+reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
+projections for plotting): [`projections.md`](projections.md).
 
 ## Scope and limits
 

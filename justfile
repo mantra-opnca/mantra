@@ -116,9 +116,9 @@ decision-sensitivity:
 design-sampling:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_sampling_evidence.py .
 
-# Parameter-space surface exploration (issue #65, stages 1-4): `mantra explore` slice vs nuisance profile
+# Parameter-space surface exploration (issue #65, stages 1-5): `mantra explore` slice vs nuisance profile
 # of log CL on the simple population fixture, cross-checked against the #199 held-parameter fit, and
-# scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md and radial.md. Seconds; needs the release binary.
+# scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md radial.md and projections.md. Seconds; needs the release binary.
 explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evidence.py .
     cargo build --release -p mantra-explore --example sobol_points
@@ -126,6 +126,7 @@ explore:
     cargo build --release -p mantra-explore --example sensitivity_calibration
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_sensitivity.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_radial.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_projections.py .
 
 # Geometry-aware decision optimization (issue #66, stage 4): `mantra design` optimize/scan against a
 # closed form, an independent Nelder-Mead search, a closed-form constraint cap and a scan; regenerates
