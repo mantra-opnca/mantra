@@ -96,8 +96,8 @@ def request(mle, nuisance, summaries, half):
 
 def held_interval(points, thr):
     """Naive control: Wilks crossings read from a held-at-anchor slice (grid-interpolated)."""
-    xs = [p["axis_values"][0] for p in points if p["nll"] is not None]
-    ys = [p["nll"] for p in points if p["nll"] is not None]
+    xs = [p["axis_values"][0] for p in points if p["value"] is not None]
+    ys = [p["value"] for p in points if p["value"] is not None]
     if not ys:
         return None, None, True, True
     ref = min(ys)

@@ -69,6 +69,8 @@ fn request(
         evaluands: vec![EvaluandSpec {
             id: "nll".into(),
             kind: EvaluandKind::LaplaceContinuousObservedNll,
+            metric: None,
+            derived_metric: None,
         }],
         design: DesignSpec::TensorGrid {
             points_per_axis: n,
@@ -101,15 +103,15 @@ fn held_slice_is_exact_and_differs_from_the_profile() {
     let schur = H[0][0] - H[0][1] * H[0][1] / H[1][1];
     for (h, p) in held.points.iter().zip(&profiled.points) {
         let x = h.axis_values[0];
-        assert!((h.nll.unwrap() - 0.5 * H[0][0] * x * x).abs() < 1e-12);
+        assert!((h.value.unwrap() - 0.5 * H[0][0] * x * x).abs() < 1e-12);
         assert!(
-            (p.nll.unwrap() - 0.5 * schur * x * x).abs() < 1e-8,
+            (p.value.unwrap() - 0.5 * schur * x * x).abs() < 1e-8,
             "x = {x}"
         );
     }
     // The ridge: at |x| = 3 the held slice overstates the profile by a factor Hxx / Schur ~ 5.3.
     let (h, p) = (held.points.last().unwrap(), profiled.points.last().unwrap());
-    assert!(h.nll.unwrap() > 4.0 * p.nll.unwrap());
+    assert!(h.value.unwrap() > 4.0 * p.value.unwrap());
 }
 
 #[test]
@@ -193,7 +195,7 @@ fn profile_values_are_traversal_order_invariant() {
     )
     .unwrap();
     for (p, q) in a.points.iter().zip(&b.points) {
-        assert!((p.nll.unwrap() - q.nll.unwrap()).abs() < 1e-7);
+        assert!((p.value.unwrap() - q.value.unwrap()).abs() < 1e-7);
     }
 }
 
@@ -221,7 +223,7 @@ fn failed_points_stay_in_the_denominator() {
         .points
         .iter()
         .filter(|p| p.status == PointStatus::EvaluationFailed)
-        .all(|p| p.nll.is_none() && p.failure.is_some()));
+        .all(|p| p.value.is_none() && p.failure.is_some()));
 }
 
 #[test]
@@ -328,7 +330,7 @@ fn sobol_design_integrates_a_known_surface_better_than_its_replicate_spread() {
             .points
             .iter()
             .filter(|p| p.replicate == Some(r))
-            .map(|p| p.nll.unwrap())
+            .map(|p| p.value.unwrap())
             .collect();
         assert_eq!(vals.len(), 256);
         means.push(vals.iter().sum::<f64>() / 256.0);
@@ -451,7 +453,7 @@ fn sobol_failures_stay_in_the_denominator_and_profiles_work_per_point() {
     let schur = H[0][0] - H[0][1] * H[0][1] / H[1][1];
     for p in &out.points {
         let x = p.axis_values[0];
-        assert!((p.nll.unwrap() - 0.5 * schur * x * x).abs() < 1e-8);
+        assert!((p.value.unwrap() - 0.5 * schur * x * x).abs() < 1e-8);
     }
 }
 
@@ -511,7 +513,7 @@ fn failed_warm_start_falls_back_to_the_anchor_and_is_recorded() {
         .filter(|p| p.axis_values[0] > 0.0)
         .collect();
     assert_eq!(positive.len(), 3);
-    assert!(positive.iter().all(|p| p.nll.is_some()));
+    assert!(positive.iter().all(|p| p.value.is_some()));
     assert!(positive.iter().any(|p| p.start_fallback.is_some()));
     assert!(out
         .points
@@ -554,7 +556,7 @@ fn profile_at_a_declared_bound_is_flagged_and_reports_the_bounded_minimum() {
         let x = p.axis_values[0];
         // y = -0.9 x at the x-y optimum; the profiled x-y part is 0.5 * (2 - 1.62) x^2 = 0.19 x^2.
         let expected = 0.19 * x * x + 0.5 * 3.0 * 0.25;
-        assert!((p.nll.unwrap() - expected).abs() < 1e-6, "{x}");
+        assert!((p.value.unwrap() - expected).abs() < 1e-6, "{x}");
         assert!((p.coordinates.as_ref().unwrap()[2] - 0.5).abs() < 1e-12);
     }
     // A bound that is not active leaves the profile an ordinary converged one.
@@ -629,7 +631,7 @@ fn materialized_point_holds_the_nuisance_at_the_stated_point_not_the_anchor() {
             + H[0][1] * x * y0
             + 0.5 * H[1][1] * y0 * y0
             + 0.5 * H[2][2] * z0 * z0;
-        assert!((p.nll.unwrap() - exact).abs() < 1e-12, "x = {x}");
+        assert!((p.value.unwrap() - exact).abs() < 1e-12, "x = {x}");
         assert_eq!(p.coordinates.as_ref().unwrap()[1], y0);
         assert_eq!(p.coordinates.as_ref().unwrap()[2], z0);
         assert_eq!(p.iterations, 0);
@@ -704,7 +706,7 @@ fn multi_start_finds_the_global_basin_a_single_start_misses_and_flags_the_disagr
     let single = profiled_with(vec![]);
     for p in &single.points {
         let x = p.axis_values[0];
-        assert!((p.nll.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
+        assert!((p.value.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
         assert!(p.starts.is_empty() && p.multi_start_disagreement.is_none());
     }
     assert_eq!(single.report.denominators.multi_start_disagreement, 0);
@@ -713,7 +715,7 @@ fn multi_start_finds_the_global_basin_a_single_start_misses_and_flags_the_disagr
     for p in &multi.points {
         let x = p.axis_values[0];
         assert!(
-            (p.nll.unwrap() - (0.5 * x * x + global)).abs() < 1e-6,
+            (p.value.unwrap() - (0.5 * x * x + global)).abs() < 1e-6,
             "x = {x}"
         );
         assert!(p.coordinates.as_ref().unwrap()[1] < 0.0);
@@ -721,7 +723,7 @@ fn multi_start_finds_the_global_basin_a_single_start_misses_and_flags_the_disagr
         // Every start is kept with its own status; the primary one is the local optimum.
         assert_eq!(p.starts.len(), 2);
         assert_eq!(p.starts[0].label, "primary");
-        assert!((p.starts[0].nll.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
+        assert!((p.starts[0].value.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
         assert!(!p.starts[0].selected && p.starts[1].selected);
         assert!(p.starts.iter().all(|s| s.status == "converged"));
     }
@@ -734,7 +736,7 @@ fn multi_start_result_is_start_order_invariant_and_agreeing_starts_are_not_flagg
     let a = profiled_with(vec![start("left", -1.1), start("far_left", -1.2)]);
     let b = profiled_with(vec![start("far_left", -1.2), start("left", -1.1)]);
     for (p, q) in a.points.iter().zip(&b.points) {
-        assert!((p.nll.unwrap() - q.nll.unwrap()).abs() < 1e-8);
+        assert!((p.value.unwrap() - q.value.unwrap()).abs() < 1e-8);
         assert_eq!(p.starts.len(), 3);
     }
     // Two starts in the same basin agree: the extra start finds nothing new, so no flag.
@@ -825,4 +827,75 @@ fn extra_start_validation_is_explicit() {
         values: vec![nv("w", 1.0)]
     }])
     .contains("not a model chart"));
+}
+
+fn metric_evaluand(kind: EvaluandKind, metric: Option<RadialMetric>) -> EvaluandSpec {
+    EvaluandSpec {
+        id: "nll".into(),
+        kind,
+        metric,
+        derived_metric: None,
+    }
+}
+
+#[test]
+fn non_nll_evaluands_need_their_inputs_and_refuse_nll_only_machinery() {
+    let base =
+        |evaluand: EvaluandSpec, nuisance: NuisanceTreatment, summaries: Vec<SummarySpec>| {
+            let mut r = request(nuisance, 5, summaries);
+            r.evaluands = vec![evaluand];
+            r.validate().err().unwrap_or_default()
+        };
+    let held = || NuisanceTreatment::HeldAtAnchor;
+    // A functional of "the" information is never defaulted: the metric must be named.
+    assert!(base(
+        metric_evaluand(EvaluandKind::MetricLogDeterminant, None),
+        held(),
+        vec![]
+    )
+    .contains("need `metric`"));
+    // ...and is rejected where it means nothing.
+    assert!(base(
+        metric_evaluand(
+            EvaluandKind::LaplaceContinuousObservedNll,
+            Some(RadialMetric::ObservedLaplaceHessian)
+        ),
+        held(),
+        vec![]
+    )
+    .contains("takes no"));
+    let ok = metric_evaluand(
+        EvaluandKind::MetricMinEigenvalue,
+        Some(RadialMetric::ObservedLaplaceHessian),
+    );
+    assert_eq!(base(ok.clone(), held(), vec![]), "");
+    // Profiling minimizes the NLL; Wilks sets, the adjoint gradient and the radial audit are its own.
+    assert!(base(
+        ok.clone(),
+        NuisanceTreatment::Profiled {
+            profile: ProfilePolicy::default()
+        },
+        vec![]
+    )
+    .contains("negative log likelihood"));
+    assert!(base(
+        ok.clone(),
+        held(),
+        vec![SummarySpec::ProfileConfidenceSet {
+            evaluand: "nll".into(),
+            level: 0.95
+        }]
+    )
+    .contains("negative log likelihood evaluand only"));
+    // A derived-metric evaluand without its request is an explicit error, never a default.
+    assert!(base(
+        metric_evaluand(EvaluandKind::DerivedMetric, None),
+        held(),
+        vec![]
+    )
+    .contains("needs `derived_metric`"));
+    // Exactly one evaluand: the engine evaluates one surface per request.
+    let mut two = request(held(), 5, vec![]);
+    two.evaluands.push(two.evaluands[0].clone());
+    assert!(two.validate().unwrap_err().contains("exactly one evaluand"));
 }

@@ -81,13 +81,6 @@
         "label": {
           "type": "string"
         },
-        "nll": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
         "selected": {
           "description": "Whether this start produced the reported optimum.",
           "type": "boolean"
@@ -95,6 +88,13 @@
         "status": {
           "description": "`converged`, `at_bound`, `not_converged` or `evaluation_failed`.",
           "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -196,13 +196,6 @@
         "null"
       ]
     },
-    "nll": {
-      "format": "double",
-      "type": [
-        "number",
-        "null"
-      ]
-    },
     "point_id": {
       "format": "uint",
       "minimum": 0,
@@ -259,6 +252,13 @@
     },
     "status": {
       "$ref": "#/$defs/PointStatus"
+    },
+    "value": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
     }
   },
   "required": [

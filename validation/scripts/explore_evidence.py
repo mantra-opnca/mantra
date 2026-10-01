@@ -77,9 +77,9 @@ for k in (0, 3, 9, 12):
     mantra("fit", mp, FIX / "simple.events.json", "--held-request", held_request,
            "--max-iterations", 200, "--output", out)
     fit_obj = json.loads(out.read_text())["objective"]
-    diff = fit_obj - pt["nll"]
+    diff = fit_obj - pt["value"]
     worst = max(worst, abs(diff))
-    rows.append((k, cl, pt["nll"], fit_obj, diff))
+    rows.append((k, cl, pt["value"], fit_obj, diff))
     mp.unlink()
     out.unlink()
 held_request.unlink()
@@ -100,8 +100,8 @@ for k in (0, 4, 8, 12):
                        check=True, cwd=ROOT, capture_output=True, text=True)
     mp.unlink()
     nat = json.loads(r.stdout)["objective"]
-    chart_worst = max(chart_worst, abs(nat - pt["nll"]))
-    chart_rows.append((k, pt["natural_values"][0], pt["nll"], nat, nat - pt["nll"]))
+    chart_worst = max(chart_worst, abs(nat - pt["value"]))
+    chart_rows.append((k, pt["natural_values"][0], pt["value"], nat, nat - pt["value"]))
 # materialized_point on the real model: hold the nuisance at a profile optimum's coordinates; the slice
 # value at that grid point must equal the profile value there (the profile optimum *is* that held point).
 labels = prof["coordinate_labels"]
@@ -117,8 +117,8 @@ mat_bundle = TMP / "cl_mat.bundle"
 mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", mat_path,
        "--bundle", mat_bundle, "--overwrite", "--output", REP / "cl_materialized.report.json")
 mat_pts = [json.loads(l) for l in (mat_bundle / "points.ndjson").read_text().splitlines()]
-mat_diff = mat_pts[mat_k]["nll"] - profile_pts[mat_k]["nll"]
-mat_over = min(m["nll"] - p["nll"] for m, p in zip(mat_pts, profile_pts))
+mat_diff = mat_pts[mat_k]["value"] - profile_pts[mat_k]["value"]
+mat_over = min(m["value"] - p["value"] for m, p in zip(mat_pts, profile_pts))
 assert abs(mat_diff) < 1e-9, f"materialized slice vs profile at its own point: {mat_diff}"
 assert mat_over >= -1e-6, "a slice at a fixed nuisance point cannot beat the profile"
 assert mat["nuisance_treatment"] == "materialized_point" and mat["denominators"]["failed"] == 0
@@ -126,7 +126,7 @@ assert chart_worst < 1e-8, f"log-chart vs natural-scale objective disagreement {
 shutil.rmtree(TMP)
 
 # The profile can never exceed the held slice (it re-optimizes, the slice does not).
-dominance = max(p["nll"] - h["nll"] for p, h in zip(profile_pts, held_pts))
+dominance = max(p["value"] - h["value"] for p, h in zip(profile_pts, held_pts))
 assert dominance <= 1e-6, f"profile above held slice by {dominance}"
 assert worst < 1e-3, f"profile vs held-fit disagreement {worst}"
 assert prof["denominators"]["failed"] == 0 and held["denominators"]["failed"] == 0
@@ -134,8 +134,8 @@ assert prof["denominators"]["failed"] == 0 and held["denominators"]["failed"] ==
 style.use()
 fig, ax = plt.subplots(figsize=(7, 4.2))
 x = [p["axis_values"][0] - log_cl0 for p in held_pts]
-rel_h = [p["nll"] - min(q["nll"] for q in profile_pts) for p in held_pts]
-rel_p = [p["nll"] - min(q["nll"] for q in profile_pts) for p in profile_pts]
+rel_h = [p["value"] - min(q["value"] for q in profile_pts) for p in held_pts]
+rel_p = [p["value"] - min(q["value"] for q in profile_pts) for p in profile_pts]
 ax.plot(x, rel_h, "o-", color=style.ORANGE, label="held at anchor (slice)")
 ax.plot(x, rel_p, "o-", color=style.TEAL, label="nuisance profiled")
 ax.plot([x[k] for k, *_ in rows], [rel_p[k] for k, *_ in rows], "o", mfc="none", mec=style.PINK, ms=12,
@@ -204,7 +204,7 @@ Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/res
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
 projections for plotting): [`projections.md`](projections.md). Confounded-ridge NLME fixture:
-[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md).
+[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Non-NLL evaluands: [`evaluands.md`](evaluands.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md).
 
 ## Evidence index
 
@@ -213,9 +213,12 @@ script and states which are done, partial or open ({', '.join(f"{k} {v}" for k, 
 
 ## Scope and limits
 
-Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, R bindings (multi-start profiling is opt-in and tested on an analytic double well). The profile optimizer uses
-finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
-identifiability observation for this data and objective, not a structural proof.
+Stages 1-5 plus the follow-ups below. Not implemented: R bindings (a separate submodule, deferred by decision),
+profile gradients on a profiled surface (the envelope gradient), bootstrap intervals on Sobol' indices, and
+`profile_confidence_set` on non-grid designs; each is an explicit error or absent, not approximated. The profile
+optimizer uses finite-difference chart gradients; a single start by default, with opt-in `extra_starts` that keep every
+start's outcome. A flat or unbounded profile is a practical identifiability observation for this data and
+objective, not a structural proof.
 """)
 # The evidence index states what is done, partial and open; every path it names must exist.
 index = json.loads((DIR / "evidence_index.json").read_text())

@@ -67,34 +67,100 @@ pub fn run_exploration_with(
     lineage: Lineage,
     options: &ExploreOptions,
 ) -> Result<Exploration, String> {
+    request.validate()?;
+    let evaluand = &request.evaluands[0];
+    // The metric the field is built with: the evaluand's own for a metric functional, the design's
+    // for the radial audit, the optimizer's otherwise (never read for a value then).
+    let metric_kind = match (evaluand.kind, evaluand.metric, &request.design) {
+        (EvaluandKind::MetricLogDeterminant | EvaluandKind::MetricMinEigenvalue, Some(m), _) => m,
+        (
+            _,
+            _,
+            DesignSpec::FisherRadial {
+                metric: RadialMetric::ObservedLaplaceHessian,
+                ..
+            },
+        ) => RadialMetric::ObservedLaplaceHessian,
+        _ => RadialMetric::ExpectedBlockProduct,
+    };
     let field = PopulationMetricField::new(
         plan,
         population,
         policy,
-        match request.design {
-            DesignSpec::FisherRadial {
-                metric: RadialMetric::ObservedLaplaceHessian,
-                ..
-            } => ExperimentalMetricKind::ObservedLaplaceHessian,
-            _ => ExperimentalMetricKind::ExpectedBlockProduct,
+        match metric_kind {
+            RadialMetric::ObservedLaplaceHessian => ExperimentalMetricKind::ObservedLaplaceHessian,
+            RadialMetric::ExpectedBlockProduct => ExperimentalMetricKind::ExpectedBlockProduct,
         },
         1e-5,
         0.0,
     )
     .map_err(|e| e.to_string())?;
-    let metric_description = match request.design {
-        DesignSpec::FisherRadial {
-            metric: RadialMetric::ObservedLaplaceHessian,
-            ..
-        } => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
-        _ => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
+    let metric_description = match metric_kind {
+        RadialMetric::ObservedLaplaceHessian => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
+        RadialMetric::ExpectedBlockProduct => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
     };
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
     let descriptors = field
         .natural_parameter_descriptors()
         .map_err(|e| e.to_string())?;
-    let objective = |c: &[f64]| field.laplace_nll_at(c).map_err(|e| e.to_string());
+    let model_hash = lineage.model_sha256.clone();
+    let objective = |c: &[f64]| -> Result<f64, String> {
+        match evaluand.kind {
+            EvaluandKind::LaplaceContinuousObservedNll => {
+                field.laplace_nll_at(c).map_err(|e| e.to_string())
+            }
+            EvaluandKind::MetricLogDeterminant | EvaluandKind::MetricMinEigenvalue => {
+                let m = field.metric_values_at(c).map_err(|e| e.to_string())?;
+                let eigenvalues = symmetric_spectrum(&m)?;
+                let min = eigenvalues.iter().cloned().fold(f64::INFINITY, f64::min);
+                if evaluand.kind == EvaluandKind::MetricMinEigenvalue {
+                    return Ok(min);
+                }
+                if min.is_nan() || min <= 0.0 {
+                    return Err(format!(
+                        "metric is not positive definite (smallest eigenvalue {min:e}); log-determinant undefined"
+                    ));
+                }
+                Ok(eigenvalues.iter().map(|v| v.ln()).sum())
+            }
+            EvaluandKind::DerivedMetric => {
+                let spec = evaluand.derived_metric.as_ref().expect("validated");
+                let candidate = field.apply_coordinates(c).map_err(|e| e.to_string())?;
+                let report = mantra_engine::derived_metrics::compute_derived_metrics(
+                    &candidate,
+                    population,
+                    &spec.request,
+                    policy,
+                    &model_hash,
+                )
+                .map_err(|e| e.to_string())?;
+                let realisation = report
+                    .results
+                    .iter()
+                    .find(|r| r.subject.0 == spec.subject)
+                    .ok_or_else(|| {
+                        format!("subject {:?} has no derived-metric result", spec.subject)
+                    })?;
+                let metric = realisation
+                    .metrics
+                    .iter()
+                    .find(|m| m.id == spec.metric)
+                    .ok_or_else(|| format!("metric {:?} missing from the result", spec.metric))?;
+                let status = serde_json::to_value(metric.status).map_err(|e| e.to_string())?;
+                if status != "ok" {
+                    return Err(format!(
+                        "derived metric status {status}: no value is reported"
+                    ));
+                }
+                match spec.quantity {
+                    DerivedQuantity::Value => metric.value,
+                    DerivedQuantity::Time => metric.time,
+                }
+                .ok_or_else(|| "derived metric reports no such quantity".to_string())
+            }
+        }
+    };
     let natural = |c: &[f64]| {
         field
             .parameter_point_at(c)
@@ -139,20 +205,65 @@ pub fn run_exploration_with(
         natural_parameter_names: descriptors.into_iter().map(|d| d.parameter).collect(),
         anchor,
         charts,
-        evaluand_description:
-            "observed-data LaplaceContinuous population negative log likelihood; \
-             subject conditional modes re-solved for every point under the runtime policy"
-                .into(),
-        random_effect_treatment: "conditional eta modes solved per subject at each candidate \
-             (no reuse of anchor modes); Laplace log-determinant included exactly"
-            .into(),
+        evaluand_description: match evaluand.kind {
+            EvaluandKind::LaplaceContinuousObservedNll => "observed-data LaplaceContinuous population negative log likelihood; \
+                subject conditional modes re-solved for every point under the runtime policy"
+                .to_string(),
+            EvaluandKind::MetricLogDeterminant => format!(
+                "log-determinant of the full-dimension {metric_description}; not invariant to \
+                 reparameterization (a chart change shifts it by the log-Jacobian), so it is only \
+                 comparable between points of this chart"
+            ),
+            EvaluandKind::MetricMinEigenvalue => format!(
+                "smallest eigenvalue of the full-dimension {metric_description}; chart-dependent, \
+                 negative where the metric is indefinite"
+            ),
+            EvaluandKind::DerivedMetric => {
+                let spec = evaluand.derived_metric.as_ref().expect("validated");
+                format!(
+                    "#64 derived metric {:?} ({:?}) of subject {:?} for the typical realisation \
+                     (random effects exactly zero, no residual noise) of the candidate chart point; \
+                     a non-ok metric status is an evaluation_failed row",
+                    spec.metric, spec.quantity, spec.subject
+                )
+            }
+        },
+        random_effect_treatment: match (evaluand.kind, metric_kind) {
+            (EvaluandKind::LaplaceContinuousObservedNll, _) => "conditional eta modes solved per subject at each candidate \
+                 (no reuse of anchor modes); Laplace log-determinant included exactly"
+                .to_string(),
+            (EvaluandKind::DerivedMetric, _) => {
+                "none: eta fixed at exactly zero for every point (typical realisation)".to_string()
+            }
+            (_, RadialMetric::ObservedLaplaceHessian) => "observed information: conditional eta modes \
+                 solved per subject at each candidate, Hessian of the Laplace objective"
+                .to_string(),
+            (_, RadialMetric::ExpectedBlockProduct) => "fixed-effect block expected at eta = 0 (declared \
+                 expected information); random-effect block observed at conditional modes solved per \
+                 subject at each candidate"
+                .to_string(),
+        },
         objective: &objective,
         natural: &natural,
-        gradient: Some(&gradient),
-        metric: Some(&metric),
+        gradient: evaluand.kind.is_nll().then_some(&gradient as &Vector),
+        metric: evaluand.kind.is_nll().then_some(&metric as &crate::radial::MetricFn),
         metric_description: metric_description.into(),
     };
     explore_surface_with(request, &context, lineage, options)
+}
+
+/// Eigenvalues of the symmetrized metric matrix (a metric that is not exactly symmetric to
+/// rounding is symmetrized, never silently reinterpreted).
+fn symmetric_spectrum(values: &[Vec<f64>]) -> Result<Vec<f64>, String> {
+    let n = values.len();
+    if values.iter().any(|row| row.len() != n) {
+        return Err("metric matrix is not square".into());
+    }
+    let m = nalgebra::DMatrix::from_fn(n, n, |i, j| 0.5 * (values[i][j] + values[j][i]));
+    if m.iter().any(|v| !v.is_finite()) {
+        return Err("metric matrix has a non-finite entry".into());
+    }
+    Ok(m.symmetric_eigen().eigenvalues.iter().cloned().collect())
 }
 
 fn chart_of_label(label: &str) -> String {
@@ -618,7 +729,7 @@ pub fn explore_surface_with(
                         role: plan.role.clone(),
                         axis_values: plan.axis_values.clone(),
                         status: PointStatus::EvaluationFailed,
-                        nll: None,
+                        value: None,
                         coordinates: None,
                         natural_values: None,
                         gradient_max_norm: None,
@@ -760,7 +871,7 @@ pub fn explore_surface_with(
                                     "not_converged"
                                 }
                                 .into(),
-                                nll: Some(r.1),
+                                value: Some(r.1),
                                 gradient_max_norm: Some(r.2),
                                 iterations: r.3,
                                 evaluations: r.4,
@@ -770,7 +881,7 @@ pub fn explore_surface_with(
                             Err(e) => StartOutcome {
                                 label: label.clone(),
                                 status: "evaluation_failed".into(),
-                                nll: None,
+                                value: None,
                                 gradient_max_norm: None,
                                 iterations: 0,
                                 evaluations: 0,
@@ -801,7 +912,7 @@ pub fn explore_surface_with(
                 _ => (None, None),
             };
             let base = |status,
-                        nll,
+                        value,
                         coordinates,
                         natural_values,
                         gradient_max_norm,
@@ -816,7 +927,7 @@ pub fn explore_surface_with(
                     role: plan.role.clone(),
                     axis_values: plan.axis_values.clone(),
                     status,
-                    nll,
+                    value,
                     coordinates,
                     natural_values,
                     gradient_max_norm,
@@ -1023,7 +1134,7 @@ pub fn explore_surface_with(
             kind: ctx.anchor_kind.clone(),
             coordinates: ctx.anchor.clone(),
             natural_values: (ctx.natural)(&ctx.anchor).unwrap_or_default(),
-            nll: anchor_nll,
+            value: anchor_nll,
             failure: anchor_failure,
         },
         coordinate_labels: ctx.coordinate_labels.clone(),
@@ -1040,7 +1151,10 @@ pub fn explore_surface_with(
             .iter()
             .map(|e| EvaluandRecord {
                 id: e.id.clone(),
-                kind: "laplace_continuous_observed_nll".into(),
+                kind: serde_json::to_value(e.kind)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default(),
                 description: ctx.evaluand_description.clone(),
             })
             .collect(),
@@ -1076,7 +1190,7 @@ fn sobol_indices(
     let d = axes.len();
     let block = n * (d + 2);
     let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
-    let value = |id: usize| points[id].nll;
+    let value = |id: usize| points[id].value;
     let (mut a, mut b) = (Vec::new(), Vec::new());
     let mut ab: Vec<Vec<Option<f64>>> = vec![Vec::new(); d];
     let mut per_replicate = Vec::new();
@@ -1127,7 +1241,7 @@ fn gradient_activity(
     let d = axes.len();
     let used: Vec<(&PointRecord, &Vec<f64>)> = points
         .iter()
-        .filter_map(|p| match (p.nll, &p.axis_gradient) {
+        .filter_map(|p| match (p.value, &p.axis_gradient) {
             (Some(_), Some(g)) => Some((p, g)),
             _ => None,
         })
@@ -1147,7 +1261,7 @@ fn gradient_activity(
     let eig = nalgebra::SymmetricEigen::new(c.clone());
     let mut order: Vec<usize> = (0..d).collect();
     order.sort_by(|&x, &y| eig.eigenvalues[y].total_cmp(&eig.eigenvalues[x]));
-    let values: Vec<f64> = used.iter().filter_map(|(p, _)| p.nll).collect();
+    let values: Vec<f64> = used.iter().filter_map(|(p, _)| p.value).collect();
     let mean = values.iter().sum::<f64>() / n;
     let value_variance = (used.len() > 1)
         .then(|| values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0));
@@ -1162,7 +1276,7 @@ fn gradient_activity(
         points_used: used.len(),
         points_gradient_failed: points
             .iter()
-            .filter(|p| p.nll.is_some() && p.axis_gradient.is_none())
+            .filter(|p| p.value.is_some() && p.axis_gradient.is_none())
             .count(),
         matrix: (0..d)
             .map(|i| (0..d).map(|j| c[(i, j)]).collect())
@@ -1198,7 +1312,7 @@ fn confidence_set(
     let threshold = 0.5 * chi_square_quantile(level, df)?;
     let grid_min = points
         .iter()
-        .filter_map(|p| p.nll)
+        .filter_map(|p| p.value)
         .fold(f64::INFINITY, f64::min);
     if !grid_min.is_finite() {
         return Err("no successful point: the confidence set is undefined".into());
@@ -1207,13 +1321,13 @@ fn confidence_set(
         Some(a) if a < grid_min => (a, "anchor_objective"),
         _ => (grid_min, "grid_minimum"),
     };
-    let evaluated: Vec<&PointRecord> = points.iter().filter(|p| p.nll.is_some()).collect();
-    let in_set = |p: &PointRecord| p.nll.is_some_and(|v| v - reference_minimum <= threshold);
+    let evaluated: Vec<&PointRecord> = points.iter().filter(|p| p.value.is_some()).collect();
+    let in_set = |p: &PointRecord| p.value.is_some_and(|v| v - reference_minimum <= threshold);
     let points_in_set = evaluated.iter().filter(|p| in_set(p)).count();
     let (mut lower, mut upper, mut lo_end, mut hi_end) = (None, None, None, None);
     if df == 1 {
         let xs: Vec<(f64, Option<f64>)> =
-            points.iter().map(|p| (p.axis_values[0], p.nll)).collect();
+            points.iter().map(|p| (p.axis_values[0], p.value)).collect();
         let argmin = xs
             .iter()
             .enumerate()

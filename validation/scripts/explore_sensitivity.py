@@ -178,7 +178,7 @@ per_rep = []
 for r in range(reps):
     seg = pts_s[r * block:(r + 1) * block]
     assert [p["role"] for p in seg[:n_per]] == ["A"] * n_per
-    val = lambda k: np.array([p["nll"] for p in seg[k * n_per:(k + 1) * n_per]])  # noqa: E731
+    val = lambda k: np.array([p["value"] for p in seg[k * n_per:(k + 1) * n_per]])  # noqa: E731
     per_rep.append(numpy_indices(val(0), val(1), [val(2 + i) for i in range(d3)]))
 np_first = np.mean([s for s, _ in per_rep], axis=0)
 np_total = np.mean([t for _, t in per_rep], axis=0)
@@ -221,7 +221,7 @@ for p in pts1:
     out = TMP / "stencil.bundle"
     mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", rq, "--bundle", out,
            "--overwrite", "--output", TMP / "stencil.report.json")
-    v = [json.loads(l)["nll"] for l in (out / "points.ndjson").read_text().splitlines()]
+    v = [json.loads(l)["value"] for l in (out / "points.ndjson").read_text().splitlines()]
     fd = (v[2] - v[0]) / (2 * H)
     adj = p["axis_gradient"][0]
     rel = abs(adj - fd) / max(1.0, abs(fd))

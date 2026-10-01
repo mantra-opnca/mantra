@@ -25,7 +25,7 @@ struct Cell {
 impl Cell {
     fn add(&mut self, p: &PointRecord) {
         self.points += 1;
-        match p.nll {
+        match p.value {
             Some(v) if p.status != PointStatus::EvaluationFailed => {
                 self.evaluated += 1;
                 self.sum += v;
@@ -42,8 +42,8 @@ impl Cell {
             points: self.points,
             failed: self.failed,
             evaluated: self.evaluated,
-            min_nll: self.min.map(|(v, _)| v),
-            mean_nll: (self.evaluated > 0).then(|| self.sum / self.evaluated as f64),
+            min_value: self.min.map(|(v, _)| v),
+            mean_value: (self.evaluated > 0).then(|| self.sum / self.evaluated as f64),
             min_point_id: self.min.map(|(_, id)| id),
         }
     }

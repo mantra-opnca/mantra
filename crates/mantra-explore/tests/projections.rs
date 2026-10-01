@@ -31,6 +31,8 @@ fn request(bins: usize, design: DesignSpec) -> ExplorationRequest {
         evaluands: vec![EvaluandSpec {
             id: "f".into(),
             kind: EvaluandKind::LaplaceContinuousObservedNll,
+            metric: None,
+            derived_metric: None,
         }],
         design,
         summaries: vec![SummarySpec::Projections {
@@ -111,12 +113,12 @@ fn every_point_lands_in_one_cell_and_failures_are_counted_not_dropped() {
                 let x = q.axis_values[0];
                 x >= lo && (x < hi || (ix == bins - 1 && x <= hi))
             })
-            .map(|q| q.nll.unwrap())
+            .map(|q| q.value.unwrap())
             .fold(f64::INFINITY, f64::min);
-        assert_eq!(cell.min_nll, Some(brute), "bin {ix}");
+        assert_eq!(cell.min_value, Some(brute), "bin {ix}");
     }
     // Closed form: the outer-right bin's minimum is near 0.25 - 0.1 and never below it.
-    let right = p.axes[0].cells[bins - 1].min_nll.unwrap();
+    let right = p.axes[0].cells[bins - 1].min_value.unwrap();
     assert!(
         (0.25 - 0.1 - 1e-12..0.25 - 0.1 + 0.05).contains(&right),
         "{right}"

@@ -1,0 +1,31 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "fit_report"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.4,
+        "max": 0.4
+      }
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "held_at_anchor"
+  },
+  "evaluands": [
+    {
+      "id": "logdet_obs",
+      "kind": "metric_log_determinant",
+      "metric": "observed_laplace_hessian"
+    }
+  ],
+  "design": {
+    "kind": "tensor_grid",
+    "points_per_axis": 9
+  },
+  "summaries": []
+}

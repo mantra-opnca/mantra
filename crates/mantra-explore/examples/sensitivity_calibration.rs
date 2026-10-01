@@ -59,6 +59,8 @@ fn main() {
             evaluands: vec![EvaluandSpec {
                 id: "f".into(),
                 kind: EvaluandKind::LaplaceContinuousObservedNll,
+                metric: None,
+                derived_metric: None,
             }],
             design: DesignSpec::SaltelliSobol {
                 log2_points: log2,

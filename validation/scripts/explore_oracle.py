@@ -80,7 +80,7 @@ def objective(x):
 
 
 # Round trip: the Python chart-to-model map reproduces the engine's anchor objective.
-rt = abs(objective(anchor) - report["anchor"]["nll"])
+rt = abs(objective(anchor) - report["anchor"]["value"])
 assert rt < 1e-9, f"chart-to-model map disagrees with the engine at the anchor: {rt}"
 
 free = [i for i, l in enumerate(labels) if l != "log_CL"]
@@ -97,17 +97,17 @@ for k in CHECK:
         return objective(x)
 
     res = minimize(f, anchor[free], method="L-BFGS-B", options={"maxiter": 500, "ftol": 1e-14, "gtol": 1e-8})
-    diff = res.fun - pt["nll"]
+    diff = res.fun - pt["value"]
     worst = max(worst, abs(diff))
     lower = min(lower, diff)
-    rows.append((k, cl, pt["nll"], res.fun, diff, res.nit, CALLS - calls0, res.success))
+    rows.append((k, cl, pt["value"], res.fun, diff, res.nit, CALLS - calls0, res.success))
 assert worst < 1e-4, f"Python profile optimizer disagrees with the Rust profile: {worst}"
 assert lower > -1e-5, f"Python found a lower profile value than Rust: {lower}"
 
 style.use()
 fig, ax = plt.subplots(figsize=(7, 4))
 x = [r[1] for r in rows]
-ax.plot([p["axis_values"][0] for p in rust], [p["nll"] for p in rust], "o-", color=style.TEAL, label="mantra explore profile")
+ax.plot([p["axis_values"][0] for p in rust], [p["value"] for p in rust], "o-", color=style.TEAL, label="mantra explore profile")
 ax.plot(x, [r[3] for r in rows], "o", mfc="none", mec=style.PINK, ms=12, label="independent SciPy L-BFGS-B")
 ax.set_xlabel("log CL (chart coordinate)")
 ax.set_ylabel("profile NLL")

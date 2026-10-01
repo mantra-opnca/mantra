@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    },
+    {
+      "coordinate": "log_V",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    },
+    {
+      "coordinate": "log_Ka",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "held_at_anchor"
+  },
+  "evaluands": [
+    {
+      "id": "logdet_exp",
+      "kind": "metric_log_determinant",
+      "metric": "expected_block_product"
+    }
+  ],
+  "design": {
+    "kind": "saltelli_sobol",
+    "log2_points": 7,
+    "replicates": 1,
+    "seed": 20261001
+  },
+  "summaries": [
+    {
+      "kind": "sobol_indices",
+      "evaluand": "logdet_exp"
+    }
+  ]
+}

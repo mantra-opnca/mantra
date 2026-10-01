@@ -33,6 +33,9 @@
      "evidence": ["validation/scripts/explore_coverage.py", "validation/explore/coverage.md"]},
     {"id": 12, "item": "two-axis profile end-to-end on a real model (follow-up gap, not an original completion item)", "status": "done",
      "detail": "7x7 log CL x log V profile with a df = 2 Wilks set checked against scipy and three cells re-fit through the #199 held-parameter path",
-     "evidence": ["validation/scripts/explore_2d.py", "validation/explore/two_axis.md"]}
+     "evidence": ["validation/scripts/explore_2d.py", "validation/explore/two_axis.md"]},
+    {"id": 13, "item": "non-NLL evaluands (follow-up gap, not an original completion item)", "status": "done",
+     "detail": "metric log-determinant / min eigenvalue (observed Hessian checked against a finite-difference Hessian, typed failures where not positive definite) and a #64 derived metric (AUC, Tmax checked against closed forms); #66 criteria stay in mantra decision",
+     "evidence": ["crates/mantra-explore/tests/analytic_surfaces.rs", "validation/scripts/explore_evaluands.py", "validation/explore/evaluands.md"]}
   ]
 }

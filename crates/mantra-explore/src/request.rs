@@ -164,6 +164,26 @@ impl Default for ProfilePolicy {
 pub struct EvaluandSpec {
     pub id: String,
     pub kind: EvaluandKind,
+    /// `metric_log_determinant` / `metric_min_eigenvalue` only: which declared full-dimension
+    /// metric (in the model's chart coordinates) the functional is taken of. Required for those
+    /// kinds, rejected for the others: a functional of "the" information is never defaulted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric: Option<RadialMetric>,
+    /// `derived_metric` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_metric: Option<DerivedMetricEvaluand>,
+}
+
+impl EvaluandSpec {
+    /// The observed-data `LaplaceContinuous` negative log likelihood evaluand.
+    pub fn laplace_nll(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            kind: EvaluandKind::LaplaceContinuousObservedNll,
+            metric: None,
+            derived_metric: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -172,6 +192,46 @@ pub enum EvaluandKind {
     /// Observed-data `LaplaceContinuous` population negative log likelihood, conditional modes
     /// re-solved per point under the runtime policy.
     LaplaceContinuousObservedNll,
+    /// `log det` of the declared metric matrix at the point (a D-optimality functional). Not
+    /// invariant to reparameterization: the model's chart is stated in the report. A metric that
+    /// is not positive definite at a point is an `evaluation_failed` row, not a clamped value.
+    MetricLogDeterminant,
+    /// Smallest eigenvalue of the declared metric matrix at the point (an E-optimality
+    /// functional); negative values are legitimate and mean the metric is indefinite there.
+    MetricMinEigenvalue,
+    /// A #64 derived metric of one subject under the typical (eta = 0, no noise) realisation of
+    /// the candidate chart point.
+    DerivedMetric,
+}
+
+impl EvaluandKind {
+    pub fn is_nll(self) -> bool {
+        matches!(self, Self::LaplaceContinuousObservedNll)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DerivedMetricEvaluand {
+    /// A #64 request. Only `population: typical` is accepted: one deterministic realisation per
+    /// subject, so the surface is a function of the parameters and nothing random.
+    pub request: mantra_engine::derived_metrics::DerivedMetricRequest,
+    /// Id of one of the request's metrics.
+    pub metric: String,
+    /// The subject whose realisation is read (its dosing schedule and covariates matter).
+    pub subject: String,
+    #[serde(default)]
+    pub quantity: DerivedQuantity,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DerivedQuantity {
+    /// The metric's `value` (e.g. an AUC, a Cmax).
+    #[default]
+    Value,
+    /// The metric's `time` (e.g. a Tmax, a first crossing).
+    Time,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -362,8 +422,79 @@ impl ExplorationRequest {
                 ));
             }
         }
-        if self.evaluands.is_empty() {
-            return Err("at least one evaluand is required".into());
+        if self.evaluands.len() != 1 {
+            return Err(format!(
+                "exactly one evaluand per request is supported (got {}); run one request per evaluand",
+                self.evaluands.len()
+            ));
+        }
+        let evaluand = &self.evaluands[0];
+        match evaluand.kind {
+            EvaluandKind::LaplaceContinuousObservedNll => {
+                if evaluand.metric.is_some() || evaluand.derived_metric.is_some() {
+                    return Err(
+                        "laplace_continuous_observed_nll takes no `metric` or `derived_metric`"
+                            .into(),
+                    );
+                }
+            }
+            EvaluandKind::MetricLogDeterminant | EvaluandKind::MetricMinEigenvalue => {
+                if evaluand.metric.is_none() || evaluand.derived_metric.is_some() {
+                    return Err(
+                        "metric_log_determinant/metric_min_eigenvalue need `metric` (and no `derived_metric`)"
+                            .into(),
+                    );
+                }
+            }
+            EvaluandKind::DerivedMetric => {
+                let Some(d) = &evaluand.derived_metric else {
+                    return Err("derived_metric evaluand needs `derived_metric`".into());
+                };
+                if evaluand.metric.is_some() {
+                    return Err("derived_metric takes no `metric` (use `derived_metric`)".into());
+                }
+                if !matches!(
+                    d.request.population,
+                    mantra_engine::derived_metrics::PopulationSpec::Typical
+                ) {
+                    return Err(
+                        "a derived_metric evaluand needs population = typical: a surface over random draws is not a function of the parameters"
+                            .into(),
+                    );
+                }
+                if !d.request.metrics.iter().any(|m| m.id == d.metric) {
+                    return Err(format!(
+                        "derived_metric names metric {:?}, which is not in its request",
+                        d.metric
+                    ));
+                }
+            }
+        }
+        if !evaluand.kind.is_nll() {
+            // Everything below is defined by the negative log likelihood: profiling minimizes it,
+            // Wilks sets calibrate its drop, the adjoint gradient and the radial audit are its own.
+            if matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
+                return Err(
+                    "profiled nuisance treatment minimizes the negative log likelihood; use held_at_anchor or materialized_point for this evaluand"
+                        .into(),
+                );
+            }
+            if matches!(self.design, DesignSpec::FisherRadial { .. }) {
+                return Err("fisher_radial audits the negative log likelihood surface".into());
+            }
+            for summary in &self.summaries {
+                if matches!(
+                    summary,
+                    SummarySpec::ProfileConfidenceSet { .. }
+                        | SummarySpec::GradientActivity { .. }
+                        | SummarySpec::FisherRadialAudit { .. }
+                ) {
+                    return Err(
+                        "profile_confidence_set, gradient_activity and fisher_radial_audit are defined for the negative log likelihood evaluand only"
+                            .into(),
+                    );
+                }
+            }
         }
         match self.design {
             DesignSpec::TensorGrid {

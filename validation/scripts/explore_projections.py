@@ -47,7 +47,7 @@ den = report["denominators"]
 # ---- independent recomputation from the point table --------------------------------------------
 axes = report["axes"]
 vals = np.array([p["axis_values"] for p in points])
-nll = np.array([np.nan if p["nll"] is None else p["nll"] for p in points])
+nll = np.array([np.nan if p["value"] is None else p["value"] for p in points])
 failed = np.array([p["status"] == "evaluation_failed" for p in points])
 
 
@@ -65,9 +65,9 @@ for i, ax in enumerate(proj["axes"]):
         ok = m & ~failed
         assert cell["evaluated"] == ok.sum()
         if ok.any():
-            worst = max(worst, abs(cell["min_nll"] - nll[ok].min()), abs(cell["mean_nll"] - nll[ok].mean()))
+            worst = max(worst, abs(cell["min_value"] - nll[ok].min()), abs(cell["mean_value"] - nll[ok].mean()))
         else:
-            assert cell["min_nll"] is None
+            assert cell["min_value"] is None
 for pair in proj["pairs"]:
     i = [a["coordinate"] for a in axes].index(pair["x"])
     j = [a["coordinate"] for a in axes].index(pair["y"])
@@ -79,7 +79,7 @@ for pair in proj["pairs"]:
             assert cell["points"] == m.sum()
             ok = m & ~failed
             if ok.any():
-                worst = max(worst, abs(cell["min_nll"] - nll[ok].min()))
+                worst = max(worst, abs(cell["min_value"] - nll[ok].min()))
 assert worst < 1e-12, worst
 assert sum(c["points"] for c in proj["axes"][0]["cells"]) == den["attempted"]
 
@@ -88,8 +88,8 @@ style.use()
 fig, ax = plt.subplots(2, 3, figsize=(12, 7))
 for i, a in enumerate(proj["axes"]):
     mid = 0.5 * (np.array(a["edges"][:-1]) + np.array(a["edges"][1:])) - axes[i]["anchor_value"]
-    mn = [np.nan if c["min_nll"] is None else c["min_nll"] for c in a["cells"]]
-    mean = [np.nan if c["mean_nll"] is None else c["mean_nll"] for c in a["cells"]]
+    mn = [np.nan if c["min_value"] is None else c["min_value"] for c in a["cells"]]
+    mean = [np.nan if c["mean_value"] is None else c["mean_value"] for c in a["cells"]]
     ax[0, i].plot(mid, mean, "o-", color=style.ORANGE, label="cell mean")
     ax[0, i].plot(mid, mn, "o-", color=style.TEAL, label="cell minimum")
     ax[0, i].set_xlabel(f"{a['coordinate']} offset from anchor")
@@ -97,7 +97,7 @@ for i, a in enumerate(proj["axes"]):
     if i == 0:
         ax[0, i].legend(fontsize=8)
 for k, pair in enumerate(proj["pairs"]):
-    grid = np.array([np.nan if c["min_nll"] is None else c["min_nll"] for c in pair["cells"]]).reshape(BINS, BINS)
+    grid = np.array([np.nan if c["min_value"] is None else c["min_value"] for c in pair["cells"]]).reshape(BINS, BINS)
     im = ax[1, k].imshow(grid.T, origin="lower", aspect="auto", cmap="viridis",
                          extent=[pair["x_edges"][0], pair["x_edges"][-1], pair["y_edges"][0], pair["y_edges"][-1]])
     ax[1, k].set_xlabel(pair["x"])
@@ -109,8 +109,8 @@ fig.savefig(ASSETS / "projections.png", dpi=140)
 
 rows = "\n".join(
     f"| {a['coordinate']} | {k} | {c['points']} | {c['failed']} | "
-    f"{'n/a' if c['min_nll'] is None else format(c['min_nll'], '.4f')} | "
-    f"{'n/a' if c['mean_nll'] is None else format(c['mean_nll'], '.4f')} |"
+    f"{'n/a' if c['min_value'] is None else format(c['min_value'], '.4f')} | "
+    f"{'n/a' if c['mean_value'] is None else format(c['mean_value'], '.4f')} |"
     for a in proj["axes"] for k, c in enumerate(a["cells"])
 )
 (DIR / "projections.md").write_text(f"""# Binned projections (issue #65, stage 5)

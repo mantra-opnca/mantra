@@ -118,7 +118,7 @@ design-sampling:
 
 # Parameter-space surface exploration (issue #65, stages 1-5): `mantra explore` slice vs nuisance profile
 # of log CL on the simple population fixture, cross-checked against the #199 held-parameter fit, and
-# scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md radial.md, projections.md, confounded.md, failures.md, two_axis.md and profile_oracle.md. Under a minute; needs the release binary.
+# scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md radial.md, projections.md, confounded.md, failures.md, two_axis.md, profile_oracle.md and evaluands.md. Under a minute; needs the release binary.
 explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evidence.py .
     cargo build --release -p mantra-explore --example sobol_points
@@ -131,6 +131,7 @@ explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_failures.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_2d.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evaluands.py .
 
 # Issue #65 item 11: simulation linking profile/radial diagnostics to interval coverage (K = 30 replicates x two
 # subject counts, fit + profile + radial audit each, ~4 min). On demand rather than in `just explore`/`just

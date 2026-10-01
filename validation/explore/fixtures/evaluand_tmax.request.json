@@ -1,0 +1,63 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.4,
+        "max": 0.4
+      }
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "held_at_anchor"
+  },
+  "evaluands": [
+    {
+      "id": "tmax_simple_01",
+      "kind": "derived_metric",
+      "derived_metric": {
+        "request": {
+          "schema_version": "mantra.derived-metric-request/v1alpha1",
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 200.0
+            },
+            "event_side": "after"
+          },
+          "metrics": [
+            {
+              "id": "auc",
+              "kind": "integral"
+            },
+            {
+              "id": "tmax",
+              "kind": "time_of_maximum",
+              "tie": "first"
+            }
+          ],
+          "population": {
+            "kind": "typical"
+          }
+        },
+        "metric": "tmax",
+        "subject": "simple-01",
+        "quantity": "time"
+      }
+    }
+  ],
+  "design": {
+    "kind": "tensor_grid",
+    "points_per_axis": 9
+  },
+  "summaries": []
+}

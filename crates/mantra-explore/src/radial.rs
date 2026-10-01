@@ -334,12 +334,12 @@ pub(crate) fn audit(input: AuditInput<'_>, points: &[PointRecord]) -> FisherRadi
                         && (tag_dir.is_none() || t.radius == input.radii[k])
                 })
             })
-            .map(|p| (p.nll.unwrap_or(f64::NAN), p.nll.is_some()))
+            .map(|p| (p.value.unwrap_or(f64::NAN), p.value.is_some()))
     };
     let center = points
         .iter()
         .find(|p| p.radial.as_ref().is_some_and(|t| t.direction.is_none()));
-    let f0 = center.and_then(|p| p.nll);
+    let f0 = center.and_then(|p| p.value);
     let at = |dir: usize, sign: i8, k: usize| -> Option<f64> {
         value(Some(dir), sign, k).and_then(|(v, ok)| ok.then_some(v))
     };

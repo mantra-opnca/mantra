@@ -115,9 +115,9 @@ sreq["axes"][0] = {"coordinate": "log_CL", "range": {"kind": "chart_offset_from_
 simple_rep, simple_prof = run(FIX / "simple.model.json", FIX / "unconfounded_profile.request.json")
 
 x = [p["axis_values"][0] - held[6]["axis_values"][0] for p in held]
-h = [p["nll"] for p in held]
-pr = [p["nll"] for p in prof]
-sp = [p["nll"] for p in simple_prof]
+h = [p["value"] for p in held]
+pr = [p["value"] for p in prof]
+sp = [p["value"] for p in simple_prof]
 spread = max(pr) - min(pr)
 held_rise = max(h) - min(h)
 simple_rise = max(sp) - min(sp)

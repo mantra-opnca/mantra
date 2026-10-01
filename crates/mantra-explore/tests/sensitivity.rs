@@ -38,6 +38,8 @@ fn request(
         evaluands: vec![EvaluandSpec {
             id: "f".into(),
             kind: EvaluandKind::LaplaceContinuousObservedNll,
+            metric: None,
+            derived_metric: None,
         }],
         design,
         summaries,
@@ -411,7 +413,7 @@ fn gradient_failures_are_counted_not_dropped() {
     assert!(out
         .points
         .iter()
-        .any(|p| p.gradient_failure.is_some() && p.nll.is_some()));
+        .any(|p| p.gradient_failure.is_some() && p.value.is_some()));
 }
 
 #[test]

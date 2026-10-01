@@ -35,7 +35,7 @@
       0.0,
       0.07499999999999998
     ],
-    "nll": -26.765215320985796,
+    "value": -26.765215320985796,
     "failure": null
   },
   "coordinate_labels": [
@@ -104,7 +104,9 @@
     "attempted": 13,
     "successful": 13,
     "failed": 0,
-    "profile_not_converged": 0
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
   },
   "summaries": [
     {
@@ -128,6 +130,6 @@
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
     "rows": 13,
-    "sha256": "cd029eae3c5562a9c7288c7a0efe8bb61ed26df6b14a0811d4790f81263e8a79"
+    "sha256": "c763ae9682b28267da381c968fcee305701f43cacd6e48742596fcda40bc7496"
   }
 }

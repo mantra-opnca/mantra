@@ -420,8 +420,18 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let mut values = self.metric_values_at(coordinates)?;
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    /// The metric matrix at `coordinates` exactly as the declared kind produces it: no ridge and
+    /// no positive-definiteness check, so an indefinite observed Hessian is returned as it is
+    /// (`metric_at` rejects it). Used by surface exploration to report spectral functionals of
+    /// a metric that may legitimately be indefinite away from the optimum.
+    pub fn metric_values_at(&self, coordinates: &[f64]) -> Result<Vec<Vec<f64>>> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let mut values = match self.kind {
+        let values = match self.kind {
             // Issue #175: for a `population_mixture` plan, dispatch to the class-marginalized
             // closure instead — the exact same already-FD-validated observed Hessian `Rtr`/`Bfgs`/
             // `Lbfgs`/`Rbfgs`/`NaturalGradient`/`Fisher` fitting already uses, including its weight
@@ -554,8 +564,7 @@ impl<'a> PopulationMetricField<'a> {
                 block_diagonal(&[fixed, residual, omega])
             }
         };
-        apply_relative_ridge(&mut values, self.ridge);
-        MetricTensor::new(values)
+        Ok(values)
     }
 
     pub fn metric_jet(&self, derivative_step: f64) -> Result<MetricJet> {

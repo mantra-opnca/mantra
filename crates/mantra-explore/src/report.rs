@@ -41,8 +41,8 @@ pub struct AnchorRecord {
     pub kind: String,
     pub coordinates: Vec<f64>,
     pub natural_values: Vec<f64>,
-    /// `laplace_continuous_observed_nll` at the anchor, or the failure that prevented it.
-    pub nll: Option<f64>,
+    /// The evaluand's value at the anchor, or the failure that prevented it.
+    pub value: Option<f64>,
     pub failure: Option<String>,
 }
 
@@ -123,7 +123,7 @@ pub struct PointRecord {
     pub role: Option<String>,
     pub axis_values: Vec<f64>,
     pub status: PointStatus,
-    pub nll: Option<f64>,
+    pub value: Option<f64>,
     /// Full chart coordinates at the evaluated point (the nuisance optimum for a profile).
     pub coordinates: Option<Vec<f64>>,
     pub natural_values: Option<Vec<f64>>,
@@ -158,7 +158,7 @@ pub struct StartOutcome {
     pub label: String,
     /// `converged`, `at_bound`, `not_converged` or `evaluation_failed`.
     pub status: String,
-    pub nll: Option<f64>,
+    pub value: Option<f64>,
     pub gradient_max_norm: Option<f64>,
     pub iterations: usize,
     pub evaluations: usize,
@@ -208,7 +208,7 @@ pub enum SummaryResult {
 pub struct ProjectionsResult {
     pub evaluand: String,
     pub bins: usize,
-    /// What a cell's `min_nll`/`mean_nll` are: over the evaluated points in the cell, with the
+    /// What a cell's `min_value`/`mean_value` are: over the evaluated points in the cell, with the
     /// failed points counted beside them (never imputed). Under `profiled` treatment each value is
     /// already a profile over the nuisance coordinates; under `held_at_anchor` it is a slice value.
     pub reading: String,
@@ -242,8 +242,8 @@ pub struct ProjectionCell {
     pub points: usize,
     pub failed: usize,
     pub evaluated: usize,
-    pub min_nll: Option<f64>,
-    pub mean_nll: Option<f64>,
+    pub min_value: Option<f64>,
+    pub mean_value: Option<f64>,
     pub min_point_id: Option<usize>,
 }
 

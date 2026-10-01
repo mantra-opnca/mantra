@@ -36,11 +36,21 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 
 ## Stage 1 decisions (implemented)
 
-* **Evaluand taxonomy.** `evaluands[].kind` is a closed enum. Stage 1 has one:
-  `laplace_continuous_observed_nll` -- the observed-data `LaplaceContinuous` population negative log
-  likelihood with each subject's conditional modes re-solved at every point (no anchor modes are
-  reused). Information functionals, predictions/#64 metrics, geometry quantities and #66 criteria
-  are deferred and are *rejected*, not approximated. The report never emits a bare `value`.
+* **Evaluand taxonomy.** `evaluands[].kind` is a closed enum and a request has exactly one evaluand; every report
+  states it, its random-effect treatment and the chart, and the point table's `value` is that evaluand's value
+  (never a bare number). `laplace_continuous_observed_nll` is the observed-data `LaplaceContinuous` population
+  negative log likelihood with each subject's conditional modes re-solved at every point (no anchor modes are
+  reused). `metric_log_determinant` and `metric_min_eigenvalue` (D- and E-optimality functionals) are spectral
+  functionals of a declared full-dimension metric in the model's chart coordinates; the `metric` field is required
+  (`expected_block_product`, the optimizer's, or `observed_laplace_hessian`, the exact observed Hessian) and is never
+  defaulted. A log-determinant is not invariant to reparameterization (a chart change shifts it by the log-Jacobian);
+  where the metric is not positive definite the log-determinant is an `evaluation_failed` row, while the minimum
+  eigenvalue is reported (negative when indefinite) because that is itself the finding. `derived_metric` reads one
+  #64 derived metric (value or time) of one named subject under the typical realisation (`population: typical`,
+  eta exactly zero, no noise); a non-`ok` metric status is a failed row. Non-NLL evaluands run held-at-anchor or at a
+  materialized point over any box design; profiling, Wilks sets, `gradient_activity` and the radial audit are defined
+  for the negative log likelihood and are explicit errors for the others. #66 decision criteria are not evaluands:
+  `mantra decision` consumes this substrate (shared Sobol' generator) and keeps decisions out of the model.
 * **Coordinates and charts.** An axis names a label from the model's own chart-coordinate order
   (`log_CL`, `omega_log_cholesky_1_0`, ...; the report echoes the full list). Ranges are declared in
   chart coordinates, either absolute or as an offset from the anchor. Covariance axes are entries of

@@ -78,12 +78,12 @@ def explore(path, name, fit):
 def rederive(report, points):
     """q recomputed from the raw point table, independent of the Rust summary code."""
     audit = report["summaries"][0]
-    f0 = next(p["nll"] for p in points if p["radial"]["direction"] is None)
+    f0 = next(p["value"] for p in points if p["radial"]["direction"] is None)
     worst = 0.0
     for d, direction in enumerate(audit["directions"]):
         for entry in direction["entries"]:
             r = entry["radius"]
-            f = {s: next((p["nll"] for p in points if p["radial"]["direction"] == d
+            f = {s: next((p["value"] for p in points if p["radial"]["direction"] == d
                           and p["radial"]["sign"] == s and p["radial"]["radius"] == r), None)
                  for s in (1, -1)}
             for key, val in (("q_plus", None if f[1] is None else 2 * (f[1] - f0) / r**2),

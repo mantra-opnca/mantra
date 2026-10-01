@@ -26,8 +26,8 @@
           },
           "type": "array"
         },
-        "nll": {
-          "description": "`laplace_continuous_observed_nll` at the anchor, or the failure that prevented it.",
+        "value": {
+          "description": "The evaluand's value at the anchor, or the failure that prevented it.",
           "format": "double",
           "type": [
             "number",
@@ -366,14 +366,7 @@
           "minimum": 0,
           "type": "integer"
         },
-        "mean_nll": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "min_nll": {
+        "mean_value": {
           "format": "double",
           "type": [
             "number",
@@ -385,6 +378,13 @@
           "minimum": 0,
           "type": [
             "integer",
+            "null"
+          ]
+        },
+        "min_value": {
+          "format": "double",
+          "type": [
+            "number",
             "null"
           ]
         },
@@ -934,7 +934,7 @@
               "type": "array"
             },
             "reading": {
-              "description": "What a cell's `min_nll`/`mean_nll` are: over the evaluated points in the cell, with the\nfailed points counted beside them (never imputed). Under `profiled` treatment each value is\nalready a profile over the nuisance coordinates; under `held_at_anchor` it is a slice value.",
+              "description": "What a cell's `min_value`/`mean_value` are: over the evaluated points in the cell, with the\nfailed points counted beside them (never imputed). Under `profiled` treatment each value is\nalready a profile over the nuisance coordinates; under `held_at_anchor` it is a slice value.",
               "type": "string"
             }
           },

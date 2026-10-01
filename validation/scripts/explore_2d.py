@@ -69,7 +69,7 @@ prof_rep, prof = run(request("profiled", "two_axis_profile.request.json"))
 held_rep, held = run(request("held_at_anchor", "two_axis_held.request.json"))
 den = prof_rep["denominators"]
 assert den["requested"] == N * N == den["attempted"] and den["failed"] == 0 and den["profile_not_converged"] == 0
-assert max(p["nll"] - h["nll"] for p, h in zip(prof, held)) <= 1e-6, "profile above held slice"
+assert max(p["value"] - h["value"] for p, h in zip(prof, held)) <= 1e-6, "profile above held slice"
 
 # ---- independent held-fit at three cells ---------------------------------------------------------
 model = json.loads((FIX / "simple.model.json").read_text())
@@ -90,8 +90,8 @@ for k in (0, 24, 40):
     mantra("fit", mp, FIX / "simple.events.json", "--held-request", held_req, "--max-iterations", 300,
            "--output", out)
     fit_obj = json.loads(out.read_text())["objective"]
-    worst = max(worst, abs(fit_obj - pt["nll"]))
-    rows.append((k, math.exp(pt["axis_values"][0]), math.exp(pt["axis_values"][1]), pt["nll"], fit_obj))
+    worst = max(worst, abs(fit_obj - pt["value"]))
+    rows.append((k, math.exp(pt["axis_values"][0]), math.exp(pt["axis_values"][1]), pt["value"], fit_obj))
 assert worst < 1e-3, f"2D profile vs held-fit disagreement {worst}"
 
 # ---- the set -------------------------------------------------------------------------------------
@@ -99,7 +99,7 @@ s = prof_rep["summaries"][0]
 assert s["degrees_of_freedom"] == 2
 assert abs(s["threshold"] - chi2.ppf(0.95, 2) / 2) < 1e-6
 ref = s["reference_minimum"]
-n_in = sum(1 for p in prof if p["nll"] - ref <= s["threshold"])
+n_in = sum(1 for p in prof if p["value"] - ref <= s["threshold"])
 assert n_in == s["points_in_set"], (n_in, s["points_in_set"])
 
 style.use()
@@ -110,7 +110,7 @@ for ax, pts, title in ((axs[0], held, "held at anchor"), (axs[1], prof, "nuisanc
     z = np.full((N, N), np.nan)
     for p in pts:
         i, j = p["grid_index"]
-        z[j, i] = p["nll"] - ref
+        z[j, i] = p["value"] - ref
     im = ax.imshow(z, origin="lower", extent=(xs[0], xs[-1], ys[0], ys[-1]), aspect="auto", cmap="viridis_r")
     ax.contour(xs, ys, z, levels=[s["threshold"]], colors="white")
     ax.set_title(f"{title} (white: 95% set)")
