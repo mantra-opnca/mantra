@@ -215,19 +215,22 @@ pub fn document(seed: u64, subjects: usize, weights: Weights) -> Value {
 }
 
 pub fn population(weights: Weights) -> (SegmentedPopulation, ExecutableModelPlan) {
+    population_from(weights, CL, 0.3)
+}
+
+pub fn population_from(
+    weights: Weights,
+    start_cl: f64,
+    start_theta: f64,
+) -> (SegmentedPopulation, ExecutableModelPlan) {
     let events = document(SEED, SUBJECTS, weights);
     let document = load_event_document(&serde_json::to_vec(&events).unwrap())
         .unwrap()
         .document;
     let population = compile_event_document(&document).unwrap();
-    // The start is well off on `theta` (the parameter the covariate series informs) and doubled on
-    // the residual SD, but at the true `CL`: from a `CL` start 30% high the occasion fit stops at
-    // objective 203 against 194 from here (`CL` 5.07, `Omega` 0.062 against 4.26, 0.026, both
-    // reported as converged), a start sensitivity of the outer optimizer along the `CL`-`Omega`
-    // valley that this fixture shares with an exact-weight fit and that does not involve the
-    // covariate handling.
+    // The caller picks the start; the residual SD always starts doubled.
     let plan = mantra_model::load_model_package(
-        &serde_json::to_vec(&model(CL, 0.3, 2.0 * SIGMA)).unwrap(),
+        &serde_json::to_vec(&model(start_cl, start_theta, 2.0 * SIGMA)).unwrap(),
     )
     .unwrap()
     .package
@@ -268,7 +271,11 @@ pub struct FitSummary {
 }
 
 pub fn fit(weights: Weights) -> FitSummary {
-    let (data, plan) = population(weights);
+    fit_from(weights, CL, 0.3)
+}
+
+pub fn fit_from(weights: Weights, start_cl: f64, start_theta: f64) -> FitSummary {
+    let (data, plan) = population_from(weights, start_cl, start_theta);
     let fit = fit_trust_region_occasion_experimental(
         &plan,
         &data,
@@ -279,7 +286,10 @@ pub fn fit(weights: Weights) -> FitSummary {
         },
         &OccasionFitConfig {
             fit: FitConfig {
-                max_iterations: 400,
+                max_iterations: std::env::var("MANTRA_246_ITERS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(400),
                 gradient_tolerance: 1e-3,
                 ..FitConfig::default()
             },

@@ -16,10 +16,12 @@
 //! (`mantra_engine::occasion_population::evaluate_population_occasion_aware`). Its quadratic model
 //! uses the exact conditional-term implicit-function-theorem Hessian and the conditional-term
 //! envelope gradient from `mantra_information::population_occasion_laplace_nll_closure`, plus the
-//! Laplace log-determinant gradient by the declared [`LogdetGradientCandidate`]; the
-//! log-determinant's *curvature* is excluded from the model (Research Question A of
+//! Laplace log-determinant gradient by the declared [`LogdetGradientCandidate`]. The
+//! log-determinant's *curvature* has no analytic backend (Research Question A of
 //! `validation/iov_fitting/README.md`, still open — see
-//! `validation/occasion_logdet_backend_spike/README.md`). Because acceptance uses the exact
+//! `validation/occasion_logdet_backend_spike/README.md`); it enters the model as a symmetric-rank-one
+//! secant correction built from the change of the log-determinant gradient over accepted steps
+//! (issue #246: without it the trust region crawled along the CL-Omega valley). Because acceptance uses the exact
 //! objective, the model's approximations affect the path, never the estimand. `fit_rtr`'s
 //! Steihaug-Toint solver, curvature-disagreement fallback, and radius rule are reused unchanged;
 //! the metric (issue #52 Stage 4 Gate B; the Rho diagonal block added by issue #81 Stage 2a
@@ -48,7 +50,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rbfgs::riemannian_inner_product;
 use crate::rtr::{
-    cauchy_point_fallback, curvature_disagreement_ratio, steihaug_toint_tcg,
+    cauchy_point_fallback, curvature_disagreement_ratio, rtr_plateau_converged, steihaug_toint_tcg,
     update_trust_region_radius, DenseHessianAction, CURVATURE_DISAGREEMENT_CEILING,
 };
 use crate::{
@@ -296,6 +298,9 @@ fn chart_to_theta(i: usize, p: usize, o: usize, k: usize, u: usize, r: usize) ->
 struct Derivatives {
     gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
+    /// The Laplace log-determinant's gradient alone, in chart order: the secant pair for the
+    /// curvature the conditional-term `hessian` omits (issue #246).
+    logdet_gradient: Vec<f64>,
     /// Per subject: accepted mode and `d(x_hat)/d(theta)` in theta order.
     sensitivities: Vec<(SubjectId, Vec<f64>, Vec<Vec<f64>>)>,
 }
@@ -379,10 +384,16 @@ fn derivatives_at(
     }
     let theta_hessian = &closure.conditional_hessian.information.values;
     let mut gradient = vec![0.0; d];
+    let mut logdet_gradient = vec![0.0; d];
     let mut hessian = vec![vec![0.0; d]; d];
     for i in 0..d {
         let ti = chart_to_theta(i, p, o, k, u, r);
         gradient[i] = theta_gradient[ti];
+        logdet_gradient[i] = closure
+            .subjects
+            .iter()
+            .map(|s| s.logdet_gradient[ti])
+            .sum::<f64>();
         for j in 0..d {
             hessian[i][j] = theta_hessian[ti][chart_to_theta(j, p, o, k, u, r)];
         }
@@ -402,10 +413,35 @@ fn derivatives_at(
         Derivatives {
             gradient,
             hessian,
+            logdet_gradient,
             sensitivities,
         },
         closure,
     ))
+}
+
+/// Symmetric-rank-one update of `b`, the secant model of the log-determinant's curvature, from the
+/// step `s` and the change `y` of the log-determinant gradient over it (issue #246). The
+/// conditional-term Hessian omits that curvature, so along a flat valley (where it dominates) the
+/// quadratic model over-predicts the step and the trust region stays small for thousands of
+/// iterations. SR1, not BFGS, because the log-determinant's Hessian is not positive definite; the
+/// update is skipped when its denominator is unreliable.
+fn sr1_update(b: &mut [Vec<f64>], s: &[f64], y: &[f64]) {
+    let d = s.len();
+    let r: Vec<f64> = (0..d)
+        .map(|i| y[i] - b[i].iter().zip(s).map(|(bij, sj)| bij * sj).sum::<f64>())
+        .collect();
+    let denom: f64 = r.iter().zip(s).map(|(ri, si)| ri * si).sum();
+    let rn = r.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let sn = s.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if !(denom.is_finite()) || denom.abs() < 1e-8 * rn * sn || sn == 0.0 {
+        return;
+    }
+    for i in 0..d {
+        for j in 0..d {
+            b[i][j] += r[i] * r[j] / denom;
+        }
+    }
 }
 
 /// The predicted seeds for a trial at `candidate` from the last accepted point `base`.
@@ -511,6 +547,7 @@ pub fn fit_trust_region_occasion_experimental(
         .abs()
         .sqrt();
 
+    let mut logdet_curvature = vec![vec![0.0; x_k.len()]; x_k.len()];
     let mut delta = fit.initial_step.max(1.0);
     let delta_max = 100.0;
     let delta_min = 1e-12;
@@ -536,9 +573,13 @@ pub fn fit_trust_region_occasion_experimental(
         }
         let radius_this_iteration = delta;
         let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-        let action = DenseHessianAction {
-            h_euc: &derivatives.hessian,
-        };
+        let h_model: Vec<Vec<f64>> = derivatives
+            .hessian
+            .iter()
+            .zip(&logdet_curvature)
+            .map(|(hr, br)| hr.iter().zip(br).map(|(h, b)| h + b).collect())
+            .collect();
+        let action = DenseHessianAction { h_euc: &h_model };
         let grad_norm_sq = grad_norm * grad_norm;
         let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &action)?;
         let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
@@ -610,6 +651,8 @@ pub fn fit_trust_region_occasion_experimental(
                     step_accepted = true;
                     model = candidate_model;
                     coordinates = candidate_coords;
+                    let step_vec: Vec<f64> =
+                        candidate_x.iter().zip(&x_k).map(|(c, x)| c - x).collect();
                     x_k = candidate_x;
                     current_obj = candidate_obj;
                     current_eval = candidate_eval;
@@ -632,6 +675,13 @@ pub fn fit_trust_region_occasion_experimental(
                     {
                         closure.record_modes(&mut cache);
                     }
+                    let logdet_change: Vec<f64> = next
+                        .logdet_gradient
+                        .iter()
+                        .zip(&derivatives.logdet_gradient)
+                        .map(|(n, o)| n - o)
+                        .collect();
+                    sr1_update(&mut logdet_curvature, &step_vec, &logdet_change);
                     derivatives = next;
                     let seeds_for_metric = cache_ref(&cache);
                     let (next_g, next_lower) = assemble_occasion_metric(
@@ -701,10 +751,10 @@ pub fn fit_trust_region_occasion_experimental(
             converged = true;
             break;
         }
-        if step_accepted
-            && actual_reduction.abs() <= fit.objective_tolerance * (1.0 + current_obj.abs())
-            && grad_norm < fit.gradient_tolerance * fit.plateau_gradient_multiplier
-        {
+        // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction
+        // rule with no step gate declared convergence at gradient norm ~0.1 against a 1e-3
+        // tolerance, stopping along the CL-Omega valley at start-dependent objectives).
+        if rtr_plateau_converged(step_accepted, actual_reduction, step_norm, grad_norm, fit) {
             converged = true;
             break;
         }

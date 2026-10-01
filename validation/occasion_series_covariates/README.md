@@ -57,10 +57,14 @@ Both controls double the residual SD and are worse by 250-280 objective units: t
 swing they never see has nowhere to go but the residual. Their `theta` is *not* reliably worse (the
 between-subject baselines also inform it), so none is claimed.
 
-**Start sensitivity, not caused by this change.** From a `CL` start 30% high the same exact-weight
-fit stopped at objective 203 (`CL` 5.07, `Omega` 0.062) and was reported converged, against 194 from a
-start at the true `CL`. The `CL`-`Omega` valley is flat enough that the outer optimizer stops short of
-it; the fit from the true `CL` therefore starts there, and `theta` and `SIGMA` start well off.
+**Start sensitivity (issue #246, resolved).** The occasion fit used to stop at start-dependent
+objectives (203 from a `CL` start 30% high, 194 from the true `CL`; `CL` 5.07 against 4.26) and report
+converged, with gradient norms near 0.1 against the 1e-3 tolerance. Two causes: its plateau stop had no
+step-size gate (it now shares `rtr_plateau_converged` with `fit_rtr`), and the quadratic model omitted
+the Laplace log-determinant's curvature, so honest fits crawled along the `CL`-`Omega` valley for
+thousands of iterations (a secant correction now supplies it). From every start tried (`CL` 2.8-5.2,
+`theta` 0.3-0.75) the fit converges on the gradient test in 12-25 iterations to objective 193.759
+(`CL` 4.179, `Omega` 0.0261), asserted by `the_occasion_fit_reaches_the_same_optimum_from_different_starts`.
 
 ## Not covered
 
