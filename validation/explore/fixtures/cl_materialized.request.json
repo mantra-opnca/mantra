@@ -1,0 +1,72 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "materialized_point",
+    "values": [
+      {
+        "coordinate": "log_V",
+        "value": 2.821999642211429
+      },
+      {
+        "coordinate": "log_Ka",
+        "value": 0.02761741798109044
+      },
+      {
+        "coordinate": "log_SIGMA_ADD",
+        "value": -3.6611114078236286
+      },
+      {
+        "coordinate": "log_SIGMA_PROP",
+        "value": -2.965403773527871
+      },
+      {
+        "coordinate": "omega_log_cholesky_0_0",
+        "value": -1.8470545342842164
+      },
+      {
+        "coordinate": "omega_log_cholesky_1_0",
+        "value": 0.09314915657396189
+      },
+      {
+        "coordinate": "omega_log_cholesky_1_1",
+        "value": -2.0613069262126924
+      },
+      {
+        "coordinate": "omega_log_cholesky_2_0",
+        "value": 0.02964266274874195
+      },
+      {
+        "coordinate": "omega_log_cholesky_2_1",
+        "value": -0.09171661441839896
+      },
+      {
+        "coordinate": "omega_log_cholesky_2_2",
+        "value": -1.3416863841283475
+      }
+    ]
+  },
+  "evaluands": [
+    {
+      "id": "population_nll",
+      "kind": "laplace_continuous_observed_nll"
+    }
+  ],
+  "design": {
+    "kind": "tensor_grid",
+    "points_per_axis": 13
+  },
+  "summaries": []
+}

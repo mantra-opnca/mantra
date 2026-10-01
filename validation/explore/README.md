@@ -40,6 +40,11 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 | 8 | 4.64172 | -25.450967631 | -25.450967631 | -3.55e-14 |
 | 12 | 5.66941 | -18.511650109 | -18.511650109 | +1.07e-14 |
 
+* **Materialized point**: nuisance coordinates held at the stated optimum of profile point 3
+  (`nuisance_treatment.kind = materialized_point`, all 10 non-scanned chart coordinates named). The slice value at
+  that grid point equals the profile value (difference +0.00e+00) and no other slice point lies below the
+  profile (min slice - profile = +0.00e+00).
+
 ![slice vs profile](assets/cl_slice_vs_profile.png)
 
 95% Wilks (chi-square, df = 1) threshold 1.9207; reference minimum
@@ -59,7 +64,6 @@ script and states which are done, partial or open (done 7, open 1, partial 3).
 
 ## Scope and limits
 
-Stages 1-4. Not yet implemented (explicit errors or absent): `materialized_point` nuisance treatment,
-non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
+Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.

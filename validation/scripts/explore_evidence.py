@@ -102,6 +102,26 @@ for k in (0, 4, 8, 12):
     nat = json.loads(r.stdout)["objective"]
     chart_worst = max(chart_worst, abs(nat - pt["nll"]))
     chart_rows.append((k, pt["natural_values"][0], pt["nll"], nat, nat - pt["nll"]))
+# materialized_point on the real model: hold the nuisance at a profile optimum's coordinates; the slice
+# value at that grid point must equal the profile value there (the profile optimum *is* that held point).
+labels = prof["coordinate_labels"]
+mat_k = 3
+mat_values = [{"coordinate": l, "value": v} for l, v in zip(labels, profile_pts[mat_k]["coordinates"])
+              if l != "log_CL"]
+mat_request = json.loads((FIX / "cl_held.request.json").read_text())
+mat_request["nuisance_treatment"] = {"kind": "materialized_point", "values": mat_values}
+mat_path = FIX / "cl_materialized.request.json"
+mat_path.write_text(json.dumps(mat_request, indent=2) + "\n")
+mat = explore("cl_materialized.request.json", "cl_materialized.report.json")
+mat_bundle = TMP / "cl_mat.bundle"
+mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", mat_path,
+       "--bundle", mat_bundle, "--overwrite", "--output", REP / "cl_materialized.report.json")
+mat_pts = [json.loads(l) for l in (mat_bundle / "points.ndjson").read_text().splitlines()]
+mat_diff = mat_pts[mat_k]["nll"] - profile_pts[mat_k]["nll"]
+mat_over = min(m["nll"] - p["nll"] for m, p in zip(mat_pts, profile_pts))
+assert abs(mat_diff) < 1e-9, f"materialized slice vs profile at its own point: {mat_diff}"
+assert mat_over >= -1e-6, "a slice at a fixed nuisance point cannot beat the profile"
+assert mat["nuisance_treatment"] == "materialized_point" and mat["denominators"]["failed"] == 0
 assert chart_worst < 1e-8, f"log-chart vs natural-scale objective disagreement {chart_worst}"
 shutil.rmtree(TMP)
 
@@ -168,6 +188,11 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 |---|---|---|---|---|
 {chart_table}
 
+* **Materialized point**: nuisance coordinates held at the stated optimum of profile point {mat_k}
+  (`nuisance_treatment.kind = materialized_point`, all 10 non-scanned chart coordinates named). The slice value at
+  that grid point equals the profile value (difference {mat_diff:+.2e}) and no other slice point lies below the
+  profile (min slice - profile = {mat_over:+.2e}).
+
 ![slice vs profile](assets/cl_slice_vs_profile.png)
 
 95% Wilks (chi-square, df = {s['degrees_of_freedom']}) threshold {s['threshold']:.4f}; reference minimum
@@ -187,8 +212,7 @@ script and states which are done, partial or open ({', '.join(f"{k} {v}" for k, 
 
 ## Scope and limits
 
-Stages 1-4. Not yet implemented (explicit errors or absent): `materialized_point` nuisance treatment,
-non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
+Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.
 """)

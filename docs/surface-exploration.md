@@ -49,7 +49,9 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   `--fit-report`; the CLI refuses a mismatch so provenance cannot be mislabeled).
 * **Nuisance treatment.** `held_at_anchor`; `profiled` (axis coordinates fixed, all other chart
   coordinates re-optimized by a deterministic quasi-Newton with finite-difference chart gradients,
-  single start, optional neighbor warm start). `materialized_point` is not yet implemented.
+  single start, optional neighbor warm start); `materialized_point` (every non-scanned chart coordinate is
+  held at a caller-stated chart value, each named exactly once -- nothing is filled in from the anchor; each point
+  record carries the full coordinates; not supported with `fisher_radial`, which is anchored at the model/fit point).
 * **Profile policy.** Warm starts are a performance policy only: final values must agree with cold
   starts within the gradient tolerance (tested). A point that does not meet the gradient tolerance
   is `profile_not_converged` -- kept, flagged, and counted, never dropped. Only a converged optimum seeds

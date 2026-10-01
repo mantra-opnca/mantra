@@ -286,9 +286,59 @@ pub fn explore_surface_with(
         }
     }
     let profile = match &request.nuisance_treatment {
-        NuisanceTreatment::HeldAtAnchor => None,
+        NuisanceTreatment::HeldAtAnchor | NuisanceTreatment::MaterializedPoint { .. } => None,
         NuisanceTreatment::Profiled { profile } => Some(profile.clone()),
     };
+    // The point the unscanned coordinates are held at: the anchor, or a caller-stated point in
+    // which every nuisance coordinate is named exactly once.
+    let mut held_base = ctx.anchor.clone();
+    if let NuisanceTreatment::MaterializedPoint { values } = &request.nuisance_treatment {
+        let mut seen = vec![false; ctx.coordinate_labels.len()];
+        for v in values {
+            let index = ctx
+                .coordinate_labels
+                .iter()
+                .position(|l| l == &v.coordinate)
+                .ok_or_else(|| {
+                    format!(
+                        "materialized_point coordinate {:?} is not a model chart coordinate; available: {:?}",
+                        v.coordinate, ctx.coordinate_labels
+                    )
+                })?;
+            if axes.iter().any(|a| a.coordinate_index == index) {
+                return Err(format!(
+                    "materialized_point names {:?}, which is a scanned axis, not a nuisance coordinate",
+                    v.coordinate
+                ));
+            }
+            if seen[index] {
+                return Err(format!(
+                    "materialized_point names {:?} more than once",
+                    v.coordinate
+                ));
+            }
+            if !v.value.is_finite() {
+                return Err(format!(
+                    "materialized_point value for {:?} must be finite",
+                    v.coordinate
+                ));
+            }
+            seen[index] = true;
+            held_base[index] = v.value;
+        }
+        let missing: Vec<&str> = ctx
+            .coordinate_labels
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !seen[*i] && !axes.iter().any(|a| a.coordinate_index == *i))
+            .map(|(_, l)| l.as_str())
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!(
+                "materialized_point must state every non-scanned coordinate; missing {missing:?}"
+            ));
+        }
+    }
 
     let mut chart_bounds = vec![(f64::NEG_INFINITY, f64::INFINITY); ctx.coordinate_labels.len()];
     if let Some(p) = &profile {
@@ -538,7 +588,7 @@ pub fn explore_surface_with(
                 );
             }
             let anchor_start = {
-                let mut start = ctx.anchor.clone();
+                let mut start = held_base.clone();
                 for (axis, value) in axes.iter().zip(&plan.axis_values) {
                     start[axis.coordinate_index] = *value;
                 }
@@ -842,6 +892,7 @@ pub fn explore_surface_with(
         nuisance_treatment: match &request.nuisance_treatment {
             NuisanceTreatment::HeldAtAnchor => "held_at_anchor".into(),
             NuisanceTreatment::Profiled { .. } => "profiled".into(),
+            NuisanceTreatment::MaterializedPoint { .. } => "materialized_point".into(),
         },
         random_effect_treatment: ctx.random_effect_treatment.clone(),
         evaluands: request

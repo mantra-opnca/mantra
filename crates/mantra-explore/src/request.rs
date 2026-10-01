@@ -64,6 +64,19 @@ pub enum NuisanceTreatment {
         #[serde(default)]
         profile: ProfilePolicy,
     },
+    /// Scanned coordinates vary; every other chart coordinate is held at a caller-stated point
+    /// instead of the anchor (e.g. a previous profile's optimum). Every non-scanned coordinate
+    /// must be listed exactly once: nothing is filled in from the anchor silently.
+    MaterializedPoint { values: Vec<NuisanceValue> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NuisanceValue {
+    /// A model chart coordinate label that is not a scanned axis.
+    pub coordinate: String,
+    /// Value in that chart coordinate (not the natural scale).
+    pub value: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -375,6 +388,15 @@ impl ExplorationRequest {
                 {
                     return Err(
                         "fisher_radial radii must be non-empty, positive, finite and strictly increasing"
+                            .into(),
+                    );
+                }
+                if matches!(
+                    self.nuisance_treatment,
+                    NuisanceTreatment::MaterializedPoint { .. }
+                ) {
+                    return Err(
+                        "fisher_radial is anchored at the model/fit point and does not support materialized_point; use held_at_anchor or profiled"
                             .into(),
                     );
                 }

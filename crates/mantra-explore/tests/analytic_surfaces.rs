@@ -597,3 +597,59 @@ fn bounds_on_axes_unknown_coordinates_and_empty_boxes_are_rejected() {
         assert!(run(&bounded_request(vec![bound]), &quad, vec![0.0; 3]).is_err());
     }
 }
+
+fn nv(c: &str, v: f64) -> NuisanceValue {
+    NuisanceValue {
+        coordinate: c.into(),
+        value: v,
+    }
+}
+
+#[test]
+fn materialized_point_holds_the_nuisance_at_the_stated_point_not_the_anchor() {
+    // Held at y = 0.7, z = -0.4 the slice in x is 0.5 Hxx x^2 + Hxy x y0 + 0.5 Hyy y0^2 + 0.5 Hzz z0^2.
+    // A materialization that fell back to the anchor (y = z = 0) or re-optimized would miss it.
+    let (y0, z0) = (0.7, -0.4);
+    let out = run(
+        &request(
+            NuisanceTreatment::MaterializedPoint {
+                values: vec![nv("y", y0), nv("z", z0)],
+            },
+            13,
+            vec![],
+        ),
+        &quad,
+        vec![0.0; 3],
+    )
+    .unwrap();
+    assert_eq!(out.report.nuisance_treatment, "materialized_point");
+    for p in &out.points {
+        let x = p.axis_values[0];
+        let exact = 0.5 * H[0][0] * x * x
+            + H[0][1] * x * y0
+            + 0.5 * H[1][1] * y0 * y0
+            + 0.5 * H[2][2] * z0 * z0;
+        assert!((p.nll.unwrap() - exact).abs() < 1e-12, "x = {x}");
+        assert_eq!(p.coordinates.as_ref().unwrap()[1], y0);
+        assert_eq!(p.coordinates.as_ref().unwrap()[2], z0);
+        assert_eq!(p.iterations, 0);
+    }
+}
+
+#[test]
+fn materialized_point_must_state_every_nuisance_coordinate_exactly_once() {
+    let go = |values: Vec<NuisanceValue>| {
+        run(
+            &request(NuisanceTreatment::MaterializedPoint { values }, 3, vec![]),
+            &quad,
+            vec![0.0; 3],
+        )
+        .err()
+        .unwrap_or_default()
+    };
+    assert!(go(vec![nv("y", 1.0)]).contains("missing"));
+    assert!(go(vec![nv("y", 1.0), nv("y", 2.0), nv("z", 0.0)]).contains("more than once"));
+    assert!(go(vec![nv("x", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("scanned axis"));
+    assert!(go(vec![nv("w", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("not a model chart"));
+    assert!(go(vec![nv("y", f64::NAN), nv("z", 0.0)]).contains("finite"));
+}
