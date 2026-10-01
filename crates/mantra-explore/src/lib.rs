@@ -10,6 +10,7 @@ mod minimize;
 mod report;
 mod request;
 mod run;
+mod sensitivity;
 mod sobol;
 
 pub use minimize::{minimize, MinimizeResult, MinimizeSettings};

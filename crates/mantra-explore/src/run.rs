@@ -1,9 +1,11 @@
 use crate::minimize::{minimize, MinimizeSettings};
 use crate::report::*;
 use crate::request::*;
+use crate::sensitivity::{aggregate, failure_indicator, mean_variance, pick_freeze};
 use crate::sobol::ScrambledSobol;
 use mantra_data::SegmentedPopulation;
 use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
+use mantra_information::population_laplace_nll_implicit_adjoint_gradient_cached;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use sha2::{Digest, Sha256};
 
@@ -29,6 +31,8 @@ pub struct SurfaceContext<'a> {
     pub random_effect_treatment: String,
     pub objective: &'a Scalar<'a>,
     pub natural: &'a Vector<'a>,
+    /// Chart gradient of `objective` over *all* coordinates; needed only by `gradient_activity`.
+    pub gradient: Option<&'a Vector<'a>>,
 }
 
 pub fn run_exploration(
@@ -77,6 +81,28 @@ pub fn run_exploration_with(
             .map(|p| p.natural_values)
             .map_err(|e| e.to_string())
     };
+    let gradient = |c: &[f64]| -> Result<Vec<f64>, String> {
+        let candidate = field.apply_coordinates(c).map_err(|e| e.to_string())?;
+        let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
+            &candidate, population, policy, None,
+        )
+        .map_err(|e| e.to_string())?;
+        if !adjoint.failed_subjects.is_empty() {
+            return Err(format!(
+                "adjoint gradient failed for subjects {:?}",
+                adjoint.failed_subjects
+            ));
+        }
+        let g = adjoint.gradient.gradient.values;
+        if g.len() != c.len() {
+            return Err(format!(
+                "adjoint gradient has {} coordinates but the chart has {}",
+                g.len(),
+                c.len()
+            ));
+        }
+        Ok(g)
+    };
     let charts = labels.iter().map(|l| chart_of_label(l)).collect();
     let context = SurfaceContext {
         anchor_kind: match request.anchor {
@@ -96,6 +122,7 @@ pub fn run_exploration_with(
             .into(),
         objective: &objective,
         natural: &natural,
+        gradient: Some(&gradient),
     };
     explore_surface_with(request, &context, lineage, options)
 }
@@ -136,6 +163,7 @@ struct Planned {
     grid_index: Vec<usize>,
     replicate: Option<usize>,
     sequence_index: Option<usize>,
+    role: Option<String>,
     axis_values: Vec<f64>,
 }
 
@@ -161,6 +189,15 @@ pub fn explore_surface_with(
         } => (
             None,
             format!("scrambled_sobol:2^{log2_points}x{replicates}_seed{seed}"),
+        ),
+        DesignSpec::SaltelliSobol {
+            log2_points,
+            replicates,
+            seed,
+            ..
+        } => (
+            None,
+            format!("saltelli_sobol:2^{log2_points}x{replicates}_seed{seed}"),
         ),
     };
     let mut axes = Vec::new();
@@ -236,6 +273,7 @@ pub fn explore_surface_with(
                         grid_index,
                         replicate: None,
                         sequence_index: None,
+                        role: None,
                         axis_values,
                     }
                 })
@@ -258,6 +296,7 @@ pub fn explore_surface_with(
                         grid_index: Vec::new(),
                         replicate: Some(r),
                         sequence_index: Some(i),
+                        role: None,
                         axis_values: u
                             .iter()
                             .zip(&axes)
@@ -268,8 +307,62 @@ pub fn explore_surface_with(
             }
             out
         }
+        DesignSpec::SaltelliSobol {
+            log2_points,
+            replicates,
+            seed,
+            ..
+        } => {
+            let d = axes.len();
+            let n = 1usize << log2_points;
+            let block = n * (d + 2);
+            let scale = |u: &[f64]| -> Vec<f64> {
+                u.iter()
+                    .zip(&axes)
+                    .map(|(u, axis)| axis.min + (axis.max - axis.min) * u)
+                    .collect()
+            };
+            let mut out = Vec::with_capacity(block * replicates);
+            for r in 0..replicates {
+                // One 2d-dimensional scrambled sequence per replicate: A is its first d columns
+                // and B the last d, so the pair is jointly a net (separate scrambles that reuse a
+                // sequence index are *not* independent and bias the indices).
+                let seq = ScrambledSobol::new(2 * d, seed, r as u64, true)?;
+                for sub in 0..d + 2 {
+                    for i in 0..n {
+                        let u = seq.point(i as u64);
+                        let (ua, ub) = (u[..d].to_vec(), u[d..].to_vec());
+                        let (u, role) = match sub {
+                            0 => (ua, "A".to_string()),
+                            1 => (ub, "B".to_string()),
+                            k => {
+                                let mut u = ua;
+                                u[k - 2] = ub[k - 2];
+                                (u, format!("AB:{}", axes[k - 2].coordinate))
+                            }
+                        };
+                        out.push(Planned {
+                            point_id: r * block + sub * n + i,
+                            grid_index: Vec::new(),
+                            replicate: Some(r),
+                            sequence_index: Some(i),
+                            role: Some(role),
+                            axis_values: scale(&u),
+                        });
+                    }
+                }
+            }
+            out
+        }
     };
     let total = planned.len();
+    let want_gradient = request
+        .summaries
+        .iter()
+        .any(|s| matches!(s, SummarySpec::GradientActivity { .. }));
+    if want_gradient && ctx.gradient.is_none() {
+        return Err("gradient_activity needs a surface that provides a gradient".into());
+    }
 
     let mut checkpoint: std::collections::HashMap<usize, &PointRecord> = Default::default();
     for record in &options.resume {
@@ -333,6 +426,20 @@ pub fn explore_surface_with(
                 })
             }
         };
+        let (axis_gradient, gradient_failure) = match (&outcome, want_gradient) {
+            (Ok((x, ..)), true) => match (ctx.gradient.expect("checked"))(x) {
+                Ok(g) => (
+                    Some(
+                        axes.iter()
+                            .map(|a| g[a.coordinate_index])
+                            .collect::<Vec<_>>(),
+                    ),
+                    None,
+                ),
+                Err(e) => (None, Some(e)),
+            },
+            _ => (None, None),
+        };
         let base = |status,
                     nll,
                     coordinates,
@@ -346,6 +453,7 @@ pub fn explore_surface_with(
                 grid_index: plan.grid_index.clone(),
                 replicate: plan.replicate,
                 sequence_index: plan.sequence_index,
+                role: plan.role.clone(),
                 axis_values: plan.axis_values.clone(),
                 status,
                 nll,
@@ -355,6 +463,8 @@ pub fn explore_surface_with(
                 iterations,
                 evaluations,
                 failure,
+                axis_gradient: axis_gradient.clone(),
+                gradient_failure: gradient_failure.clone(),
             }
         };
         match outcome {
@@ -422,14 +532,14 @@ pub fn explore_surface_with(
                 })
                 .collect()
         };
-        match options.threads {
-            Some(n) => rayon::ThreadPoolBuilder::new()
-                .num_threads(n.max(1))
-                .build()
-                .map_err(|e| e.to_string())?
-                .install(work),
-            None => work(),
-        }
+        // Always a dedicated pool: the adjoint gradient and the Laplace objective are deep
+        // call chains that overflow a default 2 MiB worker stack in debug builds.
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(options.threads.map_or(0, |n| n.max(1)))
+            .stack_size(64 << 20)
+            .build()
+            .map_err(|e| e.to_string())?
+            .install(work)
     };
 
     let failed = points
@@ -453,10 +563,35 @@ pub fn explore_surface_with(
     };
     let mut summaries = Vec::new();
     for spec in &request.summaries {
-        let SummarySpec::ProfileConfidenceSet { evaluand, level } = spec;
-        summaries.push(confidence_set(
-            evaluand, *level, &axes, &points, anchor_nll,
-        )?);
+        match spec {
+            SummarySpec::ProfileConfidenceSet { evaluand, level } => {
+                summaries.push(confidence_set(
+                    evaluand, *level, &axes, &points, anchor_nll,
+                )?);
+            }
+            SummarySpec::SobolIndices { evaluand } => {
+                let DesignSpec::SaltelliSobol {
+                    log2_points,
+                    replicates,
+                    ..
+                } = request.design
+                else {
+                    unreachable!("validated")
+                };
+                summaries.push(SummaryResult::SobolIndices(sobol_indices(
+                    evaluand,
+                    &axes,
+                    &points,
+                    1usize << log2_points,
+                    replicates,
+                )));
+            }
+            SummarySpec::GradientActivity { evaluand } => {
+                summaries.push(SummaryResult::GradientActivity(gradient_activity(
+                    evaluand, &axes, &points,
+                )?));
+            }
+        }
     }
 
     let ndjson = point_table_ndjson(&points)?;
@@ -507,6 +642,127 @@ pub fn point_table_ndjson(points: &[PointRecord]) -> Result<String, String> {
         out.push('\n');
     }
     Ok(out)
+}
+
+fn sobol_indices(
+    evaluand: &str,
+    axes: &[ResolvedAxis],
+    points: &[PointRecord],
+    n: usize,
+    replicates: usize,
+) -> SobolIndicesResult {
+    let d = axes.len();
+    let block = n * (d + 2);
+    let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
+    let value = |id: usize| points[id].nll;
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    let mut ab: Vec<Vec<Option<f64>>> = vec![Vec::new(); d];
+    let mut per_replicate = Vec::new();
+    for r in 0..replicates {
+        let at = |sub: usize| (0..n).map(move |i| r * block + sub * n + i);
+        let ra: Vec<Option<f64>> = at(0).map(value).collect();
+        let rb: Vec<Option<f64>> = at(1).map(value).collect();
+        let rab: Vec<Vec<Option<f64>>> = (0..d).map(|k| at(2 + k).map(value).collect()).collect();
+        per_replicate.push(pick_freeze(&ra, &rb, &rab));
+        a.extend(ra);
+        b.extend(rb);
+        for (acc, v) in ab.iter_mut().zip(rab) {
+            acc.extend(v);
+        }
+    }
+    let rows_complete = per_replicate
+        .iter()
+        .flatten()
+        .map(|r| r.rows_complete)
+        .sum();
+    SobolIndicesResult {
+        evaluand: evaluand.into(),
+        estimator: "saltelli_2010_first_order; jansen_total; replicate_mean".into(),
+        measure: "independent_uniform_on_chart_box".into(),
+        replicates,
+        points_per_matrix: n,
+        rows_total: n * replicates,
+        rows_complete,
+        selection_conditioning: "objective indices use only rows whose A, B and every AB point \
+            evaluated; they are conditional on evaluation success. The failure_indicator block \
+            uses every row"
+            .into(),
+        clipping_policy: "raw replicate-mean estimates are reported; *_clipped copies are \
+            clamped to [0, 1] and `clipped` flags any difference (estimator noise, not a \
+            feature of the surface)"
+            .into(),
+        variance: mean_variance(&per_replicate),
+        indices: aggregate(&names, &per_replicate),
+        failure_indicator: failure_indicator(&names, &a, &b, &ab, n),
+    }
+}
+
+fn gradient_activity(
+    evaluand: &str,
+    axes: &[ResolvedAxis],
+    points: &[PointRecord],
+) -> Result<GradientActivityResult, String> {
+    let d = axes.len();
+    let used: Vec<(&PointRecord, &Vec<f64>)> = points
+        .iter()
+        .filter_map(|p| match (p.nll, &p.axis_gradient) {
+            (Some(_), Some(g)) => Some((p, g)),
+            _ => None,
+        })
+        .collect();
+    if used.is_empty() {
+        return Err("no point has both an objective value and a gradient".into());
+    }
+    let n = used.len() as f64;
+    let mut c = nalgebra::DMatrix::<f64>::zeros(d, d);
+    for (_, g) in &used {
+        for i in 0..d {
+            for j in 0..d {
+                c[(i, j)] += g[i] * g[j] / n;
+            }
+        }
+    }
+    let eig = nalgebra::SymmetricEigen::new(c.clone());
+    let mut order: Vec<usize> = (0..d).collect();
+    order.sort_by(|&x, &y| eig.eigenvalues[y].total_cmp(&eig.eigenvalues[x]));
+    let values: Vec<f64> = used.iter().filter_map(|(p, _)| p.nll).collect();
+    let mean = values.iter().sum::<f64>() / n;
+    let value_variance = (used.len() > 1)
+        .then(|| values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0));
+    Ok(GradientActivityResult {
+        evaluand: evaluand.into(),
+        measure: "scrambled Sobol' points, independent uniform on the chart box".into(),
+        gradient: "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
+            objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
+            .into(),
+        coordinates: axes.iter().map(|a| a.coordinate.clone()).collect(),
+        points_total: points.len(),
+        points_used: used.len(),
+        points_gradient_failed: points
+            .iter()
+            .filter(|p| p.nll.is_some() && p.axis_gradient.is_none())
+            .count(),
+        matrix: (0..d)
+            .map(|i| (0..d).map(|j| c[(i, j)]).collect())
+            .collect(),
+        eigenvalues: order.iter().map(|&k| eig.eigenvalues[k]).collect(),
+        eigenvectors: order
+            .iter()
+            .map(|&k| (0..d).map(|i| eig.eigenvectors[(i, k)]).collect())
+            .collect(),
+        dgsm: axes
+            .iter()
+            .enumerate()
+            .map(|(i, a)| DgsmEntry {
+                coordinate: a.coordinate.clone(),
+                nu: c[(i, i)],
+                total_index_upper_bound: value_variance.filter(|v| *v > 0.0).map(|v| {
+                    (a.max - a.min).powi(2) * c[(i, i)] / (std::f64::consts::PI.powi(2) * v)
+                }),
+            })
+            .collect(),
+        value_variance,
+    })
 }
 
 fn confidence_set(

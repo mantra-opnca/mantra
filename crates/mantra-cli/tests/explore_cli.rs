@@ -136,3 +136,49 @@ fn sobol_design_is_thread_invariant_and_resumes_from_a_partial_table() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("does not match"));
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn sobol_indices_and_gradient_activity_run_through_the_cli() {
+    for (request, kind) in [
+        ("sobol_indices.request.json", "sobol_indices"),
+        ("gradient_activity.request.json", "gradient_activity"),
+    ] {
+        let dir = temporary_directory(&format!("explore-{kind}"));
+        let out = dir.join("report.json");
+        let bundle = dir.join("bundle");
+        let output = explore(
+            request,
+            &[
+                "--bundle",
+                bundle.to_str().unwrap(),
+                "--output",
+                out.to_str().unwrap(),
+                "--threads",
+                "2",
+            ],
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let verify = Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .args(["verify-bundle", bundle.to_str().unwrap()])
+            .output()
+            .unwrap();
+        assert!(verify.status.success());
+        let report: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        let summary = &report["summaries"][0];
+        assert_eq!(summary["kind"], kind);
+        let d = &report["denominators"];
+        assert_eq!(d["requested"], d["attempted"]);
+        if kind == "sobol_indices" {
+            assert_eq!(summary["rows_total"], summary["rows_complete"]);
+            assert_eq!(summary["indices"].as_array().unwrap().len(), 3);
+        } else {
+            assert_eq!(summary["points_gradient_failed"], 0);
+            assert!(summary["eigenvalues"][0].as_f64().unwrap() > 0.0);
+        }
+        let _ = fs::remove_dir_all(dir);
+    }
+}

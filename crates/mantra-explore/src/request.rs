@@ -138,6 +138,19 @@ pub enum DesignSpec {
         #[serde(default = "default_max_candidates")]
         max_candidates: usize,
     },
+    /// Saltelli pick-freeze design for Sobol' variance-based indices: per replicate, an `A` and a
+    /// `B` matrix of `2^log2_points` independent-scramble Sobol' points and one `AB_i` matrix per
+    /// axis (`A` with column `i` taken from `B`), `2^log2_points * (axes + 2)` points in all.
+    /// The axes are independent and uniform on their chart box; correlated or non-uniform
+    /// input measures are not representable here and are therefore never silently assumed.
+    SaltelliSobol {
+        log2_points: u32,
+        #[serde(default = "default_replicates")]
+        replicates: usize,
+        seed: u64,
+        #[serde(default = "default_max_candidates")]
+        max_candidates: usize,
+    },
 }
 
 fn default_replicates() -> usize {
@@ -154,6 +167,25 @@ pub enum SummarySpec {
     /// Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)
     /// approximation with `df = number of axes`.
     ProfileConfidenceSet { evaluand: String, level: f64 },
+    /// First-order and total Sobol' indices (Saltelli 2010 first order, Jansen total) of the
+    /// evaluand over the independent uniform chart box, plus indices of the failure indicator.
+    /// Requires a `saltelli_sobol` design.
+    SobolIndices { evaluand: String },
+    /// Gradient-activity matrix `C = E[grad f grad f^T]` over the axes, its eigenpairs and the
+    /// DGSM upper bounds on the total indices. Gradients are the exact implicit-adjoint chart
+    /// gradient of the observed `LaplaceContinuous` objective. Requires a `scrambled_sobol`
+    /// design and `held_at_anchor` nuisance treatment.
+    GradientActivity { evaluand: String },
+}
+
+impl SummarySpec {
+    pub fn evaluand(&self) -> &str {
+        match self {
+            Self::ProfileConfidenceSet { evaluand, .. }
+            | Self::SobolIndices { evaluand }
+            | Self::GradientActivity { evaluand } => evaluand,
+        }
+    }
 }
 
 impl ExplorationRequest {
@@ -164,8 +196,14 @@ impl ExplorationRequest {
                 self.schema_version
             ));
         }
-        let sobol = matches!(self.design, DesignSpec::ScrambledSobol { .. });
-        let max_axes = if sobol {
+        let sobol = matches!(
+            self.design,
+            DesignSpec::ScrambledSobol { .. } | DesignSpec::SaltelliSobol { .. }
+        );
+        let max_axes = if matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
+            // A and B are the two halves of one 2d-dimensional sequence.
+            crate::sobol::MAX_DIMENSIONS / 2
+        } else if sobol {
             crate::sobol::MAX_DIMENSIONS
         } else {
             2
@@ -210,6 +248,27 @@ impl ExplorationRequest {
                     ));
                 }
             }
+            DesignSpec::SaltelliSobol {
+                log2_points,
+                replicates,
+                max_candidates,
+                ..
+            } => {
+                if !(1..=24).contains(&log2_points) || replicates == 0 {
+                    return Err(
+                        "saltelli_sobol needs 1 <= log2_points <= 24 and replicates >= 1".into(),
+                    );
+                }
+                let total = (1usize << log2_points)
+                    .checked_mul(self.axes.len() + 2)
+                    .and_then(|n| n.checked_mul(replicates));
+                if total.is_none_or(|n| n > max_candidates) {
+                    return Err(format!(
+                        "2^{log2_points} x ({} + 2) x {replicates} Saltelli points exceed max_candidates = {max_candidates}",
+                        self.axes.len()
+                    ));
+                }
+            }
             DesignSpec::ScrambledSobol {
                 log2_points,
                 replicates,
@@ -230,24 +289,44 @@ impl ExplorationRequest {
             }
         }
         for summary in &self.summaries {
-            let SummarySpec::ProfileConfidenceSet { evaluand, level } = summary;
-            if !self.evaluands.iter().any(|e| &e.id == evaluand) {
+            let evaluand = summary.evaluand();
+            if !self.evaluands.iter().any(|e| e.id == evaluand) {
                 return Err(format!("summary names unknown evaluand {evaluand:?}"));
             }
-            if !(*level > 0.0 && *level < 1.0) {
-                return Err("confidence level must lie in (0, 1)".into());
-            }
-            if sobol {
-                return Err(
-                    "profile_confidence_set needs a tensor_grid design (crossings are read along a grid)"
-                        .into(),
-                );
-            }
-            if !matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
-                return Err(
-                    "profile_confidence_set requires nuisance_treatment = profiled; a held-at-anchor slice is not a profile"
-                        .into(),
-                );
+            match summary {
+                SummarySpec::ProfileConfidenceSet { level, .. } => {
+                    if !(*level > 0.0 && *level < 1.0) {
+                        return Err("confidence level must lie in (0, 1)".into());
+                    }
+                    if sobol {
+                        return Err(
+                            "profile_confidence_set needs a tensor_grid design (crossings are read along a grid)"
+                                .into(),
+                        );
+                    }
+                    if !matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
+                        return Err(
+                            "profile_confidence_set requires nuisance_treatment = profiled; a held-at-anchor slice is not a profile"
+                                .into(),
+                        );
+                    }
+                }
+                SummarySpec::SobolIndices { .. } => {
+                    if !matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
+                        return Err("sobol_indices requires a saltelli_sobol design".into());
+                    }
+                }
+                SummarySpec::GradientActivity { .. } => {
+                    if !matches!(self.design, DesignSpec::ScrambledSobol { .. }) {
+                        return Err("gradient_activity requires a scrambled_sobol design".into());
+                    }
+                    if !matches!(self.nuisance_treatment, NuisanceTreatment::HeldAtAnchor) {
+                        return Err(
+                            "gradient_activity requires held_at_anchor: the chart gradient of a profile is a different (envelope) quantity and is not computed"
+                                .into(),
+                        );
+                    }
+                }
             }
         }
         Ok(())

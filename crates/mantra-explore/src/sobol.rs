@@ -8,10 +8,10 @@
 //! preserves every (t, m, s)-net property of the unscrambled sequence and makes each point exactly
 //! uniform in distribution.
 
-pub const MAX_DIMENSIONS: usize = 10;
+pub const MAX_DIMENSIONS: usize = 20;
 const BITS: u32 = 32;
 
-/// `(degree s, polynomial coefficients a, initial direction numbers m_1..m_s)` for dimensions 2..=10
+/// `(degree s, polynomial coefficients a, initial direction numbers m_1..m_s)` for dimensions 2..=20
 /// (dimension 1 is the van der Corput sequence).
 const JOE_KUO: [(u32, u32, &[u32]); MAX_DIMENSIONS - 1] = [
     (1, 0, &[1]),
@@ -23,6 +23,16 @@ const JOE_KUO: [(u32, u32, &[u32]); MAX_DIMENSIONS - 1] = [
     (5, 2, &[1, 1, 5, 5, 17]),
     (5, 4, &[1, 1, 5, 5, 5]),
     (5, 7, &[1, 1, 7, 11, 19]),
+    (5, 11, &[1, 1, 5, 1, 1]),
+    (5, 13, &[1, 1, 1, 3, 11]),
+    (5, 14, &[1, 3, 5, 5, 31]),
+    (6, 1, &[1, 3, 3, 9, 7, 49]),
+    (6, 13, &[1, 1, 1, 15, 21, 21]),
+    (6, 16, &[1, 3, 1, 13, 27, 49]),
+    (6, 19, &[1, 1, 1, 15, 7, 5]),
+    (6, 22, &[1, 3, 1, 15, 13, 25]),
+    (6, 25, &[1, 1, 5, 5, 19, 61]),
+    (7, 1, &[1, 3, 7, 11, 23, 15, 103]),
 ];
 
 /// Direction integers `v[k]` (left-aligned in 32 bits) for one dimension.
@@ -195,7 +205,7 @@ mod tests {
         assert_ne!(forward[5], r1.point(5));
         let again = ScrambledSobol::new(5, 11, 0, true).unwrap();
         assert_eq!(forward[9], again.point(9));
-        assert!(ScrambledSobol::new(11, 0, 0, true).is_err());
+        assert!(ScrambledSobol::new(MAX_DIMENSIONS + 1, 0, 0, true).is_err());
     }
 
     #[test]

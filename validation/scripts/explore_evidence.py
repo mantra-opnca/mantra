@@ -146,12 +146,12 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 [{s['lower_crossing']:.4f}, {s['upper_crossing']:.4f}] (grid-interpolated).
 
 Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/resume):
-[`space_filling.md`](space_filling.md).
+[`space_filling.md`](space_filling.md). Stage 3 (Saltelli first/total Sobol' indices, failure-indicator
+indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md).
 
 ## Scope and limits
 
-Stages 1-2. Not yet implemented (explicit errors or absent): Sobol'
-indices, gradient activity, Fisher-radial calibration, `materialized_point` nuisance treatment,
+Stages 1-3. Not yet implemented (explicit errors or absent): Fisher-radial calibration, `materialized_point` nuisance treatment,
 non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.

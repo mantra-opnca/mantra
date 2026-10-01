@@ -42,6 +42,67 @@
       ],
       "type": "object"
     },
+    "AxisIndex": {
+      "additionalProperties": false,
+      "properties": {
+        "clipped": {
+          "description": "True when a raw estimate lay outside [0, 1] and the clipped copy differs.",
+          "type": "boolean"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "first_order": {
+          "description": "Raw estimates (replicate means); not clipped.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_order_clipped": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_order_replicate_sd": {
+          "description": "Sample SD across replicates (needs at least two); the sampling uncertainty of the mean is\nthis over the square root of the replicate count.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_clipped": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_replicate_sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "coordinate",
+        "clipped"
+      ],
+      "type": "object"
+    },
     "Denominators": {
       "additionalProperties": false,
       "properties": {
@@ -81,6 +142,32 @@
       ],
       "type": "object"
     },
+    "DgsmEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "nu": {
+          "description": "`nu_i = E[(df/dx_i)^2]`.",
+          "format": "double",
+          "type": "number"
+        },
+        "total_index_upper_bound": {
+          "description": "Kucherenko-Iooss bound `S_T,i <= (b-a)^2 nu_i / (pi^2 V)` for a uniform factor on `[a, b]`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "coordinate",
+        "nu"
+      ],
+      "type": "object"
+    },
     "EvaluandRecord": {
       "additionalProperties": false,
       "properties": {
@@ -98,6 +185,35 @@
         "id",
         "kind",
         "description"
+      ],
+      "type": "object"
+    },
+    "FailureIndicatorIndices": {
+      "additionalProperties": false,
+      "properties": {
+        "failure_probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "indices": {
+          "description": "`None` when no point failed (the indicator is constant and has no variance to attribute).",
+          "items": {
+            "$ref": "#/$defs/AxisIndex"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rows_used": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "failure_probability",
+        "rows_used"
       ],
       "type": "object"
     },
@@ -285,6 +401,182 @@
             "reference_minimum_source",
             "points_in_set",
             "points_evaluated"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clipping_policy": {
+              "type": "string"
+            },
+            "estimator": {
+              "type": "string"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "failure_indicator": {
+              "$ref": "#/$defs/FailureIndicatorIndices",
+              "description": "Indices of the indicator `1[evaluation failed]` over *all* rows: which axes drive failure."
+            },
+            "indices": {
+              "items": {
+                "$ref": "#/$defs/AxisIndex"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "sobol_indices",
+              "type": "string"
+            },
+            "measure": {
+              "description": "The input measure the indices are defined under (the only one this design can express).",
+              "type": "string"
+            },
+            "points_per_matrix": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "replicates": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rows_complete": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rows_total": {
+              "description": "Pick-freeze rows (one `A`, `B` and `d` `AB` points) over all replicates, and how many had\nevery point evaluated. The objective indices are conditional on the complete rows.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "selection_conditioning": {
+              "type": "string"
+            },
+            "variance": {
+              "description": "Mean over replicates of the per-replicate output variance (complete rows).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "estimator",
+            "measure",
+            "replicates",
+            "points_per_matrix",
+            "rows_total",
+            "rows_complete",
+            "selection_conditioning",
+            "clipping_policy",
+            "indices",
+            "failure_indicator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "coordinates": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "dgsm": {
+              "items": {
+                "$ref": "#/$defs/DgsmEntry"
+              },
+              "type": "array"
+            },
+            "eigenvalues": {
+              "description": "Descending; `eigenvectors[k]` belongs to `eigenvalues[k]`.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "eigenvectors": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "gradient": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "gradient_activity",
+              "type": "string"
+            },
+            "matrix": {
+              "description": "`C = mean(g g^T)` over the used points, in chart coordinates (unscaled).",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "points_gradient_failed": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_total": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_used": {
+              "description": "Points with an objective value and a gradient; the others are counted, not dropped.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "value_variance": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "measure",
+            "gradient",
+            "coordinates",
+            "points_total",
+            "points_used",
+            "points_gradient_failed",
+            "matrix",
+            "eigenvalues",
+            "eigenvectors",
+            "dgsm"
           ],
           "type": "object"
         }

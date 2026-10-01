@@ -21,6 +21,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "axis_gradient": {
+      "description": "Chart gradient of the objective restricted to the scanned axes (`gradient_activity` only).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
     "axis_values": {
       "items": {
         "format": "double",
@@ -45,6 +56,13 @@
       "type": "integer"
     },
     "failure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "gradient_failure": {
+      "description": "Why the gradient is missing at an otherwise evaluated point; never silently dropped.",
       "type": [
         "string",
         "null"
@@ -99,6 +117,13 @@
       "minimum": 0,
       "type": [
         "integer",
+        "null"
+      ]
+    },
+    "role": {
+      "description": "Saltelli design only: `A`, `B` or `AB:<coordinate>` (A with that column taken from B).",
+      "type": [
+        "string",
         "null"
       ]
     },

@@ -107,6 +107,9 @@ pub struct PointRecord {
     pub replicate: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sequence_index: Option<usize>,
+    /// Saltelli design only: `A`, `B` or `AB:<coordinate>` (A with that column taken from B).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     pub axis_values: Vec<f64>,
     pub status: PointStatus,
     pub nll: Option<f64>,
@@ -117,6 +120,12 @@ pub struct PointRecord {
     pub iterations: usize,
     pub evaluations: usize,
     pub failure: Option<String>,
+    /// Chart gradient of the objective restricted to the scanned axes (`gradient_activity` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis_gradient: Option<Vec<f64>>,
+    /// Why the gradient is missing at an otherwise evaluated point; never silently dropped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_failure: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -139,4 +148,84 @@ pub enum SummaryResult {
         range_ended_before_lower_crossing: Option<bool>,
         range_ended_before_upper_crossing: Option<bool>,
     },
+    SobolIndices(SobolIndicesResult),
+    GradientActivity(GradientActivityResult),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SobolIndicesResult {
+    pub evaluand: String,
+    pub estimator: String,
+    /// The input measure the indices are defined under (the only one this design can express).
+    pub measure: String,
+    pub replicates: usize,
+    pub points_per_matrix: usize,
+    /// Pick-freeze rows (one `A`, `B` and `d` `AB` points) over all replicates, and how many had
+    /// every point evaluated. The objective indices are conditional on the complete rows.
+    pub rows_total: usize,
+    pub rows_complete: usize,
+    pub selection_conditioning: String,
+    pub clipping_policy: String,
+    /// Mean over replicates of the per-replicate output variance (complete rows).
+    pub variance: Option<f64>,
+    pub indices: Vec<AxisIndex>,
+    /// Indices of the indicator `1[evaluation failed]` over *all* rows: which axes drive failure.
+    pub failure_indicator: FailureIndicatorIndices,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AxisIndex {
+    pub coordinate: String,
+    /// Raw estimates (replicate means); not clipped.
+    pub first_order: Option<f64>,
+    pub total: Option<f64>,
+    pub first_order_clipped: Option<f64>,
+    pub total_clipped: Option<f64>,
+    /// True when a raw estimate lay outside [0, 1] and the clipped copy differs.
+    pub clipped: bool,
+    /// Sample SD across replicates (needs at least two); the sampling uncertainty of the mean is
+    /// this over the square root of the replicate count.
+    pub first_order_replicate_sd: Option<f64>,
+    pub total_replicate_sd: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FailureIndicatorIndices {
+    pub failure_probability: f64,
+    pub rows_used: usize,
+    /// `None` when no point failed (the indicator is constant and has no variance to attribute).
+    pub indices: Option<Vec<AxisIndex>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GradientActivityResult {
+    pub evaluand: String,
+    pub measure: String,
+    pub gradient: String,
+    pub coordinates: Vec<String>,
+    pub points_total: usize,
+    /// Points with an objective value and a gradient; the others are counted, not dropped.
+    pub points_used: usize,
+    pub points_gradient_failed: usize,
+    /// `C = mean(g g^T)` over the used points, in chart coordinates (unscaled).
+    pub matrix: Vec<Vec<f64>>,
+    /// Descending; `eigenvectors[k]` belongs to `eigenvalues[k]`.
+    pub eigenvalues: Vec<f64>,
+    pub eigenvectors: Vec<Vec<f64>>,
+    pub dgsm: Vec<DgsmEntry>,
+    pub value_variance: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DgsmEntry {
+    pub coordinate: String,
+    /// `nu_i = E[(df/dx_i)^2]`.
+    pub nu: f64,
+    /// Kucherenko-Iooss bound `S_T,i <= (b-a)^2 nu_i / (pi^2 V)` for a uniform factor on `[a, b]`.
+    pub total_index_upper_bound: Option<f64>,
 }

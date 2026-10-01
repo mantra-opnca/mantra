@@ -11,10 +11,12 @@ publish.workspace = true
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-information = { path = "../mantra-information" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true
+nalgebra.workspace = true
 rayon.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

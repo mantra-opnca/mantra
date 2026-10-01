@@ -165,6 +165,44 @@
             "seed"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Saltelli pick-freeze design for Sobol' variance-based indices: per replicate, an `A` and a\n`B` matrix of `2^log2_points` independent-scramble Sobol' points and one `AB_i` matrix per\naxis (`A` with column `i` taken from `B`), `2^log2_points * (axes + 2)` points in all.\nThe axes are independent and uniform on their chart box; correlated or non-uniform\ninput measures are not representable here and are therefore never silently assumed.",
+          "properties": {
+            "kind": {
+              "const": "saltelli_sobol",
+              "type": "string"
+            },
+            "log2_points": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_candidates": {
+              "default": 10000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "replicates": {
+              "default": 1,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "log2_points",
+            "seed"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -284,6 +322,42 @@
             "kind",
             "evaluand",
             "level"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "First-order and total Sobol' indices (Saltelli 2010 first order, Jansen total) of the\nevaluand over the independent uniform chart box, plus indices of the failure indicator.\nRequires a `saltelli_sobol` design.",
+          "properties": {
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "sobol_indices",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Gradient-activity matrix `C = E[grad f grad f^T]` over the axes, its eigenpairs and the\nDGSM upper bounds on the total indices. Gradients are the exact implicit-adjoint chart\ngradient of the observed `LaplaceContinuous` objective. Requires a `scrambled_sobol`\ndesign and `held_at_anchor` nuisance treatment.",
+          "properties": {
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "gradient_activity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand"
           ],
           "type": "object"
         }

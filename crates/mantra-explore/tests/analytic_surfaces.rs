@@ -43,6 +43,7 @@ fn run(
         random_effect_treatment: "none".into(),
         objective,
         natural: &natural,
+        gradient: None,
     };
     explore_surface(request, &ctx, lineage())
 }
@@ -135,7 +136,10 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         upper_crossing,
         threshold,
         ..
-    } = &out.report.summaries[0];
+    } = &out.report.summaries[0]
+    else {
+        panic!("expected a confidence set")
+    };
     assert!((threshold - 0.5 * 3.841458820694124).abs() < 1e-6);
     let exact = (2.0 * threshold / schur).sqrt();
     assert!((upper_crossing.unwrap() - exact).abs() < 1e-3);
@@ -158,7 +162,10 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         range_ended_before_lower_crossing,
         range_ended_before_upper_crossing,
         ..
-    } = &out.report.summaries[0];
+    } = &out.report.summaries[0]
+    else {
+        panic!("expected a confidence set")
+    };
     assert!(lower_crossing.is_none());
     assert_eq!(*range_ended_before_lower_crossing, Some(true));
     assert_eq!(*range_ended_before_upper_crossing, Some(true));
@@ -295,6 +302,7 @@ fn run_with(
         random_effect_treatment: "none".into(),
         objective,
         natural: &natural,
+        gradient: None,
     };
     explore_surface_with(request, &ctx, lineage(), options)
 }
