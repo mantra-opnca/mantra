@@ -39,6 +39,12 @@
      "evidence": ["crates/mantra-explore/tests/analytic_surfaces.rs", "validation/scripts/explore_evaluands.py", "validation/explore/evaluands.md"]},
     {"id": 14, "item": "profiled gradient activity, Sobol' set membership (any df), Sobol' bootstrap intervals (follow-up gaps)", "status": "done",
      "detail": "envelope gradient matches a finite-difference profile slope; chi-square quantile for any df matches SciPy; bootstrap intervals contain Ishigami closed forms and are conservative for QMC; first-order estimator centered (shift invariant)",
-     "evidence": ["crates/mantra-explore/tests/analytic_surfaces.rs", "crates/mantra-explore/tests/sensitivity.rs", "validation/scripts/explore_followups.py", "validation/explore/followups.md"]}
+     "evidence": ["crates/mantra-explore/tests/analytic_surfaces.rs", "crates/mantra-explore/tests/sensitivity.rs", "validation/scripts/explore_followups.py", "validation/explore/followups.md"]},
+    {"id": 15, "item": "PMx-style parametric sensitivity of an endpoint: per-parameter curves over time for longitudinal endpoints, bar plots for point metrics (AUC, Cmax, trough)", "status": "open",
+     "detail": "planned for a new session; the derived_metric evaluand supplies the metric surface, the sensitivity summary, trajectory case, stated definition (absolute/relative/normalized, chart) and plots are not built",
+     "evidence": []},
+    {"id": 16, "item": "eFAST first-order/total indices as a validation-only comparator in the closed-form calibration", "status": "open",
+     "detail": "planned for a new session; not a production design (needs a complete periodic curve, so failures cannot be kept as typed rows); compare accuracy and cost per index set against the existing estimators",
+     "evidence": []}
   ]
 }
