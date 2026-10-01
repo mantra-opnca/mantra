@@ -203,7 +203,8 @@ Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/res
 [`space_filling.md`](space_filling.md). Stage 3 (Saltelli first/total Sobol' indices, failure-indicator
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
-projections for plotting): [`projections.md`](projections.md).
+projections for plotting): [`projections.md`](projections.md). Confounded-ridge NLME fixture:
+[`confounded.md`](confounded.md).
 
 ## Evidence index
 

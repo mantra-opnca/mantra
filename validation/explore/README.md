@@ -55,15 +55,16 @@ Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/res
 [`space_filling.md`](space_filling.md). Stage 3 (Saltelli first/total Sobol' indices, failure-indicator
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
-projections for plotting): [`projections.md`](projections.md).
+projections for plotting): [`projections.md`](projections.md). Confounded-ridge NLME fixture:
+[`confounded.md`](confounded.md).
 
 ## Evidence index
 
 [`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
-script and states which are done, partial or open (done 7, open 1, partial 3).
+script and states which are done, partial or open (done 8, open 1, partial 2).
 
 ## Scope and limits
 
-Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
+Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, R bindings (multi-start profiling is opt-in and tested on an analytic double well). The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.

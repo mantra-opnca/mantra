@@ -105,7 +105,8 @@
     "successful": 13,
     "failed": 0,
     "profile_not_converged": 0,
-    "profile_at_bound": 0
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
   },
   "summaries": [],
   "point_table": {
