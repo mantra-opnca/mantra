@@ -52,7 +52,12 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   single start, optional neighbor warm start). `materialized_point` is not yet implemented.
 * **Profile policy.** Warm starts are a performance policy only: final values must agree with cold
   starts within the gradient tolerance (tested). A point that does not meet the gradient tolerance
-  is `profile_not_converged` -- kept, flagged, and counted, never dropped.
+  is `profile_not_converged` -- kept, flagged, and counted, never dropped. Only a converged optimum seeds
+  the next grid point, and a warm start that fails to evaluate is retried once from the anchor with the
+  reason recorded in the point's `start_fallback` (#247). On sparse data (`fixtures/one_compartment_oral`)
+  the Laplace objective can be unbounded below as variances collapse (log sigma and omega diagonals run to
+  -10..-15); such a profile has no minimum and stays `profile_not_converged` rather than being bounded
+  silently. Chart bounds or multi-start are an open decision for the profile branch policy gate.
 * **Failure accounting.** A failed point is a typed row (`evaluation_failed`, reason) and stays in
   `requested/attempted/successful/failed`. Nothing is imputed.
 * **Confidence sets.** `profile_confidence_set` is calibrated by a Wilks chi-square approximation

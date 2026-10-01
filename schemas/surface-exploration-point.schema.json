@@ -176,6 +176,13 @@
         "null"
       ]
     },
+    "start_fallback": {
+      "description": "Profile only: set when the warm start failed and the point was re-profiled from the anchor.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "status": {
       "$ref": "#/$defs/PointStatus"
     }

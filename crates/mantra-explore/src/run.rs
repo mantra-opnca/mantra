@@ -477,50 +477,59 @@ pub fn explore_surface_with(
     }
 
     let profile_settings = profile.clone();
-    let evaluate = |plan: &Planned,
-                    start_hint: Option<&Vec<f64>>|
-     -> (PointRecord, Option<Vec<f64>>) {
-        if let Some(reason) = &plan.plan_failure {
-            return (
-                PointRecord {
-                    point_id: plan.point_id,
-                    grid_index: plan.grid_index.clone(),
-                    replicate: plan.replicate,
-                    sequence_index: plan.sequence_index,
-                    role: plan.role.clone(),
-                    axis_values: plan.axis_values.clone(),
-                    status: PointStatus::EvaluationFailed,
-                    nll: None,
-                    coordinates: None,
-                    natural_values: None,
-                    gradient_max_norm: None,
-                    iterations: 0,
-                    evaluations: 0,
-                    failure: Some(reason.clone()),
-                    axis_gradient: None,
-                    gradient_failure: None,
-                    radial: plan.radial.clone(),
-                },
-                None,
-            );
-        }
-        let mut start = match (&profile_settings, start_hint) {
-            (Some(p), Some(w)) if p.warm_start => w.clone(),
-            _ => ctx.anchor.clone(),
-        };
-        for (axis, value) in axes.iter().zip(&plan.axis_values) {
-            start[axis.coordinate_index] = *value;
-        }
-        let outcome = match &profile_settings {
-            None => (ctx.objective)(&start).map(|value| (start.clone(), value, 0.0, 0, 1, true)),
-            Some(p) => {
+    let evaluate =
+        |plan: &Planned, start_hint: Option<&Vec<f64>>| -> (PointRecord, Option<Vec<f64>>) {
+            if let Some(reason) = &plan.plan_failure {
+                return (
+                    PointRecord {
+                        point_id: plan.point_id,
+                        grid_index: plan.grid_index.clone(),
+                        replicate: plan.replicate,
+                        sequence_index: plan.sequence_index,
+                        role: plan.role.clone(),
+                        axis_values: plan.axis_values.clone(),
+                        status: PointStatus::EvaluationFailed,
+                        nll: None,
+                        coordinates: None,
+                        natural_values: None,
+                        gradient_max_norm: None,
+                        iterations: 0,
+                        evaluations: 0,
+                        failure: Some(reason.clone()),
+                        axis_gradient: None,
+                        gradient_failure: None,
+                        start_fallback: None,
+                        radial: plan.radial.clone(),
+                    },
+                    None,
+                );
+            }
+            let anchor_start = {
+                let mut start = ctx.anchor.clone();
+                for (axis, value) in axes.iter().zip(&plan.axis_values) {
+                    start[axis.coordinate_index] = *value;
+                }
+                start
+            };
+            let warm_start = match (&profile_settings, start_hint) {
+                (Some(p), Some(w)) if p.warm_start => {
+                    let mut start = w.clone();
+                    for (axis, value) in axes.iter().zip(&plan.axis_values) {
+                        start[axis.coordinate_index] = *value;
+                    }
+                    Some(start)
+                }
+                _ => None,
+            };
+            let mut start_fallback: Option<String> = None;
+            let profile_from = |start: &[f64], p: &ProfilePolicy| {
                 let mut free = vec![true; start.len()];
                 for axis in &axes {
                     free[axis.coordinate_index] = false;
                 }
                 minimize(
                     ctx.objective,
-                    &start,
+                    start,
                     &free,
                     &MinimizeSettings {
                         max_iterations: p.max_iterations,
@@ -538,83 +547,102 @@ pub fn explore_surface_with(
                         r.converged,
                     )
                 })
-            }
-        };
-        let (axis_gradient, gradient_failure) = match (&outcome, want_gradient) {
-            (Ok((x, ..)), true) => match (ctx.gradient.expect("checked"))(x) {
-                Ok(g) => (
-                    Some(
-                        axes.iter()
-                            .map(|a| g[a.coordinate_index])
-                            .collect::<Vec<_>>(),
+            };
+            let outcome = match &profile_settings {
+                None => (ctx.objective)(&anchor_start)
+                    .map(|value| (anchor_start.clone(), value, 0.0, 0, 1, true)),
+                Some(p) => match warm_start {
+                    None => profile_from(&anchor_start, p),
+                    Some(warm) => match profile_from(&warm, p) {
+                        Ok(done) => Ok(done),
+                        Err(reason) => {
+                            // A neighbour's optimum that no longer evaluates must not fail this point
+                            // when the anchor start can; the fallback is recorded, never silent.
+                            start_fallback = Some(format!("warm start failed: {reason}"));
+                            profile_from(&anchor_start, p).map(|mut done| {
+                                done.4 += 1;
+                                done
+                            })
+                        }
+                    },
+                },
+            };
+            let (axis_gradient, gradient_failure) = match (&outcome, want_gradient) {
+                (Ok((x, ..)), true) => match (ctx.gradient.expect("checked"))(x) {
+                    Ok(g) => (
+                        Some(
+                            axes.iter()
+                                .map(|a| g[a.coordinate_index])
+                                .collect::<Vec<_>>(),
+                        ),
+                        None,
                     ),
-                    None,
-                ),
-                Err(e) => (None, Some(e)),
-            },
-            _ => (None, None),
-        };
-        let base = |status,
+                    Err(e) => (None, Some(e)),
+                },
+                _ => (None, None),
+            };
+            let base = |status,
+                        nll,
+                        coordinates,
+                        natural_values,
+                        gradient_max_norm,
+                        iterations,
+                        evaluations,
+                        failure| {
+                PointRecord {
+                    point_id: plan.point_id,
+                    grid_index: plan.grid_index.clone(),
+                    replicate: plan.replicate,
+                    sequence_index: plan.sequence_index,
+                    role: plan.role.clone(),
+                    axis_values: plan.axis_values.clone(),
+                    status,
                     nll,
                     coordinates,
                     natural_values,
                     gradient_max_norm,
                     iterations,
                     evaluations,
-                    failure| {
-            PointRecord {
-                point_id: plan.point_id,
-                grid_index: plan.grid_index.clone(),
-                replicate: plan.replicate,
-                sequence_index: plan.sequence_index,
-                role: plan.role.clone(),
-                axis_values: plan.axis_values.clone(),
-                status,
-                nll,
-                coordinates,
-                natural_values,
-                gradient_max_norm,
-                iterations,
-                evaluations,
-                failure,
-                axis_gradient: axis_gradient.clone(),
-                gradient_failure: gradient_failure.clone(),
-                radial: plan.radial.clone(),
+                    failure,
+                    axis_gradient: axis_gradient.clone(),
+                    gradient_failure: gradient_failure.clone(),
+                    start_fallback: start_fallback.clone(),
+                    radial: plan.radial.clone(),
+                }
+            };
+            match outcome {
+                Ok((x, value, gnorm, iterations, evaluations, converged)) => (
+                    base(
+                        if converged {
+                            PointStatus::Evaluated
+                        } else {
+                            PointStatus::ProfileNotConverged
+                        },
+                        Some(value),
+                        Some(x.clone()),
+                        (ctx.natural)(&x).ok(),
+                        profile_settings.as_ref().map(|_| gnorm),
+                        iterations,
+                        evaluations,
+                        None,
+                    ),
+                    Some(x),
+                ),
+                Err(failure) => (
+                    base(
+                        PointStatus::EvaluationFailed,
+                        None,
+                        None,
+                        None,
+                        None,
+                        0,
+                        0,
+                        Some(failure),
+                    ),
+                    None,
+                ),
             }
         };
-        match outcome {
-            Ok((x, value, gnorm, iterations, evaluations, converged)) => (
-                base(
-                    if converged {
-                        PointStatus::Evaluated
-                    } else {
-                        PointStatus::ProfileNotConverged
-                    },
-                    Some(value),
-                    Some(x.clone()),
-                    (ctx.natural)(&x).ok(),
-                    profile_settings.as_ref().map(|_| gnorm),
-                    iterations,
-                    evaluations,
-                    None,
-                ),
-                Some(x),
-            ),
-            Err(failure) => (
-                base(
-                    PointStatus::EvaluationFailed,
-                    None,
-                    None,
-                    None,
-                    None,
-                    0,
-                    0,
-                    Some(failure),
-                ),
-                None,
-            ),
-        }
-    };
 
     let points: Vec<PointRecord> = if grid_points.is_some() {
         // A grid is walked in order so a profile may warm start from its neighbour; warm starts
@@ -627,7 +655,9 @@ pub fn explore_surface_with(
                 continue;
             }
             let (record, x) = evaluate(plan, warm.as_ref());
-            if x.is_some() {
+            // Only a converged optimum may seed a neighbour: a non-converged iterate can sit in a
+            // degenerate region where the objective no longer evaluates (#247).
+            if record.status == PointStatus::Evaluated && x.is_some() {
                 warm = x;
             }
             out.push(record);

@@ -126,6 +126,9 @@ pub struct PointRecord {
     /// Why the gradient is missing at an otherwise evaluated point; never silently dropped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_failure: Option<String>,
+    /// Profile only: set when the warm start failed and the point was re-profiled from the anchor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_fallback: Option<String>,
     /// `fisher_radial` design only: which ray and radius this point sits on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radial: Option<RadialTag>,

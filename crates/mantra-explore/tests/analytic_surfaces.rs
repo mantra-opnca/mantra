@@ -479,3 +479,43 @@ fn sobol_requests_are_validated() {
     };
     assert!(r.validate().unwrap_err().contains("exceed"));
 }
+
+// Issue #247: a neighbour's optimum that no longer evaluates must not fail the rest of the grid.
+// The objective is undefined near y = 0 once x > 0 (the profile optimum is y = -0.9 x), but the anchor
+// start (y = 2) is fine, so a point whose warm start (y ~ 0 from the x = 0 optimum) fails has to be re-profiled from the
+// anchor, with the fallback recorded.
+#[test]
+fn failed_warm_start_falls_back_to_the_anchor_and_is_recorded() {
+    let fragile = |c: &[f64]| {
+        if c[0] > 0.0 && c[1].abs() < 0.3 {
+            Err("matrix is not numerically positive definite".to_string())
+        } else {
+            quad(c)
+        }
+    };
+    let out = run(
+        &request(
+            NuisanceTreatment::Profiled {
+                profile: ProfilePolicy::default(),
+            },
+            7,
+            vec![],
+        ),
+        &fragile,
+        vec![0.0, 2.0, 0.9],
+    )
+    .unwrap();
+    let positive: Vec<_> = out
+        .points
+        .iter()
+        .filter(|p| p.axis_values[0] > 0.0)
+        .collect();
+    assert_eq!(positive.len(), 3);
+    assert!(positive.iter().all(|p| p.nll.is_some()));
+    assert!(positive.iter().any(|p| p.start_fallback.is_some()));
+    assert!(out
+        .points
+        .iter()
+        .filter(|p| p.start_fallback.is_none())
+        .all(|p| p.status != PointStatus::EvaluationFailed));
+}
