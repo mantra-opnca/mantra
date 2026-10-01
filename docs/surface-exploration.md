@@ -85,7 +85,7 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 * **Failure accounting.** A failed point is a typed row (`evaluation_failed`, reason) and stays in
   `requested/attempted/successful/failed`. Nothing is imputed.
 * **Confidence sets.** `profile_confidence_set` is calibrated by a Wilks chi-square approximation
-  (df = number of axes; df 1 and 2 implemented) and requires `profiled`. The reference minimum is
+  (df = number of axes, any df via an incomplete-gamma inversion) and requires `profiled`; on a Sobol' design it reports set membership only (no crossings), and its reference minimum is the anchor value when that is lower than the design's minimum, else the design minimum, labelled `design_minimum_may_exceed_true_minimum`. The reference minimum is
   `min(anchor objective, grid minimum)` and the report says which. One-axis crossings are
   grid-interpolated and `range_ended_before_*_crossing` is set when the range stops first.
 * **Point table.** NDJSON, row-major with the last axis fastest, `point_id` stable.
@@ -171,3 +171,14 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 ## Decision gates still open (stage 5)
 
 * Profile branch policy for multi-start/continuation (preserve every start's status).
+
+## Follow-ups (implemented)
+
+* `gradient_activity` on a `profiled` surface is the envelope gradient (axis components of the adjoint gradient at each
+  point's nuisance optimum); non-converged points are excluded and counted in `points_not_converged`.
+* `sobol_indices.bootstrap {resamples, seed, level}` adds percentile intervals (rows resampled within each replicate).
+  It treats rows as iid, which is conservative for a randomized quasi-Monte Carlo design; the replicate SD is sharper.
+  The first-order estimator is centered at the pooled mean of A and B (shift invariant).
+* `profile.extra_starts` multi-start profiling, `materialized_point` nuisance, `metric_*` and `derived_metric` evaluands
+  are described above. Evidence: `validation/explore/` (`confounded.md`, `failures.md`, `two_axis.md`,
+  `profile_oracle.md`, `evaluands.md`, `followups.md`; on demand: `coverage.md` via `just explore-coverage`).

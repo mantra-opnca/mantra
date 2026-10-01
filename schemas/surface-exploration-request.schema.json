@@ -107,6 +107,31 @@
       ],
       "type": "object"
     },
+    "BootstrapSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "default": 0.95,
+          "format": "double",
+          "type": "number"
+        },
+        "resamples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resamples",
+        "seed"
+      ],
+      "type": "object"
+    },
     "BoundaryConvention": {
       "description": "Whether an exact-equality boundary counts as \"above\"/\"below\" a threshold: `Strict` requires\n`value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).",
       "enum": [
@@ -1375,7 +1400,7 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)\napproximation with `df = number of axes`.",
+          "description": "Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)\napproximation with `df = number of axes`. Crossings are read along a tensor grid; a Sobol' design reports set membership only.",
           "properties": {
             "evaluand": {
               "type": "string"
@@ -1400,6 +1425,17 @@
           "additionalProperties": false,
           "description": "First-order and total Sobol' indices (Saltelli 2010 first order, Jansen total) of the\nevaluand over the independent uniform chart box, plus indices of the failure indicator.\nRequires a `saltelli_sobol` design.",
           "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BootstrapSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opt-in percentile bootstrap of the indices (rows resampled within each replicate)."
+            },
             "evaluand": {
               "type": "string"
             },

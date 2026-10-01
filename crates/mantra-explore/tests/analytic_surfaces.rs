@@ -259,7 +259,23 @@ fn chi_square_quantiles() {
     assert!((chi_square_quantile(0.95, 1).unwrap() - 3.841458820694124).abs() < 1e-6);
     assert!((chi_square_quantile(0.99, 1).unwrap() - 6.634896601021213).abs() < 1e-6);
     assert!((chi_square_quantile(0.95, 2).unwrap() - 5.991464547107979).abs() < 1e-12);
-    assert!(chi_square_quantile(0.95, 3).is_err());
+    // Any df: the incomplete-gamma inversion against SciPy's `chi2.ppf`.
+    for (level, df, expected) in [
+        (0.95, 3, 7.8147279032511765),
+        (0.95, 5, 11.070497693516351),
+        (0.99, 10, 23.209251158954356),
+        (0.5, 4, 3.3566939800333224),
+        (0.95, 30, 43.77297182574216),
+        (0.8, 7, 9.803249900240836),
+        (0.999, 12, 32.90949040736021),
+    ] {
+        let got = chi_square_quantile(level, df).unwrap();
+        assert!(
+            (got - expected).abs() < 1e-8,
+            "df {df} level {level}: {got}"
+        );
+    }
+    assert!(chi_square_quantile(0.95, 0).is_err() && chi_square_quantile(1.0, 3).is_err());
 }
 
 // ---- Stage 2: scrambled Sobol' designs ------------------------------------------------------
@@ -898,4 +914,109 @@ fn non_nll_evaluands_need_their_inputs_and_refuse_nll_only_machinery() {
     let mut two = request(held(), 5, vec![]);
     two.evaluands.push(two.evaluands[0].clone());
     assert!(two.validate().unwrap_err().contains("exactly one evaluand"));
+}
+
+fn quad_gradient(c: &[f64]) -> Result<Vec<f64>, String> {
+    Ok((0..3)
+        .map(|i| (0..3).map(|j| H[i][j] * c[j]).sum::<f64>())
+        .collect())
+}
+
+#[test]
+fn gradient_activity_of_a_profile_is_the_envelope_gradient_not_the_held_one() {
+    // One scanned axis x on [-1, 1] over the correlated quadratic. Held: df/dx = Hxx x, so
+    // C = Hxx^2 E[x^2] = Hxx^2 / 3. Profiled: d(profile)/dx = Schur x, so C = Schur^2 / 3. A profile
+    // that reported the held gradient (or a held design that reported the envelope one) would miss.
+    let schur = H[0][0] - H[0][1] * H[0][1] / H[1][1];
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let go = |nuisance: NuisanceTreatment| {
+        let mut r = sobol_request(11, 1, 5, 1);
+        r.nuisance_treatment = nuisance;
+        r.summaries = vec![SummarySpec::GradientActivity {
+            evaluand: "nll".into(),
+        }];
+        let ctx = SurfaceContext {
+            anchor_kind: "model".into(),
+            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+            anchor: vec![0.0; 3],
+            charts: vec!["identity".into(); 3],
+            evaluand_description: "analytic".into(),
+            random_effect_treatment: "none".into(),
+            objective: &quad,
+            natural: &natural,
+            gradient: Some(&quad_gradient),
+            metric: None,
+            metric_description: String::new(),
+        };
+        let out = explore_surface_with(&r, &ctx, lineage(), &ExploreOptions::default()).unwrap();
+        match out.report.summaries.into_iter().next().unwrap() {
+            SummaryResult::GradientActivity(g) => g,
+            other => panic!("unexpected summary {other:?}"),
+        }
+    };
+    let held = go(NuisanceTreatment::HeldAtAnchor);
+    assert!((held.matrix[0][0] - H[0][0] * H[0][0] / 3.0).abs() < 2e-3);
+    assert_eq!(held.points_not_converged, 0);
+    let prof = go(NuisanceTreatment::Profiled {
+        profile: ProfilePolicy::default(),
+    });
+    assert!(
+        (prof.matrix[0][0] - schur * schur / 3.0).abs() < 2e-3,
+        "{} vs {}",
+        prof.matrix[0][0],
+        schur * schur / 3.0
+    );
+    assert!(prof.matrix[0][0] < 0.5 * held.matrix[0][0]);
+    assert_eq!(prof.points_used, prof.points_total);
+    assert!(prof.gradient.contains("envelope theorem"));
+}
+
+#[test]
+fn confidence_set_on_a_sobol_design_is_the_fraction_of_the_box_inside_the_region() {
+    // Two scanned axes (x, y) over [-1, 1]^2, z profiled: the profile is 0.5 [x y] H2 [x y]^T and the
+    // 95% df = 2 set is the ellipse where it is below threshold. The Sobol' fraction inside must match a
+    // brute-force 400 x 400 count of the same predicate, with the anchor (the true minimum, 0) as reference.
+    let level = 0.8;
+    let thr = 0.5 * chi_square_quantile(level, 2).unwrap();
+    let mut brute = 0usize;
+    for i in 0..400 {
+        for j in 0..400 {
+            let (x, y) = (
+                -1.0 + (i as f64 + 0.5) / 200.0,
+                -1.0 + (j as f64 + 0.5) / 200.0,
+            );
+            let v = 0.5 * (H[0][0] * x * x + 2.0 * H[0][1] * x * y + H[1][1] * y * y);
+            brute += (v <= thr) as usize;
+        }
+    }
+    let expected = brute as f64 / 160000.0;
+    let mut r = sobol_request(12, 1, 11, 2);
+    r.nuisance_treatment = NuisanceTreatment::Profiled {
+        profile: ProfilePolicy::default(),
+    };
+    r.summaries = vec![SummarySpec::ProfileConfidenceSet {
+        evaluand: "nll".into(),
+        level,
+    }];
+    let out = run_with(&r, &quad, &ExploreOptions::default()).unwrap();
+    let SummaryResult::ProfileConfidenceSet {
+        points_in_set,
+        points_evaluated,
+        lower_crossing,
+        reference_minimum_source,
+        degrees_of_freedom,
+        ..
+    } = &out.report.summaries[0]
+    else {
+        panic!("not a confidence set")
+    };
+    assert_eq!(*degrees_of_freedom, 2);
+    assert_eq!(*points_evaluated, 4096);
+    assert!(lower_crossing.is_none(), "no crossings on a Sobol' design");
+    assert_eq!(reference_minimum_source, "anchor_objective");
+    let got = *points_in_set as f64 / *points_evaluated as f64;
+    assert!((got - expected).abs() < 0.01, "{got} vs {expected}");
+    // The fraction is not trivially 0 or 1: it discriminates a wrong threshold.
+    assert!(expected > 0.1 && expected < 0.9);
 }

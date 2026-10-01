@@ -18,7 +18,9 @@ pub struct ReplicateIndices {
 /// `None` is a point with no output. A row is used only if all `d + 2` of its points exist, so the
 /// result is an estimate *conditional on evaluation success* (the caller labels it so).
 ///
-/// First order: Saltelli (2010) `mean(f(B)(f(AB_i) - f(A))) / V`. Total: Jansen
+/// First order: Saltelli (2010) `mean((f(B) - f0)(f(AB_i) - f(A))) / V` with `f0` the pooled mean of
+/// `A` and `B` (centering leaves the expectation unchanged, since `E[f(AB_i) - f(A)] = 0`, and removes the
+/// `f0 * mean(f(AB_i) - f(A))` term that makes the estimator noisy when the output's mean dwarfs its spread). Total: Jansen
 /// `mean((f(A) - f(AB_i))^2) / (2V)`. `V` is the sample variance of the pooled `A` and `B`
 /// outputs. Returns `None` when fewer than two rows are complete or the output is constant.
 pub fn pick_freeze(
@@ -26,10 +28,21 @@ pub fn pick_freeze(
     b: &[Option<f64>],
     ab: &[Vec<Option<f64>>],
 ) -> Option<ReplicateIndices> {
-    let d = ab.len();
     let rows: Vec<usize> = (0..a.len())
         .filter(|&j| a[j].is_some() && b[j].is_some() && ab.iter().all(|c| c[j].is_some()))
         .collect();
+    pick_freeze_rows(a, b, ab, &rows)
+}
+
+/// The estimator over an explicit list of complete rows (repeats allowed, which is what a
+/// bootstrap resample is).
+fn pick_freeze_rows(
+    a: &[Option<f64>],
+    b: &[Option<f64>],
+    ab: &[Vec<Option<f64>>],
+    rows: &[usize],
+) -> Option<ReplicateIndices> {
+    let d = ab.len();
     let n = rows.len();
     if n < 2 {
         return None;
@@ -53,7 +66,7 @@ pub fn pick_freeze(
     for c in ab {
         let vi = rows
             .iter()
-            .map(|&j| b[j].unwrap() * (c[j].unwrap() - a[j].unwrap()))
+            .map(|&j| (b[j].unwrap() - mean) * (c[j].unwrap() - a[j].unwrap()))
             .sum::<f64>()
             / nf;
         let vt = rows
@@ -70,6 +83,88 @@ pub fn pick_freeze(
         first_order,
         total,
     })
+}
+
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// One replicate's `A`, `B` and `AB_i` outputs (`None` for a point with no output).
+pub type ReplicateOutputs = (Vec<Option<f64>>, Vec<Option<f64>>, Vec<Vec<Option<f64>>>);
+
+/// Lower and upper percentile of one axis's bootstrap distribution, per axis.
+pub type AxisIntervals = Vec<Option<[f64; 2]>>;
+
+/// Percentile bootstrap of the replicate-mean indices. Each resample redraws, within every
+/// replicate, as many complete rows as it has (with replacement), re-estimates, and averages over
+/// replicates as the point estimate does; the interval is the central `level` percentile range of
+/// the resampled means. The stream depends only on `seed`, the resample and the replicate, so the
+/// result is deterministic and independent of thread count.
+pub fn bootstrap_intervals(
+    per_replicate: &[ReplicateOutputs],
+    resamples: usize,
+    seed: u64,
+    level: f64,
+) -> (AxisIntervals, AxisIntervals) {
+    let d = per_replicate.first().map_or(0, |(_, _, ab)| ab.len());
+    let complete: Vec<Vec<usize>> = per_replicate
+        .iter()
+        .map(|(a, b, ab)| {
+            (0..a.len())
+                .filter(|&j| a[j].is_some() && b[j].is_some() && ab.iter().all(|c| c[j].is_some()))
+                .collect()
+        })
+        .collect();
+    let mut first: Vec<Vec<f64>> = vec![Vec::new(); d];
+    let mut total: Vec<Vec<f64>> = vec![Vec::new(); d];
+    for t in 0..resamples {
+        let mut sum_first = vec![0.0; d];
+        let mut sum_total = vec![0.0; d];
+        let mut used = 0usize;
+        for (r, ((a, b, ab), rows)) in per_replicate.iter().zip(&complete).enumerate() {
+            if rows.len() < 2 {
+                continue;
+            }
+            let mut state =
+                seed ^ ((t as u64) << 20) ^ (r as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+            let draw: Vec<usize> = (0..rows.len())
+                .map(|_| rows[(splitmix(&mut state) % rows.len() as u64) as usize])
+                .collect();
+            if let Some(est) = pick_freeze_rows(a, b, ab, &draw) {
+                for i in 0..d {
+                    sum_first[i] += est.first_order[i];
+                    sum_total[i] += est.total[i];
+                }
+                used += 1;
+            }
+        }
+        if used > 0 {
+            for i in 0..d {
+                first[i].push(sum_first[i] / used as f64);
+                total[i].push(sum_total[i] / used as f64);
+            }
+        }
+    }
+    let interval = |mut v: Vec<f64>| -> Option<[f64; 2]> {
+        if v.len() < 2 {
+            return None;
+        }
+        v.sort_by(|x, y| x.total_cmp(y));
+        let q = |p: f64| {
+            let pos = p * (v.len() - 1) as f64;
+            let (lo, hi) = (pos.floor() as usize, pos.ceil() as usize);
+            v[lo] + (pos - lo as f64) * (v[hi] - v[lo])
+        };
+        Some([q(0.5 * (1.0 - level)), q(0.5 * (1.0 + level))])
+    };
+    (
+        first.into_iter().map(interval).collect(),
+        total.into_iter().map(interval).collect(),
+    )
 }
 
 fn mean_sd(values: &[f64]) -> (Option<f64>, Option<f64>) {
@@ -109,6 +204,8 @@ pub fn aggregate(
                 clipped: fc != first_mean || tc != total_mean,
                 first_order_replicate_sd: first_sd,
                 total_replicate_sd: total_sd,
+                first_order_interval: None,
+                total_interval: None,
             }
         })
         .collect()

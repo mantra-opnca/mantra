@@ -1057,10 +1057,18 @@ pub fn explore_surface_with(
         match spec {
             SummarySpec::ProfileConfidenceSet { evaluand, level } => {
                 summaries.push(confidence_set(
-                    evaluand, *level, &axes, &points, anchor_nll,
+                    evaluand,
+                    *level,
+                    &axes,
+                    &points,
+                    anchor_nll,
+                    matches!(request.design, DesignSpec::TensorGrid { .. }),
                 )?);
             }
-            SummarySpec::SobolIndices { evaluand } => {
+            SummarySpec::SobolIndices {
+                evaluand,
+                bootstrap,
+            } => {
                 let DesignSpec::SaltelliSobol {
                     log2_points,
                     replicates,
@@ -1075,11 +1083,15 @@ pub fn explore_surface_with(
                     &points,
                     1usize << log2_points,
                     replicates,
+                    bootstrap.as_ref(),
                 )));
             }
             SummarySpec::GradientActivity { evaluand } => {
                 summaries.push(SummaryResult::GradientActivity(gradient_activity(
-                    evaluand, &axes, &points,
+                    evaluand,
+                    &axes,
+                    &points,
+                    profile.is_some(),
                 )?));
             }
             SummarySpec::Projections { evaluand, bins } => {
@@ -1186,6 +1198,7 @@ fn sobol_indices(
     points: &[PointRecord],
     n: usize,
     replicates: usize,
+    bootstrap: Option<&BootstrapSpec>,
 ) -> SobolIndicesResult {
     let d = axes.len();
     let block = n * (d + 2);
@@ -1194,12 +1207,14 @@ fn sobol_indices(
     let (mut a, mut b) = (Vec::new(), Vec::new());
     let mut ab: Vec<Vec<Option<f64>>> = vec![Vec::new(); d];
     let mut per_replicate = Vec::new();
+    let mut raw = Vec::new();
     for r in 0..replicates {
         let at = |sub: usize| (0..n).map(move |i| r * block + sub * n + i);
         let ra: Vec<Option<f64>> = at(0).map(value).collect();
         let rb: Vec<Option<f64>> = at(1).map(value).collect();
         let rab: Vec<Vec<Option<f64>>> = (0..d).map(|k| at(2 + k).map(value).collect()).collect();
         per_replicate.push(pick_freeze(&ra, &rb, &rab));
+        raw.push((ra.clone(), rb.clone(), rab.clone()));
         a.extend(ra);
         b.extend(rb);
         for (acc, v) in ab.iter_mut().zip(rab) {
@@ -1228,7 +1243,26 @@ fn sobol_indices(
             feature of the surface)"
             .into(),
         variance: mean_variance(&per_replicate),
-        indices: aggregate(&names, &per_replicate),
+        indices: {
+            let mut indices = aggregate(&names, &per_replicate);
+            if let Some(b) = bootstrap {
+                let (first, total) =
+                    crate::sensitivity::bootstrap_intervals(&raw, b.resamples, b.seed, b.level);
+                for (i, ix) in indices.iter_mut().enumerate() {
+                    ix.first_order_interval = first[i];
+                    ix.total_interval = total[i];
+                }
+            }
+            indices
+        },
+        bootstrap: bootstrap.map(|b| BootstrapRecord {
+            resamples: b.resamples,
+            seed: b.seed,
+            level: b.level,
+            method: "percentile bootstrap of the replicate-mean index; complete rows resampled \
+                with replacement within each replicate"
+                .into(),
+        }),
         failure_indicator: failure_indicator(&names, &a, &b, &ab, n),
     }
 }
@@ -1237,10 +1271,18 @@ fn gradient_activity(
     evaluand: &str,
     axes: &[ResolvedAxis],
     points: &[PointRecord],
+    profiled: bool,
 ) -> Result<GradientActivityResult, String> {
     let d = axes.len();
+    // An envelope gradient is only the profile's gradient at a nuisance optimum: a point that did
+    // not converge is excluded from the matrix and counted separately.
+    let not_converged = points
+        .iter()
+        .filter(|p| p.status == PointStatus::ProfileNotConverged)
+        .count();
     let used: Vec<(&PointRecord, &Vec<f64>)> = points
         .iter()
+        .filter(|p| p.status != PointStatus::ProfileNotConverged)
         .filter_map(|p| match (p.value, &p.axis_gradient) {
             (Some(_), Some(g)) => Some((p, g)),
             _ => None,
@@ -1268,15 +1310,27 @@ fn gradient_activity(
     Ok(GradientActivityResult {
         evaluand: evaluand.into(),
         measure: "scrambled Sobol' points, independent uniform on the chart box".into(),
-        gradient: "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
-            objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
-            .into(),
+        gradient: if profiled {
+            "axis components of the exact implicit-adjoint chart gradient of the observed \
+             LaplaceContinuous objective at each point's profiled nuisance optimum: by the envelope \
+             theorem the gradient of the profile (a point whose nuisance optimization did not \
+             converge is excluded)"
+        } else {
+            "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
+             objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
+        }
+        .into(),
+        points_not_converged: not_converged,
         coordinates: axes.iter().map(|a| a.coordinate.clone()).collect(),
         points_total: points.len(),
         points_used: used.len(),
         points_gradient_failed: points
             .iter()
-            .filter(|p| p.value.is_some() && p.axis_gradient.is_none())
+            .filter(|p| {
+                p.status != PointStatus::ProfileNotConverged
+                    && p.value.is_some()
+                    && p.axis_gradient.is_none()
+            })
             .count(),
         matrix: (0..d)
             .map(|i| (0..d).map(|j| c[(i, j)]).collect())
@@ -1307,6 +1361,7 @@ fn confidence_set(
     axes: &[ResolvedAxis],
     points: &[PointRecord],
     anchor_nll: Option<f64>,
+    grid: bool,
 ) -> Result<SummaryResult, String> {
     let df = axes.len();
     let threshold = 0.5 * chi_square_quantile(level, df)?;
@@ -1319,13 +1374,16 @@ fn confidence_set(
     }
     let (reference_minimum, source) = match anchor_nll {
         Some(a) if a < grid_min => (a, "anchor_objective"),
-        _ => (grid_min, "grid_minimum"),
+        _ if grid => (grid_min, "grid_minimum"),
+        // A space-filling design rarely contains the optimum, so its minimum can sit above the
+        // true one and the set read from it is too large: the source says so.
+        _ => (grid_min, "design_minimum_may_exceed_true_minimum"),
     };
     let evaluated: Vec<&PointRecord> = points.iter().filter(|p| p.value.is_some()).collect();
     let in_set = |p: &PointRecord| p.value.is_some_and(|v| v - reference_minimum <= threshold);
     let points_in_set = evaluated.iter().filter(|p| in_set(p)).count();
     let (mut lower, mut upper, mut lo_end, mut hi_end) = (None, None, None, None);
-    if df == 1 {
+    if df == 1 && grid {
         let xs: Vec<(f64, Option<f64>)> =
             points.iter().map(|p| (p.axis_values[0], p.value)).collect();
         let argmin = xs
@@ -1378,19 +1436,102 @@ fn confidence_set(
     })
 }
 
-/// Chi-square quantile for the degrees of freedom stage 1 needs (1 or 2): `df = 2` is exact,
-/// `df = 1` is the squared standard-normal quantile.
+/// Chi-square quantile: `df = 1` is the squared standard-normal quantile, `df = 2` is exact, any
+/// other `df` inverts the regularized incomplete gamma function by bisection.
 pub fn chi_square_quantile(level: f64, df: usize) -> Result<f64, String> {
+    if !(level > 0.0 && level < 1.0) {
+        return Err("level must lie in (0, 1)".into());
+    }
     match df {
+        0 => Err("chi-square quantile needs df >= 1".into()),
         1 => {
             let z = normal_quantile(0.5 + 0.5 * level);
             Ok(z * z)
         }
         2 => Ok(-2.0 * (1.0 - level).ln()),
-        _ => Err(format!(
-            "chi-square quantile for df = {df} is not implemented"
-        )),
+        _ => {
+            let a = df as f64 / 2.0;
+            let (mut lo, mut hi) = (0.0_f64, 2.0 * df as f64 + 40.0);
+            while regularized_gamma_p(a, hi / 2.0) < level {
+                hi *= 2.0;
+            }
+            for _ in 0..200 {
+                let mid = 0.5 * (lo + hi);
+                if regularized_gamma_p(a, mid / 2.0) < level {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            Ok(0.5 * (lo + hi))
+        }
     }
+}
+
+/// Regularized lower incomplete gamma `P(a, x)` by the series (small `x`) or the Lentz continued
+/// fraction (large `x`), to about 1e-14.
+fn regularized_gamma_p(a: f64, x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    let ln_gamma_a = ln_gamma(a);
+    if x < a + 1.0 {
+        let (mut term, mut sum) = (1.0 / a, 1.0 / a);
+        for n in 1..1000 {
+            term *= x / (a + n as f64);
+            sum += term;
+            if term.abs() < sum.abs() * 1e-16 {
+                break;
+            }
+        }
+        sum * (-x + a * x.ln() - ln_gamma_a).exp()
+    } else {
+        let tiny = 1e-300;
+        let mut b = x + 1.0 - a;
+        let mut c = 1.0 / tiny;
+        let mut d = 1.0 / b;
+        let mut h = d;
+        for i in 1..1000 {
+            let an = -(i as f64) * (i as f64 - a);
+            b += 2.0;
+            d = an * d + b;
+            if d.abs() < tiny {
+                d = tiny;
+            }
+            c = b + an / c;
+            if c.abs() < tiny {
+                c = tiny;
+            }
+            d = 1.0 / d;
+            let delta = d * c;
+            h *= delta;
+            if (delta - 1.0).abs() < 1e-16 {
+                break;
+            }
+        }
+        1.0 - (-x + a * x.ln() - ln_gamma_a).exp() * h
+    }
+}
+
+/// Lanczos approximation of `ln Gamma(x)` for `x > 0`.
+fn ln_gamma(x: f64) -> f64 {
+    const G: [f64; 6] = [
+        76.18009172947146,
+        -86.50532032941677,
+        24.01409824083091,
+        -1.231739572450155,
+        0.1208650973866179e-2,
+        -0.5395239384953e-5,
+    ];
+    let mut y = x;
+    let tmp = x + 5.5;
+    let tmp = tmp - (x + 0.5) * tmp.ln();
+    let mut ser = 1.000000000190015;
+    for g in G {
+        y += 1.0;
+        ser += g / y;
+    }
+    -tmp + (2.5066282746310005 * ser / x).ln()
 }
 
 /// Acklam's rational approximation to the standard-normal quantile (relative error ~1e-9),

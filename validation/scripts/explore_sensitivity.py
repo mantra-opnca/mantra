@@ -78,9 +78,11 @@ CASES = {
 
 
 def numpy_indices(fa, fb, fab):
-    """Saltelli (2010) first order and Jansen total: an independent implementation."""
-    v = np.concatenate([fa, fb]).var(ddof=1)
-    s = np.array([np.mean(fb * (c - fa)) / v for c in fab])
+    """Saltelli (2010) first order (output centered at the pooled mean f0, which leaves the expectation unchanged
+    and removes the noise of f0 * mean(f(AB) - f(A))) and Jansen total: an independent implementation."""
+    both = np.concatenate([fa, fb])
+    v, f0 = both.var(ddof=1), both.mean()
+    s = np.array([np.mean((fb - f0) * (c - fa)) / v for c in fab])
     st = np.array([0.5 * np.mean((fa - c) ** 2) / v for c in fab])
     return s, st
 
@@ -324,11 +326,15 @@ points, a different mechanism for the same derivative. Max relative error {worst
 * **Failures.** Objective indices use only rows whose A, B and all AB points evaluated (selection-conditioned,
   with `rows_complete` / `rows_total` reported). The indicator of failure has its own indices over every row.
 * **Clipping.** Raw replicate-mean estimates are reported; clipped copies and a `clipped` flag are alongside.
-* **Uncertainty.** The replicate SD is the sampling-uncertainty measure (it needs at least two replicates);
-  there is no bootstrap.
+* **Uncertainty.** The replicate SD is the sampling-uncertainty measure (it needs at least two replicates). An opt-in
+  percentile `bootstrap` gives intervals from one replicate; it resamples rows as if iid, which is conservative for a
+  randomized quasi-Monte Carlo design (see `followups.md`). The first-order estimator is centered at the pooled
+  mean of A and B, so the indices are invariant to a constant shift of the output (a population NLL's mean dwarfs its
+  spread).
 * **Dimension.** A and B are the two halves of one 2d-dimensional sequence, so at most 10 axes.
-* **Activity** requires `held_at_anchor`; the gradient of a profile is a different (envelope) quantity and is
-  not computed. `population_mixture` plans are rejected by the underlying adjoint gradient.
+* **Activity** on a profiled surface is the envelope gradient (the axis components of the adjoint gradient at each
+  point's nuisance optimum; non-converged points are excluded and counted), checked in `followups.md`.
+  `population_mixture` plans are rejected by the underlying adjoint gradient.
 * DGSM bound: `ST_i <= (b - a)^2 nu_i / (pi^2 V)` for a uniform factor on `[a, b]`; it is an upper bound only,
   `nu_i` and `V` are estimated from the same points, and it is not itself an index.
 """)

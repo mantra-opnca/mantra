@@ -67,6 +67,19 @@
             "null"
           ]
         },
+        "first_order_interval": {
+          "description": "Percentile-bootstrap interval of the replicate mean, when a bootstrap was requested.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "first_order_replicate_sd": {
           "description": "Sample SD across replicates (needs at least two); the sampling uncertainty of the mean is\nthis over the square root of the replicate count.",
           "format": "double",
@@ -86,6 +99,18 @@
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "total_interval": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -128,6 +153,35 @@
         "coordinate",
         "edges",
         "cells"
+      ],
+      "type": "object"
+    },
+    "BootstrapRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "type": "string"
+        },
+        "resamples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resamples",
+        "seed",
+        "level",
+        "method"
       ],
       "type": "object"
     },
@@ -646,6 +700,16 @@
         {
           "additionalProperties": false,
           "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BootstrapRecord"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "clipping_policy": {
               "type": "string"
             },
@@ -780,6 +844,13 @@
               "type": "string"
             },
             "points_gradient_failed": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_not_converged": {
+              "default": 0,
+              "description": "Profiled surfaces only: points whose nuisance optimization did not converge, excluded from\nthe matrix because the envelope theorem does not apply there (counted, not dropped).",
               "format": "uint",
               "minimum": 0,
               "type": "integer"

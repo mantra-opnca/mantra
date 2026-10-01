@@ -16,14 +16,14 @@ scrambled Sobol', converges at a steeper slope than MC, and its top-budget RMSE 
 
 | function | sampler | RMSE at N=2^4 | RMSE at N=2^8 | RMSE at N=2^11 | log-log slope |
 |---|---|---|---|---|---|
-| Ishigami | MANTRA scrambled Sobol' | 0.2304 | 0.0374 | 0.00461 | -0.80 |
-| Ishigami | SciPy scrambled Sobol' | 0.2466 | 0.0399 | 0.00457 | -0.81 |
-| Ishigami | Latin hypercube | 0.2530 | 0.0597 | 0.02171 | -0.50 |
-| Ishigami | Monte Carlo | 0.2563 | 0.0765 | 0.02409 | -0.48 |
-| Sobol G | MANTRA scrambled Sobol' | 0.1344 | 0.0194 | 0.00147 | -0.92 |
-| Sobol G | SciPy scrambled Sobol' | 0.1441 | 0.0163 | 0.00134 | -0.94 |
-| Sobol G | Latin hypercube | 0.1421 | 0.0356 | 0.01251 | -0.50 |
-| Sobol G | Monte Carlo | 0.2163 | 0.0489 | 0.01849 | -0.51 |
+| Ishigami | MANTRA scrambled Sobol' | 0.2227 | 0.0371 | 0.00453 | -0.80 |
+| Ishigami | SciPy scrambled Sobol' | 0.2424 | 0.0401 | 0.00459 | -0.81 |
+| Ishigami | Latin hypercube | 0.2309 | 0.0552 | 0.02016 | -0.50 |
+| Ishigami | Monte Carlo | 0.2277 | 0.0626 | 0.02074 | -0.48 |
+| Sobol G | MANTRA scrambled Sobol' | 0.1144 | 0.0185 | 0.00146 | -0.89 |
+| Sobol G | SciPy scrambled Sobol' | 0.1155 | 0.0157 | 0.00133 | -0.90 |
+| Sobol G | Latin hypercube | 0.1208 | 0.0311 | 0.01067 | -0.50 |
+| Sobol G | Monte Carlo | 0.1427 | 0.0329 | 0.01230 | -0.50 |
 
 ![convergence](assets/sobol_index_convergence.png)
 
@@ -40,9 +40,9 @@ at every point. Saltelli design 2^6 x (3 + 2) x 4 replicates = 1280 points
 
 | coordinate | S_i (mean +- replicate SD) | ST_i | nu_i = E[(df/dx_i)^2] | DGSM bound on ST_i |
 |---|---|---|---|---|
-| log_CL | 0.184 +- 0.014 | 0.171 +- 0.011 | 466.8 | 0.809 |
-| log_V | 0.710 +- 0.042 | 0.747 +- 0.032 | 1620.5 | 2.807 |
-| log_Ka | 0.099 +- 0.048 | 0.082 +- 0.004 | 217.6 | 0.377 |
+| log_CL | 0.181 +- 0.021 | 0.171 +- 0.011 | 466.8 | 0.809 |
+| log_V | 0.755 +- 0.024 | 0.747 +- 0.032 | 1620.5 | 2.807 |
+| log_Ka | 0.093 +- 0.049 | 0.082 +- 0.004 | 217.6 | 0.377 |
 
 Activity eigenvalues: 1629.4, 461.9, 213.7. Eigenvectors are in `report.json`; they are in unscaled chart coordinates.
 
@@ -76,10 +76,14 @@ points, a different mechanism for the same derivative. Max relative error 5.5e-0
 * **Failures.** Objective indices use only rows whose A, B and all AB points evaluated (selection-conditioned,
   with `rows_complete` / `rows_total` reported). The indicator of failure has its own indices over every row.
 * **Clipping.** Raw replicate-mean estimates are reported; clipped copies and a `clipped` flag are alongside.
-* **Uncertainty.** The replicate SD is the sampling-uncertainty measure (it needs at least two replicates);
-  there is no bootstrap.
+* **Uncertainty.** The replicate SD is the sampling-uncertainty measure (it needs at least two replicates). An opt-in
+  percentile `bootstrap` gives intervals from one replicate; it resamples rows as if iid, which is conservative for a
+  randomized quasi-Monte Carlo design (see `followups.md`). The first-order estimator is centered at the pooled
+  mean of A and B, so the indices are invariant to a constant shift of the output (a population NLL's mean dwarfs its
+  spread).
 * **Dimension.** A and B are the two halves of one 2d-dimensional sequence, so at most 10 axes.
-* **Activity** requires `held_at_anchor`; the gradient of a profile is a different (envelope) quantity and is
-  not computed. `population_mixture` plans are rejected by the underlying adjoint gradient.
+* **Activity** on a profiled surface is the envelope gradient (the axis components of the adjoint gradient at each
+  point's nuisance optimum; non-converged points are excluded and counted), checked in `followups.md`.
+  `population_mixture` plans are rejected by the underlying adjoint gradient.
 * DGSM bound: `ST_i <= (b - a)^2 nu_i / (pi^2 V)` for a uniform factor on `[a, b]`; it is an upper bound only,
   `nu_i` and `V` are estimated from the same points, and it is not itself an index.

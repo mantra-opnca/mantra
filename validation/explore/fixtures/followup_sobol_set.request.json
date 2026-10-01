@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    },
+    {
+      "coordinate": "log_V",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    },
+    {
+      "coordinate": "log_Ka",
+      "range": {
+        "kind": "chart_offset_from_anchor",
+        "min": -0.3,
+        "max": 0.3
+      }
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "profiled"
+  },
+  "evaluands": [
+    {
+      "id": "population_nll",
+      "kind": "laplace_continuous_observed_nll"
+    }
+  ],
+  "design": {
+    "kind": "scrambled_sobol",
+    "log2_points": 8,
+    "replicates": 1,
+    "seed": 20261001
+  },
+  "summaries": [
+    {
+      "kind": "profile_confidence_set",
+      "evaluand": "population_nll",
+      "level": 0.95
+    }
+  ]
+}

@@ -56,18 +56,17 @@ Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/res
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
 projections for plotting): [`projections.md`](projections.md). Confounded-ridge NLME fixture:
-[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Non-NLL evaluands: [`evaluands.md`](evaluands.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md).
+[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Non-NLL evaluands: [`evaluands.md`](evaluands.md). Profiled activity, Sobol' sets and bootstrap: [`followups.md`](followups.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md).
 
 ## Evidence index
 
 [`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
-script and states which are done, partial or open (done 13).
+script and states which are done, partial or open (done 14).
 
 ## Scope and limits
 
 Stages 1-5 plus the follow-ups below. Not implemented: R bindings (a separate submodule, deferred by decision),
-profile gradients on a profiled surface (the envelope gradient), bootstrap intervals on Sobol' indices, and
-`profile_confidence_set` on non-grid designs; each is an explicit error or absent, not approximated. The profile
+crossings of `profile_confidence_set` off a tensor grid (Sobol' designs report membership only) and radial audits of a profiled geodesic; each is an explicit error or absent, not approximated. The profile
 optimizer uses finite-difference chart gradients; a single start by default, with opt-in `extra_starts` that keep every
 start's outcome. A flat or unbounded profile is a practical identifiability observation for this data and
 objective, not a structural proof.

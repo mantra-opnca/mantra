@@ -335,12 +335,17 @@ fn default_max_candidates() -> usize {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SummarySpec {
     /// Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)
-    /// approximation with `df = number of axes`.
+    /// approximation with `df = number of axes`. Crossings are read along a tensor grid; a Sobol' design reports set membership only.
     ProfileConfidenceSet { evaluand: String, level: f64 },
     /// First-order and total Sobol' indices (Saltelli 2010 first order, Jansen total) of the
     /// evaluand over the independent uniform chart box, plus indices of the failure indicator.
     /// Requires a `saltelli_sobol` design.
-    SobolIndices { evaluand: String },
+    SobolIndices {
+        evaluand: String,
+        /// Opt-in percentile bootstrap of the indices (rows resampled within each replicate).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bootstrap: Option<BootstrapSpec>,
+    },
     /// Gradient-activity matrix `C = E[grad f grad f^T]` over the axes, its eigenpairs and the
     /// DGSM upper bounds on the total indices. Gradients are the exact implicit-adjoint chart
     /// gradient of the observed `LaplaceContinuous` objective. Requires a `scrambled_sobol`
@@ -359,7 +364,7 @@ impl SummarySpec {
     pub fn evaluand(&self) -> &str {
         match self {
             Self::ProfileConfidenceSet { evaluand, .. }
-            | Self::SobolIndices { evaluand }
+            | Self::SobolIndices { evaluand, .. }
             | Self::GradientActivity { evaluand }
             | Self::FisherRadialAudit { evaluand }
             | Self::Projections { evaluand, .. } => evaluand,
@@ -602,9 +607,9 @@ impl ExplorationRequest {
                     if !(*level > 0.0 && *level < 1.0) {
                         return Err("confidence level must lie in (0, 1)".into());
                     }
-                    if sobol || radial {
+                    if radial {
                         return Err(
-                            "profile_confidence_set needs a tensor_grid design (crossings are read along a grid)"
+                            "profile_confidence_set needs a box design (tensor_grid for crossings, or a Sobol' design for set membership), not fisher_radial"
                                 .into(),
                         );
                     }
@@ -615,9 +620,19 @@ impl ExplorationRequest {
                         );
                     }
                 }
-                SummarySpec::SobolIndices { .. } => {
+                SummarySpec::SobolIndices { bootstrap, .. } => {
                     if !matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
                         return Err("sobol_indices requires a saltelli_sobol design".into());
+                    }
+                    if let Some(b) = bootstrap {
+                        if !(100..=100_000).contains(&b.resamples)
+                            || !(b.level > 0.0 && b.level < 1.0)
+                        {
+                            return Err(
+                                "bootstrap needs 100 <= resamples <= 100000 and a level in (0, 1)"
+                                    .into(),
+                            );
+                        }
                     }
                 }
                 SummarySpec::Projections { bins, .. } => {
@@ -637,15 +652,25 @@ impl ExplorationRequest {
                     if !matches!(self.design, DesignSpec::ScrambledSobol { .. }) {
                         return Err("gradient_activity requires a scrambled_sobol design".into());
                     }
-                    if !matches!(self.nuisance_treatment, NuisanceTreatment::HeldAtAnchor) {
-                        return Err(
-                            "gradient_activity requires held_at_anchor: the chart gradient of a profile is a different (envelope) quantity and is not computed"
-                                .into(),
-                        );
-                    }
+                    // `profiled` is allowed: at a converged nuisance optimum the envelope theorem
+                    // makes the axis components of the full chart gradient the gradient of the
+                    // profile; points that did not converge are excluded and counted.
                 }
             }
         }
         Ok(())
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BootstrapSpec {
+    pub resamples: usize,
+    pub seed: u64,
+    #[serde(default = "default_bootstrap_level")]
+    pub level: f64,
+}
+
+fn default_bootstrap_level() -> f64 {
+    0.95
 }

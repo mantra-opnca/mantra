@@ -118,6 +118,7 @@ fn ishigami_indices_match_the_closed_form() {
         saltelli(12, 8, 11),
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }],
     );
     let out = run(3, &req, &ishigami, None, &ExploreOptions::default()).unwrap();
@@ -169,6 +170,7 @@ fn sobol_g_indices_match_the_closed_form() {
         saltelli(12, 8, 5),
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }],
     );
     let out = run(d, &req, &g, None, &ExploreOptions::default()).unwrap();
@@ -205,6 +207,7 @@ fn failures_stay_counted_and_get_their_own_indices() {
         saltelli(11, 6, 3),
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }],
     );
     let out = run(3, &req, &f, None, &ExploreOptions::default()).unwrap();
@@ -233,6 +236,7 @@ fn clipped_copies_are_flagged_and_raw_values_are_kept() {
         saltelli(6, 3, 17),
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }],
     );
     let out = run(3, &req, &f, None, &ExploreOptions::default()).unwrap();
@@ -257,6 +261,7 @@ fn saltelli_design_is_thread_invariant_and_resumable() {
         saltelli(7, 2, 9),
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }],
     );
     let one = ExploreOptions {
@@ -421,6 +426,7 @@ fn sensitivity_requests_are_validated() {
     let idx = || {
         vec![SummarySpec::SobolIndices {
             evaluand: "f".into(),
+            bootstrap: None,
         }]
     };
     let act = || {
@@ -430,7 +436,8 @@ fn sensitivity_requests_are_validated() {
     };
     // Indices need the pick-freeze design.
     assert!(request(2, 0.0, 1.0, sobol(4, 1), idx()).validate().is_err());
-    // Activity needs a Sobol' design and held nuisance coordinates.
+    // Activity needs a Sobol' design; a profiled surface is allowed (its envelope gradient is tested in
+    // `gradient_activity_of_a_profile_is_the_envelope_gradient_not_the_held_one`).
     assert!(request(2, 0.0, 1.0, saltelli(4, 1, 1), act())
         .validate()
         .is_err());
@@ -438,7 +445,7 @@ fn sensitivity_requests_are_validated() {
     profiled.nuisance_treatment = NuisanceTreatment::Profiled {
         profile: Default::default(),
     };
-    assert!(profiled.validate().is_err());
+    assert!(profiled.validate().is_ok());
     // The candidate cap counts the (d + 2) matrices.
     let capped = request(
         3,
@@ -467,4 +474,92 @@ fn sensitivity_requests_are_validated() {
     )
     .unwrap_err();
     assert!(err.contains("gradient"));
+}
+
+#[test]
+fn bootstrap_intervals_cover_the_closed_form_shrink_with_n_and_are_deterministic() {
+    let (s, st, _) = ishigami_exact();
+    let go = |log2: u32, seed: u64| {
+        let req = request(
+            3,
+            -PI,
+            PI,
+            saltelli(log2, 1, 21),
+            vec![SummarySpec::SobolIndices {
+                evaluand: "f".into(),
+                bootstrap: Some(BootstrapSpec {
+                    resamples: 400,
+                    seed,
+                    level: 0.95,
+                }),
+            }],
+        );
+        let out = run(3, &req, &ishigami, None, &ExploreOptions::default()).unwrap();
+        indices(&out).clone()
+    };
+    let small = go(10, 7);
+    let large = go(13, 7);
+    for i in 0..3 {
+        for (r, label) in [(&small, "N=2^10"), (&large, "N=2^13")] {
+            let ix = &r.indices[i];
+            let (fo, to) = (ix.first_order_interval.unwrap(), ix.total_interval.unwrap());
+            // The truth is inside the interval, and so is the point estimate.
+            assert!(
+                fo[0] <= s[i] && s[i] <= fo[1],
+                "{label} S{i} {fo:?} vs {}",
+                s[i]
+            );
+            assert!(
+                to[0] <= st[i] && st[i] <= to[1],
+                "{label} ST{i} {to:?} vs {}",
+                st[i]
+            );
+            assert!(fo[0] <= ix.first_order.unwrap() && ix.first_order.unwrap() <= fo[1]);
+        }
+        // 8x the points: the interval narrows by about sqrt(8); a constant-width or point-estimate
+        // "interval" would not.
+        let w = |r: &SobolIndicesResult| {
+            let v = r.indices[i].total_interval.unwrap();
+            v[1] - v[0]
+        };
+        assert!(
+            w(&large) < 0.6 * w(&small),
+            "ST{i}: {} vs {}",
+            w(&large),
+            w(&small)
+        );
+    }
+    // Deterministic for a seed, different for another.
+    assert_eq!(go(10, 7), small);
+    assert_ne!(
+        go(10, 8).indices[0].total_interval,
+        small.indices[0].total_interval
+    );
+    assert_eq!(small.bootstrap.as_ref().unwrap().resamples, 400);
+}
+
+#[test]
+fn indices_are_invariant_to_a_constant_shift_of_the_output() {
+    // A population NLL has a mean far larger than its spread; an uncentered first-order estimator
+    // multiplies that mean by a noisy difference. Centering makes the estimate shift invariant.
+    let go = |shift: f64| {
+        let f = move |x: &[f64]| ishigami(x).map(|v| v + shift);
+        let req = request(
+            3,
+            -PI,
+            PI,
+            saltelli(9, 1, 3),
+            vec![SummarySpec::SobolIndices {
+                evaluand: "f".into(),
+                bootstrap: None,
+            }],
+        );
+        let out = run(3, &req, &f, None, &ExploreOptions::default()).unwrap();
+        indices(&out).clone()
+    };
+    let (base, shifted) = (go(0.0), go(1.0e4));
+    for (a, b) in base.indices.iter().zip(&shifted.indices) {
+        assert!((a.first_order.unwrap() - b.first_order.unwrap()).abs() < 1e-6);
+        assert!((a.total.unwrap() - b.total.unwrap()).abs() < 1e-6);
+    }
 }

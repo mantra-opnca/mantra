@@ -70,6 +70,7 @@ fn main() {
             },
             summaries: vec![SummarySpec::SobolIndices {
                 evaluand: "f".into(),
+                bootstrap: None,
             }],
         };
         let lineage = Lineage {

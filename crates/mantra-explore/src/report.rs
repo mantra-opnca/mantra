@@ -317,6 +317,8 @@ pub struct SobolIndicesResult {
     /// Mean over replicates of the per-replicate output variance (complete rows).
     pub variance: Option<f64>,
     pub indices: Vec<AxisIndex>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bootstrap: Option<BootstrapRecord>,
     /// Indices of the indicator `1[evaluation failed]` over *all* rows: which axes drive failure.
     pub failure_indicator: FailureIndicatorIndices,
 }
@@ -336,6 +338,20 @@ pub struct AxisIndex {
     /// this over the square root of the replicate count.
     pub first_order_replicate_sd: Option<f64>,
     pub total_replicate_sd: Option<f64>,
+    /// Percentile-bootstrap interval of the replicate mean, when a bootstrap was requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_order_interval: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_interval: Option<[f64; 2]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BootstrapRecord {
+    pub resamples: usize,
+    pub seed: u64,
+    pub level: f64,
+    pub method: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -358,6 +374,10 @@ pub struct GradientActivityResult {
     /// Points with an objective value and a gradient; the others are counted, not dropped.
     pub points_used: usize,
     pub points_gradient_failed: usize,
+    /// Profiled surfaces only: points whose nuisance optimization did not converge, excluded from
+    /// the matrix because the envelope theorem does not apply there (counted, not dropped).
+    #[serde(default)]
+    pub points_not_converged: usize,
     /// `C = mean(g g^T)` over the used points, in chart coordinates (unscaled).
     pub matrix: Vec<Vec<f64>>,
     /// Descending; `eigenvectors[k]` belongs to `eigenvalues[k]`.
