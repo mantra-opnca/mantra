@@ -84,7 +84,7 @@ rt = abs(objective(anchor) - report["anchor"]["nll"])
 assert rt < 1e-9, f"chart-to-model map disagrees with the engine at the anchor: {rt}"
 
 free = [i for i, l in enumerate(labels) if l != "log_CL"]
-rows, worst, lower = [], 0.0, 0.0
+rows, worst, lower = [], 0.0, float("inf")
 for k in CHECK:
     pt = rust[k]
     cl = pt["axis_values"][0]

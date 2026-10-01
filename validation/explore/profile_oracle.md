@@ -9,7 +9,7 @@ along the grid; its own chart-to-model map (log parameters, `omega = L L^T` from
 written as natural-scale model JSON); objective values from `mantra evaluate-population`. The chart-to-model map
 reproduces the engine's anchor objective to 0.0e+00.
 
-Max |difference| = 7.71e-13; smallest (Python - Rust) = +0.00e+00 (a negative value beyond 1e-5 would mean
+Max |difference| = 7.71e-13; smallest (Python - Rust) = +1.14e-13 (a negative value beyond 1e-5 would mean
 the Rust profile stopped above the true profile).
 
 | grid k | log CL | Rust profile NLL | SciPy profile NLL | difference | SciPy iterations | objective calls | SciPy success |
