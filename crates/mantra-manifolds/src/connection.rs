@@ -242,7 +242,7 @@ pub struct GeodesicResult {
     pub metric_derivative_step: f64,
 }
 
-fn geodesic_rhs<F>(state: &[f64], n: usize, step: f64, metric_at: &F) -> Result<Vec<f64>>
+pub(crate) fn geodesic_rhs<F>(state: &[f64], n: usize, step: f64, metric_at: &F) -> Result<Vec<f64>>
 where
     F: Fn(&[f64]) -> Result<MetricTensor>,
 {
@@ -263,7 +263,7 @@ where
     Ok(rhs)
 }
 
-fn add_scaled(state: &[f64], direction: &[f64], scale: f64) -> Vec<f64> {
+pub(crate) fn add_scaled(state: &[f64], direction: &[f64], scale: f64) -> Vec<f64> {
     state
         .iter()
         .zip(direction)

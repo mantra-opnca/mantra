@@ -1,0 +1,543 @@
+{
+ "design": {
+  "anchor": "data",
+  "residual_scales": [
+   1.0,
+   3.0,
+   10.0
+  ],
+  "ic50_anchors": [
+   10.0,
+   100.0,
+   1000.0
+  ],
+  "profile_delta": 0.7,
+  "seed": 7,
+  "subjects": 6,
+  "observation_times": [
+   0.5,
+   1,
+   2,
+   4,
+   8,
+   12,
+   24
+  ],
+  "gradient_tolerance": 0.02
+ },
+ "scenarios": [
+  {
+   "tag": "s1_ic10",
+   "residual_scale": 1.0,
+   "ic50": 10.0,
+   "fit": null,
+   "geometry_status": "ok",
+   "curvature_status": "ok",
+   "scalar_curvature": -0.0017892346963366565,
+   "refined_scalar_curvature": -0.0017919481011276599,
+   "scalar_stable": true,
+   "max_abs_sectional": 4.22856899301069e-05,
+   "sectional": [
+    -4.22856899301069e-05,
+    -3.2047097209572668e-06
+   ],
+   "lambda_min": 31.694836774016956,
+   "lambda_max": 102866.83157259162,
+   "log10_condition": 3.5112868436955433,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.012929787401338074,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7,
+    -0.46666666666666656,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    124.94786182316253,
+    117.54764532838257,
+    111.06197725632153,
+    107.09744366122217,
+    106.90333129326093,
+    110.08386014385275,
+    115.10897672229513
+   ],
+   "profile_delta_minus": 17.850418161940354,
+   "profile_delta_plus": 8.011533061072953,
+   "profile_asymmetry": 0.3804386225936522,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    2.20096474267179,
+    2.6768290106072787
+   ]
+  },
+  {
+   "tag": "s1_ic100",
+   "residual_scale": 1.0,
+   "ic50": 100.0,
+   "fit": null,
+   "geometry_status": "warning",
+   "curvature_status": "warning",
+   "scalar_curvature": 0.0014323723124738496,
+   "refined_scalar_curvature": 0.0014319139471554343,
+   "scalar_stable": true,
+   "max_abs_sectional": 9.498044623640032e-06,
+   "sectional": [
+    -9.498044623640032e-06,
+    -1.8653345278402882e-06
+   ],
+   "lambda_min": 14.036893474013498,
+   "lambda_max": 102838.8211894812,
+   "log10_condition": 3.8648860857486866,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.034237251422236534,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    108.30032256464528,
+    106.52696460137238,
+    105.96817255238759,
+    106.59236227570109,
+    108.18133906420624,
+    110.41275731615266,
+    112.9628912058894
+   ],
+   "profile_delta_minus": 1.707960288944193,
+   "profile_delta_plus": 6.370528930188314,
+   "profile_asymmetry": 0.5771584902535529,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    3.9593037334870522,
+    4.795560575622055
+   ]
+  },
+  {
+   "tag": "s1_ic1000",
+   "residual_scale": 1.0,
+   "ic50": 1000.0,
+   "fit": null,
+   "geometry_status": "failed",
+   "curvature_status": "warning",
+   "scalar_curvature": 0.023812545224930502,
+   "refined_scalar_curvature": 0.022637289659291824,
+   "scalar_stable": true,
+   "max_abs_sectional": 9.872336743711616e-07,
+   "sectional": [
+    -9.872336743711616e-07,
+    -3.383575929136268e-07
+   ],
+   "lambda_min": 0.07571414597685315,
+   "lambda_max": 125090.22347632446,
+   "log10_condition": 6.218046340340062,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.45463967328011057,
+   "geodesics_completed": 3,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    106.379123941609,
+    106.46480763462756,
+    106.54784316352831,
+    106.62503571645084,
+    106.69450938481653,
+    106.75545055892134,
+    106.80782129817618
+   ],
+   "profile_delta_minus": -0.24591177484184357,
+   "profile_delta_plus": 0.18278558172534076,
+   "profile_asymmetry": null,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    null
+   ]
+  },
+  {
+   "tag": "s3_ic10",
+   "residual_scale": 3.0,
+   "ic50": 10.0,
+   "fit": null,
+   "geometry_status": "warning",
+   "curvature_status": "ok",
+   "scalar_curvature": -0.016103111778498012,
+   "refined_scalar_curvature": -0.016127532023109525,
+   "scalar_stable": true,
+   "max_abs_sectional": 0.00038057120741482513,
+   "sectional": [
+    -0.00038057120741482513,
+    -2.8842387506296924e-05
+   ],
+   "lambda_min": 3.5216485304461087,
+   "lambda_max": 11429.647952510182,
+   "log10_condition": 3.5112868436955704,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.03981809164970756,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7,
+    -0.46666666666666656,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    198.0790836558513,
+    195.896240894858,
+    194.20420385332656,
+    193.09854802735612,
+    192.61659146048197,
+    192.73244755411972,
+    193.37147677573034
+   ],
+   "profile_delta_minus": 4.980535628495176,
+   "profile_delta_plus": 0.27292874837422687,
+   "profile_asymmetry": 0.8960957079766597,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    2.0233146524435552,
+    null
+   ]
+  },
+  {
+   "tag": "s3_ic100",
+   "residual_scale": 3.0,
+   "ic50": 100.0,
+   "fit": null,
+   "geometry_status": "warning",
+   "curvature_status": "warning",
+   "scalar_curvature": 0.012891345554830421,
+   "refined_scalar_curvature": 0.012887221733687957,
+   "scalar_stable": true,
+   "max_abs_sectional": 8.548240128455243e-05,
+   "sectional": [
+    -8.548240128455243e-05,
+    -1.678801094547304e-05
+   ],
+   "lambda_min": 1.5596548304462905,
+   "lambda_max": 11426.535687720127,
+   "log10_condition": 3.86488608574859,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.11533110814321709,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    191.99767747699613,
+    192.03381316348464,
+    192.2407240940939,
+    192.58882036646528,
+    193.0483617836032,
+    193.588916019765,
+    194.17969023966114
+   ],
+   "profile_delta_minus": -0.5911428894691539,
+   "profile_delta_plus": 1.5908698731958566,
+   "profile_asymmetry": 2.182608650344794,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    5.201973176742747
+   ]
+  },
+  {
+   "tag": "s3_ic1000",
+   "residual_scale": 3.0,
+   "ic50": 1000.0,
+   "fit": null,
+   "geometry_status": "failed",
+   "curvature_status": "warning",
+   "scalar_curvature": 0.21429715743618355,
+   "refined_scalar_curvature": 0.2036465737165193,
+   "scalar_stable": true,
+   "max_abs_sectional": 8.884543330469224e-06,
+   "sectional": [
+    -8.884543330469224e-06,
+    -3.045225055564117e-06
+   ],
+   "lambda_min": 0.008412682886347474,
+   "lambda_max": 13898.913719591606,
+   "log10_condition": 6.21804634033849,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.4446177392368553,
+   "geodesics_completed": 3,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    192.51763765018606,
+    192.56544639988203,
+    192.60704419188747,
+    192.64267509632631,
+    192.6727928558228,
+    192.69795590437394,
+    192.71877329832654
+   ],
+   "profile_delta_minus": -0.12503744614025436,
+   "profile_delta_plus": 0.07609820200022455,
+   "profile_asymmetry": null,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    null
+   ]
+  },
+  {
+   "tag": "s10_ic10",
+   "residual_scale": 10.0,
+   "ic50": 10.0,
+   "fit": null,
+   "geometry_status": "warning",
+   "curvature_status": "ok",
+   "scalar_curvature": -0.17892346819602944,
+   "refined_scalar_curvature": -0.17919480363975043,
+   "scalar_stable": true,
+   "max_abs_sectional": 0.004228568956879459,
+   "sectional": [
+    -0.004228568956879459,
+    -0.00032047097255511473
+   ],
+   "lambda_min": 0.31694836774017,
+   "lambda_max": 1028.6683157259158,
+   "log10_condition": 3.5112868436955424,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.1342041547552204,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7,
+    -0.46666666666666656,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    289.3885969708825,
+    288.82991937192753,
+    288.3746889615612,
+    288.0347976186539,
+    287.8150713100577,
+    287.7137100705943,
+    287.7236451326607
+   ],
+   "profile_delta_minus": 1.3537993522285774,
+   "profile_delta_plus": -0.31115248599320466,
+   "profile_asymmetry": 1.5968511412050097,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    null
+   ]
+  },
+  {
+   "tag": "s10_ic100",
+   "residual_scale": 10.0,
+   "ic50": 100.0,
+   "fit": null,
+   "geometry_status": "warning",
+   "curvature_status": "warning",
+   "scalar_curvature": 0.14323720095751577,
+   "refined_scalar_curvature": 0.1431913103783401,
+   "scalar_stable": true,
+   "max_abs_sectional": 0.0009498044878304295,
+   "sectional": [
+    -0.0009498044878304295,
+    -0.00018653345617862673
+   ],
+   "lambda_min": 0.14036893474016127,
+   "lambda_max": 1028.3882118948115,
+   "log10_condition": 3.864886085748605,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.24655752097897285,
+   "geodesics_completed": 4,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    287.2210238073443,
+    287.3118234450189,
+    287.4276027971442,
+    287.56157745948946,
+    287.70762005531765,
+    287.8600710893497,
+    288.01369064436847
+   ],
+   "profile_delta_minus": -0.34055365214516087,
+   "profile_delta_plus": 0.45211318487901053,
+   "profile_asymmetry": 7.105325897296973,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    null
+   ]
+  },
+  {
+   "tag": "s10_ic1000",
+   "residual_scale": 10.0,
+   "ic50": 1000.0,
+   "fit": null,
+   "geometry_status": "failed",
+   "curvature_status": "warning",
+   "scalar_curvature": 2.3810024444368354,
+   "refined_scalar_curvature": 2.262977260163046,
+   "scalar_stable": true,
+   "max_abs_sectional": 9.870874146080309e-05,
+   "sectional": [
+    -9.870874146080309e-05,
+    -3.3835871276150196e-05
+   ],
+   "lambda_min": 0.0007571414597696062,
+   "lambda_max": 1250.9022347632454,
+   "log10_condition": 6.218046340339446,
+   "straight_probe_asymmetry": 1.0,
+   "geodesic_departure": 0.6514920735956881,
+   "geodesics_completed": 2,
+   "geodesics_attempted": 4,
+   "profile_axis_offsets": [
+    -0.7000000000000002,
+    -0.4666666666666668,
+    -0.2333333333333334,
+    0.0,
+    0.2333333333333334,
+    0.4666666666666668,
+    0.7000000000000002
+   ],
+   "profile_values": [
+    287.5449212406028,
+    287.57141761156714,
+    287.5937955907481,
+    287.61247817413795,
+    287.62792251448315,
+    287.6405883283316,
+    287.65090816803644
+   ],
+   "profile_delta_minus": -0.06755693353517245,
+   "profile_delta_plus": 0.038429993898489556,
+   "profile_asymmetry": null,
+   "profile_denominators": {
+    "requested": 7,
+    "attempted": 7,
+    "successful": 7,
+    "failed": 0,
+    "profile_not_converged": 0,
+    "profile_at_bound": 0,
+    "multi_start_disagreement": 0
+   },
+   "profile_crossings": [
+    null,
+    null
+   ]
+  }
+ ]
+}

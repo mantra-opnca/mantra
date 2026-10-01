@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.geometry-request/v1alpha1",
+  "schema_version": "mantra.geometry-request/v1alpha2",
   "information_kind": "population_observed_hessian",
   "finite_difference_step": 0.0001,
   "rank_relative_tolerance": 1e-10,

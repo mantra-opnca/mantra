@@ -2,6 +2,7 @@
 
 pub mod boundary;
 pub mod connection;
+pub mod curvature;
 pub mod operator;
 pub mod ordered_simplex;
 pub mod probability_simplex;
@@ -12,6 +13,10 @@ pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatu
 pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
+};
+pub use curvature::{
+    curvature_at, integrate_geodesic, sectional_curvature, CurvatureAtPoint, GeodesicPath,
+    GeodesicTermination, PathSample, SectionalCurvature,
 };
 pub use operator::MatrixFreeOperator;
 pub use ordered_simplex::OrderedSimplexPoint;

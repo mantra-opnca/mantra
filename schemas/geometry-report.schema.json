@@ -1,5 +1,177 @@
 {
   "$defs": {
+    "CurvatureReport": {
+      "additionalProperties": false,
+      "properties": {
+        "antisymmetry_residual": {
+          "description": "Max |R^l_ijk + R^l_jik| and first-Bianchi residual of the computed tensor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bianchi_residual": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coordinate_steps": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric_derivative_step": {
+          "description": "Relative per-coordinate steps `h` and `h / refinement_factor`, and the actual absolute steps.",
+          "format": "double",
+          "type": "number"
+        },
+        "metric_evaluations": {
+          "$ref": "#/$defs/MetricEvaluationCounts"
+        },
+        "plane_selection_rule": {
+          "$ref": "#/$defs/SectionalPlaneRule"
+        },
+        "refined_metric_derivative_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "refined_scalar_curvature": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scalar_curvature": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scalar_relative_delta": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scalar_stable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "sectional": {
+          "items": {
+            "$ref": "#/$defs/SectionalCurvatureEntry"
+          },
+          "type": "array"
+        },
+        "sign_convention": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "status",
+        "diagnostics",
+        "dimension",
+        "sign_convention",
+        "metric_derivative_step",
+        "refined_metric_derivative_step",
+        "coordinate_steps",
+        "plane_selection_rule",
+        "sectional",
+        "metric_evaluations"
+      ],
+      "type": "object"
+    },
+    "CurvatureRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "direction_count": {
+          "description": "Number of weak eigendirections (weakest first) used for sectional planes and geodesics.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "geodesic_information_distance": {
+          "description": "Metric length (affine time for unit-speed geodesics) of each geodesic branch; `None` skips\ngeodesic probes.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "geodesic_integration_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_path_samples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric_derivative_step": {
+          "description": "Relative central-difference step for the metric field (scaled by `max(|x|, 1)` per\ncoordinate); the primary curvature value uses this step.",
+          "format": "double",
+          "type": "number"
+        },
+        "refinement_factor": {
+          "description": "The comparison step is `metric_derivative_step / refinement_factor` (> 1).",
+          "format": "double",
+          "type": "number"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularization"
+        },
+        "sectional_plane_rule": {
+          "$ref": "#/$defs/SectionalPlaneRule"
+        },
+        "stability_absolute_floor": {
+          "description": "Absolute floor in the stability comparison, so curvature near zero is not judged relatively.",
+          "format": "double",
+          "type": "number"
+        },
+        "stability_tolerance": {
+          "description": "Relative disagreement between the two steps (or between `n` and `2n` geodesic steps) above\nwhich a value is flagged unstable rather than presented as evidence.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric_derivative_step",
+        "refinement_factor",
+        "stability_tolerance",
+        "stability_absolute_floor",
+        "sectional_plane_rule",
+        "direction_count",
+        "geodesic_integration_steps",
+        "max_path_samples",
+        "regularization"
+      ],
+      "type": "object"
+    },
     "Diagnostic": {
       "additionalProperties": false,
       "properties": {
@@ -246,9 +418,333 @@
       },
       "type": "object"
     },
+    "GeodesicBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "achieved_affine_time": {
+          "format": "double",
+          "type": "number"
+        },
+        "achieved_metric_length": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "endpoint_evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeBranch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial_coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "initial_tangent": {
+          "description": "Metric-normalized initial tangent in chart coordinates (`G(v,v) = 1`), signed.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "integration_method": {
+          "type": "string"
+        },
+        "integration_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_norm_drift": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric_derivative_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "min_metric_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_scale_tangent": {
+          "description": "Derivative of the natural-scale parameter values along the initial tangent.",
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "path": {
+          "items": {
+            "$ref": "#/$defs/GeodesicPathPoint"
+          },
+          "type": "array"
+        },
+        "refinement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeodesicRefinement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requested_affine_time": {
+          "format": "double",
+          "type": "number"
+        },
+        "requested_metric_length": {
+          "format": "double",
+          "type": "number"
+        },
+        "sign": {
+          "format": "int8",
+          "maximum": 127,
+          "minimum": -128,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "steps_completed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "termination": {
+          "$ref": "#/$defs/GeodesicTerminationReport"
+        }
+      },
+      "required": [
+        "sign",
+        "status",
+        "initial_coordinates",
+        "initial_tangent",
+        "natural_scale_tangent",
+        "requested_affine_time",
+        "achieved_affine_time",
+        "requested_metric_length",
+        "achieved_metric_length",
+        "endpoint",
+        "path",
+        "max_norm_drift",
+        "min_metric_eigenvalue",
+        "integration_method",
+        "integration_steps",
+        "steps_completed",
+        "metric_derivative_step",
+        "termination"
+      ],
+      "type": "object"
+    },
+    "GeodesicPathPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "GeodesicProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/GeodesicBranch"
+          },
+          "type": "array"
+        },
+        "direction_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigenvalue": {
+          "description": "Eigenvalue of the declared (possibly regularized) metric at the anchor.",
+          "format": "double",
+          "type": "number"
+        },
+        "normalization": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "direction_index",
+        "eigenvalue",
+        "normalization",
+        "branches"
+      ],
+      "type": "object"
+    },
+    "GeodesicProbesReport": {
+      "additionalProperties": false,
+      "properties": {
+        "attempted_branches": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "completed_branches": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "failed_branches": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric_evaluations": {
+          "$ref": "#/$defs/MetricEvaluationCounts"
+        },
+        "probes": {
+          "items": {
+            "$ref": "#/$defs/GeodesicProbe"
+          },
+          "type": "array"
+        },
+        "requested_information_distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "status",
+        "diagnostics",
+        "requested_information_distance",
+        "attempted_branches",
+        "completed_branches",
+        "failed_branches",
+        "probes",
+        "metric_evaluations"
+      ],
+      "type": "object"
+    },
+    "GeodesicRefinement": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "integration_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_endpoint_delta": {
+          "description": "`|| endpoint(2n) - endpoint(n) ||_G0 / requested metric length`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stable": {
+          "type": "boolean"
+        },
+        "termination": {
+          "$ref": "#/$defs/GeodesicTerminationReport"
+        }
+      },
+      "required": [
+        "integration_steps",
+        "endpoint",
+        "stable",
+        "termination"
+      ],
+      "type": "object"
+    },
+    "GeodesicTerminationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "`completed`, `metric_failure`, or `non_finite_state`.",
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "type": "object"
+    },
     "GeometryRequest": {
       "additionalProperties": false,
       "properties": {
+        "curvature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CurvatureRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Opt-in intrinsic curvature and varying-metric geodesic probes of the declared metric field\n(issue #48). Much more expensive than the pointwise report, so never unconditional."
+        },
         "ebe_sensitivity_diagnostic": {
           "default": false,
           "description": "Compare the exact implicit-adjoint gradient with the approximation that holds the\nconditional mode fixed, measured in the dual of this report's declared information metric.",
@@ -282,7 +778,7 @@
           "type": "number"
         },
         "schema_version": {
-          "const": "mantra.geometry-request/v1alpha1"
+          "const": "mantra.geometry-request/v1alpha2"
         },
         "weak_direction_count": {
           "format": "uint",
@@ -424,6 +920,173 @@
         "implicit_adjoint"
       ],
       "type": "string"
+    },
+    "MetricEvaluationCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "evaluated",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "MetricFailureEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "coordinates",
+        "message"
+      ],
+      "type": "object"
+    },
+    "MetricFieldProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "evaluation_coordinates": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "first_failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricFailureEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "information_kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "information_layer_regularization": {
+          "description": "Damping the information layer itself applied at the anchor (issue #155), not a ridge.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_relative_asymmetry": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric_evaluations": {
+          "$ref": "#/$defs/MetricEvaluationCounts"
+        },
+        "metric_field": {
+          "type": "string"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularization",
+          "description": "The only regularization the geometry applied (default `none`)."
+        }
+      },
+      "required": [
+        "information_kind",
+        "chart",
+        "parameters",
+        "evaluation_coordinates",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "information_layer_regularization",
+        "regularization",
+        "metric_field",
+        "metric_evaluations",
+        "max_relative_asymmetry"
+      ],
+      "type": "object"
+    },
+    "MetricRegularization": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No regularization: a non-SPD metric anywhere in the stencil or path is a reported failure.",
+          "properties": {
+            "policy": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Geometry of `G + lambda I`, applied at every metric evaluation.",
+          "properties": {
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            },
+            "policy": {
+              "const": "ridge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy",
+            "lambda"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "NamedValue": {
       "additionalProperties": false,
@@ -778,6 +1441,110 @@
       ],
       "type": "object"
     },
+    "SectionalCurvatureEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "denominator": {
+          "description": "`<u,u><v,v> - <u,v>^2` in the declared metric at the anchor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "direction_indices": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "eigenvalues": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "loadings": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/ParameterLoading"
+            },
+            "type": "array"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "refined_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relative_delta": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rule": {
+          "$ref": "#/$defs/SectionalPlaneRule"
+        },
+        "stable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "direction_indices",
+        "eigenvalues",
+        "loadings",
+        "status"
+      ],
+      "type": "object"
+    },
+    "SectionalPlaneRule": {
+      "oneOf": [
+        {
+          "const": "weak_vs_strongest",
+          "description": "Each requested weak eigendirection paired with the strongest (best-resolved) eigendirection.",
+          "type": "string"
+        },
+        {
+          "const": "all_weak_pairs",
+          "description": "Every unordered pair among the requested weak eigendirections.",
+          "type": "string"
+        }
+      ]
+    },
     "SpectralSummary": {
       "additionalProperties": false,
       "properties": {
@@ -962,10 +1729,20 @@
       "type": "object"
     }
   },
-  "$id": "mantra.geometry-report/v1alpha1",
+  "$id": "mantra.geometry-report/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "curvature": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CurvatureReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "diagnostics": {
       "items": {
         "$ref": "#/$defs/Diagnostic"
@@ -988,8 +1765,29 @@
       },
       "type": "array"
     },
+    "geodesic_probes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GeodesicProbesReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "information": {
       "$ref": "#/$defs/InformationMatrix"
+    },
+    "metric_field_provenance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MetricFieldProvenance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Which metric field was differentiated, in which chart, at which point (issue #48)."
     },
     "provenance": {
       "$ref": "#/$defs/Provenance"
@@ -1007,7 +1805,7 @@
       "$ref": "#/$defs/RuntimePolicy"
     },
     "schema_version": {
-      "const": "mantra.geometry-report/v1alpha1"
+      "const": "mantra.geometry-report/v1alpha2"
     },
     "spectrum": {
       "$ref": "#/$defs/SpectralSummary"

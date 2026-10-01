@@ -1,5 +1,7 @@
 //! Derived geometry diagnostics for explicitly declared information operators.
 
+pub mod curvature;
+
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
@@ -19,8 +21,8 @@ use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectI
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const GEOMETRY_REQUEST_SCHEMA: &str = "mantra.geometry-request/v1alpha1";
-pub const GEOMETRY_REPORT_SCHEMA: &str = "mantra.geometry-report/v1alpha1";
+pub const GEOMETRY_REQUEST_SCHEMA: &str = "mantra.geometry-request/v1alpha2";
+pub const GEOMETRY_REPORT_SCHEMA: &str = "mantra.geometry-report/v1alpha2";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -38,6 +40,10 @@ pub struct GeometryRequest {
     /// conditional mode fixed, measured in the dual of this report's declared information metric.
     #[serde(default)]
     pub ebe_sensitivity_diagnostic: bool,
+    /// Opt-in intrinsic curvature and varying-metric geodesic probes of the declared metric field
+    /// (issue #48). Much more expensive than the pointwise report, so never unconditional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curvature: Option<curvature::CurvatureRequest>,
 }
 
 impl Default for GeometryRequest {
@@ -53,6 +59,7 @@ impl Default for GeometryRequest {
             information_scaled_chart_radius_cap: 0.5,
             weak_direction_count: 1,
             ebe_sensitivity_diagnostic: false,
+            curvature: None,
         }
     }
 }
@@ -86,6 +93,9 @@ impl GeometryRequest {
             return Err(MantraError::Validation(
                 "weak_direction_count must be positive".into(),
             ));
+        }
+        if let Some(curvature) = &self.curvature {
+            curvature.validate()?;
         }
         Ok(())
     }
@@ -230,6 +240,13 @@ pub struct GeometryReport {
     pub weak_direction_probes: Vec<WeakDirectionProbe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ebe_sensitivity: Option<EbeSensitivityGeometry>,
+    /// Which metric field was differentiated, in which chart, at which point (issue #48).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric_field_provenance: Option<curvature::MetricFieldProvenance>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curvature: Option<curvature::CurvatureReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geodesic_probes: Option<curvature::GeodesicProbesReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -986,8 +1003,41 @@ fn probe_branch(
         .zip(&chart_delta)
         .map(|(coordinate, delta)| coordinate + delta)
         .collect();
+    branch_at_coordinates(
+        sign,
+        chart_delta,
+        &coordinates,
+        baseline_predictions,
+        baseline_objective,
+        model,
+        population,
+        policy,
+        logdet_step,
+        chart,
+        labels,
+        mode_cache,
+    )
+}
+
+/// Evaluates the population objective and eta-zero predictions at explicit chart `coordinates`
+/// (a straight probe endpoint or a geodesic endpoint) with the weak-direction probes' semantics.
+#[allow(clippy::too_many_arguments)]
+fn branch_at_coordinates(
+    sign: i8,
+    chart_delta: Vec<f64>,
+    coordinates: &[f64],
+    baseline_predictions: &[Prediction],
+    baseline_objective: f64,
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    chart: GeometryChart,
+    labels: &[String],
+    mode_cache: &mut GeometryModeCache,
+) -> ProbeBranch {
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
-        let updated = model_at_chart_coordinates(chart, model, &coordinates)?;
+        let updated = model_at_chart_coordinates(chart, model, coordinates)?;
         let objective = family_aware_population_objective(
             &updated,
             population,
@@ -1356,6 +1406,70 @@ pub fn analyze_geometry(
             context: Default::default(),
         });
     }
+    let (metric_field_provenance, curvature_report, geodesic_probes) = match &request.curvature {
+        None => (None, None, None),
+        Some(curvature_request) => {
+            if let Err(reason) = curvature::tensorial_metric_support(request.information_kind) {
+                if matches!(status, Status::Ok | Status::Warning) {
+                    status = Status::Unsupported;
+                }
+                diagnostics.push(Diagnostic {
+                    code: "curvature_unsupported_for_information_kind".into(),
+                    status: Status::Unsupported,
+                    message: reason,
+                    context: Default::default(),
+                });
+                (None, None, None)
+            } else {
+                let output = curvature::analyze_curvature(
+                    curvature_request,
+                    request.information_kind,
+                    chart,
+                    &information,
+                    &eigensystem,
+                    &baseline_coordinates,
+                    &model,
+                    population,
+                    policy,
+                    request.finite_difference_step,
+                    &baseline_predictions,
+                    baseline_objective,
+                    &mut mode_cache,
+                )?;
+                let worst = [
+                    Some(output.curvature.status),
+                    output.geodesics.as_ref().map(|g| g.status),
+                ]
+                .into_iter()
+                .flatten()
+                .find(|s| *s == Status::Failed);
+                if worst.is_some() {
+                    status = Status::Failed;
+                    diagnostics.push(Diagnostic {
+                        code: "curvature_or_geodesic_section_failed".into(),
+                        status: Status::Failed,
+                        message: "curvature or a geodesic branch failed; details and failure \
+                                  counts are in the curvature/geodesic_probes sections"
+                            .into(),
+                        context: Default::default(),
+                    });
+                } else if (output.curvature.status == Status::Warning
+                    || output
+                        .geodesics
+                        .as_ref()
+                        .is_some_and(|g| g.status == Status::Warning))
+                    && status == Status::Ok
+                {
+                    status = Status::Warning;
+                }
+                (
+                    Some(output.provenance),
+                    Some(output.curvature),
+                    output.geodesics,
+                )
+            }
+        }
+    };
     let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
         if occasion_group_aware {
             // `population_laplace_nll_implicit_adjoint_gradient` is the eta-only STOP-gradient
@@ -1474,6 +1588,9 @@ pub fn analyze_geometry(
         record_contributions: record_geometry(&records, total_trace, &weak_indices, &eigensystem),
         weak_direction_probes,
         ebe_sensitivity,
+        metric_field_provenance,
+        curvature: curvature_report,
+        geodesic_probes,
     })
 }
 

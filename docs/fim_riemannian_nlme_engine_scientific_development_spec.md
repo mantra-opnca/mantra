@@ -1362,6 +1362,8 @@ Retractions and metric solves pass mathematical property tests; natural directio
 
 Diagnostics predict or explain approximation, convergence, uncertainty, or model-discrimination failures better than simpler baselines on predeclared scenarios. Initialization gains survive controlled ablation; unsupported curvature interpretations are flagged.
 
+*Evidence status (issue #48, `validation/curvature_geometry/README.md`):* the curvature/geodesic contract, derivation and analytic fixtures are implemented; the predeclared PKPD comparison against simpler baselines (condition number, weakest eigenvalue, straight probe, geodesic departure) is **not met** in either declared design, so curvature is reported as a flagged diagnostic, not as a validated predictor of approximation failure.
+
 ### Phase 6 — Riemannian experimental design
 
 **Deliverables**

@@ -1,0 +1,496 @@
+{
+  "curvature": [
+    {
+      "antisymmetry_residual": 0.0,
+      "bianchi_residual": 0.0,
+      "exact_scalar": 0.0,
+      "exact_sectional": 0.0,
+      "fixture": "euclidean",
+      "rows": [
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.1
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.03
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.01
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.003
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.001
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.0003
+        },
+        {
+          "scalar": 0.0,
+          "scalar_error": 0.0,
+          "sectional": 0.0,
+          "sectional_error": 0.0,
+          "step": 0.0001
+        }
+      ]
+    },
+    {
+      "antisymmetry_residual": 0.0,
+      "bianchi_residual": 0.0,
+      "exact_scalar": 0.0,
+      "exact_sectional": 0.0,
+      "fixture": "flat polar chart",
+      "rows": [
+        {
+          "scalar": 0.005976929053851621,
+          "scalar_error": 0.005976929053851621,
+          "sectional": 7.883240411539572e-16,
+          "sectional_error": 7.883240411539572e-16,
+          "step": 0.1
+        },
+        {
+          "scalar": 0.0005330241003739422,
+          "scalar_error": 0.0005330241003739422,
+          "sectional": -9.197113813462834e-15,
+          "sectional_error": 9.197113813462834e-15,
+          "step": 0.03
+        },
+        {
+          "scalar": 0.000059177514751841086,
+          "scalar_error": 0.000059177514751841086,
+          "sectional": -3.236070188936994e-13,
+          "sectional_error": 3.236070188936994e-13,
+          "step": 0.01
+        },
+        {
+          "scalar": 5.325498000081812e-6,
+          "scalar_error": 5.325498000081812e-6,
+          "sectional": 3.1350990179991917e-12,
+          "sectional_error": 3.1350990179991917e-12,
+          "step": 0.003
+        },
+        {
+          "scalar": 5.917185280219101e-7,
+          "scalar_error": 5.917185280219101e-7,
+          "sectional": 1.0307993774788952e-12,
+          "sectional_error": 1.0307993774788952e-12,
+          "step": 0.001
+        },
+        {
+          "scalar": 5.307459331724618e-8,
+          "scalar_error": 5.307459331724618e-8,
+          "sectional": -9.021967919619454e-11,
+          "sectional_error": 9.021967919619454e-11,
+          "step": 0.0003
+        },
+        {
+          "scalar": 1.2213951668600832e-8,
+          "scalar_error": 1.2213951668600832e-8,
+          "sectional": 3.1483485115462065e-9,
+          "sectional_error": 3.1483485115462065e-9,
+          "step": 0.0001
+        }
+      ]
+    },
+    {
+      "antisymmetry_residual": 0.0,
+      "bianchi_residual": 0.0,
+      "exact_scalar": 2.0,
+      "exact_sectional": 1.0,
+      "fixture": "unit sphere (theta, phi)",
+      "rows": [
+        {
+          "scalar": 2.0000269217669917,
+          "scalar_error": 0.000026921766991705454,
+          "sectional": 0.9867375749639303,
+          "sectional_error": 0.01326242503606967,
+          "step": 0.1
+        },
+        {
+          "scalar": 1.9999914719772072,
+          "scalar_error": 8.528022792830825e-6,
+          "sectional": 0.9988005758518808,
+          "sectional_error": 0.0011994241481192436,
+          "step": 0.03
+        },
+        {
+          "scalar": 1.9999989464191286,
+          "scalar_error": 1.0535808714351447e-6,
+          "sectional": 0.9998666737773989,
+          "sectional_error": 0.0001333262226010934,
+          "step": 0.01
+        },
+        {
+          "scalar": 1.9999999040961185,
+          "scalar_error": 9.59038815029345e-8,
+          "sectional": 0.9999880000590384,
+          "sectional_error": 0.000011999940961571198,
+          "step": 0.003
+        },
+        {
+          "scalar": 1.9999999893275469,
+          "scalar_error": 1.067245314345655e-8,
+          "sectional": 0.9999986666645949,
+          "sectional_error": 1.3333354050848456e-6,
+          "step": 0.001
+        },
+        {
+          "scalar": 1.9999999982640007,
+          "scalar_error": 1.7359993442767063e-9,
+          "sectional": 0.9999998796121423,
+          "sectional_error": 1.2038785768275773e-7,
+          "step": 0.0003
+        },
+        {
+          "scalar": 2.0000000005400924,
+          "scalar_error": 5.400924152354492e-10,
+          "sectional": 0.9999999869893016,
+          "sectional_error": 1.3010698407533994e-8,
+          "step": 0.0001
+        }
+      ]
+    },
+    {
+      "antisymmetry_residual": 0.0,
+      "bianchi_residual": 0.0,
+      "exact_scalar": 2.0,
+      "exact_sectional": 1.0,
+      "fixture": "unit sphere (cos theta, phi)",
+      "rows": [
+        {
+          "scalar": 2.022527472527472,
+          "scalar_error": 0.022527472527472003,
+          "sectional": 0.9945421245421243,
+          "sectional_error": 0.005457875457875683,
+          "step": 0.1
+        },
+        {
+          "scalar": 2.001950989741007,
+          "scalar_error": 0.0019509897410068255,
+          "sectional": 0.9994936784093368,
+          "sectional_error": 0.0005063215906632168,
+          "step": 0.03
+        },
+        {
+          "scalar": 2.000216050002834,
+          "scalar_error": 0.00021605000283386744,
+          "sectional": 0.9999435985042869,
+          "sectional_error": 0.00005640149571306541,
+          "step": 0.01
+        },
+        {
+          "scalar": 2.000019437078626,
+          "scalar_error": 0.000019437078626172166,
+          "sectional": 0.9999949223990344,
+          "sectional_error": 5.07760096557508e-6,
+          "step": 0.003
+        },
+        {
+          "scalar": 2.000002159604965,
+          "scalar_error": 2.159604965079609e-6,
+          "sectional": 0.9999994358087765,
+          "sectional_error": 5.64191223517696e-7,
+          "step": 0.001
+        },
+        {
+          "scalar": 2.0000001939275753,
+          "scalar_error": 1.939275753315428e-7,
+          "sectional": 0.9999999490044957,
+          "sectional_error": 5.099550426379551e-8,
+          "step": 0.0003
+        },
+        {
+          "scalar": 2.0000000233182975,
+          "scalar_error": 2.3318297515118047e-8,
+          "sectional": 0.9999999952190469,
+          "sectional_error": 4.780953077876404e-9,
+          "step": 0.0001
+        }
+      ]
+    },
+    {
+      "antisymmetry_residual": 0.0,
+      "bianchi_residual": 0.0,
+      "exact_scalar": -2.0,
+      "exact_sectional": -1.0,
+      "fixture": "hyperbolic half plane",
+      "rows": [
+        {
+          "scalar": -2.061220304256743,
+          "scalar_error": 0.06122030425674296,
+          "sectional": -1.0306101521283717,
+          "sectional_error": 0.030610152128371704,
+          "step": 0.1
+        },
+        {
+          "scalar": -2.0054097345996205,
+          "scalar_error": 0.005409734599620464,
+          "sectional": -1.0027048672998105,
+          "sectional_error": 0.002704867299810454,
+          "step": 0.03
+        },
+        {
+          "scalar": -2.0006001200195485,
+          "scalar_error": 0.0006001200195484557,
+          "sectional": -1.0003000600097742,
+          "sectional_error": 0.00030006000977422786,
+          "step": 0.01
+        },
+        {
+          "scalar": -2.0000540009720877,
+          "scalar_error": 0.00005400097208774213,
+          "sectional": -1.0000270004860439,
+          "sectional_error": 0.000027000486043871064,
+          "step": 0.003
+        },
+        {
+          "scalar": -2.0000059999615507,
+          "scalar_error": 5.9999615507067006e-6,
+          "sectional": -1.0000029999807754,
+          "sectional_error": 2.9999807753533503e-6,
+          "step": 0.001
+        },
+        {
+          "scalar": -2.000000540813691,
+          "scalar_error": 5.408136911633221e-7,
+          "sectional": -1.0000002704068456,
+          "sectional_error": 2.7040684558166106e-7,
+          "step": 0.0003
+        },
+        {
+          "scalar": -2.000000047884808,
+          "scalar_error": 4.788480811868112e-8,
+          "sectional": -1.0000000239424043,
+          "sectional_error": 2.3942404281385166e-8,
+          "step": 0.0001
+        }
+      ]
+    }
+  ],
+  "geodesics": [
+    {
+      "completed": true,
+      "endpoint_error": 9.345929760296944e-6,
+      "fixture": "sphere oblique great circle",
+      "norm_drift": 0.00007969351736125674,
+      "samples": [
+        [
+          1.5707963267948966,
+          0.0
+        ],
+        [
+          1.7559914992066457,
+          0.12851880541661637
+        ],
+        [
+          1.9379861430065943,
+          0.26627326961422904
+        ],
+        [
+          2.112681546470118,
+          0.42447488468127403
+        ],
+        [
+          2.2737957832041635,
+          0.6184374434071551
+        ]
+      ],
+      "steps": 4
+    },
+    {
+      "endpoint_error": 0.00007186209537879407,
+      "fixture": "hyperbolic vertical geodesic",
+      "norm_drift": 3.9995218248378706e-8,
+      "steps": 4
+    },
+    {
+      "completed": true,
+      "endpoint_error": 7.139807679848619e-7,
+      "fixture": "sphere oblique great circle",
+      "norm_drift": 5.5250221764335805e-6,
+      "samples": [
+        [
+          1.5707963267948966,
+          0.0
+        ],
+        [
+          1.7559907878293293,
+          0.12852033642756788
+        ],
+        [
+          1.9379846878725349,
+          0.2662761859112503
+        ],
+        [
+          2.1126793175775487,
+          0.42447747699000477
+        ],
+        [
+          2.27379413053019,
+          0.6184289662717715
+        ]
+      ],
+      "steps": 8
+    },
+    {
+      "endpoint_error": 4.956860881311087e-6,
+      "fixture": "hyperbolic vertical geodesic",
+      "norm_drift": 3.9999782597277544e-8,
+      "steps": 8
+    },
+    {
+      "completed": true,
+      "endpoint_error": 4.442476687499579e-8,
+      "fixture": "sphere oblique great circle",
+      "norm_drift": 3.65324378304166e-7,
+      "samples": [
+        [
+          1.5707963267948966,
+          0.0
+        ],
+        [
+          1.755990743716438,
+          0.12852043001603194
+        ],
+        [
+          1.9379845959417037,
+          0.2662763620600088
+        ],
+        [
+          2.112679180398275,
+          0.42447760919725125
+        ],
+        [
+          2.2737940814876323,
+          0.6184282985054624
+        ]
+      ],
+      "steps": 16
+    },
+    {
+      "endpoint_error": 3.0093572833678195e-7,
+      "fixture": "hyperbolic vertical geodesic",
+      "norm_drift": 3.999991715630813e-8,
+      "steps": 16
+    },
+    {
+      "completed": true,
+      "endpoint_error": 1.3458997617111873e-9,
+      "fixture": "sphere oblique great circle",
+      "norm_drift": 2.939758503295309e-8,
+      "samples": [
+        [
+          1.5707963267948966,
+          0.0
+        ],
+        [
+          1.7559907409502855,
+          0.12852043584454598
+        ],
+        [
+          1.9379845901438955,
+          0.26627637301056506
+        ],
+        [
+          2.112679171938633,
+          0.42447761697408015
+        ],
+        [
+          2.2737940804906036,
+          0.6184282541331882
+        ]
+      ],
+      "steps": 32
+    },
+    {
+      "endpoint_error": 6.134986740846671e-9,
+      "fixture": "hyperbolic vertical geodesic",
+      "norm_drift": 3.999996822656726e-8,
+      "steps": 32
+    },
+    {
+      "completed": true,
+      "endpoint_error": 3.1401642777598395e-9,
+      "fixture": "sphere oblique great circle",
+      "norm_drift": 8.0317328343682e-9,
+      "samples": [
+        [
+          1.5707963267948966,
+          0.0
+        ],
+        [
+          1.7559907407768394,
+          0.12852043620894732
+        ],
+        [
+          1.9379845897796206,
+          0.2662763736956098
+        ],
+        [
+          2.1126791714140287,
+          0.42447761745366386
+        ],
+        [
+          2.27379408049601,
+          0.618428251307966
+        ]
+      ],
+      "steps": 64
+    },
+    {
+      "endpoint_error": 2.5850080298539524e-8,
+      "fixture": "hyperbolic vertical geodesic",
+      "norm_drift": 3.999998199333277e-8,
+      "steps": 64
+    }
+  ],
+  "negative_controls": [
+    {
+      "implementation": "correct",
+      "scalar": 1.9999999893275469,
+      "sectional": 0.9999986666645949
+    },
+    {
+      "implementation": "frozen anchor metric",
+      "scalar": 0.0,
+      "sectional": 0.0
+    },
+    {
+      "implementation": "sign swapped",
+      "scalar": -1.9999999893275469,
+      "sectional": -0.9999986666645949
+    }
+  ],
+  "one_dimensional": {
+    "dimension": 1,
+    "scalar": 0.0
+  },
+  "sphere_exact_endpoint": [
+    2.273794079144736,
+    0.618428254142519
+  ]
+}

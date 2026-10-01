@@ -1227,12 +1227,18 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json",
                     "validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json",
                     "validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json",
+                    "validation/curvature_geometry/fixtures/oral.curvature-request.json",
+                    "validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json",
+                    "validation/curvature_geometry/fixtures/mm.curvature-request.json",
                 ],
             ),
             (
                 "geometry-report.schema.json",
                 &[
                     "validation/geometry/reports/oral_geometry_report.json",
+                    "validation/curvature_geometry/reports/oral_curvature_report.json",
+                    "validation/curvature_geometry/reports/mm_curvature_report.json",
+                    "validation/curvature_geometry/reports/oral_curvature_report.monte_carlo.json",
                     "validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json",
                     "validation/geometry/reports/oral_geometry_report.population_observed_hessian.json",
                     "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",

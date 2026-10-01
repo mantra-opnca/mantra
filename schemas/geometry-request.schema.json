@@ -1,5 +1,72 @@
 {
   "$defs": {
+    "CurvatureRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "direction_count": {
+          "description": "Number of weak eigendirections (weakest first) used for sectional planes and geodesics.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "geodesic_information_distance": {
+          "description": "Metric length (affine time for unit-speed geodesics) of each geodesic branch; `None` skips\ngeodesic probes.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "geodesic_integration_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_path_samples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric_derivative_step": {
+          "description": "Relative central-difference step for the metric field (scaled by `max(|x|, 1)` per\ncoordinate); the primary curvature value uses this step.",
+          "format": "double",
+          "type": "number"
+        },
+        "refinement_factor": {
+          "description": "The comparison step is `metric_derivative_step / refinement_factor` (> 1).",
+          "format": "double",
+          "type": "number"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularization"
+        },
+        "sectional_plane_rule": {
+          "$ref": "#/$defs/SectionalPlaneRule"
+        },
+        "stability_absolute_floor": {
+          "description": "Absolute floor in the stability comparison, so curvature near zero is not judged relatively.",
+          "format": "double",
+          "type": "number"
+        },
+        "stability_tolerance": {
+          "description": "Relative disagreement between the two steps (or between `n` and `2n` geodesic steps) above\nwhich a value is flagged unstable rather than presented as evidence.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric_derivative_step",
+        "refinement_factor",
+        "stability_tolerance",
+        "stability_absolute_floor",
+        "sectional_plane_rule",
+        "direction_count",
+        "geodesic_integration_steps",
+        "max_path_samples",
+        "regularization"
+      ],
+      "type": "object"
+    },
     "InformationKind": {
       "oneOf": [
         {
@@ -49,12 +116,74 @@
           "type": "string"
         }
       ]
+    },
+    "MetricRegularization": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No regularization: a non-SPD metric anywhere in the stencil or path is a reported failure.",
+          "properties": {
+            "policy": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Geometry of `G + lambda I`, applied at every metric evaluation.",
+          "properties": {
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            },
+            "policy": {
+              "const": "ridge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy",
+            "lambda"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SectionalPlaneRule": {
+      "oneOf": [
+        {
+          "const": "weak_vs_strongest",
+          "description": "Each requested weak eigendirection paired with the strongest (best-resolved) eigendirection.",
+          "type": "string"
+        },
+        {
+          "const": "all_weak_pairs",
+          "description": "Every unordered pair among the requested weak eigendirections.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "mantra.geometry-request/v1alpha1",
+  "$id": "mantra.geometry-request/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "curvature": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CurvatureRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Opt-in intrinsic curvature and varying-metric geodesic probes of the declared metric field\n(issue #48). Much more expensive than the pointwise report, so never unconditional."
+    },
     "ebe_sensitivity_diagnostic": {
       "default": false,
       "description": "Compare the exact implicit-adjoint gradient with the approximation that holds the\nconditional mode fixed, measured in the dual of this report's declared information metric.",
@@ -88,7 +217,7 @@
       "type": "number"
     },
     "schema_version": {
-      "const": "mantra.geometry-request/v1alpha1"
+      "const": "mantra.geometry-request/v1alpha2"
     },
     "weak_direction_count": {
       "format": "uint",

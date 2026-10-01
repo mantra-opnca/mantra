@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.geometry-report/v1alpha1",
+  "schema_version": "mantra.geometry-report/v1alpha2",
   "status": "warning",
   "diagnostics": [
     {
@@ -19,7 +19,7 @@
     "deterministic": true
   },
   "request": {
-    "schema_version": "mantra.geometry-request/v1alpha1",
+    "schema_version": "mantra.geometry-request/v1alpha2",
     "information_kind": "individual_expected_fim_at_eta_zero",
     "finite_difference_step": 0.00001,
     "rank_relative_tolerance": 1e-10,

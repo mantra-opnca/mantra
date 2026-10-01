@@ -24,7 +24,7 @@ fn request_file(kind: &str, label: &str) -> PathBuf {
     fs::write(
         &path,
         serde_json::json!({
-            "schema_version": "mantra.geometry-request/v1alpha1",
+            "schema_version": "mantra.geometry-request/v1alpha2",
             "information_kind": kind,
             "finite_difference_step": 1e-5,
             "rank_relative_tolerance": 1e-10,

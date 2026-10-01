@@ -21,6 +21,15 @@ check-heavy:
 schemas:
     cargo run -p mantra-cli -- schema
 
+# Issue #48 PKPD strong-nonlinearity gate (both declared designs): 9 + 12 scenarios of fit + curvature
+# geometry + nuisance-profiled LaplaceContinuous NLL, ~20 minutes (release). Writes
+# validation/curvature_geometry/reports/pkpd_gate*.json; `just validation` regenerates the README/plots.
+curvature-pkpd-gate:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/curvature_pkpd_gate.py . data
+    python3 validation/scripts/curvature_pkpd_gate.py . mle
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
+
 schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
 
@@ -320,6 +329,11 @@ validation:
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json --output validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json --output validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.ebe-sensitivity.json --output validation/adjoint_laplace/reports/oral_ebe_sensitivity_geometry.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/curvature_geometry/fixtures/oral.curvature-request.json --output validation/curvature_geometry/reports/oral_curvature_report.json
+    ./target/release/mantra geometry fixtures/one_compartment_michaelis_menten_multi_dose.model.json fixtures/one_compartment_michaelis_menten_multi_dose.events.json --request validation/curvature_geometry/fixtures/mm.curvature-request.json --output validation/curvature_geometry/reports/mm_curvature_report.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json --output validation/curvature_geometry/reports/oral_curvature_report.monte_carlo.json
+    cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
     python3 validation/scripts/plot_adjoint_laplace.py .
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
