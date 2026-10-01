@@ -653,3 +653,176 @@ fn materialized_point_must_state_every_nuisance_coordinate_exactly_once() {
     assert!(go(vec![nv("w", 1.0), nv("y", 1.0), nv("z", 0.0)]).contains("not a model chart"));
     assert!(go(vec![nv("y", f64::NAN), nv("z", 0.0)]).contains("finite"));
 }
+
+// Double-well nuisance y: g(y) = (y^2 - 1)^2 + 0.3 y has a global minimum near y = -1.04 and a
+// local one near y = +0.96. A start on the right-hand side converges to the local one.
+fn wells(c: &[f64]) -> Result<f64, String> {
+    Ok(0.5 * c[0] * c[0] + (c[1] * c[1] - 1.0).powi(2) + 0.3 * c[1] + 0.5 * c[2] * c[2])
+}
+
+fn well_min(mut y: f64) -> f64 {
+    for _ in 0..60 {
+        let g = 4.0 * y * (y * y - 1.0) + 0.3;
+        let h = 12.0 * y * y - 4.0;
+        y -= g / h;
+    }
+    (y * y - 1.0).powi(2) + 0.3 * y
+}
+
+fn start(label: &str, y: f64) -> ProfileStart {
+    ProfileStart {
+        label: label.into(),
+        values: vec![nv("y", y)],
+    }
+}
+
+fn profiled_with(starts: Vec<ProfileStart>) -> Exploration {
+    run(
+        &request(
+            NuisanceTreatment::Profiled {
+                profile: ProfilePolicy {
+                    // Cold primary starts: a warm primary would inherit the neighbor's basin.
+                    warm_start: false,
+                    extra_starts: starts,
+                    ..ProfilePolicy::default()
+                },
+            },
+            5,
+            vec![],
+        ),
+        &wells,
+        vec![0.0, 0.5, 0.0],
+    )
+    .unwrap()
+}
+
+#[test]
+fn multi_start_finds_the_global_basin_a_single_start_misses_and_flags_the_disagreement() {
+    let (local, global) = (well_min(0.9), well_min(-1.0));
+    assert!(local - global > 0.5, "fixture needs distinct basins");
+    // Single start from the anchor stays in the local basin: this is what multi-start must beat.
+    let single = profiled_with(vec![]);
+    for p in &single.points {
+        let x = p.axis_values[0];
+        assert!((p.nll.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
+        assert!(p.starts.is_empty() && p.multi_start_disagreement.is_none());
+    }
+    assert_eq!(single.report.denominators.multi_start_disagreement, 0);
+
+    let multi = profiled_with(vec![start("left", -1.1)]);
+    for p in &multi.points {
+        let x = p.axis_values[0];
+        assert!(
+            (p.nll.unwrap() - (0.5 * x * x + global)).abs() < 1e-6,
+            "x = {x}"
+        );
+        assert!(p.coordinates.as_ref().unwrap()[1] < 0.0);
+        assert_eq!(p.multi_start_disagreement, Some(true));
+        // Every start is kept with its own status; the primary one is the local optimum.
+        assert_eq!(p.starts.len(), 2);
+        assert_eq!(p.starts[0].label, "primary");
+        assert!((p.starts[0].nll.unwrap() - (0.5 * x * x + local)).abs() < 1e-6);
+        assert!(!p.starts[0].selected && p.starts[1].selected);
+        assert!(p.starts.iter().all(|s| s.status == "converged"));
+    }
+    assert_eq!(multi.report.denominators.multi_start_disagreement, 5);
+    assert_eq!(multi.report.denominators.successful, 5);
+}
+
+#[test]
+fn multi_start_result_is_start_order_invariant_and_agreeing_starts_are_not_flagged() {
+    let a = profiled_with(vec![start("left", -1.1), start("far_left", -1.2)]);
+    let b = profiled_with(vec![start("far_left", -1.2), start("left", -1.1)]);
+    for (p, q) in a.points.iter().zip(&b.points) {
+        assert!((p.nll.unwrap() - q.nll.unwrap()).abs() < 1e-8);
+        assert_eq!(p.starts.len(), 3);
+    }
+    // Two starts in the same basin agree: the extra start finds nothing new, so no flag.
+    let same = run(
+        &request(
+            NuisanceTreatment::Profiled {
+                profile: ProfilePolicy {
+                    extra_starts: vec![start("also_right", 0.7)],
+                    ..ProfilePolicy::default()
+                },
+            },
+            3,
+            vec![],
+        ),
+        &wells,
+        vec![0.0, 0.5, 0.0],
+    )
+    .unwrap();
+    assert!(same
+        .points
+        .iter()
+        .all(|p| p.multi_start_disagreement == Some(false)));
+    assert_eq!(same.report.denominators.multi_start_disagreement, 0);
+}
+
+#[test]
+fn a_failed_extra_start_is_recorded_and_does_not_fail_the_point() {
+    // The objective errors for y < -1.2, so the "left" start fails at its start point.
+    let guarded = |c: &[f64]| -> Result<f64, String> {
+        if c[1] < -1.2 {
+            Err("outside the model domain".into())
+        } else {
+            wells(c)
+        }
+    };
+    let out = run(
+        &request(
+            NuisanceTreatment::Profiled {
+                profile: ProfilePolicy {
+                    extra_starts: vec![start("bad", -1.3)],
+                    ..ProfilePolicy::default()
+                },
+            },
+            3,
+            vec![],
+        ),
+        &guarded,
+        vec![0.0, 0.5, 0.0],
+    )
+    .unwrap();
+    assert_eq!(out.report.denominators.failed, 0);
+    for p in &out.points {
+        assert_eq!(p.starts[1].status, "evaluation_failed");
+        assert!(p.starts[1].failure.as_ref().unwrap().contains("domain"));
+        assert!(p.starts[0].selected);
+    }
+}
+
+#[test]
+fn extra_start_validation_is_explicit() {
+    let go = |starts: Vec<ProfileStart>| {
+        run(
+            &request(
+                NuisanceTreatment::Profiled {
+                    profile: ProfilePolicy {
+                        extra_starts: starts,
+                        ..ProfilePolicy::default()
+                    },
+                },
+                3,
+                vec![],
+            ),
+            &wells,
+            vec![0.0, 0.5, 0.0],
+        )
+        .err()
+        .unwrap_or_default()
+    };
+    assert!(go(vec![start("primary", 0.0)]).contains("label"));
+    assert!(go(vec![start("a", 0.0), start("a", 1.0)]).contains("duplicate"));
+    assert!(go(vec![ProfileStart {
+        label: "a".into(),
+        values: vec![nv("x", 1.0)]
+    }])
+    .contains("scanned axis"));
+    assert!(go(vec![ProfileStart {
+        label: "a".into(),
+        values: vec![nv("w", 1.0)]
+    }])
+    .contains("not a model chart"));
+}

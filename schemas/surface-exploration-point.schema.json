@@ -50,6 +50,61 @@
         "radius"
       ],
       "type": "object"
+    },
+    "StartOutcome": {
+      "additionalProperties": false,
+      "description": "One start of a multi-start profile. `label` is `primary` or the request's start label.",
+      "properties": {
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gradient_max_norm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "nll": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "selected": {
+          "description": "Whether this start produced the reported optimum.",
+          "type": "boolean"
+        },
+        "status": {
+          "description": "`converged`, `at_bound`, `not_converged` or `evaluation_failed`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "status",
+        "iterations",
+        "evaluations",
+        "selected"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.surface-exploration-point/v1alpha1",
@@ -124,6 +179,13 @@
       "minimum": 0,
       "type": "integer"
     },
+    "multi_start_disagreement": {
+      "description": "Multi-start profile only: converged starts differ by more than the agreement tolerance.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "natural_values": {
       "items": {
         "format": "double",
@@ -187,6 +249,13 @@
         "string",
         "null"
       ]
+    },
+    "starts": {
+      "description": "Multi-start profile only: every start (primary first) with its own outcome.",
+      "items": {
+        "$ref": "#/$defs/StartOutcome"
+      },
+      "type": "array"
     },
     "status": {
       "$ref": "#/$defs/PointStatus"

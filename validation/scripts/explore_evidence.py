@@ -212,7 +212,7 @@ script and states which are done, partial or open ({', '.join(f"{k} {v}" for k, 
 
 ## Scope and limits
 
-Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
+Stages 1-4. Not yet implemented (explicit errors or absent): non-NLL evaluands, R bindings (multi-start profiling is opt-in and tested on an analytic double well). The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.
 """)

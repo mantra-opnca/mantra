@@ -9,6 +9,9 @@ use mantra_information::population_laplace_nll_implicit_adjoint_gradient_cached;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use sha2::{Digest, Sha256};
 
+/// `(x, value, gradient_max_norm, iterations, evaluations, converged, at_bound)`.
+type ProfileRun = (Vec<f64>, f64, f64, usize, usize, bool, bool);
+
 #[derive(Debug, Clone)]
 pub struct Exploration {
     pub report: ExplorationReport,
@@ -373,6 +376,49 @@ pub fn explore_surface_with(
         }
     }
 
+    // Extra profile starts: nuisance overrides on top of the anchor, validated like bounds.
+    let mut extra_starts: Vec<(String, Vec<(usize, f64)>)> = Vec::new();
+    if let Some(p) = &profile {
+        if !(p.start_agreement_tolerance.is_finite() && p.start_agreement_tolerance >= 0.0) {
+            return Err("start_agreement_tolerance must be finite and non-negative".into());
+        }
+        for st in &p.extra_starts {
+            if st.label.is_empty() || st.label == "primary" {
+                return Err("an extra start needs a non-empty label other than \"primary\"".into());
+            }
+            if extra_starts.iter().any(|(l, _)| l == &st.label) {
+                return Err(format!("duplicate extra start label {:?}", st.label));
+            }
+            let mut overrides = Vec::new();
+            for v in &st.values {
+                let index = ctx
+                    .coordinate_labels
+                    .iter()
+                    .position(|l| l == &v.coordinate)
+                    .ok_or_else(|| {
+                        format!(
+                            "start {:?} names {:?}, which is not a model chart coordinate; available: {:?}",
+                            st.label, v.coordinate, ctx.coordinate_labels
+                        )
+                    })?;
+                if axes.iter().any(|a| a.coordinate_index == index) {
+                    return Err(format!(
+                        "start {:?} names {:?}, which is a scanned axis, not a nuisance coordinate",
+                        st.label, v.coordinate
+                    ));
+                }
+                if overrides.iter().any(|(i, _)| *i == index) || !v.value.is_finite() {
+                    return Err(format!(
+                        "start {:?}: {:?} is repeated or not finite",
+                        st.label, v.coordinate
+                    ));
+                }
+                overrides.push((index, v.value));
+            }
+            extra_starts.push((st.label.clone(), overrides));
+        }
+    }
+
     // The design as a list of stable, independently regenerable points.
     let mut radial_plan: Option<crate::radial::RadialPlan> = None;
     let planned: Vec<Planned> = match request.design {
@@ -582,6 +628,8 @@ pub fn explore_surface_with(
                         axis_gradient: None,
                         gradient_failure: None,
                         start_fallback: None,
+                        starts: Vec::new(),
+                        multi_start_disagreement: None,
                         radial: plan.radial.clone(),
                     },
                     None,
@@ -605,7 +653,7 @@ pub fn explore_surface_with(
                 _ => None,
             };
             let mut start_fallback: Option<String> = None;
-            let profile_from = |start: &[f64], p: &ProfilePolicy| {
+            let profile_from = |start: &[f64], p: &ProfilePolicy| -> Result<ProfileRun, String> {
                 let mut free = vec![true; start.len()];
                 for axis in &axes {
                     free[axis.coordinate_index] = false;
@@ -633,7 +681,7 @@ pub fn explore_surface_with(
                     )
                 })
             };
-            let outcome = match &profile_settings {
+            let primary = match &profile_settings {
                 None => (ctx.objective)(&anchor_start)
                     .map(|value| (anchor_start.clone(), value, 0.0, 0, 1, true, false)),
                 Some(p) => match warm_start {
@@ -651,6 +699,92 @@ pub fn explore_surface_with(
                         }
                     },
                 },
+            };
+            // Multi-start: the primary start plus every extra start, each to its own optimum.
+            let mut starts: Vec<StartOutcome> = Vec::new();
+            let mut multi_start_disagreement: Option<bool> = None;
+            let outcome = match (&profile_settings, extra_starts.is_empty()) {
+                (Some(p), false) => {
+                    let mut runs: Vec<(String, Result<ProfileRun, String>)> =
+                        vec![("primary".into(), primary)];
+                    for (label, overrides) in &extra_starts {
+                        let mut start = anchor_start.clone();
+                        for (index, value) in overrides {
+                            start[*index] = *value;
+                        }
+                        runs.push((label.clone(), profile_from(&start, p)));
+                    }
+                    // Converged (free or at a bound) beats not converged; then the lowest value;
+                    // ties go to the earlier start.
+                    let rank = |r: &ProfileRun| (!r.5, r.1);
+                    let mut best: Option<usize> = None;
+                    for (i, (_, run)) in runs.iter().enumerate() {
+                        if let Ok(r) = run {
+                            let better = best.is_none_or(|b| {
+                                let cur = runs[b].1.as_ref().expect("best is ok");
+                                rank(r) < rank(cur)
+                            });
+                            if better {
+                                best = Some(i);
+                            }
+                        }
+                    }
+                    let converged_values: Vec<f64> = runs
+                        .iter()
+                        .filter_map(|(_, r)| r.as_ref().ok())
+                        .filter(|r| r.5)
+                        .map(|r| r.1)
+                        .collect();
+                    if converged_values.len() >= 2 {
+                        let lo = converged_values
+                            .iter()
+                            .cloned()
+                            .fold(f64::INFINITY, f64::min);
+                        let hi = converged_values
+                            .iter()
+                            .cloned()
+                            .fold(f64::NEG_INFINITY, f64::max);
+                        multi_start_disagreement = Some(hi - lo > p.start_agreement_tolerance);
+                    } else {
+                        multi_start_disagreement = Some(false);
+                    }
+                    for (i, (label, run)) in runs.iter().enumerate() {
+                        starts.push(match run {
+                            Ok(r) => StartOutcome {
+                                label: label.clone(),
+                                status: if r.5 && r.6 {
+                                    "at_bound"
+                                } else if r.5 {
+                                    "converged"
+                                } else {
+                                    "not_converged"
+                                }
+                                .into(),
+                                nll: Some(r.1),
+                                gradient_max_norm: Some(r.2),
+                                iterations: r.3,
+                                evaluations: r.4,
+                                failure: None,
+                                selected: best == Some(i),
+                            },
+                            Err(e) => StartOutcome {
+                                label: label.clone(),
+                                status: "evaluation_failed".into(),
+                                nll: None,
+                                gradient_max_norm: None,
+                                iterations: 0,
+                                evaluations: 0,
+                                failure: Some(e.clone()),
+                                selected: false,
+                            },
+                        });
+                    }
+                    match best {
+                        Some(i) => runs.swap_remove(i).1,
+                        None => runs.swap_remove(0).1,
+                    }
+                }
+                _ => primary,
             };
             let (axis_gradient, gradient_failure) = match (&outcome, want_gradient) {
                 (Ok((x, ..)), true) => match (ctx.gradient.expect("checked"))(x) {
@@ -692,6 +826,8 @@ pub fn explore_surface_with(
                     axis_gradient: axis_gradient.clone(),
                     gradient_failure: gradient_failure.clone(),
                     start_fallback: start_fallback.clone(),
+                    starts: starts.clone(),
+                    multi_start_disagreement,
                     radial: plan.radial.clone(),
                 }
             };
@@ -794,6 +930,10 @@ pub fn explore_surface_with(
         profile_at_bound: points
             .iter()
             .filter(|p| p.status == PointStatus::ProfileAtBound)
+            .count(),
+        multi_start_disagreement: points
+            .iter()
+            .filter(|p| p.multi_start_disagreement == Some(true))
             .count(),
     };
 

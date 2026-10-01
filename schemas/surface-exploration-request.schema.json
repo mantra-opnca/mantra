@@ -333,6 +333,7 @@
                 "finite_difference_step": 0.00001,
                 "gradient_tolerance": 0.00001,
                 "max_iterations": 200,
+                "start_agreement_tolerance": 1e-6,
                 "warm_start": true
               }
             }
@@ -394,6 +395,13 @@
           },
           "type": "array"
         },
+        "extra_starts": {
+          "description": "Opt-in extra starts, each run to its own optimum in addition to the primary start (the\nneighbor warm start, or the anchor). A start overrides the listed nuisance coordinates on\ntop of the anchor; unlisted coordinates start at the anchor. Every start's status and\nvalue is kept on the point; the reported optimum is the lowest value among converged\nstarts, and starts that converge to different values are flagged, never reconciled.",
+          "items": {
+            "$ref": "#/$defs/ProfileStart"
+          },
+          "type": "array"
+        },
         "finite_difference_step": {
           "default": 0.00001,
           "format": "double",
@@ -411,12 +419,37 @@
           "minimum": 0,
           "type": "integer"
         },
+        "start_agreement_tolerance": {
+          "default": 1e-6,
+          "description": "Absolute difference in objective at which two converged starts count as different optima.",
+          "format": "double",
+          "type": "number"
+        },
         "warm_start": {
           "default": true,
           "description": "Warm-start a point from its grid neighbor's optimum (performance only; final values must\nbe order-invariant within `gradient_tolerance`). `false` restarts every point at the anchor.",
           "type": "boolean"
         }
       },
+      "type": "object"
+    },
+    "ProfileStart": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/NuisanceValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "values"
+      ],
       "type": "object"
     },
     "RadialCurve": {

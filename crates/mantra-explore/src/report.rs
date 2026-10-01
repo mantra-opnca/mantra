@@ -80,6 +80,11 @@ pub struct Denominators {
     /// bounded minimum, not a free one. Counted in `successful`, flagged, never dropped.
     #[serde(default)]
     pub profile_at_bound: usize,
+    /// Multi-start profile points whose converged starts reached different objective values
+    /// (the reported value is the lowest; the disagreement is the finding). Counted in
+    /// `successful`, flagged, never dropped.
+    #[serde(default)]
+    pub multi_start_disagreement: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -135,9 +140,31 @@ pub struct PointRecord {
     /// Profile only: set when the warm start failed and the point was re-profiled from the anchor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_fallback: Option<String>,
+    /// Multi-start profile only: every start (primary first) with its own outcome.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starts: Vec<StartOutcome>,
+    /// Multi-start profile only: converged starts differ by more than the agreement tolerance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_start_disagreement: Option<bool>,
     /// `fisher_radial` design only: which ray and radius this point sits on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radial: Option<RadialTag>,
+}
+
+/// One start of a multi-start profile. `label` is `primary` or the request's start label.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartOutcome {
+    pub label: String,
+    /// `converged`, `at_bound`, `not_converged` or `evaluation_failed`.
+    pub status: String,
+    pub nll: Option<f64>,
+    pub gradient_max_norm: Option<f64>,
+    pub iterations: usize,
+    pub evaluations: usize,
+    pub failure: Option<String>,
+    /// Whether this start produced the reported optimum.
+    pub selected: bool,
 }
 
 /// A point on a Fisher-radial ray. `direction` is `None` (radius 0) for the center point.

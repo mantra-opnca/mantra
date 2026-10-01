@@ -65,7 +65,13 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   convergence, so a coordinate pinned by its bound does not block it. Bounds cannot make an unidentified
   problem identified: `fixtures/one_compartment_oral` (2 subjects, 3 etas, 11 nuisance coordinates) stays
   `profile_not_converged` at every point even with variance floors, the line search stalling at large
-  gradients. Multi-start is not implemented and would not help an objective unbounded below.
+  gradients. Opt-in `profile.extra_starts` (labelled nuisance overrides on top of the anchor) run each start to its own optimum
+  beside the primary one; every start's status/value is kept in the point's `starts`, the reported optimum is the lowest
+  converged value (ties to the earlier start, so the result is start-order invariant), and converged starts further apart
+  than `start_agreement_tolerance` set `multi_start_disagreement` (counted in the denominators, never reconciled). A warm
+  primary inherits the neighbor's basin, so a disagreement is most visible at the first point or with `warm_start: false`;
+  the optimizer takes an unscaled first step, so where a start lands is not predictable from its label. Multi-start would
+  not help an objective unbounded below.
 * **Failure accounting.** A failed point is a typed row (`evaluation_failed`, reason) and stays in
   `requested/attempted/successful/failed`. Nothing is imputed.
 * **Confidence sets.** `profile_confidence_set` is calibrated by a Wilks chi-square approximation

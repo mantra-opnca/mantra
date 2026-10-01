@@ -144,6 +144,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "multi_start_disagreement": {
+          "default": 0,
+          "description": "Multi-start profile points whose converged starts reached different objective values\n(the reported value is the lowest; the disagreement is the finding). Counted in\n`successful`, flagged, never dropped.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "profile_at_bound": {
           "default": 0,
           "description": "Profile points whose optimum sits on a user-declared chart bound: the value is the\nbounded minimum, not a free one. Counted in `successful`, flagged, never dropped.",

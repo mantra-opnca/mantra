@@ -98,6 +98,27 @@ pub struct ProfilePolicy {
     /// (#247), because the bound, not the data, then decides the value.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounds: Vec<ChartBound>,
+    /// Opt-in extra starts, each run to its own optimum in addition to the primary start (the
+    /// neighbor warm start, or the anchor). A start overrides the listed nuisance coordinates on
+    /// top of the anchor; unlisted coordinates start at the anchor. Every start's status and
+    /// value is kept on the point; the reported optimum is the lowest value among converged
+    /// starts, and starts that converge to different values are flagged, never reconciled.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_starts: Vec<ProfileStart>,
+    /// Absolute difference in objective at which two converged starts count as different optima.
+    #[serde(default = "default_start_agreement")]
+    pub start_agreement_tolerance: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProfileStart {
+    pub label: String,
+    pub values: Vec<NuisanceValue>,
+}
+
+fn default_start_agreement() -> f64 {
+    1e-6
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -132,6 +153,8 @@ impl Default for ProfilePolicy {
             gradient_tolerance: default_gradient_tolerance(),
             finite_difference_step: default_fd_step(),
             bounds: Vec::new(),
+            extra_starts: Vec::new(),
+            start_agreement_tolerance: default_start_agreement(),
         }
     }
 }
