@@ -290,6 +290,39 @@ pub fn explore_surface_with(
         NuisanceTreatment::Profiled { profile } => Some(profile.clone()),
     };
 
+    let mut chart_bounds = vec![(f64::NEG_INFINITY, f64::INFINITY); ctx.coordinate_labels.len()];
+    if let Some(p) = &profile {
+        for b in &p.bounds {
+            let index = ctx
+                .coordinate_labels
+                .iter()
+                .position(|l| l == &b.coordinate)
+                .ok_or_else(|| {
+                    format!(
+                        "profile bound coordinate {:?} is not a model chart coordinate; available: {:?}",
+                        b.coordinate, ctx.coordinate_labels
+                    )
+                })?;
+            if axes.iter().any(|a| a.coordinate_index == index) {
+                return Err(format!(
+                    "profile bound on {:?}, which is a scanned axis, not a nuisance coordinate",
+                    b.coordinate
+                ));
+            }
+            let (lo, hi) = (
+                b.min.unwrap_or(f64::NEG_INFINITY),
+                b.max.unwrap_or(f64::INFINITY),
+            );
+            if lo.is_nan() || hi.is_nan() || lo >= hi {
+                return Err(format!(
+                    "profile bound on {:?} needs min < max",
+                    b.coordinate
+                ));
+            }
+            chart_bounds[index] = (lo, hi);
+        }
+    }
+
     // The design as a list of stable, independently regenerable points.
     let mut radial_plan: Option<crate::radial::RadialPlan> = None;
     let planned: Vec<Planned> = match request.design {
@@ -531,6 +564,7 @@ pub fn explore_surface_with(
                     ctx.objective,
                     start,
                     &free,
+                    &chart_bounds,
                     &MinimizeSettings {
                         max_iterations: p.max_iterations,
                         gradient_tolerance: p.gradient_tolerance,
@@ -545,12 +579,13 @@ pub fn explore_surface_with(
                         r.iterations,
                         r.evaluations,
                         r.converged,
+                        r.at_bound,
                     )
                 })
             };
             let outcome = match &profile_settings {
                 None => (ctx.objective)(&anchor_start)
-                    .map(|value| (anchor_start.clone(), value, 0.0, 0, 1, true)),
+                    .map(|value| (anchor_start.clone(), value, 0.0, 0, 1, true, false)),
                 Some(p) => match warm_start {
                     None => profile_from(&anchor_start, p),
                     Some(warm) => match profile_from(&warm, p) {
@@ -611,9 +646,11 @@ pub fn explore_surface_with(
                 }
             };
             match outcome {
-                Ok((x, value, gnorm, iterations, evaluations, converged)) => (
+                Ok((x, value, gnorm, iterations, evaluations, converged, at_bound)) => (
                     base(
-                        if converged {
+                        if converged && at_bound {
+                            PointStatus::ProfileAtBound
+                        } else if converged {
                             PointStatus::Evaluated
                         } else {
                             PointStatus::ProfileNotConverged
@@ -657,7 +694,11 @@ pub fn explore_surface_with(
             let (record, x) = evaluate(plan, warm.as_ref());
             // Only a converged optimum may seed a neighbour: a non-converged iterate can sit in a
             // degenerate region where the objective no longer evaluates (#247).
-            if record.status == PointStatus::Evaluated && x.is_some() {
+            if matches!(
+                record.status,
+                PointStatus::Evaluated | PointStatus::ProfileAtBound
+            ) && x.is_some()
+            {
                 warm = x;
             }
             out.push(record);
@@ -699,6 +740,10 @@ pub fn explore_surface_with(
         profile_not_converged: points
             .iter()
             .filter(|p| p.status == PointStatus::ProfileNotConverged)
+            .count(),
+        profile_at_bound: points
+            .iter()
+            .filter(|p| p.status == PointStatus::ProfileAtBound)
             .count(),
     };
 

@@ -80,6 +80,22 @@ pub struct ProfilePolicy {
     pub gradient_tolerance: f64,
     #[serde(default = "default_fd_step")]
     pub finite_difference_step: f64,
+    /// Opt-in box bounds on nuisance chart coordinates. Empty by default: nothing is bounded
+    /// silently. A profile optimum that sits on a bound is `profile_at_bound`, never converged
+    /// (#247), because the bound, not the data, then decides the value.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bounds: Vec<ChartBound>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChartBound {
+    /// A model chart coordinate label that is not a scanned axis.
+    pub coordinate: String,
+    #[serde(default)]
+    pub min: Option<f64>,
+    #[serde(default)]
+    pub max: Option<f64>,
 }
 
 fn default_true() -> bool {
@@ -102,6 +118,7 @@ impl Default for ProfilePolicy {
             max_iterations: default_max_iterations(),
             gradient_tolerance: default_gradient_tolerance(),
             finite_difference_step: default_fd_step(),
+            bounds: Vec::new(),
         }
     }
 }

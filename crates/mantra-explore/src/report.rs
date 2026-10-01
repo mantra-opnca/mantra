@@ -76,6 +76,10 @@ pub struct Denominators {
     /// Profile points whose nuisance optimization hit its iteration cap or stalled; they stay in
     /// `successful` for the objective value they reached but are flagged, never dropped.
     pub profile_not_converged: usize,
+    /// Profile points whose optimum sits on a user-declared chart bound: the value is the
+    /// bounded minimum, not a free one. Counted in `successful`, flagged, never dropped.
+    #[serde(default)]
+    pub profile_at_bound: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -93,6 +97,8 @@ pub enum PointStatus {
     Evaluated,
     /// Evaluated, but the nuisance profile did not meet its gradient tolerance.
     ProfileNotConverged,
+    /// Converged on the bounded problem, with a nuisance coordinate active at a declared bound.
+    ProfileAtBound,
     EvaluationFailed,
 }
 

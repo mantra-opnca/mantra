@@ -57,7 +57,13 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   reason recorded in the point's `start_fallback` (#247). On sparse data (`fixtures/one_compartment_oral`)
   the Laplace objective can be unbounded below as variances collapse (log sigma and omega diagonals run to
   -10..-15); such a profile has no minimum and stays `profile_not_converged` rather than being bounded
-  silently. Chart bounds or multi-start are an open decision for the profile branch policy gate.
+  silently. `profile.bounds` (opt-in, default none) declares box bounds on nuisance chart coordinates; an
+  optimum that sits on one is `profile_at_bound` (counted in `denominators.profile_at_bound`, never
+  `evaluated`), because the bound, not the data, then decides the value. The projected gradient decides
+  convergence, so a coordinate pinned by its bound does not block it. Bounds cannot make an unidentified
+  problem identified: `fixtures/one_compartment_oral` (2 subjects, 3 etas, 11 nuisance coordinates) stays
+  `profile_not_converged` at every point even with variance floors, the line search stalling at large
+  gradients. Multi-start is not implemented and would not help an objective unbounded below.
 * **Failure accounting.** A failed point is a typed row (`evaluation_failed`, reason) and stays in
   `requested/attempted/successful/failed`. Nothing is imputed.
 * **Confidence sets.** `profile_confidence_set` is calibrated by a Wilks chi-square approximation

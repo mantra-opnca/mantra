@@ -13,6 +13,11 @@
           "const": "profile_not_converged",
           "description": "Evaluated, but the nuisance profile did not meet its gradient tolerance.",
           "type": "string"
+        },
+        {
+          "const": "profile_at_bound",
+          "description": "Converged on the bounded problem, with a nuisance coordinate active at a declared bound.",
+          "type": "string"
         }
       ]
     },

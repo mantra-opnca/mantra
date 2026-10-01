@@ -519,3 +519,81 @@ fn failed_warm_start_falls_back_to_the_anchor_and_is_recorded() {
         .filter(|p| p.start_fallback.is_none())
         .all(|p| p.status != PointStatus::EvaluationFailed));
 }
+
+// Issue #247: opt-in nuisance bounds. The free z optimum of the quadratic is 0; with z >= 0.5 the
+// profile sits on the bound, must say so, and must report the bounded minimum, not the free one.
+fn bounded_request(bounds: Vec<ChartBound>) -> ExplorationRequest {
+    request(
+        NuisanceTreatment::Profiled {
+            profile: ProfilePolicy {
+                bounds,
+                ..ProfilePolicy::default()
+            },
+        },
+        5,
+        vec![],
+    )
+}
+
+#[test]
+fn profile_at_a_declared_bound_is_flagged_and_reports_the_bounded_minimum() {
+    let out = run(
+        &bounded_request(vec![ChartBound {
+            coordinate: "z".into(),
+            min: Some(0.5),
+            max: None,
+        }]),
+        &quad,
+        vec![0.0, 0.0, 1.0],
+    )
+    .unwrap();
+    assert_eq!(out.report.denominators.profile_at_bound, 5);
+    assert_eq!(out.report.denominators.profile_not_converged, 0);
+    for p in &out.points {
+        assert_eq!(p.status, PointStatus::ProfileAtBound);
+        let x = p.axis_values[0];
+        // y = -0.9 x at the x-y optimum; the profiled x-y part is 0.5 * (2 - 1.62) x^2 = 0.19 x^2.
+        let expected = 0.19 * x * x + 0.5 * 3.0 * 0.25;
+        assert!((p.nll.unwrap() - expected).abs() < 1e-6, "{x}");
+        assert!((p.coordinates.as_ref().unwrap()[2] - 0.5).abs() < 1e-12);
+    }
+    // A bound that is not active leaves the profile an ordinary converged one.
+    let loose = run(
+        &bounded_request(vec![ChartBound {
+            coordinate: "z".into(),
+            min: Some(-5.0),
+            max: Some(5.0),
+        }]),
+        &quad,
+        vec![0.0, 0.0, 1.0],
+    )
+    .unwrap();
+    assert!(loose
+        .points
+        .iter()
+        .all(|p| p.status == PointStatus::Evaluated));
+    assert_eq!(loose.report.denominators.profile_at_bound, 0);
+}
+
+#[test]
+fn bounds_on_axes_unknown_coordinates_and_empty_boxes_are_rejected() {
+    for bound in [
+        ChartBound {
+            coordinate: "x".into(),
+            min: Some(0.0),
+            max: None,
+        },
+        ChartBound {
+            coordinate: "nope".into(),
+            min: Some(0.0),
+            max: None,
+        },
+        ChartBound {
+            coordinate: "z".into(),
+            min: Some(1.0),
+            max: Some(1.0),
+        },
+    ] {
+        assert!(run(&bounded_request(vec![bound]), &quad, vec![0.0; 3]).is_err());
+    }
+}

@@ -107,6 +107,35 @@
       ],
       "type": "object"
     },
+    "ChartBound": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "description": "A model chart coordinate label that is not a scanned axis.",
+          "type": "string"
+        },
+        "max": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "coordinate"
+      ],
+      "type": "object"
+    },
     "DesignSpec": {
       "oneOf": [
         {
@@ -318,6 +347,13 @@
     "ProfilePolicy": {
       "additionalProperties": false,
       "properties": {
+        "bounds": {
+          "description": "Opt-in box bounds on nuisance chart coordinates. Empty by default: nothing is bounded\nsilently. A profile optimum that sits on a bound is `profile_at_bound`, never converged\n(#247), because the bound, not the data, then decides the value.",
+          "items": {
+            "$ref": "#/$defs/ChartBound"
+          },
+          "type": "array"
+        },
         "finite_difference_step": {
           "default": 0.00001,
           "format": "double",

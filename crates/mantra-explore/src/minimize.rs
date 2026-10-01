@@ -14,6 +14,8 @@ pub struct MinimizeResult {
     pub iterations: usize,
     pub evaluations: usize,
     pub converged: bool,
+    /// Converged with a free coordinate active at a bound (gradient pushing outward).
+    pub at_bound: bool,
 }
 
 pub struct MinimizeSettings {
@@ -27,12 +29,16 @@ pub fn minimize(
     f: &dyn Fn(&[f64]) -> Result<f64, String>,
     x0: &[f64],
     free: &[bool],
+    bounds: &[(f64, f64)],
     settings: &MinimizeSettings,
 ) -> Result<MinimizeResult, String> {
     let idx: Vec<usize> = (0..x0.len()).filter(|&i| free[i]).collect();
     let n = idx.len();
     let mut evaluations = 0usize;
     let mut x = x0.to_vec();
+    for &i in &idx {
+        x[i] = x[i].clamp(bounds[i].0, bounds[i].1);
+    }
     let mut fx = f(&x)?;
     evaluations += 1;
     if n == 0 {
@@ -43,6 +49,7 @@ pub fn minimize(
             iterations: 0,
             evaluations,
             converged: true,
+            at_bound: false,
         });
     }
     let h = settings.finite_difference_step;
@@ -68,32 +75,53 @@ pub fn minimize(
         row[i] = 1.0;
     }
     let norm = |g: &[f64]| g.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    // A coordinate is active when it sits on a bound and the descent direction points out of it.
+    let active = |x: &[f64], g: &[f64]| -> Vec<bool> {
+        idx.iter()
+            .enumerate()
+            .map(|(k, &i)| {
+                (x[i] <= bounds[i].0 && g[k] > 0.0) || (x[i] >= bounds[i].1 && g[k] < 0.0)
+            })
+            .collect()
+    };
+    let project = |x: &[f64], g: &[f64]| -> Vec<f64> {
+        let act = active(x, g);
+        g.iter()
+            .zip(&act)
+            .map(|(v, &a)| if a { 0.0 } else { *v })
+            .collect()
+    };
     let mut iterations = 0;
-    let mut converged = norm(&g) <= settings.gradient_tolerance;
+    let mut converged = norm(&project(&x, &g)) <= settings.gradient_tolerance;
     while !converged && iterations < settings.max_iterations {
         iterations += 1;
+        let pg = project(&x, &g);
         let mut d: Vec<f64> = (0..n)
-            .map(|r| -(0..n).map(|c| hinv[r][c] * g[c]).sum::<f64>())
+            .map(|r| -(0..n).map(|c| hinv[r][c] * pg[c]).sum::<f64>())
             .collect();
-        let mut slope: f64 = d.iter().zip(&g).map(|(a, b)| a * b).sum();
+        let slope: f64 = d.iter().zip(&pg).map(|(a, b)| a * b).sum();
         if slope >= 0.0 {
             for (k, row) in hinv.iter_mut().enumerate() {
                 row.iter_mut().for_each(|v| *v = 0.0);
                 row[k] = 1.0;
             }
-            d = g.iter().map(|v| -v).collect();
-            slope = -g.iter().map(|v| v * v).sum::<f64>();
+            d = pg.iter().map(|v| -v).collect();
         }
         let mut t = 1.0;
         let mut accepted = None;
         for _ in 0..40 {
             let mut trial = x.clone();
             for (k, &i) in idx.iter().enumerate() {
-                trial[i] += t * d[k];
+                trial[i] = (trial[i] + t * d[k]).clamp(bounds[i].0, bounds[i].1);
             }
+            let decrease: f64 = idx
+                .iter()
+                .enumerate()
+                .map(|(k, &i)| g[k] * (trial[i] - x[i]))
+                .sum();
             evaluations += 1;
             if let Ok(value) = f(&trial) {
-                if value.is_finite() && value <= fx + 1e-4 * t * slope {
+                if value.is_finite() && decrease < 0.0 && value <= fx + 1e-4 * decrease {
                     accepted = Some((trial, value));
                     break;
                 }
@@ -122,14 +150,17 @@ pub fn minimize(
         x = trial;
         fx = value;
         g = g_new;
-        converged = norm(&g) <= settings.gradient_tolerance;
+        converged = norm(&project(&x, &g)) <= settings.gradient_tolerance;
     }
+    let gradient_max_norm = norm(&project(&x, &g));
+    let at_bound = converged && active(&x, &g).iter().any(|&a| a);
     Ok(MinimizeResult {
         x,
         value: fx,
-        gradient_max_norm: norm(&g),
+        gradient_max_norm,
         iterations,
         evaluations,
         converged,
+        at_bound,
     })
 }

@@ -144,6 +144,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "profile_at_bound": {
+          "default": 0,
+          "description": "Profile points whose optimum sits on a user-declared chart bound: the value is the\nbounded minimum, not a free one. Counted in `successful`, flagged, never dropped.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "profile_not_converged": {
           "description": "Profile points whose nuisance optimization hit its iteration cap or stalled; they stay in\n`successful` for the objective value they reached but are flagged, never dropped.",
           "format": "uint",

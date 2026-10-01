@@ -2212,7 +2212,9 @@ fn run(cli: Cli) -> Result<()> {
             .map_err(anyhow::Error::msg)?;
             if let Some(bundle_dir) = &bundle {
                 let denominators = &exploration.report.denominators;
-                let status = if denominators.failed == 0 && denominators.profile_not_converged == 0
+                let status = if denominators.failed == 0
+                    && denominators.profile_not_converged == 0
+                    && denominators.profile_at_bound == 0
                 {
                     bundle::RunBundleStatus::Success
                 } else if denominators.successful == 0 {
@@ -2253,7 +2255,10 @@ fn run(cli: Cli) -> Result<()> {
                     "surface_exploration_points",
                     points.into_bytes(),
                 )
-                .with_counts(denominators.profile_not_converged, denominators.failed)
+                .with_counts(
+                    denominators.profile_not_converged + denominators.profile_at_bound,
+                    denominators.failed,
+                )
                 .write_atomically(bundle_dir, overwrite)
                 .map_err(anyhow::Error::msg)?;
                 if output.is_none() {
