@@ -31,7 +31,7 @@ fn request(
         axes: (0..d)
             .map(|i| AxisSpec {
                 coordinate: format!("x{i}"),
-                range: AxisRange::ChartAbsolute { min, max },
+                range: Some(AxisRange::ChartAbsolute { min, max }),
             })
             .collect(),
         nuisance_treatment: NuisanceTreatment::HeldAtAnchor,
@@ -64,6 +64,8 @@ fn run(
         objective: f,
         natural: &natural,
         gradient: g,
+        metric: None,
+        metric_description: String::new(),
     };
     explore_surface_with(request, &ctx, lineage(), options)
 }

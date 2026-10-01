@@ -147,11 +147,12 @@ Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the ob
 
 Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/resume):
 [`space_filling.md`](space_filling.md). Stage 3 (Saltelli first/total Sobol' indices, failure-indicator
-indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md).
+indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
+reparameterization ablation, geodesic arm): [`radial.md`](radial.md).
 
 ## Scope and limits
 
-Stages 1-3. Not yet implemented (explicit errors or absent): Fisher-radial calibration, `materialized_point` nuisance treatment,
+Stages 1-4. Not yet implemented (explicit errors or absent): `materialized_point` nuisance treatment,
 non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.

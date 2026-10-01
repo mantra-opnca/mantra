@@ -38,7 +38,10 @@ pub struct AxisSpec {
     /// A coordinate label from the model's own chart-coordinate order
     /// (e.g. `log_CL`, `omega_log_cholesky_0_0`); the report echoes the full list.
     pub coordinate: String,
-    pub range: AxisRange,
+    /// The scanned box. Required by every design except `fisher_radial`, whose extent is a set of
+    /// Fisher-norm radii rather than a box (and which rejects a range).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<AxisRange>,
 }
 
 /// Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared
@@ -151,6 +154,60 @@ pub enum DesignSpec {
         #[serde(default = "default_max_candidates")]
         max_candidates: usize,
     },
+    /// Fisher-radial audit: rays from the anchor, in directions of unit Fisher norm, sampled at
+    /// each radius `r` (a Fisher-norm distance) in both senses. The quantity read from the
+    /// surface is `q(r, v) = 2 (f(x(r)) - f(x0)) / r^2`, which is 1 where the metric is the
+    /// surface's own curvature. The axes name the coordinate subspace (no ranges); the metric is
+    /// the declared expected-block-product metric of the model at the anchor, restricted to the
+    /// axes (`held_at_anchor`: its sub-block; `profiled`: its Schur complement).
+    FisherRadial {
+        /// Strictly increasing positive Fisher-norm radii.
+        radii: Vec<f64>,
+        directions: RadialDirections,
+        curve: RadialCurve,
+        /// Which declared metric the radii are measured in. Defaults to the optimizer metric.
+        #[serde(default)]
+        metric: RadialMetric,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RadialMetric {
+    /// `ExpectedBlockProduct`: the eta=0 expected fixed-effect information times the observed
+    /// Laplace random-effect block (the metric the fitters precondition with).
+    #[default]
+    ExpectedBlockProduct,
+    /// The exact observed Hessian of the `LaplaceContinuous` objective (implicit function
+    /// theorem). It is the surface's own curvature, so `q -> 1` as `r -> 0` at a stationary
+    /// anchor: an independent check of the audit itself on a real model.
+    ObservedLaplaceHessian,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RadialDirections {
+    /// One ray pair per axis: `+-e_i / sqrt(G_ii)`.
+    CoordinateAxes,
+    /// One ray pair per eigenvector `u_k` of the restricted metric: `+-u_k / sqrt(lambda_k)`.
+    MetricEigenvectors,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RadialCurve {
+    /// Straight line in the model's chart coordinates (the chart retraction).
+    ChartRay,
+    /// Straight in natural scale for `log_positive` axes (`theta(r) = theta0 (1 + r v_nat)`),
+    /// chart-straight for the rest: the reparameterization ablation. A ray that leaves the
+    /// positive domain is a typed failure at that radius -- a boundary found by the curve.
+    NaturalRay,
+    /// Geodesic of the varying metric, integrated by RK4 with Christoffel symbols from central
+    /// differences of the metric. Needs `held_at_anchor`; the radius is the arc length.
+    Geodesic {
+        steps_per_interval: usize,
+        metric_step: f64,
+    },
 }
 
 fn default_replicates() -> usize {
@@ -176,6 +233,9 @@ pub enum SummarySpec {
     /// gradient of the observed `LaplaceContinuous` objective. Requires a `scrambled_sobol`
     /// design and `held_at_anchor` nuisance treatment.
     GradientActivity { evaluand: String },
+    /// Reads `q(r, v)`, its even/odd parts, the +- asymmetry and the first failing radius off a
+    /// `fisher_radial` design.
+    FisherRadialAudit { evaluand: String },
 }
 
 impl SummarySpec {
@@ -183,7 +243,8 @@ impl SummarySpec {
         match self {
             Self::ProfileConfidenceSet { evaluand, .. }
             | Self::SobolIndices { evaluand }
-            | Self::GradientActivity { evaluand } => evaluand,
+            | Self::GradientActivity { evaluand }
+            | Self::FisherRadialAudit { evaluand } => evaluand,
         }
     }
 }
@@ -196,6 +257,7 @@ impl ExplorationRequest {
                 self.schema_version
             ));
         }
+        let radial = matches!(self.design, DesignSpec::FisherRadial { .. });
         let sobol = matches!(
             self.design,
             DesignSpec::ScrambledSobol { .. } | DesignSpec::SaltelliSobol { .. }
@@ -203,7 +265,7 @@ impl ExplorationRequest {
         let max_axes = if matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
             // A and B are the two halves of one 2d-dimensional sequence.
             crate::sobol::MAX_DIMENSIONS / 2
-        } else if sobol {
+        } else if sobol || radial {
             crate::sobol::MAX_DIMENSIONS
         } else {
             2
@@ -220,8 +282,21 @@ impl ExplorationRequest {
             }
         }
         for axis in &self.axes {
+            let range = match (&axis.range, radial) {
+                (None, true) => continue,
+                (Some(_), true) => {
+                    return Err(format!(
+                        "axis {:?}: a fisher_radial design takes radii, not an axis range",
+                        axis.coordinate
+                    ))
+                }
+                (None, false) => {
+                    return Err(format!("axis {:?}: a range is required", axis.coordinate))
+                }
+                (Some(r), false) => r,
+            };
             let (AxisRange::ChartOffsetFromAnchor { min, max }
-            | AxisRange::ChartAbsolute { min, max }) = axis.range;
+            | AxisRange::ChartAbsolute { min, max }) = *range;
             if !(min.is_finite() && max.is_finite() && min < max) {
                 return Err(format!(
                     "axis {:?}: range must be finite with min < max",
@@ -269,6 +344,37 @@ impl ExplorationRequest {
                     ));
                 }
             }
+            DesignSpec::FisherRadial {
+                ref radii, curve, ..
+            } => {
+                if radii.is_empty()
+                    || radii.iter().any(|r| !(r.is_finite() && *r > 0.0))
+                    || radii.windows(2).any(|w| w[1] <= w[0])
+                {
+                    return Err(
+                        "fisher_radial radii must be non-empty, positive, finite and strictly increasing"
+                            .into(),
+                    );
+                }
+                if let RadialCurve::Geodesic {
+                    steps_per_interval,
+                    metric_step,
+                } = curve
+                {
+                    if steps_per_interval == 0 || !(metric_step.is_finite() && metric_step > 0.0) {
+                        return Err(
+                            "geodesic needs steps_per_interval >= 1 and a positive metric_step"
+                                .into(),
+                        );
+                    }
+                    if !matches!(self.nuisance_treatment, NuisanceTreatment::HeldAtAnchor) {
+                        return Err(
+                            "a geodesic of the restricted metric needs held_at_anchor: the profiled metric along a path is not computed"
+                                .into(),
+                        );
+                    }
+                }
+            }
             DesignSpec::ScrambledSobol {
                 log2_points,
                 replicates,
@@ -298,7 +404,7 @@ impl ExplorationRequest {
                     if !(*level > 0.0 && *level < 1.0) {
                         return Err("confidence level must lie in (0, 1)".into());
                     }
-                    if sobol {
+                    if sobol || radial {
                         return Err(
                             "profile_confidence_set needs a tensor_grid design (crossings are read along a grid)"
                                 .into(),
@@ -314,6 +420,11 @@ impl ExplorationRequest {
                 SummarySpec::SobolIndices { .. } => {
                     if !matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
                         return Err("sobol_indices requires a saltelli_sobol design".into());
+                    }
+                }
+                SummarySpec::FisherRadialAudit { .. } => {
+                    if !radial {
+                        return Err("fisher_radial_audit requires a fisher_radial design".into());
                     }
                 }
                 SummarySpec::GradientActivity { .. } => {

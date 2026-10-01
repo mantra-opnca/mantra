@@ -44,6 +44,8 @@ fn run(
         objective,
         natural: &natural,
         gradient: None,
+        metric: None,
+        metric_description: String::new(),
     };
     explore_surface(request, &ctx, lineage())
 }
@@ -58,10 +60,10 @@ fn request(
         anchor: AnchorSpec::Model,
         axes: vec![AxisSpec {
             coordinate: "x".into(),
-            range: AxisRange::ChartAbsolute {
+            range: Some(AxisRange::ChartAbsolute {
                 min: -3.0,
                 max: 3.0,
-            },
+            }),
         }],
         nuisance_treatment: nuisance,
         evaluands: vec![EvaluandSpec {
@@ -126,10 +128,10 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         401,
         summaries.clone(),
     );
-    wide.axes[0].range = AxisRange::ChartAbsolute {
+    wide.axes[0].range = Some(AxisRange::ChartAbsolute {
         min: -5.0,
         max: 5.0,
-    };
+    });
     let out = run(&wide, &quad, vec![0.0; 3]).unwrap();
     let SummaryResult::ProfileConfidenceSet {
         lower_crossing,
@@ -152,10 +154,10 @@ fn profile_crossings_match_closed_form_and_count_range_end() {
         41,
         summaries,
     );
-    short.axes[0].range = AxisRange::ChartAbsolute {
+    short.axes[0].range = Some(AxisRange::ChartAbsolute {
         min: -0.5,
         max: 0.5,
-    };
+    });
     let out = run(&short, &quad, vec![0.0; 3]).unwrap();
     let SummaryResult::ProfileConfidenceSet {
         lower_crossing,
@@ -271,10 +273,10 @@ fn sobol_request(
         .iter()
         .map(|c| AxisSpec {
             coordinate: (*c).into(),
-            range: AxisRange::ChartAbsolute {
+            range: Some(AxisRange::ChartAbsolute {
                 min: -1.0,
                 max: 1.0,
-            },
+            }),
         })
         .collect();
     r.design = DesignSpec::ScrambledSobol {
@@ -303,6 +305,8 @@ fn run_with(
         objective,
         natural: &natural,
         gradient: None,
+        metric: None,
+        metric_description: String::new(),
     };
     explore_surface_with(request, &ctx, lineage(), options)
 }

@@ -271,6 +271,115 @@
       ],
       "type": "object"
     },
+    "RadialDirectionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/RadialEntry"
+          },
+          "type": "array"
+        },
+        "first_failure_radius_minus": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first_failure_radius_plus": {
+          "description": "Smallest radius at which the `+` / `-` ray failed to evaluate: where the surface or its\ncurve ends. `None` when every requested radius evaluated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "vector": {
+          "description": "Unit-Fisher-norm direction in chart coordinates over the axes.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "vector",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "RadialEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "f_minus": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "f_plus": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "odd_slope": {
+          "description": "`(f(+r) - f(-r)) / (2 r)`: the odd part (directional slope at small `r`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "odd_to_even": {
+          "description": "`(f(+r) - f(-r)) / (f(+r) + f(-r) - 2 f0)`: odd over even. Absent when the even part is\nnot positive.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "q_even": {
+          "description": "`(f(+r) + f(-r) - 2 f0) / r^2`: the slope-free (even) part, 1 where the metric is the\ncurvature.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "q_minus": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "q_plus": {
+          "description": "`2 (f(+r) - f0) / r^2` and the same for `-r`; each carries the slope of an anchor that\nis not a stationary point.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "radius"
+      ],
+      "type": "object"
+    },
     "ResolvedAxis": {
       "additionalProperties": false,
       "properties": {
@@ -577,6 +686,93 @@
             "eigenvalues",
             "eigenvectors",
             "dgsm"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "center_failure": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "center_nll": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "coordinates": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "curve": {
+              "type": "string"
+            },
+            "directions": {
+              "items": {
+                "$ref": "#/$defs/RadialDirectionResult"
+              },
+              "type": "array"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "geodesic_max_norm_drift": {
+              "description": "Geodesic only: worst `|g(w, w) - 1|` along any integrated ray (the integrator's own check).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "held_block_matrix": {
+              "description": "Profiled only: the plain sub-block `G_AA`, so the held-vs-profiled metric gap is visible.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "fisher_radial_audit",
+              "type": "string"
+            },
+            "metric": {
+              "description": "Which metric, in which chart, with which restriction to the axes.",
+              "type": "string"
+            },
+            "metric_matrix": {
+              "description": "The metric the radii are measured in (the Schur complement when profiled).",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "metric",
+            "curve",
+            "coordinates",
+            "metric_matrix",
+            "directions"
           ],
           "type": "object"
         }

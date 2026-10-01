@@ -33,6 +33,10 @@ pub struct SurfaceContext<'a> {
     pub natural: &'a Vector<'a>,
     /// Chart gradient of `objective` over *all* coordinates; needed only by `gradient_activity`.
     pub gradient: Option<&'a Vector<'a>>,
+    /// Full-dimension Riemannian metric at a chart point; needed only by `fisher_radial`.
+    pub metric: Option<&'a crate::radial::MetricFn<'a>>,
+    /// What `metric` is, for the report.
+    pub metric_description: String,
 }
 
 pub fn run_exploration(
@@ -64,11 +68,24 @@ pub fn run_exploration_with(
         plan,
         population,
         policy,
-        ExperimentalMetricKind::ExpectedBlockProduct,
+        match request.design {
+            DesignSpec::FisherRadial {
+                metric: RadialMetric::ObservedLaplaceHessian,
+                ..
+            } => ExperimentalMetricKind::ObservedLaplaceHessian,
+            _ => ExperimentalMetricKind::ExpectedBlockProduct,
+        },
         1e-5,
         0.0,
     )
     .map_err(|e| e.to_string())?;
+    let metric_description = match request.design {
+        DesignSpec::FisherRadial {
+            metric: RadialMetric::ObservedLaplaceHessian,
+            ..
+        } => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
+        _ => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
+    };
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
     let descriptors = field
@@ -103,6 +120,12 @@ pub fn run_exploration_with(
         }
         Ok(g)
     };
+    let metric = |c: &[f64]| -> Result<Vec<Vec<f64>>, String> {
+        field
+            .metric_at(c)
+            .map(|m| m.values().to_vec())
+            .map_err(|e| e.to_string())
+    };
     let charts = labels.iter().map(|l| chart_of_label(l)).collect();
     let context = SurfaceContext {
         anchor_kind: match request.anchor {
@@ -123,6 +146,8 @@ pub fn run_exploration_with(
         objective: &objective,
         natural: &natural,
         gradient: Some(&gradient),
+        metric: Some(&metric),
+        metric_description: metric_description.into(),
     };
     explore_surface_with(request, &context, lineage, options)
 }
@@ -165,6 +190,9 @@ struct Planned {
     sequence_index: Option<usize>,
     role: Option<String>,
     axis_values: Vec<f64>,
+    radial: Option<RadialTag>,
+    /// A point the design's curve cannot reach: recorded as a typed failure, never dropped.
+    plan_failure: Option<String>,
 }
 
 pub fn explore_surface_with(
@@ -199,6 +227,18 @@ pub fn explore_surface_with(
             None,
             format!("saltelli_sobol:2^{log2_points}x{replicates}_seed{seed}"),
         ),
+        DesignSpec::FisherRadial {
+            ref radii,
+            directions,
+            curve,
+            ..
+        } => (
+            None,
+            format!(
+                "fisher_radial:{}_radii_{directions:?}_{curve:?}",
+                radii.len()
+            ),
+        ),
     };
     let mut axes = Vec::new();
     for spec in &request.axes {
@@ -214,10 +254,12 @@ pub fn explore_surface_with(
             })?;
         let anchor_value = ctx.anchor[index];
         let (min, max) = match spec.range {
-            AxisRange::ChartOffsetFromAnchor { min, max } => {
+            Some(AxisRange::ChartOffsetFromAnchor { min, max }) => {
                 (anchor_value + min, anchor_value + max)
             }
-            AxisRange::ChartAbsolute { min, max } => (min, max),
+            Some(AxisRange::ChartAbsolute { min, max }) => (min, max),
+            // fisher_radial: the extent is a radius, not a box.
+            None => (anchor_value, anchor_value),
         };
         let values = match grid_points {
             Some(n) => (0..n)
@@ -249,6 +291,7 @@ pub fn explore_surface_with(
     };
 
     // The design as a list of stable, independently regenerable points.
+    let mut radial_plan: Option<crate::radial::RadialPlan> = None;
     let planned: Vec<Planned> = match request.design {
         DesignSpec::TensorGrid {
             points_per_axis, ..
@@ -275,6 +318,8 @@ pub fn explore_surface_with(
                         sequence_index: None,
                         role: None,
                         axis_values,
+                        radial: None,
+                        plan_failure: None,
                     }
                 })
                 .collect()
@@ -297,6 +342,8 @@ pub fn explore_surface_with(
                         replicate: Some(r),
                         sequence_index: Some(i),
                         role: None,
+                        radial: None,
+                        plan_failure: None,
                         axis_values: u
                             .iter()
                             .zip(&axes)
@@ -347,12 +394,55 @@ pub fn explore_surface_with(
                             replicate: Some(r),
                             sequence_index: Some(i),
                             role: Some(role),
+                            radial: None,
+                            plan_failure: None,
                             axis_values: scale(&u),
                         });
                     }
                 }
             }
             out
+        }
+        DesignSpec::FisherRadial {
+            ref radii,
+            directions,
+            curve,
+            ..
+        } => {
+            let metric = ctx
+                .metric
+                .ok_or("fisher_radial needs a surface that provides a metric")?;
+            let idx: Vec<usize> = axes.iter().map(|a| a.coordinate_index).collect();
+            let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
+            let plan = crate::radial::plan(
+                radii,
+                directions,
+                curve,
+                profile.is_some(),
+                &names,
+                &idx,
+                &ctx.charts,
+                &ctx.anchor,
+                metric,
+            )?;
+            radial_plan = Some(plan);
+            radial_plan
+                .as_ref()
+                .expect("just set")
+                .points
+                .iter()
+                .enumerate()
+                .map(|(point_id, p)| Planned {
+                    point_id,
+                    grid_index: Vec::new(),
+                    replicate: None,
+                    sequence_index: None,
+                    role: None,
+                    axis_values: p.axis_values.clone(),
+                    radial: Some(p.tag.clone()),
+                    plan_failure: p.failure.clone(),
+                })
+                .collect()
         }
     };
     let total = planned.len();
@@ -390,6 +480,30 @@ pub fn explore_surface_with(
     let evaluate = |plan: &Planned,
                     start_hint: Option<&Vec<f64>>|
      -> (PointRecord, Option<Vec<f64>>) {
+        if let Some(reason) = &plan.plan_failure {
+            return (
+                PointRecord {
+                    point_id: plan.point_id,
+                    grid_index: plan.grid_index.clone(),
+                    replicate: plan.replicate,
+                    sequence_index: plan.sequence_index,
+                    role: plan.role.clone(),
+                    axis_values: plan.axis_values.clone(),
+                    status: PointStatus::EvaluationFailed,
+                    nll: None,
+                    coordinates: None,
+                    natural_values: None,
+                    gradient_max_norm: None,
+                    iterations: 0,
+                    evaluations: 0,
+                    failure: Some(reason.clone()),
+                    axis_gradient: None,
+                    gradient_failure: None,
+                    radial: plan.radial.clone(),
+                },
+                None,
+            );
+        }
         let mut start = match (&profile_settings, start_hint) {
             (Some(p), Some(w)) if p.warm_start => w.clone(),
             _ => ctx.anchor.clone(),
@@ -465,6 +579,7 @@ pub fn explore_surface_with(
                 failure,
                 axis_gradient: axis_gradient.clone(),
                 gradient_failure: gradient_failure.clone(),
+                radial: plan.radial.clone(),
             }
         };
         match outcome {
@@ -590,6 +705,38 @@ pub fn explore_surface_with(
                 summaries.push(SummaryResult::GradientActivity(gradient_activity(
                     evaluand, &axes, &points,
                 )?));
+            }
+            SummarySpec::FisherRadialAudit { evaluand } => {
+                let DesignSpec::FisherRadial {
+                    ref radii, curve, ..
+                } = request.design
+                else {
+                    unreachable!("validated")
+                };
+                let plan = radial_plan.as_ref().expect("fisher_radial plans first");
+                summaries.push(SummaryResult::FisherRadialAudit(crate::radial::audit(
+                    crate::radial::AuditInput {
+                        evaluand,
+                        curve_label: format!("{curve:?}"),
+                        metric_description: format!(
+                            "{}; restricted to the axes as {}",
+                            ctx.metric_description,
+                            if profile.is_some() {
+                                "the Schur complement over the profiled nuisance coordinates"
+                            } else {
+                                "the sub-block with the other coordinates held at the anchor"
+                            }
+                        ),
+                        coordinates: axes.iter().map(|a| a.coordinate.clone()).collect(),
+                        radii,
+                        plan_labels: plan.labels.clone(),
+                        plan_vectors: plan.vectors.clone(),
+                        plan_metric: plan.metric.clone(),
+                        plan_block: plan.held_block.clone(),
+                        max_drift: plan.max_drift,
+                    },
+                    &points,
+                )));
             }
         }
     }

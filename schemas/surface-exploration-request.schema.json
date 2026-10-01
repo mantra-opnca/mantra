@@ -91,12 +91,19 @@
           "type": "string"
         },
         "range": {
-          "$ref": "#/$defs/AxisRange"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AxisRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The scanned box. Required by every design except `fisher_radial`, whose extent is a set of\nFisher-norm radii rather than a box (and which rejects a range)."
         }
       },
       "required": [
-        "coordinate",
-        "range"
+        "coordinate"
       ],
       "type": "object"
     },
@@ -203,6 +210,42 @@
             "seed"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fisher-radial audit: rays from the anchor, in directions of unit Fisher norm, sampled at\neach radius `r` (a Fisher-norm distance) in both senses. The quantity read from the\nsurface is `q(r, v) = 2 (f(x(r)) - f(x0)) / r^2`, which is 1 where the metric is the\nsurface's own curvature. The axes name the coordinate subspace (no ranges); the metric is\nthe declared expected-block-product metric of the model at the anchor, restricted to the\naxes (`held_at_anchor`: its sub-block; `profiled`: its Schur complement).",
+          "properties": {
+            "curve": {
+              "$ref": "#/$defs/RadialCurve"
+            },
+            "directions": {
+              "$ref": "#/$defs/RadialDirections"
+            },
+            "kind": {
+              "const": "fisher_radial",
+              "type": "string"
+            },
+            "metric": {
+              "$ref": "#/$defs/RadialMetric",
+              "default": "expected_block_product",
+              "description": "Which declared metric the radii are measured in. Defaults to the optimizer metric."
+            },
+            "radii": {
+              "description": "Strictly increasing positive Fisher-norm radii.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "radii",
+            "directions",
+            "curve"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -300,6 +343,91 @@
       },
       "type": "object"
     },
+    "RadialCurve": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Straight line in the model's chart coordinates (the chart retraction).",
+          "properties": {
+            "kind": {
+              "const": "chart_ray",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Straight in natural scale for `log_positive` axes (`theta(r) = theta0 (1 + r v_nat)`),\nchart-straight for the rest: the reparameterization ablation. A ray that leaves the\npositive domain is a typed failure at that radius -- a boundary found by the curve.",
+          "properties": {
+            "kind": {
+              "const": "natural_ray",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Geodesic of the varying metric, integrated by RK4 with Christoffel symbols from central\ndifferences of the metric. Needs `held_at_anchor`; the radius is the arc length.",
+          "properties": {
+            "kind": {
+              "const": "geodesic",
+              "type": "string"
+            },
+            "metric_step": {
+              "format": "double",
+              "type": "number"
+            },
+            "steps_per_interval": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "steps_per_interval",
+            "metric_step"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RadialDirections": {
+      "oneOf": [
+        {
+          "const": "coordinate_axes",
+          "description": "One ray pair per axis: `+-e_i / sqrt(G_ii)`.",
+          "type": "string"
+        },
+        {
+          "const": "metric_eigenvectors",
+          "description": "One ray pair per eigenvector `u_k` of the restricted metric: `+-u_k / sqrt(lambda_k)`.",
+          "type": "string"
+        }
+      ]
+    },
+    "RadialMetric": {
+      "oneOf": [
+        {
+          "const": "expected_block_product",
+          "description": "`ExpectedBlockProduct`: the eta=0 expected fixed-effect information times the observed\nLaplace random-effect block (the metric the fitters precondition with).",
+          "type": "string"
+        },
+        {
+          "const": "observed_laplace_hessian",
+          "description": "The exact observed Hessian of the `LaplaceContinuous` objective (implicit function\ntheorem). It is the surface's own curvature, so `q -> 1` as `r -> 0` at a stationary\nanchor: an independent check of the audit itself on a real model.",
+          "type": "string"
+        }
+      ]
+    },
     "SummarySpec": {
       "oneOf": [
         {
@@ -352,6 +480,24 @@
             },
             "kind": {
               "const": "gradient_activity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Reads `q(r, v)`, its even/odd parts, the +- asymmetry and the first failing radius off a\n`fisher_radial` design.",
+          "properties": {
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "fisher_radial_audit",
               "type": "string"
             }
           },

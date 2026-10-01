@@ -182,3 +182,84 @@ fn sobol_indices_and_gradient_activity_run_through_the_cli() {
         let _ = fs::remove_dir_all(dir);
     }
 }
+
+#[test]
+fn fisher_radial_audit_runs_through_the_cli_and_the_observed_metric_reads_unit_q() {
+    let dir = temporary_directory("explore-radial");
+    let fit = dir.join("fit.json");
+    let fitted = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args([
+            "fit",
+            &format!("{FIXTURES}/simple.model.json"),
+            &format!("{FIXTURES}/simple.events.json"),
+            "--output",
+            fit.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let out = dir.join("report.json");
+    let bundle = dir.join("bundle");
+    let output = explore(
+        "radial_observed_chart.request.json",
+        &[
+            "--fit-report",
+            fit.to_str().unwrap(),
+            "--bundle",
+            bundle.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args(["verify-bundle", bundle.to_str().unwrap()])
+        .output()
+        .unwrap()
+        .status
+        .success());
+    let report: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+    let summary = &report["summaries"][0];
+    assert_eq!(summary["kind"], "fisher_radial_audit");
+    let d = &report["denominators"];
+    assert_eq!(d["requested"], d["attempted"]);
+    assert_eq!(d["failed"], 0);
+    // The observed Laplace Hessian is the surface's own curvature: q_even -> 1 at small radius.
+    for direction in summary["directions"].as_array().unwrap() {
+        let q = direction["entries"][0]["q_even"].as_f64().unwrap();
+        assert!(
+            (q - 1.0).abs() < 1e-3,
+            "q_even at the smallest radius is {q}"
+        );
+    }
+    // A request that names a range for a radial design is rejected, not silently ignored.
+    let mut request: Value = serde_json::from_slice(
+        &fs::read(format!("{FIXTURES}/radial_observed_chart.request.json")).unwrap(),
+    )
+    .unwrap();
+    request["axes"][0]["range"] =
+        serde_json::json!({"kind": "chart_absolute", "min": -1.0, "max": 1.0});
+    let bad = dir.join("bad.request.json");
+    fs::write(&bad, serde_json::to_vec(&request).unwrap()).unwrap();
+    let rejected = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args([
+            "explore",
+            &format!("{FIXTURES}/simple.model.json"),
+            &format!("{FIXTURES}/simple.events.json"),
+            bad.to_str().unwrap(),
+            "--fit-report",
+            fit.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    let _ = fs::remove_dir_all(dir);
+}

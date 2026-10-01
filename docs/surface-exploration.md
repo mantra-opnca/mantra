@@ -78,8 +78,32 @@ hashed bundle artifact; the report carries only its row count and SHA-256.
   table with `gradient_failure` and is counted, not dropped. A profiled surface is rejected: its
   gradient is an envelope quantity that is not computed.
 
-## Decision gates still open (stages 4-5)
+## Stage 4 decisions (implemented)
+
+* **Design.** `fisher_radial {radii, directions, curve, metric}`: rays from the anchor in directions of unit
+  Fisher norm at strictly increasing Fisher radii, both senses. Axes name a coordinate subspace and take no
+  range (a range is rejected). `directions` is `coordinate_axes` (`e_i / sqrt(G_ii)`) or `metric_eigenvectors`
+  (`u_k / sqrt(lambda_k)`). The center point (radius 0) is evaluated like every other point, so a profiled audit
+  has its own profiled `f0`.
+* **Metric.** `expected_block_product` (the fitters' metric, default) or `observed_laplace_hessian` (exact IFT
+  Hessian of the objective). `held_at_anchor` restricts it to the axes' sub-block; `profiled` uses the Schur
+  complement over the profiled coordinates (the report also carries the plain block). Other metric kinds do not
+  qualify and are not offered; `population_mixture` plans are rejected by the metric.
+* **Reading.** `q = 2 (f(x(r)) - f0) / r^2`, `q_even = (f(+r) + f(-r) - 2 f0) / r^2` (slope-free),
+  `odd_slope = (f(+r) - f(-r)) / (2r)` and `odd_to_even`. `q = 1` where the metric is the surface's curvature. An anchor
+  that is not stationary puts a slope term into `q(+-r)`; `q_even` is the number to compare with 1.
+* **Curves.** `chart_ray` (the chart retraction); `natural_ray` (straight in natural scale for `log_positive`
+  axes, a typed failure where it leaves the positive domain -- the reparameterization ablation); `geodesic` (RK4
+  with Christoffel symbols from central differences of the metric; held-at-anchor only; arc-length drift is
+  reported). A point a curve cannot reach is a failed row with its reason and stays in the denominators.
+* **Boundary distance** is reported as the first failing radius per ray (chart charts are unbounded, so there is no
+  chart-space boundary to measure to); it is a statement about where evaluation or the curve ends.
+* **Evidence outcome** (`validation/explore/radial.md`): with the observed Hessian `q_even = 1.0000` at small radius
+  on the real fixture, an independent check of the audit; the optimizer metric overstates this fixture's
+  curvature 4-35x; the natural-scale ray is far from the metric's quadratic where the log chart is not; the
+  geodesic arm loses positive definiteness of both metrics at moderate radius, so it is a research arm.
+
+## Decision gates still open (stage 5)
 
 * Profile branch policy for multi-start/continuation (preserve every start's status).
-* Geodesic arm of the Fisher-radial audit and which metric kinds qualify.
 * Whether #66 consumes a shared indexed-point scheduler (none exists in `mantra-design` today).

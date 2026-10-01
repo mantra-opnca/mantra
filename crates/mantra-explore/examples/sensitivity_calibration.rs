@@ -40,6 +40,8 @@ fn main() {
         objective: &f,
         natural: &natural,
         gradient: None,
+        metric: None,
+        metric_description: String::new(),
     };
     let mut out = Vec::new();
     for seed in 0..seeds {
@@ -50,7 +52,7 @@ fn main() {
                 .iter()
                 .map(|c| AxisSpec {
                     coordinate: c.clone(),
-                    range: AxisRange::ChartAbsolute { min: lo, max: hi },
+                    range: Some(AxisRange::ChartAbsolute { min: lo, max: hi }),
                 })
                 .collect(),
             nuisance_treatment: NuisanceTreatment::HeldAtAnchor,

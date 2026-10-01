@@ -126,6 +126,19 @@ pub struct PointRecord {
     /// Why the gradient is missing at an otherwise evaluated point; never silently dropped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_failure: Option<String>,
+    /// `fisher_radial` design only: which ray and radius this point sits on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radial: Option<RadialTag>,
+}
+
+/// A point on a Fisher-radial ray. `direction` is `None` (radius 0) for the center point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RadialTag {
+    pub direction: Option<usize>,
+    /// `+1` or `-1`; `0` for the center.
+    pub sign: i8,
+    pub radius: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -150,6 +163,59 @@ pub enum SummaryResult {
     },
     SobolIndices(SobolIndicesResult),
     GradientActivity(GradientActivityResult),
+    FisherRadialAudit(FisherRadialAuditResult),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FisherRadialAuditResult {
+    pub evaluand: String,
+    /// Which metric, in which chart, with which restriction to the axes.
+    pub metric: String,
+    pub curve: String,
+    pub coordinates: Vec<String>,
+    /// The metric the radii are measured in (the Schur complement when profiled).
+    pub metric_matrix: Vec<Vec<f64>>,
+    /// Profiled only: the plain sub-block `G_AA`, so the held-vs-profiled metric gap is visible.
+    pub held_block_matrix: Option<Vec<Vec<f64>>>,
+    pub center_nll: Option<f64>,
+    pub center_failure: Option<String>,
+    pub directions: Vec<RadialDirectionResult>,
+    /// Geodesic only: worst `|g(w, w) - 1|` along any integrated ray (the integrator's own check).
+    pub geodesic_max_norm_drift: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RadialDirectionResult {
+    pub label: String,
+    /// Unit-Fisher-norm direction in chart coordinates over the axes.
+    pub vector: Vec<f64>,
+    pub entries: Vec<RadialEntry>,
+    /// Smallest radius at which the `+` / `-` ray failed to evaluate: where the surface or its
+    /// curve ends. `None` when every requested radius evaluated.
+    pub first_failure_radius_plus: Option<f64>,
+    pub first_failure_radius_minus: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RadialEntry {
+    pub radius: f64,
+    pub f_plus: Option<f64>,
+    pub f_minus: Option<f64>,
+    /// `2 (f(+r) - f0) / r^2` and the same for `-r`; each carries the slope of an anchor that
+    /// is not a stationary point.
+    pub q_plus: Option<f64>,
+    pub q_minus: Option<f64>,
+    /// `(f(+r) + f(-r) - 2 f0) / r^2`: the slope-free (even) part, 1 where the metric is the
+    /// curvature.
+    pub q_even: Option<f64>,
+    /// `(f(+r) - f(-r)) / (2 r)`: the odd part (directional slope at small `r`).
+    pub odd_slope: Option<f64>,
+    /// `(f(+r) - f(-r)) / (f(+r) + f(-r) - 2 f0)`: odd over even. Absent when the even part is
+    /// not positive.
+    pub odd_to_even: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

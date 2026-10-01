@@ -15,6 +15,36 @@
           "type": "string"
         }
       ]
+    },
+    "RadialTag": {
+      "additionalProperties": false,
+      "description": "A point on a Fisher-radial ray. `direction` is `None` (radius 0) for the center point.",
+      "properties": {
+        "direction": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "sign": {
+          "description": "`+1` or `-1`; `0` for the center.",
+          "format": "int8",
+          "maximum": 127,
+          "minimum": -128,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sign",
+        "radius"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.surface-exploration-point/v1alpha1",
@@ -110,6 +140,17 @@
       "format": "uint",
       "minimum": 0,
       "type": "integer"
+    },
+    "radial": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RadialTag"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`fisher_radial` design only: which ray and radius this point sits on."
     },
     "replicate": {
       "description": "Sobol' design only: which independent scramble, and the index within it.",

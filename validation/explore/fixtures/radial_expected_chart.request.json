@@ -1,0 +1,48 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": {
+    "kind": "fit_report"
+  },
+  "axes": [
+    {
+      "coordinate": "log_CL"
+    },
+    {
+      "coordinate": "log_V"
+    },
+    {
+      "coordinate": "log_Ka"
+    }
+  ],
+  "nuisance_treatment": {
+    "kind": "held_at_anchor"
+  },
+  "evaluands": [
+    {
+      "id": "population_nll",
+      "kind": "laplace_continuous_observed_nll"
+    }
+  ],
+  "design": {
+    "kind": "fisher_radial",
+    "radii": [
+      0.5,
+      2.0,
+      8.0,
+      32.0,
+      64.0,
+      128.0
+    ],
+    "directions": "metric_eigenvectors",
+    "curve": {
+      "kind": "chart_ray"
+    },
+    "metric": "expected_block_product"
+  },
+  "summaries": [
+    {
+      "kind": "fisher_radial_audit",
+      "evaluand": "population_nll"
+    }
+  ]
+}
