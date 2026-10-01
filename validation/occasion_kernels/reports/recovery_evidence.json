@@ -1,0 +1,444 @@
+{
+  "kernels": [
+    {
+      "kernel": "michaelis_menten",
+      "lumped": {
+        "converged": true,
+        "iterations": 28,
+        "objective": 446.7168069554593,
+        "occasion_variance": 0.09110409808392772,
+        "omega": 0.04951921523837516,
+        "parameters": [
+          {
+            "id": "VMAX",
+            "value": 48.83615900576461
+          },
+          {
+            "id": "KM",
+            "value": 100.68019517104943
+          },
+          {
+            "id": "V",
+            "value": 9.995765742969002
+          }
+        ],
+        "seconds": 7.830047583,
+        "sigma": 0.2952863531339891
+      },
+      "naive": {
+        "converged": true,
+        "iterations": 18,
+        "objective": 954.7260088913436,
+        "occasion_variance": null,
+        "omega": 0.07291469300581949,
+        "parameters": [
+          {
+            "id": "VMAX",
+            "value": 55.61384803438042
+          },
+          {
+            "id": "KM",
+            "value": 149.95341003506675
+          },
+          {
+            "id": "V",
+            "value": 9.97911755488015
+          }
+        ],
+        "seconds": 0.692178375,
+        "sigma": 3.793451502990312
+      },
+      "occasion": {
+        "converged": true,
+        "iterations": 30,
+        "objective": 451.6916657792233,
+        "occasion_variance": 0.09120593060076945,
+        "omega": 0.06690031157775782,
+        "parameters": [
+          {
+            "id": "VMAX",
+            "value": 56.87388659094648
+          },
+          {
+            "id": "KM",
+            "value": 100.5113294792816
+          },
+          {
+            "id": "V",
+            "value": 9.995879581412652
+          }
+        ],
+        "seconds": 2.793109417,
+        "sigma": 0.2952836900302735
+      },
+      "sigma": 0.3,
+      "truth": [
+        {
+          "id": "VMAX",
+          "value": 50.0
+        },
+        {
+          "id": "KM",
+          "value": 100.0
+        },
+        {
+          "id": "V",
+          "value": 10.0
+        }
+      ]
+    },
+    {
+      "kernel": "zero_order",
+      "lumped": {
+        "converged": true,
+        "iterations": 29,
+        "objective": 274.09086100454977,
+        "occasion_variance": 0.0939579136783759,
+        "omega": 0.03979914350692491,
+        "parameters": [
+          {
+            "id": "K0",
+            "value": 19.591232398957693
+          },
+          {
+            "id": "V",
+            "value": 50.02544866214172
+          }
+        ],
+        "seconds": 1.038239834,
+        "sigma": 0.3048935077436427
+      },
+      "naive": {
+        "converged": true,
+        "iterations": 14,
+        "objective": 413.5729098761609,
+        "occasion_variance": null,
+        "omega": 0.07195682132267249,
+        "parameters": [
+          {
+            "id": "K0",
+            "value": 20.128752462675827
+          },
+          {
+            "id": "V",
+            "value": 49.79079453986145
+          }
+        ],
+        "seconds": 0.1523575,
+        "sigma": 0.6778824578827792
+      },
+      "occasion": {
+        "converged": true,
+        "iterations": 98,
+        "objective": 275.4304197172202,
+        "occasion_variance": 0.09354387153440476,
+        "omega": 0.04189605732738457,
+        "parameters": [
+          {
+            "id": "K0",
+            "value": 21.068637151923372
+          },
+          {
+            "id": "V",
+            "value": 50.03510056986563
+          }
+        ],
+        "seconds": 1.610444875,
+        "sigma": 0.3051573115490621
+      },
+      "sigma": 0.3,
+      "truth": [
+        {
+          "id": "K0",
+          "value": 20.0
+        },
+        {
+          "id": "V",
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "kernel": "mammillary",
+      "lumped": {
+        "converged": true,
+        "iterations": 23,
+        "objective": 289.57410825360193,
+        "occasion_variance": 0.10714206918357731,
+        "omega": 0.04663645471451392,
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 3.746704080748954
+          },
+          {
+            "id": "V",
+            "value": 20.104308349328548
+          },
+          {
+            "id": "Q",
+            "value": 3.0465435690564067
+          },
+          {
+            "id": "V2",
+            "value": 35.92950307941049
+          }
+        ],
+        "seconds": 6.827554,
+        "sigma": 0.2923274333226929
+      },
+      "naive": {
+        "converged": true,
+        "iterations": 11,
+        "objective": 501.0241870727924,
+        "occasion_variance": null,
+        "omega": 0.06964999332409413,
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 3.907000388653827
+          },
+          {
+            "id": "V",
+            "value": 20.080770892906223
+          },
+          {
+            "id": "Q",
+            "value": 3.0617680792416637
+          },
+          {
+            "id": "V2",
+            "value": 30.36801875060708
+          }
+        ],
+        "seconds": 0.652562209,
+        "sigma": 0.9634344801183568
+      },
+      "occasion": {
+        "converged": true,
+        "iterations": 28,
+        "objective": 289.8376851583707,
+        "occasion_variance": 0.10583125696983506,
+        "omega": 0.04541865691006459,
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 3.881608974663955
+          },
+          {
+            "id": "V",
+            "value": 20.1014927203905
+          },
+          {
+            "id": "Q",
+            "value": 3.0375353756118337
+          },
+          {
+            "id": "V2",
+            "value": 35.52329162575156
+          }
+        ],
+        "seconds": 3.262451083,
+        "sigma": 0.2923510467922116
+      },
+      "sigma": 0.3,
+      "truth": [
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        },
+        {
+          "id": "Q",
+          "value": 3.0
+        },
+        {
+          "id": "V2",
+          "value": 30.0
+        }
+      ]
+    },
+    {
+      "kernel": "matrix_exponential",
+      "lumped": {
+        "converged": true,
+        "iterations": 12,
+        "objective": 1260.7688824903435,
+        "occasion_variance": 0.10021539523696026,
+        "omega": 0.04437657411700015,
+        "parameters": [
+          {
+            "id": "K10",
+            "value": 0.19308137000153036
+          },
+          {
+            "id": "K12",
+            "value": 0.14971017834162115
+          },
+          {
+            "id": "K21",
+            "value": 0.09415968328661643
+          }
+        ],
+        "seconds": 4.004313167,
+        "sigma": 5.864054309947009
+      },
+      "naive": {
+        "converged": true,
+        "iterations": 11,
+        "objective": 1471.6790031014013,
+        "occasion_variance": null,
+        "omega": 0.06863835602904823,
+        "parameters": [
+          {
+            "id": "K10",
+            "value": 0.1966075754699484
+          },
+          {
+            "id": "K12",
+            "value": 0.15411634344457556
+          },
+          {
+            "id": "K21",
+            "value": 0.10459715749380209
+          }
+        ],
+        "seconds": 1.294325292,
+        "sigma": 19.270901297675934
+      },
+      "occasion": {
+        "converged": true,
+        "iterations": 102,
+        "objective": 1261.7455141668497,
+        "occasion_variance": 0.09917564808649876,
+        "omega": 0.04588814070091771,
+        "parameters": [
+          {
+            "id": "K10",
+            "value": 0.20620788237396806
+          },
+          {
+            "id": "K12",
+            "value": 0.14923350618444564
+          },
+          {
+            "id": "K21",
+            "value": 0.09485691589466279
+          }
+        ],
+        "seconds": 12.980758209,
+        "sigma": 5.862911317288944
+      },
+      "sigma": 6.0,
+      "truth": [
+        {
+          "id": "K10",
+          "value": 0.2
+        },
+        {
+          "id": "K12",
+          "value": 0.15
+        },
+        {
+          "id": "K21",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "kernel": "transit",
+      "lumped": {
+        "converged": true,
+        "iterations": 17,
+        "objective": 358.5400442247165,
+        "occasion_variance": 0.09115518084840409,
+        "omega": 0.05324974235115401,
+        "parameters": [
+          {
+            "id": "KTR",
+            "value": 1.47364012803749
+          },
+          {
+            "id": "CL",
+            "value": 3.954495591573173
+          },
+          {
+            "id": "V",
+            "value": 20.37708618320974
+          }
+        ],
+        "seconds": 14.130856,
+        "sigma": 0.29533135261246757
+      },
+      "naive": {
+        "converged": true,
+        "iterations": 14,
+        "objective": 736.0544344431601,
+        "occasion_variance": null,
+        "omega": 0.057404415570446315,
+        "parameters": [
+          {
+            "id": "KTR",
+            "value": 1.5482979529995358
+          },
+          {
+            "id": "CL",
+            "value": 3.9574939875114166
+          },
+          {
+            "id": "V",
+            "value": 21.04734660716773
+          }
+        ],
+        "seconds": 1.118772375,
+        "sigma": 2.1728154109565314
+      },
+      "occasion": {
+        "converged": true,
+        "iterations": 24,
+        "objective": 359.13261446157827,
+        "occasion_variance": 0.09179573752069599,
+        "omega": 0.047017251635256954,
+        "parameters": [
+          {
+            "id": "KTR",
+            "value": 1.4167546031216103
+          },
+          {
+            "id": "CL",
+            "value": 3.9547510405156494
+          },
+          {
+            "id": "V",
+            "value": 20.377098816389104
+          }
+        ],
+        "seconds": 9.340514833,
+        "sigma": 0.29532521728991723
+      },
+      "sigma": 0.3,
+      "truth": [
+        {
+          "id": "KTR",
+          "value": 1.5
+        },
+        {
+          "id": "CL",
+          "value": 4.0
+        },
+        {
+          "id": "V",
+          "value": 20.0
+        }
+      ]
+    }
+  ],
+  "schema": "occasion-kernel-recovery-evidence/1",
+  "seed": 72070847786912781,
+  "subjects": 36,
+  "true_occasion_variance": 0.09,
+  "true_omega_variance": 0.04
+}
