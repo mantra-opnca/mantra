@@ -17,15 +17,35 @@ scrambled Sobol', converges at a steeper slope than MC, and its top-budget RMSE 
 | function | sampler | RMSE at N=2^4 | RMSE at N=2^8 | RMSE at N=2^11 | log-log slope |
 |---|---|---|---|---|---|
 | Ishigami | MANTRA scrambled Sobol' | 0.2227 | 0.0371 | 0.00453 | -0.80 |
-| Ishigami | SciPy scrambled Sobol' | 0.2424 | 0.0401 | 0.00459 | -0.81 |
-| Ishigami | Latin hypercube | 0.2309 | 0.0552 | 0.02016 | -0.50 |
-| Ishigami | Monte Carlo | 0.2277 | 0.0626 | 0.02074 | -0.48 |
+| Ishigami | SciPy scrambled Sobol' | 0.2424 | 0.0400 | 0.00468 | -0.81 |
+| Ishigami | Latin hypercube | 0.2309 | 0.0562 | 0.01810 | -0.51 |
+| Ishigami | Monte Carlo | 0.2277 | 0.0595 | 0.02045 | -0.49 |
+| Ishigami | eFAST (comparator only) | n/a | 0.0124 | 0.01237 | -0.01 |
 | Sobol G | MANTRA scrambled Sobol' | 0.1144 | 0.0185 | 0.00146 | -0.89 |
-| Sobol G | SciPy scrambled Sobol' | 0.1155 | 0.0157 | 0.00133 | -0.90 |
-| Sobol G | Latin hypercube | 0.1208 | 0.0311 | 0.01067 | -0.50 |
-| Sobol G | Monte Carlo | 0.1427 | 0.0329 | 0.01230 | -0.50 |
+| Sobol G | SciPy scrambled Sobol' | 0.1353 | 0.0157 | 0.00150 | -0.88 |
+| Sobol G | Latin hypercube | 0.1229 | 0.0286 | 0.01109 | -0.49 |
+| Sobol G | Monte Carlo | 0.1425 | 0.0305 | 0.01124 | -0.50 |
+| Sobol G | eFAST (comparator only) | n/a | n/a | 0.00317 | -0.74 |
 
 ![convergence](assets/sobol_index_convergence.png)
+
+### eFAST as a comparator only
+
+The eFAST row (`validation/scripts/explore_efast.py`, a small independent numpy implementation of Saltelli,
+Tarantola and Chan 1999 with M = 4 harmonics and 2 random-phase resamples; SALib is not a dependency) is held
+to the same total evaluations N (d + 2): one search curve of Ns = N (d + 2) / (d 2) points per factor and resample. It is
+`n/a` below the smallest Ns whose complementary frequencies are distinct (`omega_max / 2M >= d - 1`, so Ns >= 64 (d - 1) + 1).
+The script asserts that it reproduces the closed forms (RMSE < 0.12 at the top budget) and that the production path is
+more accurate there.
+
+What the comparison shows: eFAST is cheap and competitive at small budgets on smooth functions, but its error
+**stops decreasing** (slope near zero on Ishigami) because truncating the Fourier series at M harmonics biases the
+indices, whereas the scrambled-Sobol' error keeps falling. The other reasons it is not a production design:
+it needs a complete, equally spaced periodic curve per factor, so a failed evaluation cannot be kept as a
+typed row with its own failure-indicator indices (the Saltelli path keeps every attempted point and reports
+`rows_complete` / `rows_total`); it degrades near non-smooth features; frequency interference biases the indices;
+it assumes independent inputs; and it has no replicate-SD uncertainty. Use it only on complete, failure-free runs
+(for example a cheap time-course screen, where its d Nr Ns cost can be below Saltelli's N (d + 2)).
 
 Unit tests in `cargo test -p mantra-explore` (`tests/sensitivity.rs`) assert the closed forms to 0.02,
 the Ishigami DGSM values to 1%, the rank-one activity matrix of a linear function, thread-count

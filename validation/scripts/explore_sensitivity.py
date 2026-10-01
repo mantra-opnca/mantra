@@ -30,6 +30,7 @@ from scipy.stats import qmc
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dashboard_style as style  # noqa: E402
+import explore_efast  # noqa: E402
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 DIR = ROOT / "validation/explore"
@@ -40,6 +41,7 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 TMP = Path(tempfile.mkdtemp(prefix="mantra-sensitivity-"))
 
 SEEDS = 60
+EFAST_RESAMPLES = 2
 LOGS = list(range(4, 12))
 rng = np.random.default_rng(7)
 
@@ -111,9 +113,15 @@ def rmse(estimates, exact):
 results = {}
 for name, c in CASES.items():
     d = c["d"]
-    rows = {k: [] for k in ("mantra_sobol", "scipy_sobol", "lhs", "mc")}
+    rows = {k: [] for k in ("mantra_sobol", "scipy_sobol", "lhs", "mc", "efast")}
     for m in LOGS:
         n = 1 << m
+        # eFAST at the same total evaluations N (d + 2): Ns = budget / (d Nr) per curve. Below the smallest
+        # sample size with distinct complementary frequencies it is not defined (NaN), not extrapolated.
+        ns = n * (d + 2) // (d * EFAST_RESAMPLES)
+        rows["efast"].append(rmse([explore_efast.efast(c["f"], d, c["lo"], c["hi"], ns, EFAST_RESAMPLES, rng)
+                                   for _ in range(SEEDS)], c["exact"])
+                             if ns >= explore_efast.minimum_samples(d) else float("nan"))
         rows["mantra_sobol"].append(rmse(rust_estimates(name, m), c["exact"]))
         rows["scipy_sobol"].append(rmse([estimate_from_unit(
             qmc.Sobol(2 * d, scramble=True, seed=int(rng.integers(1 << 31))).random_base2(m), c["f"], d, c["lo"], c["hi"])
@@ -129,7 +137,11 @@ evals = lambda d: np.array([(1 << m) * (d + 2) for m in LOGS])  # noqa: E731
 slopes = {}
 for name, c in CASES.items():
     x = np.log(evals(c["d"]))
-    slopes[name] = {k: float(np.polyfit(x, np.log(v), 1)[0]) for k, v in results[name].items()}
+    slopes[name] = {}
+    for k, v in results[name].items():
+        v = np.array(v)
+        ok = np.isfinite(v)
+        slopes[name][k] = float(np.polyfit(x[ok], np.log(v[ok]), 1)[0]) if ok.sum() >= 3 else float("nan")
 
 for name, rows in results.items():
     # The production path must be a genuine RQMC estimator: clearly better than MC at the top
@@ -138,15 +150,21 @@ for name, rows in results.items():
     assert rows["mantra_sobol"][-1] < 2.5 * rows["scipy_sobol"][-1], (name, rows)
     assert slopes[name]["mantra_sobol"] < slopes[name]["mc"] - 0.2, (name, slopes[name])
     assert rows["mantra_sobol"][-1] < 0.03, (name, rows)
+    # eFAST is a comparator only. It must reproduce the closed forms to a stated tolerance where defined (so the
+    # comparison is not against a broken implementation), and it carries a bias floor: it must not beat the
+    # production path at the top budget, which is why it is not the production design.
+    assert np.isfinite(rows["efast"][-1]) and rows["efast"][-1] < 0.12, (name, rows)
+    assert rows["mantra_sobol"][-1] < rows["efast"][-1], (name, rows)
 
 style.use()
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
-colors = {"mantra_sobol": style.TEAL, "scipy_sobol": style.ORANGE, "lhs": style.PINK, "mc": style.TEXT_MUTED}
+colors = {"mantra_sobol": style.TEAL, "scipy_sobol": style.ORANGE, "lhs": style.PINK, "mc": style.TEXT_MUTED,
+          "efast": style.PURPLE}
 labels = {"mantra_sobol": "MANTRA scrambled Sobol'", "scipy_sobol": "SciPy scrambled Sobol'",
-          "lhs": "Latin hypercube", "mc": "Monte Carlo"}
+          "lhs": "Latin hypercube", "mc": "Monte Carlo", "efast": "eFAST (comparator only)"}
 for ax, (name, c) in zip(axes, CASES.items()):
     for k, v in results[name].items():
-        ax.loglog(evals(c["d"]), v, "o-", color=colors[k], label=f"{labels[k]} (slope {slopes[name][k]:.2f})")
+        ax.loglog(evals(c["d"]), v, "o-" if k != "efast" else "s--", color=colors[k], label=f"{labels[k]} (slope {slopes[name][k]:.2f})" if math.isfinite(slopes[name][k]) else labels[k])
     ax.set_title(c["title"])
     ax.set_xlabel("model evaluations N (d + 2)")
     ax.set_ylabel("RMSE of all S_i and ST_i")
@@ -255,9 +273,10 @@ plt.close(fig)
 # ---- report -----------------------------------------------------------------------------------
 cal_rows = []
 for name, c in CASES.items():
-    for k in ("mantra_sobol", "scipy_sobol", "lhs", "mc"):
+    for k in ("mantra_sobol", "scipy_sobol", "lhs", "mc", "efast"):
         v = results[name][k]
-        cal_rows.append(f"| {c['title'].split(' (')[0]} | {labels[k]} | {v[0]:.4f} | {v[len(v) // 2]:.4f} | {v[-1]:.5f} | {slopes[name][k]:.2f} |")
+        fmt = lambda x, p: "n/a" if not math.isfinite(x) else f"{x:.{p}f}"  # noqa: E731
+        cal_rows.append(f"| {c['title'].split(' (')[0]} | {labels[k]} | {fmt(v[0], 4)} | {fmt(v[len(v) // 2], 4)} | {fmt(v[-1], 5)} | {fmt(slopes[name][k], 2)} |")
 idx_rows = "\n".join(
     f"| {ix['coordinate']} | {ix['first_order']:.3f} +- {ix['first_order_replicate_sd']:.3f} | "
     f"{ix['total']:.3f} +- {ix['total_replicate_sd']:.3f} | {e['nu']:.1f} | {e['total_index_upper_bound']:.3f} |"
@@ -285,6 +304,24 @@ scrambled Sobol', converges at a steeper slope than MC, and its top-budget RMSE 
 {chr(10).join(cal_rows)}
 
 ![convergence](assets/sobol_index_convergence.png)
+
+### eFAST as a comparator only
+
+The eFAST row (`validation/scripts/explore_efast.py`, a small independent numpy implementation of Saltelli,
+Tarantola and Chan 1999 with M = 4 harmonics and {EFAST_RESAMPLES} random-phase resamples; SALib is not a dependency) is held
+to the same total evaluations N (d + 2): one search curve of Ns = N (d + 2) / (d {EFAST_RESAMPLES}) points per factor and resample. It is
+`n/a` below the smallest Ns whose complementary frequencies are distinct (`omega_max / 2M >= d - 1`, so Ns >= 64 (d - 1) + 1).
+The script asserts that it reproduces the closed forms (RMSE < 0.12 at the top budget) and that the production path is
+more accurate there.
+
+What the comparison shows: eFAST is cheap and competitive at small budgets on smooth functions, but its error
+**stops decreasing** (slope near zero on Ishigami) because truncating the Fourier series at M harmonics biases the
+indices, whereas the scrambled-Sobol' error keeps falling. The other reasons it is not a production design:
+it needs a complete, equally spaced periodic curve per factor, so a failed evaluation cannot be kept as a
+typed row with its own failure-indicator indices (the Saltelli path keeps every attempted point and reports
+`rows_complete` / `rows_total`); it degrades near non-smooth features; frequency interference biases the indices;
+it assumes independent inputs; and it has no replicate-SD uncertainty. Use it only on complete, failure-free runs
+(for example a cheap time-course screen, where its d Nr Ns cost can be below Saltelli's N (d + 2)).
 
 Unit tests in `cargo test -p mantra-explore` (`tests/sensitivity.rs`) assert the closed forms to 0.02,
 the Ishigami DGSM values to 1%, the rank-one activity matrix of a linear function, thread-count

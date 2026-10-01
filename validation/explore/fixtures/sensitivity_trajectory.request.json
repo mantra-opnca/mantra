@@ -1,0 +1,68 @@
+{
+  "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "target": {
+    "kind": "trajectory",
+    "trace": {
+      "schema_version": "mantra.output-trace-request/v1alpha1",
+      "context": {
+        "kind": "typical_for_subject"
+      },
+      "schedule": {
+        "kind": "times",
+        "values": [
+          0.1,
+          0.118,
+          0.1392,
+          0.1643,
+          0.1939,
+          0.2288,
+          0.27,
+          0.3185,
+          0.3759,
+          0.4435,
+          0.5234,
+          0.6176,
+          0.7288,
+          0.8599,
+          1.0147,
+          1.1974,
+          1.4129,
+          1.6672,
+          1.9673,
+          2.3214,
+          2.7393,
+          3.2324,
+          3.8142,
+          4.5008,
+          5.3109,
+          6.2669,
+          7.3949,
+          8.726,
+          10.2967,
+          12.1501,
+          14.3371,
+          16.9177,
+          19.9629,
+          23.5563,
+          27.7964,
+          32.7997,
+          38.7037,
+          45.6703
+        ],
+        "event_side": "after"
+      }
+    }
+  },
+  "parameters": [
+    "CL",
+    "V",
+    "Ka"
+  ],
+  "definition": {
+    "kind": "relative"
+  },
+  "chart": "model_chart"
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+  "anchor": {
+    "kind": "model"
+  },
+  "target": {
+    "kind": "derived_metrics",
+    "finite_difference_step": 0.0001,
+    "request": {
+      "schema_version": "mantra.derived-metric-request/v1alpha1",
+      "target": {
+        "endpoint": "DV"
+      },
+      "trajectory": {
+        "kind": "continuous_prediction",
+        "window": {
+          "start": 0.0,
+          "end": 200.0
+        },
+        "event_side": "after"
+      },
+      "metrics": [
+        {
+          "id": "auc",
+          "kind": "integral"
+        },
+        {
+          "id": "cmax",
+          "kind": "maximum",
+          "tie": "first"
+        },
+        {
+          "id": "tmax",
+          "kind": "time_of_maximum",
+          "tie": "first"
+        }
+      ],
+      "population": {
+        "kind": "typical"
+      }
+    }
+  },
+  "parameters": [
+    "CL",
+    "V",
+    "Ka"
+  ],
+  "definition": {
+    "kind": "relative"
+  },
+  "chart": "model_chart"
+}

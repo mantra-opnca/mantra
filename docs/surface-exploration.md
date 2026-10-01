@@ -182,3 +182,32 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 * `profile.extra_starts` multi-start profiling, `materialized_point` nuisance, `metric_*` and `derived_metric` evaluands
   are described above. Evidence: `validation/explore/` (`confounded.md`, `failures.md`, `two_axis.md`,
   `profile_oracle.md`, `evaluands.md`, `followups.md`; on demand: `coverage.md` via `just explore-coverage`).
+
+## Local parametric sensitivity (implemented)
+
+`mantra explore-sensitivity MODEL EVENTS REQUEST` (`mantra.local-sensitivity-request/v1alpha1`) is the PMx-style
+companion to the global indices: derivatives of an endpoint at one point, with the definition stated rather than assumed.
+
+* **Required, never defaulted.** `definition` (`absolute` `d y/d c`; `relative` `(d y/d c)/y`, which on the log chart
+  is the elasticity `d ln y/d ln theta`; `scaled` `(d y/d c) s` with a caller-declared spread per parameter), `chart`
+  (`model_chart`, each parameter's domain coordinate named by `coordinate_labels`, or `natural`) and the realisation
+  (the output-trace `context`: typical, explicit latents, or fitted conditional modes).
+* **Longitudinal endpoints** (`target.kind = trajectory`). The schedule is an output-trace schedule, so the curve may
+  be read at record times, at arbitrary times that are not events, or both (`union`). Each point is the residual-free
+  endpoint prediction with its exact first-order forward derivative: `output_trace::compute_output_trace_sensitivities`
+  reads a runtime-only `AnalysisProbe` through the same first-order kernel pass `simulate_subject_with_sensitivities`
+  uses (the probe sink of every kernel's sensitivity method; `generic_ode` reads it from the first-order solve), so it
+  is never a second sensitivity implementation. Occasion, group and `iov_lumped` models are rejected by that pass.
+* **Point metrics** (`target.kind = derived_metrics`). #64 metrics carry no parameter gradient, so each entry is a
+  central finite difference in the model chart with a required `finite_difference_step` and a step-doubling error
+  estimate; only `population: typical` is defined.
+* **Typed, counted.** A failed row, a relative sensitivity at `y = 0`, a vanishing chart derivative, or a missing scale
+  is a typed entry (`null` plus a reason or a `failed` row) counted in `denominators`; none becomes zero.
+
+Evidence: `validation/explore/local_sensitivity.md` (closed forms, independent finite differences of `mantra outputs`
+and of the closed forms, figures), `cargo test -p mantra-explore --test local_sensitivity`,
+`cargo test -p mantra-engine --test output_trace`.
+
+An eFAST comparator (validation only, `validation/scripts/explore_efast.py`) sits beside the Sobol'/LHS/Monte Carlo rows
+of the closed-form calibration in `sensitivity.md`; it is not a production design (a failed evaluation cannot stay a typed
+row on a periodic search curve, and its truncation bias floors the error).

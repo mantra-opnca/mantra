@@ -40,11 +40,11 @@
     {"id": 14, "item": "profiled gradient activity, Sobol' set membership (any df), Sobol' bootstrap intervals (follow-up gaps)", "status": "done",
      "detail": "envelope gradient matches a finite-difference profile slope; chi-square quantile for any df matches SciPy; bootstrap intervals contain Ishigami closed forms and are conservative for QMC; first-order estimator centered (shift invariant)",
      "evidence": ["crates/mantra-explore/tests/analytic_surfaces.rs", "crates/mantra-explore/tests/sensitivity.rs", "validation/scripts/explore_followups.py", "validation/explore/followups.md"]},
-    {"id": 15, "item": "PMx-style parametric sensitivity of an endpoint: per-parameter curves over time for longitudinal endpoints, bar plots for point metrics (AUC, Cmax, trough)", "status": "open",
-     "detail": "planned for a new session; the derived_metric evaluand supplies the metric surface, the sensitivity summary, trajectory case, stated definition (absolute/relative/normalized, chart) and plots are not built",
-     "evidence": []},
-    {"id": 16, "item": "eFAST first-order/total indices as a validation-only comparator in the closed-form calibration", "status": "open",
-     "detail": "planned for a new session; not a production design (needs a complete periodic curve, so failures cannot be kept as typed rows); compare accuracy and cost per index set against the existing estimators",
-     "evidence": []}
+    {"id": 15, "item": "PMx-style parametric sensitivity of an endpoint: per-parameter curves over time for longitudinal endpoints (at event and non-event times), bar plots for point metrics (AUC, Cmax, Tmax, a value at a time)", "status": "done",
+     "detail": "`mantra explore-sensitivity`: exact first-order forward derivatives read at output-trace probes (typical and explicit-individual realisations; definition, chart and realisation required, never defaulted) checked against the hand-differentiated closed form and independent central differences of `mantra outputs`; metric sensitivities as central finite differences with step-doubling error estimates checked against closed forms; undefined entries and failures typed and counted",
+     "evidence": ["crates/mantra-engine/tests/output_trace.rs", "crates/mantra-explore/tests/local_sensitivity.rs", "validation/scripts/explore_sensitivity_curves.py", "validation/explore/local_sensitivity.md", "validation/explore/fixtures/sensitivity_trajectory.request.json", "validation/explore/fixtures/sensitivity_metrics.request.json"]},
+    {"id": 16, "item": "eFAST first-order/total indices as a validation-only comparator in the closed-form calibration", "status": "done",
+     "detail": "an independent numpy eFAST (Saltelli-Tarantola-Chan 1999) row beside MANTRA/SciPy Sobol', LHS and Monte Carlo at equal evaluations on Ishigami and Sobol-G; it reproduces the closed forms but its error stops falling (truncation bias) while scrambled Sobol' keeps converging; not a production design because a failed evaluation cannot stay a typed row on a periodic search curve",
+     "evidence": ["validation/scripts/explore_efast.py", "validation/scripts/explore_sensitivity.py", "validation/explore/sensitivity.md"]}
   ]
 }

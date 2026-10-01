@@ -61,7 +61,7 @@ projections for plotting): [`projections.md`](projections.md). Confounded-ridge 
 ## Evidence index
 
 [`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
-script and states which are done, partial or open (done 14, open 2).
+script and states which are done, partial or open (done 16).
 
 ## Scope and limits
 
