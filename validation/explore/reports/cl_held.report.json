@@ -1,0 +1,116 @@
+{
+  "schema_version": "mantra.surface-exploration-report/v1alpha1",
+  "lineage": {
+    "model_sha256": "dd5d0a17e6d7bae24d15f5eda4243a2a5673b9691777b4dff9b0a9641437aae3",
+    "events_sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+    "request_sha256": "80f66e4bdd385f1c5d37f7a232756d6c013731c22efe718496ffd9ce52ca9c49",
+    "runtime_policy_sha256": "92afd7c044625e5fffda56d31da158d31472b00cdbabcb93718298500edcafd5",
+    "engine_version": "0.1.0"
+  },
+  "anchor": {
+    "kind": "model",
+    "coordinates": [
+      1.4350845252893227,
+      2.9444389791664403,
+      0.09531017980432493,
+      -3.2188758248682006,
+      -3.101092789211817,
+      -1.450211046874833,
+      0.0,
+      -1.7877753844034665,
+      0.0,
+      0.0,
+      -1.2951335827229133
+    ],
+    "natural_values": [
+      4.2,
+      18.999999999999996,
+      1.1,
+      0.04000000000000001,
+      0.045000000000000005,
+      0.05500000000000001,
+      0.0,
+      0.028,
+      0.0,
+      0.0,
+      0.07499999999999998
+    ],
+    "nll": -26.765215320985796,
+    "failure": null
+  },
+  "coordinate_labels": [
+    "log_CL",
+    "log_V",
+    "log_Ka",
+    "log_SIGMA_ADD",
+    "log_SIGMA_PROP",
+    "omega_log_cholesky_0_0",
+    "omega_log_cholesky_1_0",
+    "omega_log_cholesky_1_1",
+    "omega_log_cholesky_2_0",
+    "omega_log_cholesky_2_1",
+    "omega_log_cholesky_2_2"
+  ],
+  "natural_parameter_names": [
+    "CL",
+    "V",
+    "Ka",
+    "SIGMA_ADD",
+    "SIGMA_PROP",
+    "omega_variance[ETA_CL]",
+    "omega_covariance[ETA_V,ETA_CL]",
+    "omega_variance[ETA_V]",
+    "omega_covariance[ETA_KA,ETA_CL]",
+    "omega_covariance[ETA_KA,ETA_V]",
+    "omega_variance[ETA_KA]"
+  ],
+  "axes": [
+    {
+      "coordinate": "log_CL",
+      "coordinate_index": 0,
+      "chart": "log_positive",
+      "anchor_value": 1.4350845252893227,
+      "min": 1.1350845252893227,
+      "max": 1.7350845252893228,
+      "values": [
+        1.1350845252893227,
+        1.1850845252893227,
+        1.2350845252893228,
+        1.2850845252893226,
+        1.3350845252893226,
+        1.3850845252893227,
+        1.4350845252893227,
+        1.4850845252893228,
+        1.5350845252893228,
+        1.5850845252893226,
+        1.6350845252893227,
+        1.685084525289323,
+        1.7350845252893228
+      ]
+    }
+  ],
+  "nuisance_treatment": "held_at_anchor",
+  "random_effect_treatment": "conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+  "evaluands": [
+    {
+      "id": "population_nll",
+      "kind": "laplace_continuous_observed_nll",
+      "description": "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy"
+    }
+  ],
+  "design": "tensor_grid:13_per_axis",
+  "denominators": {
+    "requested": 13,
+    "attempted": 13,
+    "successful": 13,
+    "failed": 0,
+    "profile_not_converged": 0
+  },
+  "summaries": [],
+  "point_table": {
+    "filename": "points.ndjson",
+    "point_schema": "mantra.surface-exploration-point/v1alpha1",
+    "rows": 13,
+    "sha256": "a9d08f75294a8600793d77f2824e440f142cdba5bdb44bcc87c6402744f1a115"
+  }
+}

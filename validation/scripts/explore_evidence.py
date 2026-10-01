@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Surface-exploration evidence, stage 1 (issue #65).
+
+`python3 validation/scripts/explore_evidence.py .` runs `mantra explore` on the simple population
+fixture twice (a held-at-anchor slice and a nuisance profile of log CL), cross-checks four profile
+points against an *independent mechanism* -- the #199 held-parameter fit (`mantra fit` with CL held
+at the grid value, a different code path and a different optimizer) -- draws the figure and rewrites
+validation/explore/README.md. Exits non-zero on disagreement. The analytical-surface evidence
+(exact slices, profiles, crossings, order invariance, failure denominators) lives in
+`cargo test -p mantra-explore`.
+"""
+import json
+import math
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import dashboard_style as style  # noqa: E402
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+DIR = ROOT / "validation/explore"
+FIX, REP, ASSETS = DIR / "fixtures", DIR / "reports", DIR / "assets"
+BIN = ROOT / "target/release/mantra"
+for d in (REP, ASSETS):
+    d.mkdir(parents=True, exist_ok=True)
+
+
+def mantra(*args):
+    subprocess.run([str(BIN), *map(str, args)], check=True, cwd=ROOT)
+
+
+def explore(request, output):
+    mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", FIX / request,
+           "--output", REP / output)
+    return json.loads((REP / output).read_text())
+
+
+held = explore("cl_held.request.json", "cl_held.report.json")
+prof = explore("cl_profile.request.json", "cl_profile.report.json")
+
+# Point tables are bundle artifacts; regenerate them through the bundle path for the profile.
+TMP = Path(tempfile.mkdtemp(prefix="mantra-explore-"))
+bundle = TMP / "cl_profile.bundle"
+mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", FIX / "cl_profile.request.json",
+       "--bundle", bundle, "--overwrite", "--output", REP / "cl_profile.report.json")
+mantra("verify-bundle", bundle)
+profile_pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+bundle_h = TMP / "cl_held.bundle"
+mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", FIX / "cl_held.request.json",
+       "--bundle", bundle_h, "--overwrite", "--output", REP / "cl_held.report.json")
+held_pts = [json.loads(l) for l in (bundle_h / "points.ndjson").read_text().splitlines()]
+
+# Independent cross-check: hold CL (issue #199) at the grid value and fit everything else.
+model = json.loads((FIX / "simple.model.json").read_text())
+cl0 = next(p["value"] for p in model["scientific_model"]["parameters"] if p["id"] == "CL")
+held_request = FIX / "cl_held_parameter.request.json"
+held_request.write_text(json.dumps({"schema_version": "mantra.held-parameter-request/v1alpha1",
+                                    "held": [{"kind": "parameter", "id": "CL"}]}, indent=2) + "\n")
+rows, worst = [], 0.0
+log_cl0 = math.log(cl0)
+for k in (0, 3, 9, 12):
+    pt = profile_pts[k]
+    cl = math.exp(pt["axis_values"][0])
+    m = json.loads(json.dumps(model))
+    for p in m["scientific_model"]["parameters"]:
+        if p["id"] == "CL":
+            p["value"] = cl
+    mp = REP / f"held_fit_{k}.model.json"
+    mp.write_text(json.dumps(m))
+    out = REP / f"held_fit_{k}.fit.json"
+    mantra("fit", mp, FIX / "simple.events.json", "--held-request", held_request,
+           "--max-iterations", 200, "--output", out)
+    fit_obj = json.loads(out.read_text())["objective"]
+    diff = fit_obj - pt["nll"]
+    worst = max(worst, abs(diff))
+    rows.append((k, cl, pt["nll"], fit_obj, diff))
+    mp.unlink()
+    out.unlink()
+held_request.unlink()
+shutil.rmtree(TMP)
+
+# The profile can never exceed the held slice (it re-optimizes, the slice does not).
+dominance = max(p["nll"] - h["nll"] for p, h in zip(profile_pts, held_pts))
+assert dominance <= 1e-6, f"profile above held slice by {dominance}"
+assert worst < 1e-3, f"profile vs held-fit disagreement {worst}"
+assert prof["denominators"]["failed"] == 0 and held["denominators"]["failed"] == 0
+
+style.use()
+fig, ax = plt.subplots(figsize=(7, 4.2))
+x = [p["axis_values"][0] - log_cl0 for p in held_pts]
+rel_h = [p["nll"] - min(q["nll"] for q in profile_pts) for p in held_pts]
+rel_p = [p["nll"] - min(q["nll"] for q in profile_pts) for p in profile_pts]
+ax.plot(x, rel_h, "o-", color=style.ORANGE, label="held at anchor (slice)")
+ax.plot(x, rel_p, "o-", color=style.TEAL, label="nuisance profiled")
+ax.plot([x[k] for k, *_ in rows], [rel_p[k] for k, *_ in rows], "o", mfc="none", mec=style.PINK, ms=12,
+        label="independent held-fit check")
+thr = prof["summaries"][0]["threshold"]
+ax.axhline(thr, color=style.TEXT_MUTED, ls="--", label="95% Wilks threshold")
+ax.set_xlabel("log CL offset from anchor (chart coordinate)")
+ax.set_ylabel("NLL - profile minimum")
+ax.legend()
+fig.tight_layout()
+fig.savefig(ASSETS / "cl_slice_vs_profile.png", dpi=140)
+
+s = prof["summaries"][0]
+d = prof["denominators"]
+table = "\n".join(f"| {k} | {cl:.5f} | {a:.6f} | {b:.6f} | {df:+.2e} |" for k, cl, a, b, df in rows)
+(DIR / "README.md").write_text(f"""# Surface exploration (issue #65)
+
+Generated by `python3 validation/scripts/explore_evidence.py .` (`just explore`); do not edit by hand.
+
+Stage 1 delivers 1D/2D endpoint-inclusive slices and nuisance profiles of the observed-data
+`LaplaceContinuous` negative log likelihood through `mantra explore`. Design decisions are in
+[`docs/surface-exploration.md`](../../docs/surface-exploration.md).
+
+## Evidence
+
+* **Analytical surface** (`cargo test -p mantra-explore`, every commit): a correlated quadratic has a
+  closed-form held slice `0.5 Hxx x^2` and profile `0.5 (Hxx - Hxy^2/Hyy) x^2`; both are matched to 1e-8, the
+  held slice overstates the profile by >4x at the range end (the ridge a held slice misses), the 95%
+  crossings match the closed form to 1e-3, a too-short range reports `range_ended_before_crossing`
+  rather than inventing one, warm and cold profile starts agree to 1e-7 (traversal-order invariance),
+  and injected failures stay in the denominator.
+* **Real NLME surface** (this directory): `log_CL` on the simple population fixture, 13 chart points,
+  offsets +-0.3. Requested/attempted/successful/failed = {d['requested']}/{d['attempted']}/{d['successful']}/{d['failed']};
+  profile not converged: {d['profile_not_converged']}. The profile never exceeds the held slice
+  (max profile - slice = {dominance:.2e}).
+* **Independent mechanism**: four profile points re-fit with CL held at the grid value through the #199
+  held-parameter path (`mantra fit --held-request`, different code path and optimizer).
+  Max |difference| = {worst:.2e}.
+
+| grid k | CL | profile NLL (explore) | held-fit objective | difference |
+|---|---|---|---|---|
+{table}
+
+![slice vs profile](assets/cl_slice_vs_profile.png)
+
+95% Wilks (chi-square, df = {s['degrees_of_freedom']}) threshold {s['threshold']:.4f}; reference minimum
+{s['reference_minimum']:.6f} from `{s['reference_minimum_source']}`; crossings in chart coordinates
+[{s['lower_crossing']:.4f}, {s['upper_crossing']:.4f}] (grid-interpolated).
+
+## Scope and limits
+
+Stage 1 only. Not yet implemented (explicit errors or absent): scrambled Sobol' designs, Sobol'
+indices, gradient activity, Fisher-radial calibration, `materialized_point` nuisance treatment,
+non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimizer uses
+finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
+identifiability observation for this data and objective, not a structural proof.
+""")
+print("explore evidence OK; worst held-fit disagreement", worst)

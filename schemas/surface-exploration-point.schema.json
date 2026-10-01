@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "PointStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "evaluated",
+            "evaluation_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "profile_not_converged",
+          "description": "Evaluated, but the nuisance profile did not meet its gradient tolerance.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.surface-exploration-point/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "axis_values": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "coordinates": {
+      "description": "Full chart coordinates at the evaluated point (the nuisance optimum for a profile).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "evaluations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "gradient_max_norm": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "grid_index": {
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "iterations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "natural_values": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "nll": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "point_id": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/PointStatus"
+    }
+  },
+  "required": [
+    "point_id",
+    "grid_index",
+    "axis_values",
+    "status",
+    "iterations",
+    "evaluations"
+  ],
+  "title": "MANTRA surface-exploration point-table row (NDJSON, issue #65)",
+  "type": "object"
+}

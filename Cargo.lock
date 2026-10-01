@@ -1242,6 +1242,7 @@ dependencies = [
  "mantra-data",
  "mantra-design",
  "mantra-engine",
+ "mantra-explore",
  "mantra-fit",
  "mantra-geometry",
  "mantra-information",
@@ -1310,6 +1311,21 @@ dependencies = [
  "rand 0.9.5",
  "rand_chacha",
  "rayon",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "mantra-explore"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-fit",
+ "mantra-model",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",

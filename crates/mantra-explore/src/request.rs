@@ -1,0 +1,202 @@
+//! The `mantra.surface-exploration-request/v1alpha1` contract (issue #65): a detachable analysis
+//! artifact naming *which surface* is scanned, over *which coordinates*, with *which treatment of
+//! every other coordinate*. It changes neither the model hash nor the fitted-data objective.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub const SURFACE_EXPLORATION_REQUEST_SCHEMA: &str = "mantra.surface-exploration-request/v1alpha1";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExplorationRequest {
+    pub schema_version: String,
+    /// Where the reference point comes from. The CLI binds `fit_report` to `--fit-report`.
+    pub anchor: AnchorSpec,
+    /// One axis (slice/profile) or two (grid/surface); stage 1 supports one or two.
+    pub axes: Vec<AxisSpec>,
+    pub nuisance_treatment: NuisanceTreatment,
+    /// Each evaluand is a distinct, named surface; never collapsed to a generic `value`.
+    pub evaluands: Vec<EvaluandSpec>,
+    pub design: DesignSpec,
+    #[serde(default)]
+    pub summaries: Vec<SummarySpec>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AnchorSpec {
+    /// The parameter values the model package itself declares.
+    Model,
+    /// The fitted point of a `mantra fit` result (`FitResult.model`), supplied out of band.
+    FitReport,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AxisSpec {
+    /// A coordinate label from the model's own chart-coordinate order
+    /// (e.g. `log_CL`, `omega_log_cholesky_0_0`); the report echoes the full list.
+    pub coordinate: String,
+    pub range: AxisRange,
+}
+
+/// Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared
+/// domain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AxisRange {
+    ChartOffsetFromAnchor { min: f64, max: f64 },
+    ChartAbsolute { min: f64, max: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum NuisanceTreatment {
+    /// Every unscanned coordinate stays at the anchor.
+    HeldAtAnchor,
+    /// Scanned coordinates are fixed; the rest are re-optimized against the same objective,
+    /// with conditional modes re-solved for every candidate.
+    Profiled {
+        #[serde(default)]
+        profile: ProfilePolicy,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProfilePolicy {
+    /// Warm-start a point from its grid neighbor's optimum (performance only; final values must
+    /// be order-invariant within `gradient_tolerance`). `false` restarts every point at the anchor.
+    #[serde(default = "default_true")]
+    pub warm_start: bool,
+    #[serde(default = "default_max_iterations")]
+    pub max_iterations: usize,
+    /// Max-norm of the nuisance chart gradient accepted as converged.
+    #[serde(default = "default_gradient_tolerance")]
+    pub gradient_tolerance: f64,
+    #[serde(default = "default_fd_step")]
+    pub finite_difference_step: f64,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_max_iterations() -> usize {
+    200
+}
+fn default_gradient_tolerance() -> f64 {
+    1e-5
+}
+fn default_fd_step() -> f64 {
+    1e-5
+}
+
+impl Default for ProfilePolicy {
+    fn default() -> Self {
+        Self {
+            warm_start: true,
+            max_iterations: default_max_iterations(),
+            gradient_tolerance: default_gradient_tolerance(),
+            finite_difference_step: default_fd_step(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EvaluandSpec {
+    pub id: String,
+    pub kind: EvaluandKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluandKind {
+    /// Observed-data `LaplaceContinuous` population negative log likelihood, conditional modes
+    /// re-solved per point under the runtime policy.
+    LaplaceContinuousObservedNll,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DesignSpec {
+    /// Endpoint-inclusive tensor grid in chart coordinates.
+    TensorGrid {
+        points_per_axis: usize,
+        #[serde(default = "default_max_candidates")]
+        max_candidates: usize,
+    },
+}
+
+fn default_max_candidates() -> usize {
+    10_000
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SummarySpec {
+    /// Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)
+    /// approximation with `df = number of axes`.
+    ProfileConfidenceSet { evaluand: String, level: f64 },
+}
+
+impl ExplorationRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema_version != SURFACE_EXPLORATION_REQUEST_SCHEMA {
+            return Err(format!(
+                "unsupported schema_version {:?}; expected {SURFACE_EXPLORATION_REQUEST_SCHEMA}",
+                self.schema_version
+            ));
+        }
+        if self.axes.is_empty() || self.axes.len() > 2 {
+            return Err("stage 1 supports one or two axes".into());
+        }
+        if self.axes.len() == 2 && self.axes[0].coordinate == self.axes[1].coordinate {
+            return Err("axes must name distinct coordinates".into());
+        }
+        for axis in &self.axes {
+            let (AxisRange::ChartOffsetFromAnchor { min, max }
+            | AxisRange::ChartAbsolute { min, max }) = axis.range;
+            if !(min.is_finite() && max.is_finite() && min < max) {
+                return Err(format!(
+                    "axis {:?}: range must be finite with min < max",
+                    axis.coordinate
+                ));
+            }
+        }
+        if self.evaluands.is_empty() {
+            return Err("at least one evaluand is required".into());
+        }
+        let DesignSpec::TensorGrid {
+            points_per_axis,
+            max_candidates,
+        } = self.design;
+        if points_per_axis < 2 {
+            return Err("points_per_axis must be at least 2".into());
+        }
+        let total = points_per_axis.checked_pow(self.axes.len() as u32);
+        if total.is_none_or(|n| n > max_candidates) {
+            return Err(format!(
+                "tensor grid of {points_per_axis}^{} points exceeds max_candidates = {max_candidates}",
+                self.axes.len()
+            ));
+        }
+        for summary in &self.summaries {
+            let SummarySpec::ProfileConfidenceSet { evaluand, level } = summary;
+            if !self.evaluands.iter().any(|e| &e.id == evaluand) {
+                return Err(format!("summary names unknown evaluand {evaluand:?}"));
+            }
+            if !(*level > 0.0 && *level < 1.0) {
+                return Err("confidence level must lie in (0, 1)".into());
+            }
+            if !matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
+                return Err(
+                    "profile_confidence_set requires nuisance_treatment = profiled; a held-at-anchor slice is not a profile"
+                        .into(),
+                );
+            }
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,304 @@
+{
+  "$defs": {
+    "AnchorSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The parameter values the model package itself declares.",
+          "properties": {
+            "kind": {
+              "const": "model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The fitted point of a `mantra fit` result (`FitResult.model`), supplied out of band.",
+          "properties": {
+            "kind": {
+              "const": "fit_report",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AxisRange": {
+      "description": "Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared\ndomain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "chart_offset_from_anchor",
+              "type": "string"
+            },
+            "max": {
+              "format": "double",
+              "type": "number"
+            },
+            "min": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "min",
+            "max"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "chart_absolute",
+              "type": "string"
+            },
+            "max": {
+              "format": "double",
+              "type": "number"
+            },
+            "min": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "min",
+            "max"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AxisSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "description": "A coordinate label from the model's own chart-coordinate order\n(e.g. `log_CL`, `omega_log_cholesky_0_0`); the report echoes the full list.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/AxisRange"
+        }
+      },
+      "required": [
+        "coordinate",
+        "range"
+      ],
+      "type": "object"
+    },
+    "DesignSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Endpoint-inclusive tensor grid in chart coordinates.",
+          "properties": {
+            "kind": {
+              "const": "tensor_grid",
+              "type": "string"
+            },
+            "max_candidates": {
+              "default": 10000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_per_axis": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_axis"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EvaluandKind": {
+      "oneOf": [
+        {
+          "const": "laplace_continuous_observed_nll",
+          "description": "Observed-data `LaplaceContinuous` population negative log likelihood, conditional modes\nre-solved per point under the runtime policy.",
+          "type": "string"
+        }
+      ]
+    },
+    "EvaluandSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EvaluandKind"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "NuisanceTreatment": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every unscanned coordinate stays at the anchor.",
+          "properties": {
+            "kind": {
+              "const": "held_at_anchor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scanned coordinates are fixed; the rest are re-optimized against the same objective,\nwith conditional modes re-solved for every candidate.",
+          "properties": {
+            "kind": {
+              "const": "profiled",
+              "type": "string"
+            },
+            "profile": {
+              "$ref": "#/$defs/ProfilePolicy",
+              "default": {
+                "finite_difference_step": 0.00001,
+                "gradient_tolerance": 0.00001,
+                "max_iterations": 200,
+                "warm_start": true
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProfilePolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "finite_difference_step": {
+          "default": 0.00001,
+          "format": "double",
+          "type": "number"
+        },
+        "gradient_tolerance": {
+          "default": 0.00001,
+          "description": "Max-norm of the nuisance chart gradient accepted as converged.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warm_start": {
+          "default": true,
+          "description": "Warm-start a point from its grid neighbor's optimum (performance only; final values must\nbe order-invariant within `gradient_tolerance`). `false` restarts every point at the anchor.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "SummarySpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Likelihood-ratio confidence set from a profile, calibrated by a named chi-square (Wilks)\napproximation with `df = number of axes`.",
+          "properties": {
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "profile_confidence_set",
+              "type": "string"
+            },
+            "level": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "level"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.surface-exploration-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor": {
+      "$ref": "#/$defs/AnchorSpec",
+      "description": "Where the reference point comes from. The CLI binds `fit_report` to `--fit-report`."
+    },
+    "axes": {
+      "description": "One axis (slice/profile) or two (grid/surface); stage 1 supports one or two.",
+      "items": {
+        "$ref": "#/$defs/AxisSpec"
+      },
+      "type": "array"
+    },
+    "design": {
+      "$ref": "#/$defs/DesignSpec"
+    },
+    "evaluands": {
+      "description": "Each evaluand is a distinct, named surface; never collapsed to a generic `value`.",
+      "items": {
+        "$ref": "#/$defs/EvaluandSpec"
+      },
+      "type": "array"
+    },
+    "nuisance_treatment": {
+      "$ref": "#/$defs/NuisanceTreatment"
+    },
+    "schema_version": {
+      "const": "mantra.surface-exploration-request/v1alpha1"
+    },
+    "summaries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SummarySpec"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "anchor",
+    "axes",
+    "nuisance_treatment",
+    "evaluands",
+    "design"
+  ],
+  "title": "MANTRA surface-exploration request: slices and profiles (issue #65)",
+  "type": "object"
+}

@@ -116,6 +116,12 @@ decision-sensitivity:
 design-sampling:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_sampling_evidence.py .
 
+# Parameter-space surface exploration (issue #65, stage 1): `mantra explore` slice vs nuisance profile
+# of log CL on the simple population fixture, cross-checked against the #199 held-parameter fit;
+# regenerates validation/explore/README.md. Seconds; needs the release binary.
+explore:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evidence.py .
+
 # Geometry-aware decision optimization (issue #66, stage 4): `mantra design` optimize/scan against a
 # closed form, an independent Nelder-Mead search, a closed-form constraint cap and a scan; regenerates
 # validation/decision_optimize/README.md. A few seconds; needs the release binary.
@@ -271,6 +277,7 @@ validation:
     just decision-sensitivity
     just decision-optimize
     just design-sampling
+    just explore
     just decision-uncertainty
     just decision-fresh-draws
     just decision-multiobjective

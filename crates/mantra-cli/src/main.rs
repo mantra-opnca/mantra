@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
-use mantra_api::{bundle, data, design, engine, fit, geometry, information, model, types};
+use mantra_api::{bundle, data, design, engine, explore, fit, geometry, information, model, types};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -239,6 +239,26 @@ enum Command {
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Parameter-space surface exploration (issue #65, stage 1): 1D/2D endpoint-inclusive slices
+    /// and nuisance profiles of the observed-data `LaplaceContinuous` objective, from a versioned
+    /// `mantra.surface-exploration-request/v1alpha1`. A request with `anchor.kind = fit_report`
+    /// needs `--fit-report`. With `--bundle` the request, report and NDJSON point table are
+    /// written as a hash-verified run bundle.
+    Explore {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -891,6 +911,27 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
                 design::DECISION_SENSITIVITY_REPORT_SCHEMA,
                 "MANTRA decision sensitivities: criterion gradients with differentiability \
 certificates",
+            )?,
+        ),
+        (
+            "surface-exploration-request.schema.json",
+            contract_schema::<explore::ExplorationRequest>(
+                explore::SURFACE_EXPLORATION_REQUEST_SCHEMA,
+                "MANTRA surface-exploration request: slices and profiles (issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-report.schema.json",
+            contract_schema::<explore::ExplorationReport>(
+                explore::SURFACE_EXPLORATION_REPORT_SCHEMA,
+                "MANTRA surface-exploration report with denominators and summaries (issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-point.schema.json",
+            contract_schema::<explore::PointRecord>(
+                explore::POINT_TABLE_SCHEMA,
+                "MANTRA surface-exploration point-table row (NDJSON, issue #65)",
             )?,
         ),
         (
@@ -2094,6 +2135,115 @@ fn run(cli: Cli) -> Result<()> {
             }
             if output.is_some() || bundle.is_none() {
                 write_json(&report, output.as_deref())?;
+            }
+        }
+        Command::Explore {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (mut package, population) = load(&source, &events)?;
+            let request_bytes = fs::read(&request)?;
+            let exploration_request: explore::ExplorationRequest =
+                serde_json::from_slice(&request_bytes)
+                    .with_context(|| format!("parse {}", request.display()))?;
+            match (&exploration_request.anchor, &fit_report) {
+                (explore::AnchorSpec::FitReport, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    package.scientific_model = fitted.model;
+                }
+                (explore::AnchorSpec::FitReport, None) => {
+                    anyhow::bail!("request anchor.kind = fit_report requires --fit-report")
+                }
+                (explore::AnchorSpec::Model, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request anchors at the model's own values; \
+                     set anchor.kind = fit_report so the report records the right provenance"
+                ),
+                (explore::AnchorSpec::Model, None) => {}
+            }
+            let plan = compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let policy_bytes = serde_json::to_vec_pretty(&policy)?;
+            let model_bytes = fs::read(&source)?;
+            let events_bytes = fs::read(&events)?;
+            let lineage = explore::Lineage {
+                model_sha256: bundle::compute_sha256(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: bundle::compute_sha256(&events_bytes),
+                request_sha256: bundle::compute_sha256(&request_bytes),
+                runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let exploration = explore::run_exploration(
+                &plan,
+                &population,
+                &exploration_request,
+                &policy,
+                lineage,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if let Some(bundle_dir) = &bundle {
+                let denominators = &exploration.report.denominators;
+                let status = if denominators.failed == 0 && denominators.profile_not_converged == 0
+                {
+                    bundle::RunBundleStatus::Success
+                } else if denominators.successful == 0 {
+                    bundle::RunBundleStatus::Failed
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let points =
+                    explore::point_table_ndjson(&exploration.points).map_err(anyhow::Error::msg)?;
+                let manifest = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "surface-exploration",
+                    status,
+                    bundle::BundleEnvironment::capture(std::env::args().collect()),
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "request",
+                    "request.json",
+                    "surface_exploration_request",
+                    request_bytes,
+                )
+                .with_artifact(
+                    "report",
+                    "report.json",
+                    "surface_exploration_report",
+                    serde_json::to_vec_pretty(&exploration.report)?,
+                )
+                .with_artifact(
+                    "points",
+                    "points.ndjson",
+                    "surface_exploration_points",
+                    points.into_bytes(),
+                )
+                .with_counts(denominators.profile_not_converged, denominators.failed)
+                .write_atomically(bundle_dir, overwrite)
+                .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&exploration.report, output.as_deref())?;
             }
         }
         Command::EvaluatePopulation {

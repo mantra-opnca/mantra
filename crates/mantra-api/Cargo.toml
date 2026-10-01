@@ -11,6 +11,7 @@ publish.workspace = true
 mantra-data = { path = "../mantra-data" }
 mantra-design = { path = "../mantra-design" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-information = { path = "../mantra-information" }

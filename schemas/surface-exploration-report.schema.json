@@ -1,0 +1,371 @@
+{
+  "$defs": {
+    "AnchorRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "natural_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nll": {
+          "description": "`laplace_continuous_observed_nll` at the anchor, or the failure that prevented it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "coordinates",
+        "natural_values"
+      ],
+      "type": "object"
+    },
+    "Denominators": {
+      "additionalProperties": false,
+      "properties": {
+        "attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "profile_not_converged": {
+          "description": "Profile points whose nuisance optimization hit its iteration cap or stalled; they stay in\n`successful` for the objective value they reached but are flagged, never dropped.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "successful": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "attempted",
+        "successful",
+        "failed",
+        "profile_not_converged"
+      ],
+      "type": "object"
+    },
+    "EvaluandRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "description"
+      ],
+      "type": "object"
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_version": {
+          "type": "string"
+        },
+        "events_sha256": {
+          "type": "string"
+        },
+        "model_sha256": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string"
+        },
+        "runtime_policy_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_sha256",
+        "events_sha256",
+        "request_sha256",
+        "runtime_policy_sha256",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "PointTableRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "point_schema": {
+          "type": "string"
+        },
+        "rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "point_schema",
+        "rows",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ResolvedAxis": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "coordinate_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "format": "double",
+          "type": "number"
+        },
+        "min": {
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinate",
+        "coordinate_index",
+        "chart",
+        "anchor_value",
+        "min",
+        "max",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SummaryResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "calibration": {
+              "type": "string"
+            },
+            "degrees_of_freedom": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "profile_confidence_set",
+              "type": "string"
+            },
+            "level": {
+              "format": "double",
+              "type": "number"
+            },
+            "lower_crossing": {
+              "description": "One axis only: chart-coordinate crossings by linear interpolation of the grid.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "points_evaluated": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_in_set": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "range_ended_before_lower_crossing": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "range_ended_before_upper_crossing": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "reference_minimum": {
+              "format": "double",
+              "type": "number"
+            },
+            "reference_minimum_source": {
+              "type": "string"
+            },
+            "threshold": {
+              "description": "Half the chi-square quantile: the admitted drop in objective from the minimum.",
+              "format": "double",
+              "type": "number"
+            },
+            "upper_crossing": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "level",
+            "calibration",
+            "degrees_of_freedom",
+            "threshold",
+            "reference_minimum",
+            "reference_minimum_source",
+            "points_in_set",
+            "points_evaluated"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.surface-exploration-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor": {
+      "$ref": "#/$defs/AnchorRecord"
+    },
+    "axes": {
+      "items": {
+        "$ref": "#/$defs/ResolvedAxis"
+      },
+      "type": "array"
+    },
+    "coordinate_labels": {
+      "description": "The model's complete chart-coordinate labels, so `coordinate` names are checkable.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "denominators": {
+      "$ref": "#/$defs/Denominators"
+    },
+    "design": {
+      "type": "string"
+    },
+    "evaluands": {
+      "items": {
+        "$ref": "#/$defs/EvaluandRecord"
+      },
+      "type": "array"
+    },
+    "lineage": {
+      "$ref": "#/$defs/Lineage"
+    },
+    "natural_parameter_names": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "nuisance_treatment": {
+      "type": "string"
+    },
+    "point_table": {
+      "$ref": "#/$defs/PointTableRecord"
+    },
+    "random_effect_treatment": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.surface-exploration-report/v1alpha1"
+    },
+    "summaries": {
+      "items": {
+        "$ref": "#/$defs/SummaryResult"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "lineage",
+    "anchor",
+    "coordinate_labels",
+    "natural_parameter_names",
+    "axes",
+    "nuisance_treatment",
+    "random_effect_treatment",
+    "evaluands",
+    "design",
+    "denominators",
+    "summaries",
+    "point_table"
+  ],
+  "title": "MANTRA surface-exploration report with denominators and summaries (issue #65)",
+  "type": "object"
+}
