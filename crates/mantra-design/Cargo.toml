@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-information = { path = "../mantra-information" }
 mantra-manifolds = { path = "../mantra-manifolds" }

@@ -171,6 +171,13 @@ explicit rejection until the mixed search of stage 6).
 * `strategy: {"kind": "scan", "points_per_axis": n}` is a tensor grid of the continuous box through
   the same candidate evaluator, and `optimize.verify_scan` checks the optimum against one. This is the
   decision-space comparator, not issue #65's general surface.
+* `strategy: {"kind": "scan", "scrambled_sobol": {"log2_points": m, "seed": s}}` (issue #65, stage 5) scans the
+  continuous box with the Owen-scrambled Sobol' generator `mantra-explore` ships, `2^m` points per discrete
+  assignment, evaluated in parallel and collected by stable candidate index, so a report does not depend on the
+  thread count. It reuses only the point generator and the indexed-point scheduling pattern: the points are
+  decision-vector coordinates assembled by this crate's own `assemble`, and nothing from `mantra-explore`'s
+  parameter-space request or report types enters a decision (a decision still never becomes a model parameter).
+  A scan names exactly one of `points_per_axis` and `scrambled_sobol`; at most 20 continuous coordinates.
 
 Evidence: `validation/decision_optimize/README.md`.
 

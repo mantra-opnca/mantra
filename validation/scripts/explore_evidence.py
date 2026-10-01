@@ -151,6 +151,11 @@ indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md).
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
 projections for plotting): [`projections.md`](projections.md).
 
+## Evidence index
+
+[`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
+script and states which are done, partial or open ({', '.join(f"{k} {v}" for k, v in sorted(__import__('collections').Counter(i['status'] for i in json.loads((DIR / 'evidence_index.json').read_text())['items']).items()))}).
+
 ## Scope and limits
 
 Stages 1-4. Not yet implemented (explicit errors or absent): `materialized_point` nuisance treatment,
@@ -158,4 +163,8 @@ non-NLL evaluands, branch/multi-start profiling, R bindings. The profile optimiz
 finite-difference chart gradients and a single start; a flat/unbounded profile is a practical
 identifiability observation for this data and objective, not a structural proof.
 """)
+# The evidence index states what is done, partial and open; every path it names must exist.
+index = json.loads((DIR / "evidence_index.json").read_text())
+missing = [p for item in index["items"] for p in item["evidence"] if not (ROOT / p).exists()]
+assert not missing, f"evidence index names missing paths: {missing}"
 print("explore evidence OK; worst held-fit disagreement", worst)

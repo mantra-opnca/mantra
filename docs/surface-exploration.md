@@ -9,6 +9,31 @@ Artifacts: `mantra.surface-exploration-request/v1alpha1`, `mantra.surface-explor
 and an NDJSON point table (`mantra.surface-exploration-point/v1alpha1` rows) that is a separately
 hashed bundle artifact; the report carries only its row count and SHA-256.
 
+## Worked examples
+
+Every request below is a checked-in fixture under `validation/explore/fixtures/` run on the simple population
+fixture (`simple.model.json`, `simple.events.json` in the same directory). Add `--bundle OUT` for an atomic,
+hash-verified run bundle (`mantra verify-bundle OUT`), `--threads N` for space-filling designs and `--resume
+points.ndjson` to continue an interrupted run.
+
+```sh
+M=validation/explore/fixtures
+mantra explore $M/simple.model.json $M/simple.events.json $M/cl_held.request.json          # 1D slice, others held
+mantra explore $M/simple.model.json $M/simple.events.json $M/cl_profile.request.json       # nuisance profile + Wilks set
+mantra explore $M/simple.model.json $M/simple.events.json $M/sobol_held.request.json       # scrambled Sobol' cloud
+mantra explore $M/simple.model.json $M/simple.events.json $M/sobol_indices.request.json    # first/total Sobol' indices
+mantra explore $M/simple.model.json $M/simple.events.json $M/gradient_activity.request.json  # activity matrix + DGSM
+mantra explore $M/simple.model.json $M/simple.events.json $M/projections.request.json      # binned axis/pair projections
+mantra fit $M/simple.model.json $M/simple.events.json --output fit.json
+mantra explore $M/simple.model.json $M/simple.events.json $M/radial_observed_chart.request.json --fit-report fit.json
+```
+
+A request names the coordinates (labels from the model's own chart order, echoed in every report), how the other
+coordinates are treated, the evaluand, the design and the summaries; the report states the anchor, the
+denominators (requested/attempted/successful/failed, with failures kept as typed rows) and each summary's
+definition. Evidence and its limits: [`validation/explore/README.md`](../validation/explore/README.md) and
+[`evidence_index.json`](../validation/explore/evidence_index.json).
+
 ## Stage 1 decisions (implemented)
 
 * **Evaluand taxonomy.** `evaluands[].kind` is a closed enum. Stage 1 has one:
@@ -109,7 +134,11 @@ hashed bundle artifact; the report carries only its row count and SHA-256.
   reports per-cell counts (points, failed, evaluated) with min and mean objective. Failures are counted, never
   imputed. Under `held_at_anchor` a cell minimum is a projection of a slice, not a profile (the report says so).
 
+* **#66 shares the generator and the scheduling pattern** (decided with the issue owner): `mantra-design`'s
+  `scan` strategy gained `scrambled_sobol {log2_points, seed}`, built on `mantra_explore::ScrambledSobol` and
+  evaluated with the same stable-index parallel collection. The dependency runs design -> explore; no
+  parameter-space type crosses into a decision. Closed-form check: `cargo test -p mantra-design --test optimize`.
+
 ## Decision gates still open (stage 5)
 
 * Profile branch policy for multi-start/continuation (preserve every start's status).
-* Whether #66 consumes a shared indexed-point scheduler (none exists in `mantra-design` today).

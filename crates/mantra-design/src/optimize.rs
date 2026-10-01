@@ -664,11 +664,6 @@ its curvature."
     /// ordinary candidate evaluator.
     pub(crate) fn scan(&self, spec: &ScanSpec) -> Result<(Vec<CandidateResult>, Selection)> {
         let layout = self.free_layout()?;
-        if spec.points_per_axis < 2 {
-            return Err(MantraError::Validation(
-                "`points_per_axis` must be at least 2".into(),
-            ));
-        }
         if layout.bounds.iter().any(Option::is_none) {
             return Err(unsupported(
                 "a covariate policy's coefficients have no declared box to scan",
@@ -676,36 +671,102 @@ its curvature."
         }
         let dimension = layout.bounds.len();
         let discrete = enumerate_assignments(&self.discrete_arities(), spec.max_candidates)?;
-        let grid = spec
-            .points_per_axis
-            .checked_pow(dimension as u32)
+        let per_assignment = match (spec.points_per_axis, &spec.scrambled_sobol) {
+            (Some(_), Some(_)) | (None, None) => {
+                return Err(MantraError::Validation(
+                    "a scan names exactly one of `points_per_axis` and `scrambled_sobol`".into(),
+                ))
+            }
+            (Some(n), None) => {
+                if n < 2 {
+                    return Err(MantraError::Validation(
+                        "`points_per_axis` must be at least 2".into(),
+                    ));
+                }
+                n.checked_pow(dimension as u32)
+            }
+            (None, Some(sobol)) => {
+                if !(1..=24).contains(&sobol.log2_points) {
+                    return Err(MantraError::Validation(
+                        "`scrambled_sobol.log2_points` must be in 1..=24".into(),
+                    ));
+                }
+                if dimension == 0 || dimension > mantra_explore::MAX_SOBOL_DIMENSIONS {
+                    return Err(unsupported(format!(
+                        "a Sobol' scan needs 1..={} continuous coordinates, got {dimension}",
+                        mantra_explore::MAX_SOBOL_DIMENSIONS
+                    )));
+                }
+                Some(1usize << sobol.log2_points)
+            }
+        };
+        let grid = per_assignment
             .and_then(|g| g.checked_mul(discrete.len()))
             .filter(|t| *t <= spec.max_candidates)
             .ok_or_else(|| {
                 MantraError::Validation(format!(
-                    "the scan grid has {}^{dimension} x {} discrete points, above `max_candidates` \
-= {}",
-                    spec.points_per_axis,
-                    discrete.len(),
-                    spec.max_candidates
+                    "the scan has more than `max_candidates` = {} points ({} discrete assignments, \
+{dimension} continuous coordinates)",
+                    spec.max_candidates,
+                    discrete.len()
                 ))
             })?;
         let points = grid / discrete.len().max(1);
-        let mut candidates = Vec::with_capacity(grid);
+        let mut assignments = Vec::with_capacity(grid);
+        let sequence = match &spec.scrambled_sobol {
+            Some(sobol) => Some(
+                mantra_explore::ScrambledSobol::new(dimension, sobol.seed, 0, true)
+                    .map_err(MantraError::Validation)?,
+            ),
+            None => None,
+        };
         for frozen in &discrete {
             for n in 0..points {
-                let mut rest = n;
                 let mut free = vec![0.0; dimension];
-                for axis in (0..dimension).rev() {
-                    let (l, u) = layout.bounds[axis].expect("checked above");
-                    let k = rest % spec.points_per_axis;
-                    rest /= spec.points_per_axis;
-                    free[axis] = l + (u - l) * k as f64 / (spec.points_per_axis - 1) as f64;
+                match (&sequence, spec.points_per_axis) {
+                    (Some(sequence), _) => {
+                        let u = sequence.point(n as u64);
+                        for axis in 0..dimension {
+                            let (l, up) = layout.bounds[axis].expect("checked above");
+                            free[axis] = l + (up - l) * u[axis];
+                        }
+                    }
+                    (None, Some(per_axis)) => {
+                        let mut rest = n;
+                        for axis in (0..dimension).rev() {
+                            let (l, u) = layout.bounds[axis].expect("checked above");
+                            let k = rest % per_axis;
+                            rest /= per_axis;
+                            free[axis] = l + (u - l) * k as f64 / (per_axis - 1) as f64;
+                        }
+                    }
+                    (None, None) => unreachable!("validated above"),
                 }
-                let index = candidates.len();
-                candidates.push(self.evaluate_candidate(index, self.assemble(frozen, &free)));
+                assignments.push(self.assemble(frozen, &free));
             }
         }
+        let candidates = if sequence.is_some() {
+            // Independent points, evaluated in parallel and collected by stable index. A dedicated
+            // pool keeps the deep evaluator call chains off the default worker stack.
+            use rayon::prelude::*;
+            rayon::ThreadPoolBuilder::new()
+                .stack_size(64 << 20)
+                .build()
+                .map_err(|e| MantraError::Numerical(e.to_string()))?
+                .install(|| {
+                    assignments
+                        .into_par_iter()
+                        .enumerate()
+                        .map(|(index, assignment)| self.evaluate_candidate(index, assignment))
+                        .collect::<Vec<_>>()
+                })
+        } else {
+            assignments
+                .into_iter()
+                .enumerate()
+                .map(|(index, assignment)| self.evaluate_candidate(index, assignment))
+                .collect()
+        };
         let selection = select(self, &candidates);
         Ok((candidates, selection))
     }

@@ -1453,15 +1453,26 @@
           "type": "integer"
         },
         "points_per_axis": {
-          "description": "Grid nodes per coordinate axis, endpoints included (at least 2).",
+          "description": "Tensor grid: nodes per coordinate axis, endpoints included (at least 2). Exactly one of\n`points_per_axis` and `scrambled_sobol` is given.",
           "format": "uint",
           "minimum": 0,
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scrambled_sobol": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SobolScanSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Owen-scrambled Sobol' points over the continuous box, from the generator and indexed\npoint scheduler shared with issue #65's `mantra-explore`: `2^log2_points` points per\ndiscrete assignment, evaluated in parallel and collected by stable index, so the report\ndoes not depend on the thread count. At most 20 continuous coordinates."
         }
       },
-      "required": [
-        "points_per_axis"
-      ],
       "type": "object"
     },
     "ScenarioRule": {
@@ -1590,6 +1601,26 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "SobolScanSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "log2_points": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log2_points",
+        "seed"
+      ],
       "type": "object"
     },
     "Statistic": {
@@ -1849,15 +1880,28 @@
               "type": "integer"
             },
             "points_per_axis": {
-              "description": "Grid nodes per coordinate axis, endpoints included (at least 2).",
+              "description": "Tensor grid: nodes per coordinate axis, endpoints included (at least 2). Exactly one of\n`points_per_axis` and `scrambled_sobol` is given.",
               "format": "uint",
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "scrambled_sobol": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SobolScanSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Owen-scrambled Sobol' points over the continuous box, from the generator and indexed\npoint scheduler shared with issue #65's `mantra-explore`: `2^log2_points` points per\ndiscrete assignment, evaluated in parallel and collected by stable index, so the report\ndoes not depend on the thread count. At most 20 continuous coordinates."
             }
           },
           "required": [
-            "kind",
-            "points_per_axis"
+            "kind"
           ],
           "type": "object"
         }

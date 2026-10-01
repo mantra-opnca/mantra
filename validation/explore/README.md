@@ -41,6 +41,11 @@ indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md).
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
 projections for plotting): [`projections.md`](projections.md).
 
+## Evidence index
+
+[`evidence_index.json`](evidence_index.json) maps each completion-evidence item of issue #65 to its test or
+script and states which are done, partial or open (done 6, open 1, partial 4).
+
 ## Scope and limits
 
 Stages 1-4. Not yet implemented (explicit errors or absent): `materialized_point` nuisance treatment,

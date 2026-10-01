@@ -631,10 +631,25 @@ fn default_gradient_tolerance() -> f64 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScanSpec {
-    /// Grid nodes per coordinate axis, endpoints included (at least 2).
-    pub points_per_axis: usize,
+    /// Tensor grid: nodes per coordinate axis, endpoints included (at least 2). Exactly one of
+    /// `points_per_axis` and `scrambled_sobol` is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points_per_axis: Option<usize>,
+    /// Owen-scrambled Sobol' points over the continuous box, from the generator and indexed
+    /// point scheduler shared with issue #65's `mantra-explore`: `2^log2_points` points per
+    /// discrete assignment, evaluated in parallel and collected by stable index, so the report
+    /// does not depend on the thread count. At most 20 continuous coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scrambled_sobol: Option<SobolScanSpec>,
     #[serde(default = "default_max_candidates")]
     pub max_candidates: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SobolScanSpec {
+    pub log2_points: u32,
+    pub seed: u64,
 }
 
 fn default_max_candidates() -> usize {

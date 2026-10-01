@@ -225,6 +225,50 @@ fn the_scan_comparator_agrees_with_the_optimum() {
 }
 
 #[test]
+fn a_sobol_scan_is_stable_indexed_and_finds_the_closed_form_dose() {
+    // One continuous coordinate: a scrambled Sobol' net puts exactly one point in every interval of
+    // width (500 - 5) / 2^7, so the nearest scanned dose to the closed-form optimum is within that.
+    let target: f64 = 40.0;
+    let mean_log: f64 = WTS.iter().map(|w| unit_auc(*w).ln()).sum::<f64>() / WTS.len() as f64;
+    let expected = (target.ln() - mean_log).exp();
+    let strategy = json!({"kind": "scan", "scrambled_sobol": {"log2_points": 7, "seed": 11}});
+    let first = run(request(strategy.clone(), json!([auc_loss(target, "rmse")])));
+    let second = run(request(strategy, json!([auc_loss(target, "rmse")])));
+    assert_eq!(first.candidates.len(), 128);
+    assert!(first
+        .candidates
+        .iter()
+        .enumerate()
+        .all(|(i, c)| c.index == i));
+    // The same request is the same report: stable ids, no dependence on scheduling.
+    let costs = |r: &DecisionReport| r.candidates.iter().map(|c| c.cost).collect::<Vec<_>>();
+    assert_eq!(costs(&first), costs(&second));
+    let dose_of = |c: &mantra_design::CandidateResult| c.assignment["dose"][0];
+    let nearest = first
+        .candidates
+        .iter()
+        .map(|c| (dose_of(c) - expected).abs())
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        nearest < (500.0 - 5.0) / 128.0,
+        "nearest dose {nearest} from {expected}"
+    );
+    assert!(first
+        .candidates
+        .iter()
+        .all(|c| (5.0..=500.0).contains(&dose_of(c))));
+    // Exactly one of the two designs must be named.
+    for bad in [
+        json!({"kind": "scan"}),
+        json!({"kind": "scan", "points_per_axis": 5, "scrambled_sobol": {"log2_points": 3, "seed": 1}}),
+    ] {
+        let attempt =
+            std::panic::catch_unwind(|| run(request(bad, json!([auc_loss(target, "rmse")]))));
+        assert!(attempt.is_err(), "an ambiguous scan must be rejected");
+    }
+}
+
+#[test]
 fn a_nonsmooth_objective_is_refused_not_smoothed() {
     let tmax = json!({"id": "tmax", "role": "objective", "direction": "minimize",
         "statistic": {"kind": "metric_summary", "summary": "mean",
