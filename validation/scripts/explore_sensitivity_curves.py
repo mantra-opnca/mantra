@@ -211,6 +211,90 @@ for key, f in closed_metric.items():
     worst[key] = dev
     metric_rows.append((key, row["value"], got, err, np.array(el), dev))
 
+# ---- 4. occasion-level model: per-occasion coordinates and carry-over --------------------------------
+# One IV-bolus dose per occasion; CL_i = CL exp(KAPPA_CL[occasion]), V_i = V exp(ETA_V). The closed form is the
+# superposition of the doses with each occasion's own clearance, differenced in numpy at a tight step.
+OCC_MODEL = ROOT / "validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+occ_p = {p["id"]: p["value"] for p in json.loads(OCC_MODEL.read_text())["scientific_model"]["parameters"]}
+OCC_DOSE_TIMES = [0.0, 12.0, 24.0]
+OCC_ETA_V, OCC_KAPPA = 0.1, [0.3, -0.2, 0.05]
+occ_events = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+              "records": [{"subject": "s", "time": tt, "order": 0, "source_row": i,
+                           **({"kind": "dose", "administration": "iv", "amount": DOSE} if i % 2 == 0
+                              else {"kind": "observation", "value": 1.0})}
+                          for i, tt in enumerate([0.0, 6.0, 12.0, 18.0, 24.0, 30.0])]}
+occ_events_path = TMP / "occasion.events.json"
+occ_events_path.write_text(json.dumps(occ_events))
+OCC_GRID = [round(0.5 * i, 2) for i in range(1, 70) if round(0.5 * i, 2) not in OCC_DOSE_TIMES]
+
+
+def occ_conc(tt, kappa, eta_v):
+    """Superposition of IV boluses, each occasion eliminating at its own clearance."""
+    v = occ_p["V"] * math.exp(eta_v)
+    amount, now = 0.0, 0.0
+    for g, dose_time in enumerate(OCC_DOSE_TIMES):
+        end = OCC_DOSE_TIMES[g + 1] if g + 1 < len(OCC_DOSE_TIMES) else math.inf
+        if tt < dose_time:
+            break
+        amount += DOSE
+        k = occ_p["CL"] * math.exp(kappa[g]) / v
+        stop = min(tt, end)
+        amount *= math.exp(-k * (stop - dose_time))
+        if tt < end:
+            return amount / v
+    return amount / v
+
+
+def occ_derivative(tt, which):
+    """Central difference of the closed form: ('kappa', g), ('eta_v',) or ('lnCL',) / ('lnV',)."""
+    h = 1e-6
+
+    def at(sign):
+        kappa, eta_v = list(OCC_KAPPA), OCC_ETA_V
+        if which[0] == "kappa":
+            kappa[which[1]] += sign * h
+        elif which[0] == "lnCL":
+            kappa = [k + sign * h for k in kappa]
+        else:  # eta_v and lnV act identically: V_i = V exp(eta_V)
+            eta_v += sign * h
+        return occ_conc(tt, kappa, eta_v)
+
+    return (at(1) - at(-1)) / (2 * h)
+
+
+occ_context = {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+    {"effect": "ETA_V", "level": "subject", "value": OCC_ETA_V},
+    *[{"effect": "KAPPA_CL", "level": "occasion", "index": g, "value": kv} for g, kv in enumerate(OCC_KAPPA)]]}]}
+occ_request = {"schema_version": "mantra.local-sensitivity-request/v1alpha1", "anchor": {"kind": "model"},
+               "target": {"kind": "trajectory", "trace": trace(occ_context, {"kind": "times", "values": OCC_GRID, "event_side": "after"})},
+               "parameters": ["CL", "V"], "definition": {"kind": "absolute"}, "chart": "model_chart"}
+occ_path = TMP / "occasion.request.json"
+occ_path.write_text(json.dumps(occ_request))
+occ_out = TMP / "occasion.report.json"
+mantra("explore-sensitivity", OCC_MODEL, occ_events_path, occ_path, "--output", occ_out)
+occ_rep = json.loads(occ_out.read_text())
+assert occ_rep["denominators"]["failed"] == 0
+occ_rows = sorted(occ_rep["trajectory_rows"], key=lambda r: r["time"])
+occ_t = np.array([r["time"] for r in occ_rows])
+occ_K = np.array([[next(l["sensitivity"] for l in r["latent_sensitivities"] if l["index"] == g) for g in range(3)]
+                  for r in occ_rows])
+occ_closed_K = np.array([[occ_derivative(x, ("kappa", g)) for g in range(3)] for x in occ_t])
+occ_fixed = np.array([r["sensitivities"] for r in occ_rows], dtype=float)
+occ_closed_fixed = np.array([[occ_derivative(x, ("lnCL",)), occ_derivative(x, ("lnV",))] for x in occ_t])
+occ_eta_v = np.array([r["random_effect_sensitivities"][0] for r in occ_rows], dtype=float)
+occ_closed_eta = np.array([occ_derivative(x, ("eta_v",)) for x in occ_t])
+assert np.allclose([r["value"] for r in occ_rows], [occ_conc(x, OCC_KAPPA, OCC_ETA_V) for x in occ_t], rtol=1e-9)
+scale = lambda a: np.maximum(1.0, np.abs(a))  # noqa: E731
+dev_kappa = float(np.max(np.abs(occ_K - occ_closed_K) / scale(occ_closed_K)))
+dev_occ_fixed = float(np.max(np.abs(occ_fixed - occ_closed_fixed) / scale(occ_closed_fixed)))
+dev_occ_eta = float(np.max(np.abs(occ_eta_v - occ_closed_eta) / scale(occ_closed_eta)))
+assert max(dev_kappa, dev_occ_fixed, dev_occ_eta) < 1e-5, (dev_kappa, dev_occ_fixed, dev_occ_eta)
+# a later occasion's kappa cannot move an earlier read; an earlier kappa reaches later reads (carry-over)
+assert np.all(occ_K[occ_t < 12.0, 1:] == 0.0) and np.all(occ_K[occ_t < 24.0, 2] == 0.0)
+assert np.all(np.abs(occ_K[(occ_t > 12.0) & (occ_t < 24.0), 0]) > 1e-6)
+assert np.allclose(occ_fixed[:, 0], occ_K.sum(axis=1), rtol=1e-8, atol=1e-10)  # d/d ln CL is the sum over occasions
+assert [(r["occasion_group"]) for r in occ_rows if r["time"] in (6.0, 18.0, 30.0)] == [0, 1, 2]
+
 # ---- figures -----------------------------------------------------------------------------------------
 style.use()
 colors = [style.TEAL, style.ORANGE, style.PURPLE]
@@ -250,6 +334,21 @@ ax.set_title("Sensitivity of point metrics (typical, log chart, central differen
 ax.legend(fontsize=8)
 fig.tight_layout()
 fig.savefig(ASSETS / "sensitivity_metrics.png", dpi=140)
+plt.close(fig)
+
+
+fig, ax = plt.subplots(figsize=(8, 4.2))
+for g in range(3):
+    ax.plot(occ_t, occ_K[:, g], color=colors[g], label=f"kappa_CL, occasion {g}")
+for dose_time in OCC_DOSE_TIMES[1:]:
+    ax.axvline(dose_time, color=style.TEXT_MUTED, lw=0.6, ls=":")
+ax.axhline(0, color=style.TEXT_MUTED, lw=0.6)
+ax.set_xlabel("time (h)")
+ax.set_ylabel("d C / d kappa  (mg/L)")
+ax.set_title("Occasion-level sensitivities: carried-over state reaches later reads", fontsize=11)
+ax.legend(fontsize=8)
+fig.tight_layout()
+fig.savefig(ASSETS / "sensitivity_occasions.png", dpi=140)
 plt.close(fig)
 
 # ---- report -------------------------------------------------------------------------------------------
@@ -320,6 +419,30 @@ other metrics.
 
 ![metrics](assets/sensitivity_metrics.png)
 
+## Occasion-level models (IV bolus, one dose per occasion, explicit latents)
+
+An occasion, period or group model is differentiated at the caller's own latent values (`explicit_latents`, the
+supplied conditional modes, or the typical zeros); each row names the occasion group, occasion and period group in
+force, and `latent_sensitivities` carries one self-describing entry per occasion / period / group effect
+(`level`, `effect`, `index`). The derivative comes from the same occasion-aware pass the likelihood derivatives use,
+at the global width, so a kappa of an *earlier* occasion keeps its effect on later reads through the amount carried
+across the dose; a *later* occasion's kappa is exactly 0 on an earlier read.
+
+Model `{OCC_MODEL.relative_to(ROOT)}`: `CL_i = CL exp(KAPPA_CL[occasion])`, `V_i = V exp(ETA_V)`, doses at
+{OCC_DOSE_TIMES} h, eta_V = {OCC_ETA_V}, kappa = {OCC_KAPPA}; {len(occ_rows)} off-event times, absolute definition.
+The closed form is the superposition of the doses with each occasion's own clearance, differenced in numpy
+(h = 1e-6).
+
+* maximum deviation, `d C / d kappa_g` (3 occasions): {dev_kappa:.1e};
+* maximum deviation, `d C / d ln CL` and `d C / d ln V`: {dev_occ_fixed:.1e}; `d C / d eta_V`: {dev_occ_eta:.1e};
+* asserted: zero before the occasion, non-zero after it (carry-over), and `d C / d ln CL` equals the sum over
+  occasions of `d C / d kappa_g` because CL scales every occasion's clearance alike.
+
+![occasions](assets/sensitivity_occasions.png)
+
+Group-level effects are one coordinate per subject (their derivative accumulates every occasion), and `iov_lumped`
+models are differentiated in the masked-eta coordinate, each group's eta acting only in its own occasion group.
+
 ## Definition and limits
 
 * **Local, not global.** These are derivatives at one point of the parameter space (the model's own values or a fit),
@@ -329,9 +452,10 @@ other metrics.
   (a nonnegative parameter at 0 on its square-root chart) is `null` rather than infinite.
 * **Random effects.** The per-row `random_effect_sensitivities` are `d y / d eta` at the realisation, in the model's
   own eta coordinate whatever the chart chosen for the population parameters.
-* **Unsupported structures.** Occasion, group and `iov_lumped` models are explicit errors of the first-order kernels.
+* **Latent coordinates.** Occasion, period and group effects are reported in the model's own coordinate (no chart),
+  under the request's definition, never rescaled by a population value.
 * **Not an expectation.** For a nonlinear model the sensitivity of the *typical* prediction is not the sensitivity of the
   population mean; the realisation is always stated.
 """)
 shutil.rmtree(TMP)
-print("local sensitivity evidence OK; closed-form dev", dev_closed, "fd dev", dev_fd, "individual", dev_ind, worst)
+print("local sensitivity evidence OK; closed-form dev", dev_closed, "fd dev", dev_fd, "individual", dev_ind, "occasion", dev_kappa, worst)

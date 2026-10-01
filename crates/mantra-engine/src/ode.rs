@@ -6921,6 +6921,23 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    simulate_subject_ode_forward_second_order_probing(
+        model, subject, fixed, random, solver, order, None,
+    )
+}
+
+/// [`simulate_subject_ode_forward_second_order`] that also answers runtime-only
+/// `EventKind::AnalysisProbe` records (issue #65): each pushes a `TrajectoryPoint` carrying the
+/// endpoint compartment's gradient at the seeded width.
+pub(crate) fn simulate_subject_ode_forward_second_order_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+    solver: GenericOdeSolverPolicy,
+    order: telemetry::SolveOrder,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
@@ -7004,7 +7021,14 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
+                push_second_order_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )?;
             }
             continue;
         }
@@ -7128,7 +7152,14 @@ transit dosing has no continuous-infusion input"
                 // observation-like record can reach this single-record fallback now — push its
                 // prediction directly, the same call the batched branch above makes, rather than
                 // assuming it was already consumed by a run.
-                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
+                push_second_order_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )?;
             }
         }
         i += 1;
@@ -7531,9 +7562,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     order: telemetry::SolveOrder,
     scope: DerivativeScope,
     fixed_dim: usize,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<OccasionSecondOrderPass> {
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
+    debug_assert!(probes.is_none() || matches!(scope, DerivativeScope::Full));
     // A period-block model reaching this function without a period schedule at all is rejected by
     // `split_latent`, which `occasion_execution::occasion_aware_second_order_pass_with_fixed` (this
     // function's only caller) runs before dispatch — that invariant holds here already. Truncated
@@ -7865,7 +7898,16 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
                 carry_over.observe(&state.compartments);
-                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
+                if !push_second_order_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )? {
+                    continue;
+                }
                 prediction_live_groups.push(
                     live.as_ref()
                         .map(|live| live.groups.clone())
@@ -7921,14 +7963,6 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )
             }
-            // A metric probe (issue #64) only ever runs through the value-only forward path —
-            // `TrajectoryEvaluator` needs no derivative of the trajectory, so it never reaches a
-            // higher-order kernel evaluation like this one.
-            EventKind::AnalysisProbe { .. } => {
-                unreachable!(
-                    "analysis probes are not evaluated through higher-order derivative paths"
-                )
-            }
             EventKind::Reset { compartments } => {
                 let baseline = model.initial_state_forward(&fixed, &random, width)?;
                 for index in crate::initial_state::reset_indices(model, compartments)? {
@@ -7968,22 +8002,31 @@ and dose it with bolus/infusion instead"
             | EventKind::CensoredObservation { .. }
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
-            | EventKind::ExcludedObservation { .. } => {
+            | EventKind::ExcludedObservation { .. }
+            | EventKind::AnalysisProbe { .. } => {
                 // The run loop above consumes every observation-like record unless a smooth
                 // covariate forbids batching (issue #245): then each is read here, after its own
                 // segment solve, exactly as the run loop reads it.
                 debug_assert!(!smooth.is_empty());
-                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
-                prediction_live_groups.push(
-                    live.as_ref()
-                        .map(|live| live.groups.clone())
-                        .unwrap_or_default(),
-                );
-                prediction_live_period_groups.push(
-                    live.as_ref()
-                        .map(|live| live.period_groups.clone())
-                        .unwrap_or_default(),
-                );
+                if push_second_order_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                )? {
+                    prediction_live_groups.push(
+                        live.as_ref()
+                            .map(|live| live.groups.clone())
+                            .unwrap_or_default(),
+                    );
+                    prediction_live_period_groups.push(
+                        live.as_ref()
+                            .map(|live| live.period_groups.clone())
+                            .unwrap_or_default(),
+                    );
+                }
             }
         }
         carry_over.observe(&state.compartments);
@@ -8075,6 +8118,42 @@ pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize)
             }
         }
     }
+}
+
+/// Routes a second-order observation-like record: an `EventKind::AnalysisProbe` (issue #65)
+/// pushes a `TrajectoryPoint` carrying the endpoint compartment's joint gradient and returns
+/// `false` (no prediction was pushed); every other record takes the ordinary path and returns
+/// `true`.
+fn push_second_order_prediction_or_probe(
+    predictions: &mut Vec<(Prediction, SecondOrderDual)>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    state: &OdeStateSecondOrder,
+    model: &ExecutableModelPlan,
+) -> Result<bool> {
+    if let EventKind::AnalysisProbe { side } = &record.event {
+        let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+        if let Some(sink) = probes {
+            let dual = &state.compartments[endpoint_compartment(model, endpoint)?];
+            sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                time: record.time,
+                amounts: None,
+                endpoint,
+                value: dual.value,
+                gradient: dual.gradient.clone(),
+                side: *side,
+                state: (!matches!(
+                    generic_ode_kernel(model)?.dosing,
+                    CompiledGenericOdeDosing::Transit { .. }
+                ))
+                .then(|| state.compartments.iter().map(|c| c.value).collect()),
+            });
+        }
+        return Ok(false);
+    }
+    push_second_order_prediction(predictions, subject, record, state, model)?;
+    Ok(true)
 }
 
 /// Shared prediction-push logic for every observation-like `EventKind`, the `SecondOrderDual`

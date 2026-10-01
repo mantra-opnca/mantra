@@ -1,7 +1,7 @@
 //! The `mantra.output-trace-report/v1alpha1` report contract (issue #100): typed rows, scalar
 //! subject/run quantities, structured failures and complete provenance.
 
-use super::request::{OutputTraceRequest, Side};
+use super::request::{LatentLevel, OutputTraceRequest, Side};
 use mantra_model::GenericOdeSolverPolicy;
 use mantra_types::SemanticId;
 use schemars::JsonSchema;
@@ -181,6 +181,33 @@ pub struct TraceSensitivityRow {
     /// `d value / d eta`, in `eta_ids` order; empty unless `status` is `ok`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub eta_derivatives: Vec<f64>,
+    /// `d value / d (occasion, period and group effect)`, one self-describing entry per latent
+    /// coordinate of this subject (occasion, then period, then group); empty unless `status` is
+    /// `ok` and the model has such effects. A coordinate other than the one in force at the row
+    /// is non-zero only through carried-over state.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub latent_derivatives: Vec<LatentDerivative>,
+    /// The occasion group in force at the row (an occasion-level or `iov_lumped` model only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_group: Option<usize>,
+    /// The occasion instance (chronological ordinal) in force at the row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion: Option<usize>,
+    /// The subject-global period group in force at the row, with a period block only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period_group: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+/// One non-subject latent coordinate of a sensitivity read: `index` is the occasion or period
+/// group the effect belongs to (absent for a group-level effect, which is one value per subject).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LatentDerivative {
+    pub level: LatentLevel,
+    pub effect: SemanticId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    pub derivative: f64,
 }

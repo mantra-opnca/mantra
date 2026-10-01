@@ -144,8 +144,32 @@ pub struct TrajectorySensitivityRow {
     /// One entry per reported parameter (`None` where undefined), then per random effect below.
     pub sensitivities: Vec<Option<f64>>,
     pub random_effect_sensitivities: Vec<Option<f64>>,
+    /// Occasion, period and group effects of this subject, one self-describing entry each, taken
+    /// in the model's own coordinate (no chart) and the request's definition. A coordinate other
+    /// than the one in force at the row is non-zero only through carried-over state.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub latent_sensitivities: Vec<LatentSensitivity>,
+    /// The occasion group, occasion and period group in force at the row, where the model has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_group: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period_group: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LatentSensitivity {
+    pub level: mantra_engine::output_trace::LatentLevel,
+    pub effect: String,
+    /// The occasion or period group the effect belongs to; absent for a group-level effect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    /// `None` where the definition leaves it undefined (counted in `undefined_entries`).
+    pub sensitivity: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -410,6 +434,7 @@ pub fn run_sensitivity(
                 let y = row.value.unwrap_or(f64::NAN);
                 let mut entries = Vec::new();
                 let mut random = Vec::new();
+                let mut latent = Vec::new();
                 if ok {
                     for (&i, name) in resolved.indices.iter().zip(&resolved.names) {
                         let entry = convert(
@@ -437,6 +462,23 @@ pub fn run_sensitivity(
                         undefined += usize::from(entry.is_err());
                         random.push(entry.ok());
                     }
+                    for entry in &row.latent_derivatives {
+                        let converted = convert(
+                            entry.derivative,
+                            y,
+                            None,
+                            scale_of(&entry.effect.0),
+                            SensitivityChart::ModelChart,
+                            &request.definition,
+                        );
+                        undefined += usize::from(converted.is_err());
+                        latent.push(LatentSensitivity {
+                            level: entry.level,
+                            effect: entry.effect.0.clone(),
+                            index: entry.index,
+                            sensitivity: converted.ok(),
+                        });
+                    }
                     report.denominators.ok += 1;
                 } else {
                     report.denominators.failed += 1;
@@ -451,6 +493,10 @@ pub fn run_sensitivity(
                     value: row.value,
                     sensitivities: entries,
                     random_effect_sensitivities: random,
+                    latent_sensitivities: latent,
+                    occasion_group: row.occasion_group,
+                    occasion: row.occasion,
+                    period_group: row.period_group,
                     reason: row.reason,
                 });
             }

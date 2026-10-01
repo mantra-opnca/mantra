@@ -9261,6 +9261,10 @@ impl DualNumber for SecondOrderDual {
         }
     }
 
+    fn gradient_vector(&self) -> Vec<f64> {
+        self.gradient.clone()
+    }
+
     fn value(&self) -> f64 {
         self.value
     }

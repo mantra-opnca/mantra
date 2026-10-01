@@ -1,5 +1,47 @@
 {
   "$defs": {
+    "LatentLevel": {
+      "enum": [
+        "subject",
+        "group",
+        "occasion",
+        "period"
+      ],
+      "type": "string"
+    },
+    "LatentSensitivity": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "index": {
+          "description": "The occasion or period group the effect belongs to; absent for a group-level effect.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LatentLevel"
+        },
+        "sensitivity": {
+          "description": "`None` where the definition leaves it undefined (counted in `undefined_entries`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "effect"
+      ],
+      "type": "object"
+    },
     "Lineage": {
       "additionalProperties": false,
       "properties": {
@@ -225,8 +267,40 @@
         "endpoint": {
           "type": "string"
         },
+        "latent_sensitivities": {
+          "description": "Occasion, period and group effects of this subject, one self-describing entry each, taken\nin the model's own coordinate (no chart) and the request's definition. A coordinate other\nthan the one in force at the row is non-zero only through carried-over state.",
+          "items": {
+            "$ref": "#/$defs/LatentSensitivity"
+          },
+          "type": "array"
+        },
+        "occasion": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "occasion_group": {
+          "description": "The occasion group, occasion and period group in force at the row, where the model has them.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "origin": {
           "$ref": "#/$defs/RowOrigin"
+        },
+        "period_group": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "random_effect_sensitivities": {
           "items": {

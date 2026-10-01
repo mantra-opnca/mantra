@@ -1182,13 +1182,17 @@ pub(crate) trait KernelDispatch {
     /// axis 1 phase 4b-ii-A): exact gradient/Hessian in the joint `[fixed_log; eta; group]`
     /// coordinate — the prerequisite `conditional_nll_with_group_joint_gradient_hessian` needs to
     /// compute a subject's own joint Hessian including its resolved group vector.
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    /// Group-aware joint sensitivities that also answer runtime-only `AnalysisProbe` records into
+    /// `probes` (issue #65): each probe carries the joint `[fixed_log; eta; group]` gradient of the
+    /// endpoint read-out.
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
@@ -1496,13 +1500,14 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let (breakpoints, categorical_breakpoints, active_covariates) =
             initial_series_covariate_state(model, subject)?;
@@ -1544,7 +1549,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -1800,25 +1805,27 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         // Same widened-`random`-map pattern as `simulate_subject_with_group`'s own comment above:
         // `initial_state_forward`/every ODE leaf resolves a group id exactly like any other,
         // no solver-level change needed (issue #81 axis 1 phase 4b-ii-A).
         let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
-        Ok(ode::simulate_subject_ode_forward_second_order(
+        Ok(ode::simulate_subject_ode_forward_second_order_probing(
             model,
             subject,
             &fixed,
             &random,
             generic_ode_solver,
             telemetry::SolveOrder::Second,
+            probes,
         )?
         .into_iter()
         .map(
@@ -2130,13 +2137,14 @@ impl KernelDispatch for MammillaryLinearDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
@@ -2181,7 +2189,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             categorical_breakpoints,
             active_covariates,
             &recompute,
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -2417,13 +2425,14 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let values = model.joint_second_order_michaelis_menten_values_with_group(eta, group)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
@@ -2436,7 +2445,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -2635,13 +2644,14 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let values =
             model.joint_second_order_zero_order_elimination_values_with_group(eta, group)?;
@@ -2654,7 +2664,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -2868,13 +2878,14 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let values = model.joint_second_order_transit_absorption_values_with_group(eta, group)?;
         let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
@@ -2889,7 +2900,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             values.bioavailability,
             &initial,
             dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -3075,13 +3086,14 @@ impl KernelDispatch for MatrixExponentialDispatch {
         )
         .collect())
     }
-    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         group: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
+        probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
         Ok(matrix_exponential::simulate_subject_forward(
@@ -3090,7 +3102,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             &fixed,
             &random,
             dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            None,
+            probes,
         )?
         .into_iter()
         .map(
@@ -3848,6 +3860,47 @@ pub fn simulate_subject_with_joint_second_order_sensitivities_with_group(
     group: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
+        model,
+        subject,
+        eta,
+        group,
+        generic_ode_solver,
+        None,
+    )
+}
+
+/// Trajectory probes with their exact first-order gradient for a group-bearing plan without an
+/// occasion block (issue #65): the first-order sibling of [`evaluate_probes_with_group`]. Each
+/// probe's `gradient` is over `[fixed_log; eta; group]`, through the very pass
+/// [`simulate_subject_with_joint_second_order_sensitivities_with_group`] runs.
+pub(crate) fn evaluate_probes_with_group_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<derived_metrics::probe::TrajectoryPoint>> {
+    let mut probes = Vec::new();
+    simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
+        model,
+        subject,
+        eta,
+        group,
+        generic_ode_solver,
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
+fn simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
     if model.group_chain.is_empty() {
         return Err(MantraError::Validation(
             "simulate_subject_with_joint_second_order_sensitivities_with_group requires a \
@@ -3890,12 +3943,13 @@ a group-level random-effect block (issue #81 axis 1) together with iov_lumped"
         model
     };
     kernel_dispatch(&model.kernel)
-        .simulate_subject_with_joint_second_order_sensitivities_with_group(
+        .simulate_subject_with_joint_second_order_sensitivities_with_group_probing(
             model,
             subject,
             eta,
             group,
             generic_ode_solver,
+            probes,
         )
 }
 

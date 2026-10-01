@@ -2850,8 +2850,457 @@ fn probe_gradients_match_central_differences_of_probe_values_between_events() {
     }
 }
 
+/// Plan, population and inputs for a fixture path (relative to the repository root) and an event
+/// document, after `mutate` has edited the model package (used to shift one parameter).
+fn structured_inputs(
+    model_path: &str,
+    events: &serde_json::Value,
+    mutate: impl Fn(&mut mantra_model::ModelPackage),
+) -> (
+    ExecutableModelPlan,
+    mantra_data::SegmentedPopulation,
+    OutputTraceInputs<'static>,
+) {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let mut package = load_model_package(&std::fs::read(format!("{root}{model_path}")).unwrap())
+        .unwrap()
+        .package;
+    mutate(&mut package);
+    let model_hash = package.semantic_hash().unwrap();
+    let plan = package.compile().unwrap();
+    let document = mantra_data::load_event_document(&serde_json::to_vec(events).unwrap())
+        .unwrap()
+        .document;
+    let event_fingerprint = mantra_data::semantic_fingerprint(&document).unwrap();
+    let population = compile_event_document(&document).unwrap();
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    (
+        plan,
+        population,
+        OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+}
+
+/// The probe gradient of a structured (occasion, group or lumped) model against central differences
+/// of the value-only trace path, which shares no derivative code with it: every fixed parameter by
+/// shifting its model value, every subject-level eta by shifting its explicit latent. `latents`
+/// are `(level, effect, index, value)`; non-zero values keep a wrong slot or sign visible.
+fn assert_structured_gradient_matches_finite_differences(
+    model_path: &str,
+    events: &serde_json::Value,
+    latents: &[(&str, &str, Option<usize>, f64)],
+    times: &[f64],
+) {
+    assert_structured_gradient_matches_finite_differences_within(
+        model_path, events, latents, times, 1e-5, 1e-6,
+    );
+}
+
+fn assert_structured_gradient_matches_finite_differences_within(
+    model_path: &str,
+    events: &serde_json::Value,
+    latents: &[(&str, &str, Option<usize>, f64)],
+    times: &[f64],
+    h: f64,
+    tolerance: f64,
+) {
+    let context = |shift: Option<(usize, f64)>| {
+        let values: Vec<_> = latents
+            .iter()
+            .enumerate()
+            .map(|(i, (level, effect, index, value))| {
+                let shifted = match shift {
+                    Some((at, delta)) if at == i => value + delta,
+                    _ => *value,
+                };
+                latent(level, effect, shifted, *index)
+            })
+            .collect();
+        json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]})
+    };
+    let schedule = json!({"kind": "times", "values": times, "event_side": "after"});
+    let value_request = |shift| {
+        request(json!({
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": context(shift),
+            "schedule": schedule,
+            "row_quantities": [
+                {"id": "c", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}],
+        }))
+    };
+    let values_at = |plan_mutation: &dyn Fn(&mut mantra_model::ModelPackage),
+                     shift: Option<(usize, f64)>| {
+        let (plan, population, inputs) = structured_inputs(model_path, events, plan_mutation);
+        let report =
+            compute_output_traces(&plan, &population, &value_request(shift), &inputs).unwrap();
+        (0..report.rows.len())
+            .map(|i| value(&report, i, "c"))
+            .collect::<Vec<_>>()
+    };
+    let (plan, population, inputs) = structured_inputs(model_path, events, |_| {});
+    let sensitivity_request = request(json!({
+        "schema_version": "mantra.output-trace-request/v1alpha1",
+        "context": context(None),
+        "schedule": schedule,
+    }));
+    let report =
+        compute_output_trace_sensitivities(&plan, &population, &sensitivity_request, &inputs)
+            .unwrap();
+    assert_eq!(
+        report.failed_rows,
+        0,
+        "{:?} {:?}",
+        report.failures,
+        report.rows.first()
+    );
+    let baseline = values_at(&|_| {}, None);
+    assert_eq!(report.rows.len(), baseline.len());
+    for (i, row) in report.rows.iter().enumerate() {
+        // An integrated (`generic_ode`) model's two solves carry independent solver error.
+        let agreement = if h > 1e-4 { 1e-5 } else { 1e-10 };
+        assert!((row.value.unwrap() - baseline[i]).abs() < agreement * baseline[i].abs().max(1.0));
+    }
+    let mut checked_nonzero = 0;
+    for (j, id) in report.fixed_parameters.iter().enumerate() {
+        let shift = |sign: f64| {
+            let id = id.0.clone();
+            values_at(
+                &move |package: &mut mantra_model::ModelPackage| {
+                    let parameter = package
+                        .scientific_model
+                        .parameters
+                        .iter_mut()
+                        .find(|p| p.id.0 == id)
+                        .unwrap();
+                    parameter.value *= (sign * h).exp();
+                },
+                None,
+            )
+        };
+        let (plus, minus) = (shift(1.0), shift(-1.0));
+        for (i, row) in report.rows.iter().enumerate() {
+            let fd = (plus[i] - minus[i]) / (2.0 * h);
+            let got = row.fixed_log_derivatives[j];
+            assert!(
+                (got - fd).abs() < tolerance * fd.abs().max(1e-3),
+                "{} t={}: {got} vs {fd}",
+                id.0,
+                row.time
+            );
+            checked_nonzero += usize::from(fd.abs() > 1e-6);
+        }
+    }
+    for (k, eta) in report.eta_ids.iter().enumerate() {
+        let at = latents
+            .iter()
+            .position(|(level, effect, _, _)| *level == "subject" && *effect == eta.0)
+            .unwrap_or_else(|| panic!("no explicit latent for {}", eta.0));
+        let plus = values_at(&|_| {}, Some((at, h)));
+        let minus = values_at(&|_| {}, Some((at, -h)));
+        for (i, row) in report.rows.iter().enumerate() {
+            let fd = (plus[i] - minus[i]) / (2.0 * h);
+            let got = row.eta_derivatives[k];
+            assert!(
+                (got - fd).abs() < tolerance * fd.abs().max(1e-3),
+                "{} t={}: {got} vs {fd}",
+                eta.0,
+                row.time
+            );
+            checked_nonzero += usize::from(fd.abs() > 1e-6);
+        }
+    }
+    // Occasion, period and group coordinates, each a self-describing entry of every row.
+    let coordinates: Vec<_> = report.rows[0]
+        .latent_derivatives
+        .iter()
+        .map(|d| (d.level, d.effect.0.clone(), d.index))
+        .collect();
+    for (c, (level, effect, index)) in coordinates.iter().enumerate() {
+        let level = serde_json::to_value(level).unwrap();
+        let at = latents
+            .iter()
+            .position(|(l, e, i, _)| {
+                level == json!(l) && *e == effect.as_str() && (*i == *index || index.is_none())
+            })
+            .unwrap_or_else(|| panic!("no explicit latent for {level} {effect} {index:?}"));
+        let plus = values_at(&|_| {}, Some((at, h)));
+        let minus = values_at(&|_| {}, Some((at, -h)));
+        for (i, row) in report.rows.iter().enumerate() {
+            let fd = (plus[i] - minus[i]) / (2.0 * h);
+            let got = row.latent_derivatives[c].derivative;
+            assert!(
+                (got - fd).abs() < tolerance * fd.abs().max(1e-3),
+                "{level} {effect} {index:?} t={}: {got} vs {fd}",
+                row.time
+            );
+            checked_nonzero += usize::from(fd.abs() > 1e-6);
+        }
+    }
+    assert!(
+        checked_nonzero > times.len(),
+        "the check must not be vacuous"
+    );
+}
+
 #[test]
-fn sensitivity_requests_reject_quantities_and_unsupported_structures() {
+fn iov_lumped_probe_gradients_match_central_differences() {
+    // Four subject etas, three occasion groups: each group's eta acts only in its own occasion, and
+    // an earlier group's eta reaches a later probe only through the carried-over state.
+    assert_structured_gradient_matches_finite_differences(
+        "validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json",
+        &iov_events(),
+        &[
+            ("subject", "ETA_V", None, 0.1),
+            ("subject", "ETA_CL_OCC1", None, 0.3),
+            ("subject", "ETA_CL_OCC2", None, -0.2),
+            ("subject", "ETA_CL_OCC3", None, 0.05),
+        ],
+        &[3.0, 7.5, 13.1, 20.0, 25.5, 33.0],
+    );
+}
+
+#[test]
+fn occasion_probe_gradients_match_central_differences_and_carry_over() {
+    // CL_i = CL exp(KAPPA_CL[occasion]), V_i = V exp(ETA_V): a probe in a later occasion depends on
+    // an earlier occasion's kappa only through the amount carried across the dose.
+    let model = "validation/iov_lumped_eta/fixtures/initial_occasion.model.json";
+    let latents = [
+        ("subject", "ETA_V", None, 0.1),
+        ("occasion", "KAPPA_CL", Some(0), 0.3),
+        ("occasion", "KAPPA_CL", Some(1), -0.2),
+        ("occasion", "KAPPA_CL", Some(2), 0.05),
+    ];
+    assert_structured_gradient_matches_finite_differences(
+        model,
+        &iov_events(),
+        &latents,
+        &[3.0, 7.5, 13.1, 20.0, 25.5, 33.0],
+    );
+    // The report names each coordinate and the draw in force, and an earlier kappa carries over.
+    let (plan, population, inputs) = structured_inputs(model, &iov_events(), |_| {});
+    let values: Vec<_> = latents
+        .iter()
+        .map(|(level, effect, index, v)| latent(level, effect, *v, *index))
+        .collect();
+    let report = compute_output_trace_sensitivities(
+        &plan,
+        &population,
+        &sensitivity_request(
+            json!({"kind": "explicit_latents", "subjects": [{"subject": "s", "values": values}]}),
+            json!({"kind": "times", "values": [3.0, 13.1], "event_side": "after"}),
+        ),
+        &inputs,
+    )
+    .unwrap();
+    let (first, second) = (&report.rows[0], &report.rows[1]);
+    assert_eq!(
+        (first.occasion_group, second.occasion_group),
+        (Some(0), Some(1))
+    );
+    assert_eq!(first.latent_derivatives.len(), 3);
+    let kappa = |row: &mantra_engine::output_trace::TraceSensitivityRow, g: usize| {
+        row.latent_derivatives
+            .iter()
+            .find(|d| d.index == Some(g))
+            .unwrap()
+            .derivative
+    };
+    assert!(kappa(first, 0).abs() > 1e-4);
+    assert_eq!(
+        kappa(first, 1),
+        0.0,
+        "a later occasion cannot affect an earlier read"
+    );
+    assert!(
+        kappa(second, 0).abs() > 1e-4,
+        "occasion-1 kappa carries over"
+    );
+    assert!(kappa(second, 1).abs() > 1e-4);
+}
+
+#[test]
+fn group_occasion_and_period_probe_gradients_match_central_differences() {
+    let doses = |n: usize| -> Vec<serde_json::Value> {
+        (0..n)
+            .map(|i| {
+                iv_record(
+                    12.0 * i as f64,
+                    0,
+                    i,
+                    json!({"kind": "dose", "administration": "iv", "amount": 100.0}),
+                )
+            })
+            .collect()
+    };
+    // Group + occasion: the group effect is one value per subject, so its derivative accumulates
+    // every occasion's contribution.
+    let site_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "SITE", "value": {"type": "categorical", "levels": ["S0", "S1"]},
+                        "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "covariate_value", "covariate": "SITE", "value": "S0"})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "observation", "value": 1.0})),
+            iv_record(12.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(18.0, 0, 4, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    assert_structured_gradient_matches_finite_differences(
+        "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+        &site_events,
+        &[
+            ("subject", "ETA_CL", None, 0.1),
+            ("occasion", "KAPPA_CL", Some(0), 0.9),
+            ("occasion", "KAPPA_CL", Some(1), 0.3),
+            ("occasion", "KAPPA_CL", Some(2), -0.2),
+            ("group", "KAPPA_SITE", None, 0.25),
+        ],
+        &[3.0, 8.5, 14.0, 17.0],
+    );
+    // Period nested in occasion.
+    let mut records = doses(4);
+    records.push(iv_record(
+        40.0,
+        0,
+        4,
+        json!({"kind": "observation", "value": 1.0}),
+    ));
+    let period_events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": records,
+    });
+    assert_structured_gradient_matches_finite_differences(
+        "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+        &period_events,
+        &[
+            ("subject", "ETA_CL", None, 0.05),
+            ("occasion", "KAPPA_CL", Some(0), 0.2),
+            ("occasion", "KAPPA_CL", Some(1), -0.1),
+            ("period", "KAPPA_PERIOD", Some(0), 0.1),
+            ("period", "KAPPA_PERIOD", Some(1), -0.3),
+            ("period", "KAPPA_PERIOD", Some(2), 0.15),
+            ("period", "KAPPA_PERIOD", Some(3), 0.25),
+        ],
+        &[5.0, 13.0, 30.0, 39.0],
+    );
+}
+
+#[test]
+fn generic_ode_occasion_probe_gradients_match_central_differences() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let mut model: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(format!(
+            "{root}validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    model["scientific_model"]["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+        "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+            {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
+             "denominator": {"op": "individual", "id": "V_i"}},
+            {"op": "state", "id": "Central"}]}}],
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}}]);
+    model["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    let relative = format!(
+        "target/mantra-occasion-ode-sens-{}.model.json",
+        std::process::id()
+    );
+    let scratch = std::path::PathBuf::from(format!("{root}{relative}"));
+    std::fs::write(&scratch, serde_json::to_vec(&model).unwrap()).unwrap();
+    assert_structured_gradient_matches_finite_differences_within(
+        &relative,
+        &iov_events(),
+        &[
+            ("subject", "ETA_V", None, 0.1),
+            ("occasion", "KAPPA_CL", Some(0), 0.3),
+            ("occasion", "KAPPA_CL", Some(1), -0.2),
+            ("occasion", "KAPPA_CL", Some(2), 0.05),
+        ],
+        &[3.0, 7.5, 13.1, 20.0, 25.5, 33.0],
+        1e-3,
+        1e-4,
+    );
+    let _ = std::fs::remove_file(&scratch);
+}
+
+type StructuredCase = (
+    &'static str,
+    serde_json::Value,
+    serde_json::Value,
+    [(&'static str, &'static str, Option<usize>, f64); 4],
+);
+
+#[test]
+fn every_native_kernel_probe_gradient_under_occasion_draws_matches_central_differences() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let times = [3.0, 11.5, 13.0, 20.0, 27.0, 40.0];
+    let three_kappa = |eta: &'static str, kappa: &'static str| {
+        [
+            ("subject", eta, None, 0.1),
+            ("occasion", kappa, Some(0), 0.3),
+            ("occasion", kappa, Some(1), -0.4),
+            ("occasion", kappa, Some(2), 0.2),
+        ]
+    };
+    let mut cases: Vec<StructuredCase> = Vec::new();
+    // Michaelis-Menten (the occasion draw acts on VMAX).
+    let mut mm = with_occasion_kappa(
+        fixture_model("one_compartment_michaelis_menten_multi_dose"),
+        "KAPPA_VMAX",
+        0.04,
+    );
+    set_individual(
+        &mut mm,
+        "Vmax_i",
+        exp_eta_kappa("VMAX", "ETA_VMAX", "KAPPA_VMAX"),
+    );
+    cases.push((
+        "mm",
+        mm,
+        dose_events(400.0, 6.0),
+        three_kappa("ETA_VMAX", "KAPPA_VMAX"),
+    ));
+    // Matrix exponential and mammillary (the draw acts on CL).
+    for name in [
+        "two_compartment_matrix_exponential",
+        "mammillary_two_compartment",
+    ] {
+        let mut native = with_occasion_kappa(fixture_model(name), "KAPPA_CL", 0.04);
+        set_individual(
+            &mut native,
+            "CL_i",
+            exp_eta_kappa("CL", "ETA_CL", "KAPPA_CL"),
+        );
+        cases.push((
+            name,
+            native,
+            dose_events(400.0, 6.0),
+            three_kappa("ETA_CL", "KAPPA_CL"),
+        ));
+    }
+    for (name, model, events, latents) in cases {
+        let path = scratch_model(name, &model);
+        assert_structured_gradient_matches_finite_differences(&path, &events, &latents, &times);
+        let _ = std::fs::remove_file(format!("{root}{path}"));
+    }
+}
+
+#[test]
+fn sensitivity_requests_reject_quantities() {
     let with_quantity = base(
         json!({"kind": "times", "values": [1.0], "event_side": "after"}),
         json!([{"id": "c", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]),
@@ -2861,22 +3310,30 @@ fn sensitivity_requests_reject_quantities_and_unsupported_structures() {
         error.contains("quantities are not differentiated"),
         "{error}"
     );
-    // An occasion-level model is an explicit rejection of the first-order kernels, not a partial read.
-    let Some((plan, population, model_hash, event_fingerprint)) =
-        load_pair("one_compartment_iov", "one_compartment_iov")
-    else {
-        return;
-    };
-    let inputs = OutputTraceInputs {
-        model_hash,
-        event_fingerprint,
-        solver: GenericOdeSolverPolicy::default(),
-        threads: 1,
-        evaluation: None,
-    };
-    let request = sensitivity_request(
-        json!({"kind": "typical_for_subject"}),
-        json!({"kind": "times", "values": [1.0], "event_side": "after"}),
+}
+
+#[test]
+fn group_only_probe_gradients_match_central_differences() {
+    // CL_i = CL exp(ETA_CL + KAPPA_SITE): the group effect is a coordinate of its own, and at the
+    // supplied values it moves the prediction exactly as eta does.
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "SITE", "value": {"type": "categorical", "levels": ["S0", "S1"]},
+                        "missingness": {"policy": "forbidden"}}],
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "covariate_value", "covariate": "SITE", "value": "S0"})),
+            iv_record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": 100.0})),
+            iv_record(6.0, 0, 2, json!({"kind": "observation", "value": 1.0})),
+        ]
+    });
+    assert_structured_gradient_matches_finite_differences(
+        "fixtures/one_compartment_iv_bolus_group_only.model.json",
+        &events,
+        &[
+            ("subject", "ETA_CL", None, 0.1),
+            ("group", "KAPPA_SITE", None, 0.25),
+        ],
+        &[0.5, 3.0, 9.0],
     );
-    assert!(compute_output_trace_sensitivities(&plan, &population, &request, &inputs).is_err());
 }

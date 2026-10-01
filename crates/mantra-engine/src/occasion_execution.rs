@@ -657,6 +657,38 @@ pub(crate) fn evaluate_probes_occasion_aware(
     Ok((probes, predictions))
 }
 
+/// Trajectory probes with their exact first-order gradient (issue #65): the first-order sibling of
+/// [`evaluate_probes_occasion_aware`]. Each [`TrajectoryPoint`]'s `gradient` is over
+/// `[fixed_log; eta; kappa per occasion group; period per period group; group]`, the layout of
+/// [`occasion_aware_second_order_pass_with_fixed_and_group`], through that very pass (carried-over
+/// state keeps its sensitivity to an earlier occasion's kappa). `schedule` and `period_schedule`
+/// must be built from the probe-bearing `subject`.
+pub(crate) fn evaluate_probes_occasion_aware_with_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
+    require_value_kernel(model)?;
+    let mut probes = Vec::new();
+    occasion_aware_second_order_pass_with_fixed_and_group_probing(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        model.fixed_parameter_ids.len(),
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
 /// Occasion-aware exact second-order sensitivity (issue #52 Stage 2 phase 3b, second order):
 /// each prediction's gradient/Hessian is with respect to the subject's *global* latent vector
 /// `[eta; kappa_group_0; ...]`, dimension `latent.len()`, for the one-compartment analytical
@@ -940,6 +972,43 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group(
     scope: DerivativeScope,
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
+    occasion_aware_second_order_pass_with_fixed_and_group_probing(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        scope,
+        fixed_dim,
+        None,
+    )
+}
+
+/// [`occasion_aware_second_order_pass_with_fixed_and_group`] that also answers runtime-only
+/// `EventKind::AnalysisProbe` records (issue #65): each pushes a `TrajectoryPoint` whose
+/// `gradient` is the endpoint read-out's gradient at this pass's global width,
+/// `[fixed_log; eta; kappa per group; period per period group; group]`, never a `Prediction`.
+/// `probes` requires `DerivativeScope::Full` (a truncated window has no global slot to report).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    scope: DerivativeScope,
+    fixed_dim: usize,
+    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<OccasionSecondOrderPass> {
+    if probes.is_some() && !matches!(scope, DerivativeScope::Full) {
+        return Err(MantraError::Unsupported(
+            "probe gradients need the full global-width derivative scope".into(),
+        ));
+    }
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     if crate::occasion_kernel_loops::covers(model) {
         // Issue #100: the closed-form kernels run their own forward loop at the global width
@@ -982,6 +1051,7 @@ per occasion group, not per (occasion, period) pair"
             },
             latent.len(),
             fixed_dim,
+            probes,
         );
     }
     require_supported_kernel(model)?;
@@ -1378,13 +1448,27 @@ per occasion group, not per (occasion, period) pair"
                     | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
-                    // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
-                    // until `derived_metrics::probe::lower_probes_for_execution` starts injecting
-                    // these.
-                    EventKind::AnalysisProbe { .. } => {
-                        unreachable!(
-                            "analysis probes are not yet lowered into occasion-aware execution"
-                        )
+                    EventKind::AnalysisProbe { side } => {
+                        if let Some(sink) = probes.as_mut() {
+                            let ratio = state.central.divide(&v);
+                            sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                                time: record.time,
+                                amounts: None,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                                value: ratio.value,
+                                gradient: ratio.gradient.clone(),
+                                side: *side,
+                                state: Some(
+                                    if administration
+                                        == AdministrationRoute::ExtravascularFirstOrder
+                                    {
+                                        vec![state.central.value(), state.gut.value()]
+                                    } else {
+                                        vec![state.central.value()]
+                                    },
+                                ),
+                            });
+                        }
                     }
                     EventKind::Reset { compartments } => {
                         let reset_baseline = baseline(active_group, active_period_group)?;
@@ -1556,6 +1640,7 @@ extravascular dose"
                 crate::telemetry::SolveOrder::Second,
                 scope,
                 fixed_dim,
+                probes,
             )
         }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),

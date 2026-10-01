@@ -434,6 +434,7 @@ pub(crate) fn second_order_pass(
     latents: Latents<'_>,
     n_latent: usize,
     fixed_dim: usize,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<OccasionSecondOrderPass> {
     let width = fixed_dim + n_latent + model.group_dimension();
     let seeder = SecondOrderSeeder {
@@ -444,7 +445,7 @@ pub(crate) fn second_order_pass(
         kappa_groups: schedule.group_count(),
         period_groups: period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
     };
-    let rows = run_closed_form_kernel(model, subject, schedule, period_schedule, &seeder, None)?;
+    let rows = run_closed_form_kernel(model, subject, schedule, period_schedule, &seeder, probes)?;
     let mut records: Vec<OccasionSecondOrderRecord> = rows
         .into_iter()
         .map(|(prediction, dual)| OccasionSecondOrderRecord {

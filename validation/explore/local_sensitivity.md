@@ -64,6 +64,30 @@ other metrics.
 
 ![metrics](assets/sensitivity_metrics.png)
 
+## Occasion-level models (IV bolus, one dose per occasion, explicit latents)
+
+An occasion, period or group model is differentiated at the caller's own latent values (`explicit_latents`, the
+supplied conditional modes, or the typical zeros); each row names the occasion group, occasion and period group in
+force, and `latent_sensitivities` carries one self-describing entry per occasion / period / group effect
+(`level`, `effect`, `index`). The derivative comes from the same occasion-aware pass the likelihood derivatives use,
+at the global width, so a kappa of an *earlier* occasion keeps its effect on later reads through the amount carried
+across the dose; a *later* occasion's kappa is exactly 0 on an earlier read.
+
+Model `validation/iov_lumped_eta/fixtures/initial_occasion.model.json`: `CL_i = CL exp(KAPPA_CL[occasion])`, `V_i = V exp(ETA_V)`, doses at
+[0.0, 12.0, 24.0] h, eta_V = 0.1, kappa = [0.3, -0.2, 0.05]; 67 off-event times, absolute definition.
+The closed form is the superposition of the doses with each occasion's own clearance, differenced in numpy
+(h = 1e-6).
+
+* maximum deviation, `d C / d kappa_g` (3 occasions): 3.6e-10;
+* maximum deviation, `d C / d ln CL` and `d C / d ln V`: 3.2e-10; `d C / d eta_V`: 3.2e-10;
+* asserted: zero before the occasion, non-zero after it (carry-over), and `d C / d ln CL` equals the sum over
+  occasions of `d C / d kappa_g` because CL scales every occasion's clearance alike.
+
+![occasions](assets/sensitivity_occasions.png)
+
+Group-level effects are one coordinate per subject (their derivative accumulates every occasion), and `iov_lumped`
+models are differentiated in the masked-eta coordinate, each group's eta acting only in its own occasion group.
+
 ## Definition and limits
 
 * **Local, not global.** These are derivatives at one point of the parameter space (the model's own values or a fit),
@@ -73,6 +97,7 @@ other metrics.
   (a nonnegative parameter at 0 on its square-root chart) is `null` rather than infinite.
 * **Random effects.** The per-row `random_effect_sensitivities` are `d y / d eta` at the realisation, in the model's
   own eta coordinate whatever the chart chosen for the population parameters.
-* **Unsupported structures.** Occasion, group and `iov_lumped` models are explicit errors of the first-order kernels.
+* **Latent coordinates.** Occasion, period and group effects are reported in the model's own coordinate (no chart),
+  under the request's definition, never rescaled by a population value.
 * **Not an expectation.** For a nonlinear model the sensitivity of the *typical* prediction is not the sensitivity of the
   population mean; the realisation is always stated.

@@ -9,9 +9,9 @@ pub mod report;
 pub mod request;
 
 pub use report::{
-    OutputTraceFailure, OutputTraceProvenance, OutputTraceReport, QuantityValue, RowOrigin,
-    TraceRow, TraceSensitivityReport, TraceSensitivityRow, ValueStatus, OUTPUT_TRACE_REPORT_SCHEMA,
-    TRACE_SENSITIVITY_REPORT_SCHEMA,
+    LatentDerivative, OutputTraceFailure, OutputTraceProvenance, OutputTraceReport, QuantityValue,
+    RowOrigin, TraceRow, TraceSensitivityReport, TraceSensitivityRow, ValueStatus,
+    OUTPUT_TRACE_REPORT_SCHEMA, TRACE_SENSITIVITY_REPORT_SCHEMA,
 };
 pub use request::{
     ComponentFlow, EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,

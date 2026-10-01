@@ -166,8 +166,20 @@ and returns, per (row, endpoint), the residual-free prediction with its exact fi
 declared population parameter's chart coordinate and each subject-level random effect
 (`mantra.output-trace-sensitivity-report/v1alpha1`). The probe is answered by the kernel's own first-order
 sensitivity pass, so a `times` row that is not an event reads exactly what an observation there would. It differentiates
-nothing but the prediction (quantities in the request are an error), and models with occasion, group or `iov_lumped`
-effects are explicit errors of the first-order kernels.
+nothing but the prediction (quantities in the request are an error).
+
+Occasion, period, group and `iov_lumped` models are differentiated too, through the pass that already produces their
+likelihood derivatives (the occasion-aware global-width pass, the group-aware joint pass, the masked-eta lumped pass),
+never a second implementation. The derivative is taken **at the context's own latent values** (the typical zeros, the
+caller's `explicit_latents`, or the supplied conditional modes), which an occasion model needs because a kappa belongs to
+an occasion: each row reports the `occasion_group`, `occasion` and `period_group` in force, and
+`latent_derivatives` lists one self-describing entry per occasion / period / group effect of the subject
+(`level`, `effect`, `index`; a group-level effect has no `index`, being one value per subject). Coordinates follow the
+declared order, occasion groups first, then period groups, then group effects. A kappa of an earlier occasion keeps its
+effect on a later read through the state carried across the occasion switch; a later occasion's kappa is exactly 0 on an
+earlier read. For `iov_lumped` the derivatives are the subject's own (masked) etas, listed in `eta_derivatives`: group
+`g`'s eta acts only in its own occasion group and reaches later groups through carried state. A subject whose latent
+values the context does not supply is a typed failed subject, never a read at zero.
 
 ## Determinism
 

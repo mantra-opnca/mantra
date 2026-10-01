@@ -93,6 +93,36 @@
       },
       "type": "object"
     },
+    "LatentDerivative": {
+      "additionalProperties": false,
+      "description": "One non-subject latent coordinate of a sensitivity read: `index` is the occasion or period\ngroup the effect belongs to (absent for a group-level effect, which is one value per subject).",
+      "properties": {
+        "derivative": {
+          "format": "double",
+          "type": "number"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LatentLevel"
+        }
+      },
+      "required": [
+        "level",
+        "effect",
+        "derivative"
+      ],
+      "type": "object"
+    },
     "LatentLevel": {
       "enum": [
         "subject",
@@ -1106,6 +1136,31 @@
           },
           "type": "array"
         },
+        "latent_derivatives": {
+          "description": "`d value / d (occasion, period and group effect)`, one self-describing entry per latent\ncoordinate of this subject (occasion, then period, then group); empty unless `status` is\n`ok` and the model has such effects. A coordinate other than the one in force at the row\nis non-zero only through carried-over state.",
+          "items": {
+            "$ref": "#/$defs/LatentDerivative"
+          },
+          "type": "array"
+        },
+        "occasion": {
+          "description": "The occasion instance (chronological ordinal) in force at the row.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "occasion_group": {
+          "description": "The occasion group in force at the row (an occasion-level or `iov_lumped` model only).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "order": {
           "format": "int32",
           "type": [
@@ -1115,6 +1170,15 @@
         },
         "origin": {
           "$ref": "#/$defs/RowOrigin"
+        },
+        "period_group": {
+          "description": "The subject-global period group in force at the row, with a period block only.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "reason": {
           "type": [

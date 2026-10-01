@@ -298,3 +298,113 @@ fn requests_that_leave_the_definition_open_do_not_parse() {
         .unwrap_err()
         .contains("quantities are not differentiated"));
 }
+
+fn iov_events() -> serde_json::Value {
+    let record = |time: f64, row: usize, rest: serde_json::Value| {
+        let mut record = json!({"subject": "s", "time": time, "order": 0, "source_row": row});
+        for (k, v) in rest.as_object().unwrap() {
+            record[k] = v.clone();
+        }
+        record
+    };
+    let dose = json!({"kind": "dose", "administration": "iv", "amount": 100.0});
+    let observation = json!({"kind": "observation", "value": 1.0});
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            record(0.0, 0, dose.clone()), record(6.0, 1, observation.clone()),
+            record(12.0, 2, dose.clone()), record(18.0, 3, observation.clone()),
+            record(24.0, 4, dose), record(30.0, 5, observation)],
+    })
+}
+
+/// An occasion model is differentiated at the caller's own latent values: the closed forms below
+/// are IV-bolus superpositions written here, and a kappa that belongs to an earlier occasion reaches
+/// a later read only through the amount carried across the dose.
+#[test]
+fn occasion_effects_are_reported_per_coordinate_with_carry_over() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let package = load_model_package(
+        &std::fs::read(format!(
+            "{root}validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let plan = package.compile().unwrap();
+    let document = mantra_data::load_event_document(&serde_json::to_vec(&iov_events()).unwrap())
+        .unwrap()
+        .document;
+    let population = compile_event_document(&document).unwrap();
+    let (cl0, v0, eta_v, kappa) = (4.3_f64, 44.0_f64, 0.1_f64, [0.3_f64, -0.2, 0.05]);
+    let value = |effect: &str, v: f64, index: Option<usize>| {
+        let mut entry = json!({"level": if effect == "ETA_V" {"subject"} else {"occasion"},
+                               "effect": effect, "value": v});
+        if let Some(i) = index {
+            entry["index"] = json!(i);
+        }
+        entry
+    };
+    let request: SensitivityRequest = serde_json::from_value(json!({
+        "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+        "anchor": {"kind": "model"},
+        "target": {"kind": "trajectory", "trace": {
+            "schema_version": "mantra.output-trace-request/v1alpha1",
+            "context": {"kind": "explicit_latents", "subjects": [{"subject": "s", "values": [
+                value("ETA_V", eta_v, None),
+                value("KAPPA_CL", kappa[0], Some(0)),
+                value("KAPPA_CL", kappa[1], Some(1)),
+                value("KAPPA_CL", kappa[2], Some(2))]}]},
+            "schedule": {"kind": "times", "values": [3.0, 15.0], "event_side": "after"}}},
+        "parameters": ["CL", "V"],
+        "definition": {"kind": "absolute"},
+        "chart": "model_chart",
+    }))
+    .unwrap();
+    let report = run_sensitivity(
+        &plan,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        lineage(),
+        "model",
+    )
+    .unwrap();
+    assert_eq!(report.denominators.failed, 0);
+    let v = v0 * eta_v.exp();
+    let k = |g: usize| cl0 * kappa[g].exp() / v;
+    let kappa_at = |row: &TrajectorySensitivityRow, g: usize| {
+        row.latent_sensitivities
+            .iter()
+            .find(|l| l.index == Some(g))
+            .unwrap()
+            .sensitivity
+            .unwrap()
+    };
+    // t = 3, occasion 0: C = D/V exp(-k0 t).
+    let first = &report.trajectory_rows[0];
+    let c3 = 100.0 / v * (-k(0) * 3.0).exp();
+    assert_eq!(first.occasion_group, Some(0));
+    let want = -k(0) * 3.0 * c3;
+    assert!((first.sensitivities[0].unwrap() - want).abs() < 1e-7 * want.abs());
+    assert!((kappa_at(first, 0) - want).abs() < 1e-7 * want.abs());
+    assert_eq!(kappa_at(first, 1), 0.0);
+    // t = 15, occasion 1: the dose at 12 adds to what is left of the first.
+    let second = &report.trajectory_rows[1];
+    let carried = 100.0 * (-k(0) * 12.0).exp();
+    let decay = (-k(1) * 3.0).exp();
+    let c15 = (carried + 100.0) * decay / v;
+    assert!((second.value.unwrap() - c15).abs() < 1e-9);
+    let d0 = -100.0 * k(0) * 12.0 * (-k(0) * 12.0).exp() * decay / v;
+    let d1 = -(carried + 100.0) * k(1) * 3.0 * decay / v;
+    assert!(
+        (kappa_at(second, 0) - d0).abs() < 1e-7 * d0.abs(),
+        "carry-over"
+    );
+    assert!((kappa_at(second, 1) - d1).abs() < 1e-7 * d1.abs());
+    // CL scales every occasion's clearance alike, so its log-derivative is the sum of the kappas'.
+    let total = d0 + d1;
+    assert!((second.sensitivities[0].unwrap() - total).abs() < 1e-7 * total.abs());
+}

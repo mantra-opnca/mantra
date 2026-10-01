@@ -197,7 +197,10 @@ companion to the global indices: derivatives of an endpoint at one point, with t
   endpoint prediction with its exact first-order forward derivative: `output_trace::compute_output_trace_sensitivities`
   reads a runtime-only `AnalysisProbe` through the same first-order kernel pass `simulate_subject_with_sensitivities`
   uses (the probe sink of every kernel's sensitivity method; `generic_ode` reads it from the first-order solve), so it
-  is never a second sensitivity implementation. Occasion, group and `iov_lumped` models are rejected by that pass.
+  is never a second sensitivity implementation. Occasion, period, group and `iov_lumped` models are answered by the
+  occasion-aware, group-aware and masked-eta passes at the context's own latent values; the report carries the occasion
+  group in force and one `latent_sensitivities` entry per occasion / period / group effect (model coordinate, no chart,
+  the request's definition). See `docs/output-traces.md`.
 * **Point metrics** (`target.kind = derived_metrics`). #64 metrics carry no parameter gradient, so each entry is a
   central finite difference in the model chart with a required `finite_difference_step` and a step-doubling error
   estimate; only `population: typical` is defined.

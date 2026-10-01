@@ -484,6 +484,21 @@ pub(crate) fn simulate_subject_with_iov_lumped_probing(
 /// One value-only pass over a probe-bearing `subject` (issue #100): the runtime trajectory reads
 /// and the ordinary predictions of the same execution, each read under the occasion group in force
 /// at its own position in the total event order.
+pub(crate) fn evaluate_probes_iov_lumped_with_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<crate::derived_metrics::probe::TrajectoryPoint>> {
+    let mut probes = Vec::new();
+    simulate_subject_with_iov_lumped_joint_second_order_sensitivities_probing(
+        model,
+        subject,
+        eta,
+        Some(&mut probes),
+    )?;
+    Ok(probes)
+}
+
 pub(crate) fn evaluate_probes_iov_lumped(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -520,7 +535,7 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
         )));
     }
     if kernel_loops::covers(model) {
-        return Ok(closed_form_second_order(model, subject, eta, false)?
+        return Ok(closed_form_second_order(model, subject, eta, false, None)?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
                 prediction,
@@ -571,6 +586,20 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    simulate_subject_with_iov_lumped_joint_second_order_sensitivities_probing(
+        model, subject, eta, None,
+    )
+}
+
+/// [`simulate_subject_with_iov_lumped_joint_second_order_sensitivities`] that also answers
+/// runtime-only `AnalysisProbe` records (issue #65): each probe carries the joint
+/// `[fixed_log; eta]` gradient of the endpoint prediction under the occasion group in force.
+pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_probing(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
     if eta.len() != model.eta_dimension() {
         return Err(MantraError::Validation(format!(
             "eta dimension {} does not match model dimension {}",
@@ -579,7 +608,7 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
         )));
     }
     if kernel_loops::covers(model) {
-        return Ok(closed_form_second_order(model, subject, eta, true)?
+        return Ok(closed_form_second_order(model, subject, eta, true, probes)?
             .into_iter()
             .map(
                 |(prediction, value)| PredictionJointSecondOrderSensitivity {
@@ -590,7 +619,7 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
             )
             .collect());
     }
-    Ok(iov_lumped_forward(
+    Ok(iov_lumped_forward_probing(
         model,
         subject,
         |group, model| {
@@ -610,6 +639,7 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             dose_events::styles::masked_second_order(model, eta, &masked, true)
         },
+        probes,
     )?
     .into_iter()
     .map(
@@ -801,6 +831,7 @@ fn closed_form_second_order(
     subject: &SubjectEvents,
     eta: &[f64],
     joint: bool,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let width = usize::from(joint) * model.fixed_parameter_ids.len() + model.eta_ids.len();
     kernel_loops::run_lumped(
@@ -831,7 +862,7 @@ fn closed_form_second_order(
                 zero: SecondOrderDual::constant(0.0, width),
             })
         },
-        None,
+        probes,
     )
 }
 

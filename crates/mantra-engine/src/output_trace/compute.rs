@@ -423,6 +423,8 @@ pub fn compute_output_trace_sensitivities(
                             None,
                             Vec::new(),
                             Vec::new(),
+                            Vec::new(),
+                            RowIdentity::default(),
                             Some(error.to_string()),
                         ));
                     }
@@ -456,6 +458,8 @@ fn sensitivity_row(
     value: Option<f64>,
     fixed_log_derivatives: Vec<f64>,
     eta_derivatives: Vec<f64>,
+    latent_derivatives: Vec<LatentDerivative>,
+    identity: RowIdentity,
     reason: Option<String>,
 ) -> TraceSensitivityRow {
     TraceSensitivityRow {
@@ -472,8 +476,51 @@ fn sensitivity_row(
         value,
         fixed_log_derivatives,
         eta_derivatives,
+        latent_derivatives,
+        occasion_group: identity.occasion_group,
+        occasion: identity.occasion,
+        period_group: identity.period_group,
         reason,
     }
+}
+
+/// The non-subject latent coordinates of a sensitivity pass, in gradient order after the eta block:
+/// every occasion group's kappas, every period group's kappas, then the subject's group effects.
+fn latent_layout(
+    plan: &ExecutableModelPlan,
+    structure: &Structure,
+) -> Vec<(LatentLevel, SemanticId, Option<usize>)> {
+    let mut layout = Vec::new();
+    if let Some(block) = &plan.occasion_block {
+        for group in 0..structure.schedule.group_count() {
+            for id in &block.kappa_ids {
+                layout.push((LatentLevel::Occasion, id.clone(), Some(group)));
+            }
+        }
+    }
+    if let (Some(block), Some(schedule)) = (&plan.period_block, &structure.period_schedule) {
+        for group in 0..schedule.group_count() {
+            for id in &block.kappa_ids {
+                layout.push((LatentLevel::Period, id.clone(), Some(group)));
+            }
+        }
+    }
+    for tier in &plan.group_chain {
+        for id in &tier.group_effect_ids {
+            layout.push((LatentLevel::Group, id.clone(), None));
+        }
+    }
+    layout
+}
+
+fn latent_layout_group_only(
+    plan: &ExecutableModelPlan,
+) -> Vec<(LatentLevel, SemanticId, Option<usize>)> {
+    plan.group_chain
+        .iter()
+        .flat_map(|tier| tier.group_effect_ids.iter())
+        .map(|id| (LatentLevel::Group, id.clone(), None))
+        .collect()
 }
 
 fn sensitivity_rows(
@@ -488,9 +535,53 @@ fn sensitivity_rows(
         return Ok(Vec::new());
     }
     let supplied = supplied_for(plan, request, inputs, &subject.subject.0)?;
-    let (stream, probe_ids, _) = build_stream(subject, specs, endpoint_ids);
-    let points =
-        crate::evaluate_probes_with_sensitivities(plan, &stream, &supplied.eta, inputs.solver)?;
+    let (stream, probe_ids, positions) = build_stream(subject, specs, endpoint_ids);
+    // The structure that owns the model's latents answers every probe, as in `evaluate_subject`;
+    // the gradient is `[fixed_log; eta; <layout>]`.
+    let mut layout: Vec<(LatentLevel, SemanticId, Option<usize>)> = Vec::new();
+    let mut structure: Option<Structure> = None;
+    let mut lumped_schedule: Option<SubjectOccasionSchedule> = None;
+    let points = if plan.occasion_block.is_some() {
+        let bound_stream = crate::covariates::bind_subject_covariates(plan, &stream)?;
+        let execution_plan = bound_stream.as_ref().unwrap_or(plan);
+        let resolved_structure = structure_for(plan, &stream, &supplied)?;
+        let points = crate::occasion_execution::evaluate_probes_occasion_aware_with_sensitivities(
+            execution_plan,
+            &stream,
+            &resolved_structure.schedule,
+            resolved_structure.period_schedule.as_ref(),
+            &resolved_structure.latent,
+            &resolved_structure.group,
+            inputs.solver,
+        )?;
+        layout = latent_layout(plan, &resolved_structure);
+        structure = Some(resolved_structure);
+        points
+    } else if !plan.group_chain.is_empty() {
+        let group = group_vector_for(plan, &supplied)?;
+        layout = latent_layout_group_only(plan);
+        crate::evaluate_probes_with_group_sensitivities(
+            plan,
+            &stream,
+            &supplied.eta,
+            &group,
+            inputs.solver,
+        )?
+    } else if !plan.iov_lumped.is_empty() {
+        let bound_stream = crate::covariates::bind_subject_covariates(plan, &stream)?;
+        let execution_plan = bound_stream.as_ref().unwrap_or(plan);
+        lumped_schedule = Some(crate::iov_lumped::resolve_iov_lumped_schedule(
+            &plan.iov_lumped[0],
+            &stream,
+        )?);
+        crate::iov_lumped::evaluate_probes_iov_lumped_with_sensitivities(
+            execution_plan,
+            &stream,
+            &supplied.eta,
+        )?
+    } else {
+        crate::evaluate_probes_with_sensitivities(plan, &stream, &supplied.eta, inputs.solver)?
+    };
     if points.len() != probe_ids.len() {
         return Err(MantraError::Numerical(format!(
             "output trace sensitivities returned {} reads for {} requested probes",
@@ -499,11 +590,29 @@ fn sensitivity_rows(
         )));
     }
     let p = plan.fixed_parameter_ids.len();
-    let width = p + plan.eta_ids.len();
+    let q = plan.eta_ids.len();
+    let width = p + q + layout.len();
     let mut by_id: BTreeMap<(usize, usize), TrajectoryPoint> =
         probe_ids.into_iter().zip(points).collect();
     let mut rows = Vec::with_capacity(specs.len() * endpoint_ids.len());
     for (row, spec) in specs.iter().enumerate() {
+        let position = positions[&(row, 0)];
+        let identity = match (&structure, &lumped_schedule) {
+            (Some(st), _) => RowIdentity {
+                occasion_group: Some(st.schedule.record_group[position]),
+                occasion: Some(st.schedule.record_occasion[position]),
+                period_group: st
+                    .period_schedule
+                    .as_ref()
+                    .map(|ps| ps.record_period_group[position]),
+            },
+            (None, Some(schedule)) => RowIdentity {
+                occasion_group: Some(schedule.record_group[position]),
+                occasion: Some(schedule.record_occasion[position]),
+                period_group: None,
+            },
+            (None, None) => RowIdentity::default(),
+        };
         for (ep, endpoint) in endpoint_ids.iter().enumerate() {
             let point = by_id.remove(&(row, ep)).ok_or_else(|| {
                 MantraError::Numerical("a requested probe was not answered".into())
@@ -512,6 +621,16 @@ fn sensitivity_rows(
                 && point.gradient.len() == width
                 && point.gradient.iter().all(|g| g.is_finite());
             rows.push(if finite {
+                let latent = layout
+                    .iter()
+                    .zip(&point.gradient[p + q..])
+                    .map(|((level, effect, index), derivative)| LatentDerivative {
+                        level: *level,
+                        effect: effect.clone(),
+                        index: *index,
+                        derivative: *derivative,
+                    })
+                    .collect();
                 sensitivity_row(
                     spec,
                     &subject.subject.0,
@@ -519,7 +638,9 @@ fn sensitivity_rows(
                     ValueStatus::Ok,
                     Some(point.value),
                     point.gradient[..p].to_vec(),
-                    point.gradient[p..].to_vec(),
+                    point.gradient[p..p + q].to_vec(),
+                    latent,
+                    identity,
                     None,
                 )
             } else {
@@ -531,6 +652,8 @@ fn sensitivity_rows(
                     Some(point.value).filter(|v| v.is_finite()),
                     Vec::new(),
                     Vec::new(),
+                    Vec::new(),
+                    identity,
                     Some(if point.gradient.len() == width {
                         "a prediction or sensitivity is not finite".into()
                     } else {
