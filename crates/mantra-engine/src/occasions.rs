@@ -1150,6 +1150,11 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         }
     }
 
+    /// The data time of the step [`Self::pop`] would return next.
+    pub fn peek_time(&self) -> Option<f64> {
+        self.scheduler.peek_time()
+    }
+
     /// Pops the next occasion-aware step. A caller that also carries a period schedule (issue #81
     /// Stage 2a phase 3b) looks up `period_group_of(step.source_row)` immediately after — the
     /// combined reseed rule every kernel-execution loop applies is: **reseed whenever
@@ -1182,6 +1187,11 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
     }
 }
 
+/// Seeds a kernel's parameter tuple for one (occasion group, period group) pair under the covariate
+/// values in force.
+pub(crate) type ParamsFn<'s, P> =
+    dyn FnMut(usize, usize, &crate::ActiveCovariates) -> Result<P> + 's;
+
 /// Seeds the baseline state for one (occasion group, period group) pair.
 pub(crate) type BaselineFn<'s, T> = dyn FnMut(usize, usize) -> Result<Vec<Option<T>>> + 's;
 
@@ -1193,7 +1203,10 @@ pub(crate) struct OccasionDrive<'s, T: mantra_model::DualNumber, P> {
     pub schedule: &'s SubjectOccasionSchedule,
     pub period_schedule: Option<&'s SubjectPeriodSchedule>,
     pub contexts: Vec<Option<crate::dose_events::DoseContext<T>>>,
-    pub params: Box<dyn FnMut(usize, usize) -> Result<P> + 's>,
+    /// The parameter tuple for an (occasion group, period group) pair under the covariate values
+    /// in force (issue #245): a series-backed covariate breakpoint reseeds the same pair with a new
+    /// map, so the loop passes its live [`crate::ActiveCovariates`] on every call.
+    pub params: Box<ParamsFn<'s, P>>,
     pub baseline: Box<BaselineFn<'s, T>>,
 }
 

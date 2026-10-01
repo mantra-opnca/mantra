@@ -20,6 +20,11 @@
 //! the whole loop runs at the one global width: this is the `Full` derivative scope. The truncated
 //! scopes drop carried derivative blocks by per-kernel state bookkeeping that these loops do not
 //! expose, and are an explicit rejection here.
+//!
+//! A series-backed covariate is a second kind of boundary (issue #245): the drive's `params` takes
+//! the covariate values in force, the seeder overlays them onto the seeded `fixed` map, and a loop
+//! that reads a series (only `mammillary_linear` among these kernels; binding rejects the rest)
+//! reseeds the pair in force at each breakpoint.
 
 use std::collections::BTreeMap;
 
@@ -241,15 +246,42 @@ per occasion group, not per (occasion, period) pair"
         schedule,
         period_schedule,
         contexts,
-        params: Box::new(move |g, pg| {
-            to_params(seeder.plan(g, pg).unwrap_or(model), &seeder.maps(g, pg)?)
+        params: Box::new(move |g, pg, active| {
+            let (mut fixed, random) = seeder.maps(g, pg)?;
+            overlay_active_covariates(&mut fixed, active);
+            let plan = seeder.plan(g, pg).unwrap_or(model);
+            if active.categorical.is_empty() {
+                to_params(plan, &(fixed, random))
+            } else {
+                // A series-backed categorical id leaves its `categorical_select` deferred until
+                // the plan is told the level in force.
+                let bound = plan.with_categorical_covariates(&active.categorical)?;
+                to_params(&bound, &(fixed, random))
+            }
         }),
         baseline: Box::new(move |g, pg| seeder.baseline(g, pg)),
     })
 }
 
-/// Series-backed covariates change a kernel's parameters mid-run through the kernel's own
-/// breakpoint queue, which the occasion drive does not thread; reject rather than ignore them.
+/// Puts the numeric covariate values in force into a seeded `fixed` map as constants (data, so an
+/// all-zero derivative row at the map's own width), the same way
+/// `ExecutableModelPlan::extend_fixed_with_covariates` folds in a subject's time-invariant ones
+/// (issue #245). A series-backed id is absent from the plan's `resolved_covariates`, so this is
+/// where it reaches the individual-parameter expressions under an occasion drive.
+fn overlay_active_covariates<T: DualNumber>(
+    fixed: &mut BTreeMap<SemanticId, T>,
+    active: &crate::ActiveCovariates,
+) {
+    let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
+    for (id, value) in &active.numeric {
+        fixed.insert(id.clone(), T::constant(*value, dimension));
+    }
+}
+
+/// Only `mammillary_linear` among these kernels threads series-backed covariates through the
+/// occasion drive (issue #245), and `series_scoped_parameters_for` already rejects them for the
+/// others at bind time; this is the defensive named rejection if a plan reaches a loop that would
+/// otherwise ignore one.
 pub(crate) fn require_no_series_covariates(model: &ExecutableModelPlan) -> Result<()> {
     if model.series_backed_covariates.is_empty()
         && model.series_backed_categorical_covariates.is_empty()
@@ -276,7 +308,9 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
     seeder: &'s dyn LatentSeeder<T>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    require_no_series_covariates(model)?;
+    if !matches!(model.kernel, CompiledComponent::MammillaryLinear(_)) {
+        require_no_series_covariates(model)?;
+    }
     if dose_events::events_for_execution(model, subject)?
         .events
         .is_empty()
@@ -345,13 +379,16 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
                     kernel,
                 ))
             })?;
+            // The drive's own seeding is the recompute: it reseeds the pair in force under the
+            // covariates active at each breakpoint (issue #245).
             let unused =
                 |_: &crate::ActiveCovariates| -> Result<crate::mammillary::MammillaryParams<T>> {
                     Err(MantraError::Validation(
-                        "series-backed covariates are not supported under occasion-aware execution"
-                            .into(),
+                        "mammillary occasion execution recomputes through the drive".into(),
                     ))
                 };
+            let (breakpoints, categorical_breakpoints, active_covariates) =
+                crate::initial_series_covariate_state(model, subject)?;
             crate::mammillary::simulate_subject_forward_with_occasion(
                 model,
                 subject,
@@ -362,12 +399,9 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
                 Vec::new(),
                 &[],
                 None,
-                Vec::new(),
-                Vec::new(),
-                crate::ActiveCovariates {
-                    numeric: model.resolved_covariates.clone(),
-                    categorical: BTreeMap::new(),
-                },
+                breakpoints,
+                categorical_breakpoints,
+                active_covariates,
                 &unused,
                 probes,
                 Some(&mut drive),

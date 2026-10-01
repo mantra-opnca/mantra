@@ -2627,6 +2627,19 @@ fn apply_due_series_breakpoints(
     }
 }
 
+/// [`apply_due_series_breakpoints`] for the second-order pass's `SecondOrderDual` map (issue #245).
+fn apply_due_series_breakpoints_second_order(
+    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    fixed: &mut BTreeMap<SemanticId, SecondOrderDual>,
+    at_time: f64,
+    width: usize,
+) {
+    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+        let bp = breakpoints.remove(0);
+        fixed.insert(bp.id, SecondOrderDual::constant(bp.value, width));
+    }
+}
+
 /// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
 /// segment is solved with diffsol's output integration and its integral added to `integral.value`.
 #[allow(clippy::too_many_arguments)]
@@ -3079,7 +3092,7 @@ per occasion group, not per (occasion, period) pair"
     let eta = &latent[..q];
     let n = ode.compartments.len();
     let plan = Rc::new(model.clone());
-    let fixed: BTreeMap<SemanticId, ForwardValue> = model
+    let mut fixed: BTreeMap<SemanticId, ForwardValue> = model
         .model
         .parameters
         .iter()
@@ -3090,6 +3103,15 @@ per occasion group, not per (occasion, period) pair"
             )
         })
         .collect();
+    // The subject's time-invariant covariates, then the series-backed ones (issue #245): a
+    // breakpoint changes `fixed` in place and the pair in force keeps integrating under it, so a
+    // covariate change is a segment boundary exactly like an occasion boundary is, with state
+    // continuous across it. `smooth` covariates are continuous functions of integration time and
+    // are read inside the segment solve instead.
+    model.extend_fixed_with_covariates(&mut fixed);
+    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    apply_due_series_breakpoints(&mut breakpoints, &mut fixed, 0.0, 0);
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
         if r == 0 || group >= k {
@@ -3181,6 +3203,22 @@ per occasion group, not per (occasion, period) pair"
     let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
+        let next_time = events[i].time;
+        if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
+            let breakpoint_time = breakpoints[0].time;
+            state = solve_ode_segment_value_only(
+                ode,
+                &plan,
+                &state,
+                breakpoint_time,
+                &fixed,
+                &random,
+                solver.value_only,
+                &smooth,
+            )?;
+            apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, 0);
+            continue;
+        }
         if groups[i] != active_group || periods[i] != active_period_group {
             // The interval ending at the switch belongs to the *outgoing* (occasion, period)
             // pair: integrate it under that pair's parameters before reseeding (see the matching
@@ -3193,7 +3231,7 @@ per occasion group, not per (occasion, period) pair"
                 &fixed,
                 &random,
                 solver.value_only,
-                &BTreeMap::new(),
+                &smooth,
             )?;
             active_group = groups[i];
             active_period_group = periods[i];
@@ -3204,6 +3242,10 @@ per occasion group, not per (occasion, period) pair"
             && groups[i] == active_group
             && periods[i] == active_period_group
             && is_observation_like(&events[i].event)
+            && breakpoints
+                .first()
+                .is_none_or(|bp| bp.time > events[i].time)
+            && smooth.is_empty()
         {
             i += 1;
         }
@@ -3241,7 +3283,7 @@ per occasion group, not per (occasion, period) pair"
             &fixed,
             &random,
             solver.value_only,
-            &BTreeMap::new(),
+            &smooth,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = if matches!(record.event, EventKind::Reset { .. }) {
@@ -7512,7 +7554,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     let width = fixed_dim + scope.width(q, r, s, n) + group_dim;
     let n_compartments = ode.compartments.len();
     let plan = Rc::new(model.clone());
-    let fixed: BTreeMap<SemanticId, SecondOrderDual> = model
+    let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = model
         .model
         .parameters
         .iter()
@@ -7532,6 +7574,13 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             (parameter.id.clone(), dual)
         })
         .collect();
+    // See `simulate_subject_ode_occasion_aware_forward_and_group`: the time-invariant covariates,
+    // then the series-backed ones as breakpoints that reseed the pair in force (issue #245). A
+    // covariate value is data, so it adds no derivative slot at any scope.
+    model.extend_fixed_with_covariates(&mut fixed);
+    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    apply_due_series_breakpoints_second_order(&mut breakpoints, &mut fixed, 0.0, width);
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let empty_kappa: [f64; 0] = [];
     let group_kappa = |group: usize| -> &[f64] {
         if r == 0 || group >= k {
@@ -7705,6 +7754,31 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
+        if breakpoints
+            .first()
+            .is_some_and(|bp| bp.time <= events[i].time)
+        {
+            let breakpoint_time = breakpoints[0].time;
+            state = solve_ode_segment_second_order(
+                ode,
+                &plan,
+                &state,
+                breakpoint_time,
+                &fixed,
+                &random,
+                solver.second_order,
+                order,
+                &smooth,
+            )?;
+            carry_over.observe(&state.compartments);
+            apply_due_series_breakpoints_second_order(
+                &mut breakpoints,
+                &mut fixed,
+                state.time,
+                width,
+            );
+            continue;
+        }
         if groups[i] != active_group || periods[i] != active_period_group {
             // The interval ending at the switch belongs to the *outgoing* (occasion, period)
             // pair: integrate it under that pair's parameters before reseeding (see the matching
@@ -7718,10 +7792,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &random,
                 solver.second_order,
                 order,
-                // The occasion-aware driver never supports a series-backed covariate at all
-                // (Stage 2's own documented boundary, `validation/covariates_time_varying/README.md`),
-                // so `Smooth` never reaches here either — an empty map, always.
-                &BTreeMap::new(),
+                &smooth,
             )?;
             carry_over.observe(&state.compartments);
             let occasion_changed = groups[i] != active_group;
@@ -7763,6 +7834,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             && groups[i] == active_group
             && periods[i] == active_period_group
             && is_observation_like(&events[i].event)
+            && breakpoints
+                .first()
+                .is_none_or(|bp| bp.time > events[i].time)
+            && smooth.is_empty()
         {
             i += 1;
         }
@@ -7806,7 +7881,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             &random,
             solver.second_order,
             order,
-            &BTreeMap::new(),
+            &smooth,
         )?;
         match &record.event {
             EventKind::OccasionSwitch { .. } => {}
@@ -7885,7 +7960,21 @@ and dose it with bolus/infusion instead"
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
-                unreachable!("observation-like records are consumed by the run loop above")
+                // The run loop above consumes every observation-like record unless a smooth
+                // covariate forbids batching (issue #245): then each is read here, after its own
+                // segment solve, exactly as the run loop reads it.
+                debug_assert!(!smooth.is_empty());
+                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
+                prediction_live_groups.push(
+                    live.as_ref()
+                        .map(|live| live.groups.clone())
+                        .unwrap_or_default(),
+                );
+                prediction_live_period_groups.push(
+                    live.as_ref()
+                        .map(|live| live.period_groups.clone())
+                        .unwrap_or_default(),
+                );
             }
         }
         carry_over.observe(&state.compartments);

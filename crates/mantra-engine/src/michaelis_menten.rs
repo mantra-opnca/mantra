@@ -205,7 +205,7 @@ one_compartment_michaelis_menten component"
     )?;
     let mut active = source.first_keys()?;
     if let Some(drive) = occasion.as_mut() {
-        (vmax, km, volume) = (drive.params)(active.0, active.1)?;
+        (vmax, km, volume) = (drive.params)(active.0, active.1, &Default::default())?;
         initial_store = (drive.baseline)(active.0, active.1)?;
         initial = &initial_store;
     }
@@ -234,7 +234,7 @@ one_compartment_michaelis_menten component"
             // parameters and baseline for the incoming one.
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
-                (vmax, km, volume) = (drive.params)(group, period)?;
+                (vmax, km, volume) = (drive.params)(group, period, &Default::default())?;
                 initial_store = (drive.baseline)(group, period)?;
                 initial = &initial_store;
             }

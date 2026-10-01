@@ -998,8 +998,9 @@ period per group; group]`, which is what Laplace, the joint Jacobian, informatio
 The second-order pass runs at the subject's global width (the `Full` derivative scope, exact
 carry-over); the truncated scopes (block elimination, washout, lookahead) drop carried derivative
 blocks by per-kernel state bookkeeping and stay explicit rejections for these four kernels.
-Series-backed covariates under occasion execution of these kernels are rejected rather than
-ignored.
+Of these four only `mammillary_linear` reads a series-backed covariate, and it executes it under
+occasion draws, reseeding the pair in force at each covariate breakpoint (issue #245); binding
+rejects one for the other three (`series_scoped_parameters_for`) rather than ignoring it.
 
 *Transit absorption under occasion draws (issue #100).* The ordinary transit kernel keeps no
 absorption state (a closed-form sum of Erlang convolutions over the dose history under one

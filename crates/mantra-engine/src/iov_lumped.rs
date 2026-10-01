@@ -118,7 +118,7 @@ pub(crate) fn masked_eta_indices_for_group(
 fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
+    seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
     baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
@@ -131,7 +131,7 @@ fn iov_lumped_forward<T: DualNumber>(
 fn iov_lumped_forward_probing<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    mut seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
+    mut seed: impl FnMut(usize, &ExecutableModelPlan) -> Result<(T, T, Option<T>)>,
     mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
@@ -163,7 +163,10 @@ crate::simulate_subject_forward for a model without one"
     let contexts = group_dose_contexts(schedule.group_count(), dose_context)?;
     let mut feed = OccasionFeed::<T>::new(model, &stream, subject, &schedule)?;
     let mut active_group = feed.first_group()?;
-    let (mut cl, mut v, mut ka) = seed(active_group)?;
+    // Series-backed covariates (issue #245): `seed` receives `model` with the values in force
+    // bound, and a breakpoint reseeds the group in force.
+    let mut covariates = crate::occasion_execution::CovariateTrack::new(model, subject)?;
+    let (mut cl, mut v, mut ka) = seed(active_group, &*covariates.plan(model)?)?;
     let dimension = cl.dimension();
     let initial = baseline(active_group)?;
     let mut state = State {
@@ -174,7 +177,16 @@ crate::simulate_subject_forward for a model without one"
         dual_time: None,
     };
     let mut predictions = Vec::new();
-    while let Some((step, group)) = feed.pop()? {
+    loop {
+        if let Some(at) = covariates.due(feed.peek_time()) {
+            propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+            covariates.advance(at);
+            (cl, v, ka) = seed(active_group, &*covariates.plan(model)?)?;
+            continue;
+        }
+        let Some((step, group)) = feed.pop()? else {
+            break;
+        };
         if group != active_group {
             // The interval ending at the switch belongs to the *outgoing* group: integrate it
             // under that group's parameters before reseeding, so a group's masked eta acts on
@@ -183,7 +195,7 @@ crate::simulate_subject_forward for a model without one"
             // `occasion_execution::simulate_subject_occasion_aware`'s own group-switch handling.
             propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
             active_group = group;
-            (cl, v, ka) = seed(active_group)?;
+            (cl, v, ka) = seed(active_group, &*covariates.plan(model)?)?;
         }
         propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
         let has_depot = ka.is_some();
@@ -433,7 +445,7 @@ pub(crate) fn simulate_subject_with_iov_lumped_probing(
     Ok(iov_lumped_forward_probing(
         model,
         subject,
-        |group| {
+        |group, model| {
             let mut masked = eta.to_vec();
             for decl in &model.iov_lumped {
                 masked = masked_eta_for_segment(&masked, decl, group);
@@ -520,7 +532,7 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
     Ok(iov_lumped_forward(
         model,
         subject,
-        |group| {
+        |group, model| {
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             let individual = model.second_order_individual_values_masked(eta, &masked)?;
             Ok((
@@ -581,7 +593,7 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
     Ok(iov_lumped_forward(
         model,
         subject,
-        |group| {
+        |group, model| {
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
             Ok((
@@ -683,7 +695,7 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
     Ok(iov_lumped_forward(
         model,
         subject,
-        |group| {
+        |group, model| {
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             let individual =
                 model.joint_higher_order_individual_values_seeded_masked(eta, &seeding, &masked)?;

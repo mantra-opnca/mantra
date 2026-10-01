@@ -40,6 +40,64 @@ use crate::{
     State, SubjectModeCarrier,
 };
 
+/// A subject's series-covariate breakpoint queues and the covariate values in force, for the
+/// one-compartment occasion loops (issue #245). A breakpoint ends the current segment exactly like
+/// an occasion boundary does: the loop integrates to it on the outgoing coefficients, drains it,
+/// and reseeds the (occasion, period) pair already in force under the new values. State and its
+/// derivatives are continuous across it.
+pub(crate) struct CovariateTrack {
+    breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
+    active: crate::ActiveCovariates,
+    series_backed: bool,
+}
+
+impl CovariateTrack {
+    pub(crate) fn new(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Result<Self> {
+        let (breakpoints, categorical_breakpoints, active) =
+            crate::initial_series_covariate_state(model, subject)?;
+        Ok(Self {
+            breakpoints,
+            categorical_breakpoints,
+            active,
+            series_backed: !model.series_backed_covariates.is_empty()
+                || !model.series_backed_categorical_covariates.is_empty()
+                || !model.has_covariate_occurred_series.is_empty(),
+        })
+    }
+
+    /// The time of a breakpoint at or before the next record (`None` when the record comes first
+    /// or no breakpoint is pending).
+    pub(crate) fn due(&self, next_record: Option<f64>) -> Option<f64> {
+        crate::next_breakpoint_time(&self.breakpoints, &self.categorical_breakpoints)
+            .filter(|at| next_record.is_none_or(|next| *at <= next))
+    }
+
+    pub(crate) fn advance(&mut self, at: f64) {
+        crate::apply_due_series_breakpoints_map(
+            &mut self.breakpoints,
+            &mut self.categorical_breakpoints,
+            &mut self.active,
+            at,
+        );
+    }
+
+    /// `model` with the covariate values in force bound; `model` itself when it reads no series.
+    pub(crate) fn plan<'m>(
+        &self,
+        model: &'m ExecutableModelPlan,
+    ) -> Result<std::borrow::Cow<'m, ExecutableModelPlan>> {
+        if !self.series_backed {
+            return Ok(std::borrow::Cow::Borrowed(model));
+        }
+        Ok(std::borrow::Cow::Owned(
+            model
+                .with_covariates(&self.active.numeric)?
+                .with_categorical_covariates(&self.active.categorical)?,
+        ))
+    }
+}
+
 fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => Ok(()),
@@ -269,22 +327,26 @@ per occasion group, not per (occasion, period) pair"
             })?;
             let mut active_group = feed.first_group()?;
             let mut active_period_group = feed.first_period_group()?;
+            let mut covariates = CovariateTrack::new(model, subject)?;
             let seed = |group: usize,
-                        period_group: usize|
+                        period_group: usize,
+                        covariates: &CovariateTrack|
              -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
-                let individual = model.individual_values_with_kappa_and_period_and_group(
-                    eta,
-                    group_kappa(group),
-                    group_period_kappa(period_group),
-                    group_vector,
-                )?;
+                let individual = covariates
+                    .plan(model)?
+                    .individual_values_with_kappa_and_period_and_group(
+                        eta,
+                        group_kappa(group),
+                        group_period_kappa(period_group),
+                        group_vector,
+                    )?;
                 Ok((
                     individual.clearance,
                     individual.volume,
                     individual.absorption_rate,
                 ))
             };
-            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group)?;
+            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
             // A baseline is (re)evaluated with the *active* group's kappa: here for the first
             // record's group, and again at every reset below (issue #105).
             let initial = model.initial_state_with_kappa_and_period_and_group_value(
@@ -301,7 +363,16 @@ per occasion group, not per (occasion, period) pair"
                 dual_time: None,
             };
             let mut predictions = Vec::new();
-            while let Some((step, group)) = feed.pop()? {
+            loop {
+                if let Some(at) = covariates.due(feed.peek_time()) {
+                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                    covariates.advance(at);
+                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                    continue;
+                }
+                let Some((step, group)) = feed.pop()? else {
+                    break;
+                };
                 let period_group = feed.period_group_of(step.source_row)?;
                 if group != active_group || period_group != active_period_group {
                     // The interval ending at the switch belongs to the *outgoing* (occasion,
@@ -311,7 +382,7 @@ per occasion group, not per (occasion, period) pair"
                     propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     active_group = group;
                     active_period_group = period_group;
-                    (cl, v, ka) = seed(active_group, active_period_group)?;
+                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
                 }
                 propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                 let has_depot = ka.is_some();
@@ -1049,16 +1120,21 @@ per occasion group, not per (occasion, period) pair"
                     .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
                     .collect())
             };
+            let mut covariates = CovariateTrack::new(model, subject)?;
             let seed = |group: usize,
-                        period_group: usize|
+                        period_group: usize,
+                        covariates: &CovariateTrack|
              -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+                // A series-backed covariate changes the values at a breakpoint, never the slots
+                // they are embedded into (issue #245).
+                let plan = covariates.plan(model)?;
                 if fixed_dim > 0 {
                     // Joint carrier: fixed effects are live coordinates, seeded through their
                     // domain charts at local width `p + q + r + s + group_dim` and embedded
                     // exactly like the latent-only case, with the fixed and group blocks mapping
                     // identically in every occasion group (issue #81 axis 1 item C: a group draw
                     // never switches mid-subject, so it needs no per-instance embedding either).
-                    let local = model
+                    let local = plan
                         .joint_second_order_individual_values_with_kappa_and_period_and_group(
                             eta,
                             group_kappa(group),
@@ -1083,7 +1159,7 @@ per occasion group, not per (occasion, period) pair"
                         local.absorption_rate.map(embed_joint),
                     ));
                 }
-                let local = model.second_order_individual_values_with_kappa_and_period_and_group(
+                let local = plan.second_order_individual_values_with_kappa_and_period_and_group(
                     eta,
                     group_kappa(group),
                     group_period_kappa(period_group),
@@ -1137,7 +1213,7 @@ per occasion group, not per (occasion, period) pair"
             }
             let mut active_group = feed.first_group()?;
             let mut active_period_group = feed.first_period_group()?;
-            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group)?;
+            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
             let initial = baseline(active_group, active_period_group)?;
             let mut state = State {
                 gut: initial_state::amount_or_zero(&initial, 1, width),
@@ -1205,7 +1281,16 @@ per occasion group, not per (occasion, period) pair"
                 });
                 Ok(())
             };
-            while let Some((step, group)) = feed.pop()? {
+            loop {
+                if let Some(at) = covariates.due(feed.peek_time()) {
+                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                    covariates.advance(at);
+                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                    continue;
+                }
+                let Some((step, group)) = feed.pop()? else {
+                    break;
+                };
                 let period_group = feed.period_group_of(step.source_row)?;
                 if group != active_group || period_group != active_period_group {
                     // The interval ending at the switch belongs to the *outgoing* (occasion,
@@ -1265,7 +1350,7 @@ per occasion group, not per (occasion, period) pair"
                     }
                     active_group = group;
                     active_period_group = period_group;
-                    (cl, v, ka) = seed(active_group, active_period_group)?;
+                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
                 }
                 propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                 let has_depot = ka.is_some();
@@ -2342,14 +2427,15 @@ fn occasion_aware_directed_third_order_pass(
                 }
                 v
             };
-            let seed = |group: usize| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
+            let mut covariates = CovariateTrack::new(model, subject)?;
+            let seed = |group: usize, covariates: &CovariateTrack| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
                 let seeding = JointJetSeeding {
                     policy: local_policy,
                     fixed_direction: fixed_residual_direction,
                     max_order,
                 };
                 let group_direction = group_latent_direction(group);
-                let individual = model.joint_higher_order_individual_values_with_kappa_seeded(
+                let individual = covariates.plan(model)?.joint_higher_order_individual_values_with_kappa_seeded(
                     eta,
                     group_kappa(group),
                     &seeding,
@@ -2438,7 +2524,7 @@ fn occasion_aware_directed_third_order_pass(
             })?;
             let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
             let mut active_group = feed.first_group()?;
-            let (mut cl, mut v, mut ka) = seed(active_group)?;
+            let (mut cl, mut v, mut ka) = seed(active_group, &covariates)?;
             let initial = baseline(active_group)?;
             let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
                 initial
@@ -2455,11 +2541,20 @@ fn occasion_aware_directed_third_order_pass(
                 dual_time: None,
             };
             let mut sensitivities = Vec::new();
-            while let Some((step, group)) = feed.pop()? {
+            loop {
+                if let Some(at) = covariates.due(feed.peek_time()) {
+                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                    covariates.advance(at);
+                    (cl, v, ka) = seed(active_group, &covariates)?;
+                    continue;
+                }
+                let Some((step, group)) = feed.pop()? else {
+                    break;
+                };
                 if group != active_group {
                     propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     active_group = group;
-                    (cl, v, ka) = seed(active_group)?;
+                    (cl, v, ka) = seed(active_group, &covariates)?;
                 }
                 propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                 let has_depot = ka.is_some();

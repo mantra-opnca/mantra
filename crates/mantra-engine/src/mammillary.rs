@@ -1912,7 +1912,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             peripherals,
             depots,
             absorption_values,
-        ) = (drive.params)(active.0, active.1)?;
+        ) = (drive.params)(active.0, active.1, &active_covariates)?;
         initial_store = (drive.baseline)(active.0, active.1)?;
         initial = &initial_store;
     }
@@ -1987,12 +1987,18 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     bp_time,
                 );
                 let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
-                    recompute(&active_covariates)?;
+                    match occasion.as_mut() {
+                        // The pair in force reseeds under the new covariates (issue #245).
+                        Some(drive) => (drive.params)(active.0, active.1, &active_covariates)?,
+                        None => recompute(&active_covariates)?,
+                    };
                 central_clearance = new_cl;
                 central_volume = new_v;
                 peripherals = new_peripherals;
                 depots = new_depots;
                 absorption_values = new_absorption;
+                // The dose-fraction targets are built from the depots just replaced.
+                (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots);
                 continue;
             }
         }
@@ -2047,7 +2053,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     peripherals,
                     depots,
                     absorption_values,
-                ) = (drive.params)(group, period)?;
+                ) = (drive.params)(group, period, &active_covariates)?;
                 initial_store = (drive.baseline)(group, period)?;
                 initial = &initial_store;
                 (bolus_depot_targets, zero_order_depot_targets) = depot_targets(&depots);

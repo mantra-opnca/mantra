@@ -586,7 +586,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     )?;
     let mut active = source.first_keys()?;
     if let Some(drive) = occasion.as_mut() {
-        (fixed, random) = (drive.params)(active.0, active.1)?;
+        (fixed, random) = (drive.params)(active.0, active.1, &Default::default())?;
     }
     let mut k_mat = rate_matrix(&fixed, &random)?;
     let mut initial = model.initial_state_forward(&fixed, &random, dim)?;
@@ -641,7 +641,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             // the rate matrix and baseline for the incoming one.
             active = (group, period);
             if let Some(drive) = occasion.as_mut() {
-                (fixed, random) = (drive.params)(group, period)?;
+                (fixed, random) = (drive.params)(group, period, &Default::default())?;
                 k_mat = rate_matrix(&fixed, &random)?;
                 initial = model.initial_state_forward(&fixed, &random, dim)?;
             }

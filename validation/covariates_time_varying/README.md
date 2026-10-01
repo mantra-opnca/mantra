@@ -235,8 +235,9 @@ fix — verified against an independent RK4 oracle (value *and* a central finite
 check) across a multi-segment subject
 (`generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference` and its
 higher-order sibling, `crates/mantra-engine/src/ode.rs`). Remaining, explicitly out of scope:
-`generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed covariate
-at all (Stage 2's own boundary). Categorical covariates now have their own capability and
+`generic_ode`'s directional and adjoint drivers do not support a series-backed covariate (Stage 2's
+own boundary). Its occasion-aware value and second-order drivers do, since issue #245
+(`crates/mantra-engine/tests/occasion_series_covariates.rs`). Categorical covariates now have their own capability and
 validation evidence (issue #187 Stage 3 follow-up and remaining item; `validation/
 categorical_covariates/`) rather than being out of scope — a series-backed categorical covariate's
 own fit-recovery evidence specifically is the one piece not yet built there (see that directory's

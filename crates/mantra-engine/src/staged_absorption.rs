@@ -177,7 +177,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
         Some(&*occasion),
     )?;
     let mut active = source.first_keys()?;
-    let mut params = (occasion.params)(active.0, active.1)?;
+    let mut params = (occasion.params)(active.0, active.1, &Default::default())?;
     let mut initial = (occasion.baseline)(active.0, active.1)?;
     let n = params.rates.len();
     let disposition = n - stages;
@@ -229,7 +229,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             // The interval ending at the boundary was integrated under the outgoing pair; the
             // stage amounts carry across it and follow the incoming pair's rates from here on.
             active = (group, period);
-            params = (occasion.params)(group, period)?;
+            params = (occasion.params)(group, period, &Default::default())?;
             initial = (occasion.baseline)(group, period)?;
         }
         let Some(slot) = source.settle(

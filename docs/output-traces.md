@@ -143,9 +143,13 @@ which `state` reads as `transit_1..N`), for values and for the full-scope
 second-order pass (so Laplace, information, fit and fitted `conditional_modes` from a
 likelihood-based evaluation work on all of them); the truncated derivative scopes remain limited to
 the one-compartment analytical and `generic_ode` kernels. Series-backed (time-varying) covariates
-are not executed under occasion draws: the drive reseeds parameters at occasion boundaries, not at
-covariate breakpoints, so the closed-form kernels beyond the one-compartment analytical one reject
-them by name rather than ignore them (only `mammillary_linear` among them reads a series at all).
+are executed under occasion draws on the kernels that read a series at all (one-compartment,
+`mammillary_linear` and `generic_ode`, `iov_lumped` included; issue #245): a covariate breakpoint is
+a second kind of boundary that reseeds the (occasion, period) pair in force under the new value,
+with state and its derivatives continuous across it. Step, backward-step and categorical covariates
+reseed at their breakpoints; a smooth covariate is resampled at each record by the closed-form
+kernels (as it is without occasions) and read continuously by `generic_ode`. The other kernels
+still reject a series-backed covariate at binding time (`series_scoped_parameters_for`).
 
 Smooth-imputed covariates are supported: an `individual_parameter` row reads the interpolator at
 the row time. A closed-form kernel has no continuously-varying-coefficient solution, so its state
