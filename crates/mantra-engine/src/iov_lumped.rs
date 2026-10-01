@@ -424,6 +424,12 @@ pub(crate) fn simulate_subject_with_iov_lumped_probing(
             model.eta_dimension()
         )));
     }
+    if kernel_loops::covers(model) {
+        return Ok(closed_form_value(model, subject, eta, probes)?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect());
+    }
     Ok(iov_lumped_forward_probing(
         model,
         subject,
@@ -501,6 +507,16 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
             model.eta_dimension()
         )));
     }
+    if kernel_loops::covers(model) {
+        return Ok(closed_form_second_order(model, subject, eta, false)?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect());
+    }
     Ok(iov_lumped_forward(
         model,
         subject,
@@ -549,6 +565,18 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
             eta.len(),
             model.eta_dimension()
         )));
+    }
+    if kernel_loops::covers(model) {
+        return Ok(closed_form_second_order(model, subject, eta, true)?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
+            )
+            .collect());
     }
     Ok(iov_lumped_forward(
         model,
@@ -639,6 +667,12 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
         fixed_direction,
         max_order,
     };
+    if kernel_loops::covers(model) {
+        return Ok(closed_form_higher_order(model, subject, eta, &seeding)?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect());
+    }
     let truncate = |dual: HigherOrderDual| {
         if max_order == 3 {
             dual.truncate_to_third_order()
@@ -684,6 +718,172 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
     .into_iter()
     .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
     .collect())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Closed-form kernels beyond the one-compartment analytical one (issue #100): Michaelis-Menten,
+// zero-order elimination, `mammillary_linear` (direct and depot dosing) and `matrix_exponential`
+// run their own forward loop under the lumped schedule, reseeding at every group boundary with
+// the masked seeds of the incoming group. One loop serves every derivative order; only the seeds
+// differ (`crate::occasion_kernel_loops`).
+// ---------------------------------------------------------------------------------------------
+
+use crate::occasion_kernel_loops::{self as kernel_loops, LumpedSeeder};
+use mantra_model::SecondOrderDual;
+use std::rc::Rc;
+
+/// `eta` with every other declaration's group masked to zero for `group`.
+fn masked_eta_for_group(model: &ExecutableModelPlan, eta: &[f64], group: usize) -> Vec<f64> {
+    let mut masked = eta.to_vec();
+    for decl in &model.iov_lumped {
+        masked = masked_eta_for_segment(&masked, decl, group);
+    }
+    masked
+}
+
+/// The masked-index sets and transform-masked plans of each of `groups` groups.
+#[allow(clippy::type_complexity)]
+fn group_masks(
+    model: &ExecutableModelPlan,
+    groups: usize,
+) -> (Rc<Vec<Vec<usize>>>, Vec<ExecutableModelPlan>) {
+    let indices: Vec<Vec<usize>> = (0..groups)
+        .map(|g| masked_eta_indices_for_group(&model.iov_lumped, g))
+        .collect();
+    let plans = indices
+        .iter()
+        .map(|masked| model.with_transform_masked_definitions(masked).into_owned())
+        .collect();
+    (Rc::new(indices), plans)
+}
+
+fn closed_form_value(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, mantra_model::ForwardValue)>> {
+    kernel_loops::run_lumped(
+        model,
+        subject,
+        |groups| {
+            let (indices, plans) = group_masks(model, groups);
+            let (a, b, c) = (indices.clone(), indices.clone(), indices);
+            Ok(LumpedSeeder {
+                plans,
+                maps: Box::new(move |g| model.seeds_masked_value(eta, &a[g])),
+                baseline: Box::new(move |g| {
+                    model.initial_state_masked_value(&masked_eta_for_group(model, eta, g), &b[g])
+                }),
+                context: Box::new(move |g| dose_events::styles::masked_value(model, eta, &c[g])),
+                zero: mantra_model::ForwardValue::constant(0.0, 0),
+            })
+        },
+        probes,
+    )
+}
+
+/// `joint` selects the `[fixed_log; eta]` coordinate over the eta-only one.
+fn closed_form_second_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    joint: bool,
+) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    let width = usize::from(joint) * model.fixed_parameter_ids.len() + model.eta_ids.len();
+    kernel_loops::run_lumped(
+        model,
+        subject,
+        |groups| {
+            let (indices, plans) = group_masks(model, groups);
+            let (a, b, c) = (indices.clone(), indices.clone(), indices);
+            Ok(LumpedSeeder {
+                plans,
+                maps: Box::new(move |g| {
+                    if joint {
+                        model.joint_seeds_masked_second_order(eta, &a[g])
+                    } else {
+                        model.seeds_masked_second_order(eta, &a[g])
+                    }
+                }),
+                baseline: Box::new(move |g| {
+                    if joint {
+                        model.joint_initial_state_masked_second_order(eta, &b[g])
+                    } else {
+                        model.initial_state_masked_second_order(eta, &b[g])
+                    }
+                }),
+                context: Box::new(move |g| {
+                    dose_events::styles::masked_second_order(model, eta, &c[g], joint)
+                }),
+                zero: SecondOrderDual::constant(0.0, width),
+            })
+        },
+        None,
+    )
+}
+
+fn closed_form_higher_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    seeding: &JointJetSeeding<'_>,
+) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    let p = model.fixed_parameter_ids.len();
+    let dimension = p + model.eta_ids.len() + usize::from(seeding.fixed_direction.is_some());
+    let max_order = seeding.max_order;
+    let truncate = move |dual: HigherOrderDual| {
+        if max_order == 3 {
+            dual.truncate_to_third_order()
+        } else {
+            dual
+        }
+    };
+    kernel_loops::run_lumped(
+        model,
+        subject,
+        |groups| {
+            let (indices, plans) = group_masks(model, groups);
+            let (a, b, c) = (indices.clone(), indices.clone(), indices);
+            Ok(LumpedSeeder {
+                plans,
+                maps: Box::new(move |g| {
+                    let (mut fixed, mut random) =
+                        model.joint_higher_order_seeds_masked(eta, seeding, &a[g])?;
+                    for value in fixed.values_mut().chain(random.values_mut()) {
+                        *value = truncate(value.clone());
+                    }
+                    model.extend_fixed_with_covariates(&mut fixed);
+                    Ok((fixed, random))
+                }),
+                baseline: Box::new(move |g| {
+                    if model.initial_state.is_empty() {
+                        return Ok(Vec::new());
+                    }
+                    let (fixed, random) =
+                        model.joint_higher_order_seeds_masked(eta, seeding, &b[g])?;
+                    let amounts = model
+                        .with_transform_masked_definitions(&b[g])
+                        .initial_state_forward(&fixed, &random, dimension)?;
+                    Ok(amounts
+                        .into_iter()
+                        .map(|amount| amount.map(truncate))
+                        .collect())
+                }),
+                context: Box::new(move |g| {
+                    dose_events::styles::masked_higher_order(model, eta, &c[g], seeding)
+                }),
+                zero: HigherOrderDual::constant_through_order_graded(
+                    0.0,
+                    dimension,
+                    max_order,
+                    p,
+                    seeding.policy,
+                ),
+            })
+        },
+        None,
+    )
 }
 
 #[cfg(test)]

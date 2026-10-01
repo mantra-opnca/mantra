@@ -44,17 +44,18 @@ fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => Ok(()),
         _ => Err(MantraError::Unsupported(
-            "occasion-aware likelihood and derivative execution is only implemented for the \
-one-compartment analytical and generic_ode kernels (issue #52 Stage 2); value-only execution \
-(simulation, output traces) also covers Michaelis-Menten, zero-order elimination, mammillary and \
-matrix-exponential kernels (issue #100)"
+            "this occasion-aware pass is only implemented for the one-compartment analytical and \
+generic_ode kernels (issue #52 Stage 2); the second-order pass (Laplace, joint Jacobian, fit) and \
+value execution also cover Michaelis-Menten, zero-order elimination, mammillary and \
+matrix-exponential kernels and integer-stage transit absorption (issue #100)"
                 .into(),
         )),
     }
 }
 
-/// The kernels whose *value-only* occasion-aware execution exists (issue #100). The derivative
-/// orders keep [`require_supported_kernel`]'s narrower set.
+/// The kernels whose occasion-aware value execution exists (issue #100). The second-order pass
+/// covers the same set on the full derivative scope; the other passes keep
+/// [`require_supported_kernel`]'s narrower set.
 pub(crate) fn require_value_kernel(model: &ExecutableModelPlan) -> Result<()> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_)
@@ -63,12 +64,11 @@ pub(crate) fn require_value_kernel(model: &ExecutableModelPlan) -> Result<()> {
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
         | CompiledComponent::MatrixExponential(_)
         | CompiledComponent::MammillaryLinear(_) => Ok(()),
-        CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
-            "occasion-aware execution of transit_absorption_linear is not implemented: its state \
-is a dose history evaluated by superposition under one fixed parameter set, which has no \
-carry-over across an occasion's parameter switch (issue #100)"
-                .into(),
-        )),
+        // The absorption history is carried as explicit stage amounts, which needs a fixed
+        // integer stage count.
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            crate::staged_absorption::stage_count(model).map(|_| ())
+        }
     }
 }
 
@@ -117,63 +117,6 @@ supplied to split_latent"
         .map(|g| &latent[period_base + g * s..period_base + (g + 1) * s])
         .collect();
     Ok((eta, kappa_by_group, period_by_group))
-}
-
-/// Builds the [`crate::occasions::OccasionDrive`] a closed-form kernel loop needs to run under
-/// occasion and period draws (issue #100): dose contexts per occasion group, the kernel's own
-/// parameter tuple per (occasion group, period group) through `to_params` (which receives the
-/// seeded fixed and random maps), and the baseline state per pair.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn occasion_drive<'s, P>(
-    model: &'s ExecutableModelPlan,
-    schedule: &'s SubjectOccasionSchedule,
-    period_schedule: Option<&'s SubjectPeriodSchedule>,
-    eta: &'s [f64],
-    kappa_by_group: &'s [&'s [f64]],
-    period_by_group: &'s [&'s [f64]],
-    group: &'s [f64],
-    to_params: impl Fn(
-            &std::collections::BTreeMap<mantra_types::SemanticId, ForwardValue>,
-            &std::collections::BTreeMap<mantra_types::SemanticId, ForwardValue>,
-        ) -> Result<P>
-        + 's,
-) -> Result<crate::occasions::OccasionDrive<'s, ForwardValue, P>> {
-    if model.resolves_doses_at_execution() && model.period_dimension() > 0 {
-        return Err(MantraError::Unsupported(
-            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
-together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
-per occasion group, not per (occasion, period) pair"
-                .into(),
-        ));
-    }
-    const EMPTY: &[f64] = &[];
-    let kappa = move |g: usize| -> &'s [f64] { kappa_by_group.get(g).copied().unwrap_or(EMPTY) };
-    let period = move |g: usize| -> &'s [f64] { period_by_group.get(g).copied().unwrap_or(EMPTY) };
-    let contexts = crate::occasions::group_dose_contexts(schedule.group_count(), |g| {
-        if !model.resolves_doses_at_execution() {
-            return Ok(None);
-        }
-        let (fixed, random) = model.seeds_with_latents_value(eta, kappa(g), period(0), group)?;
-        Ok(Some(dose_events::DoseContext::new(fixed, random, 0)))
-    })?;
-    Ok(crate::occasions::OccasionDrive {
-        schedule,
-        period_schedule,
-        contexts,
-        params: Box::new(move |g, pg| {
-            let (fixed, random) =
-                model.seeds_with_latents_value(eta, kappa(g), period(pg), group)?;
-            to_params(&fixed, &random)
-        }),
-        baseline: Box::new(move |g, pg| {
-            model.initial_state_with_kappa_and_period_and_group_value(
-                eta,
-                kappa(g),
-                period(pg),
-                group,
-            )
-        }),
-    })
 }
 
 /// Occasion-aware value-only simulation (issue #52 Stage 2 phase 3b): the one-compartment
@@ -583,165 +526,33 @@ extravascular dose"
                 probes,
             )
         }
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            require_no_series_covariates(model)?;
-            let mut drive = occasion_drive(
+        CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::MatrixExponential(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => {
+            // One loop per kernel, shared with the second-order pass; only the seeding differs.
+            let seeder = crate::occasion_kernel_loops::ValueSeeder {
                 model,
-                schedule,
-                period_schedule,
-                eta,
-                &kappa_by_group,
-                &period_by_group,
-                group,
-                |fixed, random| {
-                    Ok(crate::michaelis_menten::unpack(
-                        model.michaelis_menten_values_forward(fixed, random)?,
-                    ))
+                latents: crate::occasion_kernel_loops::Latents {
+                    eta,
+                    kappa_by_group: &kappa_by_group,
+                    period_by_group: &period_by_group,
+                    group,
                 },
-            )?;
-            let placeholder = ForwardValue::constant(0.0, 0);
-            let predictions = crate::michaelis_menten::simulate_subject_forward_with_occasion(
-                model,
-                subject,
-                placeholder.clone(),
-                placeholder.clone(),
-                placeholder,
-                &[],
-                None,
-                probes,
-                Some(&mut drive),
-            )?;
-            let mut predictions: Vec<Prediction> =
-                predictions.into_iter().map(|(p, _)| p).collect();
-            crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
-            Ok(predictions)
-        }
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            require_no_series_covariates(model)?;
-            let mut drive = occasion_drive(
-                model,
-                schedule,
-                period_schedule,
-                eta,
-                &kappa_by_group,
-                &period_by_group,
-                group,
-                |fixed, random| {
-                    Ok(crate::zero_order_elimination::unpack(
-                        model.zero_order_elimination_values_forward(fixed, random)?,
-                    ))
-                },
-            )?;
-            let placeholder = ForwardValue::constant(0.0, 0);
-            let predictions =
-                crate::zero_order_elimination::simulate_subject_forward_with_occasion(
-                    model,
-                    subject,
-                    placeholder.clone(),
-                    placeholder,
-                    &[],
-                    None,
-                    probes,
-                    Some(&mut drive),
-                )?;
-            let mut predictions: Vec<Prediction> =
-                predictions.into_iter().map(|(p, _)| p).collect();
-            crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
-            Ok(predictions)
-        }
-        CompiledComponent::MatrixExponential(_) => {
-            require_no_series_covariates(model)?;
-            let mut drive = occasion_drive(
-                model,
-                schedule,
-                period_schedule,
-                eta,
-                &kappa_by_group,
-                &period_by_group,
-                group,
-                |fixed, random| Ok((fixed.clone(), random.clone())),
-            )?;
-            let none = std::collections::BTreeMap::new();
-            let predictions = crate::matrix_exponential::simulate_subject_forward_with_occasion(
-                model,
-                subject,
-                &none,
-                &none,
-                None,
-                probes,
-                Some(&mut drive),
-            )?;
-            let mut predictions: Vec<Prediction> =
-                predictions.into_iter().map(|(p, _)| p).collect();
-            crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
-            Ok(predictions)
-        }
-        CompiledComponent::MammillaryLinear(kernel) => {
-            require_no_series_covariates(model)?;
-            let mut drive = occasion_drive(
-                model,
-                schedule,
-                period_schedule,
-                eta,
-                &kappa_by_group,
-                &period_by_group,
-                group,
-                |fixed, random| {
-                    Ok(crate::mammillary::unpack(
-                        model.mammillary_values_forward(fixed, random)?,
-                        kernel,
-                    ))
-                },
-            )?;
-            let placeholder = ForwardValue::constant(0.0, 0);
-            let unused = |_: &crate::ActiveCovariates| -> Result<crate::mammillary::MammillaryParams<ForwardValue>> {
-                Err(MantraError::Validation(
-                    "series-backed covariates are not supported under occasion-aware execution"
-                        .into(),
-                ))
             };
-            let predictions = crate::mammillary::simulate_subject_forward_with_occasion(
+            let rows = crate::occasion_kernel_loops::run_closed_form_kernel(
                 model,
                 subject,
-                placeholder.clone(),
-                placeholder,
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                &[],
-                None,
-                Vec::new(),
-                Vec::new(),
-                crate::ActiveCovariates {
-                    numeric: model.resolved_covariates.clone(),
-                    categorical: std::collections::BTreeMap::new(),
-                },
-                &unused,
+                schedule,
+                period_schedule,
+                &seeder,
                 probes,
-                Some(&mut drive),
             )?;
-            let mut predictions: Vec<Prediction> =
-                predictions.into_iter().map(|(p, _)| p).collect();
+            let mut predictions: Vec<Prediction> = rows.into_iter().map(|(p, _)| p).collect();
             crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
             Ok(predictions)
         }
-        _ => unreachable!("require_value_kernel already rejected every other kernel"),
-    }
-}
-
-/// Series-backed covariates change a kernel's parameters mid-run through the kernel's own
-/// breakpoint queue, which the occasion drive does not thread; reject rather than ignore them.
-fn require_no_series_covariates(model: &ExecutableModelPlan) -> Result<()> {
-    if model.series_backed_covariates.is_empty()
-        && model.series_backed_categorical_covariates.is_empty()
-        && model.has_covariate_occurred_series.is_empty()
-    {
-        Ok(())
-    } else {
-        Err(MantraError::Unsupported(
-            "occasion-aware execution on this kernel does not support series-backed covariates"
-                .into(),
-        ))
     }
 }
 
@@ -1059,6 +870,49 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group(
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
+    if crate::occasion_kernel_loops::covers(model) {
+        // Issue #100: the closed-form kernels run their own forward loop at the global width
+        // (exact carry-over); a truncated scope would need per-kernel dropped-block bookkeeping.
+        if !matches!(scope, DerivativeScope::Full) {
+            return Err(MantraError::Unsupported(
+                "the truncated occasion derivative scopes (block elimination, washout, lookahead) \
+are implemented for the one-compartment analytical and generic_ode kernels only; this kernel runs \
+the full global-width pass (issue #100)"
+                    .into(),
+            ));
+        }
+        if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
+            return Err(MantraError::Unsupported(
+                "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
+together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
+per occasion group, not per (occasion, period) pair"
+                    .into(),
+            ));
+        }
+        let (eta, kappa_by_group, period_by_group) =
+            split_latent(model, schedule, period_schedule, latent)?;
+        if group.len() != model.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                model.group_dimension()
+            )));
+        }
+        return crate::occasion_kernel_loops::second_order_pass(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            crate::occasion_kernel_loops::Latents {
+                eta,
+                kappa_by_group: &kappa_by_group,
+                period_by_group: &period_by_group,
+                group,
+            },
+            latent.len(),
+            fixed_dim,
+        );
+    }
     require_supported_kernel(model)?;
     if fixed_dim > 0 && !matches!(scope, DerivativeScope::Full) {
         return Err(MantraError::Unsupported(

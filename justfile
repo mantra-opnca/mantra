@@ -85,6 +85,14 @@ derived-metrics:
 output-traces:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/output_traces_evidence.py .
 
+# Issue #100: parameter recovery through the occasion-aware fit and through lumped group etas on the
+# Michaelis-Menten, zero-order, mammillary, matrix-exponential and transit kernels, each with a naive
+# control, rendered into validation/occasion_kernels/README.md. Fits five models three ways, so it
+# stays on demand (about a minute release-built) rather than in `just validation`.
+occasion-kernels:
+    cargo run -q --release -p mantra-fit --example occasion_kernel_recovery_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_occasion_kernel_recovery.py .
+
 # Decision-analysis evidence (issue #66): authors the fixtures, runs every case through the real
 # `mantra design` CLI, checks the results against an independent closed-form reference and
 # regenerates the figures and validation/decision/README.md. A few seconds; needs the release

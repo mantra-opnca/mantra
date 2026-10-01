@@ -3779,18 +3779,32 @@ pub fn dose_values_supported(kernel: &CompiledComponent) -> bool {
 /// derivative orders share this compile-time gate; a kernel whose derivative orders are not
 /// implemented is rejected explicitly by each derivative entry point.
 const OCCASION_KERNELS: &str = "one-compartment analytical, Michaelis-Menten, zero-order \
-elimination, mammillary, matrix-exponential and generic_ode";
+elimination, mammillary, matrix-exponential, generic_ode and integer-stage transit_absorption_linear";
+
+/// The largest integer transit stage count `transit_absorption_linear` executes under occasion and
+/// period draws (issue #100). Under a parameter switch the absorption history must be carried as an
+/// explicit state, one amount per stage, and the kernel then advances a dense `(1 + P + N)`-square
+/// system with a matrix exponential; past this the cost grows with the cube of the stage count.
+pub const MAX_TRANSIT_STAGES_UNDER_OCCASIONS: usize = 16;
 
 fn kernel_supports_occasion_execution(kernel: &CompiledComponent) -> bool {
-    matches!(
-        kernel,
+    match kernel {
         CompiledComponent::OneCompartmentLinear(_)
-            | CompiledComponent::GenericOde(_)
-            | CompiledComponent::OneCompartmentMichaelisMenten(_)
-            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-            | CompiledComponent::MammillaryLinear(_)
-            | CompiledComponent::MatrixExponential(_)
-    )
+        | CompiledComponent::GenericOde(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::MatrixExponential(_) => true,
+        // An integer, fixed transit has a finite absorption state (the stage amounts); a fitted
+        // continuous shape and a chain longer than the cap do not execute.
+        CompiledComponent::TransitAbsorptionLinear(transit) => {
+            let CompiledAbsorptionModel::Transit { n, .. } = &transit.absorption;
+            matches!(n, CompiledTransitShape::Fixed(value)
+                if value.fract() == 0.0
+                    && *value >= 1.0
+                    && *value <= MAX_TRANSIT_STAGES_UNDER_OCCASIONS as f64)
+        }
+    }
 }
 
 /// A human-readable kernel kind name for error messages (issue #52 Stage 2's occasion-execution
@@ -12283,7 +12297,12 @@ with {{\"op\":\"sigma\",\"id\":\"{id}\",\"form\":\"scale\"}} (or \"variance\") â
 }
 
 /// One cell of `covariance` in `form`. `sd` on a non-positive diagonal is an explicit error.
-fn omega_cell_value(covariance: &[Vec<f64>], i: usize, j: usize, form: OmegaForm) -> Result<f64> {
+pub fn omega_cell_value(
+    covariance: &[Vec<f64>],
+    i: usize,
+    j: usize,
+    form: OmegaForm,
+) -> Result<f64> {
     match form {
         OmegaForm::Variance => Ok(covariance[i][j]),
         OmegaForm::Sd => {
@@ -14396,6 +14415,15 @@ compartments were declared. Use generic_ode instead, which solves this structure
         };
         if (occasion.is_some() || period.is_some()) && !kernel_supports_occasion_execution(&kernel)
         {
+            if matches!(kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
+                return Err(MantraError::Unsupported(format!(
+                    "transit_absorption_linear executes under occasion- and period-level random \
+effects only with a fixed integer number of transit stages between 1 and \
+{MAX_TRANSIT_STAGES_UNDER_OCCASIONS}: the absorption history is carried across an occasion's \
+parameter switch as one amount per stage, which a fitted continuous shape (a Gamma density) or a \
+longer chain cannot provide (issue #100)"
+                )));
+            }
             return Err(MantraError::Unsupported(format!(
                 "occasion- and period-level random-effect execution is only implemented for the \
 {OCCASION_KERNELS} kernels (issues #52, #81, #100); this package compiles a {} kernel",
@@ -19988,7 +20016,7 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
     /// the width from) or both maps are empty (`eta`-only evaluation, e.g. compile()'s own
     /// zero-point self-check, or a model that reads neither) â€” a provable no-op for every existing
     /// caller until `with_covariates`/`with_mixture_class` is used.
-    fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
+    pub fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
         if self.resolved_covariates.is_empty()
             && self.resolved_mixture_class.is_empty()
             && self.omega_leaf_values.is_empty()
@@ -21949,23 +21977,50 @@ mod tests {
     }
 
     #[test]
-    fn occasion_level_block_is_rejected_only_for_the_dose_history_kernel() {
-        // Transit absorption is a dose-history superposition with no carry-over across an
-        // occasion's parameter switch: still an explicit, kernel-named compile-time rejection.
+    fn occasion_level_block_needs_a_finite_absorption_state_for_the_dose_history_kernel() {
+        // Transit absorption carries its dose history across an occasion's parameter switch as one
+        // amount per stage, so an integer, fixed stage count compiles ...
         let value = with_synthetic_occasion_block(include_bytes!(
             "../../../fixtures/one_compartment_transit_fixed_n.model.json"
         ));
-        let package = load_value(&value).unwrap().package;
-        // The package still validates; only execution is rejected.
-        assert!(package.validate().is_ok());
-        let error = package.compile().unwrap_err().to_string();
-        assert!(
-            error.contains("only implemented for the")
-                && error.contains("transit_absorption_linear"),
-            "{error}"
-        );
-        // Every other kernel (value-only for all but the one-compartment analytical and
-        // generic_ode ones, issue #100) compiles an occasion block.
+        let plan = load_value(&value).unwrap().package.compile().unwrap();
+        assert_eq!(plan.kappa_dimension(), 1);
+        // ... and a fitted continuous shape (no finite state), a chain past the cap or a fractional
+        // count is an explicit, kernel-named compile-time rejection.
+        for (label, shape) in [
+            ("continuous", serde_json::json!("NN_i")),
+            (
+                "long chain",
+                serde_json::json!(f64::from(MAX_TRANSIT_STAGES_UNDER_OCCASIONS as u32 + 1)),
+            ),
+            ("fractional", serde_json::json!(2.5)),
+        ] {
+            let mut value = with_synthetic_occasion_block(include_bytes!(
+                "../../../fixtures/one_compartment_transit_fixed_n.model.json"
+            ));
+            value["scientific_model"]["components"][0]["absorption"]["n"] = shape;
+            if label == "continuous" {
+                value["scientific_model"]["parameters"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(
+                        serde_json::json!({"id": "NN", "value": 3.5, "unit": {"symbol": "1"},
+                        "domain": "positive", "role": "structural"}),
+                    );
+                value["scientific_model"]["individual_parameters"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!({"id": "NN_i", "unit": {"symbol": "1"},
+                        "expression": {"op": "fixed", "id": "NN"}}));
+            }
+            let package = load_value(&value).unwrap().package;
+            let error = package.compile().unwrap_err().to_string();
+            assert!(
+                error.contains("transit_absorption_linear") && error.contains("integer number"),
+                "{label}: {error}"
+            );
+        }
+        // Every other kernel (issue #100) compiles an occasion block.
         let supported: [&[u8]; 6] = [
             include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
             include_bytes!(

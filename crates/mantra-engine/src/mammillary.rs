@@ -121,6 +121,30 @@ enum ResolvedPathway<T: DualNumber> {
     Zero { fraction: T, duration: T, lag: T },
 }
 
+/// One absorption input of a [`ResolvedModel::Carried`] dose: `stage` is the absorption stage
+/// (`AbsorptionModel::stage_names` order) the amount is reported under, and `lag` is measured from
+/// the carried dose's own time (the boundary).
+struct CarriedPart<T: DualNumber> {
+    stage: usize,
+    input: CarriedInput<T>,
+}
+
+enum CarriedInput<T: DualNumber> {
+    /// First-order input of `amount` at `rate`. Committed from `lag`, it starts to decay only
+    /// `hold` later (the first-order share of a sequential dose waits for the zero-order phase).
+    First {
+        amount: T,
+        rate: T,
+        lag: T,
+        hold: T,
+    },
+    Zero {
+        amount: T,
+        duration: T,
+        lag: T,
+    },
+}
+
 /// A dose's absorption quantities, resolved **once at its nominal time** (issue #99 Part B): an
 /// event-supplied value as a constant, a literal, the shared individual value, or — for an
 /// event-scoped source — the value evaluated from the pre-dose amounts. Every quantity is a
@@ -143,6 +167,12 @@ enum ResolvedModel<T: DualNumber> {
         amount: T,
         bio: T,
         pathways: Vec<ResolvedPathway<T>>,
+    },
+    /// The part of an in-flight dose that remains at an occasion boundary, re-expressed as inputs
+    /// that start at the boundary with the dose's own frozen kinetics (issue #100): see
+    /// [`carry_dose`].
+    Carried {
+        parts: Vec<CarriedPart<T>>,
     },
     /// `k0ka` and `k0ka_star` (whose first-order `rate` is derived at resolve time).
     Sequential {
@@ -173,6 +203,15 @@ impl<T: DualNumber> ResolvedModel<T> {
                     }
                 }
             }
+            Self::Carried { parts } => {
+                for part in parts {
+                    match &mut part.input {
+                        CarriedInput::First { lag, .. } | CarriedInput::Zero { lag, .. } => {
+                            *lag = lag.add(shift)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -191,6 +230,17 @@ impl<T: DualNumber> ResolvedModel<T> {
                 .flat_map(|pathway| match pathway {
                     ResolvedPathway::First { lag, .. } => vec![lag.value()],
                     ResolvedPathway::Zero { lag, duration, .. } => {
+                        vec![lag.value(), lag.value() + duration.value()]
+                    }
+                })
+                .collect(),
+            Self::Carried { parts } => parts
+                .iter()
+                .flat_map(|part| match &part.input {
+                    CarriedInput::First { lag, hold, .. } => {
+                        vec![lag.value(), lag.value() + hold.value()]
+                    }
+                    CarriedInput::Zero { lag, duration, .. } => {
                         vec![lag.value(), lag.value() + duration.value()]
                     }
                 })
@@ -543,6 +593,218 @@ fn check_sequential<T: DualNumber>(
     Ok(())
 }
 
+/// The first-order part of a dose at `boundary`: what is left in the depot if it has started
+/// absorbing, else the whole amount with its start measured from the boundary.
+fn carry_first<T: DualNumber>(
+    stage: usize,
+    time: f64,
+    boundary: f64,
+    delivered: T,
+    rate: &T,
+    lag: &T,
+    hold: Option<&T>,
+) -> CarriedPart<T> {
+    let dimension = lag.dimension();
+    let zero = T::constant(0.0, dimension);
+    let input = match started_elapsed(boundary, time, lag) {
+        Some(elapsed) => match hold {
+            // A sequential dose still in its zero-order phase keeps its first-order share whole
+            // and waits out the rest of the phase; past it, the share has begun to decay.
+            Some(duration) if elapsed.value() < duration.value() => CarriedInput::First {
+                amount: delivered,
+                rate: rate.clone(),
+                lag: zero,
+                hold: duration.subtract(&elapsed),
+            },
+            _ => {
+                let waited = hold.map_or(elapsed.clone(), |duration| elapsed.subtract(duration));
+                CarriedInput::First {
+                    amount: delivered.multiply(&rate.multiply(&waited).scale(-1.0).exp()),
+                    rate: rate.clone(),
+                    lag: zero.clone(),
+                    hold: zero,
+                }
+            }
+        },
+        None => CarriedInput::First {
+            amount: delivered,
+            rate: rate.clone(),
+            lag: lag.clone().add_scalar_owned(time - boundary),
+            hold: hold.cloned().unwrap_or(zero),
+        },
+    };
+    CarriedPart { stage, input }
+}
+
+/// The zero-order part of a dose at `boundary`: the remaining reservoir over the remaining
+/// duration (nothing once the phase is over), else the whole input with its start from the boundary.
+fn carry_zero<T: DualNumber>(
+    stage: usize,
+    time: f64,
+    boundary: f64,
+    delivered: T,
+    duration: &T,
+    lag: &T,
+) -> Option<CarriedPart<T>> {
+    let dimension = lag.dimension();
+    let input = match started_elapsed(boundary, time, lag) {
+        Some(elapsed) if elapsed.value() < duration.value() => CarriedInput::Zero {
+            amount: delivered
+                .multiply(&T::constant(1.0, dimension).subtract(&elapsed.divide(duration))),
+            duration: duration.subtract(&elapsed),
+            lag: T::constant(0.0, dimension),
+        },
+        Some(_) => return None,
+        None => CarriedInput::Zero {
+            amount: delivered,
+            duration: duration.clone(),
+            lag: lag.clone().add_scalar_owned(time - boundary),
+        },
+    };
+    Some(CarriedPart { stage, input })
+}
+
+/// Re-expresses a dose as the inputs that remain at an occasion boundary. Each keeps the rate,
+/// duration and start the dose resolved at its own nominal time (a dose's kinetics are frozen at
+/// the occasion it was given in); only the disposition they feed changes at the boundary. A
+/// first-order depot's remaining content is a fresh first-order input at the boundary, a zero-order
+/// reservoir a shorter one at the same rate, and a sequential dose its two phases, so the carried
+/// dose reproduces the original's input after the boundary exactly, and its amounts carry the
+/// original's derivatives through the elapsed time.
+fn carry_dose<T: DualNumber>(dose: &ResolvedDose<T>, boundary: f64) -> ResolvedDose<T> {
+    let (time, one) = (dose.time, |t: &T| T::constant(1.0, t.dimension()));
+    let mut parts = Vec::new();
+    match &dose.model {
+        ResolvedModel::FirstOrder {
+            amount,
+            rate,
+            lag,
+            bio,
+        } => parts.push(carry_first(
+            0,
+            time,
+            boundary,
+            amount.multiply(bio),
+            rate,
+            lag,
+            None,
+        )),
+        ResolvedModel::ZeroOrder {
+            amount,
+            duration,
+            lag,
+            bio,
+        } => parts.extend(carry_zero(
+            0,
+            time,
+            boundary,
+            amount.multiply(bio),
+            duration,
+            lag,
+        )),
+        ResolvedModel::Parallel {
+            amount,
+            bio,
+            pathways,
+        } => {
+            let delivered = amount.multiply(bio);
+            for (index, pathway) in pathways.iter().enumerate() {
+                match pathway {
+                    ResolvedPathway::First {
+                        fraction,
+                        rate,
+                        lag,
+                    } => parts.push(carry_first(
+                        index,
+                        time,
+                        boundary,
+                        delivered.multiply(fraction),
+                        rate,
+                        lag,
+                        None,
+                    )),
+                    ResolvedPathway::Zero {
+                        fraction,
+                        duration,
+                        lag,
+                    } => parts.extend(carry_zero(
+                        index,
+                        time,
+                        boundary,
+                        delivered.multiply(fraction),
+                        duration,
+                        lag,
+                    )),
+                }
+            }
+        }
+        ResolvedModel::Sequential {
+            amount,
+            fraction,
+            duration,
+            rate,
+            lag,
+            bio,
+        } => {
+            let delivered = amount.multiply(bio);
+            parts.extend(carry_zero(
+                0,
+                time,
+                boundary,
+                delivered.multiply(fraction),
+                duration,
+                lag,
+            ));
+            parts.push(carry_first(
+                1,
+                time,
+                boundary,
+                delivered.multiply(&one(fraction).subtract(fraction)),
+                rate,
+                lag,
+                Some(duration),
+            ));
+        }
+        // Already carried across an earlier boundary: carry what remains of its parts.
+        ResolvedModel::Carried { parts: earlier } => {
+            for part in earlier {
+                match &part.input {
+                    CarriedInput::First {
+                        amount,
+                        rate,
+                        lag,
+                        hold,
+                    } => parts.push(carry_first(
+                        part.stage,
+                        time,
+                        boundary,
+                        amount.clone(),
+                        rate,
+                        lag,
+                        (hold.value() > 0.0).then_some(hold),
+                    )),
+                    CarriedInput::Zero {
+                        amount,
+                        duration,
+                        lag,
+                    } => parts.extend(carry_zero(
+                        part.stage,
+                        time,
+                        boundary,
+                        amount.clone(),
+                        duration,
+                        lag,
+                    )),
+                }
+            }
+        }
+    }
+    ResolvedDose {
+        time: boundary,
+        model: ResolvedModel::Carried { parts },
+    }
+}
+
 fn positive_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
     let elapsed = T::constant(time - dose_time, lag.dimension()).subtract_owned(lag);
     (elapsed.value() > 0.0).then_some(elapsed)
@@ -636,6 +898,40 @@ fn absorption_response<T: DualNumber>(
             };
             let delivered = amount.multiply(bio);
             modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &delivered, duration))
+        }
+        ResolvedModel::Carried { parts } => {
+            let mut total = zero.clone();
+            for part in parts {
+                match &part.input {
+                    CarriedInput::First {
+                        amount,
+                        rate,
+                        lag,
+                        hold,
+                    } => {
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
+                            let first_elapsed = elapsed.subtract(hold);
+                            if first_elapsed.value() > 0.0 {
+                                total = total.add(&modal_sum(&|lambda, _| {
+                                    Ok(modal_first_order(lambda, &first_elapsed, amount, rate))
+                                })?);
+                            }
+                        }
+                    }
+                    CarriedInput::Zero {
+                        amount,
+                        duration,
+                        lag,
+                    } => {
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
+                            total = total.add(&modal_sum(&|lambda, _| {
+                                modal_zero_order(lambda, &elapsed, amount, duration)
+                            })?);
+                        }
+                    }
+                }
+            }
+            Ok(total)
         }
         ResolvedModel::Parallel {
             amount,
@@ -785,6 +1081,40 @@ fn absorption_stage_amounts<T: DualNumber>(
                                 let path = delivered.multiply(fraction);
                                 stages[index] = stages[index]
                                     .add(&zero_order_remaining(&path, &elapsed, duration, &zero));
+                            }
+                        }
+                    }
+                }
+            }
+            ResolvedModel::Carried { parts } => {
+                for part in parts {
+                    match &part.input {
+                        CarriedInput::First {
+                            amount,
+                            rate,
+                            lag,
+                            hold,
+                        } => {
+                            if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                                // Committed from the start, decaying only after the hold.
+                                let left = if elapsed.value() <= hold.value() {
+                                    amount.clone()
+                                } else {
+                                    amount.multiply(
+                                        &rate.multiply(&elapsed.subtract(hold)).scale(-1.0).exp(),
+                                    )
+                                };
+                                stages[part.stage] = stages[part.stage].add(&left);
+                            }
+                        }
+                        CarriedInput::Zero {
+                            amount,
+                            duration,
+                            lag,
+                        } => {
+                            if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                                stages[part.stage] = stages[part.stage]
+                                    .add(&zero_order_remaining(amount, &elapsed, duration, &zero));
                             }
                         }
                     }
@@ -1544,13 +1874,6 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             ))
         }
     };
-    if occasion.is_some() && absorption.is_some() {
-        return Err(MantraError::Unsupported(
-            "occasion-aware mammillary execution does not support absorption-model dosing: its \
-state is a dose history, which has no carry-over across an occasion's parameter switch (issue #100)"
-                .into(),
-        ));
-    }
     let lowered = if absorption.is_some() {
         // Absorption histories consume the unified dose record directly; series events carry no
         // state action and are consumed by occasion rules, exactly as in lowered execution.
@@ -1688,6 +2011,35 @@ state is a dose history, which has no carry-over across an occasion's parameter 
             // The interval ending at the boundary was integrated under the outgoing pair; reseed
             // the structural values and baseline for the incoming one.
             active = (group, period);
+            if occasion.is_some() && absorption.is_some() {
+                // An absorption model's state is its dose history under one disposition. Fold what
+                // every dose has put into the disposition so far into the state vector, and
+                // re-express each live dose as the inputs that remain (frozen kinetics, issue
+                // #100), so the incoming occasion's disposition continues from exactly here.
+                let boundary = step.time.value;
+                let (eigenvalues, projectors) = mammillary_spectral_decomposition(
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
+                for row in 0..state.compartments.len() {
+                    let mut amount = state.compartments[row].clone();
+                    for dose in &dose_histories {
+                        amount = amount.add(&absorption_response(
+                            dose,
+                            boundary,
+                            &eigenvalues,
+                            &projectors,
+                            row,
+                        )?);
+                    }
+                    state.compartments[row] = amount;
+                }
+                dose_histories = dose_histories
+                    .iter()
+                    .map(|dose| carry_dose(dose, boundary))
+                    .collect();
+            }
             if let Some(drive) = occasion.as_mut() {
                 (
                     central_clearance,

@@ -988,13 +988,51 @@ See `validation/covariates/README.md` (Stage 1) and `validation/covariates_time_
 
 **Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
 covariance, and zero-point evaluation check), and hash. `compile()` populates `occasion_block` for
-the analytical one-compartment kernel, `generic_ode`, and (value-only execution: simulation and
-output traces, issue #100) the Michaelis-Menten, zero-order-elimination, `mammillary_linear`
-(direct and depot dosing) and `matrix_exponential` kernels; the derivative orders, Laplace,
-information and fit stay explicit, kernel-named rejections for the value-only kernels.
-`transit_absorption_linear` and absorption-model dosing on `mammillary_linear` return an explicit
-unsupported error: their state is a dose history evaluated by superposition under one parameter
-set, which has no carry-over across an occasion's parameter switch. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
+the analytical one-compartment kernel, `generic_ode`, and (issue #100) the Michaelis-Menten,
+zero-order-elimination, `mammillary_linear` (direct and depot dosing) and `matrix_exponential`
+kernels. Those four run their own forward loop under an occasion drive that integrates each
+interval under the outgoing (occasion, period) pair's parameters and reseeds at the boundary, so a
+value run, the second-order pass (gradient and Hessian over `[fixed_log; eta; kappa per group;
+period per group; group]`, which is what Laplace, the joint Jacobian, information, fit and fitted
+`conditional_modes` are built from) and the output trace share one loop and differ in seeding only.
+The second-order pass runs at the subject's global width (the `Full` derivative scope, exact
+carry-over); the truncated scopes (block elimination, washout, lookahead) drop carried derivative
+blocks by per-kernel state bookkeeping and stay explicit rejections for these four kernels.
+Series-backed covariates under occasion execution of these kernels are rejected rather than
+ignored.
+
+*Transit absorption under occasion draws (issue #100).* The ordinary transit kernel keeps no
+absorption state (a closed-form sum of Erlang convolutions over the dose history under one
+parameter set), so it has nothing to hand to the next occasion. An integer, fixed stage count `N`
+(1 to `MAX_TRANSIT_STAGES_UNDER_OCCASIONS`, currently 16) is a chain of first-order compartments,
+so under an occasion or period drive the component runs as one linear system over `[central,
+peripherals, stage_1..stage_N]` (`mantra_engine::staged_absorption`): a dose adds `F * amount` to
+the first stage, each boundary swaps the system matrix and carries every amount across it, and one
+loop serves every derivative order. **Semantics:** amounts already in the chain follow the
+incoming occasion's `ktr` (a rate constant of the chain's compartments, exactly as a depot's rate
+constant is), which is the model a `generic_ode` stage chain with occasion effects on `ktr` states;
+freezing each dose's `ktr` at its dose time would be a different model. The `generic_ode` chain is
+the independent oracle, and with equal draws in every occasion the chain reproduces the ordinary
+closed-form kernel. A fitted continuous shape (a Gamma density, no finite stage state), a fractional
+`n` and a chain above the cap are compile-time rejections by kernel name. Infusions into a transit
+input, a partial `reset` and a model-sourced lag are rejected as in the ordinary kernel and the
+occasion dose rules.
+
+*Absorption-model dosing on `mammillary_linear` under occasion draws (issue #100).* Here each dose
+carries its own rate, lag and duration, resolved once at its nominal time (often event-supplied), so
+the semantics are **frozen at dose**: a dose keeps the kinetics of the occasion it was given in, and
+only the disposition it feeds changes at a boundary. The carry-over is exact and needs no new state
+dimension. At a boundary the contribution of every dose so far is folded into the disposition state
+vector, and each live dose is re-expressed as the inputs that remain: a first-order depot's
+remaining content is a fresh first-order input at the boundary with the same rate, a zero-order
+reservoir a shorter input at the same rate, a `parallel` dose one such input per pathway, a
+`k0ka`/`k0ka_star` dose its zero-order remainder plus its first-order share (held until the phase
+ends, or already decaying), and a dose still inside its lag keeps its start. The carried inputs
+reproduce the original's input after the boundary exactly and carry its derivatives through the
+elapsed time, and stage reads (`absorption`, `absorption_zero`, ...) are preserved. The independent
+oracle is a fine-step RK4 of the disposition driven by every dose's own frozen input. A transit
+stage chain is the one place this document uses compartmental semantics instead, because the
+transit rate is a single per-subject parameter rather than a per-dose value. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
 `mantra fit-occasion` surface occasion-aware population evaluation, kappa shrinkage diagnostics,
 and fitting (issue #52 Stage 4) — see `validation/iov/README.md` for the full staged history.
 
@@ -1043,7 +1081,12 @@ group shares one fitted variance (`compile()` cross-checks that the tie, when de
 every group).
 
 **Execution status.** Masked-eta execution and its sensitivities reach every derivative order for
-the one-compartment analytical kernel except the raw first-order
+the one-compartment analytical kernel and (issue #100) the Michaelis-Menten, zero-order-elimination,
+`mammillary_linear` (every dosing mode), `matrix_exponential` and integer-stage transit kernels,
+whose own forward loops run under the lumped schedule and reseed with the masked seeds of the
+incoming group at each boundary (`generic_ode` stays an explicit rejection under `iov_lumped`;
+model-sourced `dose_values` with `iov_lumped` remain one-compartment
+only, above), except the raw first-order
 `simulate_subject_with_sensitivities`, which stays guarded (occasion-block models reject it too).
 `conditional_nll_gradient` and `subject_data_fisher_information` dispatch to the masked first-order
 path, so `EtaOptimizerMode::FisherScoring` runs on an `iov_lumped` model (issue #192). Every `mantra fit`

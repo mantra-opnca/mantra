@@ -1,0 +1,505 @@
+//! Occasion-aware execution of the closed-form kernels beyond the one-compartment analytical one
+//! (issue #100): Michaelis-Menten, zero-order elimination, `mammillary_linear` (direct and depot
+//! dosing), `matrix_exponential` and `transit_absorption_linear` with an integer number of stages
+//! (as an explicit stage chain, `crate::staged_absorption`).
+//!
+//! Each of those kernels already has one forward loop generic over the dual type `T`, which also
+//! takes an [`OccasionDrive`]: the loop integrates the interval ending at an occasion or period
+//! boundary under the outgoing pair's parameters and then reseeds parameters and baseline for the
+//! incoming one. What differs between a value run and a derivative run is only how the per-(occasion
+//! group, period group) parameter maps, baselines and dose contexts are *seeded*. A
+//! [`LatentSeeder`] supplies those, so the value run and the second-order pass share the loop and
+//! differ in their seeder alone: there is no second evaluator to drift from the first.
+//!
+//! The second-order seeder seeds each pair's maps at the pair's local `[fixed_log; eta; kappa;
+//! period; group]` coordinate and embeds them into the subject's global width through the pair's
+//! slot map. Embedding is a relabeling of derivative slots, which commutes with every operation a
+//! jet supports, so embedding the maps before evaluating the kernel's individual parameters is the
+//! same as embedding the evaluated parameters (the one-compartment pass embeds after; both are
+//! exact). Carried state keeps its derivative with respect to every earlier occasion's kappa because
+//! the whole loop runs at the one global width: this is the `Full` derivative scope. The truncated
+//! scopes drop carried derivative blocks by per-kernel state bookkeeping that these loops do not
+//! expose, and are an explicit rejection here.
+
+use std::collections::BTreeMap;
+
+use mantra_data::SubjectEvents;
+use mantra_model::{
+    CompiledComponent, DualNumber, ExecutableModelPlan, ForwardValue, SecondOrderDual,
+};
+use mantra_types::{MantraError, Result, SemanticId};
+
+use crate::dose_events::{self, DoseContext};
+use crate::occasions::{
+    group_dose_contexts, kappa_slot_map, period_slot_map_with_group, OccasionDrive,
+    SubjectOccasionSchedule, SubjectPeriodSchedule,
+};
+use crate::ode::{OccasionSecondOrderPass, OccasionSecondOrderRecord};
+use crate::Prediction;
+
+pub(crate) type Maps<T> = (BTreeMap<SemanticId, T>, BTreeMap<SemanticId, T>);
+
+/// What a kernel loop needs seeded per (occasion group, period group).
+pub(crate) trait LatentSeeder<T: DualNumber> {
+    /// The seeded `fixed` and `random` maps, at the subject's width.
+    fn maps(&self, group: usize, period: usize) -> Result<Maps<T>>;
+    fn baseline(&self, group: usize, period: usize) -> Result<Vec<Option<T>>>;
+    /// The dose-resolution context of an occasion group (`None` without `dose_values`).
+    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>>;
+    /// A zero at the subject's width: the placeholder a loop's own parameters start from before the
+    /// drive seeds the first pair.
+    fn zero(&self) -> T;
+    /// The plan the pair's individual parameters are evaluated against, when it is not the model
+    /// itself (`iov_lumped` evaluates an inactive group against transform-masked definitions).
+    fn plan(&self, _group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
+        None
+    }
+}
+
+/// The latent vector split the way every occasion pass splits it.
+pub(crate) struct Latents<'a> {
+    pub eta: &'a [f64],
+    pub kappa_by_group: &'a [&'a [f64]],
+    pub period_by_group: &'a [&'a [f64]],
+    pub group: &'a [f64],
+}
+
+const EMPTY: &[f64] = &[];
+
+impl Latents<'_> {
+    fn kappa(&self, group: usize) -> &[f64] {
+        self.kappa_by_group.get(group).copied().unwrap_or(EMPTY)
+    }
+
+    fn period(&self, group: usize) -> &[f64] {
+        self.period_by_group.get(group).copied().unwrap_or(EMPTY)
+    }
+}
+
+/// Value-only seeding (`ForwardValue` at width 0).
+pub(crate) struct ValueSeeder<'a> {
+    pub model: &'a ExecutableModelPlan,
+    pub latents: Latents<'a>,
+}
+
+impl LatentSeeder<ForwardValue> for ValueSeeder<'_> {
+    fn maps(&self, group: usize, period: usize) -> Result<Maps<ForwardValue>> {
+        let l = &self.latents;
+        self.model
+            .seeds_with_latents_value(l.eta, l.kappa(group), l.period(period), l.group)
+    }
+
+    fn baseline(&self, group: usize, period: usize) -> Result<Vec<Option<ForwardValue>>> {
+        let l = &self.latents;
+        self.model
+            .initial_state_with_kappa_and_period_and_group_value(
+                l.eta,
+                l.kappa(group),
+                l.period(period),
+                l.group,
+            )
+    }
+
+    fn context(&self, group: usize) -> Result<Option<DoseContext<ForwardValue>>> {
+        if !self.model.resolves_doses_at_execution() {
+            return Ok(None);
+        }
+        let l = &self.latents;
+        let (fixed, random) =
+            self.model
+                .seeds_with_latents_value(l.eta, l.kappa(group), l.period(0), l.group)?;
+        Ok(Some(DoseContext::new(fixed, random, 0)))
+    }
+
+    fn zero(&self) -> ForwardValue {
+        ForwardValue::constant(0.0, 0)
+    }
+}
+
+/// Second-order seeding at the subject's global width, with an optional leading block of
+/// `fixed_dim` fixed-effect coordinates seeded through their charts (`fixed_dim = 0` is the
+/// latent-only pass).
+pub(crate) struct SecondOrderSeeder<'a> {
+    pub model: &'a ExecutableModelPlan,
+    pub latents: Latents<'a>,
+    pub fixed_dim: usize,
+    pub width: usize,
+    pub kappa_groups: usize,
+    pub period_groups: usize,
+}
+
+impl SecondOrderSeeder<'_> {
+    fn slot_map(&self, group: usize, period: usize) -> Vec<usize> {
+        period_slot_map_with_group(
+            group,
+            period,
+            self.fixed_dim,
+            self.model.eta_dimension(),
+            self.model.kappa_dimension(),
+            self.kappa_groups,
+            self.model.period_dimension(),
+            self.period_groups,
+            self.model.group_dimension(),
+        )
+    }
+}
+
+impl LatentSeeder<SecondOrderDual> for SecondOrderSeeder<'_> {
+    fn maps(&self, group: usize, period: usize) -> Result<Maps<SecondOrderDual>> {
+        let l = &self.latents;
+        let (mut fixed, mut random) = if self.fixed_dim > 0 {
+            self.model
+                .joint_seeds_with_kappa_and_period_and_group_second_order(
+                    l.eta,
+                    l.kappa(group),
+                    l.period(period),
+                    l.group,
+                )?
+        } else {
+            self.model
+                .seeds_with_kappa_and_period_and_group_second_order(
+                    l.eta,
+                    l.kappa(group),
+                    l.period(period),
+                    l.group,
+                )?
+        };
+        let slots = self.slot_map(group, period);
+        for value in fixed.values_mut().chain(random.values_mut()) {
+            *value = value.embed(&slots, self.width);
+        }
+        Ok((fixed, random))
+    }
+
+    fn baseline(&self, group: usize, period: usize) -> Result<Vec<Option<SecondOrderDual>>> {
+        let l = &self.latents;
+        let local = if self.fixed_dim > 0 {
+            self.model
+                .joint_initial_state_with_kappa_and_period_and_group_second_order(
+                    l.eta,
+                    l.kappa(group),
+                    l.period(period),
+                    l.group,
+                )?
+        } else {
+            self.model
+                .initial_state_with_kappa_and_period_and_group_second_order(
+                    l.eta,
+                    l.kappa(group),
+                    l.period(period),
+                    l.group,
+                )?
+        };
+        let slots = self.slot_map(group, period);
+        Ok(local
+            .into_iter()
+            .map(|amount| amount.map(|dual| dual.embed(&slots, self.width)))
+            .collect())
+    }
+
+    fn context(&self, group: usize) -> Result<Option<DoseContext<SecondOrderDual>>> {
+        let slots = kappa_slot_map(
+            group,
+            self.fixed_dim,
+            self.model.eta_dimension(),
+            self.model.kappa_dimension(),
+        );
+        dose_events::styles::occasion_second_order(
+            self.model,
+            self.latents.eta,
+            self.latents.kappa(group),
+            self.fixed_dim > 0,
+            self.width,
+            |dual| dual.embed(&slots, self.width),
+        )
+    }
+
+    fn zero(&self) -> SecondOrderDual {
+        SecondOrderDual::constant(0.0, self.width)
+    }
+}
+
+/// The drive of one kernel loop: dose contexts per occasion group and the kernel's parameter tuple
+/// and baseline per (occasion group, period group), both through the seeder.
+fn drive<'s, T: DualNumber, P>(
+    model: &'s ExecutableModelPlan,
+    schedule: &'s SubjectOccasionSchedule,
+    period_schedule: Option<&'s SubjectPeriodSchedule>,
+    seeder: &'s dyn LatentSeeder<T>,
+    to_params: impl Fn(&ExecutableModelPlan, &Maps<T>) -> Result<P> + 's,
+) -> Result<OccasionDrive<'s, T, P>> {
+    if model.resolves_doses_at_execution() && model.period_dimension() > 0 {
+        return Err(MantraError::Unsupported(
+            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
+together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
+per occasion group, not per (occasion, period) pair"
+                .into(),
+        ));
+    }
+    let contexts = group_dose_contexts(schedule.group_count(), |g| seeder.context(g))?;
+    Ok(OccasionDrive {
+        schedule,
+        period_schedule,
+        contexts,
+        params: Box::new(move |g, pg| {
+            to_params(seeder.plan(g, pg).unwrap_or(model), &seeder.maps(g, pg)?)
+        }),
+        baseline: Box::new(move |g, pg| seeder.baseline(g, pg)),
+    })
+}
+
+/// Series-backed covariates change a kernel's parameters mid-run through the kernel's own
+/// breakpoint queue, which the occasion drive does not thread; reject rather than ignore them.
+pub(crate) fn require_no_series_covariates(model: &ExecutableModelPlan) -> Result<()> {
+    if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+    {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(
+        "series-backed covariates are not supported under occasion-aware execution of this \
+kernel: they change parameters mid-run through the kernel's own breakpoint queue, which the \
+occasion drive does not thread (issue #100)"
+            .into(),
+    ))
+}
+
+/// One pass of the named kernel's own forward loop under occasion and period draws, for the dual
+/// type the seeder works in. Returns each observation-class record's prediction together with its
+/// prediction dual. Only the closed-form kernels this module covers; `generic_ode` and the
+/// one-compartment analytical kernel have their own occasion loops.
+pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
+    model: &'s ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &'s SubjectOccasionSchedule,
+    period_schedule: Option<&'s SubjectPeriodSchedule>,
+    seeder: &'s dyn LatentSeeder<T>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, T)>> {
+    require_no_series_covariates(model)?;
+    if dose_events::events_for_execution(model, subject)?
+        .events
+        .is_empty()
+    {
+        // A subject truncated to no records has nothing to seed or propagate.
+        return Ok(Vec::new());
+    }
+    let zero = seeder.zero();
+    match &model.kernel {
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                Ok(crate::michaelis_menten::unpack(
+                    plan.michaelis_menten_values_forward(f, r)?,
+                ))
+            })?;
+            crate::michaelis_menten::simulate_subject_forward_with_occasion(
+                model,
+                subject,
+                zero.clone(),
+                zero.clone(),
+                zero,
+                &[],
+                None,
+                probes,
+                Some(&mut drive),
+            )
+        }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                Ok(crate::zero_order_elimination::unpack(
+                    plan.zero_order_elimination_values_forward(f, r)?,
+                ))
+            })?;
+            crate::zero_order_elimination::simulate_subject_forward_with_occasion(
+                model,
+                subject,
+                zero.clone(),
+                zero,
+                &[],
+                None,
+                probes,
+                Some(&mut drive),
+            )
+        }
+        CompiledComponent::MatrixExponential(_) => {
+            let mut drive = drive(model, schedule, period_schedule, seeder, |_, (f, r)| {
+                Ok((f.clone(), r.clone()))
+            })?;
+            // The loop takes its working width from these maps before the drive seeds the first
+            // pair, so they must already be at the subject's width.
+            let (fixed, random) = seeder.maps(0, 0)?;
+            crate::matrix_exponential::simulate_subject_forward_with_occasion(
+                model,
+                subject,
+                &fixed,
+                &random,
+                None,
+                probes,
+                Some(&mut drive),
+            )
+        }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                Ok(crate::mammillary::unpack(
+                    plan.mammillary_values_forward(f, r)?,
+                    kernel,
+                ))
+            })?;
+            let unused =
+                |_: &crate::ActiveCovariates| -> Result<crate::mammillary::MammillaryParams<T>> {
+                    Err(MantraError::Validation(
+                        "series-backed covariates are not supported under occasion-aware execution"
+                            .into(),
+                    ))
+                };
+            crate::mammillary::simulate_subject_forward_with_occasion(
+                model,
+                subject,
+                zero.clone(),
+                zero,
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                &[],
+                None,
+                Vec::new(),
+                Vec::new(),
+                crate::ActiveCovariates {
+                    numeric: model.resolved_covariates.clone(),
+                    categorical: BTreeMap::new(),
+                },
+                &unused,
+                probes,
+                Some(&mut drive),
+            )
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            // The absorption history becomes an explicit stage state so it can be carried across
+            // a parameter switch (`crate::staged_absorption`).
+            let stages = crate::staged_absorption::stage_count(model)?;
+            let mut drive = drive(model, schedule, period_schedule, seeder, |plan, (f, r)| {
+                crate::staged_absorption::staged_params(plan, f, r, stages)
+            })?;
+            crate::staged_absorption::simulate_subject_staged_forward(
+                model, subject, None, probes, &mut drive,
+            )
+        }
+        _ => unreachable!("only the closed-form kernels this module covers reach it"),
+    }
+}
+
+/// The second-order occasion-aware pass for the closed-form kernels of this module: every record's
+/// prediction and its gradient and Hessian over `[fixed_log; eta; kappa per group; period per
+/// period group; group]` at the subject's global width (`DerivativeScope::Full`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn second_order_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latents: Latents<'_>,
+    n_latent: usize,
+    fixed_dim: usize,
+) -> Result<OccasionSecondOrderPass> {
+    let width = fixed_dim + n_latent + model.group_dimension();
+    let seeder = SecondOrderSeeder {
+        model,
+        latents,
+        fixed_dim,
+        width,
+        kappa_groups: schedule.group_count(),
+        period_groups: period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    };
+    let rows = run_closed_form_kernel(model, subject, schedule, period_schedule, &seeder, None)?;
+    let mut records: Vec<OccasionSecondOrderRecord> = rows
+        .into_iter()
+        .map(|(prediction, dual)| OccasionSecondOrderRecord {
+            prediction,
+            dual,
+            live_groups: Vec::new(),
+            live_period_groups: Vec::new(),
+        })
+        .collect();
+    crate::record_data::attach_record_data(
+        model,
+        subject,
+        records.iter_mut().map(|record| &mut record.prediction),
+    )?;
+    Ok(OccasionSecondOrderPass {
+        records,
+        dropped_carry_over_sensitivity: Vec::new(),
+        normalized_dropped_carry_over_sensitivity: Vec::new(),
+    })
+}
+
+/// Whether `model`'s kernel is one this module's loops execute under an occasion or lumped drive.
+pub(crate) fn covers(model: &ExecutableModelPlan) -> bool {
+    matches!(
+        model.kernel,
+        CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::MatrixExponential(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::TransitAbsorptionLinear(_)
+    )
+}
+
+/// `iov_lumped` seeding: every group of the lumped schedule is one "occasion group" whose seeds
+/// mask the etas that belong to the other groups (a masked eta is a hard-zero constant and the
+/// individual-parameter definitions are the transform-masked ones, issues #110 and #183). The
+/// seeds do not depend on a period group, and the subject's latent width is the eta width alone,
+/// so no embedding is needed: the same global coordinates serve every group.
+pub(crate) struct LumpedSeeder<'a, T: DualNumber> {
+    /// The transform-masked plan of each group, evaluated once.
+    pub plans: Vec<ExecutableModelPlan>,
+    pub maps: Box<dyn Fn(usize) -> Result<Maps<T>> + 'a>,
+    pub baseline: Box<dyn Fn(usize) -> Result<Vec<Option<T>>> + 'a>,
+    pub context: Box<dyn Fn(usize) -> Result<Option<DoseContext<T>>> + 'a>,
+    pub zero: T,
+}
+
+impl<T: DualNumber> LatentSeeder<T> for LumpedSeeder<'_, T> {
+    fn maps(&self, group: usize, _period: usize) -> Result<Maps<T>> {
+        (self.maps)(group)
+    }
+
+    fn baseline(&self, group: usize, _period: usize) -> Result<Vec<Option<T>>> {
+        (self.baseline)(group)
+    }
+
+    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>> {
+        (self.context)(group)
+    }
+
+    fn zero(&self) -> T {
+        self.zero.clone()
+    }
+
+    fn plan(&self, group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
+        self.plans.get(group)
+    }
+}
+
+/// One pass of a closed-form kernel's loop under the lumped schedule of `subject`, with the
+/// predictions' record data attached exactly as the one-compartment lumped loop does.
+pub(crate) fn run_lumped<'a, T: DualNumber>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+    seeder_for: impl FnOnce(usize) -> Result<LumpedSeeder<'a, T>>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<(Prediction, T)>> {
+    if model.iov_lumped.is_empty() {
+        return Err(MantraError::Validation(
+            "an iov_lumped pass needs at least one iov_lumped declaration".into(),
+        ));
+    }
+    let schedule = crate::iov_lumped::resolve_iov_lumped_schedule(&model.iov_lumped[0], subject)?;
+    let seeder = seeder_for(schedule.group_count())?;
+    let mut rows = run_closed_form_kernel(model, subject, &schedule, None, &seeder, probes)?;
+    crate::record_data::attach_record_data(
+        model,
+        subject,
+        rows.iter_mut().map(|(prediction, _)| prediction),
+    )?;
+    Ok(rows)
+}
