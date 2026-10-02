@@ -58,13 +58,14 @@ fn main() {
     let population = compile_event_document(&document).expect("compile events");
 
     let mut policy = RuntimePolicy::default();
-    // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4 applies one stepper at every derivative order.
+    // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4|rodas4_jet applies one stepper at every derivative order.
     if let Ok(name) = std::env::var("MANTRA_ODE_SOLVER") {
         let method = match name.as_str() {
             "bdf" => GenericOdeSolverMethod::Bdf,
             "tsit45" => GenericOdeSolverMethod::Tsit45,
             "esdirk34" => GenericOdeSolverMethod::Esdirk34,
             "rodas4" => GenericOdeSolverMethod::Rodas4,
+            "rodas4_jet" => GenericOdeSolverMethod::Rodas4Jet,
             other => panic!("unknown MANTRA_ODE_SOLVER {other}"),
         };
         policy.generic_ode_solver = GenericOdeSolverPolicy {

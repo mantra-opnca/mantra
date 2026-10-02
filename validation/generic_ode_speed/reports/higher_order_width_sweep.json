@@ -1,0 +1,141 @@
+{
+  "description": "issue #253 H2: one joint higher-order generic_ode solve (2-state linear chain, n_eta = 1, bdf) against parameter count and GradingPolicy.",
+  "points": [
+    {
+      "dimension": 3,
+      "mean_augmented_state_width": 70.0,
+      "mean_steps_per_solve": 354.0,
+      "n_states": 2,
+      "policy": "dense",
+      "us_per_step": 32.53013163841808,
+      "wall_time_ms": 11.5156666
+    },
+    {
+      "dimension": 4,
+      "mean_augmented_state_width": 140.0,
+      "mean_steps_per_solve": 355.0,
+      "n_states": 2,
+      "policy": "dense",
+      "us_per_step": 67.13589183098591,
+      "wall_time_ms": 23.8332416
+    },
+    {
+      "dimension": 5,
+      "mean_augmented_state_width": 252.0,
+      "mean_steps_per_solve": 346.0,
+      "n_states": 2,
+      "policy": "dense",
+      "us_per_step": 149.20349248554916,
+      "wall_time_ms": 51.62440840000001
+    },
+    {
+      "dimension": 7,
+      "mean_augmented_state_width": 660.0,
+      "mean_steps_per_solve": 355.0,
+      "n_states": 2,
+      "policy": "dense",
+      "us_per_step": 540.6231222535212,
+      "wall_time_ms": 191.9212084
+    },
+    {
+      "dimension": 9,
+      "mean_augmented_state_width": 1430.0,
+      "mean_steps_per_solve": 358.0,
+      "n_states": 2,
+      "policy": "dense",
+      "us_per_step": 1503.3016296089386,
+      "wall_time_ms": 538.1819834
+    },
+    {
+      "dimension": 3,
+      "mean_augmented_state_width": 44.0,
+      "mean_steps_per_solve": 348.0,
+      "n_states": 2,
+      "policy": "hessian",
+      "us_per_step": 18.084962068965517,
+      "wall_time_ms": 6.2935668
+    },
+    {
+      "dimension": 4,
+      "mean_augmented_state_width": 70.0,
+      "mean_steps_per_solve": 346.0,
+      "n_states": 2,
+      "policy": "hessian",
+      "us_per_step": 33.05199942196532,
+      "wall_time_ms": 11.4359918
+    },
+    {
+      "dimension": 5,
+      "mean_augmented_state_width": 102.0,
+      "mean_steps_per_solve": 352.0,
+      "n_states": 2,
+      "policy": "hessian",
+      "us_per_step": 56.36555397727272,
+      "wall_time_ms": 19.840674999999997
+    },
+    {
+      "dimension": 7,
+      "mean_augmented_state_width": 184.0,
+      "mean_steps_per_solve": 342.0,
+      "n_states": 2,
+      "policy": "hessian",
+      "us_per_step": 130.59317719298247,
+      "wall_time_ms": 44.6628666
+    },
+    {
+      "dimension": 9,
+      "mean_augmented_state_width": 290.0,
+      "mean_steps_per_solve": 334.0,
+      "n_states": 2,
+      "policy": "hessian",
+      "us_per_step": 253.89810359281438,
+      "wall_time_ms": 84.8019666
+    },
+    {
+      "dimension": 3,
+      "mean_augmented_state_width": 32.0,
+      "mean_steps_per_solve": 336.0,
+      "n_states": 2,
+      "policy": "hessian_vector",
+      "us_per_step": 9.798139880952382,
+      "wall_time_ms": 3.2921750000000003
+    },
+    {
+      "dimension": 4,
+      "mean_augmented_state_width": 46.0,
+      "mean_steps_per_solve": 331.0,
+      "n_states": 2,
+      "policy": "hessian_vector",
+      "us_per_step": 14.48391238670695,
+      "wall_time_ms": 4.794175
+    },
+    {
+      "dimension": 5,
+      "mean_augmented_state_width": 62.0,
+      "mean_steps_per_solve": 331.0,
+      "n_states": 2,
+      "policy": "hessian_vector",
+      "us_per_step": 20.021928700906344,
+      "wall_time_ms": 6.6272584
+    },
+    {
+      "dimension": 7,
+      "mean_augmented_state_width": 100.0,
+      "mean_steps_per_solve": 326.0,
+      "n_states": 2,
+      "policy": "hessian_vector",
+      "us_per_step": 33.911937423312885,
+      "wall_time_ms": 11.0552916
+    },
+    {
+      "dimension": 9,
+      "mean_augmented_state_width": 146.0,
+      "mean_steps_per_solve": 336.0,
+      "n_states": 2,
+      "policy": "hessian_vector",
+      "us_per_step": 52.43499523809525,
+      "wall_time_ms": 17.618158400000002
+    }
+  ],
+  "repeats_per_measurement": 5
+}

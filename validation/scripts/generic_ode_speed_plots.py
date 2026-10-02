@@ -45,3 +45,21 @@ ax.set_title("stepper policy: nothing beats bdf everywhere")
 ax.grid(axis="x")
 fig.tight_layout()
 fig.savefig(out / "stepper_policy.png", dpi=130)
+
+wid = json.loads((out / "reports/higher_order_width_sweep.json").read_text())["points"]
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+for i, pol_name in enumerate(["dense", "hessian", "hessian_vector"]):
+    q = [p for p in wid if p["policy"] == pol_name]
+    w = [p["mean_augmented_state_width"] for p in q]
+    axes[0].plot(w, [p["us_per_step"] for p in q], "o-", color=ds.SERIES[i], label=pol_name)
+    axes[1].plot(w, [p["wall_time_ms"] for p in q], "o-", color=ds.SERIES[i], label=pol_name)
+for ax, title, ylab in [(axes[0], "time per BDF step", "microseconds"), (axes[1], "time per higher-order solve", "milliseconds")]:
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("augmented state width")
+    ax.set_ylabel(ylab)
+    ax.set_title(title)
+    ax.grid(True)
+    ax.legend()
+fig.tight_layout()
+fig.savefig(out / "higher_order_width.png", dpi=130)

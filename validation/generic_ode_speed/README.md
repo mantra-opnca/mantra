@@ -35,7 +35,7 @@ there costs about 700 value-only steps although the state is only 155x wider.
 | | hypothesis | result | speedup available |
 |---|---|---|---|
 | H1 | per-step jet overhead | **Supported, and the dominant cost.** Higher-order step cost grows faster than width (155x wider, 701x per step); tensor index arithmetic is 52% of self time. | the lever, but see below |
-| H2 | jet width | Not measured directly. Higher-order width is 310 against 28 at second order and 2 at value-only, and cost per step is superlinear in width, so a narrower chart is the plausible large lever. | unmeasured |
+| H2 | jet width | **Supported, measured (section below).** The fit already uses the `Hessian` grading; cost per step grows as width^1.4, so halving the width saves about 2.6x per step. | ~2x-4x on the 55% share, only with a narrower grading that still yields the Hessian |
 | H3 | value-only step control | Bounded without an experiment: steps/solve are 424 (second) and 519 (higher) against 355 (value-only), so even a step count equal to value-only saves at most 1.46x on the 55% share, about **1.2x overall**. | <= ~1.2x |
 | H4 | Newton mode search second-order solves | Second-order solves are 23.6% of time, about one per mode iteration (mean 5.8 iterations per subject evaluation). A first-order mode search cannot remove more than that share. | <= ~1.3x |
 | H5 | stepper default | **Negative** (table below). `bdf` everywhere is fastest. | none |
@@ -86,13 +86,44 @@ exact-Hessian trust-region search. Only 1e-6 helps (about 1.8x). A tolerance kno
 access, so a real fix is structural (rank-ordered iteration, or avoiding per-access ranking), not a micro-optimization.
 This is consistent with #123's earlier lookup-table regression noted at `Grading::offset`.
 
+### H2: jet width
+
+![higher-order width](higher_order_width.png)
+
+`just generic-ode-width-sweep` runs one joint higher-order solve on a 2-state linear
+chain (`reports/higher_order_width_sweep.json`, bdf, mean of 5 solves) against parameter count, for each
+`GradingPolicy`:
+
+| policy | dimension 3 | dimension 5 | dimension 9 | fitted cost-per-step exponent in width |
+|---|---|---|---|---|
+| dense: width / us per step | 70 / 32 | 252 / 149 | 1430 / 1503 | 1.29 |
+| hessian: width / us per step | 44 / 18 | 102 / 56 | 290 / 254 | 1.41 |
+| hessian_vector: width / us per step | 32 / 10 | 62 / 20 | 146 / 52 | 1.10 |
+
+Findings:
+
+- The fit's higher-order width (310) matches the `Hessian` grading at dimension 9 (290), so production already
+  runs the graded jet, not the dense one. H2 is therefore about going narrower than `Hessian`, not about
+  adopting grading.
+- Step counts do not move with width (330-360 steps per solve), so width acts only through cost per step.
+- Cost per step is superlinear in width (exponent about 1.4 for `Hessian`), which is consistent with the tensor
+  index cost in H1: more slots, and more index arithmetic per slot.
+- `hessian_vector` at dimension 9 costs 52 us/step against 254 for `hessian`, 4.9x less. It yields Hessian-vector
+  products, not the full Hessian, so it is the lever only if the Laplace Hessian can be assembled from
+  `d` such products (issue #129 explored this for the log-determinant gradient). Whether that nets out cheaper
+  is not measured here: `d` solves at width 146 cost about `9 x 52 = 470 us/step`, against 254 us/step for one
+  `Hessian` solve, so at this dimension the vector route loses unless the directions are batched.
+
+The sweep is a synthetic chain, not warfarin, and wall time includes everything inside the solve call.
+
 ## 3. Ranking and decision gates
 
 Measured speedup potential on this case, largest first:
 
 1. **Reduce higher-order cost per step** (H1/H2): over half of wall time, 700x per step. Either restructure the
-   tensor access (structural, no numerical change), or narrow the differentiated width (changes the derivative
-   chart; needs a design). Neither is built.
+   tensor access (structural, no numerical change), or narrow the differentiated width below the `Hessian`
+   grading (changes the derivative chart; the obvious narrow grading loses once its `d` solves are counted).
+   Neither is built.
 2. **Tolerance knob** (H6): up to ~1.8x, no code in the solver; shared with #251.
 3. **First-order mode search** (H4): <= ~1.3x, and a larger change to the mode search.
 4. **Derivative components out of the error norm** (H3): <= ~1.2x.
@@ -101,9 +132,9 @@ Measured speedup potential on this case, largest first:
 Decision gates for the user (none taken):
 
 - Whether to pursue structural tensor-access work in `HigherOrderDual`/`Grading` now.
-- Whether to pursue the narrower-width design (H2), which first needs a dimension-sweep microbenchmark.
+- Whether to pursue a narrower-width design (H2); the sweep says the obvious candidate does not pay at this dimension.
 - Whether to add the tolerance knob under #251 and what default.
 
-Not done: H2 microbenchmark, the H3 experiment itself (bound only), rodas4/rodas4_jet telemetry counters, a
+Not done: the H3 experiment itself (bound only), rodas4/rodas4_jet telemetry counters, a
 `MANTRA_ODE_SOLVER=rodas4_jet` option for the FeRx harness, and finer attribution inside the higher-order solve
 (tape execution vs Jacobian vs linear solve vs allocation).

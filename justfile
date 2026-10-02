@@ -1107,5 +1107,8 @@ generic-ode-speed-profile:
     cargo build --profile profiling -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_profile.py .
 
+generic-ode-width-sweep:
+    cargo run --release -p mantra-fit --example higher_order_width_sweep_benchmark
+
 generic-ode-speed-plots:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_plots.py .
