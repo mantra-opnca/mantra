@@ -575,10 +575,12 @@ ferx-fixed-point:
     python3 validation/scripts/run_ferx_fixed_point.py . $(ls validation/ferx/cases)
     python3 validation/scripts/mm_ode_oracle.py .
     python3 validation/scripts/agq_audit.py .
+    python3 validation/scripts/bloq_oracle.py .
     python3 validation/scripts/ferx_precision_sweeps.py .
     python3 validation/scripts/summarize_ferx.py .
     python3 validation/scripts/verify_ferx_report.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq.py .
     python3 validation/scripts/write_ferx_readme.py .
 
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON

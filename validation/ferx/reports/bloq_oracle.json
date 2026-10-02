@@ -1,0 +1,160 @@
+{
+ "q_error_vs_oracle": [
+  {
+   "case": "warfarin_bloq",
+   "point": "init_eta0",
+   "censored_fraction": 0.09090909090909091,
+   "mantra": 2.298484020907088e-16,
+   "ferx": 7.144953657752283e-16
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": "init_mode",
+   "censored_fraction": 0.09090909090909091,
+   "mantra": 1.4031838800055512e-08,
+   "ferx": 1.3073144185560583e-08
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": "perturbed_eta0",
+   "censored_fraction": 0.09090909090909091,
+   "mantra": 5.886862140129043e-16,
+   "ferx": 5.886862140129043e-16
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": "perturbed_mode",
+   "censored_fraction": 0.09090909090909091,
+   "mantra": 6.871092705917903e-08,
+   "ferx": 7.191464945766057e-08
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": "init_eta0",
+   "censored_fraction": 0.24545454545454545,
+   "mantra": 6.213987291754869e-05,
+   "ferx": 1.0675230179488754e-10
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": "init_mode",
+   "censored_fraction": 0.24545454545454545,
+   "mantra": 1.4052879812510875e-08,
+   "ferx": 1.3104092557093406e-08
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": "perturbed_eta0",
+   "censored_fraction": 0.24545454545454545,
+   "mantra": 1.3276836805335204e-05,
+   "ferx": 4.2517930503538736e-07
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": "perturbed_mode",
+   "censored_fraction": 0.24545454545454545,
+   "mantra": 3.282474981623197e-08,
+   "ferx": 3.3689332902248925e-08
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": "init_eta0",
+   "censored_fraction": 0.4,
+   "mantra": 0.00010688136970213727,
+   "ferx": 3.789044807660876e-10
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": "init_mode",
+   "censored_fraction": 0.4,
+   "mantra": 1.318522566962077e-07,
+   "ferx": 1.292107634498496e-07
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": "perturbed_eta0",
+   "censored_fraction": 0.4,
+   "mantra": 4.874154378756437e-05,
+   "ferx": 6.408527274688185e-07
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": "perturbed_mode",
+   "censored_fraction": 0.4,
+   "mantra": 1.8609784904923566e-08,
+   "ferx": 1.970085124861014e-08
+  }
+ ],
+ "normal_cdf_replica": [
+  {
+   "z": -0.5,
+   "phi_exact": 0.3085375387259869,
+   "phi_as7126": 0.30853753221267516,
+   "relative_error_phi": 2.1110273209422593e-08,
+   "nll_error_nats": 2.1110273432244413e-08
+  },
+  {
+   "z": -1,
+   "phi_exact": 0.15865525393145705,
+   "phi_as7126": 0.15865525956313153,
+   "relative_error_phi": 3.5496299954532613e-08,
+   "nll_error_nats": 3.549629932453897e-08
+  },
+  {
+   "z": -2,
+   "phi_exact": 0.02275013194817921,
+   "phi_as7126": 0.022750062014251927,
+   "relative_error_phi": 3.0740009525667563e-06,
+   "nll_error_nats": 3.074005677317367e-06
+  },
+  {
+   "z": -3,
+   "phi_exact": 0.0013498980316300946,
+   "phi_as7126": 0.0013499672222351908,
+   "relative_error_phi": 5.125617155894977e-05,
+   "nll_error_nats": 5.1254858006273256e-05
+  },
+  {
+   "z": -5,
+   "phi_exact": 2.866515718791939e-07,
+   "phi_as7126": 2.871049995023522e-07,
+   "relative_error_phi": 0.0015818075588624064,
+   "nll_error_nats": 0.001580557819010823
+  },
+  {
+   "z": -8,
+   "phi_exact": 6.220960574271784e-16,
+   "phi_as7126": 6.284713728446655e-16,
+   "relative_error_phi": 0.010248120593873741,
+   "nll_error_nats": 0.010195964637050385
+  },
+  {
+   "z": -12,
+   "phi_exact": 1.776482112077679e-33,
+   "phi_as7126": 1.8315774992835503e-33,
+   "relative_error_phi": 0.031013758501308362,
+   "nll_error_nats": 0.03054254975791392
+  },
+  {
+   "z": -20,
+   "phi_exact": 2.7536241186062337e-89,
+   "phi_as7126": 2.973327197841591e-89,
+   "relative_error_phi": 0.0797868807695371,
+   "nll_error_nats": 0.07676368904268596
+  },
+  {
+   "z": -37,
+   "phi_exact": 5.725571222524577e-300,
+   "phi_as7126": 6.637639870397957e-300,
+   "relative_error_phi": 0.15929740674350074,
+   "nll_error_nats": 0.14781413777590616
+  },
+  {
+   "z": -40,
+   "phi_exact": 0.0,
+   "phi_as7126": 0.0,
+   "relative_error_phi": 1.0,
+   "nll_error_nats": 113.83291411554008
+  }
+ ]
+}

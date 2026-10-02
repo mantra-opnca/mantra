@@ -41,7 +41,7 @@ def gate_failures(rows):
     for r in rows:
         case_tools.setdefault(r["case"], set()).add(r["tool"])
     for case, tools in case_tools.items():
-        if not {"mantra", "ferx"} <= tools:
+        if case not in UNGATED and not {"mantra", "ferx"} <= tools:
             bad += 1
     for (case, point, q, sub, idx), vals in by.items():
         spec = {**tol["tolerances"][q], **tol.get("class_overrides", {}).get(CLASS[case], {}).get(q, {})}
@@ -68,8 +68,9 @@ def check(cond, msg):
         sys.exit(1)
 
 
-KNOWN = {(t["case"], pt, f["quantity"], tuple(f["pair"]))
-         for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for t in f["targets"] for pt in t["points"]}
+KNOWN = {(t["case"], pt, q, tuple(f["pair"]))
+         for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for t in f["targets"] for pt in t["points"]
+         for q in f.get("quantities", [f.get("quantity")])}
 
 # 1. The report's headline counts must equal the independent recomputation.
 real_bad = gate_failures([r for r in rows if (r["case"], r["point"], r["quantity"]) not in {(k[0], k[1], k[2]) for k in KNOWN}])

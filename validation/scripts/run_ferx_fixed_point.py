@@ -113,7 +113,7 @@ def rows_for_point(case, template, mapping, point, tmp):
     for ms in mt["subjects"]:
         sid = ms["subject"]
         fs = fx_by_id[str(sid)]
-        n_obs, q = fs["n_obs"], len(ms["eta"])
+        n_obs, q = fs.get("n_quantified", fs["n_obs"]), len(ms["eta"])
         n_obs_total += n_obs
         norm = 0.5 * (n_obs + q) * LOG2PI
         add("mantra", oid, "q_at_eta", ms["q"], sid)

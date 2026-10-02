@@ -1,0 +1,99 @@
+{
+  "case": "dose_rate_mixed",
+  "tier": 4,
+  "gated": true,
+  "mantra_ode_solver": null,
+  "fd_chart_scale": 0.5,
+  "fd_chart_hessian_scale": 0.5,
+  "ferx_fd_scale": null,
+  "tolerance_class": "default",
+  "mantra_modification": "none (default RuntimePolicy)",
+  "ferx_modification": "none (verbatim upstream file)",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "examples/dose_rate.ferx": "0b7868f50bb1a58eb34e9e217dd3331b7a651c3ed23a8dc335c0ecde01779957",
+      "data/dose_rate.csv": "91c2b2c9d8e247cfd47e0cce32a185783453915db1cf78ab99d9f63d60c828c4"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "PROP_ERR",
+      "form": "sd",
+      "mantra": "PROP_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_V"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_V"
+    ]
+  },
+  "residual_error": "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 AMT -> iv dose event; RATE=0 bolus and RATE>0 infusion mixed per dose within a subject (duration = AMT/RATE); observation rows carry RATE='.'",
+    "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "RATE=0 bolus and RATE>0 infusion mixed per dose within a subject (duration = AMT/RATE); observation rows carry RATE='.'",
+  "covariates": "none",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

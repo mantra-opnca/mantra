@@ -1,0 +1,113 @@
+{
+  "case": "ss_oral_q24_prehistory",
+  "tier": 4,
+  "gated": true,
+  "mantra_ode_solver": null,
+  "fd_chart_scale": 0.5,
+  "fd_chart_hessian_scale": 0.5,
+  "ferx_fd_scale": null,
+  "tolerance_class": "default",
+  "mantra_modification": "none (default RuntimePolicy)",
+  "ferx_modification": "none (verbatim upstream file)",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "examples/ss_oral_q24.ferx": "4518ab7795a01d80561fa9de0ec87bce18d7f5c55d0fe7aa21590fc3f6dc3025",
+      "data/ss_oral_q24.csv": "07cfbd676b039988106f2a2bc0ddb550f251899ae0938590713718c9854359f9"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "TVKA",
+      "natural_scale": "log",
+      "unit": "1/h",
+      "mantra": "TVKA",
+      "ferx": {
+        "theta": 2
+      }
+    },
+    {
+      "name": "PROP_ERR",
+      "form": "sd",
+      "mantra": "PROP_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ]
+  },
+  "residual_error": "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 AMT -> extravascular dose event; SS=1, II=24 via 300 explicit prior doses (as warfarin_ss_prehistory); compared at the fixture's simulation truth (CL 2, V 20, KA 1.5) and a perturbation of it, because the shipped initial values are 1.5-2x off in the other direction and MANTRA cannot evaluate there (see ss_oral_q24_prehistory_upstream_init)",
+    "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "SS=1, II=24 via 300 explicit prior doses (as warfarin_ss_prehistory); compared at the fixture's simulation truth (CL 2, V 20, KA 1.5) and a perturbation of it, because the shipped initial values are 1.5-2x off in the other direction and MANTRA cannot evaluate there (see ss_oral_q24_prehistory_upstream_init)",
+  "covariates": "none",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "objective"
+    ],
+    "transformed": [
+      "events: SS=1 steady state written as a finite explicit pre-dose history"
+    ],
+    "unsupported": [],
+    "rejected": [
+      "exact steady-state dosing (SS): MANTRA's CSV binding and event model have no SS semantic"
+    ]
+  }
+}

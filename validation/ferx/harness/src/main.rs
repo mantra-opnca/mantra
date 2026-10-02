@@ -110,6 +110,8 @@ fn main() {
 
     // Inner-solve tolerance; an ODE case may need a looser value than the analytical default.
     let ebe_tol: f64 = std::env::var("FERX_EBE_TOL").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-10);
+    // FeRx's own default for fits is `inner_restarts = 1` (types.rs FitOptions); restarts apply only to a cold start.
+    let restarts: usize = std::env::var("FERX_EBE_RESTARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut subjects = Vec::new();
     let mut eta_hats: Vec<DVector<f64>> = Vec::new();
     let mut jitter_correction = 0.0_f64;
@@ -119,7 +121,7 @@ fn main() {
             Some(serde_json::Value::Object(map)) => Some(serde_json::from_value(map[&s.id].clone()).unwrap()),
             _ => None,
         };
-        let ebe = find_ebe(model, s, &params, 200, ebe_tol, start.as_deref(), None, 0);
+        let ebe = find_ebe(model, s, &params, 200, ebe_tol, start.as_deref(), None, restarts);
         let eta: Vec<f64> = match &point.eta {
             Some(serde_json::Value::String(m)) if m == "mode" => ebe.eta.iter().cloned().collect(),
             Some(serde_json::Value::Array(rows)) => serde_json::from_value(rows[si].clone()).unwrap(),
@@ -133,7 +135,7 @@ fn main() {
         let (q_mode, g_mode, h_mode, _) = fd_gradient_hessian(&f, &mode);
         let h_mode_m = DMatrix::from_fn(q, q, |i, j| h_mode[i][j]);
         subjects.push(json!({
-            "subject": s.id, "n_obs": s.obs_times.len(),
+            "subject": s.id, "n_obs": s.obs_times.len(), "n_quantified": s.cens.iter().filter(|c| **c == 0).count(),
             "eta": eta, "q": q_eta, "score": g, "hessian": h, "fd_steps": steps,
             "mode": {"eta": mode, "q": q_mode, "score_fd": g_mode, "hessian": h_mode,
                      "log_det_hessian": logdet(&h_mode_m),
@@ -170,7 +172,7 @@ fn main() {
             "value": agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, *k, HessianAnchor::Exact)}));
     }
     println!("{}", serde_json::to_string_pretty(&json!({
-        "tool": "ferx-core", "ferx_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+        "tool": "ferx-core", "ferx_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778", "inner_restarts": restarts,
         "h_source": "fd_of_individual_nll",
         "theta": params.theta, "sigma": params.sigma.values,
         "omega": (0..params.omega.matrix.nrows()).map(|i| (0..params.omega.matrix.ncols()).map(|j| params.omega.matrix[(i,j)]).collect::<Vec<_>>()).collect::<Vec<_>>(),

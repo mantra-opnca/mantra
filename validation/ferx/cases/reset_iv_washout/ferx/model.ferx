@@ -1,0 +1,27 @@
+# 1-cpt IV with two EVID=4 washout occasions. Truth: TVCL=2, TVV=20.
+# optimizer = nlopt_lbfgs makes the gradient-based path (and thus the analytic reset
+# gradient) the one actually exercised; a gradient-free bobyqa would bypass it.
+[parameters]
+  theta TVCL(5.0, 0.05, 50.0)
+  theta TVV(8.0, 1.0, 200.0)
+
+  omega ETA_CL ~ 0.05
+  omega ETA_V  ~ 0.05
+
+  sigma PROP_ERR ~ 0.02 (sd)
+
+[individual_parameters]
+  CL = TVCL * exp(ETA_CL)
+  V  = TVV  * exp(ETA_V)
+
+[structural_model]
+  pk one_cpt_iv(cl=CL, v=V)
+
+[error_model]
+  DV ~ proportional(PROP_ERR)
+
+[fit_options]
+  method     = focei
+  optimizer  = nlopt_lbfgs
+  maxiter    = 200
+  covariance = false

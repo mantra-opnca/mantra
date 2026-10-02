@@ -58,13 +58,14 @@
   },
   "population_gradient": {
    "rtol": 1e-05,
-   "atol": 1e-06,
+   "atol": 3e-05,
    "pairs": [
     [
      "ferx",
      "mantra"
     ]
-   ]
+   ],
+   "_doc": "atol is FeRx's chart-FD noise floor, measured as the scatter of its FD gradient across steps (up to 2.4e-5 on three_cpt_iv, reports/ferx_precision_sweeps.json chart_fd_scatter); rtol applies to every large entry."
   },
   "observed_negative_hessian": {
    "rtol": 0.001,
@@ -183,6 +184,33 @@
    "population_gradient": {
     "rtol": 1e-05,
     "atol": 0.0001
+   }
+  },
+  "censored": {
+   "_doc": "Censored (BLQ) cases. Both tools score a left-censored record with the same Abramowitz-Stegun 7.1.26 normal CDF (absolute error up to 7.5e-8; FeRx documents ~1.5e-7) over the range its tail branch does not cover, so each carries an independent error of ~1e-7 nats per censored record against a 60-digit oracle (reports/bloq_oracle.json: 1.3e-8..1.3e-7 relative in Q at mode points). The shared floor sets the Q tolerance (5e-8 relative, ~7x the worst measured tool-vs-tool gap of 6.9e-9 at gated mode points, which also passes eta=0 points where z is moderate); the score atol 1e-4 covers FeRx's FD score differentiating the approximation while MANTRA's analytic score uses the exact normal density (measured 2.8e-5). Deep-tail disagreement (z < -5) is NOT admitted here: it is the known finding mantra-builtin-censored-normal-cdf-tail. The Hessian rtol 1.5e-4 is ~5x the measured 2.7e-5 (FeRx's FD Hessian differentiates the polynomial's error).",
+   "q_at_eta": {
+    "rtol": 5e-08,
+    "atol": 5e-08
+   },
+   "mode_q": {
+    "rtol": 5e-08,
+    "atol": 5e-08
+   },
+   "score": {
+    "rtol": 1e-06,
+    "atol": 0.0001
+   },
+   "laplace_subject": {
+    "rtol": 1e-05,
+    "atol": 1e-05
+   },
+   "log_det_hessian": {
+    "rtol": 1e-05,
+    "atol": 1e-05
+   },
+   "hessian": {
+    "rtol": 0.00015,
+    "atol": 0.00015
    }
   }
  }

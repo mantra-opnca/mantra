@@ -73,24 +73,50 @@ def diag(vals):
     return [[v if i == j else 0.0 for j in range(len(vals))] for i, v in enumerate(vals)]
 
 
-def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False):
+def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False, ss_pre_doses=0):
+    """Event document from a NONMEM-style CSV. Event semantics MANTRA's CSV binding rejects are written explicitly:
+    ADDL/II -> explicit doses at t + j*II; EVID=4 -> a `reset` record (order 0) before the dose (order 1);
+    SS=1 -> `ss_pre_doses` explicit doses at t - j*II (j = N..1) with every time shifted by N*II to stay non-negative
+    (a transformed arm: a finite pre-history, not steady state itself)."""
     recs, row = [], 0
     seen_cov = {}
-    for r in csv.DictReader(open(csv_path)):
-        sid, t = r["ID"], float(r["TIME"])
+    rows = list(csv.DictReader(open(csv_path)))
+    shift = 0.0
+    if ss_pre_doses:
+        iis = {float(r["II"]) for r in rows if r.get("SS") == "1"}
+        assert len(iis) == 1, "one inter-dose interval expected"
+        shift = ss_pre_doses * iis.pop()
+    for r in rows:
+        sid, t = r["ID"], float(r["TIME"]) + shift
         for c in covariates:
             if sid not in seen_cov.setdefault(c, set()):
                 seen_cov[c].add(sid)
                 recs.append({"subject": sid, "time": 0.0, "order": None, "source_row": row, "kind": "covariate_value",
                              "value": float(r[c]), "covariate": c})
-        if r["EVID"] == "1":
-            d = {"subject": sid, "time": t, "order": 0, "source_row": row, "kind": "dose",
+        if r["EVID"] in ("1", "4"):
+            order = 0
+            if r["EVID"] == "4":
+                recs.append({"subject": sid, "time": t, "order": 0, "source_row": row, "kind": "reset"})
+                order = 1
+            rate = r.get("RATE", "0")
+            d = {"subject": sid, "time": t, "order": order, "source_row": row, "kind": "dose",
                  "administration": admin, "amount": float(r["AMT"])}
-            if infusion and float(r["RATE"]) > 0:
-                d.update(rate=float(r["RATE"]), duration=float(r["AMT"]) / float(r["RATE"]))
+            if infusion and rate not in ("0", ".", "") and float(rate) > 0:
+                d.update(rate=float(rate), duration=float(r["AMT"]) / float(rate))
             else:
-                assert float(r["RATE"]) == 0, "RATE>0 only on infusion cases"
-            recs.append(d)
+                assert rate in ("0", ".", ""), "RATE>0 only on infusion cases"
+            times = [t]
+            if r.get("ADDL") not in (None, "", "."):
+                times += [t + j * float(r["II"]) for j in range(1, int(r["ADDL"]) + 1)]
+            if r.get("SS") == "1":
+                assert ss_pre_doses, "SS rows need ss_pre_doses"
+                ii = float(r["II"])
+                times = [t - j * ii for j in range(ss_pre_doses, 0, -1)] + times
+            for tt in times:
+                recs.append({**d, "time": tt})
+        elif r.get("CENS") in ("1",):
+            # CENS=1: DV carries the LLOQ; a left-censored record (never a missing or quantified one).
+            recs.append({"subject": sid, "time": t, "order": None, "source_row": row, "kind": "censored_observation", "lloq": float(r["DV"])})
         else:
             if r["MDV"] == "1" or r["DV"] == ".":
                 # MDV=1 observation row: a missing record state, kept (never dropped or turned into a zero).
@@ -99,6 +125,19 @@ def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False):
                 recs.append({"subject": sid, "time": t, "order": None, "source_row": row, "kind": "observation",
                              "value": float(r["DV"])})
         row += 1
+    # Same-time dose/observation ties follow FeRx's record-order rule (datareader.rs): an observation whose row comes
+    # after a coincident dose row sees that dose (order after it); one listed only before it is a pre-dose trough
+    # (order before it). MANTRA requires the order stated explicitly, so it is written here, never left ambiguous.
+    for o in recs:
+        if o["kind"] not in ("observation", "missing_observation"):
+            continue
+        same = [d for d in recs if d["kind"] == "dose" and d["subject"] == o["subject"] and d["time"] == o["time"]]
+        if not same:
+            continue
+        if any(d["source_row"] < o["source_row"] for d in same):
+            o["order"] = 2
+        else:
+            o["order"] = -1
     doc = {"schema_version": "mantra.events/v1alpha5", "records": recs}
     if covariates:
         doc["units"] = {"time": "h", "amount": "mg", "concentration": "mg/L"}
@@ -202,6 +241,53 @@ def build_cases():
             {"rate_constant": "KA_i", "dosing": "bolus"}]}),
         pred="central_concentration", caps=["pk.mammillary", "route.extravascular_first_order", "iiv.lognormal", "covariates.numeric"],
         note="allometric WT and CRCL power covariates on CL; WT on V1"))
+    # ---- Tier 4: event semantics --------------------------------------------------------------
+    warf = dict(thetas=[("TVCL", 0.2, "L/h"), ("TVV", 10.0, "L"), ("TVKA", 1.5, "1/h")], pert=[0.26, 8.5, 1.2],
+                etas=["ETA_CL", "ETA_V", "ETA_KA"], omega=[0.09, 0.04, 0.30], pert_omega=[0.12, 0.06, 0.2], sigma=0.02, pert_sigma=0.05)
+    oral = dict(indiv=[lognormal("CL", "TVCL", "ETA_CL", "L/h"), lognormal("V1", "TVV", "ETA_V", "L"), lognormal("KA", "TVKA", "ETA_KA", "1/h")],
+                comp={"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i",
+                      "volume": "V1_i", "absorption_rate": "KA_i"},
+                pred="central_concentration", caps=["pk.one_compartment", "route.extravascular_first_order", "iiv.lognormal"])
+    cases.append(dict(name="warfarin_addl", tier=4, fixture="warfarin_addl", data="warfarin_addl", admin="extravascular", infusion=False, **warf, **oral,
+                      note="ADDL=6, II=24 expanded into 7 explicit doses per subject (lossless, written by the port because MANTRA's CSV binding rejects ADDL)"))
+    ss_warf = dict(thetas=[("TVCL", 0.134, "L/h"), ("TVV", 8.1, "L"), ("TVKA", 1.0, "1/h")], pert=[0.16, 7.0, 0.8],
+                   etas=["ETA_CL", "ETA_V", "ETA_KA"], omega=[0.07, 0.02, 0.40], pert_omega=[0.09, 0.03, 0.3], sigma=0.01, pert_sigma=0.03)
+    cases.append(dict(name="warfarin_ss_prehistory", tier=4, fixture="warfarin_ss", data="warfarin_ss", admin="extravascular", infusion=False,
+                      ss_pre_doses=300, ss_transformed=True, **ss_warf, **oral,
+                      note="SS=1, II=24: MANTRA has no steady-state dosing, so each subject gets 300 explicit prior doses every 24 h and all times shift by 7200 h (transformed arm; truncation bound in mapping)"))
+    ss_q24 = dict(name="ss_oral_q24_prehistory", tier=4, fixture="ss_oral_q24", data="ss_oral_q24", admin="extravascular", infusion=False,
+                  ss_pre_doses=300, ss_transformed=True,
+                  thetas=[("TVCL", 2.0, "L/h"), ("TVV", 20.0, "L"), ("TVKA", 1.5, "1/h")], pert=[2.6, 16.0, 1.2],
+                  etas=["ETA_CL", "ETA_V", "ETA_KA"], omega=[0.05, 0.05, 0.1], pert_omega=[0.07, 0.04, 0.12], sigma=0.02, pert_sigma=0.05,
+                  **oral, note="SS=1, II=24 via 300 explicit prior doses (as warfarin_ss_prehistory); compared at the fixture's simulation truth (CL 2, V 20, KA 1.5) and a perturbation of it, because the shipped initial values are 1.5-2x off in the other direction and MANTRA cannot evaluate there (see ss_oral_q24_prehistory_upstream_init)")
+    cases.append(ss_q24)
+    ss_up = dict(ss_q24)
+    ss_up.update(name="ss_oral_q24_prehistory_upstream_init", gated=False,
+                 thetas=[("TVCL", 5.0, "L/h"), ("TVV", 5.0, "L"), ("TVKA", 4.5, "1/h")], pert=[6.0, 4.2, 3.6],
+                 note="information arm: the upstream initial values (CL 5, V 5, KA 4.5; truth 2/20/1.5). The model predicts a trough of ~1e-10 where the data show 0.59 (about 3e11 sigma): MANTRA's default conditional-mode search fails with a non-positive-definite Hessian, FeRx's BFGS reaches a mode")
+    cases.append(ss_up)
+    cases.append(dict(
+        name="dose_rate_mixed", tier=4, fixture="dose_rate", data="dose_rate", admin="iv", infusion=True,
+        thetas=[("TVCL", 5.0, "L/h"), ("TVV", 50.0, "L")], pert=[6.0, 42.0], etas=["ETA_CL", "ETA_V"], omega=[0.09, 0.04], pert_omega=[0.12, 0.06],
+        sigma=0.04, pert_sigma=0.07,
+        indiv=[lognormal("CL", "TVCL", "ETA_CL", "L/h"), lognormal("V1", "TVV", "ETA_V", "L")],
+        comp={"kind": "one_compartment_linear", "id": "PK", "administration": "infusion", "clearance": "CL_i", "volume": "V1_i"},
+        pred="central_concentration", caps=["pk.one_compartment", "route.infusion", "iiv.lognormal"],
+        note="RATE=0 bolus and RATE>0 infusion mixed per dose within a subject (duration = AMT/RATE); observation rows carry RATE='.'"))
+    cases.append(dict(
+        name="reset_iv_washout", tier=4, fixture=None, ferx_from_test="tests/reset_convergence.rs", data="reset_iv_washout", admin="iv", infusion=False,
+        thetas=[("TVCL", 2.0, "L/h"), ("TVV", 20.0, "L")], pert=[2.4, 17.0], etas=["ETA_CL", "ETA_V"], omega=[0.05, 0.05], pert_omega=[0.07, 0.04],
+        sigma=0.02, pert_sigma=0.05,
+        indiv=[lognormal("CL", "TVCL", "ETA_CL", "L/h"), lognormal("V1", "TVV", "ETA_V", "L")],
+        comp={"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V1_i"},
+        pred="central_concentration", caps=["pk.one_compartment", "route.iv_bolus", "iiv.lognormal"],
+        note="EVID=4 (reset then dose) -> a `reset` record at the same time, ordered before the dose; compartments return to zero at 12 h"))
+    # ---- Tier 6: censoring -----------------------------------------------------------------------
+    bloq = dict(tier=6, tolerance_class="censored", fixture="warfarin_bloq", data="warfarin_bloq", admin="extravascular", infusion=False, censored=True, **warf, **oral)
+    cases.append(dict(name="warfarin_bloq", note="M3 left censoring, CENS=1 rows (LLOQ 2.0, 9% of observations) -> censored_observation records", **bloq))
+    for frac in (0.25, 0.40):
+        cases.append(dict(name=f"warfarin_bloq_f{int(frac * 100)}", recensor_fraction=frac,
+                          note=f"upstream data re-censored deterministically so {int(frac * 100)}% of observations fall below a raised LLOQ (derived file shared by both tools)", **bloq))
     return cases
 
 
@@ -228,8 +314,31 @@ for c in build_cases():
     case = root / "validation/ferx/cases" / c["name"]
     (case / "mantra").mkdir(parents=True, exist_ok=True)
     (case / "ferx").mkdir(parents=True, exist_ok=True)
-    src, data_src = ck / f"examples/{c['fixture']}.ferx", ck / f"data/{c['data']}.csv"
-    text = src.read_text()
+    data_src = ck / f"data/{c['data']}.csv"
+    upstream_data = data_src
+    if c.get("recensor_fraction"):
+        # Deterministic re-censoring: every quantified observation below the LLOQ chosen to censor `fraction` of all
+        # observations becomes CENS=1 with DV = LLOQ. Both tools read the same derived file.
+        rows = list(csv.DictReader(open(data_src)))
+        obs = sorted(float(r["DV"]) for r in rows if r["EVID"] == "0" and r["MDV"] == "0")
+        lloq = obs[int(c["recensor_fraction"] * len(obs))]
+        for r in rows:
+            if r["EVID"] == "0" and r["MDV"] == "0" and float(r["DV"]) < lloq:
+                r["DV"], r["CENS"] = repr(lloq), "1"
+        data_src = case / "ferx/derived_data.csv"
+        (case / "ferx").mkdir(parents=True, exist_ok=True)
+        with open(data_src, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        c["_lloq"] = lloq
+    if c.get("ferx_from_test"):
+        import re
+        src = ck / c["ferx_from_test"]
+        text = re.search(r'RESET_IV_MODEL: &str = r#"(.*?)"#;', src.read_text(), re.S).group(1).lstrip("\n")
+    else:
+        src = ck / f"examples/{c['fixture']}.ferx"
+        text = src.read_text()
     ode = c.get("ode", False)
     if ode:
         assert "[fit_options]" in text
@@ -238,11 +347,15 @@ for c in build_cases():
         assert "sigma PROP_ERR ~ 0.10 (sd)" in text and "DV ~ proportional(PROP_ERR)" in text
         text = text.replace("sigma PROP_ERR ~ 0.10 (sd)", "sigma ADD_ERR ~ 0.2 (sd)").replace("DV ~ proportional(PROP_ERR)", "DV ~ additive(ADD_ERR)")
     (case / "ferx/model.ferx").write_text(text)
-    shutil.copy(data_src, case / "ferx/data.csv")
+    if data_src != case / "ferx/data.csv":
+        shutil.copy(data_src, case / "ferx/data.csv")
+    if c.get("recensor_fraction"):
+        data_src.unlink()
+        data_src = case / "ferx/data.csv"
     (case / "mantra/model.template.json").write_text(json.dumps(
         package(c["name"], c["thetas"], c["etas"], diag(c["omega"]), c["sigma"], c["indiv"], c["comp"], c["pred"], c["caps"], c.get("additive", False)), indent=2) + "\n")
     (case / "mantra/events.json").write_text(json.dumps(
-        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"]), indent=2) + "\n")
+        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"], ss_pre_doses=c.get("ss_pre_doses", 0)), indent=2) + "\n")
     (case / "points.json").write_text(json.dumps(points(c), indent=2) + "\n")
     params = [{"name": n, "natural_scale": "log" if "THETA_" not in n else "identity", "unit": u, "mantra": n, "ferx": {"theta": i}}
               for i, (n, _, u) in enumerate(c["thetas"])]
@@ -255,7 +368,7 @@ for c in build_cases():
                               else "residual model changed from proportional(PROP_ERR) to additive(ADD_ERR) because pre-lag predictions are exactly 0 and a proportional sd is then 0 (MANTRA refuses, FeRx floors the variance at 1e-12: see oral_with_lagtime); the comparison point uses TVLAGTIME=0.55 because at the upstream 0.5 and eta=0 the individual lag equals the observation time 0.5, where the prediction (t-lag)+ has a kink and no second derivative; verbatim file hash is under upstream.files" if c.get("additive")
                               else "none (verbatim upstream file)"),
         "upstream": {"repo": "FeRx-NLME/ferx-core", "commit": PIN, "license": "MIT (ferx-core LICENSE)",
-                     "files": {f"examples/{c['fixture']}.ferx": sha(src), f"data/{c['data']}.csv": sha(data_src)}},
+                     "files": {(c["ferx_from_test"] if c.get("ferx_from_test") else f"examples/{c['fixture']}.ferx"): sha(src), f"data/{c['data']}.csv": sha(upstream_data)}},
         "mantra_artifacts": {"model_template": "mantra/model.template.json", "events": "mantra/events.json"},
         "ferx_artifacts": {"model": "ferx/model.ferx", "data": "ferx/data.csv"},
         "parameters": params,
@@ -265,12 +378,16 @@ for c in build_cases():
                            else "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)"),
         "record_mapping": {"observation": "EVID=0, MDV=0, numeric DV -> observation",
                            "dose": f"EVID=1 AMT -> {c['admin']} dose event; {c['note']}",
-                           "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)", "censored": "none", "excluded": "none", "aggregate": "none"},
+                           "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+                           "censored": ("CENS=1 rows (DV = LLOQ) -> censored_observation records with lloq; FeRx M3 -log Phi((LLOQ-f)/sd), MANTRA left-censored contribution; the 2*pi offset counts quantified rows only" if c.get("censored") else "none"), "excluded": "none", "aggregate": "none"},
         "event_semantics": c["note"], "covariates": list(c.get("covariates", ())) or "none",
         "objective": {"objective_id": "laplace_exact_hessian_n1", "normalization": {
             "mantra": "full negative log joint density, all 2*pi constants included",
             "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"}},
-        "constructs": {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [], "unsupported": [], "rejected": []},
+        "constructs": ({"exact": ["structure", "omega", "sigma", "objective"], "transformed": ["events: SS=1 steady state written as a finite explicit pre-dose history"],
+                       "unsupported": [], "rejected": ["exact steady-state dosing (SS): MANTRA's CSV binding and event model have no SS semantic"]}
+                      if c.get("ss_transformed") else
+                      {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [], "unsupported": [], "rejected": []}),
     }
     (case / "mapping.json").write_text(json.dumps(mapping, indent=2) + "\n")
     print("wrote", case)
