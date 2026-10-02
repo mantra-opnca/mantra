@@ -41,6 +41,15 @@ struct Cli {
     /// solves. See `--generic-ode-solver-value-only`.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_higher_order: Option<String>,
+    /// Relative error tolerance of every `generic_ode` solve (issues #251, #253). Default `1e-8`,
+    /// bit for bit what results were computed at before this flag existed. Loosening it is an
+    /// explicit accuracy trade: faster, with a measured shift in the optimum
+    /// (`validation/generic_ode_speed/README.md`). Must be in (0, 1e-2].
+    #[arg(long, global = true, value_name = "RTOL")]
+    generic_ode_rtol: Option<f64>,
+    /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
+    #[arg(long, global = true, value_name = "ATOL")]
+    generic_ode_atol: Option<f64>,
 }
 
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
@@ -74,6 +83,15 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
         first_order: resolve(&cli.generic_ode_solver_first_order)?,
         second_order: resolve(&cli.generic_ode_solver_second_order)?,
         higher_order: resolve(&cli.generic_ode_solver_higher_order)?,
+        tolerances: {
+            let defaults = model::GenericOdeTolerances::default();
+            let tolerances = model::GenericOdeTolerances {
+                rtol: cli.generic_ode_rtol.unwrap_or(defaults.rtol),
+                atol: cli.generic_ode_atol.unwrap_or(defaults.atol),
+            };
+            tolerances.validate().map_err(anyhow::Error::msg)?;
+            tolerances
+        },
     })
 }
 

@@ -148,6 +148,59 @@ higher-order solves (52%, jet products and tensor indexing) are now the largest 
 against 13.1 s for the earlier global-allocator throwaway (which also removed the remaining per-operation `gradient`
 `Vec`s and the allocations in `HigherOrderDual`'s tensors), and 6x from FeRx's 2.4 s.
 
+### Landed (issue #253, stage 4): the tolerance is a policy field
+
+`RuntimePolicy::generic_ode_solver.tolerances` (`GenericOdeTolerances` with `rtol` and `atol`, issue #251) is the one tolerance pair every
+`generic_ode` solve runs at, at every derivative order, passed to the integrator as an argument instead of a constant, and
+`ode::objective_noise_floor` derives the mode search's floor from the same `rtol`. The CLI has `--generic-ode-rtol` and
+`--generic-ode-atol` (global flags), the FeRx fixed-point harness has `MANTRA_ODE_RTOL`/`MANTRA_ODE_ATOL`. Defaults are `1e-8`
+and `1e-10`, so every result is bit-for-bit what it was; a policy file without the field reads as the default. A value outside
+`0 < rtol <= 1e-2`, or `atol <= 0`, or a non-finite one, is rejected by name at `fit_with_optimizer` and
+`evaluate_population*` before any solve. `conditional_nll_adjoint_gradient`'s checkpointed adjoint (issue #128) keeps its own,
+tighter tolerances and ignores the setting.
+
+![tolerance knob](tolerance_knob.png)
+
+Landed build, one thread, `atol = 1e-2 x rtol`, default backend resolution (`lbfgs` runs the adjoint), each row against the same
+optimizer at rtol 1e-8 (`reports/noise_floor_rtol_<case>.json`; the earlier sweep did not record parameter deviations):
+
+| case | optimizer | rtol | wall (s) | outer iter. | converged | objective | objective shift (nats) | max param. dev. |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | `lbfgs` | 1e-8 | 15.5 | 39 | yes | -43.372738 | reference | reference |
+|  | `lbfgs` | 1e-7 | 10.7 | 36 | yes | -43.372742 | 4.2e-06 | 1.4e-05 |
+|  | `lbfgs` | 1e-6 | 8.4 | 37 | no | -43.372725 | 1.3e-05 | 1.3e-04 |
+|  | `lbfgs` | 1e-5 | 6.7 | 38 | no | -43.372429 | 3.1e-04 | 8.4e-04 |
+|  | `lbfgs` | 1e-4 | 5.1 | 28 | no | -43.369437 | 3.3e-03 | 3.4e-03 |
+|  | `rtr` | 1e-8 | 63.7 | 28 | yes | -43.372738 | reference | reference |
+|  | `rtr` | 1e-7 | 48.9 | 28 | yes | -43.372744 | 6.2e-06 | 1.2e-06 |
+|  | `rtr` | 1e-6 | 38.6 | 41 | yes | -43.372728 | 1.1e-05 | 1.3e-05 |
+|  | `rtr` | 1e-5 | 28.1 | 52 | yes | -43.372457 | 2.8e-04 | 3.2e-04 |
+|  | `rtr` | 1e-4 | 24.0 | 42 | yes | -43.369781 | 3.0e-03 | 6.4e-03 |
+| mm_oral_ode | `lbfgs` | 1e-8 | 28.7 | 41 | no | -59.478826 | reference | reference |
+|  | `lbfgs` | 1e-7 | 24.3 | 44 | no | -59.478688 | 1.4e-04 | 1.2e-03 |
+|  | `lbfgs` | 1e-6 | 15.4 | 29 | no | -59.452005 | 2.7e-02 | 9.0e-03 |
+|  | `lbfgs` | 1e-5 | 7.2 | 11 | no | -51.160462 | 8.3e+00 | 3.6e-02 |
+|  | `lbfgs` | 1e-4 | 6.6 | 12 | no | -46.983871 | 1.2e+01 | 2.4e-01 |
+|  | `rtr` | 1e-8 | 81.5 | 21 | yes | -59.478821 | reference | reference |
+|  | `rtr` | 1e-7 | 68.1 | 46 | yes | -59.478719 | 1.0e-04 | 1.1e-03 |
+|  | `rtr` | 1e-6 | 47.8 | 34 | yes | -59.477963 | 8.6e-04 | 2.9e-03 |
+|  | `rtr` | 1e-5 | 431.1 | 300 | no | -58.815934 | 6.6e-01 | 8.4e-02 |
+|  | `rtr` | 1e-4 | 25.4 | 85 | no | -58.086012 | 1.4e+00 | 1.2e-01 |
+
+**The accuracy cost is case-dependent, so the default stays at 1e-8.** On warfarin the optimum moves smoothly: 4e-6 nats at
+1e-7 (1.4x faster `lbfgs`, 1.3x `rtr`), 1e-5 at 1e-6, 3e-4 at 1e-5 and 3e-3 at 1e-4 (3x faster `lbfgs`, 2.7x `rtr`). On `mm_oral_ode`
+(a nonlinear model on the explicit `tsit45` stepper) rtol 1e-7 already moves it by 1e-4 nats, rtol 1e-6 by 0.03 (`lbfgs`), and
+rtol 1e-5 and 1e-4 land on a wrong optimum (objective -51 and -47 for `lbfgs`, -58.8 and -58.1 for `rtr`, against -59.4788); `rtr` at
+1e-5 runs to its 300-iteration limit in 431 s. So a looser tolerance is an explicit, per-model trade that must be checked, not a
+free speedup, and no looser default is proposed. rtol 1e-7 is the only looser value that moved the optimum by at most 1e-4 nats on both cases (parameters by up to 1.2e-3 relative on `mm_oral_ode`).
+
+**Why the outer `lbfgs` reports `converged=no` there (open question 5).** It is the same noise floor one level up. `mm_oral_ode`'s
+`lbfgs` ends at iteration 40 with `step 0.0` after 25 objective trials that all fail Armijo, at gradient norm 0.034 against a
+`gradient_tolerance` of 1e-5, and at an objective within 4.9e-6 of the optimum `rtr` converges to, which is inside the objective's
+resolution (10 x 1e-8 x 60 = 6e-6). The ODE objective cannot certify a decrease that small, so the outer line search gives up. The
+same happens on warfarin from rtol 1e-6 up, where the floor rises with rtol. Making the outer fit stop at the noise floor, as the inner
+mode search now does, would be a semantics decision of its own (when is a fit `converged`?); it is left open and not built.
+
 **Experiment (history)** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
 objective's noise (`|g.d| < 10 x 1e-8 x max(1, |obj|)`), take the full Newton step without evaluating the objective,
 and stop when the next gradient norm is not at least halved. Gradients come from the sensitivity equations and are

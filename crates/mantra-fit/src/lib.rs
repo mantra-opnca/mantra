@@ -395,6 +395,7 @@ pub fn fit_with_optimizer(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    policy.generic_ode_solver.tolerances.validate()?;
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_with_optimizer")?;
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
@@ -3974,6 +3975,23 @@ mod tests {
             model,
             mantra_data::compile_event_document(&document).unwrap(),
         )
+    }
+
+    /// Issue #251: a tolerance the integrator cannot honour is an explicit error at the fit entry
+    /// point, before any solve, not a quietly wrong fit.
+    #[test]
+    fn fit_rejects_an_invalid_generic_ode_tolerance() {
+        let mut policy = RuntimePolicy::default();
+        policy.generic_ode_solver.tolerances.rtol = 0.0;
+        let error = fit_with_optimizer(
+            OptimizerKind::Lbfgs,
+            &perturbed_initial_model(),
+            &truth_population(),
+            &policy,
+            &FitConfig::default(),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("rtol"), "{error}");
     }
 
     /// Issue #253: `Auto` resolves to the adjoint exactly where it was measured faster and is

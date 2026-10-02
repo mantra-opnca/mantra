@@ -7874,153 +7874,156 @@ fn evaluate_subject_detailed_inner(
         let q_a = subspace.q_a;
         let mut last_eval: Option<SubjectModeCarrier> = None;
         let mut stopped_at_noise_floor = false;
-        let (eta_a, iterations, converged, last_gradient_norm) =
-            if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
-                let objective = |val_a: &[f64]| {
-                    conditional_nll(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
+        let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
+            == EtaOptimizerMode::TrustRegion
+        {
+            let objective = |val_a: &[f64]| {
+                conditional_nll(
+                    model,
+                    subject,
+                    &subspace.lift(val_a),
+                    policy.generic_ode_solver,
+                )
+            };
+            let gradient_hessian = |val_a: &[f64]| {
+                conditional_nll_gradient_hessian(
+                    model,
+                    subject,
+                    &subspace.lift(val_a),
+                    policy.generic_ode_solver,
+                )
+                .map(|(nll, grad, hess)| {
+                    (
+                        nll,
+                        subspace.project_gradient(&grad),
+                        subspace.project_curvature(&hess),
                     )
-                };
-                let gradient_hessian = |val_a: &[f64]| {
-                    conditional_nll_gradient_hessian(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
-                    )
-                    .map(|(nll, grad, hess)| {
-                        (
-                            nll,
-                            subspace.project_gradient(&grad),
-                            subspace.project_curvature(&hess),
-                        )
-                    })
-                };
-                match trust_region_eta_search(
-                    objective,
-                    gradient_hessian,
-                    &vec![0.0; q_a],
-                    policy.eta_tolerance,
-                    policy.eta_max_iterations,
-                ) {
-                    Ok(outcome) => (
+                })
+            };
+            match trust_region_eta_search(
+                objective,
+                gradient_hessian,
+                &vec![0.0; q_a],
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+            ) {
+                Ok(outcome) => (
+                    outcome.point,
+                    outcome.iterations,
+                    outcome.converged,
+                    outcome.gradient_norm,
+                ),
+                Err(failure) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: classify_subject_error(&failure.error),
+                        message: failure.error.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: failure.iterations,
+                            eta: subspace.lift(&failure.point),
+                            gradient_norm: failure.gradient_norm,
+                        }),
+                    });
+                }
+            }
+        } else {
+            let objective = |val_a: &[f64]| {
+                conditional_nll(
+                    model,
+                    subject,
+                    &subspace.lift(val_a),
+                    policy.generic_ode_solver,
+                )
+            };
+            let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
+                let current_eta = subspace.lift(val_a);
+                match policy.eta_optimizer {
+                    EtaOptimizerMode::DampedNewton => {
+                        match conditional_nll_gradient_hessian_internal(
+                            model,
+                            subject,
+                            &current_eta,
+                            policy.generic_ode_solver,
+                        ) {
+                            Ok(eval) => {
+                                let g_a = subspace.project_gradient(&eval.gradient);
+                                let c_a = subspace.project_curvature(&eval.hessian);
+                                Ok((g_a, c_a, Some(eval)))
+                            }
+                            Err(err) => {
+                                let kind = classify_subject_error(&err);
+                                Err((err, kind))
+                            }
+                        }
+                    }
+                    EtaOptimizerMode::FisherScoring => {
+                        let gradient = match conditional_nll_gradient(
+                            model,
+                            subject,
+                            &current_eta,
+                            policy.generic_ode_solver,
+                        ) {
+                            Ok((_, grad)) => grad,
+                            Err(err) => {
+                                let kind = classify_subject_error(&err);
+                                return Err((err, kind));
+                            }
+                        };
+                        let information = match eta_fisher_information(
+                            model,
+                            subject,
+                            &current_eta,
+                            policy.generic_ode_solver,
+                        ) {
+                            Ok(info) => info,
+                            Err(err) => {
+                                let kind = classify_subject_error(&err);
+                                return Err((err, kind));
+                            }
+                        };
+                        let g_a = subspace.project_gradient(&gradient);
+                        let c_a = subspace.project_curvature(&information);
+                        Ok((g_a, c_a, None))
+                    }
+                    EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+                }
+            };
+            match damped_newton_eta_search(
+                objective,
+                |value| {
+                    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value)
+                },
+                gradient_curvature,
+                &vec![0.0; q_a],
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+            ) {
+                Ok(outcome) => {
+                    last_eval = outcome.last_eval;
+                    stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                    (
                         outcome.point,
                         outcome.iterations,
                         outcome.converged,
                         outcome.gradient_norm,
-                    ),
-                    Err(failure) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&failure.error),
-                            message: failure.error.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: failure.iterations,
-                                eta: subspace.lift(&failure.point),
-                                gradient_norm: failure.gradient_norm,
-                            }),
-                        });
-                    }
-                }
-            } else {
-                let objective = |val_a: &[f64]| {
-                    conditional_nll(
-                        model,
-                        subject,
-                        &subspace.lift(val_a),
-                        policy.generic_ode_solver,
                     )
-                };
-                let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
-                    let current_eta = subspace.lift(val_a);
-                    match policy.eta_optimizer {
-                        EtaOptimizerMode::DampedNewton => {
-                            match conditional_nll_gradient_hessian_internal(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok(eval) => {
-                                    let g_a = subspace.project_gradient(&eval.gradient);
-                                    let c_a = subspace.project_curvature(&eval.hessian);
-                                    Ok((g_a, c_a, Some(eval)))
-                                }
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    Err((err, kind))
-                                }
-                            }
-                        }
-                        EtaOptimizerMode::FisherScoring => {
-                            let gradient = match conditional_nll_gradient(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok((_, grad)) => grad,
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    return Err((err, kind));
-                                }
-                            };
-                            let information = match eta_fisher_information(
-                                model,
-                                subject,
-                                &current_eta,
-                                policy.generic_ode_solver,
-                            ) {
-                                Ok(info) => info,
-                                Err(err) => {
-                                    let kind = classify_subject_error(&err);
-                                    return Err((err, kind));
-                                }
-                            };
-                            let g_a = subspace.project_gradient(&gradient);
-                            let c_a = subspace.project_curvature(&information);
-                            Ok((g_a, c_a, None))
-                        }
-                        EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-                    }
-                };
-                match damped_newton_eta_search(
-                    objective,
-                    |value| ode::objective_noise_floor(model, value),
-                    gradient_curvature,
-                    &vec![0.0; q_a],
-                    policy.eta_tolerance,
-                    policy.eta_max_iterations,
-                ) {
-                    Ok(outcome) => {
-                        last_eval = outcome.last_eval;
-                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                        (
-                            outcome.point,
-                            outcome.iterations,
-                            outcome.converged,
-                            outcome.gradient_norm,
-                        )
-                    }
-                    Err(failure) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: failure.error_kind,
-                            message: failure.error.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: failure.iterations,
-                                eta: subspace.lift(&failure.point),
-                                gradient_norm: failure.gradient_norm,
-                            }),
-                        });
-                    }
                 }
-            };
+                Err(failure) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: failure.error_kind,
+                        message: failure.error.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: failure.iterations,
+                            eta: subspace.lift(&failure.point),
+                            gradient_norm: failure.gradient_norm,
+                        }),
+                    });
+                }
+            }
+        };
 
         eta = subspace.lift(&eta_a);
         let carrier = match last_eval {
@@ -8191,7 +8194,7 @@ fn evaluate_subject_detailed_inner(
         };
         match damped_newton_eta_search(
             objective,
-            |value| ode::objective_noise_floor(model, value),
+            |value| ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value),
             gradient_curvature,
             &eta,
             policy.eta_tolerance,
@@ -8674,6 +8677,7 @@ pub fn evaluate_population_with_cache(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationEvaluation> {
+    policy.generic_ode_solver.tolerances.validate()?;
     evaluate_population_with_predicted_seed(model, population, policy, cache, None, None)
 }
 
@@ -9059,14 +9063,9 @@ mod tests {
         );
     }
 
-    /// Issue #250 / #253: `warfarin_ode_laplace` (FeRx case, `generic_ode`, default `bdf` at rtol
-    /// 1e-8) at its perturbed parameters. Before the noise-aware line search subjects 4 and 7
-    /// ended their conditional-mode search unconverged at gradient norms 1.5e-5 and 1.7e-5, just
-    /// above `eta_tolerance = 1e-5`, because the Armijo test could not be decided below the
-    /// solver's noise. Every subject must now converge, and the objective must stay where the
-    /// pre-change default put it (76.458918523, from the unconverged-but-stationary modes).
-    #[test]
-    fn generic_ode_perturbed_point_modes_converge_at_the_noise_floor() {
+    /// The FeRx `warfarin_ode_laplace` case (`generic_ode`, default `bdf`) at its perturbed
+    /// parameters, the point where issue #250's modes failed to converge.
+    fn warfarin_ode_perturbed_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
         let mut template: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json"
         ))
@@ -9098,8 +9097,23 @@ mod tests {
         ))
         .unwrap()
         .document;
-        let population = mantra_data::compile_event_document(&document).unwrap();
+        (
+            model,
+            mantra_data::compile_event_document(&document).unwrap(),
+        )
+    }
 
+    /// Issue #250 / #253: before the noise-aware line search subjects 4 and 7 ended their
+    /// conditional-mode search unconverged at gradient norms 1.5e-5 and 1.7e-5, just above
+    /// `eta_tolerance = 1e-5`, because the Armijo test could not be decided below the solver's
+    /// noise. Every subject must now converge, and the objective must stay where the pre-change
+    /// default put it (76.458918523, from the unconverged-but-stationary modes).
+    #[test]
+    fn generic_ode_perturbed_point_modes_converge_at_the_noise_floor() {
+        // Solver telemetry is process-global; take the guard so a test that has it enabled never
+        // counts these solves.
+        let _guard = crate::telemetry::test_guard();
+        let (model, population) = warfarin_ode_perturbed_fixture();
         let evaluation =
             evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
         let unconverged: Vec<_> = evaluation
@@ -9120,6 +9134,66 @@ mod tests {
         );
     }
 
+    fn policy_with_rtol(rtol: f64) -> RuntimePolicy {
+        let mut policy = RuntimePolicy::default();
+        policy.generic_ode_solver.tolerances.rtol = rtol;
+        policy.generic_ode_solver.tolerances.atol = 1e-2 * rtol;
+        policy
+    }
+
+    /// Issues #251/#253: the tolerance policy reaches the integrator, and the mode search stays
+    /// well-posed when it is loosened. At rtol 1e-4 the objective must differ from the default's
+    /// (a knob that only changed the policy struct would leave it bitwise equal), by an amount
+    /// the solver error explains (measured 3e-3 nats; asserted < 1e-2), and every subject's mode
+    /// must still converge; an explicit default must reproduce the implicit default bit for bit.
+    #[test]
+    fn generic_ode_tolerance_reaches_the_solver_and_modes_still_converge() {
+        // Solver telemetry is process-global; take the guard so a test that has it enabled never
+        // counts these solves.
+        let _guard = crate::telemetry::test_guard();
+        let (model, population) = warfarin_ode_perturbed_fixture();
+        let default = evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
+        let explicit = evaluate_population(&model, &population, &policy_with_rtol(1e-8)).unwrap();
+        assert_eq!(
+            default.objective, explicit.objective,
+            "an explicit rtol 1e-8 / atol 1e-10 is the default, bit for bit"
+        );
+
+        for rtol in [1e-6, 1e-4] {
+            let loose = evaluate_population(&model, &population, &policy_with_rtol(rtol)).unwrap();
+            let unconverged: Vec<_> = loose
+                .subjects
+                .iter()
+                .filter(|s| !s.converged)
+                .map(|s| s.subject.0.clone())
+                .collect();
+            assert!(unconverged.is_empty(), "rtol {rtol}: {unconverged:?}");
+            let shift = (loose.objective.unwrap() - default.objective.unwrap()).abs();
+            assert!(
+                shift > 1e-9,
+                "rtol {rtol} left the objective unchanged: {shift:e}"
+            );
+            assert!(
+                shift < 1e-2,
+                "rtol {rtol} shifted the objective by {shift:e}"
+            );
+        }
+    }
+
+    /// The objective noise floor follows the solver tolerance (issue #253): a floor pinned at the
+    /// default would stall again as soon as `rtol` was loosened, and one pinned too tight would
+    /// never engage.
+    #[test]
+    fn objective_noise_floor_scales_with_the_solver_rtol() {
+        use mantra_model::GenericOdeTolerances;
+        let (model, _) = warfarin_ode_perturbed_fixture();
+        let at = |rtol: f64| {
+            ode::objective_noise_floor(&model, GenericOdeTolerances { rtol, atol: 1e-10 }, 76.0)
+        };
+        assert!((at(1e-8) - 10.0 * 1e-8 * 76.0).abs() < 1e-18);
+        assert!((at(1e-4) / at(1e-8) - 1e4).abs() < 1e-6);
+    }
+
     /// The floor is engaged only for `generic_ode`: an analytical kernel's objective is exact to
     /// rounding, so its noise floor is exactly zero (and every noise-aware shortcut is off).
     #[test]
@@ -9131,7 +9205,10 @@ mod tests {
         .package
         .compile()
         .unwrap();
-        assert_eq!(ode::objective_noise_floor(&analytical, -1234.5), 0.0);
+        assert_eq!(
+            ode::objective_noise_floor(&analytical, Default::default(), -1234.5),
+            0.0
+        );
     }
 
     fn iov_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {

@@ -21397,7 +21397,7 @@ pub enum GenericOdeSolverMethod {
 /// policy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver
 /// choice starts as an explicit research policy, never an automatic default, per the issue's own
 /// decision-gate framing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GenericOdeSolverPolicy {
     #[serde(default)]
@@ -21408,6 +21408,76 @@ pub struct GenericOdeSolverPolicy {
     pub second_order: GenericOdeSolverMethod,
     #[serde(default)]
     pub higher_order: GenericOdeSolverMethod,
+    /// Error tolerances every `generic_ode` solve runs at (issue #251, #253).
+    #[serde(default)]
+    pub tolerances: GenericOdeTolerances,
+}
+
+/// Relative and absolute error tolerances of the `generic_ode` integrator, shared by every solve
+/// order (value, first, second and higher) so that a derivative is never computed more loosely
+/// than the value it differentiates. The default, `rtol = 1e-8` and `atol = 1e-10`, is the mid-range
+/// of the sweep in `validation/solver-spike/README.md` and is what every `generic_ode` result
+/// before this policy existed was computed at, bit for bit.
+///
+/// Loosening it is an explicit accuracy trade (`validation/generic_ode_speed/README.md` section 0
+/// measures the wall time and the shift in the optimum); it also moves the conditional-mode
+/// search's objective noise floor, which is derived from `rtol`. The adjoint-gradient primitive
+/// (`conditional_nll_adjoint_gradient`, issue #128) runs at its own tighter tolerances and ignores
+/// this setting.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GenericOdeTolerances {
+    #[serde(default = "default_generic_ode_rtol")]
+    pub rtol: f64,
+    #[serde(default = "default_generic_ode_atol")]
+    pub atol: f64,
+}
+
+pub const DEFAULT_GENERIC_ODE_RTOL: f64 = 1e-8;
+pub const DEFAULT_GENERIC_ODE_ATOL: f64 = 1e-10;
+
+fn default_generic_ode_rtol() -> f64 {
+    DEFAULT_GENERIC_ODE_RTOL
+}
+
+fn default_generic_ode_atol() -> f64 {
+    DEFAULT_GENERIC_ODE_ATOL
+}
+
+impl Default for GenericOdeTolerances {
+    fn default() -> Self {
+        Self {
+            rtol: DEFAULT_GENERIC_ODE_RTOL,
+            atol: DEFAULT_GENERIC_ODE_ATOL,
+        }
+    }
+}
+
+impl GenericOdeTolerances {
+    /// Largest `rtol` accepted: above it the integrator's error control no longer resembles the
+    /// problem it is solving, and the conditional-mode search's noise floor would swallow real
+    /// decreases.
+    pub const MAX_RTOL: f64 = 1e-2;
+
+    /// Rejects a tolerance the integrator cannot honour or that would make results meaningless,
+    /// by name, rather than letting the solver quietly misbehave: both must be finite and
+    /// positive, and `rtol` must not exceed [`Self::MAX_RTOL`].
+    pub fn validate(&self) -> Result<()> {
+        if !(self.rtol.is_finite() && self.rtol > 0.0 && self.rtol <= Self::MAX_RTOL) {
+            return Err(MantraError::Validation(format!(
+                "generic_ode rtol must be finite and in (0, {}], got {}",
+                Self::MAX_RTOL,
+                self.rtol
+            )));
+        }
+        if !(self.atol.is_finite() && self.atol > 0.0) {
+            return Err(MantraError::Validation(format!(
+                "generic_ode atol must be finite and positive, got {}",
+                self.atol
+            )));
+        }
+        Ok(())
+    }
 }
 
 pub fn default_identifiability_threshold() -> f64 {
@@ -21901,6 +21971,44 @@ mod tests {
         let embedded = local.embed(&[1, 3, 4], 6);
         assert_eq!(embedded.value, 3.5);
         assert_eq!(embedded.derivatives, vec![0.0, 1.0, 0.0, 2.0, 3.0, 0.0]);
+    }
+
+    #[test]
+    fn generic_ode_tolerances_default_to_the_historical_values_and_reject_nonsense() {
+        let default = GenericOdeTolerances::default();
+        assert_eq!((default.rtol, default.atol), (1e-8, 1e-10));
+        default.validate().unwrap();
+        // Absent from a serialized policy (every pre-#251 file): the default.
+        let policy: GenericOdeSolverPolicy = serde_json::from_str("{}").unwrap();
+        assert_eq!(policy.tolerances, default);
+        let partial: GenericOdeSolverPolicy =
+            serde_json::from_str(r#"{"tolerances":{"rtol":1e-6}}"#).unwrap();
+        assert_eq!(
+            (partial.tolerances.rtol, partial.tolerances.atol),
+            (1e-6, 1e-10)
+        );
+
+        for (rtol, atol) in [
+            (0.0, 1e-10),
+            (-1e-8, 1e-10),
+            (f64::NAN, 1e-10),
+            (f64::INFINITY, 1e-10),
+            (0.1, 1e-10),
+            (1e-8, 0.0),
+            (1e-8, -1.0),
+            (1e-8, f64::NAN),
+        ] {
+            assert!(
+                GenericOdeTolerances { rtol, atol }.validate().is_err(),
+                "rtol {rtol}, atol {atol} must be rejected"
+            );
+        }
+        GenericOdeTolerances {
+            rtol: 1e-2,
+            atol: 1e-4,
+        }
+        .validate()
+        .expect("the documented upper bound is inclusive");
     }
 
     #[test]

@@ -46,8 +46,11 @@ justification).
 
 **Conditional-mode search at the solver's noise floor (issue #253).** A `generic_ode` objective is
 evaluated through an error-controlled integrator, so it is only resolved to about
-`10 x rtol x max(1, |objective|)` (`mantra_engine::ode::objective_noise_floor`; `rtol` is the one
-`GENERIC_ODE_RTOL` every solve uses). `eta_tolerance` is an absolute gradient norm, so near the mode the
+`10 x rtol x max(1, |objective|)` (`mantra_engine::ode::objective_noise_floor`; `rtol` is the
+`RuntimePolicy::generic_ode_solver.tolerances` value every solve at every derivative order runs at,
+default `rtol = 1e-8`, `atol = 1e-10`, issue #251; the CLI flags are `--generic-ode-rtol` and
+`--generic-ode-atol`, validated to `0 < rtol <= 1e-2` and `atol > 0`, and loosening them is an explicit
+accuracy trade measured in `validation/generic_ode_speed/README.md`). `eta_tolerance` is an absolute gradient norm, so near the mode the
 Armijo test of `DampedNewton`/`FisherScoring`'s line search cannot be decided: the predicted decrease is
 below what the objective can show, and each retry costs a whole-subject solve. When the predicted decrease
 is below the floor the line search therefore takes the full Newton step without evaluating the objective, and

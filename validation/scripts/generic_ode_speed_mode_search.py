@@ -45,13 +45,15 @@ names = args.arms.split(",") if args.arms else list(ARMS)
 
 
 def resolve(name):
-    """`ARMS` entry, or the generic `[baseline ]<optimizer>[+adjoint|+closure]` spelling for any other optimizer."""
+    """`ARMS` entry, or the generic `[baseline ]<optimizer>[+adjoint|+closure][@<rtol>]` spelling for any other optimizer."""
     if name in ARMS:
         return ARMS[name]
     binary = baseline if name.startswith("baseline ") else landed
-    spec = name.removeprefix("baseline ")
+    spec, _, rtol = name.removeprefix("baseline ").partition("@")
     optimizer, _, adjoint = spec.partition("+")
     extra = {"adjoint": ADJ, "closure": ["--laplace-gradient-backend", "full-implicit-closure"]}.get(adjoint, [])
+    if rtol:  # `@<rtol>`: the explicit tolerance knob (issue #251); atol follows at 1e-2 x rtol, as in the earlier sweep
+        extra = extra + ["--generic-ode-rtol", rtol, "--generic-ode-atol", repr(float(rtol) * 1e-2)]
     return binary, optimizer, extra
 
 template = json.loads((case / "mantra/model.template.json").read_text())
@@ -62,7 +64,7 @@ for p in sm["parameters"]:
         p["value"] = point["mantra"]["parameters"][p["id"]]
 sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
 
-rows, reference = [], None
+rows, references = [], {}
 for name in names:
     binary, optimizer, extra = resolve(name)
     with tempfile.TemporaryDirectory() as d:
@@ -86,14 +88,18 @@ for name in names:
             continue
         fit, tel = json.loads((d / "f.json").read_text()), json.loads((d / "t.json").read_text())
         params = {p["id"]: p["value"] for p in fit["model"]["parameters"]}
-        if reference is None:
-            reference = params
+        # reference: the first arm with the same optimizer and backend spelling (before any `@rtol`), else the first arm
+        group = name.partition("@")[0] if "@" in name else None
+        key = group if group is not None else "*"
+        if key not in references:
+            references[key] = (params, fit["objective"])
+        reference, reference_objective = references[key]
         dev = max(abs(params[k] - reference[k]) / max(abs(reference[k]), 1e-12) for k in reference)
         rows.append({
             "arm": name, "failed": False, "wall_seconds": wall, "iterations": len(fit["iterations"]),
             "converged": fit["converged"], "objective": fit["objective"],
             "gradient_backend": fit.get("laplace_gradient_backend"),
-            "max_rel_param_dev_vs_reference": dev,
+            "max_rel_param_dev_vs_reference": dev, "objective_shift_vs_reference": fit["objective"] - reference_objective,
             "mode_searches": tel["subject_evaluations"], "mode_searches_unconverged": tel["subject_evaluations_unconverged"],
             "solves_by_order": {o["order"]: o["solves"] for o in tel["by_order"] if o["solves"]},
         })

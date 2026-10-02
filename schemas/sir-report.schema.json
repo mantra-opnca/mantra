@@ -333,9 +333,34 @@
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"
         },
+        "tolerances": {
+          "$ref": "#/$defs/GenericOdeTolerances",
+          "default": {
+            "atol": 1e-10,
+            "rtol": 1e-8
+          },
+          "description": "Error tolerances every `generic_ode` solve runs at (issue #251, #253)."
+        },
         "value_only": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"
+        }
+      },
+      "type": "object"
+    },
+    "GenericOdeTolerances": {
+      "additionalProperties": false,
+      "description": "Relative and absolute error tolerances of the `generic_ode` integrator, shared by every solve\norder (value, first, second and higher) so that a derivative is never computed more loosely\nthan the value it differentiates. The default, `rtol = 1e-8` and `atol = 1e-10`, is the mid-range\nof the sweep in `validation/solver-spike/README.md` and is what every `generic_ode` result\nbefore this policy existed was computed at, bit for bit.\n\nLoosening it is an explicit accuracy trade (`validation/generic_ode_speed/README.md` section 0\nmeasures the wall time and the shift in the optimum); it also moves the conditional-mode\nsearch's objective noise floor, which is derived from `rtol`. The adjoint-gradient primitive\n(`conditional_nll_adjoint_gradient`, issue #128) runs at its own tighter tolerances and ignores\nthis setting.",
+      "properties": {
+        "atol": {
+          "default": 1e-10,
+          "format": "double",
+          "type": "number"
+        },
+        "rtol": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
         }
       },
       "type": "object"
@@ -954,6 +979,10 @@
             "first_order": "bdf",
             "higher_order": "bdf",
             "second_order": "bdf",
+            "tolerances": {
+              "atol": 1e-10,
+              "rtol": 1e-8
+            },
             "value_only": "bdf"
           }
         },

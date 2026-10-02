@@ -85,3 +85,29 @@ for ax, c in zip(axes, ["warfarin_ode_laplace", "mm_oral_ode"]):
     ax.legend()
 fig.tight_layout()
 fig.savefig(out / "mode_search.png", dpi=130)
+
+# The explicit tolerance knob (issue #251, #253 stage 4): wall time and the shift of the optimum against rtol.
+fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
+for col, c in enumerate(["warfarin_ode_laplace", "mm_oral_ode"]):
+    rows = json.loads((out / f"reports/noise_floor_rtol_{c}.json").read_text())["rows"]
+    for i, opt in enumerate(["lbfgs", "rtr"]):
+        pts = [(float(r["arm"].split("@")[1]), r) for r in rows if not r["failed"] and r["arm"].startswith(opt + "@")]
+        xs = [p[0] for p in pts]
+        axes[0, col].plot(xs, [r["wall_seconds"] for _, r in pts], "o-", color=ds.SERIES[i], label=opt)
+        axes[1, col].plot(xs, [max(abs(r["objective_shift_vs_reference"]), 1e-9) for _, r in pts], "o-", color=ds.SERIES[i], label=opt)
+        for x, r in pts:  # a ring marks a fit that did not report converged
+            if not r["converged"]:
+                for ax, y in ((axes[0, col], r["wall_seconds"]), (axes[1, col], max(abs(r["objective_shift_vs_reference"]), 1e-9))):
+                    ax.plot([x], [y], "o", mfc="none", mec="white", ms=11, mew=1.6)
+    axes[0, col].set_title(f"{c}: wall time")
+    axes[0, col].set_ylabel("seconds")
+    axes[1, col].set_title(f"{c}: |objective shift| vs rtol 1e-8")
+    axes[1, col].set_ylabel("nats")
+    for ax in axes[:, col]:
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("rtol (atol = 1e-2 x rtol); ringed = did not report converged")
+        ax.grid(True)
+        ax.legend()
+fig.tight_layout()
+fig.savefig(out / "tolerance_knob.png", dpi=130)

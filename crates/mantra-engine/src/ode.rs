@@ -67,22 +67,14 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
     CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTransitValues, Grading,
-    GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2, Tensor3, Tensor4,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances, GenericOdeTransitValues,
+    Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::occasions::SubjectOccasionSchedule;
 
-/// Relative/absolute tolerances every `generic_ode` solve below shares (value-only, first-,
-/// second- and higher-order alike). One definition, because the conditional-mode search's
-/// objective noise floor ([`objective_noise_floor`]) is derived from `GENERIC_ODE_RTOL` and must
-/// not drift from the tolerance the solver actually runs at. Mid-range of the sweep validated in
-/// `validation/solver-spike/README.md`.
-pub(crate) const GENERIC_ODE_RTOL: f64 = 1e-8;
-pub(crate) const GENERIC_ODE_ATOL: f64 = 1e-10;
-
-/// Multiple of `GENERIC_ODE_RTOL * max(1, |objective|)` below which a predicted objective decrease
+/// Multiple of `rtol * max(1, |objective|)` below which a predicted objective decrease
 /// cannot be told apart from solver error (issue #253: the line search stalled at predicted
 /// decreases ~1e-11 against an objective carrying ~1e-8 of solver noise).
 const OBJECTIVE_NOISE_SAFETY: f64 = 10.0;
@@ -92,9 +84,13 @@ const OBJECTIVE_NOISE_SAFETY: f64 = 10.0;
 /// (whose objective is evaluated through an error-controlled integrator), and exactly `0.0` for
 /// the analytical and matrix-exponential kernels, whose objective is deterministic to rounding.
 /// A zero floor disables every noise-aware shortcut, so those kernels are bitwise unchanged.
-pub(crate) fn objective_noise_floor(plan: &ExecutableModelPlan, objective: f64) -> f64 {
+pub(crate) fn objective_noise_floor(
+    plan: &ExecutableModelPlan,
+    tolerances: GenericOdeTolerances,
+    objective: f64,
+) -> f64 {
     if matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
-        OBJECTIVE_NOISE_SAFETY * GENERIC_ODE_RTOL * objective.abs().max(1.0)
+        OBJECTIVE_NOISE_SAFETY * tolerances.rtol * objective.abs().max(1.0)
     } else {
         0.0
     }
@@ -684,6 +680,7 @@ fn solve_ode_segment(
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
     let dt = target - state.time;
@@ -1051,8 +1048,8 @@ fn solve_ode_segment(
     // Mid-range of the tolerance sweep validated in `validation/solver-spike/README.md`
     // (errors around 1e-8-1e-9 against the independent oracle at this tolerance across every
     // fixture shape tested there).
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
@@ -1311,6 +1308,7 @@ fn solve_ode_run(
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -1569,8 +1567,8 @@ fn solve_ode_run(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
@@ -2007,6 +2005,7 @@ fn solve_ode_segment_value_only(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
     let dt = target - state.time;
@@ -2046,8 +2045,8 @@ fn solve_ode_segment_value_only(
     };
 
     // Same tolerance choice as `solve_ode_segment`.
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let dimension = fixed
         .values()
@@ -2166,6 +2165,7 @@ fn solve_ode_segment_output_integral(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     compartment: usize,
     out_atol: f64,
@@ -2227,8 +2227,8 @@ fn solve_ode_segment_output_integral(
 
     // Same state tolerances as `solve_ode_segment_value_only`.
     let mut problem = OdeBuilder::<M>::new()
-        .rtol(GENERIC_ODE_RTOL)
-        .atol(vec![GENERIC_ODE_ATOL; n])
+        .rtol(tolerances.rtol)
+        .atol(vec![tolerances.atol; n])
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .out_implicit(out, out_jac, 1)
@@ -2288,6 +2288,7 @@ fn solve_ode_segment_output_integral(
 /// copy-pasted from `solve_ode_segment_value_only` rather than shared, a third copy of the same
 /// logic under this file's existing convention of concrete duplication over premature
 /// genericization (see that function's own doc comment).
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_run_value_only(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -2296,6 +2297,7 @@ fn solve_ode_run_value_only(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -2441,8 +2443,8 @@ fn solve_ode_run_value_only(
     };
 
     // Same tolerance choice as `solve_ode_segment`.
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let dimension = fixed
         .values()
@@ -2678,19 +2680,20 @@ fn solve_value_only_segment_or_window_integral(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     integral: Option<&mut WindowIntegral>,
 ) -> Result<OdeState> {
     let Some(window) = integral else {
         return solve_ode_segment_value_only(
-            ode, plan, state, target, fixed, random, method, smooth,
+            ode, plan, state, target, fixed, random, method, tolerances, smooth,
         );
     };
     let (from, to) = (state.time, target);
     if to <= window.start || from >= window.end {
         // Wholly outside (a segment that only touches an edge has no interior overlap).
         return solve_ode_segment_value_only(
-            ode, plan, state, target, fixed, random, method, smooth,
+            ode, plan, state, target, fixed, random, method, tolerances, smooth,
         );
     }
     if from < window.start || to > window.end {
@@ -2708,6 +2711,7 @@ fn solve_value_only_segment_or_window_integral(
         fixed,
         random,
         method,
+        tolerances,
         smooth,
         endpoint_compartment(model, window.endpoint)?,
         window.absolute_tolerance,
@@ -2864,6 +2868,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &fixed,
                     random,
                     solver.value_only,
+                    solver.tolerances,
                 )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                     state = run_state;
@@ -2891,6 +2896,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                     &fixed,
                     random,
                     solver.value_only,
+                    solver.tolerances,
                     &smooth,
                     integral.as_deref_mut(),
                 )?;
@@ -2908,6 +2914,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 &fixed,
                 random,
                 solver.value_only,
+                solver.tolerances,
                 &smooth,
                 integral.as_deref_mut(),
             )?;
@@ -2969,6 +2976,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 random,
                 &coordinate_of,
                 solver.first_order,
+                solver.tolerances,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -2996,6 +3004,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
                 random,
                 &coordinate_of,
                 solver.first_order,
+                solver.tolerances,
                 &smooth,
             )?;
             apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
@@ -3012,6 +3021,7 @@ pub(crate) fn simulate_subject_ode_forward_integrating(
             random,
             &coordinate_of,
             solver.first_order,
+            solver.tolerances,
             &smooth,
         )?;
         apply_ode_boundary_effect(
@@ -3249,6 +3259,7 @@ per occasion group, not per (occasion, period) pair"
                 &fixed,
                 &random,
                 solver.value_only,
+                solver.tolerances,
                 &smooth,
             )?;
             apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, 0);
@@ -3266,6 +3277,7 @@ per occasion group, not per (occasion, period) pair"
                 &fixed,
                 &random,
                 solver.value_only,
+                solver.tolerances,
                 &smooth,
             )?;
             active_group = groups[i];
@@ -3294,6 +3306,7 @@ per occasion group, not per (occasion, period) pair"
                 &fixed,
                 &random,
                 solver.value_only,
+                solver.tolerances,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -3318,6 +3331,7 @@ per occasion group, not per (occasion, period) pair"
             &fixed,
             &random,
             solver.value_only,
+            solver.tolerances,
             &smooth,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
@@ -3650,6 +3664,7 @@ fn solve_ode_segment_directional(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     // The derivative of the constant infusion forcing in each tangent column (issue #66 stage 3):
     // empty unless a decision seeds an infusion's rate. It is the `dr/dv` of `f + r * e_dose`.
     forcing_gradient: &[f64],
@@ -3867,8 +3882,8 @@ fn solve_ode_segment_directional(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &V| -> Vec<ForwardValue> {
         (0..n)
@@ -3987,6 +4002,7 @@ fn solve_ode_run_directional(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -4145,8 +4161,8 @@ fn solve_ode_run_directional(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &V, time: f64| -> OdeState {
         let mut compartments = Vec::with_capacity(n);
@@ -4333,6 +4349,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
                 fixed,
                 random,
                 solver.first_order,
+                solver.tolerances,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -4350,6 +4367,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             fixed,
             random,
             solver.first_order,
+            solver.tolerances,
             &[],
             None,
         )?;
@@ -4483,6 +4501,7 @@ covariates"
             fixed,
             random,
             solver.first_order,
+            solver.tolerances,
             &forcing,
             is_transit.then_some(history_tangents.as_slice()),
         )?;
@@ -6009,6 +6028,7 @@ fn solve_ode_segment_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     order: telemetry::SolveOrder,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateSecondOrder> {
@@ -6338,8 +6358,8 @@ fn solve_ode_segment_second_order(
 
     // Same tolerance choice as `solve_ode_segment` (mid-range of the tolerance sweep validated in
     // `validation/solver-spike/README.md`).
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &V| -> Vec<SecondOrderDual> {
         (0..n)
@@ -6483,6 +6503,7 @@ fn solve_ode_run_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     order: telemetry::SolveOrder,
 ) -> Result<Vec<OdeStateSecondOrder>> {
     if targets.is_empty() {
@@ -6714,8 +6735,8 @@ fn solve_ode_run_second_order(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &V, time: f64| -> OdeStateSecondOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -7039,6 +7060,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 &fixed,
                 random,
                 solver.second_order,
+                solver.tolerances,
                 order,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -7066,6 +7088,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 &fixed,
                 random,
                 solver.second_order,
+                solver.tolerances,
                 order,
                 &smooth,
             )?;
@@ -7082,6 +7105,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             &fixed,
             random,
             solver.second_order,
+            solver.tolerances,
             order,
             &smooth,
         )?;
@@ -7831,6 +7855,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &fixed,
                 &random,
                 solver.second_order,
+                solver.tolerances,
                 order,
                 &smooth,
             )?;
@@ -7855,6 +7880,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &fixed,
                 &random,
                 solver.second_order,
+                solver.tolerances,
                 order,
                 &smooth,
             )?;
@@ -7915,6 +7941,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &fixed,
                 &random,
                 solver.second_order,
+                solver.tolerances,
                 order,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -7953,6 +7980,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
             &fixed,
             &random,
             solver.second_order,
+            solver.tolerances,
             order,
             &smooth,
         )?;
@@ -8372,6 +8400,7 @@ fn solve_ode_segment_higher_order(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateHigherOrder> {
     let dt = target - state.time;
@@ -8605,8 +8634,8 @@ fn solve_ode_segment_higher_order(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &HigherOrderV| -> Vec<HigherOrderDual> {
         (0..n)
@@ -8753,6 +8782,7 @@ fn solve_ode_run_higher_order(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
+    tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeStateHigherOrder>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -8922,8 +8952,8 @@ fn solve_ode_run_higher_order(
         }
     };
 
-    let rtol = GENERIC_ODE_RTOL;
-    let atol = GENERIC_ODE_ATOL;
+    let rtol = tolerances.rtol;
+    let atol = tolerances.atol;
 
     let extract = |y: &HigherOrderV, time: f64| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -9199,6 +9229,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &fixed,
                 random,
                 solver.higher_order,
+                solver.tolerances,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -9224,6 +9255,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &fixed,
                 random,
                 solver.higher_order,
+                solver.tolerances,
                 &smooth,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
@@ -9239,6 +9271,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             &fixed,
             random,
             solver.higher_order,
+            solver.tolerances,
             &smooth,
         )?;
         match record.event {
@@ -12883,6 +12916,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &fixed2,
             &random2,
             GenericOdeSolverMethod::Rodas4Jet,
+            GenericOdeTolerances::default(),
             telemetry::SolveOrder::Second,
             &BTreeMap::new(),
         )
@@ -12906,6 +12940,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &fixed4,
             &random4,
             GenericOdeSolverMethod::Rodas4Jet,
+            GenericOdeTolerances::default(),
             &BTreeMap::new(),
         )
         .expect_err("out-of-order target should be rejected");

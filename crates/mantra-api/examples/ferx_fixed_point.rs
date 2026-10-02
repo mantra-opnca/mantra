@@ -73,8 +73,31 @@ fn main() {
             first_order: method,
             second_order: method,
             higher_order: method,
+            ..GenericOdeSolverPolicy::default()
         };
     }
+    // MANTRA_ODE_RTOL / MANTRA_ODE_ATOL override the generic_ode integrator tolerances (issue #251).
+    for (variable, target) in [
+        (
+            "MANTRA_ODE_RTOL",
+            &mut policy.generic_ode_solver.tolerances.rtol,
+        ),
+        (
+            "MANTRA_ODE_ATOL",
+            &mut policy.generic_ode_solver.tolerances.atol,
+        ),
+    ] {
+        if let Ok(text) = std::env::var(variable) {
+            *target = text
+                .parse()
+                .unwrap_or_else(|_| panic!("{variable} must be a number"));
+        }
+    }
+    policy
+        .generic_ode_solver
+        .tolerances
+        .validate()
+        .expect("generic_ode tolerances");
     if let Some(block) = plan.occasion_block.as_ref() {
         let mut subjects = Vec::new();
         let mut objective = 0.0;
