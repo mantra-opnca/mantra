@@ -1,0 +1,58 @@
+{
+ "case": "warfarin_ode_laplace",
+ "threads": 1,
+ "rows": [
+  {
+   "arm": "lbfgs",
+   "failed": false,
+   "wall_seconds": 111.838452708,
+   "iterations": 41,
+   "converged": true,
+   "objective": -43.37273828814967,
+   "max_rel_param_dev_vs_first_arm": 0.0,
+   "mode_searches": 954,
+   "mode_searches_unconverged": 242,
+   "solves_by_order": {
+    "value": 115359,
+    "first": 10,
+    "second": 9339,
+    "higher": 410
+   }
+  },
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 13.060428958000003,
+   "iterations": 39,
+   "converged": true,
+   "objective": -43.37273824172994,
+   "max_rel_param_dev_vs_first_arm": 1.1452923263511655e-05,
+   "mode_searches": 1234,
+   "mode_searches_unconverged": 4,
+   "solves_by_order": {
+    "value": 4136,
+    "first": 10,
+    "second": 3732,
+    "higher": 390
+   }
+  },
+  {
+   "arm": "rtr",
+   "failed": false,
+   "wall_seconds": 84.043901542,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273824683288,
+   "max_rel_param_dev_vs_first_arm": 9.570328535037045e-06,
+   "mode_searches": 1170,
+   "mode_searches_unconverged": 201,
+   "solves_by_order": {
+    "value": 92756,
+    "first": 880,
+    "second": 7285,
+    "higher": 290
+   }
+  }
+ ],
+ "note": "Same arms as mode_search_warfarin_ode_laplace.json, but the mantra binary used mimalloc as its global allocator (throwaway change, not in the tree). Results are bitwise-identical in objective and solve counts."
+}

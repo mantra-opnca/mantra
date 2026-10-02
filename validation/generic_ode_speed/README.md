@@ -65,6 +65,21 @@ After the change the profile (`profile_warfarin_ode_laplace_lbfgs_adjoint_noises
 solves 58%, higher-order (width 112) 37%, value-only 5%. Allocation is now the largest self-time family (34%), then jet
 tensor indexing/products (31%).
 
+**Allocation.** In that profile, `malloc`/`free` is 46% of the time inside second-order solves (9% in higher-order,
+15% in value-only), concentrated in `SecondOrderDual` tape execution, whose Hessian is a `Vec<Vec<f64>>` allocated per
+operation. A throwaway swap of the CLI's global allocator for `mimalloc` (bitwise-identical objectives and solve
+counts, `reports/mode_search_warfarin_ode_laplace_mimalloc.json`) gives:
+
+| arm | system allocator | mimalloc |
+|---|---|---|
+| `lbfgs` | 128 s | 112 s |
+| `lbfgs`, `implicit-adjoint` + noise step | 18.5 s | **13.1 s** |
+| `rtr` | 98 s | 84 s |
+
+That is another 1.15x-1.4x for a one-line, numerically neutral change, and it leaves the best arm 5.5x from FeRx
+(2.4 s). The remaining allocation is a design issue (nested `Vec`s per dual), which flat or stack storage would remove
+rather than make cheaper.
+
 Caveats: two cases, one thread, single runs; the patch is an experiment (environment variables, thread-local flag, no
 tests) and is not the proposed implementation; "converged" for a mode that stops at the noise floor is a semantic
 choice that has not been made (the experiment reports it converged); the noise threshold is a constant tied to rtol 1e-8
