@@ -292,7 +292,7 @@ mod tests {
         let theta = SecondOrderDual {
             value: 0.6,
             gradient: vec![1.0],
-            hessian: vec![vec![0.0]],
+            hessian: mantra_model::FlatSquare::from_flat(1, vec![0.0]),
         };
         let dt_dual = SecondOrderDual::constant(dt, 1);
         let neg_theta_dt = theta.scale(-1.0).multiply(&dt_dual);

@@ -427,7 +427,7 @@ pub(crate) fn eta_second_order(
                     SecondOrderDual {
                         value: s.prediction.prediction,
                         gradient: s.eta_gradient.clone(),
-                        hessian: s.eta_hessian.clone(),
+                        hessian: mantra_model::FlatSquare::from_rows(&s.eta_hessian),
                     },
                 )
             })
@@ -484,7 +484,7 @@ pub(crate) fn eta_first_order(
 pub(crate) struct JointRow<'a> {
     pub prediction: &'a Prediction,
     pub gradient: &'a [f64],
-    pub hessian: &'a [Vec<f64>],
+    pub hessian: std::borrow::Cow<'a, mantra_model::FlatSquare>,
 }
 
 /// Value, gradient and Hessian in the joint `[fixed_log; residual_log; eta]` coordinate (dimension

@@ -127,7 +127,7 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         |(prediction, value)| PredictionJointSecondOrderSensitivity {
             prediction,
             gradient: value.gradient,
-            hessian: value.hessian,
+            hessian: value.hessian.to_rows(),
         },
     )
     .collect())

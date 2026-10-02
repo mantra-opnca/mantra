@@ -192,7 +192,7 @@ mod tests {
         SecondOrderDual {
             value,
             gradient: vec![0.0; dimension],
-            hessian: vec![vec![0.0; dimension]; dimension],
+            hessian: mantra_model::FlatSquare::zeros(dimension),
         }
     }
 

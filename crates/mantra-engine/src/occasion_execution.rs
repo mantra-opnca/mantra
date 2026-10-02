@@ -743,7 +743,7 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities_and_perio
     .map(|record| PredictionSecondOrderSensitivity {
         prediction: record.prediction,
         eta_gradient: record.dual.gradient,
-        eta_hessian: record.dual.hessian,
+        eta_hessian: record.dual.hessian.to_rows(),
     })
     .collect())
 }
@@ -2113,7 +2113,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
         .map(|record| crate::hidden_markov::JointRow {
             prediction: &record.prediction,
             gradient: &record.dual.gradient,
-            hessian: &record.dual.hessian,
+            hessian: std::borrow::Cow::Borrowed(&record.dual.hessian),
         })
         .collect();
     let (chain_nll, chain_gradient, chain_hessian) =

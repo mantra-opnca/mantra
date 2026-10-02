@@ -450,7 +450,7 @@ impl ExecutableModelPlan {
             .iter()
             .map(|parameter| {
                 let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                let mut hessian = crate::FlatSquare::zeros(dimension);
                 if let Some(index) = self
                     .fixed_parameter_ids
                     .iter()
@@ -557,7 +557,7 @@ impl ExecutableModelPlan {
             .iter()
             .map(|parameter| {
                 let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                let mut hessian = crate::FlatSquare::zeros(dimension);
                 if let Some(index) = self
                     .fixed_parameter_ids
                     .iter()
@@ -592,7 +592,7 @@ impl ExecutableModelPlan {
                     SecondOrderDual {
                         value: eta[index],
                         gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
+                        hessian: crate::FlatSquare::zeros(dimension),
                     },
                 )
             })

@@ -203,7 +203,7 @@ fn sensitivities(
         .map(|row| SecondOrderDual {
             value: row.prediction.prediction,
             gradient: row.eta_gradient.clone(),
-            hessian: row.eta_hessian.clone(),
+            hessian: mantra_model::FlatSquare::from_rows(&row.eta_hessian),
         })
         .collect();
     Sensitivities {
@@ -755,7 +755,7 @@ fn study(point: &[f64], wrong_axis: bool, draws: usize) -> Study {
                 outer[i][j] += nll.gradient[i] * nll.gradient[j];
             }
         }
-        if !is_positive_definite(&nll.hessian) {
+        if !is_positive_definite(&nll.hessian.to_rows()) {
             indefinite += 1;
         }
         diff_samples.push(nll.hessian[2][2] - nll.gradient[2] * nll.gradient[2]);

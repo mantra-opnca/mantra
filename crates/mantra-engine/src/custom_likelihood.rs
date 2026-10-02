@@ -111,7 +111,7 @@ pub fn evaluate_custom_nll_joint_derivatives(
     let res = evaluate_likelihood_expression_forward_for_record(
         expression, &defs, &params, &pred_dual, &record,
     )?;
-    Ok((res.value, res.gradient, res.hessian))
+    Ok((res.value, res.gradient, res.hessian.to_rows()))
 }
 
 /// Evaluates per-record `nll` as a full `HigherOrderDual` over the joint `[fixed_log; residual_log; eta]` coordinate.

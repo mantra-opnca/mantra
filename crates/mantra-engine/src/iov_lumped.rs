@@ -540,7 +540,7 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
                 prediction,
                 eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
+                eta_hessian: value.hessian.to_rows(),
             })
             .collect());
     }
@@ -569,7 +569,7 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
     .map(|(prediction, value)| PredictionSecondOrderSensitivity {
         prediction,
         eta_gradient: value.gradient,
-        eta_hessian: value.hessian,
+        eta_hessian: value.hessian.to_rows(),
     })
     .collect())
 }
@@ -614,7 +614,7 @@ pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_
                 |(prediction, value)| PredictionJointSecondOrderSensitivity {
                     prediction,
                     gradient: value.gradient,
-                    hessian: value.hessian,
+                    hessian: value.hessian.to_rows(),
                 },
             )
             .collect());
@@ -646,7 +646,7 @@ pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_
         |(prediction, value)| PredictionJointSecondOrderSensitivity {
             prediction,
             gradient: value.gradient,
-            hessian: value.hessian,
+            hessian: value.hessian.to_rows(),
         },
     )
     .collect())

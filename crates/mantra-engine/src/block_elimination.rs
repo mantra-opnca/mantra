@@ -1776,8 +1776,10 @@ nonzero under real carry-over"
         let single = SecondOrderDual {
             value: dual.value,
             gradient: dual.gradient[..q + r].to_vec(),
-            hessian: dual.hessian[..q + r]
+            hessian: dual
+                .hessian
                 .iter()
+                .take(q + r)
                 .map(|row| row[..q + r].to_vec())
                 .collect(),
         };

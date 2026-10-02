@@ -5823,9 +5823,7 @@ fn pack_second_order(dual: &SecondOrderDual) -> Vec<f64> {
     let mut packed = Vec::with_capacity(second_order_chunk_len(dimension));
     packed.push(dual.value);
     packed.extend_from_slice(&dual.gradient);
-    for row in &dual.hessian {
-        packed.extend_from_slice(row);
-    }
+    packed.extend_from_slice(dual.hessian.as_flat());
     packed
 }
 
@@ -5834,12 +5832,10 @@ fn pack_second_order(dual: &SecondOrderDual) -> Vec<f64> {
 fn unpack_second_order(chunk: &[f64], dimension: usize) -> SecondOrderDual {
     let value = chunk[0];
     let gradient = chunk[1..1 + dimension].to_vec();
-    let hessian = (0..dimension)
-        .map(|i| {
-            let start = 1 + dimension + i * dimension;
-            chunk[start..start + dimension].to_vec()
-        })
-        .collect();
+    let hessian = mantra_model::FlatSquare::from_flat(
+        dimension,
+        chunk[1 + dimension..1 + dimension + dimension * dimension].to_vec(),
+    );
     SecondOrderDual {
         value,
         gradient,
@@ -7680,7 +7676,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     SecondOrderDual {
                         value: eta[index],
                         gradient,
-                        hessian: vec![vec![0.0; width]; width],
+                        hessian: mantra_model::FlatSquare::zeros(width),
                     },
                 );
             }
@@ -7701,7 +7697,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                         SecondOrderDual {
                             value: kappa[offset],
                             gradient,
-                            hessian: vec![vec![0.0; width]; width],
+                            hessian: mantra_model::FlatSquare::zeros(width),
                         },
                     );
                 }
@@ -7731,7 +7727,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                         SecondOrderDual {
                             value: period[offset],
                             gradient,
-                            hessian: vec![vec![0.0; width]; width],
+                            hessian: mantra_model::FlatSquare::zeros(width),
                         },
                     );
                 }
@@ -7756,7 +7752,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                         SecondOrderDual {
                             value: group_vector[offset],
                             gradient,
-                            hessian: vec![vec![0.0; width]; width],
+                            hessian: mantra_model::FlatSquare::zeros(width),
                         },
                     );
                 }
@@ -8137,10 +8133,10 @@ pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize)
     for g in &mut dual.gradient[keep..] {
         *g = 0.0;
     }
-    for (i, row) in dual.hessian.iter_mut().enumerate() {
-        for (j, cell) in row.iter_mut().enumerate() {
+    for i in 0..dual.hessian.len() {
+        for j in 0..dual.hessian.len() {
             if i >= keep || j >= keep {
-                *cell = 0.0;
+                dual.hessian[i][j] = 0.0;
             }
         }
     }
@@ -12867,9 +12863,12 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     .values()
                     .next()
                     .map_or(vec![], |v| vec![0.0; v.gradient.len()]),
-                hessian: fixed2.values().next().map_or(vec![], |v| {
-                    vec![vec![0.0; v.gradient.len()]; v.gradient.len()]
-                }),
+                hessian: fixed2
+                    .values()
+                    .next()
+                    .map_or(mantra_model::FlatSquare::zeros(0), |v| {
+                        mantra_model::FlatSquare::zeros(v.gradient.len())
+                    }),
             }],
             infusion_rate: 0.0,
             transit_history: Vec::new(),

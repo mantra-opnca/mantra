@@ -2,6 +2,7 @@
 
 pub mod aggregate;
 pub mod distributions;
+mod flat_square;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
@@ -24,6 +25,7 @@ pub use distributions::{
     DistributionFamily, LagSource, LagTerm, LagTransform, ParameterBinding, ParameterLink,
     TermCoefficient,
 };
+pub use flat_square::FlatSquare;
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
@@ -4545,7 +4547,7 @@ fn seeded_second_order_dual(value: f64, index: usize, dimension: usize) -> Secon
     SecondOrderDual {
         value,
         gradient,
-        hessian: vec![vec![0.0; dimension]; dimension],
+        hessian: FlatSquare::zeros(dimension),
     }
 }
 
@@ -9333,7 +9335,9 @@ impl DualNumber for ForwardValue {
 pub struct SecondOrderDual {
     pub value: f64,
     pub gradient: Vec<f64>,
-    pub hessian: Vec<Vec<f64>>,
+    /// Row-major in one allocation (issue #253); `hessian[i][j]` indexes as it did on the nested
+    /// vector this replaced.
+    pub hessian: FlatSquare,
 }
 
 // The Hessian propagation rules below index three separate `dimension x dimension` matrices
@@ -9352,7 +9356,7 @@ impl SecondOrderDual {
     pub fn embed(&self, slot_map: &[usize], n: usize) -> Self {
         debug_assert_eq!(slot_map.len(), self.gradient.len());
         let mut gradient = vec![0.0; n];
-        let mut hessian = vec![vec![0.0; n]; n];
+        let mut hessian = FlatSquare::zeros(n);
         for (local_i, &global_i) in slot_map.iter().enumerate() {
             gradient[global_i] = self.gradient[local_i];
             for (local_j, &global_j) in slot_map.iter().enumerate() {
@@ -9367,18 +9371,16 @@ impl SecondOrderDual {
     }
 
     fn compose1(&self, phi0: f64, phi1: f64, phi2: f64) -> Self {
+        let dimension = self.gradient.len();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| phi1 * g).collect();
-        let hessian: Vec<Vec<f64>> = self
-            .hessian
-            .iter()
-            .zip(&self.gradient)
-            .map(|(row, gi)| {
-                row.iter()
-                    .zip(&self.gradient)
-                    .map(|(h, gj)| phi1 * h + phi2 * gi * gj)
-                    .collect()
-            })
-            .collect();
+        let mut hessian = FlatSquare::zeros(dimension);
+        for (i, gi) in self.gradient.iter().enumerate() {
+            let source = &self.hessian[i];
+            let target = &mut hessian[i];
+            for (j, gj) in self.gradient.iter().enumerate() {
+                target[j] = phi1 * source[j] + phi2 * gi * gj;
+            }
+        }
         Self {
             value: phi0,
             gradient,
@@ -9393,7 +9395,7 @@ impl DualNumber for SecondOrderDual {
         Self {
             value,
             gradient: vec![0.0; dimension],
-            hessian: vec![vec![0.0; dimension]; dimension],
+            hessian: FlatSquare::zeros(dimension),
         }
     }
 
@@ -9411,7 +9413,7 @@ impl DualNumber for SecondOrderDual {
 
     fn add(&self, other: &Self) -> Self {
         let dimension = self.dimension();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = self.hessian[i][j] + other.hessian[i][j];
@@ -9431,7 +9433,7 @@ impl DualNumber for SecondOrderDual {
 
     fn subtract(&self, other: &Self) -> Self {
         let dimension = self.dimension();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = self.hessian[i][j] - other.hessian[i][j];
@@ -9455,7 +9457,7 @@ impl DualNumber for SecondOrderDual {
         let gradient: Vec<f64> = (0..dimension)
             .map(|i| self.value * other.gradient[i] + other.value * self.gradient[i])
             .collect();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = self.value * other.hessian[i][j]
@@ -9477,7 +9479,7 @@ impl DualNumber for SecondOrderDual {
         let gradient: Vec<f64> = (0..dimension)
             .map(|i| (self.gradient[i] - value * other.gradient[i]) / other.value)
             .collect();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = (self.hessian[i][j]
@@ -9498,11 +9500,10 @@ impl DualNumber for SecondOrderDual {
         Self {
             value: self.value * factor,
             gradient: self.gradient.iter().map(|g| g * factor).collect(),
-            hessian: self
-                .hessian
-                .iter()
-                .map(|row| row.iter().map(|h| h * factor).collect())
-                .collect(),
+            hessian: FlatSquare::from_flat(
+                self.gradient.len(),
+                self.hessian.as_flat().iter().map(|h| h * factor).collect(),
+            ),
         }
     }
 
@@ -9510,7 +9511,7 @@ impl DualNumber for SecondOrderDual {
         let value = self.value.exp();
         let dimension = self.dimension();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| value * g).collect();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = value * (self.hessian[i][j] + self.gradient[i] * self.gradient[j]);
@@ -9531,7 +9532,7 @@ impl DualNumber for SecondOrderDual {
         }
         let dimension = self.dimension();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| g / self.value).collect();
-        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        let mut hessian = FlatSquare::zeros(dimension);
         for i in 0..dimension {
             for j in 0..dimension {
                 hessian[i][j] = self.hessian[i][j] / self.value
@@ -9613,10 +9614,7 @@ impl DualNumber for SecondOrderDual {
     fn is_finite(&self) -> bool {
         self.value.is_finite()
             && self.gradient.iter().all(|g| g.is_finite())
-            && self
-                .hessian
-                .iter()
-                .all(|row| row.iter().all(|h| h.is_finite()))
+            && self.hessian.as_flat().iter().all(|h| h.is_finite())
     }
 }
 
@@ -21910,12 +21908,12 @@ mod tests {
         let local = SecondOrderDual {
             value: 1.0,
             gradient: vec![1.0, 2.0],
-            hessian: vec![vec![4.0, 5.0], vec![5.0, 6.0]],
+            hessian: FlatSquare::from_rows(&[vec![4.0, 5.0], vec![5.0, 6.0]]),
         };
         let embedded = local.embed(&[2, 0], 3);
         assert_eq!(embedded.gradient, vec![2.0, 0.0, 1.0]);
         assert_eq!(
-            embedded.hessian,
+            embedded.hessian.to_rows(),
             vec![
                 vec![6.0, 0.0, 5.0],
                 vec![0.0, 0.0, 0.0],

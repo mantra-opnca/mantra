@@ -127,6 +127,27 @@ analytical plan, a predictor, explicit choices) and `fit_result_reports_the_reso
 non-`generic_ode` invariance check above passes unchanged under `auto` (the report's one new field is removed before
 comparing). `just validation` regenerates reports that echo the policy, which now show `"auto"`.
 
+### Landed (issue #253, stage 3): `SecondOrderDual` stores its Hessian flat
+
+`SecondOrderDual::hessian` was a `Vec<Vec<f64>>`, `n + 1` allocations per tape operation in every second-order solve.
+It is now `FlatSquare` (`mantra-model/src/flat_square.rs`), one row-major buffer whose `Index<usize>` returns a row slice, so
+`hessian[i][j]` is unchanged at the call sites; the packed ODE state copies it as one slice, and the arithmetic builds
+flat data directly. Boundary types that expose `Vec<Vec<f64>>` (prediction sensitivities, carriers) convert once with
+`to_rows()`. Warfarin, one thread, default policy, same machine as the stage 2 table (`reports/noise_floor_flat_warfarin_ode_laplace.json`):
+
+| arm | before (s) | after (s) | saved | objective and solve counts |
+|---|---|---|---|---|
+| `lbfgs` | 18.6 | 15.4 | 17% | identical |
+| `lbfgs+closure` | 94.5 | 90.3 | 4% | identical |
+| `rtr` | 66.6 | 63.7 | 4% | identical |
+
+Every objective and solve count is bit-for-bit identical, so this is a pure storage change. Re-profiling `lbfgs` with the
+adjoint (`reports/profile_warfarin_ode_laplace_lbfgs_adjoint_flat.json`, a 14 s window of a 17.9 s fit under the sampler):
+allocation falls from 34% to 27% of self time and the second-order solves from 58% to 43% of samples, while the width-112
+higher-order solves (52%, jet products and tensor indexing) are now the largest share. That leaves the best arm at 15.4 s
+against 13.1 s for the earlier global-allocator throwaway (which also removed the remaining per-operation `gradient`
+`Vec`s and the allocations in `HigherOrderDual`'s tensors), and 6x from FeRx's 2.4 s.
+
 **Experiment (history)** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
 objective's noise (`|g.d| < 10 x 1e-8 x max(1, |obj|)`), take the full Newton step without evaluating the objective,
 and stop when the next gradient norm is not at least halved. Gradients come from the sensitivity equations and are

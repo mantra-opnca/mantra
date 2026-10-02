@@ -506,7 +506,7 @@ mod tests {
         let a0 = SecondOrderDual {
             value: 0.0,
             gradient: vec![1.0],
-            hessian: vec![vec![0.0]],
+            hessian: mantra_model::FlatSquare::from_flat(1, vec![0.0]),
         };
         let constant = |x: f64| SecondOrderDual::constant(x, 1);
         let result = propagate(&a0, &constant(vmax), &constant(km), t, true).unwrap();
@@ -527,7 +527,7 @@ mod tests {
         let tiny = SecondOrderDual {
             value: 1e-9,
             gradient: vec![1.0],
-            hessian: vec![vec![0.0]],
+            hessian: mantra_model::FlatSquare::from_flat(1, vec![0.0]),
         };
         let above = propagate(&tiny, &constant(vmax), &constant(km), t, true).unwrap();
         assert!((above.gradient[0] - result.gradient[0]).abs() < 1e-8);

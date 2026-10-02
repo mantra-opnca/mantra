@@ -1454,7 +1454,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -1511,7 +1511,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -1572,7 +1572,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -1762,7 +1762,7 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -1787,7 +1787,7 @@ impl KernelDispatch for GenericOdeDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -1848,7 +1848,7 @@ impl KernelDispatch for GenericOdeDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2087,7 +2087,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -2148,7 +2148,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2212,7 +2212,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2407,7 +2407,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -2436,7 +2436,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2468,7 +2468,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2627,7 +2627,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -2655,7 +2655,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2687,7 +2687,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2858,7 +2858,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -2889,7 +2889,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -2923,7 +2923,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -3072,7 +3072,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
             prediction,
             eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
+            eta_hessian: value.hessian.to_rows(),
         })
         .collect())
     }
@@ -3097,7 +3097,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -3125,7 +3125,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             |(prediction, value)| PredictionJointSecondOrderSensitivity {
                 prediction,
                 gradient: value.gradient,
-                hessian: value.hessian,
+                hessian: value.hessian.to_rows(),
             },
         )
         .collect())
@@ -5901,7 +5901,7 @@ pub fn conditional_nll_joint_gradient_hessian(
         .map(|s| hidden_markov::JointRow {
             prediction: &s.prediction,
             gradient: &s.gradient,
-            hessian: &s.hessian,
+            hessian: std::borrow::Cow::Owned(mantra_model::FlatSquare::from_rows(&s.hessian)),
         })
         .collect();
     let (chain_nll, chain_gradient, chain_hessian) =
