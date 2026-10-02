@@ -218,9 +218,9 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
 
 ## Findings (reported, not tuned away)
 
-- **`mantra-generic-ode-mode-not-converged`** (warfarin_ode_laplace: perturbed_eta0, perturbed_mode; mm_oral_ode: init_eta0, init_mode, perturbed_eta0, perturbed_mode): MANTRA's default RuntimePolicy conditional-mode search reports converged=false on generic_ode models while FeRx converges on every subject and MANTRA's exact analytical twin converges everywhere: warfarin_ode_laplace at the perturbed point (subjects 4 and 7, final gradient norm ~1.5e-5, diffsol rtol 1e-8) and mm_oral_ode (Michaelis-Menten, tsit45 stepper) at all four points (subject 15 at the init parameters, subject 4 at the perturbed; gradient norm up to 1.6e-5). The failures are not stepper-specific (bdf and tsit45) and not specific to the nonlinear model. Not yet triaged against existing issues.
+- **`mantra-generic-ode-mode-not-converged`** (warfarin_ode_laplace: perturbed_eta0, perturbed_mode; mm_oral_ode: init_eta0, init_mode, perturbed_eta0, perturbed_mode): MANTRA's default RuntimePolicy conditional-mode search reports converged=false on generic_ode models while FeRx converges on every subject and MANTRA's exact analytical twin converges everywhere: warfarin_ode_laplace at the perturbed point (subjects 4 and 7, final gradient norm ~1.5e-5, diffsol rtol 1e-8) and mm_oral_ode (Michaelis-Menten, tsit45 stepper) at all four points (subject 15 at the init parameters, subject 4 at the perturbed; gradient norm up to 1.6e-5). The failures are not stepper-specific (bdf and tsit45) and not specific to the nonlinear model. Filed as #250.
 - **`ferx-cold-start-ebe-wrong-basin`** (warfarin_ss_prehistory: init_eta0, init_mode): On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect.
-- **`mantra-builtin-censored-normal-cdf-tail`** (warfarin_bloq_f25: init_eta0, perturbed_eta0; warfarin_bloq_f40: init_eta0, perturbed_eta0; warfarin_iov_bloq: init_eta0, init_mode; warfarin_iov_bloq: perturbed_eta0, perturbed_mode): MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Not yet triaged against issues (a search found none). On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats.
+- **`mantra-builtin-censored-normal-cdf-tail`** (warfarin_bloq_f25: init_eta0, perturbed_eta0; warfarin_bloq_f40: init_eta0, perturbed_eta0; warfarin_iov_bloq: init_eta0, init_mode; warfarin_iov_bloq: perturbed_eta0, perturbed_mode): MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Filed as #249. On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats.
 - **FeRx's n=1 "exact" Laplace total carries a documented relative proposal jitter** (`build_proposal` factors `H + diag(max(1e-6|H_ii|, 1e-10))`).
   Removing exactly that term with FeRx's own mode Hessian cuts the total-objective disagreement with MANTRA by 100-10,000x in every case
   (table below), so it is the whole gap; it also biases FeRx's chart-FD population gradient by up to 5e-4, which no step size removes. An
@@ -230,7 +230,7 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
   and on the SS warfarin case at the upstream init with FeRx's documented default `inner_restarts = 1` (subject 2: Q 564.49 against MANTRA's 489.04; the
   known finding below). FD stencils are therefore warm-started at MANTRA's mode; point-level mode comparisons stay cold-started with FeRx's default restarts.
 - **Default `bdf` generic_ode accuracy on Michaelis-Menten**: Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
-  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only.
+  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only (filed as #251).
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
 - **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the
@@ -366,6 +366,32 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 | `examples/fluconazole_free_total_analytic.ferx` | 6 | FeRx's [scaling] readout `y = if (FREE == 0) central/V + BMAX*C/(KD+C) else central/V` switches the observed quantity per record on a data covariate over an analytical kernel. MANTRA's endpoint prediction is either the kernel's central concentration or a raw ODE compartment state, and an analytical kernel has no per-record readout; expressing it would mean moving the PK to a generic_ode with a bound-drug state, which changes the model rather than porting it. Not ported. |
 | `MANTRA group-level and period-level random-effect blocks (#81)` | 5 | FeRx has a subject level and one occasion (kappa) level only; there is nothing to compare these against. Tier 5 therefore covers balanced and uneven-occasion IOV and IOV with censoring; correlated kappas and kappas on several parameters were not exercised. |
 | `examples/one_cpt_transit.ferx` | 3 | [simulation]-only fixture with no committed dataset; same reason as zero_order_absorption. data/transit_oral.csv exists but belongs to a different fixture with a different transit parameterization (MTT/N versus KTR), so it is not paired here. |
+
+
+## Optimizer comparison (single core)
+
+![Optimizer benchmark](assets/optimizer_benchmark.png)
+
+Protocol: 1 thread, median of up to 2 runs (1 for the ODE case), start values from the case's declared initial point; MANTRA runs `mantra fit --optimizer O --threads 1 --max-iterations 300 --no-uncertainty`, FeRx runs `fit` with `method = laplace`, `n_agq = 1`, the named optimizer, `maxiter = 300`, `threads = 1`, and a dense Omega (`block_omega`) because MANTRA always estimates a full Omega. Final parameters of every arm are re-scored by MANTRA's exact one-node Laplace objective, so the gap column compares like with like. Iteration counts are each tool's own outer iterations, not the same unit; wall time for MANTRA is net of the fixed cost of a one-iteration run (startup, evaluation and report writing), FeRx's is its raw process time. Failed arms are rows, not omissions.
+
+**`one_cpt_iv_bolus`**
+
+| tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
+|---|---|---|---|---|---|---|---|
+| mantra | `rtr` | yes | 20 | 41 | 0.18 | 0.0e+00 |  |
+| mantra | `natural-gradient` | no | 300 | 601 | 3.03 | 3.0e-03 |  |
+| mantra | `fisher` | no | 300 | 601 | 3.43 | 1.3e-03 |  |
+| mantra | `euclidean` | yes | 270 | 4245 | 5.08 | 1.4e-08 |  |
+| mantra | `bfgs` | yes | 22 | 123 | 0.27 | 1.1e-13 |  |
+| mantra | `lbfgs` | yes | 28 | 109 | 0.27 | 4.3e-10 |  |
+| mantra | `rbfgs` | yes | 26 | 30 | 0.27 | 1.5e-07 |  |
+| mantra | `joint-simultaneous` | yes | 18 | 1 | 0.00 | 1.6e-05 |  |
+| ferx | `nlopt_lbfgs` | yes | 33 | 33 | 0.07 | 4.9e-08 |  |
+| ferx | `bfgs` | yes | 33 | 33 | 0.06 | 4.9e-08 |  |
+| ferx | `slsqp` | yes | 94 | 93 | 0.13 | 3.4e-04 |  |
+| ferx | `mma` | yes | 35 | 35 | 0.07 | 4.2e-06 |  |
+| ferx | `bobyqa` | yes | 150 | 150 | 0.20 | 8.4e-03 |  |
+| ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 ## Limitations
 

@@ -99,6 +99,26 @@ agq_tbl = md(["case", "point", "q", "oracle floor", "MANTRA n=1", "FeRx n=1 (jit
                f"{r['ferx_total_error']['laplace_exact_hessian_n1_jitter_removed']:+.2e}", f"{r['ferx_total_error']['agq_exact_hessian_n3']:+.2e}",
                f"{r['ferx_total_error']['agq_exact_hessian_n5']:+.2e}", f"{r['ferx_total_error']['agq_exact_hessian_n9']:+.2e}",
                f"{r['max_abs_subject_laplace_error']:.1e}"] for r in agq])
+bench_path = ferx / "reports/optimizer_benchmark.json"
+bench_section = ""
+if bench_path.exists():
+    bench = json.loads(bench_path.read_text())
+    parts = []
+    for case in dict.fromkeys(r["case"] for r in bench["rows"]):
+        trs = []
+        for r in (x for x in bench["rows"] if x["case"] == case):
+            if r["failed"]:
+                trs.append([r["tool"], f"`{r['optimizer']}`", "failed", "-", "-", "-", "-", r["reason"][:70]])
+            else:
+                trs.append([r["tool"], f"`{r['optimizer']}`", "yes" if r["converged"] else "no", r["iterations"], r.get("objective_evaluations", "-"),
+                            f"{r.get('wall_seconds_net_of_fixed', r['wall_seconds']):.2f}", f"{r['gap_to_best_nats']:.1e}" if r.get("gap_to_best_nats") is not None else "-", ""])
+        parts.append(f"**`{case}`**\n\n" + md(["tool", "optimizer", "converged", "outer iterations", "objective evaluations", "wall s", "gap to best (nats)", "note"], trs))
+    bench_section = ("\n## Optimizer comparison (single core)\n\n![Optimizer benchmark](assets/optimizer_benchmark.png)\n\n"
+                     f"Protocol: {bench['protocol']['threads']} thread, median of up to {bench['protocol']['repeats']} runs (1 for the ODE case), start values from the case's declared initial point; "
+                     "MANTRA runs `mantra fit --optimizer O --threads 1 --max-iterations 300 --no-uncertainty`, FeRx runs `fit` with `method = laplace`, `n_agq = 1`, the named optimizer, "
+                     "`maxiter = 300`, `threads = 1`, and a dense Omega (`block_omega`) because MANTRA always estimates a full Omega. Final parameters of every arm are re-scored by MANTRA's exact "
+                     "one-node Laplace objective, so the gap column compares like with like. Iteration counts are each tool's own outer iterations, not the same unit; wall time for MANTRA is net of the "
+                     "fixed cost of a one-iteration run (startup, evaluation and report writing), FeRx's is its raw process time. Failed arms are rows, not omissions.\n\n" + "\n\n".join(parts) + "\n")
 finds = "\n".join(f"- **`{f['id']}`** ({'; '.join(t['case'] + ': ' + ', '.join(t['points']) for t in f['targets'])}): {f['summary']}" for f in known)
 
 readme = f"""# FeRx cross-validation of `LaplaceContinuous` (issue #23)
@@ -189,7 +209,7 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
   and on the SS warfarin case at the upstream init with FeRx's documented default `inner_restarts = 1` (subject 2: Q 564.49 against MANTRA's 489.04; the
   known finding below). FD stencils are therefore warm-started at MANTRA's mode; point-level mode comparisons stay cold-started with FeRx's default restarts.
 - **Default `bdf` generic_ode accuracy on Michaelis-Menten**: Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
-  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only.
+  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only (filed as #251).
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
 - **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the
@@ -240,6 +260,7 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 
 {rej_tbl}
 
+{bench_section}
 ## Limitations
 
 - Occasion (IOV) cases compare the per-subject quantities over the stacked latent vector (eta, kappa per occasion) and the total objective; the
