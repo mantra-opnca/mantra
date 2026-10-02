@@ -1424,133 +1424,6 @@
    "gap_to_best_nats": 1.610071080904163e-07
   },
   {
-   "tool": "ferx",
-   "optimizer": "nlopt_lbfgs",
-   "optimizer_ran": "nlopt_lbfgs",
-   "failed": false,
-   "converged": true,
-   "wall_seconds": 1.1403112919999785,
-   "ferx_reported_wall_seconds": 1.106195709,
-   "iterations": 49,
-   "objective_evaluations": 49,
-   "own_objective": -288.90860121147006,
-   "wall_seconds_all": [
-    1.1403112919999785
-   ],
-   "wall_seconds_net_of_fixed": 1.1403112919999785,
-   "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -43.37273579447888,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": 2.443682490138599e-06
-  },
-  {
-   "tool": "ferx",
-   "optimizer": "bfgs",
-   "optimizer_ran": "nlopt_lbfgs",
-   "failed": false,
-   "converged": true,
-   "wall_seconds": 1.0825790000001234,
-   "ferx_reported_wall_seconds": 1.071101625,
-   "iterations": 49,
-   "objective_evaluations": 49,
-   "own_objective": -288.90860121147006,
-   "wall_seconds_all": [
-    1.0825790000001234
-   ],
-   "wall_seconds_net_of_fixed": 1.0825790000001234,
-   "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -43.37273579447888,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": 2.443682490138599e-06
-  },
-  {
-   "tool": "ferx",
-   "optimizer": "slsqp",
-   "optimizer_ran": "slsqp",
-   "failed": false,
-   "converged": true,
-   "wall_seconds": 10.798804166999844,
-   "ferx_reported_wall_seconds": 10.78754425,
-   "iterations": 113,
-   "objective_evaluations": 113,
-   "own_objective": -288.9008977205328,
-   "wall_seconds_all": [
-    10.798804166999844
-   ],
-   "wall_seconds_net_of_fixed": 10.798804166999844,
-   "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -43.36880628528665,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": 0.003931952874715705
-  },
-  {
-   "tool": "ferx",
-   "optimizer": "mma",
-   "optimizer_ran": "mma",
-   "failed": false,
-   "converged": true,
-   "wall_seconds": 1.802532250000013,
-   "ferx_reported_wall_seconds": 1.791254959,
-   "iterations": 60,
-   "objective_evaluations": 60,
-   "own_objective": -288.9085549271975,
-   "wall_seconds_all": [
-    1.802532250000013
-   ],
-   "wall_seconds_net_of_fixed": 1.802532250000013,
-   "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -43.372715882936085,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": 2.2355225283376967e-05
-  },
-  {
-   "tool": "ferx",
-   "optimizer": "bobyqa",
-   "optimizer_ran": "bobyqa",
-   "failed": false,
-   "converged": true,
-   "wall_seconds": 2.7221052500001406,
-   "ferx_reported_wall_seconds": 2.711287834,
-   "iterations": 205,
-   "objective_evaluations": 205,
-   "own_objective": -288.75103050183105,
-   "wall_seconds_all": [
-    2.7221052500001406
-   ],
-   "wall_seconds_net_of_fixed": 2.7221052500001406,
-   "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -43.29379306003078,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": 0.07894517813058854
-  },
-  {
-   "tool": "ferx",
-   "optimizer": "trust_region",
-   "failed": true,
-   "reason": "optimizer = trust_region does not support the quadrature objective (method = laplace). Its gradient is the FOCE/Laplace closed form, so it would descend on a different function than the one being scored and converge silently to the FOCE opt",
-   "wall_seconds": 0.010498165999933917,
-   "case": "warfarin_ode_laplace",
-   "tier": 1,
-   "repeats": 1,
-   "best_rescored_objective_in_case": -43.37273823816137,
-   "gap_to_best_nats": null
-  },
-  {
    "tool": "mantra",
    "optimizer": "rtr",
    "failed": true,
@@ -1559,7 +1432,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1571,7 +1444,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1583,7 +1456,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1595,7 +1468,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1607,7 +1480,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1619,7 +1492,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1631,7 +1504,7 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
   },
   {
@@ -1652,8 +1525,8 @@
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 43.69055532201551
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 43.69056077607138
   },
   {
    "tool": "ferx",
@@ -1661,22 +1534,23 @@
    "optimizer_ran": "nlopt_lbfgs",
    "failed": false,
    "converged": true,
-   "wall_seconds": 1.0521037499997874,
-   "ferx_reported_wall_seconds": 1.018198125,
-   "iterations": 34,
-   "objective_evaluations": 34,
-   "own_objective": -455.3018928158012,
+   "wall_seconds": 2.356728208,
+   "ferx_reported_wall_seconds": 2.323571375,
+   "iterations": 48,
+   "objective_evaluations": 48,
+   "own_objective": -288.9118932317233,
    "wall_seconds_all": [
-    1.0521037499997874
+    2.356728208
    ],
-   "wall_seconds_net_of_fixed": 1.0521037499997874,
+   "wall_seconds_net_of_fixed": 2.356728208,
    "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -59.47859648261009,
-   "case": "mm_oral_ode",
-   "tier": 3,
+   "rescored_objective": -43.3727363207336,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 1.2894666625129503e-05
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 1.9174277667843853e-06
   },
   {
    "tool": "ferx",
@@ -1684,22 +1558,23 @@
    "optimizer_ran": "nlopt_lbfgs",
    "failed": false,
    "converged": true,
-   "wall_seconds": 1.0123615420002352,
-   "ferx_reported_wall_seconds": 1.001048583,
-   "iterations": 34,
-   "objective_evaluations": 34,
-   "own_objective": -455.3018928158012,
+   "wall_seconds": 2.314216333000001,
+   "ferx_reported_wall_seconds": 2.302758417,
+   "iterations": 48,
+   "objective_evaluations": 48,
+   "own_objective": -288.9118932317233,
    "wall_seconds_all": [
-    1.0123615420002352
+    2.314216333000001
    ],
-   "wall_seconds_net_of_fixed": 1.0123615420002352,
+   "wall_seconds_net_of_fixed": 2.314216333000001,
    "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -59.47859648261009,
-   "case": "mm_oral_ode",
-   "tier": 3,
+   "rescored_objective": -43.3727363207336,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 1.2894666625129503e-05
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 1.9174277667843853e-06
   },
   {
    "tool": "ferx",
@@ -1707,22 +1582,23 @@
    "optimizer_ran": "slsqp",
    "failed": false,
    "converged": true,
-   "wall_seconds": 4.111191208000037,
-   "ferx_reported_wall_seconds": 4.09977825,
-   "iterations": 95,
-   "objective_evaluations": 95,
-   "own_objective": -455.300294276097,
+   "wall_seconds": 6.306983250000002,
+   "ferx_reported_wall_seconds": 6.295325083,
+   "iterations": 107,
+   "objective_evaluations": 106,
+   "own_objective": -288.9077330823983,
    "wall_seconds_all": [
-    4.111191208000037
+    6.306983250000002
    ],
-   "wall_seconds_net_of_fixed": 4.111191208000037,
+   "wall_seconds_net_of_fixed": 6.306983250000002,
    "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -59.47782632916251,
-   "case": "mm_oral_ode",
-   "tier": 3,
+   "rescored_objective": -43.37065608446022,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 0.0007830481142008239
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 0.002082153701145728
   },
   {
    "tool": "ferx",
@@ -1730,22 +1606,23 @@
    "optimizer_ran": "mma",
    "failed": false,
    "converged": true,
-   "wall_seconds": 2.1810200840000107,
-   "ferx_reported_wall_seconds": 2.169443834,
-   "iterations": 41,
-   "objective_evaluations": 41,
-   "own_objective": -455.30171718609057,
+   "wall_seconds": 3.7489251249999995,
+   "ferx_reported_wall_seconds": 3.737466083,
+   "iterations": 61,
+   "objective_evaluations": 61,
+   "own_objective": -288.911886258601,
    "wall_seconds_all": [
-    2.1810200840000107
+    3.7489251249999995
    ],
-   "wall_seconds_net_of_fixed": 2.1810200840000107,
+   "wall_seconds_net_of_fixed": 3.7489251249999995,
    "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -59.47860937727671,
-   "case": "mm_oral_ode",
-   "tier": 3,
+   "rescored_objective": -43.37273283949527,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 0.0
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 5.3986660972782374e-06
   },
   {
    "tool": "ferx",
@@ -1753,34 +1630,217 @@
    "optimizer_ran": "bobyqa",
    "failed": false,
    "converged": true,
-   "wall_seconds": 4.90438629099981,
-   "ferx_reported_wall_seconds": 4.893072209,
-   "iterations": 365,
-   "objective_evaluations": 365,
-   "own_objective": -455.10096901903364,
+   "wall_seconds": 4.902707083000003,
+   "ferx_reported_wall_seconds": 4.891230292,
+   "iterations": 171,
+   "objective_evaluations": 171,
+   "own_objective": -288.8651880255733,
    "wall_seconds_all": [
-    4.90438629099981
+    4.902707083000003
    ],
-   "wall_seconds_net_of_fixed": 4.90438629099981,
+   "wall_seconds_net_of_fixed": 4.902707083000003,
    "mantra_fixed_overhead_seconds": null,
-   "rescored_objective": -59.377895181019376,
-   "case": "mm_oral_ode",
-   "tier": 3,
+   "rescored_objective": -43.34938342467413,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
-   "gap_to_best_nats": 0.10071419625733569
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 0.02335481348723789
   },
   {
    "tool": "ferx",
    "optimizer": "trust_region",
    "failed": true,
    "reason": "optimizer = trust_region does not support the quadrature objective (method = laplace). Its gradient is the FOCE/Laplace closed form, so it would descend on a different function than the one being scored and converge silently to the FOCE opt",
-   "wall_seconds": 0.011465416000191908,
+   "wall_seconds": 0.01138633299999725,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": null
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs@default-tol",
+   "optimizer_ran": "nlopt_lbfgs",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 1.0797464170000026,
+   "ferx_reported_wall_seconds": 1.068692542,
+   "iterations": 49,
+   "objective_evaluations": 49,
+   "own_objective": -288.90860121147006,
+   "wall_seconds_all": [
+    1.0797464170000026
+   ],
+   "wall_seconds_net_of_fixed": 1.0797464170000026,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -43.37273579447888,
+   "case": "warfarin_ode_laplace",
+   "tier": 1,
+   "repeats": 1,
+   "ode_tolerance": "FeRx default 1e-4/1e-6",
+   "best_rescored_objective_in_case": -43.37273823816137,
+   "gap_to_best_nats": 2.443682490138599e-06
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs",
+   "optimizer_ran": "nlopt_lbfgs",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 3.5664175830000033,
+   "ferx_reported_wall_seconds": 3.5323932080000002,
+   "iterations": 34,
+   "objective_evaluations": 34,
+   "own_objective": -455.2885469415306,
+   "wall_seconds_all": [
+    3.5664175830000033
+   ],
+   "wall_seconds_net_of_fixed": 3.5664175830000033,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -59.478614831332585,
    "case": "mm_oral_ode",
    "tier": 3,
    "repeats": 1,
-   "best_rescored_objective_in_case": -59.47860937727671,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 0.0
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "bfgs",
+   "optimizer_ran": "nlopt_lbfgs",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 3.528390791999996,
+   "ferx_reported_wall_seconds": 3.516345167,
+   "iterations": 34,
+   "objective_evaluations": 34,
+   "own_objective": -455.2885469415306,
+   "wall_seconds_all": [
+    3.528390791999996
+   ],
+   "wall_seconds_net_of_fixed": 3.528390791999996,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -59.478614831332585,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 0.0
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "slsqp",
+   "optimizer_ran": "slsqp",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 7.0944557910000015,
+   "ferx_reported_wall_seconds": 7.082660709,
+   "iterations": 72,
+   "objective_evaluations": 71,
+   "own_objective": -455.28828473215924,
+   "wall_seconds_all": [
+    7.0944557910000015
+   ],
+   "wall_seconds_net_of_fixed": 7.0944557910000015,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -59.478483719036056,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 0.00013111229652906786
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "mma",
+   "optimizer_ran": "mma",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 6.813587750000011,
+   "ferx_reported_wall_seconds": 6.801814792,
+   "iterations": 41,
+   "objective_evaluations": 41,
+   "own_objective": -455.28842566369366,
+   "wall_seconds_all": [
+    6.813587750000011
+   ],
+   "wall_seconds_net_of_fixed": 6.813587750000011,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -59.47855420969892,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 6.062163366493678e-05
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "bobyqa",
+   "optimizer_ran": "bobyqa",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 11.96705883300001,
+   "ferx_reported_wall_seconds": 11.95503075,
+   "iterations": 230,
+   "objective_evaluations": 230,
+   "own_objective": -451.9178108341612,
+   "wall_seconds_all": [
+    11.96705883300001
+   ],
+   "wall_seconds_net_of_fixed": 11.96705883300001,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -57.7932469009481,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 1.685367930384487
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "trust_region",
+   "failed": true,
+   "reason": "optimizer = trust_region does not support the quadrature objective (method = laplace). Its gradient is the FOCE/Laplace closed form, so it would descend on a different function than the one being scored and converge silently to the FOCE opt",
+   "wall_seconds": 0.01117233299999043,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "1e-8/1e-10 (matched to MANTRA)",
+   "best_rescored_objective_in_case": -59.478614831332585,
    "gap_to_best_nats": null
+  },
+  {
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs@default-tol",
+   "optimizer_ran": "nlopt_lbfgs",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 1.0139097500000105,
+   "ferx_reported_wall_seconds": 1.003212959,
+   "iterations": 34,
+   "objective_evaluations": 34,
+   "own_objective": -455.3018928158012,
+   "wall_seconds_all": [
+    1.0139097500000105
+   ],
+   "wall_seconds_net_of_fixed": 1.0139097500000105,
+   "mantra_fixed_overhead_seconds": null,
+   "rescored_objective": -59.47859648261009,
+   "case": "mm_oral_ode",
+   "tier": 3,
+   "repeats": 1,
+   "ode_tolerance": "FeRx default 1e-4/1e-6",
+   "best_rescored_objective_in_case": -59.478614831332585,
+   "gap_to_best_nats": 1.8348722498728876e-05
   }
  ]
 }

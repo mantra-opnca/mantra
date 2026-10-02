@@ -382,10 +382,10 @@ Protocol: 1 thread, median of up to 3 runs (1 for the ODE case), start values fr
 | warfarin_laplace | `joint-simultaneous`: 0.11 s, 40 it | `nlopt_lbfgs`: 0.23 s, 48 it |
 | warfarin_block_omega_laplace | `joint-simultaneous`: 0.07 s, 33 it | `nlopt_lbfgs`: 0.25 s, 47 it |
 | two_cpt_iv | `joint-simultaneous`: 1.25 s, 37 it | `mma`: 1.07 s, 53 it |
-| warfarin_ode_laplace | `joint-simultaneous`: 5.24 s, 39 it | `bfgs`: 1.08 s, 49 it |
-| mm_oral_ode | none within 1e-3 nats before the timeout | `bfgs`: 1.01 s, 34 it |
+| warfarin_ode_laplace | `joint-simultaneous`: 5.24 s, 39 it | `nlopt_lbfgs@default-tol`: 1.08 s, 49 it |
+| mm_oral_ode | none within 1e-3 nats before the timeout | `nlopt_lbfgs@default-tol`: 1.01 s, 34 it |
 
-Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). `joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.
+Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). `joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows that this tolerance alone is worth a factor of about 2-3, not the 40-100x between the tools. MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.
 
 **`one_cpt_iv_bolus`**
 
@@ -475,12 +475,13 @@ Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs`
 | mantra | `lbfgs` | yes | 41 | 113 | 120.33 | 0.0e+00 |  |
 | mantra | `rbfgs` | yes | 50 | 53 | 167.06 | 1.3e-07 |  |
 | mantra | `joint-simultaneous` | yes | 39 | 1 | 5.24 | 1.6e-07 |  |
-| ferx | `nlopt_lbfgs` | yes | 49 | 49 | 1.14 | 2.4e-06 |  |
-| ferx | `bfgs` | yes | 49 | 49 | 1.08 | 2.4e-06 |  |
-| ferx | `slsqp` | yes | 113 | 113 | 10.80 | 3.9e-03 |  |
-| ferx | `mma` | yes | 60 | 60 | 1.80 | 2.2e-05 |  |
-| ferx | `bobyqa` | yes | 205 | 205 | 2.72 | 7.9e-02 |  |
+| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 2.36 | 1.9e-06 |  |
+| ferx | `bfgs` | yes | 48 | 48 | 2.31 | 1.9e-06 |  |
+| ferx | `slsqp` | yes | 107 | 106 | 6.31 | 2.1e-03 |  |
+| ferx | `mma` | yes | 61 | 61 | 3.75 | 5.4e-06 |  |
+| ferx | `bobyqa` | yes | 171 | 171 | 4.90 | 2.3e-02 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 49 | 49 | 1.08 | 2.4e-06 |  |
 
 **`mm_oral_ode`**
 
@@ -494,12 +495,13 @@ Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs`
 | mantra | `lbfgs` | failed | - | - | - | - | timeout after 180s |
 | mantra | `rbfgs` | failed | - | - | - | - | timeout after 180s |
 | mantra | `joint-simultaneous` | no | 300 | 1 | 120.20 | 4.4e+01 |  |
-| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 1.05 | 1.3e-05 |  |
-| ferx | `bfgs` | yes | 34 | 34 | 1.01 | 1.3e-05 |  |
-| ferx | `slsqp` | yes | 95 | 95 | 4.11 | 7.8e-04 |  |
-| ferx | `mma` | yes | 41 | 41 | 2.18 | 0.0e+00 |  |
-| ferx | `bobyqa` | yes | 365 | 365 | 4.90 | 1.0e-01 |  |
+| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 3.57 | 0.0e+00 |  |
+| ferx | `bfgs` | yes | 34 | 34 | 3.53 | 0.0e+00 |  |
+| ferx | `slsqp` | yes | 72 | 71 | 7.09 | 1.3e-04 |  |
+| ferx | `mma` | yes | 41 | 41 | 6.81 | 6.1e-05 |  |
+| ferx | `bobyqa` | yes | 230 | 230 | 11.97 | 1.7e+00 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 34 | 34 | 1.01 | 1.8e-05 |  |
 
 ## Limitations
 

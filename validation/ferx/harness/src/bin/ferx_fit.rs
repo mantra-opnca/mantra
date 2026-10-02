@@ -12,7 +12,8 @@ use serde_json::json;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    assert!(args.len() == 4, "usage: ferx_fit MODEL.ferx DATA.csv OPTIMIZER");
+    assert!(args.len() == 4 || args.len() == 6, "usage: ferx_fit MODEL.ferx DATA.csv OPTIMIZER [ODE_RELTOL ODE_ABSTOL]");
+    let ode_opts = if args.len() == 6 { format!("  ode_reltol = {}\n  ode_abstol = {}\n", args[4], args[5]) } else { String::new() };
     let text = std::fs::read_to_string(&args[1]).expect("read model");
     // The section header at the start of a line (a comment may mention "[fit_options]").
     let head = match text.lines().position(|l| l.trim_start().starts_with("[fit_options]")) {
@@ -20,7 +21,7 @@ fn main() {
         None => text.clone(),
     };
     let rewritten = format!(
-        "{head}\n[fit_options]\n  method = laplace\n  n_agq = 1\n  optimizer = {}\n  maxiter = 300\n  covariance = false\n  threads = 1\n",
+        "{head}\n[fit_options]\n  method = laplace\n  n_agq = 1\n  optimizer = {}\n  maxiter = 300\n  covariance = false\n  threads = 1\n{ode_opts}",
         args[3]
     );
     let path = std::env::temp_dir().join(format!("ferx_fit_{}_{}.ferx", std::process::id(), args[3]));

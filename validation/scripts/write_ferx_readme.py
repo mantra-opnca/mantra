@@ -137,6 +137,7 @@ if bench_path.exists():
                      "Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. "
                      "MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). "
                      "`joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. "
+                     "On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows that this tolerance alone is worth a factor of about 2-3, not the 40-100x between the tools. "
                      "MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. "
                      "FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. "
                      "Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.\n\n" + "\n\n".join(parts) + "\n")

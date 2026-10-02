@@ -107,12 +107,12 @@ def dense_omega(text):
     return "\n".join(out) + "\n"
 
 
-def ferx_arm(case, mapping, optimizer, tmp):
+def ferx_arm(case, mapping, optimizer, tmp, ode_tol=None):
     model_path = Path(tmp) / f"{case.name}.dense.ferx"
     model_path.write_text(dense_omega((case / "ferx/model.ferx").read_text()))
     t0 = time.perf_counter()
     try:
-        res = subprocess.run([str(FERX_FIT), str(model_path), str(case / "ferx/data.csv"), optimizer], capture_output=True, text=True, env=ONE_THREAD, timeout=TIMEOUT)
+        res = subprocess.run([str(FERX_FIT), str(model_path), str(case / "ferx/data.csv"), optimizer, *(ode_tol or [])], capture_output=True, text=True, env=ONE_THREAD, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return {"tool": "ferx", "optimizer": optimizer, "failed": True, "reason": f"timeout after {TIMEOUT}s", "wall_seconds": float(TIMEOUT)}
     wall = time.perf_counter() - t0
@@ -146,7 +146,9 @@ def write_report(rows):
 
 rows = []
 if "--merge" in sys.argv:  # keep finished cases from an earlier run; the cases named in --cases replace theirs
-    rows = [r for r in json.loads((ferx / "reports/optimizer_benchmark.json").read_text())["rows"] if r["case"] not in (only or [])]
+    keep_tools = [t for t in ("mantra", "ferx") if "--tools" in args and t not in args[args.index("--tools") + 1].split(",")]
+    rows = [r for r in json.loads((ferx / "reports/optimizer_benchmark.json").read_text())["rows"]
+            if r["case"] not in (only or []) or r["tool"] in keep_tools]
 with tempfile.TemporaryDirectory() as tmp:
     for name in (only or CASES):
         case = ferx / "cases" / name
@@ -155,13 +157,19 @@ with tempfile.TemporaryDirectory() as tmp:
         reps = 1 if mapping["tolerance_class"].startswith("ode") else repeats
         base = [mantra_arm(case, template, mapping, "rtr", tmp, f"{name}.baseline.{i}", max_iter=1)["wall_seconds"] for i in range(reps)]
         fixed = statistics.median(base)
-        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS] + [("ferx", o) for o in FERX_OPTIMIZERS]
+        is_ode = mapping["tolerance_class"].startswith("ode")
+        # ODE cases: FeRx runs at tolerances matched to MANTRA's fixed 1e-8 (its own default is 1e-4/1e-6, far looser); one extra
+        # arm keeps FeRx's default so the effect of the tolerance alone is visible.
+        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS] + [("ferx", o) for o in FERX_OPTIMIZERS] + ([("ferx", "nlopt_lbfgs@default-tol")] if is_ode else [])
+        if "--tools" in args:
+            arms = [a for a in arms if a[0] in args[args.index("--tools") + 1].split(",")]
         case_rows = []
         for tool, opt in arms:
             runs = []
             for rep in range(reps):
                 tag = f"{name}.{tool}.{opt}.{rep}"
-                runs.append(mantra_arm(case, template, mapping, opt, tmp, tag) if tool == "mantra" else ferx_arm(case, mapping, opt, tmp))
+                runs.append(mantra_arm(case, template, mapping, opt, tmp, tag) if tool == "mantra" else
+                            ferx_arm(case, mapping, opt.split("@")[0], tmp, None if (not is_ode or "@default-tol" in opt) else ["1e-8", "1e-10"]))
                 # Repeat only cheap arms: a run over 20 s is timed once.
                 if runs[-1]["failed"] or runs[-1]["wall_seconds"] > 20.0:
                     break
@@ -180,15 +188,17 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 for k in ("_params", "_omega", "_fitted"):
                     row.pop(k, None)
-            row.update(case=name, tier=mapping["tier"], repeats=len(runs))
+            row.update(case=name, tier=mapping["tier"], repeats=len(runs), optimizer=opt,
+                       ode_tolerance=("1e-8/1e-10 (matched to MANTRA)" if (tool == "ferx" and is_ode and "@default-tol" not in opt) else "FeRx default 1e-4/1e-6" if (tool == "ferx" and is_ode) else None))
             case_rows.append(row)
             print(name, tool, opt, "FAILED " + row["reason"][:80] if row["failed"] else
                   f"conv={row['converged']} iters={row['iterations']} t={row['wall_seconds']:.2f}s obj={row.get('rescored_objective')}", flush=True)
-        scored = [r["rescored_objective"] for r in case_rows if not r["failed"] and r.get("rescored_objective") is not None]
+        rows += case_rows
+        all_case = [r for r in rows if r["case"] == name]
+        scored = [r["rescored_objective"] for r in all_case if not r["failed"] and r.get("rescored_objective") is not None]
         best = min(scored) if scored else None
-        for r in case_rows:
+        for r in all_case:
             r["best_rescored_objective_in_case"] = best
             r["gap_to_best_nats"] = (r["rescored_objective"] - best) if best is not None and r.get("rescored_objective") is not None else None
-        rows += case_rows
         write_report(rows)
 print("wrote reports/optimizer_benchmark.json", len(rows), "arms")
