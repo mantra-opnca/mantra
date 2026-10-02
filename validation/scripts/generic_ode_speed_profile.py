@@ -25,6 +25,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("root")
 ap.add_argument("--case", default="warfarin_ode_laplace")
 ap.add_argument("--window", type=int, default=60)
+ap.add_argument("--optimizer", default="rtr")
+ap.add_argument("--extra", default="", help="extra mantra fit flags, space separated")
+ap.add_argument("--tag", default="", help="suffix for the report and plot names")
 ap.add_argument("--keep-sample", help="also write the raw sample(1) output here")
 args = ap.parse_args()
 root = Path(args.root).resolve()
@@ -44,9 +47,9 @@ sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     (tmp / "model.json").write_text(json.dumps(template))
-    cmd = [str(bin_), "fit", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", "rtr",
+    cmd = [str(bin_), "fit", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", args.optimizer,
            "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
-           "--solver-telemetry", str(tmp / "tel.json"), "--output", str(tmp / "fit.json")]
+           "--solver-telemetry", str(tmp / "tel.json"), "--output", str(tmp / "fit.json")] + args.extra.split()
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
@@ -216,7 +219,7 @@ for r in rows:
     del r["relative_cost_per_step"]
 
 report = {
-    "case": args.case, "optimizer": "rtr", "threads": 1, "solver_policy": "default (bdf at every order)",
+    "case": args.case, "optimizer": args.optimizer, "extra_flags": args.extra, "threads": 1, "solver_policy": "default (bdf at every order)",
     "fit_wall_seconds_with_sampler_attached": wall, "iterations": len(fit["iterations"]), "converged": fit["converged"],
     "sample_window_seconds": args.window, "sampled_solve_samples": total,
     "by_order": rows,
@@ -228,7 +231,7 @@ report = {
     "subject_evaluations": tel["subject_evaluations"],
     "mean_conditional_mode_iterations": tel["mean_conditional_mode_iterations"],
 }
-(out_dir / "reports" / f"profile_{args.case}.json").write_text(json.dumps(report, indent=2) + "\n")
+(out_dir / "reports" / f"profile_{args.case}{args.tag}.json").write_text(json.dumps(report, indent=2) + "\n")
 
 import matplotlib.pyplot as plt  # noqa: E402
 
@@ -248,7 +251,7 @@ axes[2].set_yscale("log")
 axes[2].set_title("time per BDF step, relative to value-only")
 bottom = [0.0] * len(orders)
 for k, (cat, col) in enumerate(zip(list(breakdown["value"]), ds.SERIES)):
-    vals = [100 * breakdown[o][cat] / bd_total[o] for o in orders]
+    vals = [100 * breakdown[o][cat] / bd_total[o] if bd_total[o] else 0.0 for o in orders]
     axes[3].bar(orders, vals, bottom=bottom, color=col, label=cat)
     bottom = [b + v for b, v in zip(bottom, vals)]
 axes[3].set_title("inside each solve: share of inclusive time (%)")
@@ -256,5 +259,5 @@ axes[3].legend(fontsize=7)
 for ax in axes:
     ax.grid(axis="y")
 fig.tight_layout()
-fig.savefig(out_dir / f"profile_{args.case}.png", dpi=130)
+fig.savefig(out_dir / f"profile_{args.case}{args.tag}.png", dpi=130)
 print(json.dumps(report, indent=2))

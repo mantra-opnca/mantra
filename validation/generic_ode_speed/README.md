@@ -9,6 +9,67 @@ about 2 min) and `just generic-ode-speed-plots`. Both are on-demand and not part
 tolerance sweep and stepper-policy tables were produced by one-off runs recorded in `reports/`; the sweep used a
 throwaway build with `rtol` read from an environment variable, which is not in the tree.
 
+## 0. Largest finding: the conditional-mode line search spends most of its solves at the ODE noise floor
+
+The profile below measures cost per solve. The larger lever is the *number* of solves. `lbfgs`, FeRx's algorithm class,
+is as slow as `rtr` here, so the gap is not an `rtr` artifact, and it is dominated by the per-subject conditional
+mode search (`damped_newton_eta_search` and `backtracking_line_search` in `mantra-engine/src/lib.rs`).
+
+Tracing every line search in the first 8 `lbfgs` iterations on `warfarin_ode_laplace` (2,183 searches; this trace is in
+the patch, not in `reports/`):
+
+| line-search outcome | searches | value-only solves each |
+|---|---|---|
+| accepted at the full step | 921 | 2 |
+| accepted after backtracking | 391 | 3-20 |
+| **failed all 20 halvings** | **871** | **21** |
+
+The failing searches are the same point retried: gradient norm 4.5e-4, predicted decrease `g.d` about 1e-11. That is
+far below what the objective can resolve, because the ODE is solved at rtol 1e-8 and the objective carries solver noise
+of that order, while `eta_tolerance` is an absolute gradient norm of 1e-5. The Armijo test cannot pass, so the search
+shrinks the radius by 4x and retries up to about 20 times, 21 whole-subject solves per attempt. About 77% of the
+line-search solves (19k of 25k) were in failed searches. 25% of mode searches in the whole fit end unconverged anyway,
+which is the `generic_ode` mode-not-converged finding (#250).
+
+**Experiment** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
+objective's noise (`|g.d| < 10 x 1e-8 x max(1, |obj|)`), take the full Newton step without evaluating the objective,
+and stop when the next gradient norm is not at least halved. Gradients come from the sensitivity equations and are
+better behaved than the objective at this tolerance. Two simpler variants tell why the step matters: stopping at the
+first failed search, or declaring convergence at the stall, left the outer `lbfgs` struggling (44 and 73 iterations,
+`converged=False`), because the mode was then less precise than the retries had made it.
+
+![mode search](mode_search.png)
+
+`reports/mode_search_<case>.json`, one thread, each arm run alone from the case starting point:
+
+| case | arm | wall (s) | outer iterations | converged | unconverged mode searches | value-only solves | max parameter dev. vs first arm |
+|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | `lbfgs` (default backend) | 128 | 41 | yes | 242 / 954 | 115,359 | reference |
+| | `lbfgs` + noise step | 96 | 43 | yes | 4 / 1284 | 4,460 | 1.7e-5 |
+| | `lbfgs`, `implicit-adjoint` (stalls) | 67 | 42 | **no** | 283 / 1504 | 137,853 | 2.2e-6 |
+| | `lbfgs`, `implicit-adjoint` + noise step | **18.5** | 39 | yes | 4 / 1234 | 4,136 | 1.1e-5 |
+| | `rtr` | 98 | 28 | yes | 201 / 1170 | 92,756 | 9.6e-6 |
+| | `rtr` + noise step | 67 | 28 | yes | 0 / 1170 | 1,985 | 3.0e-5 |
+| mm_oral_ode | `lbfgs` | 290 | 40 | no | 659 / 2327 | 298,485 | reference |
+| | `lbfgs` + noise step | 200 | 51 | no | 7 / 5767 | 15,213 | 7.5e-5 |
+| | `lbfgs`, `implicit-adjoint` + noise step | **34** | 41 | no | 7 / 2427 | 9,021 | 3.1e-5 |
+
+Final objectives agree to 3e-7 on warfarin (-43.372738) and 3e-6 on `mm_oral_ode` (-59.47882), and parameters to
+7.5e-5 relative or better, so the fits reach the same optimum. The `implicit-adjoint` gradient backend (third-order jets only, width 112 instead of 310) is already
+available but looks slower or unconverged by itself, because its extra mode searches hit the same stall; with the
+noise step it is the fastest arm. FeRx's `nlopt_lbfgs` takes 2.4 s and 3.6 s on these cases, so the gap on the
+`lbfgs` arms goes from 54x and 81x to 8x and 9x. `mm_oral_ode`'s outer `lbfgs` still reports `converged=no`
+with or without the change; that is a separate outer-loop question not examined here.
+
+After the change the profile (`profile_warfarin_ode_laplace_lbfgs_adjoint_noisestep.png`, 22 s fit) is second-order
+solves 58%, higher-order (width 112) 37%, value-only 5%. Allocation is now the largest self-time family (34%), then jet
+tensor indexing/products (31%).
+
+Caveats: two cases, one thread, single runs; the patch is an experiment (environment variables, thread-local flag, no
+tests) and is not the proposed implementation; "converged" for a mode that stops at the noise floor is a semantic
+choice that has not been made (the experiment reports it converged); the noise threshold is a constant tied to rtol 1e-8
+and would need to follow the tolerance knob (#251).
+
 ## 1. Where the time goes
 
 ![profile](profile_warfarin_ode_laplace.png)
@@ -176,6 +237,9 @@ The sweep is a synthetic chain, not warfarin, and wall time includes everything 
 ## 3. Ranking and decision gates
 
 Measured speedup potential on this case, largest first:
+
+0. **Mode-search line search at the noise floor** (section 0): 1.3x alone (`lbfgs`), 7x together with the existing `implicit-adjoint`
+   backend on `lbfgs` (130 s to 18.5 s), 8.6x on `mm_oral_ode`; `rtr` 1.5x. Also explains #250.
 
 1. **Reduce higher-order cost per step** (H1/H2): over half of wall time, 700x per step, and about 36% of the fit is `leibniz_sum`-based jet products alone. Either restructure the
    tensor access (structural, no numerical change), or narrow the differentiated width below the `Hessian`

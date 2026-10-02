@@ -1,0 +1,57 @@
+{
+ "case": "mm_oral_ode",
+ "threads": 1,
+ "rows": [
+  {
+   "arm": "lbfgs",
+   "failed": false,
+   "wall_seconds": 290.268857417,
+   "iterations": 40,
+   "converged": false,
+   "objective": -59.478823501298734,
+   "max_rel_param_dev_vs_first_arm": 0.0,
+   "mode_searches": 2327,
+   "mode_searches_unconverged": 659,
+   "solves_by_order": {
+    "value": 298485,
+    "first": 20,
+    "second": 22615,
+    "higher": 800
+   }
+  },
+  {
+   "arm": "lbfgs+noise_step",
+   "failed": false,
+   "wall_seconds": 200.41251012500004,
+   "iterations": 51,
+   "converged": false,
+   "objective": -59.478823671029076,
+   "max_rel_param_dev_vs_first_arm": 7.506781385929695e-05,
+   "mode_searches": 5767,
+   "mode_searches_unconverged": 7,
+   "solves_by_order": {
+    "value": 15213,
+    "first": 20,
+    "second": 16654,
+    "higher": 1020
+   }
+  },
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 33.81145320799993,
+   "iterations": 41,
+   "converged": false,
+   "objective": -59.47882635163435,
+   "max_rel_param_dev_vs_first_arm": 3.0598814047545986e-05,
+   "mode_searches": 2427,
+   "mode_searches_unconverged": 7,
+   "solves_by_order": {
+    "value": 9021,
+    "first": 20,
+    "second": 7541,
+    "higher": 820
+   }
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+diff --git a/crates/mantra-engine/src/lib.rs b/crates/mantra-engine/src/lib.rs
+index 7931cec0..cfc141cc 100644
+--- a/crates/mantra-engine/src/lib.rs
++++ b/crates/mantra-engine/src/lib.rs
+@@ -6974,6 +6974,8 @@ pub(crate) struct LineSearchOutcome {
+ /// [`damped_newton_direction`], which only ever returns genuine descent directions) so the Armijo
+ /// condition is always satisfiable for small enough `alpha`. Shared by `evaluate_subject` for
+ /// every kernel.
++thread_local! { static LS_NOISE_STALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
++
+ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+     objective: F,
+     eta: &[f64],
+@@ -6983,8 +6985,19 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+ ) -> Result<Option<LineSearchOutcome>> {
+     let current = objective(eta)?;
+     let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
++    if std::env::var("MANTRA_LS_NOISE").is_ok()
++        && directional_derivative.abs() < 10.0 * 1e-8 * current.abs().max(1.0)
++    {
++        LS_NOISE_STALL.with(|c| c.set(true));
++        let candidate: Vec<f64> = eta.iter().zip(direction).map(|(x, d)| x - d).collect();
++        return Ok(Some(LineSearchOutcome {
++            point: candidate,
++            starting_objective: current,
++            accepted_objective: current,
++        }));
++    }
+     let mut alpha = 1.0;
+-    for _ in 0..20 {
++    for ls_k in 0..20 {
+         let candidate: Vec<f64> = eta
+             .iter()
+             .zip(direction)
+@@ -6994,6 +7007,9 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+             if cand_obj.is_finite()
+                 && cand_obj <= current - armijo_c1 * alpha * directional_derivative
+             {
++                if std::env::var("MANTRA_LS_TRACE").is_ok() {
++                    eprintln!("LS ok evals={} gnorm={:e} dd={:e} dobj={:e}", ls_k + 2, gradient.iter().map(|v| v * v).sum::<f64>().sqrt(), directional_derivative, current - cand_obj);
++                }
+                 return Ok(Some(LineSearchOutcome {
+                     point: candidate,
+                     starting_objective: current,
+@@ -7003,6 +7019,9 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+         }
+         alpha *= 0.5;
+     }
++    if std::env::var("MANTRA_LS_TRACE").is_ok() {
++        eprintln!("LS fail evals=21 gnorm={:e} dd={:e}", gradient.iter().map(|v| v * v).sum::<f64>().sqrt(), directional_derivative);
++    }
+     Ok(None)
+ }
+ 
+@@ -7293,6 +7312,8 @@ fn damped_newton_eta_search<
+     let mut iterations = 0;
+     let mut last_gradient_norm = None;
+     let mut last_eval: Option<SubjectModeCarrier> = None;
++    let mut noise_step_taken = false;
++    let mut last_noise_gradient = f64::INFINITY;
+ 
+     for iteration in 0..max_iterations {
+         iterations = iteration + 1;
+@@ -7318,6 +7339,13 @@ fn damped_newton_eta_search<
+             converged = true;
+             break;
+         }
++        if noise_step_taken {
++            noise_step_taken = false;
++            if gradient_norm >= 0.5 * last_noise_gradient {
++                converged = true;
++                break;
++            }
++        }
+         if damping > DAMPED_NEWTON_DAMPING_CEILING || radius <= DAMPED_NEWTON_RADIUS_MIN {
+             break;
+         }
+@@ -7350,6 +7378,11 @@ fn damped_newton_eta_search<
+             &gradient,
+             DAMPED_NEWTON_ARMIJO_C1,
+         ) {
++            Ok(Some(outcome)) if LS_NOISE_STALL.with(|c| c.replace(false)) => {
++                noise_step_taken = true;
++                last_noise_gradient = gradient_norm;
++                point = outcome.point;
++            }
+             Ok(Some(outcome)) => {
+                 // Actual/predicted-reduction ratio for the step actually taken, against the raw
+                 // (undamped) curvature — same quality signal `trust_region_eta_search` uses to
+@@ -7400,6 +7433,13 @@ fn damped_newton_eta_search<
+                 point = outcome.point;
+             }
+             Ok(None) => {
++                if std::env::var("MANTRA_LS_BREAK").is_ok() {
++                    break;
++                }
++                if LS_NOISE_STALL.with(|c| c.replace(false)) {
++                    converged = true;
++                    break;
++                }
+                 radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
+                 damping *= 10.0;
+             }
