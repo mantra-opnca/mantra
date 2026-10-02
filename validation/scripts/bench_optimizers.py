@@ -34,9 +34,9 @@ MANTRA = root / "target/release/mantra"
 POINT_BIN = root / "target/release/examples/ferx_fixed_point"
 FERX_FIT = ferx / "harness/target/release/ferx_fit"
 LOG2PI = 1.8378770664093453
-TIMEOUT = 900  # seconds per run; a timeout is recorded as a failed arm
+TIMEOUT = int(sys.argv[sys.argv.index("--timeout") + 1]) if "--timeout" in sys.argv else 900  # seconds per run; a timeout is recorded as a failed arm
 
-CASES = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv", "mm_oral_ode"]
+CASES = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv", "warfarin_ode_laplace", "mm_oral_ode"]
 MANTRA_OPTIMIZERS = ["rtr", "natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "joint-simultaneous"]
 FERX_OPTIMIZERS = ["nlopt_lbfgs", "bfgs", "slsqp", "mma", "bobyqa", "trust_region"]
 ONE_THREAD = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
@@ -133,7 +133,20 @@ def ferx_arm(case, mapping, optimizer, tmp):
             "objective_evaluations": evals[-1] if evals else None, "own_objective": doc["ofv"], "_params": names, "_omega": doc["omega"]}
 
 
+def write_report(rows):
+    (ferx / "reports/optimizer_benchmark.json").write_text(json.dumps({
+        "schema": "mantra.ferx-optimizer-benchmark/v1",
+        "protocol": {"threads": 1, "repeats": repeats, "timeout_seconds": TIMEOUT, "mantra_max_iterations": 300, "ferx_maxiter": 300,
+                     "objective": "MANTRA exact one-node Laplace re-scored at each arm's final parameters (nats, all constants)",
+                     "wall_time": "process wall clock. MANTRA also reports wall_seconds_net_of_fixed = wall minus the wall of a one-iteration run of the same case (startup, evaluation and report writing); FeRx's process wall is raw",
+                     "iteration_units": "each tool's own outer iteration count; not the same unit",
+                     "host": os.uname().machine + " " + os.uname().sysname},
+        "rows": rows}, indent=1) + "\n")
+
+
 rows = []
+if "--merge" in sys.argv:  # keep finished cases from an earlier run; the cases named in --cases replace theirs
+    rows = [r for r in json.loads((ferx / "reports/optimizer_benchmark.json").read_text())["rows"] if r["case"] not in (only or [])]
 with tempfile.TemporaryDirectory() as tmp:
     for name in (only or CASES):
         case = ferx / "cases" / name
@@ -149,7 +162,8 @@ with tempfile.TemporaryDirectory() as tmp:
             for rep in range(reps):
                 tag = f"{name}.{tool}.{opt}.{rep}"
                 runs.append(mantra_arm(case, template, mapping, opt, tmp, tag) if tool == "mantra" else ferx_arm(case, mapping, opt, tmp))
-                if runs[-1]["failed"]:
+                # Repeat only cheap arms: a run over 20 s is timed once.
+                if runs[-1]["failed"] or runs[-1]["wall_seconds"] > 20.0:
                     break
             row = runs[0]
             if not row["failed"]:
@@ -176,12 +190,5 @@ with tempfile.TemporaryDirectory() as tmp:
             r["best_rescored_objective_in_case"] = best
             r["gap_to_best_nats"] = (r["rescored_objective"] - best) if best is not None and r.get("rescored_objective") is not None else None
         rows += case_rows
-(ferx / "reports/optimizer_benchmark.json").write_text(json.dumps({
-    "schema": "mantra.ferx-optimizer-benchmark/v1",
-    "protocol": {"threads": 1, "repeats": repeats, "mantra_max_iterations": 300, "ferx_maxiter": 300,
-                 "objective": "MANTRA exact one-node Laplace re-scored at each arm's final parameters (nats, all constants)",
-                 "wall_time": "process wall clock. MANTRA also reports wall_seconds_net_of_fixed = wall minus the wall of a one-iteration run of the same case (startup, evaluation and report writing); FeRx's process wall is raw",
-                 "iteration_units": "each tool's own outer iteration count; not the same unit",
-                 "host": os.uname().machine + " " + os.uname().sysname},
-    "rows": rows}, indent=1) + "\n")
+        write_report(rows)
 print("wrote reports/optimizer_benchmark.json", len(rows), "arms")

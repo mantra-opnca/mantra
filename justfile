@@ -583,6 +583,16 @@ ferx-fixed-point:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq.py .
     python3 validation/scripts/write_ferx_readme.py .
 
+# Single-core optimizer comparison, MANTRA vs FeRx (issue #23): wall time, iterations, final objective re-scored by
+# MANTRA's exact one-node Laplace. ~40 min (slow arms are capped; the ODE cases use a 180 s cap). On-demand, like ferx-fixed-point.
+ferx-optimizer-benchmark:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_optimizers.py . --repeats 3 --cases one_cpt_iv_bolus,warfarin_laplace,warfarin_block_omega_laplace,two_cpt_iv
+    python3 validation/scripts/bench_optimizers.py . --repeats 3 --cases warfarin_ode_laplace,mm_oral_ode --timeout 180 --merge
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizers.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
 # only (issue #4's diffsol/pharmsol spike is a one-time decision record, not
 # a continuously-regenerated gate — see validation/solver-spike/README.md).

@@ -113,12 +113,33 @@ if bench_path.exists():
                 trs.append([r["tool"], f"`{r['optimizer']}`", "yes" if r["converged"] else "no", r["iterations"], r.get("objective_evaluations", "-"),
                             f"{r.get('wall_seconds_net_of_fixed', r['wall_seconds']):.2f}", f"{r['gap_to_best_nats']:.1e}" if r.get("gap_to_best_nats") is not None else "-", ""])
         parts.append(f"**`{case}`**\n\n" + md(["tool", "optimizer", "converged", "outer iterations", "objective evaluations", "wall s", "gap to best (nats)", "note"], trs))
+    fastest = []
+    for case in dict.fromkeys(r["case"] for r in bench["rows"]):
+        cells = [case]
+        for tool in ("mantra", "ferx"):
+            ok = [r for r in bench["rows"] if r["case"] == case and r["tool"] == tool and not r["failed"] and r["converged"]
+                  and r.get("gap_to_best_nats") is not None and r["gap_to_best_nats"] <= 1e-3]
+            if ok:
+                b = min(ok, key=lambda r: r.get("wall_seconds_net_of_fixed", r["wall_seconds"]))
+                cells.append(f"`{b['optimizer']}`: {b.get('wall_seconds_net_of_fixed', b['wall_seconds']):.2f} s, {b['iterations']} it")
+            else:
+                cells.append("none within 1e-3 nats before the timeout")
+        fastest.append(cells)
+    fastest_tbl = md(["case", "MANTRA fastest converged arm within 1e-3 nats of best", "FeRx fastest converged arm within 1e-3 nats of best"], fastest)
     bench_section = ("\n## Optimizer comparison (single core)\n\n![Optimizer benchmark](assets/optimizer_benchmark.png)\n\n"
                      f"Protocol: {bench['protocol']['threads']} thread, median of up to {bench['protocol']['repeats']} runs (1 for the ODE case), start values from the case's declared initial point; "
                      "MANTRA runs `mantra fit --optimizer O --threads 1 --max-iterations 300 --no-uncertainty`, FeRx runs `fit` with `method = laplace`, `n_agq = 1`, the named optimizer, "
                      "`maxiter = 300`, `threads = 1`, and a dense Omega (`block_omega`) because MANTRA always estimates a full Omega. Final parameters of every arm are re-scored by MANTRA's exact "
                      "one-node Laplace objective, so the gap column compares like with like. Iteration counts are each tool's own outer iterations, not the same unit; wall time for MANTRA is net of the "
-                     "fixed cost of a one-iteration run (startup, evaluation and report writing), FeRx's is its raw process time. Failed arms are rows, not omissions.\n\n" + "\n\n".join(parts) + "\n")
+                     "fixed cost of a one-iteration run (startup, evaluation and report writing), FeRx's is its raw process time. Failed arms are rows, not omissions. Runs are capped at "
+                     f"{bench['protocol'].get('timeout_seconds', 900)} s (the ODE cases used 180 s, because several MANTRA optimizers are known to be slow on ODEs and only the fast arms are of interest); a timeout is a recorded failure.\n\n"
+                     "**Fastest converged arm per tool**\n\n" + fastest_tbl + "\n\n"
+                     "Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. "
+                     "MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). "
+                     "`joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. "
+                     "MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. "
+                     "FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. "
+                     "Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.\n\n" + "\n\n".join(parts) + "\n")
 finds = "\n".join(f"- **`{f['id']}`** ({'; '.join(t['case'] + ': ' + ', '.join(t['points']) for t in f['targets'])}): {f['summary']}" for f in known)
 
 readme = f"""# FeRx cross-validation of `LaplaceContinuous` (issue #23)

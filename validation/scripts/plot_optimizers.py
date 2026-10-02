@@ -17,50 +17,35 @@ bench = json.loads((ferx / "reports/optimizer_benchmark.json").read_text())
 rows = bench["rows"]
 cases = list(dict.fromkeys(r["case"] for r in rows))
 colour = {"mantra": ds.SERIES[0], "ferx": ds.SERIES[1]}
-fig, axes = plt.subplots(3, len(cases), figsize=(4.6 * len(cases), 13), squeeze=False)
-for j, case in enumerate(cases):
+cap = bench["protocol"].get("timeout_seconds", 900)
+fig, axes = plt.subplots(2, 3, figsize=(18, 10.5), squeeze=False)
+for ax, case in zip(axes.ravel(), cases):
     cr = [r for r in rows if r["case"] == case]
-    labels = [f"{r['tool']}:{r['optimizer']}" for r in cr]
-    y = np.arange(len(cr))
-    ax = axes[0, j]
-    wall = [r.get("wall_seconds_net_of_fixed", r["wall_seconds"]) if not r["failed"] else np.nan for r in cr]
-    ax.barh(y, [max(w, 1e-3) if w == w else 0 for w in wall], color=[colour[r["tool"]] for r in cr],
-            hatch=None, alpha=0.9)
-    for yi, r in zip(y, cr):
-        if r["failed"]:
-            ax.text(1e-3, yi, " failed", va="center", fontsize=7, color=ds.TEXT_MUTED)
-        elif not r["converged"]:
-            ax.text(max(r.get("wall_seconds_net_of_fixed", r["wall_seconds"]), 1e-3), yi, " not converged", va="center", fontsize=7, color=ds.TEXT_MUTED)
+    ok = [r for r in cr if not r["failed"] and r.get("gap_to_best_nats") is not None]
+    for r in ok:
+        t = max(r.get("wall_seconds_net_of_fixed", r["wall_seconds"]), 1e-2)
+        g = max(r["gap_to_best_nats"], 1e-10)
+        ax.scatter(t, g, s=70, color=colour[r["tool"]], marker="o" if r["converged"] else "X", zorder=3,
+                   edgecolor="white" if not r["converged"] else "none", linewidth=0.8)
+        ax.annotate(r["optimizer"], (t, g), xytext=(4, 4), textcoords="offset points", fontsize=7, color=ds.TEXT_MUTED)
+    n_fail = [r for r in cr if r["failed"]]
+    if n_fail:
+        import textwrap
+        ax.text(0.02, 0.02, textwrap.fill("failed or timed out (180 s on ODE cases): " + ", ".join(f"{r['tool']}:{r['optimizer']}" for r in n_fail), 58),
+                transform=ax.transAxes, ha="left", va="bottom", fontsize=6.5, color=ds.TEXT_MUTED)
+    ax.axhline(1e-3, color=ds.TEXT_LIGHT, ls="--", lw=1)
+    if "ode" in case:
+        ax.axvline(180, color=ds.TEXT_LIGHT, ls=":", lw=1)
     ax.set_xscale("log")
-    ax.set_yticks(y)
-    ax.set_yticklabels(labels, fontsize=7)
-    ax.invert_yaxis()
-    ax.set_title(case, fontsize=9)
-    ax.set_xlabel("wall seconds (MANTRA net of fixed cost)")
-    ax.grid(axis="x")
-    ax = axes[1, j]
-    its = [r["iterations"] if not r["failed"] else 0 for r in cr]
-    ax.barh(y, its, color=[colour[r["tool"]] for r in cr], alpha=0.9)
-    ax.set_yticks(y)
-    ax.set_yticklabels([] if j else labels, fontsize=7)
-    ax.invert_yaxis()
-    ax.set_xscale("symlog", linthresh=10)
-    ax.set_xlabel("outer iterations (each tool's own unit)")
-    ax.grid(axis="x")
-    ax = axes[2, j]
-    gap = [r["gap_to_best_nats"] if (not r["failed"] and r.get("gap_to_best_nats") is not None) else np.nan for r in cr]
-    ax.barh(y, [max(g, 1e-9) if g == g else 0 for g in gap], color=[colour[r["tool"]] for r in cr], alpha=0.9)
-    ax.axvline(1e-3, color=ds.TEXT_LIGHT, ls="--", lw=1)
-    ax.set_xscale("log")
-    ax.set_yticks(y)
-    ax.set_yticklabels([] if j else labels, fontsize=7)
-    ax.invert_yaxis()
-    ax.set_xlabel("final objective above the best arm (nats; dashed = 1e-3)")
-    ax.grid(axis="x")
-handles = [plt.Rectangle((0, 0), 1, 1, color=colour[t]) for t in ("mantra", "ferx")]
-fig.legend(handles, ["MANTRA", "FeRx"], loc="upper right")
-fig.suptitle("Single-core optimizer comparison on one objective (MANTRA exact one-node Laplace re-scored at each arm's final parameters)")
-fig.tight_layout(rect=(0, 0, 1, 0.97))
+    ax.set_yscale("log")
+    ax.set_title(case, fontsize=10)
+    ax.set_xlabel("wall seconds (MANTRA net of fixed cost; lower is faster)")
+    ax.set_ylabel("final objective above best arm (nats)")
+    ax.grid(True)
+handles = [plt.Line2D([], [], marker="o", ls="", color=colour[t]) for t in ("mantra", "ferx")] + [plt.Line2D([], [], marker="X", ls="", color="white")]
+fig.legend(handles, ["MANTRA", "FeRx", "stopped unconverged (iteration cap)"], loc="lower center", ncol=3)
+fig.suptitle("Single-core optimizers: time versus accuracy on one objective (MANTRA exact one-node Laplace at each arm's final parameters); dashed = 1e-3 nats")
+fig.tight_layout(rect=(0, 0.04, 1, 0.96))
 for ext in ("svg", "png"):
     fig.savefig(ferx / f"assets/optimizer_benchmark.{ext}", dpi=130)
 print("wrote assets/optimizer_benchmark.{svg,png}")
