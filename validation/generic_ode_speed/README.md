@@ -62,6 +62,22 @@ order the Jacobian and LU matter more (34% together) but that bucket is 23% of t
 shares are good to a few points, and the two runs used for this table agree on the higher-order share
 (54.6% and 54.3%).
 
+Inside `leibniz_sum` itself (self time by function, three runs agree to a few points):
+
+| function | share of `leibniz_sum` time |
+|---|---|
+| `tensor::binomial` | 40% |
+| `Grading::offset` | 19% |
+| the multiply-add loop (`leibniz_sum` self) | 18% |
+| `get` (order dispatch) | 16% |
+| `Grading::eta_len` | 6% |
+
+So about 80% of the product is index arithmetic: each of the 2^k terms per canonical index reads both operands
+through `get`, and every `Tensor3`/`Tensor4` read recomputes a colex rank with binomials. Removing it entirely
+would save about `0.36 x 0.8` = 29% of fit wall time, **about 1.4x overall, as an upper bound**. The earlier
+static-table `binomial` micro-experiment recovered 8% of that. That bounds the structural tensor-access fix:
+real, no numerical change, but not a path to the 40-100x gap.
+
 ### H3: value-only error control
 
 A throwaway change gave every derivative slot an `atol` of 1e30 at the second- and higher-order run sites, so
@@ -176,5 +192,5 @@ Decision gates for the user (none taken):
 - Whether to pursue a narrower-width design (H2); the sweep says the obvious candidate does not pay at this dimension.
 - Whether to add the tolerance knob under #251 and what default.
 
-Not done: `rodas4`/`rodas4_jet` RHS and Jacobian counters (they would not change the ranking), a middle H3 setting
-(finite loose derivative `atol`), and attribution inside `leibniz_sum` itself.
+Not done: `rodas4`/`rodas4_jet` RHS and Jacobian counters (they would not change the ranking) and a middle H3
+setting (finite loose derivative `atol`).

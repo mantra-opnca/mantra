@@ -149,6 +149,33 @@ def child_split(root_pat, gate):
 tape_ops_children = child_split(r"execute_tape_op(?!s)", "higher_order_dual")
 jet_product_children = child_split(r"DualNumber\d+", "higher_order_dual")
 
+# self time inside every leibniz_sum subtree, by function
+leibniz_self, leibniz_total, i = {}, 0, 0
+while i < len(lines):
+    m = node_re.match(lines[i])
+    if not (m and "leibniz_sum" in m[3] and "(in mantra)" in lines[i]):
+        i += 1
+        continue
+    d0, nodes, j = len(m[1]), [(len(m[1]), int(m[2]), short(m[3]))], i + 1
+    leibniz_total += int(m[2])
+    while j < len(lines):
+        c = node_re.match(lines[j])
+        if c:
+            if len(c[1]) <= d0:
+                break
+            nodes.append((len(c[1]), int(c[2]), short(c[3])))
+        j += 1
+    for k, (dk, nk, name) in enumerate(nodes):
+        children = 0
+        for d2, n2, _ in nodes[k + 1:]:
+            if d2 <= dk:
+                break
+            if d2 == dk + 2:
+                children += n2
+        leibniz_self[name] = leibniz_self.get(name, 0) + nk - children
+    i = j
+leibniz_self = {k: v / leibniz_total for k, v in sorted(leibniz_self.items(), key=lambda kv: -kv[1])[:6]} if leibniz_total else {}
+
 # leaf (self) time by code family, busy threads only
 leaf = {}
 top = sample.split("Sort by top of stack")[1] if "Sort by top of stack" in sample else ""
@@ -197,6 +224,7 @@ report = {
     "inclusive_breakdown_by_order": {o: {k: (v / bd_total[o] if bd_total[o] else None) for k, v in b.items()} for o, b in breakdown.items()},
     "higher_order_tape_op_children": tape_ops_children,
     "higher_order_jet_product_children": jet_product_children,
+    "leibniz_sum_self_time": leibniz_self,
     "subject_evaluations": tel["subject_evaluations"],
     "mean_conditional_mode_iterations": tel["mean_conditional_mode_iterations"],
 }
