@@ -19,3 +19,6 @@ mantra-interop = { path = "../mantra-interop" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+
+[dev-dependencies]
+serde_json.workspace = true

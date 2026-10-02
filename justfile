@@ -566,6 +566,19 @@ adapter-check:
 adapter-commutability:
     uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
+# Issue #23 FeRx fixed-point comparison (Tiers 0-1). On-demand and deliberately not part of
+# `just validation`: it needs the nightly FeRx harness build (native nlopt) and a FeRx checkout at
+# the commit pinned in validation/ferx/manifest.json (set FERX_CHECKOUT only to regenerate cases).
+ferx-fixed-point:
+    cargo build --release -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/run_ferx_fixed_point.py . tier0_random_slope warfarin_laplace warfarin_ode_laplace warfarin_ode_laplace_as_shipped warfarin_block_omega_laplace
+    python3 validation/scripts/ferx_precision_sweeps.py .
+    python3 validation/scripts/summarize_ferx.py .
+    python3 validation/scripts/verify_ferx_report.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
 # only (issue #4's diffsol/pharmsol spike is a one-time decision record, not
 # a continuously-regenerated gate — see validation/solver-spike/README.md).

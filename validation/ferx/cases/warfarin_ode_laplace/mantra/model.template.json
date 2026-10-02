@@ -1,0 +1,236 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "ferx-warfarin-laplace",
+    "parameters": [
+      {
+        "id": "TVCL",
+        "value": 0.2,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVV",
+        "value": 10.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVKA",
+        "value": 1.5,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PROP_ERR",
+        "value": 0.02,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0,
+            0
+          ],
+          [
+            0,
+            0.04,
+            0
+          ],
+          [
+            0,
+            0,
+            0.3
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVCL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVV"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVKA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Depot",
+          "Central"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "divide",
+              "numerator": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KA_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Depot"
+                  }
+                ]
+              },
+              "denominator": {
+                "op": "individual",
+                "id": "V_i"
+              }
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "Central"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Depot"
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_ERR"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "route.extravascular_first_order",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

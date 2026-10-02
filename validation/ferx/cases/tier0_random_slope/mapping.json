@@ -1,0 +1,77 @@
+{
+  "case": "tier0_random_slope",
+  "tier": 0,
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "source": "authored independently in both formats (no upstream model/data copied)"
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "MU",
+      "natural_scale": "identity",
+      "unit": "1",
+      "mantra": "MU",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "SIGMA_ADD",
+      "form": "sd",
+      "mantra": "SIGMA_ADD",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance",
+    "random_effect_order": [
+      "ETA_B"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_B"
+    ]
+  },
+  "residual_error": "additive_normal, SD parameterised in both tools",
+  "record_mapping": {
+    "observation": "observation / EVID=0 MDV=0",
+    "dose": "iv bolus 1.0 into X at t=0 / EVID=1 CMT=1",
+    "missing": "none in this case",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "single bolus at t=0, no lag/ADDL/SS/reset/occasions",
+  "covariates": "none",
+  "ode": "generic_ode (MANTRA diffsol default) / FeRx ode(); dx/dt is constant in time so any solver is exact",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "individual_nll drops (n_obs + q)/2*log(2*pi) per subject and the Laplace total drops -q/2*log(2*pi) as well: ferx_total + sum_i n_obs_i/2*log(2*pi) == Laplace objective"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

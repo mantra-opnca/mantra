@@ -1,0 +1,15 @@
+# Standalone project: FeRx needs a nightly toolchain and the native `nlopt` build, so it is
+# deliberately outside the MANTRA workspace (pinned to 1.98.0). Not built by `just check`.
+[package]
+name = "ferx-fixed-point"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ferx-core = { git = "https://github.com/FeRx-NLME/ferx-core", rev = "4a9510fedd1b99a809cd037e2af4b9020a58a778" }
+nalgebra = "0.35"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace]

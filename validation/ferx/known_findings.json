@@ -1,0 +1,13 @@
+{
+  "_doc": "Gated cells that fail on purpose and are reported as findings, not tuned away. The verifier requires the failing set to equal this list exactly: a new failure and a fixed finding both fail the check.",
+  "findings": [
+    {
+      "id": "mantra-generic-ode-mode-not-converged",
+      "case": "warfarin_ode_laplace",
+      "points": ["perturbed_eta0", "perturbed_mode"],
+      "quantity": "mode_converged",
+      "pair": ["ferx", "mantra"],
+      "summary": "On the generic_ode warfarin twin at the perturbed parameter point, MANTRA's default RuntimePolicy conditional-mode search reports converged=false for subjects 4 and 7 (final gradient norm ~1.5e-5, diffsol rtol 1e-8), while the exact analytical twin converges everywhere. FeRx converges on all subjects. Not yet triaged against existing issues."
+    }
+  ]
+}

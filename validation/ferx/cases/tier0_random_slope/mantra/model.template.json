@@ -1,0 +1,100 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "ferx-tier0-random-slope",
+    "parameters": [
+      {
+        "id": "MU",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_B"
+        ],
+        "covariance": [
+          [
+            0.04
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "B_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "MU"
+            },
+            {
+              "op": "random_effect",
+              "id": "ETA_B"
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "X",
+        "compartments": [
+          "X"
+        ],
+        "derivatives": [
+          {
+            "op": "individual",
+            "id": "B_i"
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "X"
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "X",
+        "prediction": {
+          "compartment": {
+            "id": "X"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADD"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "route.iv_bolus"
+  ],
+  "extensions": {}
+}

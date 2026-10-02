@@ -1,0 +1,65 @@
+{
+  "issue": 23,
+  "upstream": {
+    "repo": "https://github.com/FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (data/mbma_naproxen.csv, CC BY-NC 4.0, is excluded)",
+    "features": "default (none)"
+  },
+  "toolchains": {
+    "ferx_harness": "rustc 1.101.0-nightly (21b707e3f 2026-09-30)",
+    "mantra": "rustc 1.98.0 (88d9e12ae 2026-08-18)"
+  },
+  "hardware": {
+    "machine": "arm64",
+    "os": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M4 Pro"
+  },
+  "mantra_commit": "543b75c5c8b396801a441485c5a5c0812d74856f",
+  "harness_lock_sha256": "324c05dff321ffbddd9ac0c8e14aa90630543a4747ccd577f2f4f485d14fa0b1",
+  "tolerances_sha256": "a7b7f738e2c0ff3c9c625f2d75a4a846a99334fb96f094bb90932c14b9d634c0",
+  "cases": {
+    "tier0_random_slope": {
+      "repo": "FeRx-NLME/ferx-core",
+      "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "source": "authored independently in both formats (no upstream model/data copied)"
+    },
+    "warfarin_block_omega_laplace": {
+      "repo": "FeRx-NLME/ferx-core",
+      "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "license": "MIT (ferx-core LICENSE)",
+      "files": {
+        "plans/laplace-sensitivity-speed/warfarin_block_omega_laplace.ferx": "6f63fa7cca5ae73d84cfdfa741a6f7963424fc1e4dbb270cb15f9924ffa755a8",
+        "data/warfarin.csv": "a6ab771d516f67906c5ed509c4b667a8585d2c752a519eb7dc15d40731c2d0ed"
+      }
+    },
+    "warfarin_laplace": {
+      "repo": "FeRx-NLME/ferx-core",
+      "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "license": "MIT (ferx-core LICENSE)",
+      "files": {
+        "plans/laplace-sensitivity-speed/warfarin_laplace.ferx": "146a208ae89141faea405092dc13e06fd281308cc088f6b654d7cb4218f243d7",
+        "data/warfarin.csv": "a6ab771d516f67906c5ed509c4b667a8585d2c752a519eb7dc15d40731c2d0ed"
+      }
+    },
+    "warfarin_ode_laplace": {
+      "repo": "FeRx-NLME/ferx-core",
+      "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "license": "MIT (ferx-core LICENSE)",
+      "files": {
+        "plans/laplace-sensitivity-speed/warfarin_ode_laplace.ferx": "3a4ec18dd4f35ac456cb13ceaff9a0edddde9e401934d51b0edb7b737aa8fe5b",
+        "data/warfarin.csv": "a6ab771d516f67906c5ed509c4b667a8585d2c752a519eb7dc15d40731c2d0ed"
+      }
+    },
+    "warfarin_ode_laplace_as_shipped": {
+      "repo": "FeRx-NLME/ferx-core",
+      "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "license": "MIT (ferx-core LICENSE)",
+      "files": {
+        "plans/laplace-sensitivity-speed/warfarin_ode_laplace.ferx": "3a4ec18dd4f35ac456cb13ceaff9a0edddde9e401934d51b0edb7b737aa8fe5b",
+        "data/warfarin.csv": "a6ab771d516f67906c5ed509c4b667a8585d2c752a519eb7dc15d40731c2d0ed"
+      }
+    }
+  },
+  "note": "Timing and memory are not part of this stage; no performance claims."
+}

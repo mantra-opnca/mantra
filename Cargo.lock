@@ -1250,6 +1250,7 @@ dependencies = [
  "mantra-manifolds",
  "mantra-model",
  "mantra-types",
+ "serde_json",
 ]
 
 [[package]]

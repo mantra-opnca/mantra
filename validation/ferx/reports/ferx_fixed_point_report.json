@@ -1,0 +1,5698 @@
+{
+ "approximation_arms": [
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 14.773146054616262
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 14.773142054618248
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 14.773142054618255
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 14.773142054618258
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 14.773146054616262
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 14.773142054618248
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 14.773142054618255
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 14.773142054618258
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 16.535117709406162
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 16.53511370940815
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 16.535113709408165
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 16.535113709408154
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 33.32462401928652
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 33.32462001928851
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 33.32462001928852
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 33.32462001928851
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 3.471560784450716
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 3.4968716561033517
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 3.4910243344423435
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 3.490944851776547
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 3.471560784450716
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 3.4968716561033517
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 3.4910243344423435
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 3.490944851776547
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 75.16609706865499
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 75.26495803460952
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 75.23468619101533
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 75.23325192305184
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 75.16609706865499
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 75.26495803460952
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 75.23468619101533
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 75.23325192305184
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.74991196618511
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.778757246032384
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.772895940456948
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.772815785700502
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.74991196618511
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.778757246032384
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.772895940456948
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.772815785700502
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31195319474313
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.4262395110808
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39563450392282
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39415444191268
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31195319474313
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.4262395110808
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39563450392282
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39415444191268
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.74991196607543
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.778757245906888
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.772895940332091
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.772815785575276
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.74991196607543
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.778757245906888
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.772895940332091
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.772815785575276
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31195319690839
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.42623951111682
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39563450390173
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39415444183092
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31195319690839
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.42623951111682
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39563450390173
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39415444183092
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.750535743083688
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.7794382727635
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.773560789734304
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.773442186812517
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 9.750535743083688
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 9.7794382727635
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 9.773560789734304
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 9.773442186812517
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31200175445481
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.4263873812053
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39578282857434
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39428631341494
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "focei_gauss_newton",
+   "value": 76.31200175445481
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n3",
+   "value": 76.4263873812053
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n5",
+   "value": 76.39578282857434
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "agq_exact_hessian_n9",
+   "value": 76.39428631341494
+  }
+ ],
+ "schema": "mantra.ferx-fixed-point-report/v1",
+ "n_rows": 8284,
+ "n_cells": 304,
+ "n_failed": 0,
+ "failures": [],
+ "known_findings": [
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": false,
+   "known_finding": true
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": false,
+   "known_finding": true
+  }
+ ],
+ "ungated_information_arms": [
+  "warfarin_ode_laplace_as_shipped"
+ ],
+ "cells": [
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 9.094947017729282e-13,
+   "max_rel": 5.454695420878871e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 5.4459178500110283e-08,
+   "max_rel": 3.2661897975909544e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 5.4458496379083954e-08,
+   "max_rel": 3.266148887375297e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 7.549516567451064e-15,
+   "max_rel": 6.582290469181712e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.4099832412739488e-11,
+   "max_rel": 1.4099832412739488e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.4104273304837989e-11,
+   "max_rel": 1.4104273304837989e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 8.881784197001252e-16,
+   "max_rel": 1.1971677059861595e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.8197000290219876e-11,
+   "max_rel": 3.80064831619426e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 2.8197000290219876e-11,
+   "max_rel": 3.80064831619426e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 3.469446951953614e-16,
+   "max_rel": 3.469446951953614e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.249000902703301e-16,
+   "max_rel": 1.249000902703301e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.885780586188048e-16,
+   "max_rel": 3.885780586188048e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.536993168992922e-13,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.8833827526759706e-15,
+   "max_rel": 4.187949383211913e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.220446049250313e-15,
+   "max_rel": 2.220446049250313e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.439293542825908e-15,
+   "max_rel": 4.630462927891821e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 1.2434497875801753e-13,
+   "max_rel": 7.520055860714683e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 3.9999981353844305e-06,
+   "max_rel": 2.4190932131954683e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.999998011039452e-06,
+   "max_rel": 2.4190931379948917e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.2453150450019166e-12,
+   "max_rel": 2.542925199551736e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 3,
+   "max_abs": 2.4590706892979597e-07,
+   "max_rel": 4.019931311379784e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.8833827526759706e-15,
+   "max_rel": 4.244591017234187e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.6645352591003757e-15,
+   "max_rel": 1.4082709741007778e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.217248937900877e-15,
+   "max_rel": 5.402206749207124e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 5.497824417943775e-13,
+   "max_rel": 5.497824417943775e-13,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 5.262584353676391e-12,
+   "max_rel": 5.262584353676391e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "shifted_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 4.886884882143238e-12,
+   "max_rel": 4.886884882143238e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.3105307061778149e-07,
+   "max_rel": 1.7218651614015087e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.3105307061778149e-07,
+   "max_rel": 1.7218651614015087e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 7.105427357601002e-15,
+   "max_rel": 2.6525347483878524e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.56350529482097e-11,
+   "max_rel": 3.337078662204486e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.56359411266294e-11,
+   "max_rel": 3.337123819801221e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.7763568394002505e-15,
+   "max_rel": 2.677341241726025e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.312754349669376e-10,
+   "max_rel": 1.9785953377541585e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.312754349669376e-10,
+   "max_rel": 1.9785953377541585e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 3.3306690738754696e-16,
+   "max_rel": 3.3306690738754696e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.0061396160665481e-16,
+   "max_rel": 1.0061396160665481e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.885780586188048e-16,
+   "max_rel": 3.885780586188048e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.039613253960852e-13,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.827871601444713e-15,
+   "max_rel": 6.827871601444713e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.220446049250313e-15,
+   "max_rel": 2.220446049250313e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 7.327471962526033e-15,
+   "max_rel": 7.327471962526033e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 1.9539925233402755e-14,
+   "max_rel": 1.3226654939863891e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 3.999998007486738e-06,
+   "max_rel": 2.707614935738259e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.999997987946813e-06,
+   "max_rel": 2.707614922511601e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.6370904631912708e-11,
+   "max_rel": 8.463448809705818e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 3,
+   "max_abs": 1.0872172850895367e-07,
+   "max_rel": 8.14076872865507e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 8.526512829121202e-14,
+   "max_rel": 9.325873406851315e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 7.105427357601002e-15,
+   "max_rel": 1.7763568394002505e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 7.815970093361102e-14,
+   "max_rel": 1.0436096431476471e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.2737367544323206e-13,
+   "max_rel": 2.4778837647503933e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.0963852875865996e-10,
+   "max_rel": 9.378147209257067e-13,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 2.0941115508321673e-10,
+   "max_rel": 9.261783237575542e-13,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.5916157281026244e-12,
+   "max_rel": 2.0911739493319154e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.521793238789542e-08,
+   "max_rel": 8.568779437825675e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.52178187010577e-08,
+   "max_rel": 8.568764500868893e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 7.105427357601002e-15,
+   "max_rel": 2.6525347483878524e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.56350529482097e-11,
+   "max_rel": 3.337078662204486e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.56359411266294e-11,
+   "max_rel": 3.337123819801221e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.7763568394002505e-15,
+   "max_rel": 2.677341241726025e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.312754349669376e-10,
+   "max_rel": 1.9785953377541585e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.312754349669376e-10,
+   "max_rel": 1.9785953377541585e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 3.3306690738754696e-16,
+   "max_rel": 3.3306690738754696e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.0061396160665481e-16,
+   "max_rel": 1.0061396160665481e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.885780586188048e-16,
+   "max_rel": 3.885780586188048e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.039613253960852e-13,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.827871601444713e-15,
+   "max_rel": 6.827871601444713e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.220446049250313e-15,
+   "max_rel": 2.220446049250313e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 7.327471962526033e-15,
+   "max_rel": 7.327471962526033e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 1.9539925233402755e-14,
+   "max_rel": 1.3226654939863891e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 3.999998007486738e-06,
+   "max_rel": 2.707614935738259e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.999997987946813e-06,
+   "max_rel": 2.707614922511601e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.6370904631912708e-11,
+   "max_rel": 8.463448809705818e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 3,
+   "max_abs": 1.0872172850895367e-07,
+   "max_rel": 8.14076872865507e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.661338147750939e-15,
+   "max_rel": 6.661338147750939e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.9984014443252818e-15,
+   "max_rel": 1.9984014443252818e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 5.551115123125783e-15,
+   "max_rel": 5.551115123125783e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 3.9612757518625585e-13,
+   "max_rel": 3.9612757518625585e-13,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 9.009120375892358e-12,
+   "max_rel": 9.009120375892358e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "truth_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 8.612992800706102e-12,
+   "max_rel": 8.612992800706102e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.7053025658242404e-13,
+   "max_rel": 6.339414742841042e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 3.2692526019673096e-08,
+   "max_rel": 1.215335539764799e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.2692526019673096e-08,
+   "max_rel": 1.215335539764799e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.7763568394002505e-15,
+   "max_rel": 4.1550810795452436e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 6.076561476220377e-11,
+   "max_rel": 1.535273192422787e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 6.076561476220377e-11,
+   "max_rel": 1.535273192422787e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 8.881784197001252e-16,
+   "max_rel": 1.5875321521292392e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.2153300588124694e-10,
+   "max_rel": 2.1722837450445232e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.2153300588124694e-10,
+   "max_rel": 2.1722837450445232e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.1102230246251565e-16,
+   "max_rel": 1.1102230246251565e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.220446049250313e-16,
+   "max_rel": 2.220446049250313e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.1102230246251565e-16,
+   "max_rel": 1.1102230246251565e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 1.1102230246251565e-13,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.6645352591003757e-15,
+   "max_rel": 1.1117394048821325e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 1.3322676295501878e-15,
+   "max_rel": 5.742927979900489e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.1086244689504383e-15,
+   "max_rel": 1.2970293056958227e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 2.1316282072803006e-14,
+   "max_rel": 6.396556678055137e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 1,
+   "max_abs": 3.999997971959601e-06,
+   "max_rel": 1.2003131527514407e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 3.999997993275883e-06,
+   "max_rel": 1.2003131591479982e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 1.63069557856943e-12,
+   "max_rel": 5.172843285792166e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 3,
+   "max_abs": 3.900802880707488e-08,
+   "max_rel": 3.1480313985500806e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.6645352591003757e-15,
+   "max_rel": 1.1117394048821325e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 8.881784197001252e-16,
+   "max_rel": 3.5934399097998747e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 3.1086244689504383e-15,
+   "max_rel": 1.2970293056958227e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "mantra",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 8.260059303211165e-14,
+   "max_rel": 8.260059303211165e-14,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "analytic"
+   ],
+   "n": 8,
+   "max_abs": 2.2729776541594657e-12,
+   "max_rel": 2.2729776541594657e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": "wide_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 8,
+   "max_abs": 2.2765303678382662e-12,
+   "max_rel": 2.2765303678382662e-12,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.0003979110042564571,
+   "max_rel": 5.355972577799746e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.7235800281744105e-09,
+   "max_rel": 2.7235800281744105e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.447116535606256e-09,
+   "max_rel": 2.0054386529632677e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.12148862313677e-09,
+   "max_rel": 2.800802825848827e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.026809325528955e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4868995751603507e-14,
+   "max_rel": 2.0636301924486605e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7331475760394852e-05,
+   "max_rel": 7.801931743404514e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 9.935698074059474e-06,
+   "max_rel": 5.732779250519789e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.163679356381181e-06,
+   "max_rel": 4.00707502686324e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.275957614183426e-12,
+   "max_rel": 1.1515737436012161e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.383320290595293e-08,
+   "max_rel": 1.1856703663524507e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 3.69458575733006e-07,
+   "max_rel": 2.984107434497187e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.7235800281744105e-09,
+   "max_rel": 2.7235800281744105e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.447116535606256e-09,
+   "max_rel": 2.0054386529632677e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.12148862313677e-09,
+   "max_rel": 2.800802825848827e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.026809325528955e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4868995751603507e-14,
+   "max_rel": 2.0636301924486605e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7331475760394852e-05,
+   "max_rel": 7.801931743404514e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 9.935698074059474e-06,
+   "max_rel": 5.732779250519789e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.163679356381181e-06,
+   "max_rel": 4.00707502686324e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4868995751603507e-14,
+   "max_rel": 1.8197787132685675e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 1.0436944350433741e-08,
+   "max_rel": 1.0436944350433741e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.00036564149559126236,
+   "max_rel": 2.904243030369745e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.4999134734239306e-06,
+   "max_rel": 2.0809224311256297e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.000486312743078e-06,
+   "max_rel": 1.3612855959274977e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 5.596691865505932e-07,
+   "max_rel": 5.596691865505932e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.9685193056562566e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.296820594300698e-10,
+   "max_rel": 3.1218700307824197e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.548063096696751e-05,
+   "max_rel": 3.3839989714403944e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.009397903965606247,
+   "max_rel": 0.00018535370731729946,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 9.508867284324651e-05,
+   "max_rel": 4.307451986657531e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.275957614183426e-12,
+   "max_rel": 4.1551655440879206e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 1.5515252016484737e-07,
+   "max_rel": 3.1851505690191743e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 1.658017936279066e-07,
+   "max_rel": 3.598820136005038e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.4999134734239306e-06,
+   "max_rel": 2.0809224311256297e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.000486312743078e-06,
+   "max_rel": 1.3612855959274977e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 5.596691865505932e-07,
+   "max_rel": 5.596691865505932e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.9685193056562566e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.296820594300698e-10,
+   "max_rel": 3.1218700307824197e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.548063096696751e-05,
+   "max_rel": 3.3839989714403944e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.009397903965606247,
+   "max_rel": 0.00018535370731729946,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 9.508867284324651e-05,
+   "max_rel": 4.307451986657531e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.1086244689504383e-15,
+   "max_rel": 3.1086244689504383e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.207166982220159e-09,
+   "max_rel": 3.207166982220159e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.00037807971239089966,
+   "max_rel": 5.133880468053293e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.7532807145291827e-09,
+   "max_rel": 2.246186048966898e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.506500144747406e-09,
+   "max_rel": 2.0272784928362304e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.150476546309733e-09,
+   "max_rel": 2.8285890312647774e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.107683690311354e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.019806626980426e-14,
+   "max_rel": 3.1461425424914667e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7301185292927244e-05,
+   "max_rel": 2.7900868437812346e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 1.2949691573282962e-05,
+   "max_rel": 6.390845898124331e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.0698246688039035e-06,
+   "max_rel": 3.465016481310168e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.275957614183426e-12,
+   "max_rel": 1.1515531359795349e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.383320290595293e-08,
+   "max_rel": 1.1856703663524507e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 5.525580490939319e-07,
+   "max_rel": 2.3885289378763005e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.7532807145291827e-09,
+   "max_rel": 2.246186048966898e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.506500144747406e-09,
+   "max_rel": 2.0272784928362304e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.150476546309733e-09,
+   "max_rel": 2.8285890312647774e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.107683690311354e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.019806626980426e-14,
+   "max_rel": 3.1461425424914667e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7301185292927244e-05,
+   "max_rel": 2.7900868437812346e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 1.2949691573282962e-05,
+   "max_rel": 6.390845898124331e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.0698246688039035e-06,
+   "max_rel": 3.465016481310168e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7763568394002505e-14,
+   "max_rel": 2.4315741146759563e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 1.0442469422731564e-08,
+   "max_rel": 1.0442469422731564e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.00036834297338828037,
+   "max_rel": 3.0113639681886785e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 4.015536347878879e-09,
+   "max_rel": 6.258521018960539e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 8.03106203761672e-09,
+   "max_rel": 3.7512938220552336e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 8.275889140652026e-10,
+   "max_rel": 8.275889140652026e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.2425828711456074e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 6.217248937900877e-15,
+   "max_rel": 6.217248937900877e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.6735998730487154e-05,
+   "max_rel": 3.4967795984173317e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 4.7053079877956705e-06,
+   "max_rel": 4.7053079877956705e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.1974311411886447e-06,
+   "max_rel": 1.680640845209657e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.637978807091713e-12,
+   "max_rel": 4.96102983893514e-16,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 1.5515252016484737e-07,
+   "max_rel": 3.1851505690191743e-11,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 2.2792892195866443e-07,
+   "max_rel": 5.529714359281427e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 4.015536347878879e-09,
+   "max_rel": 6.258521018960539e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 8.03106203761672e-09,
+   "max_rel": 3.7512938220552336e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 8.275889140652026e-10,
+   "max_rel": 8.275889140652026e-10,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.2425828711456074e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 6.217248937900877e-15,
+   "max_rel": 6.217248937900877e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.6735998730487154e-05,
+   "max_rel": 3.4967795984173317e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 4.7053079877956705e-06,
+   "max_rel": 4.7053079877956705e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 3.1974311411886447e-06,
+   "max_rel": 1.680640845209657e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 4.440892098500626e-15,
+   "max_rel": 2.6645352591003757e-15,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.1617361084581206e-09,
+   "max_rel": 3.1617361084581206e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.04103697431855835,
+   "max_rel": 6.509886121711594e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.5306115025713893e-07,
+   "max_rel": 1.6950353964872988e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.0309195985769293e-07,
+   "max_rel": 4.012259676880198e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 6.721105672014005e-09,
+   "max_rel": 6.034403189940002e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.106977432915134e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4387777308731984e-07,
+   "max_rel": 3.338331844333314e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7685757258311128e-05,
+   "max_rel": 2.829388881522022e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 2.2410322159771567e-05,
+   "max_rel": 6.143882434056502e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.00042196529199145516,
+   "max_rel": 9.270610267847706e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.0003556033861968899,
+   "max_rel": 3.81715641519857e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.0041381464980077,
+   "max_rel": 7.472975873354531e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.0042282920476282015,
+   "max_rel": 1.3552327515561477e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.5306115025713893e-07,
+   "max_rel": 1.6950353964872988e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.0309195985769293e-07,
+   "max_rel": 4.012259676880198e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 6.721105672014005e-09,
+   "max_rel": 6.034403189940002e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.106977432915134e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4387777308731984e-07,
+   "max_rel": 3.338331844333314e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.7685757258311128e-05,
+   "max_rel": 2.829388881522022e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 2.2410322159771567e-05,
+   "max_rel": 6.143882434056502e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.00042196529199145516,
+   "max_rel": 9.270610267847706e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 2.4387788677415756e-07,
+   "max_rel": 3.338333400540695e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.00020487705891800503,
+   "max_rel": 0.00020487705891800503,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.37933965027332306,
+   "max_rel": 0.0002551047733902167,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.19298487439346e-08,
+   "max_rel": 1.2174382810051841e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 9.097008302205722e-08,
+   "max_rel": 4.322494133801946e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": false,
+   "known_finding": true
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 9.396965205965557e-09,
+   "max_rel": 9.025180314213796e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7495796585872197e-05,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.025762828125835e-08,
+   "max_rel": 3.3779020913726754e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.6998092153007747e-05,
+   "max_rel": 3.531058596500268e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 6.735300368632124e-05,
+   "max_rel": 6.092521515264904e-05,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.00010120979676742081,
+   "max_rel": 5.536540463748358e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.001899628565297462,
+   "max_rel": 1.096307033980929e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.025868816388538107,
+   "max_rel": 1.0323013977426907e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 0.0006605293292523129,
+   "max_rel": 7.453098044243268e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.19298487439346e-08,
+   "max_rel": 1.2174382810051841e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 9.097008302205722e-08,
+   "max_rel": 4.322494133801946e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": false,
+   "known_finding": true
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 9.396965205965557e-09,
+   "max_rel": 9.025180314213796e-09,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7495796585872197e-05,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.025762828125835e-08,
+   "max_rel": 3.3779020913726754e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 2.6998092153007747e-05,
+   "max_rel": 3.531058596500268e-07,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 6.735300368632124e-05,
+   "max_rel": 6.092521515264904e-05,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.00010120979676742081,
+   "max_rel": 5.536540463748358e-06,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 5.0257669137465655e-08,
+   "max_rel": 3.3778894792391156e-08,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 3.202404147440377e-05,
+   "max_rel": 3.202404147440377e-05,
+   "unmatched": 0,
+   "gated": true,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 2.029432933327371,
+   "max_rel": 0.006458099018792952,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.004739051963813079,
+   "max_rel": 0.0021887743335354593,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.009361798240945518,
+   "max_rel": 0.00033586105361430735,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 2.9339319159049637e-05,
+   "max_rel": 2.9339319159049637e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.106977432915134e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.0003784456875930431,
+   "max_rel": 3.835539659261083e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.0006226203778236794,
+   "max_rel": 6.36296546988804e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.667864382113116,
+   "max_rel": 0.5371058362341457,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.01970725558032882,
+   "max_rel": 0.000342943797665327,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.028731677480664075,
+   "max_rel": 9.902492226944496e-06,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.11640623112543835,
+   "max_rel": 0.0015741558084903903,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 124.92556465534938,
+   "max_rel": 0.2065439239777834,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.004739051963813079,
+   "max_rel": 0.0021887743335354593,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.009361798240945518,
+   "max_rel": 0.00033586105361430735,
+   "unmatched": 1,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 2.9339319159049637e-05,
+   "max_rel": 2.9339319159049637e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.106977432915134e-06,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.0003784456875930431,
+   "max_rel": 3.835539659261083e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.0006226203778236794,
+   "max_rel": 6.36296546988804e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 0.667864382113116,
+   "max_rel": 0.5371058362341457,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.01970725558032882,
+   "max_rel": 0.000342943797665327,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.00037851582713521736,
+   "max_rel": 3.8362505221524084e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "init_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.04745694525708319,
+   "max_rel": 0.04745694525708319,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 1.3096678960716872,
+   "max_rel": 0.03774671667742547,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.009932516157968863,
+   "max_rel": 0.0011270424680399572,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.02000565131337595,
+   "max_rel": 0.0009779282918434484,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 9.784796186074196e-06,
+   "max_rel": 9.784796186074196e-06,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7495796585872197e-05,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.030949871911218e-05,
+   "max_rel": 6.586619716264508e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.0005117971897021789,
+   "max_rel": 6.693753973875618e-06,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 2.7076614271646804,
+   "max_rel": 0.600706987964885,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.0424547970613105,
+   "max_rel": 0.0015238555651039196,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.005039542040321976,
+   "max_rel": 5.124725719653405e-07,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_eta0",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.050341271987235814,
+   "max_rel": 0.0004750785055668954,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 90,
+   "max_abs": 1.4118193459707413,
+   "max_rel": 0.011817583577232272,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "laplace_subject",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.009932516157968863,
+   "max_rel": 0.0011270424680399572,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "log_det_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.02000565131337595,
+   "max_rel": 0.0009779282918434484,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_converged",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 9.784796186074196e-06,
+   "max_rel": 9.784796186074196e-06,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_gradient_norm",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 1.7495796585872197e-05,
+   "max_rel": 0,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "mode_q",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.030949871911218e-05,
+   "max_rel": 6.586619716264508e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "objective_total",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 1,
+   "max_abs": 0.0005117971897021789,
+   "max_rel": 6.693753973875618e-06,
+   "unmatched": 0,
+   "gated": false,
+   "pass": true,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "observed_negative_hessian",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 9,
+   "max_abs": 2.7076614271646804,
+   "max_rel": 0.600706987964885,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "population_gradient",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 0.0424547970613105,
+   "max_rel": 0.0015238555651039196,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "q_at_eta",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 10,
+   "max_abs": 7.030245558325987e-05,
+   "max_rel": 6.587670809166113e-05,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": "perturbed_mode",
+   "objective_id": "laplace_exact_hessian_n1",
+   "quantity": "score",
+   "pair": [
+    "ferx",
+    "mantra"
+   ],
+   "n": 30,
+   "max_abs": 0.007600362326545017,
+   "max_rel": 0.007600362326545017,
+   "unmatched": 0,
+   "gated": false,
+   "pass": false,
+   "known_finding": false
+  }
+ ]
+}

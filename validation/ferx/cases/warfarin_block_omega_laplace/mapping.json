@@ -1,0 +1,104 @@
+{
+  "case": "warfarin_block_omega_laplace",
+  "tier": 1,
+  "gated": true,
+  "tolerance_class": "default",
+  "ferx_modification": "none (verbatim upstream file)",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "plans/laplace-sensitivity-speed/warfarin_block_omega_laplace.ferx": "6f63fa7cca5ae73d84cfdfa741a6f7963424fc1e4dbb270cb15f9924ffa755a8",
+      "data/warfarin.csv": "a6ab771d516f67906c5ed509c4b667a8585d2c752a519eb7dc15d40731c2d0ed"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV",
+      "natural_scale": "log",
+      "mantra": "TVV",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "TVKA",
+      "natural_scale": "log",
+      "mantra": "TVKA",
+      "ferx": {
+        "theta": 2
+      }
+    },
+    {
+      "name": "PROP_ERR",
+      "form": "sd",
+      "mantra": "PROP_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ],
+    "structure": "dense (block_omega lower triangle row-wise, entries are covariances)",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ]
+  },
+  "residual_error": "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 CMT=1 AMT -> amount into the depot (MANTRA: extravascular event on the analytical kernel; bolus `iv` event with dose_compartment=Depot on generic_ode, which rejects extravascular events)",
+    "missing": "none in this dataset",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "single oral dose at t=0 per subject; no lag/ADDL/SS/reset/occasions; RATE=0",
+  "covariates": "none",
+  "ode": "analytical one-compartment first-order absorption in both tools",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

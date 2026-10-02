@@ -1,0 +1,158 @@
+[
+  {
+    "id": "truth_eta0",
+    "eta": "zero",
+    "mantra": {
+      "parameters": {
+        "MU": 0.5,
+        "SIGMA_ADD": 0.3
+      },
+      "covariance": [
+        [
+          0.04
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        0.5
+      ],
+      "omega": [
+        [
+          0.04
+        ]
+      ],
+      "sigma": [
+        0.3
+      ],
+      "eta": "zero",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    },
+    "analytic": {
+      "mu": 0.5,
+      "omega": 0.04,
+      "sigma": 0.3
+    }
+  },
+  {
+    "id": "truth_mode",
+    "eta": "mode",
+    "mantra": {
+      "parameters": {
+        "MU": 0.5,
+        "SIGMA_ADD": 0.3
+      },
+      "covariance": [
+        [
+          0.04
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        0.5
+      ],
+      "omega": [
+        [
+          0.04
+        ]
+      ],
+      "sigma": [
+        0.3
+      ],
+      "eta": "mode",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    },
+    "analytic": {
+      "mu": 0.5,
+      "omega": 0.04,
+      "sigma": 0.3
+    }
+  },
+  {
+    "id": "shifted_mode",
+    "eta": "mode",
+    "mantra": {
+      "parameters": {
+        "MU": 0.8,
+        "SIGMA_ADD": 0.2
+      },
+      "covariance": [
+        [
+          0.09
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        0.8
+      ],
+      "omega": [
+        [
+          0.09
+        ]
+      ],
+      "sigma": [
+        0.2
+      ],
+      "eta": "mode",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    },
+    "analytic": {
+      "mu": 0.8,
+      "omega": 0.09,
+      "sigma": 0.2
+    }
+  },
+  {
+    "id": "wide_mode",
+    "eta": "mode",
+    "mantra": {
+      "parameters": {
+        "MU": 0.2,
+        "SIGMA_ADD": 0.5
+      },
+      "covariance": [
+        [
+          0.25
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        0.2
+      ],
+      "omega": [
+        [
+          0.25
+        ]
+      ],
+      "sigma": [
+        0.5
+      ],
+      "eta": "mode",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    },
+    "analytic": {
+      "mu": 0.2,
+      "omega": 0.25,
+      "sigma": 0.5
+    }
+  }
+]

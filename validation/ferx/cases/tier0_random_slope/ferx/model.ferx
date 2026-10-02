@@ -1,0 +1,23 @@
+# Tier 0 analytic control (issue #23): x(t) = 1 + (MU + ETA_B) t.
+[parameters]
+  theta MU(0.5, -10.0, 10.0)
+  omega ETA_B ~ 0.04
+  sigma ADD_ERR ~ 0.3 (sd)
+
+[individual_parameters]
+  B = MU + ETA_B
+
+[structural_model]
+  ode(obs_cmt=x, states=[x])
+
+[odes]
+  d/dt(x) = B
+
+[error_model]
+  DV ~ additive(ADD_ERR)
+
+[fit_options]
+  method     = laplace
+  n_agq      = 1
+  maxiter    = 1
+  covariance = false
