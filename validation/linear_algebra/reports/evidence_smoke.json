@@ -1,0 +1,169 @@
+{
+  "five_by_five": {
+    "covariance": [
+      [
+        0.2,
+        0.048,
+        0.032,
+        0.1728,
+        0.2555200000000001
+      ],
+      [
+        0.048,
+        0.16,
+        0.04,
+        0.11440000000000002,
+        0.08696000000000001
+      ],
+      [
+        0.032,
+        0.04,
+        0.14,
+        -0.0204,
+        0.06564
+      ],
+      [
+        0.1728,
+        0.11440000000000002,
+        -0.0204,
+        0.27708,
+        0.277772
+      ],
+      [
+        0.2555200000000001,
+        0.08696000000000001,
+        0.06564,
+        0.277772,
+        0.4623548
+      ]
+    ],
+    "explained_variance": 0.5994348,
+    "marginal_bias_factor": 1.34947739137363,
+    "path_coefficients": [
+      {
+        "construction": 0.8,
+        "mantra": 0.7999999999999972,
+        "name": "PROG on BM1"
+      },
+      {
+        "construction": 0.6,
+        "mantra": 0.5999999999999943,
+        "name": "PROG on BM2"
+      },
+      {
+        "construction": -0.5,
+        "mantra": -0.5,
+        "name": "PROG on BM3"
+      },
+      {
+        "construction": 0.9,
+        "mantra": 0.9000000000000057,
+        "name": "SEV on PROG"
+      },
+      {
+        "construction": 0.5,
+        "mantra": 0.5,
+        "name": "SEV on BM1 (direct)"
+      },
+      {
+        "construction": -0.4,
+        "mantra": -0.4000000000000057,
+        "name": "SEV on BM2 (direct)"
+      },
+      {
+        "construction": 0.6,
+        "mantra": 0.5999999999999943,
+        "name": "SEV on BM3 (direct)"
+      },
+      {
+        "construction": 1.2200000000000002,
+        "mantra": 1.2199999999999989,
+        "name": "SEV on BM1 (total)"
+      },
+      {
+        "construction": 0.14,
+        "mantra": 0.14000000000000057,
+        "name": "SEV on BM2 (total)"
+      },
+      {
+        "construction": 0.14999999999999997,
+        "mantra": 0.15000000000000568,
+        "name": "SEV on BM3 (total)"
+      }
+    ],
+    "recovery": [
+      {
+        "estimates": [
+          4.295793594230231
+        ],
+        "median_bias_pct": 7.394839855755775,
+        "model": "solve",
+        "truth": 4.0
+      },
+      {
+        "estimates": [
+          5.7970761045166475
+        ],
+        "median_bias_pct": 44.92690261291619,
+        "model": "marginal",
+        "truth": 4.0
+      }
+    ],
+    "seeds": [
+      1
+    ]
+  },
+  "mode": "smoke",
+  "recovery": [
+    {
+      "estimates": [
+        3.343163962511247,
+        3.3975788045974182,
+        4.268378551748715,
+        3.9283639898789584,
+        3.911924782546499,
+        4.0357329626448015
+      ],
+      "median_bias_pct": -1.9963903446817755,
+      "model": "solve",
+      "truth": 4.0
+    },
+    {
+      "estimates": [
+        3.893425621283903,
+        3.852141276671369,
+        4.768057576660211,
+        4.804770188320339,
+        4.427125755623037,
+        5.120900762996203
+      ],
+      "median_bias_pct": 14.939791653540603,
+      "model": "marginal",
+      "truth": 4.0
+    }
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "truth": {
+    "CLC": 4.0,
+    "V": 20.0,
+    "conditional_variance": 0.14972222222222226,
+    "marginal_bias_factor": 1.1854694884270278,
+    "omega": [
+      [
+        0.49,
+        0.35
+      ],
+      [
+        0.35,
+        0.36
+      ]
+    ]
+  }
+}

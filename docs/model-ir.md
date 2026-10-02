@@ -23,7 +23,9 @@ and `ln_skew_normal_cdf` (`ln F(z; alpha)`, the skew-normal log CDF, issue #67)
 (never authored directly, produced only by the compiler's own `Cdf` construction) — issue #82,
 stages 8a/8e; see below for why they propagate derivatives differently from every other operator
 here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
-maximum subtracted so it cannot overflow, with softmax derivatives) and `select` (see below);
+maximum subtracted so it cannot overflow, with softmax derivatives), `select` (see below) and
+`linear_algebra` (scalar functions of a matrix of expressions: `solve`, `det`, `inverse_entry`,
+`quad_form`; see "Linear algebra" below);
 `box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
 by desugaring a `random_effect_transforms` declaration); and, inside
@@ -1442,6 +1444,45 @@ arbitrary-ODE structural component, but the grammar still does not execute Lua,
 arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
+
+## Linear algebra (issue #68)
+
+`{"op": "linear_algebra", "function": ..., "n": N, "matrix": [...], ...}` computes one **scalar**
+from a dense `N x N` matrix whose `N*N` entries are ordinary expressions, given row-major.
+`Expression` stays scalar-only: there is no vector-valued node and no extract node, so a model that
+needs several components of a solution states one `solve` per component.
+
+| `function` | extra fields | value |
+|---|---|---|
+| `solve` | `vector` (`b`, N entries), `index` | component `index` of `x` in `A x = b` |
+| `det` | none | `det(A)` |
+| `inverse_entry` | `row`, `col` | `(A^-1)[row, col]` |
+| `quad_form` | `vector` (`x`, N entries) | `x' A x` |
+
+A field a function does not use must be absent, `N` is `1..=16`, and indices are zero-based and
+`< N`; anything else is a compile error. The motivating use is a conditional slope vector from a
+covariance matrix, `beta = Sigma_xx^-1 Sigma_xy`, built from `omega` cells (diagonal and
+off-diagonal, issue #97) so the effects are inferred from the baseline (co)variance rather than
+written out by hand. Because an `omega` cell is promoted to an ordinary fixed coordinate before the
+Laplace chain is differentiated, a `linear_algebra` node over omega cells needs no function-specific
+derivative code on the plain single-level chain; the other chains keep the omega-leaf rejection.
+
+**Derivatives.** `solve`, `det` and `inverse_entry` run Gauss-Jordan elimination written only with
+`add`/`subtract`/`multiply`/`divide` over the derivative carrier, so every order the carrier supports
+is exact. Partial pivoting picks the row of largest `|value|`: a plain-value branch, not a subgradient
+choice. No step skips an entry whose *value* is zero, since a zero-valued carrier can hold a nonzero
+derivative. A pivot below `1e-12 * max|A_ij|` is an explicit `Numerical` error for all functions
+except `quad_form`, which involves no elimination: a near-singular matrix is never solved
+silently, and `det` of a singular matrix is an error because elimination cannot carry its
+derivative through a vanishing pivot.
+
+**Where it is legal.** Individual-parameter and likelihood expressions. A `generic_ode` component
+whose derivatives reach a `linear_algebra` node (directly or through an individual parameter) is
+rejected at compile time, because the lowered tape has no matrix operation. The unit check infers
+each entry and leaves the result's unit unconstrained with a note, since a covariance-like matrix
+mixes units `u_i u_j` and no single rule is sound. The PharmPy adapter rejects the operator
+explicitly rather than translating it lossily. The independent reference evaluator computes the
+same functions by cofactor expansion and Cramer's rule, not by elimination.
 
 ## Units (issue #71)
 

@@ -354,6 +354,24 @@ pub fn reference_evaluate_expression_with_lag(
                 reference_evaluate_expression_with_lag(otherwise, pred, obs, limits, lag, params)
             }
         }
+        Expression::LinearAlgebra(la) => {
+            let n = la.n;
+            if n == 0 || n > 8 || la.matrix.len() != n * n {
+                return Err("linear_algebra outside the reference's supported shape".into());
+            }
+            let mut a = vec![vec![0.0; n]; n];
+            for (k, child) in la.matrix.iter().enumerate() {
+                a[k / n][k % n] =
+                    reference_evaluate_expression_with_lag(child, pred, obs, limits, lag, params)?;
+            }
+            let mut v = Vec::with_capacity(la.vector.len());
+            for child in &la.vector {
+                v.push(reference_evaluate_expression_with_lag(
+                    child, pred, obs, limits, lag, params,
+                )?);
+            }
+            reference_linear_algebra(la.function, &a, &v, la.index, la.row, la.col)
+        }
         _ => Err("unsupported expression variant in reference evaluation".into()),
     }
 }
@@ -816,6 +834,88 @@ where
         hvp[i] = (g_plus[i] - g_minus[i]) / (2.0 * h);
     }
     Ok(hvp)
+}
+
+/// Determinant by Laplace (cofactor) expansion along the first row. Deliberately not elimination:
+/// the production path is Gauss-Jordan over a dual carrier, and a check must not share its algorithm.
+fn reference_det(a: &[Vec<f64>]) -> f64 {
+    let n = a.len();
+    if n == 1 {
+        return a[0][0];
+    }
+    let mut total = 0.0;
+    for (j, entry) in a[0].iter().enumerate() {
+        let minor: Vec<Vec<f64>> = a[1..]
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .filter(|(c, _)| *c != j)
+                    .map(|(_, x)| *x)
+                    .collect()
+            })
+            .collect();
+        let sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+        total += sign * entry * reference_det(&minor);
+    }
+    total
+}
+
+/// `solve`, `det`, `inverse_entry` and `quad_form` by cofactor expansion and Cramer's rule.
+fn reference_linear_algebra(
+    function: mantra_model::LinearAlgebraFunction,
+    a: &[Vec<f64>],
+    vector: &[f64],
+    index: Option<usize>,
+    row: Option<usize>,
+    col: Option<usize>,
+) -> std::result::Result<f64, String> {
+    use mantra_model::LinearAlgebraFunction as F;
+    let n = a.len();
+    let det = reference_det(a);
+    let scale = a.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
+    let singular = |det: f64| det.is_nan() || det.abs() <= 1e-10 * scale.powi(n as i32);
+    match function {
+        F::Det => {
+            if singular(det) {
+                return Err("det of a numerically singular matrix".into());
+            }
+            Ok(det)
+        }
+        F::Solve => {
+            if singular(det) {
+                return Err("solve of a numerically singular matrix".into());
+            }
+            let i = index.ok_or("solve needs an index")?;
+            let mut replaced = a.to_vec();
+            for (r, row_values) in replaced.iter_mut().enumerate() {
+                row_values[i] = vector[r];
+            }
+            Ok(reference_det(&replaced) / det)
+        }
+        F::InverseEntry => {
+            if singular(det) {
+                return Err("inverse of a numerically singular matrix".into());
+            }
+            // (A^-1)[r][c] = cofactor(c, r) / det.
+            let (r, c) = (row.ok_or("needs row")?, col.ok_or("needs col")?);
+            let minor: Vec<Vec<f64>> = (0..n)
+                .filter(|x| *x != c)
+                .map(|x| (0..n).filter(|y| *y != r).map(|y| a[x][y]).collect())
+                .collect();
+            let sign = if (r + c) % 2 == 0 { 1.0 } else { -1.0 };
+            let cofactor = if n == 1 {
+                1.0
+            } else {
+                sign * reference_det(&minor)
+            };
+            Ok(cofactor / det)
+        }
+        F::QuadForm => Ok((0..n)
+            .flat_map(|i| (0..n).map(move |j| (i, j)))
+            .map(|(i, j)| vector[i] * a[i][j] * vector[j])
+            .sum()),
+    }
 }
 
 #[cfg(test)]

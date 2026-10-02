@@ -5,6 +5,7 @@ pub mod distributions;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
+pub mod linalg;
 pub mod mbma;
 mod seeding;
 mod skew_normal;
@@ -766,13 +767,21 @@ pub struct OmegaCell {
     pub form: OmegaForm,
 }
 
-/// Synthetic `fixed`-map key an `Expression::Omega` leaf resolves through (issue #97).
+/// Synthetic `fixed`-map key an `Expression::Omega` leaf resolves through (issue #97). The pair is
+/// ordered, because covariance and correlation are symmetric: `(row, col)` and `(col, row)` are one
+/// cell, one derivative coordinate, instead of two that always move together (which matters once a
+/// matrix function reads the whole block, issue #68).
 pub fn omega_leaf_synthetic_id(
     block: &SemanticId,
     row: &SemanticId,
     col: &SemanticId,
     form: OmegaForm,
 ) -> SemanticId {
+    let (row, col) = if row.0 <= col.0 {
+        (row, col)
+    } else {
+        (col, row)
+    };
     let form = match form {
         OmegaForm::Variance => "variance",
         OmegaForm::Sd => "sd",
@@ -781,6 +790,128 @@ pub fn omega_leaf_synthetic_id(
         "__omega::{}::{}::{}::{form}",
         block.0, row.0, col.0
     ))
+}
+
+/// Which matrix function an `Expression::LinearAlgebra` computes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LinearAlgebraFunction {
+    /// Component `index` of `x` in `A x = vector`.
+    Solve,
+    /// `det(A)`.
+    Det,
+    /// Entry `(row, col)` of `A^-1`.
+    InverseEntry,
+    /// `vector' A vector`.
+    QuadForm,
+}
+
+/// Payload of `Expression::LinearAlgebra`: `matrix` is `A` in row-major order (`n * n` entries);
+/// `vector` is `b` for `solve` and `x` for `quad_form` (`n` entries) and empty otherwise; `index`
+/// is required by `solve`, `row`/`col` by `inverse_entry`. Fields a function does not use must be
+/// absent, so a mistyped model is an error rather than a silently ignored field.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LinearAlgebra {
+    pub function: LinearAlgebraFunction,
+    pub n: usize,
+    pub matrix: Vec<Expression>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vector: Vec<Expression>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub col: Option<usize>,
+}
+
+impl LinearAlgebra {
+    /// Shape rules shared by every compile path.
+    pub fn validate(&self) -> Result<()> {
+        let name = format!("{:?}", self.function).to_lowercase();
+        if self.n == 0 || self.n > linalg::MAX_DIMENSION {
+            return Err(MantraError::Validation(format!(
+                "linear_algebra `{name}`: n must be in 1..={}, got {}",
+                linalg::MAX_DIMENSION,
+                self.n
+            )));
+        }
+        if self.matrix.len() != self.n * self.n {
+            return Err(MantraError::Validation(format!(
+                "linear_algebra `{name}`: `matrix` needs n*n = {} row-major entries, got {}",
+                self.n * self.n,
+                self.matrix.len()
+            )));
+        }
+        let (needs_vector, needs_index, needs_cell) = match self.function {
+            LinearAlgebraFunction::Solve => (true, true, false),
+            LinearAlgebraFunction::QuadForm => (true, false, false),
+            LinearAlgebraFunction::InverseEntry => (false, false, true),
+            LinearAlgebraFunction::Det => (false, false, false),
+        };
+        let expected_vector = if needs_vector { self.n } else { 0 };
+        if self.vector.len() != expected_vector {
+            return Err(MantraError::Validation(format!(
+                "linear_algebra `{name}`: `vector` needs {expected_vector} entries, got {}",
+                self.vector.len()
+            )));
+        }
+        if self.index.is_some() != needs_index
+            || (self.row.is_some() || self.col.is_some()) != needs_cell
+        {
+            return Err(MantraError::Validation(format!(
+                "linear_algebra `{name}`: `index` is for solve only and `row`/`col` for \
+inverse_entry only, and each is required there"
+            )));
+        }
+        if needs_cell && (self.row.is_none() || self.col.is_none()) {
+            return Err(MantraError::Validation(
+                "linear_algebra `inverse_entry` needs both `row` and `col`".into(),
+            ));
+        }
+        for position in [self.index, self.row, self.col].into_iter().flatten() {
+            if position >= self.n {
+                return Err(MantraError::Validation(format!(
+                    "linear_algebra `{name}`: index {position} is outside 0..{}",
+                    self.n
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Every child expression, matrix first.
+    pub fn children(&self) -> impl Iterator<Item = &Expression> {
+        self.matrix.iter().chain(self.vector.iter())
+    }
+
+    /// A copy with `f` applied to every child.
+    pub fn try_map(&self, mut f: impl FnMut(&Expression) -> Result<Expression>) -> Result<Self> {
+        Ok(Self {
+            matrix: self.matrix.iter().map(&mut f).collect::<Result<_>>()?,
+            vector: self.vector.iter().map(&mut f).collect::<Result<_>>()?,
+            ..self.clone()
+        })
+    }
+
+    /// Evaluates over any carrier from already-evaluated children.
+    pub(crate) fn apply<T: DualNumber>(&self, matrix: &[T], vector: &[T]) -> Result<T> {
+        match self.function {
+            LinearAlgebraFunction::Solve => {
+                let x = linalg::solve_vector("solve", self.n, matrix, vector)?;
+                Ok(x[self.index.expect("validated")].clone())
+            }
+            LinearAlgebraFunction::Det => linalg::determinant(self.n, matrix),
+            LinearAlgebraFunction::InverseEntry => linalg::inverse_entry(
+                self.n,
+                matrix,
+                self.row.expect("validated"),
+                self.col.expect("validated"),
+            ),
+            LinearAlgebraFunction::QuadForm => Ok(linalg::quadratic_form(self.n, matrix, vector)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1084,6 +1215,11 @@ pub enum Expression {
     Logsumexp {
         args: Vec<Expression>,
     },
+    /// A scalar function of a dense `n x n` matrix whose entries are expressions (issue #68):
+    /// `solve`, `det`, `inverse_entry` or `quad_form`. Entries may be any scalar expression,
+    /// including `omega` cells, so conditional slopes `Sigma_xx^-1 Sigma_xy` are expressible.
+    /// Boxed to keep `Expression` small.
+    LinearAlgebra(Box<LinearAlgebra>),
     /// Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided
     /// on plain values, so it is not differentiated: only the chosen branch contributes derivatives.
     /// That is exact — not a subgradient convention — because `lhs` and `rhs` may only read data
@@ -10209,6 +10345,16 @@ fn lower_tape_expression(
         }};
     }
     let slot = match expression {
+        // The tape has no matrix operation, so a `generic_ode` component whose derivatives reach
+        // a `linear_algebra` expression (directly or through an individual parameter) is an
+        // explicit rejection rather than a partial lowering.
+        Expression::LinearAlgebra(_) => {
+            return Err(MantraError::Validation(
+                "linear_algebra is not supported in generic_ode derivatives or in the individual \
+parameters they reference"
+                    .into(),
+            ));
+        }
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
         // `Covariate` shares `Fixed`'s slot map and opcode: both resolve from the same runtime
         // `fixed` map (issue #60, Stage 1) — see `Expression::Covariate`'s doc comment.
@@ -10922,6 +11068,20 @@ fn evaluate_expression_forward<T: DualNumber>(
         )
     };
     let result = match expression {
+        Expression::LinearAlgebra(la) => {
+            la.validate()?;
+            let matrix = la
+                .matrix
+                .iter()
+                .map(|child| evaluate(child, cache, visiting))
+                .collect::<Result<Vec<T>>>()?;
+            let vector = la
+                .vector
+                .iter()
+                .map(|child| evaluate(child, cache, visiting))
+                .collect::<Result<Vec<T>>>()?;
+            la.apply(&matrix, &vector)?
+        }
         Expression::Constant { value } => T::constant(*value, dimension),
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -11374,6 +11534,18 @@ fn evaluate_expression(
         evaluate_expression(arg, definitions, fixed, random, cache, visiting, leaves)
     };
     let value = match expression {
+        Expression::LinearAlgebra(la) => {
+            la.validate()?;
+            let mut matrix = Vec::with_capacity(la.matrix.len());
+            for child in &la.matrix {
+                matrix.push(ForwardValue::constant(eval(child, cache, visiting)?, 0));
+            }
+            let mut vector = Vec::with_capacity(la.vector.len());
+            for child in &la.vector {
+                vector.push(ForwardValue::constant(eval(child, cache, visiting)?, 0));
+            }
+            la.apply(&matrix, &vector)?.value()
+        }
         Expression::Constant { value } => *value,
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
@@ -15831,6 +16003,7 @@ another declaration — each random effect has at most one declared transform",
 /// operator directly, before `desugar_random_effect_transforms` does anything else.
 fn contains_transformed_random_effect(expression: &Expression) -> bool {
     match expression {
+        Expression::LinearAlgebra(la) => la.children().any(contains_transformed_random_effect),
         Expression::TransformedRandomEffect { .. } => true,
         Expression::Constant { .. }
         | Expression::Fixed { .. }
@@ -16042,6 +16215,9 @@ fn desugar_condition_sugar_in_likelihood(
 /// `mantra-reference` oracle mirror. Every other node is walked and rebuilt unchanged.
 fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
     Ok(match expression {
+        Expression::LinearAlgebra(la) => {
+            Expression::LinearAlgebra(Box::new(la.try_map(desugar_condition_expression)?))
+        }
         Expression::Constant { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -16480,6 +16656,9 @@ fn resolve_categorical_selects(
     categorical: &CategoricalResolution<'_>,
 ) -> Result<Expression> {
     Ok(match expression {
+        Expression::LinearAlgebra(la) => Expression::LinearAlgebra(Box::new(
+            la.try_map(|child| resolve_categorical_selects(child, categorical))?,
+        )),
         Expression::Constant { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -16777,6 +16956,10 @@ fn mask_transformed_random_effects(
         }
     }
     match expression {
+        Expression::LinearAlgebra(la) => Expression::LinearAlgebra(Box::new(
+            la.try_map(|child| Ok(mask_transformed_random_effects(child, masked_effects)))
+                .expect("infallible"),
+        )),
         Expression::Constant { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -17046,6 +17229,11 @@ fn substitute_random_effect_transforms(
         }
     }
     match expression {
+        Expression::LinearAlgebra(la) => {
+            for child in la.matrix.iter_mut().chain(la.vector.iter_mut()) {
+                substitute_random_effect_transforms(child, substitutions);
+            }
+        }
         Expression::Constant { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -17200,6 +17388,11 @@ fn substitute_fixed_parameters(
         }
     }
     match expression {
+        Expression::LinearAlgebra(la) => {
+            for child in la.matrix.iter_mut().chain(la.vector.iter_mut()) {
+                substitute_fixed_parameters(child, substitutions);
+            }
+        }
         Expression::Constant { .. }
         | Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -18232,6 +18425,7 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 /// covariate — the only operands `Expression::Select` may compare.
 pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
+        Expression::LinearAlgebra(la) => la.children().all(expression_reads_only_data),
         Expression::Constant { .. }
         | Expression::Observation
         | Expression::Lloq
@@ -18363,6 +18557,20 @@ fn visit_expression_references(
     allow_likelihood_leaves: bool,
 ) -> Result<()> {
     match expression {
+        Expression::LinearAlgebra(la) => {
+            la.validate()?;
+            for child in la.children() {
+                visit_expression_references(
+                    child,
+                    definitions,
+                    fixed,
+                    random,
+                    compartments,
+                    allow_likelihood_leaves,
+                )?;
+            }
+            Ok(())
+        }
         Expression::Constant { value } if value.is_finite() => Ok(()),
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),
@@ -25113,6 +25321,312 @@ got {a1}"
         assert_expression_is_a_domain_error(Expression::Digamma {
             arg: Box::new(const_expr(-1.0)),
         });
+    }
+
+    /// Entries of a 3x3 matrix mixing fixed parameters, etas and constants, with a leading entry
+    /// near zero so partial pivoting swaps rows (issue #68).
+    fn linalg_test_matrix() -> Vec<Expression> {
+        let eta = |id: &str, f: f64| scale_expr(f, random(id));
+        vec![
+            eta("ETA_CL", 0.1),
+            add_expr(const_expr(1.5), scale_expr(0.2, fixed("CL"))),
+            add_expr(const_expr(-0.4), eta("ETA_V", 0.5)),
+            add_expr(const_expr(0.7), scale_expr(0.05, fixed("CL"))),
+            add_expr(const_expr(3.0), scale_expr(0.01, fixed("V"))),
+            add_expr(const_expr(0.3), eta("ETA_KA", 0.4)),
+            add_expr(const_expr(-1.1), eta("ETA_V", 0.3)),
+            add_expr(const_expr(0.2), scale_expr(0.1, fixed("V"))),
+            add_expr(const_expr(2.5), eta("ETA_CL", 0.6)),
+        ]
+    }
+
+    fn linalg(
+        function: LinearAlgebraFunction,
+        n: usize,
+        matrix: Vec<Expression>,
+        vector: Vec<Expression>,
+        index: Option<usize>,
+        cell: Option<(usize, usize)>,
+    ) -> Expression {
+        Expression::LinearAlgebra(Box::new(LinearAlgebra {
+            function,
+            n,
+            matrix,
+            vector,
+            index,
+            row: cell.map(|c| c.0),
+            col: cell.map(|c| c.1),
+        }))
+    }
+
+    #[test]
+    fn linear_algebra_functions_match_finite_differences_through_second_order() {
+        // The clearance must stay positive; a constant shift leaves every derivative unchanged.
+        let check = |e: Expression| {
+            assert_new_operator_matches_finite_differences(add_expr(const_expr(100.0), e))
+        };
+        let b = vec![
+            add_expr(const_expr(1.0), scale_expr(0.3, random("ETA_CL"))),
+            scale_expr(0.2, fixed("V")),
+            const_expr(-2.0),
+        ];
+        for index in 0..3 {
+            check(linalg(
+                LinearAlgebraFunction::Solve,
+                3,
+                linalg_test_matrix(),
+                b.clone(),
+                Some(index),
+                None,
+            ));
+        }
+        check(linalg(
+            LinearAlgebraFunction::Det,
+            3,
+            linalg_test_matrix(),
+            vec![],
+            None,
+            None,
+        ));
+        for (r, c) in [(0, 0), (0, 2), (2, 1)] {
+            check(linalg(
+                LinearAlgebraFunction::InverseEntry,
+                3,
+                linalg_test_matrix(),
+                vec![],
+                None,
+                Some((r, c)),
+            ));
+        }
+        check(linalg(
+            LinearAlgebraFunction::QuadForm,
+            3,
+            linalg_test_matrix(),
+            b,
+            None,
+            None,
+        ));
+    }
+
+    /// The lowered `generic_ode` tape has no matrix operation, so a derivative that reaches a
+    /// `linear_algebra` node through an individual parameter is an explicit compile error.
+    #[test]
+    fn linear_algebra_is_rejected_when_a_generic_ode_derivative_reaches_it() {
+        let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/generic_ode_transit_fixed_n.model.json"
+        ))
+        .unwrap();
+        let entry = |value: f64| serde_json::json!({"op": "constant", "value": value});
+        let clearance = document["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|parameter| parameter["id"] == "CL_i")
+            .unwrap();
+        clearance["expression"] = serde_json::json!({
+            "op": "linear_algebra", "function": "det", "n": 1, "matrix": [entry(2.0)]});
+        // Loading already validates the package, so the rejection may surface there or in compile.
+        let error = match load_model_package(serde_json::to_vec(&document).unwrap().as_slice()) {
+            Err(error) => error,
+            Ok(loaded) => loaded.package.compile().unwrap_err(),
+        }
+        .to_string();
+        assert!(
+            error.contains("linear_algebra is not supported in generic_ode"),
+            "{error}"
+        );
+    }
+
+    /// A 5x5 system (the size of the motivating baseline-covariance case) whose entries depend on
+    /// fixed parameters and etas, through second order, for the elimination-heavy functions.
+    #[test]
+    fn linear_algebra_five_by_five_matches_finite_differences() {
+        let etas = ["ETA_CL", "ETA_V", "ETA_KA"];
+        let matrix: Vec<Expression> = (0..25)
+            .map(|k| {
+                let (i, j) = (k / 5, k % 5);
+                let base = if i == j {
+                    4.0
+                } else {
+                    0.3 / (1.0 + (i + j) as f64)
+                };
+                let mut entry = const_expr(base);
+                if (i + j) % 2 == 0 {
+                    entry = add_expr(entry, scale_expr(0.15, random(etas[(i + j) / 2 % 3])));
+                }
+                if i == j {
+                    entry = add_expr(entry, scale_expr(0.02 * (i + 1) as f64, fixed("CL")));
+                }
+                entry
+            })
+            .collect();
+        let b: Vec<Expression> = (0..5)
+            .map(|i| add_expr(const_expr(1.0 + i as f64), scale_expr(0.1, fixed("V"))))
+            .collect();
+        let check = |e: Expression| {
+            assert_new_operator_matches_finite_differences(add_expr(const_expr(100.0), e))
+        };
+        check(linalg(
+            LinearAlgebraFunction::Solve,
+            5,
+            matrix.clone(),
+            b.clone(),
+            Some(3),
+            None,
+        ));
+        check(linalg(
+            LinearAlgebraFunction::Det,
+            5,
+            matrix.clone(),
+            vec![],
+            None,
+            None,
+        ));
+        check(linalg(
+            LinearAlgebraFunction::InverseEntry,
+            5,
+            matrix,
+            vec![],
+            None,
+            Some((4, 1)),
+        ));
+    }
+
+    /// Closed forms for a 2x2 system, so the value itself is checked and not only its derivatives.
+    #[test]
+    fn linear_algebra_values_match_the_two_by_two_closed_forms() {
+        let (a, bb, c, d) = (2.0, 0.5, 0.5, 3.0);
+        let m = || vec![const_expr(a), const_expr(bb), const_expr(c), const_expr(d)];
+        let v = || vec![const_expr(1.0), const_expr(-2.0)];
+        let det = a * d - bb * c;
+        // The clearance must be positive, so shift every result by 100 and remove it again.
+        let value = |e: Expression| {
+            assert_new_operator_matches_finite_differences(add_expr(const_expr(100.0), e))
+                .clearance
+                .value
+                - 100.0
+        };
+        let close = |x: f64, y: f64| assert!((x - y).abs() < 1e-12, "{x} vs {y}");
+        close(
+            value(linalg(
+                LinearAlgebraFunction::Det,
+                2,
+                m(),
+                vec![],
+                None,
+                None,
+            )),
+            det,
+        );
+        close(
+            value(linalg(
+                LinearAlgebraFunction::Solve,
+                2,
+                m(),
+                v(),
+                Some(0),
+                None,
+            )),
+            (1.0 * d - bb * -2.0) / det,
+        );
+        close(
+            value(linalg(
+                LinearAlgebraFunction::Solve,
+                2,
+                m(),
+                v(),
+                Some(1),
+                None,
+            )),
+            (a * -2.0 - 1.0 * c) / det,
+        );
+        close(
+            value(linalg(
+                LinearAlgebraFunction::InverseEntry,
+                2,
+                m(),
+                vec![],
+                None,
+                Some((0, 1)),
+            )),
+            -bb / det,
+        );
+        close(
+            value(linalg(
+                LinearAlgebraFunction::QuadForm,
+                2,
+                m(),
+                v(),
+                None,
+                None,
+            )),
+            a * 1.0 + (bb + c) * -2.0 + d * 4.0,
+        );
+    }
+
+    #[test]
+    fn linear_algebra_rejects_singular_and_malformed_matrices() {
+        let singular = vec![
+            const_expr(1.0),
+            const_expr(2.0),
+            const_expr(2.0),
+            const_expr(4.0),
+        ];
+        for function in [
+            LinearAlgebraFunction::Det,
+            LinearAlgebraFunction::InverseEntry,
+        ] {
+            let cell = (function == LinearAlgebraFunction::InverseEntry).then_some((0, 0));
+            assert_expression_is_a_domain_error(linalg(
+                function,
+                2,
+                singular.clone(),
+                vec![],
+                None,
+                cell,
+            ));
+        }
+        assert_expression_is_a_domain_error(linalg(
+            LinearAlgebraFunction::Solve,
+            2,
+            singular,
+            vec![const_expr(1.0), const_expr(1.0)],
+            Some(0),
+            None,
+        ));
+        // Wrong entry count, out-of-range index, stray field, oversized n.
+        assert_expression_is_a_domain_error(linalg(
+            LinearAlgebraFunction::Det,
+            2,
+            vec![const_expr(1.0); 3],
+            vec![],
+            None,
+            None,
+        ));
+        assert_expression_is_a_domain_error(linalg(
+            LinearAlgebraFunction::Solve,
+            1,
+            vec![const_expr(1.0)],
+            vec![const_expr(1.0)],
+            Some(1),
+            None,
+        ));
+        assert_expression_is_a_domain_error(linalg(
+            LinearAlgebraFunction::Det,
+            1,
+            vec![const_expr(1.0)],
+            vec![],
+            Some(0),
+            None,
+        ));
+        assert_expression_is_a_domain_error(linalg(
+            LinearAlgebraFunction::Det,
+            linalg::MAX_DIMENSION + 1,
+            vec![const_expr(1.0); (linalg::MAX_DIMENSION + 1).pow(2)],
+            vec![],
+            None,
+            None,
+        ));
     }
 
     #[test]

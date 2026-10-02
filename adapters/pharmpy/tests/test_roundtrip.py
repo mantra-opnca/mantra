@@ -1,5 +1,7 @@
 import json
 import subprocess
+
+import pytest
 from pathlib import Path
 import pharmpy.model as pmm
 
@@ -534,6 +536,20 @@ def test_unsupported_expression_stops_translation():
         assert "unsupported" in str(error)
     else:
         raise AssertionError("unsupported expression was silently accepted")
+
+
+def test_linear_algebra_node_is_an_explicit_unsupported_in_the_adapter():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    one = {"op": "constant", "value": 1.0}
+    package["scientific_model"]["individual_parameters"][0]["expression"] = {
+        "op": "linear_algebra",
+        "function": "det",
+        "n": 1,
+        "matrix": [one],
+    }
+    with pytest.raises(ValueError, match="unsupported MANTRA expression operator: linear_algebra"):
+        to_pharmpy(package)
 
 
 def test_rfc8785_shared_golden_vector():

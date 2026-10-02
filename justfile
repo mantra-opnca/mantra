@@ -49,6 +49,21 @@ omega-sigma-leaves-full:
     cargo run -q --release -p mantra-fit --example omega_sigma_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_sigma_leaves.py . --mode full
 
+# `linear_algebra` expression-node evidence (issue #68): parameter recovery through the default `Rtr`
+# of a model whose conditional-variance correction is a `solve` over `omega` cells, against the
+# marginal control (6 seeds), plus a 5x5 conditional-slope case (1 seed, a few seconds per fit), then the
+# figure and validation/linear_algebra/README.md. ~25 s; `linear-algebra-full` runs 24 and 6 seeds. Needs the release example (`just validation` builds it).
+linear-algebra:
+    ./target/release/examples/linear_algebra_evidence --mode smoke
+    ./target/release/mantra fit validation/linear_algebra/fixtures/solve_initial.model.json validation/linear_algebra/fixtures/population_seed1.events.json --output validation/linear_algebra/reports/solve_fit_seed1.json
+    ./target/release/mantra fit validation/linear_algebra/fixtures/five_by_five_solve_initial.model.json validation/linear_algebra/fixtures/five_by_five.events.json --held-request validation/linear_algebra/fixtures/five_by_five.held-request.json --output validation/linear_algebra/reports/five_by_five_fit_seed1.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_linear_algebra.py . --mode smoke
+
+linear-algebra-full:
+    cargo run -q --release -p mantra-fit --example linear_algebra_evidence -- --mode full
+    ./target/release/mantra fit validation/linear_algebra/fixtures/five_by_five_solve_initial.model.json validation/linear_algebra/fixtures/five_by_five.events.json --held-request validation/linear_algebra/fixtures/five_by_five.held-request.json --output validation/linear_algebra/reports/five_by_five_fit_seed1.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_linear_algebra.py . --mode full
+
 # Executable-units evidence (issue #71): every unit-bearing artifact through the real `mantra` CLI
 # (conversion factors against an independent exact-rational oracle, adversarial model/data cases,
 # one model in two unit systems, and a default-`rtr` fit in both), then figures and
@@ -302,6 +317,7 @@ validation:
     just units
     just optimizer-invariance-smoke
     just omega-sigma-leaves
+    just linear-algebra
     just decision
     just decision-sensitivity
     just decision-optimize

@@ -1,0 +1,1241 @@
+{
+  "capability_requirements": [],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "id": "PK",
+        "kind": "one_compartment_linear",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "conc",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": "central_concentration"
+      }
+    ],
+    "id": "linear-algebra-five-by-five",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CLC",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "id": "PROG",
+                        "op": "random_effect"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 0,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ],
+                                "n": 3,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM1",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 1,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ],
+                                "n": 3,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM2",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 2,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ],
+                                "n": 3,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM3",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      }
+                    ],
+                    "op": "add"
+                  },
+                  {
+                    "args": [
+                      {
+                        "id": "SEV",
+                        "op": "random_effect"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 0,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ],
+                                "n": 4,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM1",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 1,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ],
+                                "n": 4,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM2",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 2,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ],
+                                "n": 4,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "BM3",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      {
+                        "args": [
+                          {
+                            "op": "constant",
+                            "value": -1.0
+                          },
+                          {
+                            "args": [
+                              {
+                                "function": "solve",
+                                "index": 3,
+                                "matrix": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM1",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM2",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "BM3",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "PROG",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ],
+                                "n": 4,
+                                "op": "linear_algebra",
+                                "vector": [
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM1"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM2"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "BM3"
+                                  },
+                                  {
+                                    "block": "IIV",
+                                    "col": "SEV",
+                                    "form": "variance",
+                                    "op": "omega",
+                                    "row": "PROG"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "PROG",
+                                "op": "random_effect"
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "multiply"
+                      }
+                    ],
+                    "op": "add"
+                  },
+                  {
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": -0.5
+                      },
+                      {
+                        "args": [
+                          {
+                            "block": "IIV",
+                            "col": "PROG",
+                            "form": "variance",
+                            "op": "omega",
+                            "row": "PROG"
+                          },
+                          {
+                            "block": "IIV",
+                            "col": "SEV",
+                            "form": "variance",
+                            "op": "omega",
+                            "row": "SEV"
+                          }
+                        ],
+                        "op": "add"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                ],
+                "op": "add"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "args": [
+                  {
+                    "id": "BM1",
+                    "op": "random_effect"
+                  },
+                  {
+                    "id": "ETA_X",
+                    "op": "random_effect"
+                  }
+                ],
+                "op": "add"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 16.0
+      },
+      {
+        "domain": "positive",
+        "id": "CLC",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 5.6
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.2
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.2,
+            0.048,
+            0.032,
+            0.1728,
+            0.2555200000000001,
+            0.0
+          ],
+          [
+            0.048,
+            0.16,
+            0.04,
+            0.11440000000000002,
+            0.08696000000000001,
+            0.0
+          ],
+          [
+            0.032,
+            0.04,
+            0.14,
+            -0.0204,
+            0.06564,
+            0.0
+          ],
+          [
+            0.1728,
+            0.11440000000000002,
+            -0.0204,
+            0.27708,
+            0.277772,
+            0.0
+          ],
+          [
+            0.2555200000000001,
+            0.08696000000000001,
+            0.06564,
+            0.277772,
+            0.4623548,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.135
+          ]
+        ],
+        "effects": [
+          "BM1",
+          "BM2",
+          "BM3",
+          "PROG",
+          "SEV",
+          "ETA_X"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

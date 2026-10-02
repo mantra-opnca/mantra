@@ -1717,6 +1717,67 @@
         },
         {
           "additionalProperties": false,
+          "description": "A scalar function of a dense `n x n` matrix whose entries are expressions (issue #68):\n`solve`, `det`, `inverse_entry` or `quad_form`. Entries may be any scalar expression,\nincluding `omega` cells, so conditional slopes `Sigma_xx^-1 Sigma_xy` are expressible.\nBoxed to keep `Expression` small.",
+          "properties": {
+            "col": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "function": {
+              "$ref": "#/$defs/LinearAlgebraFunction"
+            },
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "matrix": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "n": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "op": {
+              "const": "linear_algebra",
+              "type": "string"
+            },
+            "row": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "vector": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "op",
+            "function",
+            "n",
+            "matrix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a\nparameter, so the condition cannot change under a parameter perturbation. Legal inside\nlikelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet\nlegal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).",
           "properties": {
             "cmp": {
@@ -2627,6 +2688,31 @@
         "to"
       ],
       "type": "object"
+    },
+    "LinearAlgebraFunction": {
+      "description": "Which matrix function an `Expression::LinearAlgebra` computes.",
+      "oneOf": [
+        {
+          "const": "solve",
+          "description": "Component `index` of `x` in `A x = vector`.",
+          "type": "string"
+        },
+        {
+          "const": "det",
+          "description": "`det(A)`.",
+          "type": "string"
+        },
+        {
+          "const": "inverse_entry",
+          "description": "Entry `(row, col)` of `A^-1`.",
+          "type": "string"
+        },
+        {
+          "const": "quad_form",
+          "description": "`vector' A vector`.",
+          "type": "string"
+        }
+      ]
     },
     "LinearElimination": {
       "additionalProperties": false,

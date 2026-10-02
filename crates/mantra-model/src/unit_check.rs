@@ -189,6 +189,19 @@ impl Checker<'_> {
                     .collect::<Result<Vec<_>>>()?;
                 self.unify("sum", &tys)?
             }
+            // Matrix entries of a covariance-like matrix carry heterogeneous units (`u_i * u_j`),
+            // so no single unit rule is sound for the result. Each child is still checked, and
+            // the result is left unconstrained with a note rather than guessed (issue #68).
+            E::LinearAlgebra(la) => {
+                for child in la.children() {
+                    self.infer(child)?;
+                }
+                self.notes.insert(format!(
+                    "{}: the unit of a linear_algebra result is not inferred",
+                    self.subject
+                ));
+                Ty::Free
+            }
             E::Logsumexp { args } => {
                 for a in args {
                     let t = self.infer(a)?;

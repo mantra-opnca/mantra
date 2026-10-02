@@ -22,6 +22,11 @@ impl MetricTensor {
                 "metric tensor must be a non-empty square matrix".into(),
             ));
         }
+        let tensor_scale = values
+            .iter()
+            .flatten()
+            .filter(|value| value.is_finite())
+            .fold(0.0_f64, |scale, value| scale.max(value.abs()));
         for (i, row) in values.iter().enumerate() {
             for (j, value) in row.iter().enumerate() {
                 if !value.is_finite() {
@@ -29,11 +34,16 @@ impl MetricTensor {
                         "metric tensor entries must be finite".into(),
                     ));
                 }
-                let scale = value.abs().max(values[j][i].abs()).max(1.0);
+                // Relative to the largest entry of the whole tensor: a Hessian-vector-product
+                // operator assembles every entry with rounding noise proportional to the tensor's
+                // scale, so a near-zero entry pair differs by that noise, not by its own size.
+                let scale = value.abs().max(values[j][i].abs()).max(tensor_scale);
                 if (*value - values[j][i]).abs() > 1e-12 * scale {
-                    return Err(MantraError::Validation(
-                        "metric tensor must be symmetric".into(),
-                    ));
+                    return Err(MantraError::Validation(format!(
+                        "metric tensor must be symmetric: entry ({i}, {j}) is {value} but \
+({j}, {i}) is {}",
+                        values[j][i]
+                    )));
                 }
             }
         }
@@ -339,6 +349,27 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn symmetry_tolerance_follows_the_tensor_scale_not_the_entry_size() {
+        // Rounding noise on a near-zero off-diagonal pair of a large-scale tensor is accepted ...
+        let noisy = vec![
+            vec![40.0, 3.4e-12, 0.0],
+            vec![1.6e-12, 25.0, 0.0],
+            vec![0.0, 0.0, 9.0],
+        ];
+        assert!(MetricTensor::new(noisy).is_ok());
+        // ... a genuine asymmetry of the same tensor is not, and the error names the entries.
+        let skewed = vec![
+            vec![40.0, 1.0e-3, 0.0],
+            vec![0.0, 25.0, 0.0],
+            vec![0.0, 0.0, 9.0],
+        ];
+        let message = MetricTensor::new(skewed).unwrap_err().to_string();
+        assert!(
+            message.contains("must be symmetric: entry (0, 1)"),
+            "{message}"
+        );
+    }
     use super::*;
 
     #[test]

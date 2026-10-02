@@ -156,6 +156,286 @@ fn every_derivative_route_reaches_the_same_optimum_through_an_omega_leaf() {
     );
 }
 
+/// `linear_algebra` (issue #68) over `omega` cells, diagonal and off-diagonal: the conditional
+/// variance `Omega_CC - Omega_CV' Omega_VV^-1 Omega_VC` of ETA_CL given ETA_V and ETA_KA, a 2x2
+/// solve of covariance cells. The fixture covariance is given nonzero off-diagonals so every cell
+/// carries derivative signal, and the three derivative routes must agree on the optimum.
+#[test]
+fn a_solve_over_omega_cells_reaches_the_same_optimum_on_every_derivative_route() {
+    let cell = |r: &str, c: &str| json!({"op": "omega", "block": "IIV", "row": r, "col": c, "form": "variance"});
+    let slope = |index: usize| {
+        json!({"op": "linear_algebra", "function": "solve", "n": 2,
+        "matrix": [cell("ETA_V", "ETA_V"), cell("ETA_V", "ETA_KA"),
+                   cell("ETA_KA", "ETA_V"), cell("ETA_KA", "ETA_KA")],
+        "vector": [cell("ETA_V", "ETA_CL"), cell("ETA_KA", "ETA_CL")], "index": index})
+    };
+    let product = |r: &str, index: usize| json!({"op": "multiply", "args": [cell("ETA_CL", r), slope(index)]});
+    let conditional_variance = json!({"op": "add", "args": [
+        cell("ETA_CL", "ETA_CL"),
+        {"op": "multiply", "args": [{"op": "constant", "value": -1.0}, product("ETA_V", 0)]},
+        {"op": "multiply", "args": [{"op": "constant", "value": -1.0}, product("ETA_KA", 1)]}]});
+    let path = model_with("solve-routes", conditional_variance);
+    let mut model: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    model["scientific_model"]["random_effects"][0]["covariance"] = json!([
+        [0.055, 0.012, 0.008],
+        [0.012, 0.028, 0.006],
+        [0.008, 0.006, 0.075]
+    ]);
+    std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
+    // The cells are not literals: the value is the closed-form 2x2 Schur complement.
+    let (c_v, c_k) = (0.012, 0.008);
+    let (vv, vk, kk) = (0.028, 0.006, 0.075);
+    let det = vv * kk - vk * vk;
+    let schur = 0.055 - (c_v * (kk * c_v - vk * c_k) + c_k * (vv * c_k - vk * c_v)) / det;
+    let literal = model_with("solve-literal", json!({"op": "constant", "value": schur}));
+    let mut literal_model: Value =
+        serde_json::from_str(&std::fs::read_to_string(&literal).unwrap()).unwrap();
+    literal_model["scientific_model"]["random_effects"][0]["covariance"] =
+        model["scientific_model"]["random_effects"][0]["covariance"].clone();
+    std::fs::write(&literal, serde_json::to_string(&literal_model).unwrap()).unwrap();
+    let (by_solve, by_literal) = (objective(&path), objective(&literal));
+    assert!(
+        (by_solve - by_literal).abs() < 1e-9 * by_literal.abs().max(1.0),
+        "{by_solve} vs {by_literal}"
+    );
+
+    let estimates = |out: &std::process::Output| -> Vec<f64> {
+        assert!(last_gradient_norm(out) < 1e-3);
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        report["model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .take(2)
+            .map(|p| p["value"].as_f64().unwrap())
+            .collect()
+    };
+    let dense = estimates(&fit(&path, &[]));
+    let matrix_free = estimates(&fit(
+        &path,
+        &[
+            "--optimizer",
+            "rtr",
+            "--laplace-gradient-backend",
+            "implicit-adjoint",
+        ],
+    ));
+    let simultaneous = estimates(&fit(&path, &["--optimizer", "joint-simultaneous"]));
+    for (name, other, tol) in [
+        ("matrix-free", &matrix_free, 1e-5),
+        ("simultaneous", &simultaneous, 2e-3),
+    ] {
+        for (a, b) in dense.iter().zip(other) {
+            assert!(
+                (a - b).abs() < tol * a.abs(),
+                "{name}: {dense:?} vs {other:?}"
+            );
+        }
+    }
+}
+
+/// The motivating case of issue #68, end to end, as a path model: three biomarkers (BM1-BM3), a
+/// progression rate (PROG) and a severity index (SEV). Each biomarker drives progression
+/// (`a`, a 3x3 solve over `omega` cells); progression drives severity (`c`) and each biomarker also
+/// acts on severity directly (`d`), the direct effects and `c` coming from a 4x4 solve. The
+/// independent impacts `eps_P = eta_PROG - a . eta_BM` and `eps_S = eta_SEV - d . eta_BM - c
+/// eta_PROG` both act on clearance, so the expression depends on the fitted covariance (through
+/// seven solve nodes) and on the etas at once.
+const FIVE_MODEL: &str = "validation/linear_algebra/fixtures/solve_initial.model.json";
+const FIVE_EVENTS: &str = "validation/linear_algebra/fixtures/population_seed1.events.json";
+const FIVE: [&str; 5] = ["BM1", "BM2", "BM3", "PROG", "SEV"];
+
+/// Built from the path coefficients below (the same construction as the `linear_algebra` recovery
+/// scenario), so the slopes read back from the covariance have a ground truth.
+fn five_covariance() -> [[f64; 5]; 5] {
+    let b = [
+        [0.200, 0.048, 0.032],
+        [0.048, 0.160, 0.040],
+        [0.032, 0.040, 0.140],
+    ];
+    let (a, c, d) = ([0.8, 0.6, -0.5], 0.9, [0.5, -0.4, 0.6]);
+    let mut m = [[0.0; 5]; 5];
+    for i in 0..3 {
+        for j in 0..3 {
+            m[i][j] = b[i][j];
+        }
+        let cov_p: f64 = (0..3).map(|j| b[i][j] * a[j]).sum();
+        let cov_s: f64 = (0..3).map(|j| b[i][j] * (d[j] + c * a[j])).sum();
+        (m[i][3], m[3][i], m[i][4], m[4][i]) = (cov_p, cov_p, cov_s, cov_s);
+    }
+    let var_p = (0..3).map(|i| a[i] * m[i][3]).sum::<f64>() + 0.15;
+    let d_cov_p: f64 = (0..3).map(|i| d[i] * m[i][3]).sum();
+    let d_b_d: f64 = (0..3)
+        .map(|i| (0..3).map(|j| d[i] * b[i][j] * d[j]).sum::<f64>())
+        .sum();
+    m[3][3] = var_p;
+    m[3][4] = c * var_p + d_cov_p;
+    m[4][3] = m[3][4];
+    m[4][4] = c * c * var_p + 2.0 * c * d_cov_p + d_b_d + 0.20;
+    m
+}
+
+/// Independent of the production elimination: a recursive Laplace (cofactor) expansion.
+fn cofactor_determinant(m: &[Vec<f64>]) -> f64 {
+    if m.len() == 1 {
+        return m[0][0];
+    }
+    (0..m.len())
+        .map(|j| {
+            let minor: Vec<Vec<f64>> = m[1..]
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .enumerate()
+                        .filter(|(c, _)| *c != j)
+                        .map(|(_, v)| *v)
+                        .collect()
+                })
+                .collect();
+            let sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+            sign * m[0][j] * cofactor_determinant(&minor)
+        })
+        .sum()
+}
+
+fn cramer_solve(a: &[Vec<f64>], b: &[f64]) -> Vec<f64> {
+    let det = cofactor_determinant(a);
+    (0..b.len())
+        .map(|k| {
+            let replaced: Vec<Vec<f64>> = a
+                .iter()
+                .enumerate()
+                .map(|(i, row)| {
+                    let mut row = row.clone();
+                    row[k] = b[i];
+                    row
+                })
+                .collect();
+            cofactor_determinant(&replaced) / det
+        })
+        .collect()
+}
+
+/// Slope of effect `target` on effects `0..n`, component `index`: a solve node over `omega` cells,
+/// or (for the literal twin) the same number from an independent cofactor/Cramer solve.
+fn five_slope(n: usize, target: usize, index: usize, literal: bool) -> Value {
+    if literal {
+        let sigma = five_covariance();
+        let a: Vec<Vec<f64>> = (0..n).map(|r| sigma[r][..n].to_vec()).collect();
+        let b: Vec<f64> = (0..n).map(|r| sigma[r][target]).collect();
+        return json!({"op": "constant", "value": cramer_solve(&a, &b)[index]});
+    }
+    let cell = |r: usize, c: usize| json!({"op": "omega", "block": "IIV", "row": FIVE[r], "col": FIVE[c], "form": "variance"});
+    json!({"op": "linear_algebra", "function": "solve", "n": n, "index": index,
+           "matrix": (0..n * n).map(|k| cell(k / n, k % n)).collect::<Vec<_>>(),
+           "vector": (0..n).map(|r| cell(r, target)).collect::<Vec<_>>()})
+}
+
+fn five_effect_model(label: &str, literal: bool) -> String {
+    let eta = |i: usize| json!({"op": "random_effect", "id": FIVE[i]});
+    let minus_product = |slope: Value, i: usize| json!({"op": "multiply", "args": [{"op": "constant", "value": -1.0}, slope, eta(i)]});
+    let mut terms = vec![eta(3), eta(4)];
+    for j in 0..3 {
+        terms.push(minus_product(five_slope(3, 3, j, literal), j));
+    }
+    for k in 0..4 {
+        terms.push(minus_product(five_slope(4, 4, k, literal), k));
+    }
+    let mut model: Value =
+        serde_json::from_str(&std::fs::read_to_string(root().join(FIVE_MODEL)).unwrap()).unwrap();
+    let scientific = &mut model["scientific_model"];
+    scientific["random_effects"] =
+        json!([{"id": "IIV", "effects": FIVE, "covariance": five_covariance()}]);
+    let parameters = scientific["individual_parameters"].as_array_mut().unwrap();
+    parameters[0]["expression"] = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "CLC"},
+        {"op": "exp", "arg": {"op": "add", "args": terms}}]});
+    parameters[1]["expression"] = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "V"}, {"op": "exp", "arg": eta(0)}]});
+    let path = std::env::temp_dir().join(format!(
+        "mantra-omega-leaf-{label}-{}.model.json",
+        std::process::id()
+    ));
+    std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
+    path.to_str().unwrap().to_owned()
+}
+
+fn five_by_five_objective(model: &str) -> f64 {
+    let out = run(&["evaluate-population", model, FIVE_EVENTS]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    report["objective"].as_f64().unwrap()
+}
+
+#[test]
+fn a_five_by_five_conditional_slope_model_evaluates_like_its_closed_form_slopes() {
+    let by_solve = five_effect_model("five-solve", false);
+    let literal = five_effect_model("five-literal", true);
+    let (objective_solve, objective_literal) = (
+        five_by_five_objective(&by_solve),
+        five_by_five_objective(&literal),
+    );
+    assert!(
+        (objective_solve - objective_literal).abs() < 1e-9 * objective_literal.abs().max(1.0),
+        "{objective_solve} vs {objective_literal}"
+    );
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn a_five_by_five_conditional_slope_model_agrees_across_derivative_routes() {
+    let by_solve = five_effect_model("five-solve-routes", false);
+
+    // Same first-iteration objective and gradient on the dense and the matrix-free route. A
+    // literal-slope model cannot supply the omega derivative, so this is the check that the
+    // gradient through the solve (an omega-dependent factor on random-effect leaves) is carried.
+    let first = |extra: &[&str]| -> (f64, f64) {
+        let mut args = vec![
+            "fit",
+            by_solve.as_str(),
+            FIVE_EVENTS,
+            "--max-iterations",
+            "1",
+        ];
+        args.extend_from_slice(extra);
+        let out = run(&args);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let record = &report["iterations"][0];
+        (
+            record["objective"].as_f64().unwrap(),
+            record["gradient_norm"].as_f64().unwrap(),
+        )
+    };
+    let dense = first(&[]);
+    let matrix_free = first(&[
+        "--optimizer",
+        "rtr",
+        "--laplace-gradient-backend",
+        "implicit-adjoint",
+    ]);
+    assert!(
+        (dense.0 - matrix_free.0).abs() < 1e-9 * dense.0.abs(),
+        "{dense:?} {matrix_free:?}"
+    );
+    // The two backends differ by the conditional-mode stopping error (documented in
+    // validation/adjoint_laplace: it contracts with the mode tolerance), observed at 6e-5 relative
+    // here. A dropped or wrong omega derivative through a solve is an O(1) change, so 1e-3 still
+    // separates them.
+    assert!(
+        (dense.1 - matrix_free.1).abs() < 1e-3 * dense.1.abs().max(1e-3),
+        "{dense:?} {matrix_free:?}"
+    );
+}
+
 /// A structure the derivative chain does not carry says so by name instead of treating the leaf as
 /// a constant: an occasion-level random effect next to a `sigma` read.
 #[test]
@@ -185,6 +465,37 @@ fn a_sigma_read_next_to_occasion_effects_is_rejected_by_name() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("sigma SIGMA_ADD"), "{stderr}");
+}
+
+/// A `linear_algebra` node does not widen what the omega fold supports: next to occasion effects
+/// a solve over an `omega` cell is rejected by the same named error, never differentiated as if
+/// the cell were constant.
+#[test]
+fn a_solve_over_an_omega_cell_next_to_occasion_effects_is_rejected_by_name() {
+    let path = root().join("validation/iov_lumped_eta/fixtures/initial_occasion.model.json");
+    let mut model: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let block = model["scientific_model"]["random_effects"][0]["id"].clone();
+    let effect = model["scientific_model"]["random_effects"][0]["effects"][0].clone();
+    model["scientific_model"]["individual_parameters"][0]["expression"]["args"]
+        .as_array_mut()
+        .unwrap()
+        .push(
+            json!({"op": "linear_algebra", "function": "det", "n": 1, "matrix": [
+            {"op": "omega", "block": block, "row": effect, "col": effect, "form": "variance"}]}),
+        );
+    let path = std::env::temp_dir().join(format!(
+        "mantra-occ-solve-{}.model.json",
+        std::process::id()
+    ));
+    std::fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
+    let out = run(&[
+        "fit-occasion",
+        path.to_str().unwrap(),
+        "validation/iov_lumped_eta/fixtures/population.events.json",
+    ]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("omega"), "{stderr}");
 }
 
 /// Information reports state a quantity's treatment; one that assumes the mean is free of

@@ -43,7 +43,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   state references for `generic_ode`, and the `omega`/`sigma` leaves (#97) that
   read a covariance cell or a residual parameter in an explicit `form`
   (variance vs SD, never defaulted) and are differentiated exactly on the plain
-  single-level Laplace chain; `docs/model-ir.md` is the exact inventory.
+  single-level Laplace chain, and the scalar-output `linear_algebra` node (#68: `solve`, `det`,
+  `inverse_entry`, `quad_form` over an `n x n` matrix of expressions, `omega` cells included); `docs/model-ir.md` is the exact inventory.
 - Compilation resolves the graph into an `ExecutableModelPlan`. Every
   production algorithm (simulation, `LaplaceContinuous`, information, fitting,
   geometry, CLI, R bindings, and adapters) consumes that plan — never

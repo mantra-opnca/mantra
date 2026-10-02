@@ -2142,6 +2142,11 @@ fn collect_expression_ids(
     match expr {
         Fixed { id } => fixed.push(id.clone()),
         RandomEffect { id } => random.push(id.clone()),
+        LinearAlgebra(la) => {
+            for child in la.children() {
+                collect_expression_ids(child, fixed, random);
+            }
+        }
         Add { args } | Multiply { args } | Logsumexp { args } => {
             for a in args {
                 collect_expression_ids(a, fixed, random);
