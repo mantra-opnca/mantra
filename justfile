@@ -574,6 +574,7 @@ ferx-fixed-point:
     cd validation/ferx/harness && cargo build --release
     python3 validation/scripts/run_ferx_fixed_point.py . $(ls validation/ferx/cases)
     python3 validation/scripts/mm_ode_oracle.py .
+    python3 validation/scripts/agq_audit.py .
     python3 validation/scripts/ferx_precision_sweeps.py .
     python3 validation/scripts/summarize_ferx.py .
     python3 validation/scripts/verify_ferx_report.py .

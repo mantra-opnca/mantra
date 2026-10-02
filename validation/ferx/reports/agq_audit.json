@@ -1,0 +1,1070 @@
+{
+ "oracle": "adaptive Gauss-Hermite on the exact marginal, nodes doubled-checked",
+ "results": [
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": "init",
+   "omega_factor": 1.0,
+   "sigma_factor": 1.0,
+   "q": 2,
+   "oracle_nodes": [
+    48,
+    72
+   ],
+   "oracle_total": 1.70283683272089,
+   "oracle_convergence_total": 1.9539925233402755e-14,
+   "mantra_laplace_total": 1.7075431305354956,
+   "mantra_total_error": 0.00470629781460552,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.004717719784808061,
+    "agq_exact_hessian_n3": 0.0035614749825194636,
+    "agq_exact_hessian_n5": 1.4027743433508988e-05,
+    "agq_exact_hessian_n9": 6.983101208390963e-09,
+    "laplace_exact_hessian_n1_jitter_removed": 0.004706291932181195
+   },
+   "max_abs_subject_laplace_error": 0.0005861891454337353,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": -9.56154487232304,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": -9.561098509967874,
+     "laplace_error": 0.00044636235516648526
+    },
+    {
+     "subject": "10",
+     "nll_exact": 16.0658931739026,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": 16.066479363048035,
+     "laplace_error": 0.0005861891454337353
+    },
+    {
+     "subject": "2",
+     "nll_exact": -3.0798016414376868,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": -3.0793743534056466,
+     "laplace_error": 0.00042728803204017396
+    },
+    {
+     "subject": "3",
+     "nll_exact": -7.727768932798925,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": -7.7272954461455035,
+     "laplace_error": 0.0004734866534219506
+    },
+    {
+     "subject": "4",
+     "nll_exact": -2.953887280943727,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": -2.9534552453604457,
+     "laplace_error": 0.0004320355832811984
+    },
+    {
+     "subject": "5",
+     "nll_exact": 6.0333515539442155,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": 6.033785737785467,
+     "laplace_error": 0.00043418384125182286
+    },
+    {
+     "subject": "6",
+     "nll_exact": 0.7868195524891597,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": 0.7873555833669119,
+     "laplace_error": 0.0005360308777522249
+    },
+    {
+     "subject": "7",
+     "nll_exact": 5.636783391100424,
+     "oracle_convergence": 5.329070518200751e-15,
+     "mantra_laplace": 5.637225813612413,
+     "laplace_error": 0.00044242251198856053
+    },
+    {
+     "subject": "8",
+     "nll_exact": 2.0139931738490713,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": 2.0144818032470893,
+     "laplace_error": 0.0004886293980179701
+    },
+    {
+     "subject": "9",
+     "nll_exact": -5.511001285061203,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": -5.510561615644952,
+     "laplace_error": 0.0004396694162513981
+    }
+   ]
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": "wide_omega",
+   "omega_factor": 4.0,
+   "sigma_factor": 1.0,
+   "q": 2,
+   "oracle_nodes": [
+    48,
+    72
+   ],
+   "oracle_total": 6.0601097523882785,
+   "oracle_convergence_total": 5.329070518200751e-15,
+   "mantra_laplace_total": 6.064824967257189,
+   "mantra_total_error": 0.004715214868910245,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.004726637577810777,
+    "agq_exact_hessian_n3": 0.0035665063412935183,
+    "agq_exact_hessian_n5": 1.406975390949583e-05,
+    "agq_exact_hessian_n9": 7.014229197466193e-09,
+    "laplace_exact_hessian_n1_jitter_removed": 0.004715211057508384
+   },
+   "max_abs_subject_laplace_error": 0.0005882918428561368,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": -8.732916453946396,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": -8.732469466519511,
+     "laplace_error": 0.0004469874268853147
+    },
+    {
+     "subject": "10",
+     "nll_exact": 15.327610919905805,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 15.328199211748661,
+     "laplace_error": 0.0005882918428561368
+    },
+    {
+     "subject": "2",
+     "nll_exact": -3.5160635893220284,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": -3.515636169063458,
+     "laplace_error": 0.0004274202585703435
+    },
+    {
+     "subject": "3",
+     "nll_exact": -7.190612856638243,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": -7.190138612957004,
+     "laplace_error": 0.00047424368123838434
+    },
+    {
+     "subject": "4",
+     "nll_exact": -1.6757915705872168,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": -1.6753588366569998,
+     "laplace_error": 0.000432733930217033
+    },
+    {
+     "subject": "5",
+     "nll_exact": 6.257628164057808,
+     "oracle_convergence": 2.6645352591003757e-15,
+     "mantra_laplace": 6.258062677094592,
+     "laplace_error": 0.00043451303678399
+    },
+    {
+     "subject": "6",
+     "nll_exact": 1.3313890813627385,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 1.3319271183433479,
+     "laplace_error": 0.000538036980609391
+    },
+    {
+     "subject": "7",
+     "nll_exact": 6.293833104059962,
+     "oracle_convergence": 8.881784197001252e-16,
+     "mantra_laplace": 6.294276118605954,
+     "laplace_error": 0.0004430145459926038
+    },
+    {
+     "subject": "8",
+     "nll_exact": 2.8257111349883566,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 2.8262009073971477,
+     "laplace_error": 0.0004897724087911115
+    },
+    {
+     "subject": "9",
+     "nll_exact": -4.860678181492506,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": -4.86023798073554,
+     "laplace_error": 0.00044020075696682426
+    }
+   ]
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": "weak_data",
+   "omega_factor": 4.0,
+   "sigma_factor": 10.0,
+   "q": 2,
+   "oracle_nodes": [
+    48,
+    72
+   ],
+   "oracle_total": -17.25445386700617,
+   "oracle_convergence_total": 3.142986180648677e-06,
+   "mantra_laplace_total": -16.849236314115334,
+   "mantra_total_error": 0.4052175528908357,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.4052289602449619,
+    "agq_exact_hessian_n3": 0.31211614789543063,
+    "agq_exact_hessian_n5": 0.07750700377794573,
+    "agq_exact_hessian_n9": 0.010117452618949585,
+    "laplace_exact_hessian_n1_jitter_removed": 0.4052174819704888
+   },
+   "max_abs_subject_laplace_error": 0.048993031592154956,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": -1.6203750451524108,
+     "oracle_convergence": 7.897844334081583e-08,
+     "mantra_laplace": -1.5815716923182288,
+     "laplace_error": 0.038803352834182014
+    },
+    {
+     "subject": "10",
+     "nll_exact": -1.949451949996818,
+     "oracle_convergence": 1.646498454022094e-06,
+     "mantra_laplace": -1.900458918404663,
+     "laplace_error": 0.048993031592154956
+    },
+    {
+     "subject": "2",
+     "nll_exact": -2.9615303527869408,
+     "oracle_convergence": 2.3356982126188086e-08,
+     "mantra_laplace": -2.92355610584234,
+     "laplace_error": 0.03797424694460094
+    },
+    {
+     "subject": "3",
+     "nll_exact": -1.8350497220733217,
+     "oracle_convergence": 1.9091406677773648e-07,
+     "mantra_laplace": -1.7939780701746288,
+     "laplace_error": 0.041071651898692885
+    },
+    {
+     "subject": "4",
+     "nll_exact": -0.7242227478943644,
+     "oracle_convergence": 4.2190828608568154e-08,
+     "mantra_laplace": -0.6869411681935702,
+     "laplace_error": 0.037281579700794154
+    },
+    {
+     "subject": "5",
+     "nll_exact": -2.269334735660996,
+     "oracle_convergence": 4.9077882202652745e-08,
+     "mantra_laplace": -2.2311626133915485,
+     "laplace_error": 0.03817212226944733
+    },
+    {
+     "subject": "6",
+     "nll_exact": -1.1975372163653137,
+     "oracle_convergence": 6.825789675701799e-07,
+     "mantra_laplace": -1.1532423552529574,
+     "laplace_error": 0.044294861112356365
+    },
+    {
+     "subject": "7",
+     "nll_exact": -1.6075445841838558,
+     "oracle_convergence": 6.996784129853495e-08,
+     "mantra_laplace": -1.568919186271157,
+     "laplace_error": 0.03862539791269892
+    },
+    {
+     "subject": "8",
+     "nll_exact": -1.287288111366892,
+     "oracle_convergence": 2.981780715671789e-07,
+     "mantra_laplace": -1.2457093645820505,
+     "laplace_error": 0.041578746784841414
+    },
+    {
+     "subject": "9",
+     "nll_exact": -1.8021194015252586,
+     "oracle_convergence": 6.124464668744167e-08,
+     "mantra_laplace": -1.763696839684191,
+     "laplace_error": 0.038422561841067626
+    }
+   ]
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "init",
+   "omega_factor": 1.0,
+   "sigma_factor": 1.0,
+   "q": 3,
+   "oracle_nodes": [
+    40,
+    60
+   ],
+   "oracle_total": 9.772815389376953,
+   "oracle_convergence_total": 4.085620730620576e-14,
+   "mantra_laplace_total": 9.785066494893618,
+   "mantra_total_error": 0.012251105516664751,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.012278406481049942,
+    "agq_exact_hessian_n3": 0.0059418566486666435,
+    "agq_exact_hessian_n5": 8.055107740823075e-05,
+    "agq_exact_hessian_n9": 3.963235197801396e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.012251101373129458
+   },
+   "max_abs_subject_laplace_error": 0.0047357334615445446,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": -0.005208518250066518,
+     "oracle_convergence": 5.329070518200751e-15,
+     "mantra_laplace": -0.0041190345325747835,
+     "laplace_error": 0.001089483717491735
+    },
+    {
+     "subject": "10",
+     "nll_exact": 1.2250638239287532,
+     "oracle_convergence": 5.329070518200751e-15,
+     "mantra_laplace": 1.2257580870451563,
+     "laplace_error": 0.0006942631164030821
+    },
+    {
+     "subject": "2",
+     "nll_exact": 1.1267263395586653,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": 1.1273851708000024,
+     "laplace_error": 0.0006588312413371433
+    },
+    {
+     "subject": "3",
+     "nll_exact": -0.5415573458727181,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": -0.5406231141138611,
+     "laplace_error": 0.0009342317588569848
+    },
+    {
+     "subject": "4",
+     "nll_exact": 3.889059260476687,
+     "oracle_convergence": 8.881784197001252e-15,
+     "mantra_laplace": 3.889630280846671,
+     "laplace_error": 0.0005710203699842431
+    },
+    {
+     "subject": "5",
+     "nll_exact": 4.243399854336159,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": 4.244648100331105,
+     "laplace_error": 0.0012482459949456626
+    },
+    {
+     "subject": "6",
+     "nll_exact": 0.2487971463572478,
+     "oracle_convergence": 1.0658141036401503e-14,
+     "mantra_laplace": 0.25353287981879236,
+     "laplace_error": 0.0047357334615445446
+    },
+    {
+     "subject": "7",
+     "nll_exact": -2.1657348624968904,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": -2.1651624269259186,
+     "laplace_error": 0.0005724355709717521
+    },
+    {
+     "subject": "8",
+     "nll_exact": -1.3768458330445696,
+     "oracle_convergence": 8.881784197001252e-15,
+     "mantra_laplace": -1.3761142120816436,
+     "laplace_error": 0.0007316209629260051
+    },
+    {
+     "subject": "9",
+     "nll_exact": 3.1291155243836855,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": 3.1301307637058913,
+     "laplace_error": 0.0010152393222058187
+    }
+   ]
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "wide_omega",
+   "omega_factor": 4.0,
+   "sigma_factor": 1.0,
+   "q": 3,
+   "oracle_nodes": [
+    40,
+    60
+   ],
+   "oracle_total": 6.440710917368458,
+   "oracle_convergence_total": 2.1316282072803006e-14,
+   "mantra_laplace_total": 6.453173115575654,
+   "mantra_total_error": 0.012462198207196629,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.012489619739190161,
+    "agq_exact_hessian_n3": 0.00604121981230854,
+    "agq_exact_hessian_n5": 8.658484379076015e-05,
+    "agq_exact_hessian_n9": 4.592629974098372e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.012462196818381344
+   },
+   "max_abs_subject_laplace_error": 0.004928615223756427,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": 1.057700024588211,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": 1.0587927299993471,
+     "laplace_error": 0.0010927054111360412
+    },
+    {
+     "subject": "10",
+     "nll_exact": 0.3912426784298244,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 0.39193833849006277,
+     "laplace_error": 0.0006956600602383567
+    },
+    {
+     "subject": "2",
+     "nll_exact": 0.29029349672977567,
+     "oracle_convergence": 5.329070518200751e-15,
+     "mantra_laplace": 0.2909529341638799,
+     "laplace_error": 0.0006594374341042375
+    },
+    {
+     "subject": "3",
+     "nll_exact": 0.2353502938192964,
+     "oracle_convergence": 5.329070518200751e-15,
+     "mantra_laplace": 0.23628674837247354,
+     "laplace_error": 0.0009364545531771462
+    },
+    {
+     "subject": "4",
+     "nll_exact": 0.8643945332786593,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 0.8649659988203386,
+     "laplace_error": 0.0005714655416793057
+    },
+    {
+     "subject": "5",
+     "nll_exact": 3.2397611274144804,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": 3.2410140912275502,
+     "laplace_error": 0.0012529638130698295
+    },
+    {
+     "subject": "6",
+     "nll_exact": 0.7650954455533139,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": 0.7700240607770703,
+     "laplace_error": 0.004928615223756427
+    },
+    {
+     "subject": "7",
+     "nll_exact": -2.5397171545538875,
+     "oracle_convergence": 3.552713678800501e-15,
+     "mantra_laplace": -2.5391443904249313,
+     "laplace_error": 0.0005727641289561269
+    },
+    {
+     "subject": "8",
+     "nll_exact": -0.6188082944168354,
+     "oracle_convergence": 1.7763568394002505e-15,
+     "mantra_laplace": -0.6180762967738036,
+     "laplace_error": 0.0007319976430317787
+    },
+    {
+     "subject": "9",
+     "nll_exact": 2.7553987665256194,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": 2.756418900923667,
+     "laplace_error": 0.0010201343980473787
+    }
+   ]
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": "weak_data",
+   "omega_factor": 4.0,
+   "sigma_factor": 10.0,
+   "q": 3,
+   "oracle_nodes": [
+    40,
+    60
+   ],
+   "oracle_total": 177.61384801415002,
+   "oracle_convergence_total": 0.001182354579952971,
+   "mantra_laplace_total": 178.51901193365433,
+   "mantra_total_error": 0.9051639195043037,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.9051886299433534,
+    "agq_exact_hessian_n3": 0.5401255923078736,
+    "agq_exact_hessian_n5": 0.17045501091993742,
+    "agq_exact_hessian_n9": 0.03952006861419477,
+    "laplace_exact_hessian_n1_jitter_removed": 0.9051638220092855
+   },
+   "max_abs_subject_laplace_error": 0.2081100563633207,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": 17.614760606093036,
+     "oracle_convergence": 0.0003689314899979479,
+     "mantra_laplace": 17.720677456620653,
+     "laplace_error": 0.1059168505276169
+    },
+    {
+     "subject": "10",
+     "nll_exact": 17.383696173313794,
+     "oracle_convergence": 1.4359614830539158e-06,
+     "mantra_laplace": 17.444555638744934,
+     "laplace_error": 0.060859465431139625
+    },
+    {
+     "subject": "2",
+     "nll_exact": 17.718114275510786,
+     "oracle_convergence": 2.8247741781228797e-06,
+     "mantra_laplace": 17.777692143402252,
+     "laplace_error": 0.05957786789146624
+    },
+    {
+     "subject": "3",
+     "nll_exact": 17.570691624970458,
+     "oracle_convergence": 0.00014951016332531708,
+     "mantra_laplace": 17.657802153835803,
+     "laplace_error": 0.08711052886534532
+    },
+    {
+     "subject": "4",
+     "nll_exact": 18.59239779717459,
+     "oracle_convergence": 2.3149723205051487e-07,
+     "mantra_laplace": 18.64388644773839,
+     "laplace_error": 0.05148865056379748
+    },
+    {
+     "subject": "5",
+     "nll_exact": 20.752038108638814,
+     "oracle_convergence": 0.00047859500017111145,
+     "mantra_laplace": 20.8748528157267,
+     "laplace_error": 0.12281470708788689
+    },
+    {
+     "subject": "6",
+     "nll_exact": 18.363352268983306,
+     "oracle_convergence": 2.212798621670231e-05,
+     "mantra_laplace": 18.571462325346626,
+     "laplace_error": 0.2081100563633207
+    },
+    {
+     "subject": "7",
+     "nll_exact": 14.731332085327217,
+     "oracle_convergence": 3.118816209735087e-07,
+     "mantra_laplace": 14.783103143798751,
+     "laplace_error": 0.05177105847153385
+    },
+    {
+     "subject": "8",
+     "nll_exact": 16.04113865750591,
+     "oracle_convergence": 4.5528580436382526e-05,
+     "mantra_laplace": 16.11031704542123,
+     "laplace_error": 0.0691783879153185
+    },
+    {
+     "subject": "9",
+     "nll_exact": 18.846326416632113,
+     "oracle_convergence": 0.00011285724527709817,
+     "mantra_laplace": 18.934662763019034,
+     "laplace_error": 0.0883363463869209
+    }
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": "init",
+   "omega_factor": 1.0,
+   "sigma_factor": 1.0,
+   "q": 2,
+   "oracle_nodes": [
+    14,
+    20
+   ],
+   "oracle_total": 243.66048452139972,
+   "oracle_convergence_total": 1.0800249583553523e-12,
+   "mantra_laplace_total": 243.68768189767252,
+   "mantra_total_error": 0.02719737627279528,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.02729567515962117,
+    "agq_exact_hessian_n3": 0.01814098381498752,
+    "agq_exact_hessian_n5": 0.00016895801772420782,
+    "agq_exact_hessian_n9": 2.547253643570002e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.02720246778062574
+   },
+   "max_abs_subject_laplace_error": 0.0016584623899937867,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": 13.085364043153412,
+     "oracle_convergence": 8.5158546880848e-12,
+     "mantra_laplace": 13.0869707322753,
+     "laplace_error": 0.0016066891218891044
+    },
+    {
+     "subject": "10",
+     "nll_exact": 7.57047073915208,
+     "oracle_convergence": 5.1514348342607263e-14,
+     "mantra_laplace": 7.5713978146845315,
+     "laplace_error": 0.0009270755324513047
+    },
+    {
+     "subject": "11",
+     "nll_exact": 13.839356039059574,
+     "oracle_convergence": 6.66844357510854e-12,
+     "mantra_laplace": 13.840938298128712,
+     "laplace_error": 0.0015822590691385585
+    },
+    {
+     "subject": "12",
+     "nll_exact": 7.181592625926109,
+     "oracle_convergence": 2.220446049250313e-14,
+     "mantra_laplace": 7.182686814740843,
+     "laplace_error": 0.0010941888147337764
+    },
+    {
+     "subject": "13",
+     "nll_exact": 15.111992032483663,
+     "oracle_convergence": 1.2256862191861728e-13,
+     "mantra_laplace": 15.11343252382176,
+     "laplace_error": 0.0014404913380978712
+    },
+    {
+     "subject": "14",
+     "nll_exact": 13.095180411228391,
+     "oracle_convergence": 1.3500311979441904e-13,
+     "mantra_laplace": 13.09658967140917,
+     "laplace_error": 0.0014092601807789151
+    },
+    {
+     "subject": "15",
+     "nll_exact": 13.744187695998809,
+     "oracle_convergence": 1.8474111129762605e-13,
+     "mantra_laplace": 13.745608624306762,
+     "laplace_error": 0.0014209283079527069
+    },
+    {
+     "subject": "16",
+     "nll_exact": 13.323533640777438,
+     "oracle_convergence": 2.4868995751603507e-14,
+     "mantra_laplace": 13.324936928149736,
+     "laplace_error": 0.001403287372298223
+    },
+    {
+     "subject": "17",
+     "nll_exact": 9.671057097715632,
+     "oracle_convergence": 2.1316282072803006e-14,
+     "mantra_laplace": 9.672395189384986,
+     "laplace_error": 0.0013380916693535028
+    },
+    {
+     "subject": "18",
+     "nll_exact": 15.594869292650085,
+     "oracle_convergence": 2.3447910280083306e-13,
+     "mantra_laplace": 15.5964675182347,
+     "laplace_error": 0.0015982255846154203
+    },
+    {
+     "subject": "19",
+     "nll_exact": 12.451931451506134,
+     "oracle_convergence": 3.907985046680551e-14,
+     "mantra_laplace": 12.453454159537628,
+     "laplace_error": 0.0015227080314943464
+    },
+    {
+     "subject": "2",
+     "nll_exact": 11.797227913519748,
+     "oracle_convergence": 9.059419880941277e-14,
+     "mantra_laplace": 11.798442564803803,
+     "laplace_error": 0.0012146512840551793
+    },
+    {
+     "subject": "20",
+     "nll_exact": 15.59762089722983,
+     "oracle_convergence": 5.1514348342607263e-14,
+     "mantra_laplace": 15.598997645900443,
+     "laplace_error": 0.001376748670613992
+    },
+    {
+     "subject": "3",
+     "nll_exact": -0.9695486915961649,
+     "oracle_convergence": 4.263256414560601e-14,
+     "mantra_laplace": -0.9684977493930669,
+     "laplace_error": 0.001050942203097982
+    },
+    {
+     "subject": "4",
+     "nll_exact": 14.320878199463252,
+     "oracle_convergence": 5.1514348342607263e-14,
+     "mantra_laplace": 14.32204769984347,
+     "laplace_error": 0.0011695003802181247
+    },
+    {
+     "subject": "5",
+     "nll_exact": 8.655255932506552,
+     "oracle_convergence": 1.5987211554602254e-14,
+     "mantra_laplace": 8.65642789465343,
+     "laplace_error": 0.0011719621468770924
+    },
+    {
+     "subject": "6",
+     "nll_exact": 17.20172269607633,
+     "oracle_convergence": 6.394884621840902e-14,
+     "mantra_laplace": 17.203203190557293,
+     "laplace_error": 0.0014804944809618803
+    },
+    {
+     "subject": "7",
+     "nll_exact": 15.82824544127719,
+     "oracle_convergence": 1.3589129821411916e-12,
+     "mantra_laplace": 15.829739266900791,
+     "laplace_error": 0.0014938256236014524
+    },
+    {
+     "subject": "8",
+     "nll_exact": 12.664297898426614,
+     "oracle_convergence": 0.0,
+     "mantra_laplace": 12.665535482497145,
+     "laplace_error": 0.0012375840705303176
+    },
+    {
+     "subject": "9",
+     "nll_exact": 13.895249164845065,
+     "oracle_convergence": 1.723066134218243e-13,
+     "mantra_laplace": 13.89690762723506,
+     "laplace_error": 0.0016584623899937867
+    }
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": "wide_omega",
+   "omega_factor": 4.0,
+   "sigma_factor": 1.0,
+   "q": 2,
+   "oracle_nodes": [
+    14,
+    20
+   ],
+   "oracle_total": 265.5230671120743,
+   "oracle_convergence_total": 1.3244516594568267e-11,
+   "mantra_laplace_total": 265.5502740855887,
+   "mantra_total_error": 0.027206973514410038,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 0.027305404197250027,
+    "agq_exact_hessian_n3": 0.018144500264952512,
+    "agq_exact_hessian_n5": 0.00016901820333714568,
+    "agq_exact_hessian_n9": 2.5478345833107596e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.02721209925914536
+   },
+   "max_abs_subject_laplace_error": 0.0016589577341630246,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": 14.310727492957618,
+     "oracle_convergence": 9.425349389857729e-12,
+     "mantra_laplace": 14.31233560644748,
+     "laplace_error": 0.0016081134898620064
+    },
+    {
+     "subject": "10",
+     "nll_exact": 7.945943996758267,
+     "oracle_convergence": 8.881784197001252e-16,
+     "mantra_laplace": 7.946870776318177,
+     "laplace_error": 0.0009267795599106066
+    },
+    {
+     "subject": "11",
+     "nll_exact": 14.865711918281661,
+     "oracle_convergence": 2.5236701617359358e-11,
+     "mantra_laplace": 14.867296442116398,
+     "laplace_error": 0.0015845238347367285
+    },
+    {
+     "subject": "12",
+     "nll_exact": 7.695269845198647,
+     "oracle_convergence": 8.881784197001252e-16,
+     "mantra_laplace": 7.696363490390872,
+     "laplace_error": 0.0010936451922249901
+    },
+    {
+     "subject": "13",
+     "nll_exact": 16.450557838079895,
+     "oracle_convergence": 6.394884621840902e-14,
+     "mantra_laplace": 16.451998732829633,
+     "laplace_error": 0.0014408947497379643
+    },
+    {
+     "subject": "14",
+     "nll_exact": 14.23422046330295,
+     "oracle_convergence": 1.652011860642233e-13,
+     "mantra_laplace": 14.235630958895609,
+     "laplace_error": 0.0014104955926583784
+    },
+    {
+     "subject": "15",
+     "nll_exact": 14.786625874945956,
+     "oracle_convergence": 9.769962616701378e-14,
+     "mantra_laplace": 14.788046555795997,
+     "laplace_error": 0.0014206808500407675
+    },
+    {
+     "subject": "16",
+     "nll_exact": 14.440195713456774,
+     "oracle_convergence": 2.3092638912203256e-14,
+     "mantra_laplace": 14.441600261766766,
+     "laplace_error": 0.0014045483099920375
+    },
+    {
+     "subject": "17",
+     "nll_exact": 11.01657662443532,
+     "oracle_convergence": 4.618527782440651e-14,
+     "mantra_laplace": 11.017915536798068,
+     "laplace_error": 0.0013389123627476351
+    },
+    {
+     "subject": "18",
+     "nll_exact": 16.71014838747439,
+     "oracle_convergence": 1.3429257705865894e-12,
+     "mantra_laplace": 16.71174646999842,
+     "laplace_error": 0.0015980825240298202
+    },
+    {
+     "subject": "19",
+     "nll_exact": 13.628768598462186,
+     "oracle_convergence": 2.2026824808563106e-13,
+     "mantra_laplace": 13.630292850890594,
+     "laplace_error": 0.0015242524284087011
+    },
+    {
+     "subject": "2",
+     "nll_exact": 12.970863037124708,
+     "oracle_convergence": 9.769962616701378e-14,
+     "mantra_laplace": 12.972077643645235,
+     "laplace_error": 0.0012146065205271839
+    },
+    {
+     "subject": "20",
+     "nll_exact": 16.934906842554074,
+     "oracle_convergence": 4.973799150320701e-14,
+     "mantra_laplace": 16.936283921090723,
+     "laplace_error": 0.0013770785366489235
+    },
+    {
+     "subject": "3",
+     "nll_exact": -0.059288054187611294,
+     "oracle_convergence": 1.9539925233402755e-14,
+     "mantra_laplace": -0.058236760742546245,
+     "laplace_error": 0.001051293445065049
+    },
+    {
+     "subject": "4",
+     "nll_exact": 15.50892977664554,
+     "oracle_convergence": 2.3092638912203256e-14,
+     "mantra_laplace": 15.510099280908321,
+     "laplace_error": 0.0011695042627817287
+    },
+    {
+     "subject": "5",
+     "nll_exact": 9.667241909140744,
+     "oracle_convergence": 9.592326932761353e-14,
+     "mantra_laplace": 9.668413723019405,
+     "laplace_error": 0.0011718138786616095
+    },
+    {
+     "subject": "6",
+     "nll_exact": 18.577083701674503,
+     "oracle_convergence": 2.0605739337042905e-13,
+     "mantra_laplace": 18.57856497307574,
+     "laplace_error": 0.001481271401235773
+    },
+    {
+     "subject": "7",
+     "nll_exact": 16.6913969704384,
+     "oracle_convergence": 7.496225862269057e-13,
+     "mantra_laplace": 16.6928903197661,
+     "laplace_error": 0.0014933493276991783
+    },
+    {
+     "subject": "8",
+     "nll_exact": 13.972264242523096,
+     "oracle_convergence": 3.197442310920451e-14,
+     "mantra_laplace": 13.97350241203634,
+     "laplace_error": 0.0012381695132432924
+    },
+    {
+     "subject": "9",
+     "nll_exact": 15.174921932807168,
+     "oracle_convergence": 1.509903313490213e-13,
+     "mantra_laplace": 15.17658089054133,
+     "laplace_error": 0.0016589577341630246
+    }
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": "weak_data",
+   "omega_factor": 4.0,
+   "sigma_factor": 10.0,
+   "q": 2,
+   "oracle_nodes": [
+    14,
+    20
+   ],
+   "oracle_total": 324.30698088858617,
+   "oracle_convergence_total": 0.011548508260489143,
+   "mantra_laplace_total": 326.057454802581,
+   "mantra_total_error": 1.7504739139948242,
+   "ferx_total_error": {
+    "laplace_exact_hessian_n1": 1.7505614801676188,
+    "agq_exact_hessian_n3": 1.2275380042985944,
+    "agq_exact_hessian_n5": 0.4719049632245742,
+    "agq_exact_hessian_n9": 0.11583017485907021,
+    "laplace_exact_hessian_n1_jitter_removed": 1.7504739908097235
+   },
+   "max_abs_subject_laplace_error": 0.11020880984483128,
+   "subjects": [
+    {
+     "subject": "1",
+     "nll_exact": 19.740929115319744,
+     "oracle_convergence": 0.000770263133148319,
+     "mantra_laplace": 19.846790063710667,
+     "laplace_error": 0.10586094839092297
+    },
+    {
+     "subject": "10",
+     "nll_exact": 7.789885024674184,
+     "oracle_convergence": 6.95628733797804e-05,
+     "mantra_laplace": 7.847306934833511,
+     "laplace_error": 0.057421910159326295
+    },
+    {
+     "subject": "11",
+     "nll_exact": 19.0619576600986,
+     "oracle_convergence": 0.0006985091657227827,
+     "mantra_laplace": 19.164151475687813,
+     "laplace_error": 0.1021938155892137
+    },
+    {
+     "subject": "12",
+     "nll_exact": 11.842165941407593,
+     "oracle_convergence": 0.0002313701311820182,
+     "mantra_laplace": 11.911830027745165,
+     "laplace_error": 0.06966408633757126
+    },
+    {
+     "subject": "13",
+     "nll_exact": 19.14622520304507,
+     "oracle_convergence": 0.0007775673987175935,
+     "mantra_laplace": 19.23931986170214,
+     "laplace_error": 0.09309465865706912
+    },
+    {
+     "subject": "14",
+     "nll_exact": 13.714371650486667,
+     "oracle_convergence": 0.0003516012790747425,
+     "mantra_laplace": 13.804476415732672,
+     "laplace_error": 0.09010476524600541
+    },
+    {
+     "subject": "15",
+     "nll_exact": 19.607361112081804,
+     "oracle_convergence": 0.0007282964957688876,
+     "mantra_laplace": 19.700050169734464,
+     "laplace_error": 0.09268905765265956
+    },
+    {
+     "subject": "16",
+     "nll_exact": 13.787986550629714,
+     "oracle_convergence": 0.0003507232009205552,
+     "mantra_laplace": 13.877693459467444,
+     "laplace_error": 0.08970690883773003
+    },
+    {
+     "subject": "17",
+     "nll_exact": 16.321098116988622,
+     "oracle_convergence": 0.0004928818554574832,
+     "mantra_laplace": 16.405903067658468,
+     "laplace_error": 0.08480495066984517
+    },
+    {
+     "subject": "18",
+     "nll_exact": 22.039206144562563,
+     "oracle_convergence": 0.00137949572423679,
+     "mantra_laplace": 22.14605498796711,
+     "laplace_error": 0.10684884340454559
+    },
+    {
+     "subject": "19",
+     "nll_exact": 17.4009339500266,
+     "oracle_convergence": 0.0005592283777957618,
+     "mantra_laplace": 17.49968916544653,
+     "laplace_error": 0.09875521541992782
+    },
+    {
+     "subject": "2",
+     "nll_exact": 14.283977682339575,
+     "oracle_convergence": 0.00027420439894143556,
+     "mantra_laplace": 14.360535352359793,
+     "laplace_error": 0.07655767002021818
+    },
+    {
+     "subject": "20",
+     "nll_exact": 18.258094638883684,
+     "oracle_convergence": 0.0006173093956398645,
+     "mantra_laplace": 18.34676344903966,
+     "laplace_error": 0.08866881015597627
+    },
+    {
+     "subject": "3",
+     "nll_exact": 7.943226070382304,
+     "oracle_convergence": 0.00011315899650199412,
+     "mantra_laplace": 8.0074763308027,
+     "laplace_error": 0.06425026042039583
+    },
+    {
+     "subject": "4",
+     "nll_exact": 13.545660417185323,
+     "oracle_convergence": 0.0002316759840077509,
+     "mantra_laplace": 13.619032702279839,
+     "laplace_error": 0.07337228509451599
+    },
+    {
+     "subject": "5",
+     "nll_exact": 12.659247231138828,
+     "oracle_convergence": 0.00021120394519513752,
+     "mantra_laplace": 12.732879995575924,
+     "laplace_error": 0.07363276443709665
+    },
+    {
+     "subject": "6",
+     "nll_exact": 19.43677799850648,
+     "oracle_convergence": 0.0008805227311299291,
+     "mantra_laplace": 19.532878365649776,
+     "laplace_error": 0.09610036714329695
+    },
+    {
+     "subject": "7",
+     "nll_exact": 21.118678988757928,
+     "oracle_convergence": 0.0009541733204940783,
+     "mantra_laplace": 21.2174897948711,
+     "laplace_error": 0.09881080611317117
+    },
+    {
+     "subject": "8",
+     "nll_exact": 14.881475669193682,
+     "oracle_convergence": 0.0003343068828627338,
+     "mantra_laplace": 14.959202649594218,
+     "laplace_error": 0.07772698040053605
+    },
+    {
+     "subject": "9",
+     "nll_exact": 21.72772172287715,
+     "oracle_convergence": 0.0015224529703772305,
+     "mantra_laplace": 21.83793053272198,
+     "laplace_error": 0.11020880984483128
+    }
+   ]
+  }
+ ]
+}
