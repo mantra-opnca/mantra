@@ -2494,74 +2494,6 @@
  "failures": [],
  "known_findings": [
   {
-   "case": "mm_oral_ode",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "mm_oral_ode",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "mm_oral_ode",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "mm_oral_ode",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 20,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
    "case": "warfarin_bloq_f25",
    "point": "init_eta0",
    "objective_id": "laplace_exact_hessian_n1",
@@ -3474,40 +3406,6 @@
    "n": 50,
    "max_abs": 0.628061662674884,
    "max_rel": 0.628061662674884,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_ode_laplace",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_ode_laplace",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -4635,7 +4533,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 8.819507169022245e-07,
+   "max_abs": 8.81950478870408e-07,
    "max_rel": 2.5736479880578145e-07,
    "unmatched": 0,
    "gated": true,
@@ -4673,8 +4571,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "mm_oral_ode",
@@ -4703,7 +4601,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 1.6308118589751558e-05,
+   "max_abs": 7.867825688377945e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -4720,7 +4618,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 8.729374130211909e-07,
+   "max_abs": 8.729371829829802e-07,
    "max_rel": 6.22490595292291e-07,
    "unmatched": 0,
    "gated": true,
@@ -4737,8 +4635,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 9.829662491256386e-05,
-   "max_rel": 4.0337133230164596e-07,
+   "max_abs": 9.829819879314527e-05,
+   "max_rel": 4.033777909014571e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4754,8 +4652,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.089245917133667e-06,
-   "max_rel": 2.0884296971853935e-08,
+   "max_abs": 5.090819797715085e-06,
+   "max_rel": 2.0890755569194765e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4771,8 +4669,8 @@
     "mantra"
    ],
    "n": 16,
-   "max_abs": 0.002137698251317488,
-   "max_rel": 0.0001058804437738814,
+   "max_abs": 0.0014657412466476671,
+   "max_rel": 0.00013506822784667416,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4788,8 +4686,8 @@
     "mantra"
    ],
    "n": 8,
-   "max_abs": 3.9657233173784334e-05,
-   "max_rel": 3.394071019182225e-06,
+   "max_abs": 4.4021896883350564e-05,
+   "max_rel": 9.17355546831399e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4839,8 +4737,8 @@
     "mantra"
    ],
    "n": 80,
-   "max_abs": 0.00473881141806487,
-   "max_rel": 4.555472540605532e-08,
+   "max_abs": 0.004732361951027997,
+   "max_rel": 4.549272595640905e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4856,7 +4754,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 8.819507169022245e-07,
+   "max_abs": 8.81950478870408e-07,
    "max_rel": 2.5736479880578145e-07,
    "unmatched": 0,
    "gated": true,
@@ -4894,8 +4792,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "mm_oral_ode",
@@ -4924,7 +4822,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 1.6308118589751558e-05,
+   "max_abs": 7.867825688377945e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -4941,7 +4839,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 8.729374130211909e-07,
+   "max_abs": 8.729371829829802e-07,
    "max_rel": 6.22490595292291e-07,
    "unmatched": 0,
    "gated": true,
@@ -4958,8 +4856,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 9.829662491256386e-05,
-   "max_rel": 4.0337133230164596e-07,
+   "max_abs": 9.829819879314527e-05,
+   "max_rel": 4.033777909014571e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4975,8 +4873,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.089245917133667e-06,
-   "max_rel": 2.0884296971853935e-08,
+   "max_abs": 5.090819797715085e-06,
+   "max_rel": 2.0890755569194765e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -4992,8 +4890,8 @@
     "mantra"
    ],
    "n": 16,
-   "max_abs": 0.002137698251317488,
-   "max_rel": 0.0001058804437738814,
+   "max_abs": 0.0014657412466476671,
+   "max_rel": 0.00013506822784667416,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5009,8 +4907,8 @@
     "mantra"
    ],
    "n": 8,
-   "max_abs": 3.9657233173784334e-05,
-   "max_rel": 3.394071019182225e-06,
+   "max_abs": 4.4021896883350564e-05,
+   "max_rel": 9.17355546831399e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5026,7 +4924,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 8.729375533533812e-07,
+   "max_abs": 8.72937777174343e-07,
    "max_rel": 6.224915154451338e-07,
    "unmatched": 0,
    "gated": true,
@@ -5043,8 +4941,8 @@
     "mantra"
    ],
    "n": 40,
-   "max_abs": 9.785186605990963e-05,
-   "max_rel": 9.785186605990963e-05,
+   "max_abs": 9.785129083971407e-05,
+   "max_rel": 9.785129083971407e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5115,8 +5013,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "mm_oral_ode",
@@ -5145,7 +5043,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 1.108482766350406e-05,
+   "max_abs": 9.087178919062325e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -5179,8 +5077,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 8.755343245070435e-05,
-   "max_rel": 3.66778823183537e-07,
+   "max_abs": 8.755293694662214e-05,
+   "max_rel": 3.667767474171652e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5196,8 +5094,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.047317764208856e-06,
-   "max_rel": 8.576623202774654e-09,
+   "max_abs": 2.046822260126646e-06,
+   "max_rel": 8.574547437146433e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5213,8 +5111,8 @@
     "mantra"
    ],
    "n": 16,
-   "max_abs": 0.010998612199728086,
-   "max_rel": 1.0996125843245175e-05,
+   "max_abs": 0.010988962411829561,
+   "max_rel": 1.0880156001558289e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5230,8 +5128,8 @@
     "mantra"
    ],
    "n": 8,
-   "max_abs": 1.7776987071727035e-05,
-   "max_rel": 3.0675654289765257e-06,
+   "max_abs": 7.204099556901156e-06,
+   "max_rel": 1.2431244076510053e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5336,8 +5234,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "mm_oral_ode",
@@ -5366,7 +5264,7 @@
     "mantra"
    ],
    "n": 20,
-   "max_abs": 1.108482766350406e-05,
+   "max_abs": 9.087178919062325e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -5400,8 +5298,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 8.755343245070435e-05,
-   "max_rel": 3.66778823183537e-07,
+   "max_abs": 8.755293694662214e-05,
+   "max_rel": 3.667767474171652e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5417,8 +5315,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.047317764208856e-06,
-   "max_rel": 8.576623202774654e-09,
+   "max_abs": 2.046822260126646e-06,
+   "max_rel": 8.574547437146433e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5434,8 +5332,8 @@
     "mantra"
    ],
    "n": 16,
-   "max_abs": 0.010998612199728086,
-   "max_rel": 1.0996125843245175e-05,
+   "max_abs": 0.010988962411829561,
+   "max_rel": 1.0880156001558289e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -5451,8 +5349,8 @@
     "mantra"
    ],
    "n": 8,
-   "max_abs": 1.7776987071727035e-05,
-   "max_rel": 3.0675654289765257e-06,
+   "max_abs": 7.204099556901156e-06,
+   "max_rel": 1.2431244076510053e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24457,8 +24355,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5306115025713893e-07,
-   "max_rel": 1.6950353964872988e-07,
+   "max_abs": 2.530573612880005e-07,
+   "max_rel": 1.7002602126225952e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24474,8 +24372,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0309195985769293e-07,
-   "max_rel": 4.012259676880198e-09,
+   "max_abs": 1.0413303996870127e-07,
+   "max_rel": 4.052777713131478e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24542,8 +24440,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.4387777308731984e-07,
-   "max_rel": 3.338331844333314e-08,
+   "max_abs": 2.4387475328069286e-07,
+   "max_rel": 3.338290507576124e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24559,8 +24457,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.7685757258311128e-05,
-   "max_rel": 2.829388881522022e-06,
+   "max_abs": 2.768627701321691e-05,
+   "max_rel": 2.829441998830635e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24576,8 +24474,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.8064933782777644e-07,
-   "max_rel": 3.8901049162573255e-08,
+   "max_abs": 3.811690927335576e-07,
+   "max_rel": 3.8954166322963656e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24593,8 +24491,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0007797585721220912,
-   "max_rel": 5.654115361672374e-05,
+   "max_abs": 0.0005216975288533376,
+   "max_rel": 2.816691298165863e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24610,8 +24508,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0004223613945768534,
-   "max_rel": 9.279312672441184e-06,
+   "max_abs": 0.0004154051984670559,
+   "max_rel": 9.12648591249574e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24662,7 +24560,7 @@
    ],
    "n": 90,
    "max_abs": 0.0042282920476282015,
-   "max_rel": 1.3552327515561477e-06,
+   "max_rel": 1.3573642048971151e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24678,8 +24576,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5306115025713893e-07,
-   "max_rel": 1.6950353964872988e-07,
+   "max_abs": 2.530573612880005e-07,
+   "max_rel": 1.7002602126225952e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24695,8 +24593,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0309195985769293e-07,
-   "max_rel": 4.012259676880198e-09,
+   "max_abs": 1.0413303996870127e-07,
+   "max_rel": 4.052777713131478e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24763,8 +24661,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.4387777308731984e-07,
-   "max_rel": 3.338331844333314e-08,
+   "max_abs": 2.4387475328069286e-07,
+   "max_rel": 3.338290507576124e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24780,8 +24678,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.7685757258311128e-05,
-   "max_rel": 2.829388881522022e-06,
+   "max_abs": 2.768627701321691e-05,
+   "max_rel": 2.829441998830635e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24797,8 +24695,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.8064933782777644e-07,
-   "max_rel": 3.8901049162573255e-08,
+   "max_abs": 3.811690927335576e-07,
+   "max_rel": 3.8954166322963656e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24814,8 +24712,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0007797585721220912,
-   "max_rel": 5.654115361672374e-05,
+   "max_abs": 0.0005216975288533376,
+   "max_rel": 2.816691298165863e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24831,8 +24729,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0004223613945768534,
-   "max_rel": 9.279312672441184e-06,
+   "max_abs": 0.0004154051984670559,
+   "max_rel": 9.12648591249574e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24848,8 +24746,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.4387788677415756e-07,
-   "max_rel": 3.338333400540695e-08,
+   "max_abs": 2.438748634148169e-07,
+   "max_rel": 3.338292015152025e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24937,8 +24835,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_ode_laplace",
@@ -24950,8 +24848,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 9.396965205965557e-09,
-   "max_rel": 9.025180314213796e-09,
+   "max_abs": 5.411446780262397e-09,
+   "max_rel": 5.411446780262397e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -24967,7 +24865,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.7495796585872197e-05,
+   "max_abs": 3.251341910137993e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -24985,7 +24883,7 @@
    ],
    "n": 10,
    "max_abs": 5.025762828125835e-08,
-   "max_rel": 3.3779020913726754e-08,
+   "max_rel": 3.3781947017530456e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25001,8 +24899,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.6998092153007747e-05,
-   "max_rel": 3.531058596500268e-07,
+   "max_abs": 2.7034974479533957e-05,
+   "max_rel": 3.5358824078070196e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25018,8 +24916,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.5732200015227136e-07,
-   "max_rel": 3.3654935895353464e-09,
+   "max_abs": 2.942043266784822e-07,
+   "max_rel": 3.847874551502396e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25035,8 +24933,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0007903683231518244,
-   "max_rel": 7.763235249290401e-05,
+   "max_abs": 0.0004716260299346686,
+   "max_rel": 7.170366704788156e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25052,8 +24950,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.00010037982909238963,
-   "max_rel": 5.379920069202751e-06,
+   "max_abs": 6.647275256455032e-05,
+   "max_rel": 4.073982887795695e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25158,8 +25056,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_ode_laplace",
@@ -25171,8 +25069,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 9.396965205965557e-09,
-   "max_rel": 9.025180314213796e-09,
+   "max_abs": 5.411446780262397e-09,
+   "max_rel": 5.411446780262397e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25188,7 +25086,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.7495796585872197e-05,
+   "max_abs": 3.251341910137993e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -25206,7 +25104,7 @@
    ],
    "n": 10,
    "max_abs": 5.025762828125835e-08,
-   "max_rel": 3.3779020913726754e-08,
+   "max_rel": 3.3781947017530456e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25222,8 +25120,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.6998092153007747e-05,
-   "max_rel": 3.531058596500268e-07,
+   "max_abs": 2.7034974479533957e-05,
+   "max_rel": 3.5358824078070196e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25239,8 +25137,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.5732200015227136e-07,
-   "max_rel": 3.3654935895353464e-09,
+   "max_abs": 2.942043266784822e-07,
+   "max_rel": 3.847874551502396e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25256,8 +25154,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0007903683231518244,
-   "max_rel": 7.763235249290401e-05,
+   "max_abs": 0.0004716260299346686,
+   "max_rel": 7.170366704788156e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25273,8 +25171,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.00010037982909238963,
-   "max_rel": 5.379920069202751e-06,
+   "max_abs": 6.647275256455032e-05,
+   "max_rel": 4.073982887795695e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -25291,7 +25189,7 @@
    ],
    "n": 10,
    "max_abs": 5.0257669137465655e-08,
-   "max_rel": 3.3778894792391156e-08,
+   "max_rel": 3.378182622526538e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,

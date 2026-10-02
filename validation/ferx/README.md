@@ -25,7 +25,7 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 | case | tier | role | tolerance class | points | cells | pass | fail | FeRx file modification |
 |---|---|---|---|---|---|---|---|---|
 | `dose_rate_mixed` | 4 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
-| `mm_oral_ode` | 3 | gated | ode_nonlinear | 4 | 52 | 48 | 4 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
+| `mm_oral_ode` | 3 | gated | ode_nonlinear | 4 | 52 | 52 | 0 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `mm_oral_ode_default_solver` | 3 | information arm | ode_nonlinear | 4 | 52 | 26 | 26 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `one_cpt_infusion` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
 | `one_cpt_iv_bolus` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
@@ -48,7 +48,7 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 | `warfarin_iov_bloq` | 5 | gated | censored | 4 | 44 | 2 | 42 | none (verbatim upstream file) |
 | `warfarin_iov_uneven` | 5 | gated | default | 4 | 44 | 44 | 0 | none (verbatim upstream file) |
 | `warfarin_laplace` | 1 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
-| `warfarin_ode_laplace` | 1 | gated | ode | 4 | 52 | 50 | 2 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
+| `warfarin_ode_laplace` | 1 | gated | ode | 4 | 52 | 52 | 0 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `warfarin_ode_laplace_as_shipped` | 1 | information arm | ode | 4 | 52 | 9 | 43 | none (verbatim upstream file) |
 | `warfarin_ss_prehistory` | 4 | gated | default | 4 | 52 | 40 | 12 | none (verbatim upstream file) |
 
@@ -77,7 +77,7 @@ exactly Gaussian, so the Laplace term equals the exact marginal.
 | case | q_at_eta | mode_eta | score | hessian | laplace_subject | objective_total_jitter_removed | population_gradient | observed_negative_hessian |
 |---|---|---|---|---|---|---|---|---|
 | `dose_rate_mixed` | 8e-15 | 2e-08 | 4e-11 | 3e-09 | 8e-09 | 4e-09 | 8e-06 | 1e-05 |
-| `mm_oral_ode` | 6e-07 | 1e-08 | 1e-04 | 4e-07 | 3e-07 | 2e-08 | 3e-06 | 1e-04 |
+| `mm_oral_ode` | 6e-07 | 1e-08 | 1e-04 | 4e-07 | 3e-07 | 2e-08 | 9e-06 | 1e-04 |
 | `one_cpt_infusion` | 1e-13 | 2e-09 | 2e-08 | 7e-10 | 4e-10 | 6e-11 | 1e-06 | 1e-05 |
 | `one_cpt_iv_bolus` | 2e-14 | 7e-10 | 1e-08 | 3e-08 | 1e-09 | 2e-09 | 2e-06 | 1e-05 |
 | `oral_with_lagtime_additive` | 4e-15 | 2e-07 | 3e-11 | 4e-08 | 2e-07 | 4e-08 | 7e-07 | 1e-04 |
@@ -97,7 +97,7 @@ exactly Gaussian, so the Laplace term equals the exact marginal.
 | `warfarin_iov_bloq` | 1e-04 | 3e-03 | 6e-01 | 1e-01 | 3e-04 | 8e-05 | - | - |
 | `warfarin_iov_uneven` | 1e-15 | 1e-08 | 9e-10 | 2e-06 | 8e-10 | 2e-10 | - | - |
 | `warfarin_laplace` | 3e-15 | 3e-09 | 1e-08 | 3e-06 | 2e-09 | 4e-10 | 4e-07 | 2e-05 |
-| `warfarin_ode_laplace` | 1e-07 | 9e-09 | 2e-04 | 3e-04 | 2e-07 | 4e-08 | 9e-06 | 8e-05 |
+| `warfarin_ode_laplace` | 1e-07 | 6e-09 | 2e-04 | 3e-04 | 2e-07 | 4e-08 | 9e-06 | 7e-05 |
 | `warfarin_ss_prehistory` | 4e-15 | 5e+00 | 1e-09 | 4e-06 | 1e-01 | 3e-02 | 2e-06 | 1e-04 |
 | **default tolerance** | 1e-09 | 3e-05 | 1e-06 | 1e-05 | 1e-06 | 2e-07 | 3e-05 | 1e-03 |
 
@@ -218,7 +218,6 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
 
 ## Findings (reported, not tuned away)
 
-- **`mantra-generic-ode-mode-not-converged`** (warfarin_ode_laplace: perturbed_eta0, perturbed_mode; mm_oral_ode: init_eta0, init_mode, perturbed_eta0, perturbed_mode): MANTRA's default RuntimePolicy conditional-mode search reports converged=false on generic_ode models while FeRx converges on every subject and MANTRA's exact analytical twin converges everywhere: warfarin_ode_laplace at the perturbed point (subjects 4 and 7, final gradient norm ~1.5e-5, diffsol rtol 1e-8) and mm_oral_ode (Michaelis-Menten, tsit45 stepper) at all four points (subject 15 at the init parameters, subject 4 at the perturbed; gradient norm up to 1.6e-5). The failures are not stepper-specific (bdf and tsit45) and not specific to the nonlinear model. Filed as #250.
 - **`ferx-cold-start-ebe-wrong-basin`** (warfarin_ss_prehistory: init_eta0, init_mode): On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect.
 - **`mantra-builtin-censored-normal-cdf-tail`** (warfarin_bloq_f25: init_eta0, perturbed_eta0; warfarin_bloq_f40: init_eta0, perturbed_eta0; warfarin_iov_bloq: init_eta0, init_mode; warfarin_iov_bloq: perturbed_eta0, perturbed_mode): MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Filed as #249. On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats.
 - **FeRx's n=1 "exact" Laplace total carries a documented relative proposal jitter** (`build_proposal` factors `H + diag(max(1e-6|H_ii|, 1e-10))`).

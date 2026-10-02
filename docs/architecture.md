@@ -44,6 +44,21 @@ diffsol's *plain* (non-`_sens`) implicit solver, using a block-diagonal, order-b
 preconditioner (`mantra_engine::ode::solve_ode_segment_second_order`'s doc comment has the
 justification).
 
+**Conditional-mode search at the solver's noise floor (issue #253).** A `generic_ode` objective is
+evaluated through an error-controlled integrator, so it is only resolved to about
+`10 x rtol x max(1, |objective|)` (`mantra_engine::ode::objective_noise_floor`; `rtol` is the one
+`GENERIC_ODE_RTOL` every solve uses). `eta_tolerance` is an absolute gradient norm, so near the mode the
+Armijo test of `DampedNewton`/`FisherScoring`'s line search cannot be decided: the predicted decrease is
+below what the objective can show, and each retry costs a whole-subject solve. When the predicted decrease
+is below the floor the line search therefore takes the full Newton step without evaluating the objective, and
+the search stops, reporting `converged` **with** `SubjectEvaluation::stopped_at_noise_floor = true`, once a
+step no longer at least halves the gradient norm (gradients come from the sensitivity equations and stay
+informative below the objective's resolution, so the mode remains precise). The floor is exactly `0.0` for
+the analytical and matrix-exponential kernels, so their searches are bitwise unchanged; `TrustRegion` is
+unaffected (a failed step there costs one solve). A noise-floor stop is never merged with a gradient-tolerance
+convergence: `fit`'s boundary diagnostics count the subjects separately. Evidence:
+`validation/generic_ode_speed/README.md`.
+
 A `generic_ode`-backed model now supports value simulation (any policy), first-order forward
 sensitivities in `[fixed_log; eta]` coordinates (any policy), `DampedNewton` *and* `FisherScoring`
 conditional-mode `eta_hat` estimation, the top-level

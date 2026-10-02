@@ -2277,6 +2277,16 @@ fn boundary_diagnostics(
             population_evaluation.subjects.len()
         ));
     }
+    let noise_floor = population_evaluation.noise_floor_subjects();
+    if noise_floor > 0 {
+        diagnostics.push(format!(
+            "{} of {} subjects' conditional mode stopped at the objective's numerical resolution \
+             (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
+             mode is as precise as the objective allows and is reported as converged",
+            noise_floor,
+            population_evaluation.subjects.len()
+        ));
+    }
     if !population_evaluation.failures.is_empty() {
         diagnostics.push(format!(
             "{} of {} subjects failed numerical evaluation at the fitted point ({}); Omega, \

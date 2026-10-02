@@ -336,6 +336,12 @@ pub struct SubjectEvaluation {
     pub hessian_log_determinant: f64,
     pub iterations: usize,
     pub converged: bool,
+    /// `converged` is `true`, but because the conditional-mode search reached the objective's
+    /// numerical resolution (a `generic_ode` solve at its tolerance) with the gradient norm still
+    /// above `eta_tolerance` — never silently merged with a gradient-tolerance convergence
+    /// (issue #253).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped_at_noise_floor: bool,
     pub gradient_norm: f64,
     pub predictions: Vec<Prediction>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -416,6 +422,16 @@ pub struct EvaluationSource {
 }
 
 impl PopulationEvaluation {
+    /// Subjects whose conditional-mode search reported `converged` only by reaching the
+    /// objective's numerical resolution (`SubjectEvaluation::stopped_at_noise_floor`), counted
+    /// separately from gradient-tolerance convergences (issue #253).
+    pub fn noise_floor_subjects(&self) -> usize {
+        self.subjects
+            .iter()
+            .filter(|s| s.stopped_at_noise_floor)
+            .count()
+    }
+
     pub fn objective_value(&self) -> Result<f64> {
         self.objective.ok_or_else(|| {
             MantraError::Numerical(
@@ -6966,6 +6982,10 @@ pub(crate) struct LineSearchOutcome {
     pub point: Vec<f64>,
     pub starting_objective: f64,
     pub accepted_objective: f64,
+    /// `true` when the predicted decrease was below the objective's resolution, so the full
+    /// step was taken *without* evaluating the objective at the candidate (issue #253).
+    /// `accepted_objective` is then just `starting_objective`, not an observed value.
+    pub noise_step: bool,
 }
 
 /// Backtracking line search along `direction` from `eta`, halving the step until an Armijo
@@ -6974,8 +6994,17 @@ pub(crate) struct LineSearchOutcome {
 /// [`damped_newton_direction`], which only ever returns genuine descent directions) so the Armijo
 /// condition is always satisfiable for small enough `alpha`. Shared by `evaluate_subject` for
 /// every kernel.
-pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+///
+/// `noise_floor` maps the objective value at `eta` to the smallest decrease the objective can
+/// resolve (see `ode::objective_noise_floor`; `0.0` for kernels whose objective is exact to
+/// rounding). When the predicted decrease `gradient · direction` is below it, the Armijo test
+/// cannot be decided — the objective carries solver error of that size — and each retry would
+/// burn a whole-subject solve (issue #253: 21 solves per failed search, ~77% of line-search
+/// solves on `warfarin_ode_laplace`). The full step is taken instead, unevaluated, and flagged
+/// [`LineSearchOutcome::noise_step`] so the caller can decide when to stop.
+pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) -> f64>(
     objective: F,
+    noise_floor: N,
     eta: &[f64],
     direction: &[f64],
     gradient: &[f64],
@@ -6983,6 +7012,15 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
 ) -> Result<Option<LineSearchOutcome>> {
     let current = objective(eta)?;
     let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
+    if directional_derivative.abs() < noise_floor(current) {
+        let candidate: Vec<f64> = eta.iter().zip(direction).map(|(x, d)| x - d).collect();
+        return Ok(Some(LineSearchOutcome {
+            point: candidate,
+            starting_objective: current,
+            accepted_objective: current,
+            noise_step: true,
+        }));
+    }
     let mut alpha = 1.0;
     for _ in 0..20 {
         let candidate: Vec<f64> = eta
@@ -6998,6 +7036,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
                     point: candidate,
                     starting_objective: current,
                     accepted_objective: cand_obj,
+                    noise_step: false,
                 }));
             }
         }
@@ -7214,6 +7253,9 @@ struct DampedNewtonSearchOutcome {
     point: Vec<f64>,
     iterations: usize,
     converged: bool,
+    /// `converged` is `true` but the gradient norm is still above `tolerance`: the search stopped
+    /// because a noise-floor step (see [`backtracking_line_search`]) no longer halved it.
+    stopped_at_noise_floor: bool,
     gradient_norm: Option<f64>,
     last_eval: Option<SubjectModeCarrier>,
 }
@@ -7278,9 +7320,11 @@ const DAMPED_NEWTON_RADIUS_MAX: f64 = 100.0;
 /// prior behavior.
 fn damped_newton_eta_search<
     Obj: Fn(&[f64]) -> Result<f64>,
+    Noise: Fn(f64) -> f64,
     GradCurv: FnMut(&[f64]) -> GradientCurvatureResult,
 >(
     objective: Obj,
+    noise_floor: Noise,
     mut gradient_curvature: GradCurv,
     initial: &[f64],
     tolerance: f64,
@@ -7293,6 +7337,10 @@ fn damped_newton_eta_search<
     let mut iterations = 0;
     let mut last_gradient_norm = None;
     let mut last_eval: Option<SubjectModeCarrier> = None;
+    let mut stopped_at_noise_floor = false;
+    // Gradient norm at the point a noise-floor step was taken from, while the next gradient is
+    // still pending.
+    let mut pending_noise_step_from: Option<f64> = None;
 
     for iteration in 0..max_iterations {
         iterations = iteration + 1;
@@ -7317,6 +7365,17 @@ fn damped_newton_eta_search<
         if gradient_norm <= tolerance {
             converged = true;
             break;
+        }
+        // A noise-floor step moved the point without an objective check. Gradients come from the
+        // sensitivity equations and stay informative below the objective's resolution, so keep
+        // stepping while the gradient at least halves, and stop (the mode is as precise as the
+        // objective allows) once it does not.
+        if let Some(previous_norm) = pending_noise_step_from.take() {
+            if gradient_norm >= 0.5 * previous_norm {
+                converged = true;
+                stopped_at_noise_floor = true;
+                break;
+            }
         }
         if damping > DAMPED_NEWTON_DAMPING_CEILING || radius <= DAMPED_NEWTON_RADIUS_MIN {
             break;
@@ -7345,11 +7404,18 @@ fn damped_newton_eta_search<
 
         match backtracking_line_search(
             &objective,
+            &noise_floor,
             &point,
             &direction,
             &gradient,
             DAMPED_NEWTON_ARMIJO_C1,
         ) {
+            // No objective was evaluated at the new point, so there is no actual reduction to
+            // form `rho` from: leave the radius and damping alone.
+            Ok(Some(outcome)) if outcome.noise_step => {
+                pending_noise_step_from = Some(gradient_norm);
+                point = outcome.point;
+            }
             Ok(Some(outcome)) => {
                 // Actual/predicted-reduction ratio for the step actually taken, against the raw
                 // (undamped) curvature — same quality signal `trust_region_eta_search` uses to
@@ -7419,6 +7485,7 @@ fn damped_newton_eta_search<
         point,
         iterations,
         converged,
+        stopped_at_noise_floor,
         gradient_norm: last_gradient_norm,
         last_eval,
     })
@@ -7780,6 +7847,7 @@ fn evaluate_subject_detailed_inner(
             hessian_log_determinant: logdet,
             iterations: 0,
             converged: true,
+            stopped_at_noise_floor: false,
             gradient_norm,
             predictions: carrier.predictions,
             identified_dimensions: Some(0),
@@ -7805,6 +7873,7 @@ fn evaluate_subject_detailed_inner(
         };
         let q_a = subspace.q_a;
         let mut last_eval: Option<SubjectModeCarrier> = None;
+        let mut stopped_at_noise_floor = false;
         let (eta_a, iterations, converged, last_gradient_norm) =
             if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
                 let objective = |val_a: &[f64]| {
@@ -7921,6 +7990,7 @@ fn evaluate_subject_detailed_inner(
                 };
                 match damped_newton_eta_search(
                     objective,
+                    |value| ode::objective_noise_floor(model, value),
                     gradient_curvature,
                     &vec![0.0; q_a],
                     policy.eta_tolerance,
@@ -7928,6 +7998,7 @@ fn evaluate_subject_detailed_inner(
                 ) {
                     Ok(outcome) => {
                         last_eval = outcome.last_eval;
+                        stopped_at_noise_floor = outcome.stopped_at_noise_floor;
                         (
                             outcome.point,
                             outcome.iterations,
@@ -8009,6 +8080,7 @@ fn evaluate_subject_detailed_inner(
             hessian_log_determinant: logdet,
             iterations,
             converged,
+            stopped_at_noise_floor,
             gradient_norm,
             predictions: carrier.predictions,
             identified_dimensions: Some(q_a),
@@ -8035,6 +8107,7 @@ fn evaluate_subject_detailed_inner(
     let objective =
         |value: &[f64]| conditional_nll(model, subject, value, policy.generic_ode_solver);
 
+    let mut stopped_at_noise_floor = false;
     let (eta, iterations, converged, last_gradient_norm, last_eval) = if policy.eta_optimizer
         == EtaOptimizerMode::TrustRegion
     {
@@ -8118,18 +8191,22 @@ fn evaluate_subject_detailed_inner(
         };
         match damped_newton_eta_search(
             objective,
+            |value| ode::objective_noise_floor(model, value),
             gradient_curvature,
             &eta,
             policy.eta_tolerance,
             policy.eta_max_iterations,
         ) {
-            Ok(outcome) => (
-                outcome.point,
-                outcome.iterations,
-                outcome.converged,
-                outcome.gradient_norm,
-                outcome.last_eval,
-            ),
+            Ok(outcome) => {
+                stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                (
+                    outcome.point,
+                    outcome.iterations,
+                    outcome.converged,
+                    outcome.gradient_norm,
+                    outcome.last_eval,
+                )
+            }
             Err(failure) => {
                 return Err(SubjectFailure {
                     subject: subject.subject.clone(),
@@ -8202,6 +8279,7 @@ fn evaluate_subject_detailed_inner(
         hessian_log_determinant: logdet,
         iterations,
         converged,
+        stopped_at_noise_floor,
         gradient_norm,
         predictions: carrier.predictions,
         identified_dimensions: if policy.unidentifiable_eta_policy
@@ -8859,6 +8937,201 @@ mod tests {
                 evaluation.iterations
             );
         }
+    }
+
+    /// Issue #253: when the predicted decrease is below the objective's resolution, the line
+    /// search takes the full step unevaluated instead of burning 21 solves on an Armijo test the
+    /// objective cannot decide. The objective here is exactly the failure shape measured on
+    /// `warfarin_ode_laplace`: every candidate looks 1e-9 *worse* than the start (solver noise)
+    /// while the true predicted decrease is 1e-12.
+    #[test]
+    fn line_search_takes_a_noise_step_instead_of_exhausting_halvings() {
+        use std::cell::Cell;
+        let start = [0.0_f64];
+        let calls = Cell::new(0usize);
+        let objective = |x: &[f64]| -> Result<f64> {
+            calls.set(calls.get() + 1);
+            Ok(if x[0] == start[0] { 1.0 } else { 1.0 + 1e-9 })
+        };
+        // g = 1e-6, d = 1e-6 -> predicted decrease 1e-12, far below the 1e-7 floor.
+        let gradient = [1e-6];
+        let direction = [1e-6];
+
+        let with_floor =
+            backtracking_line_search(objective, |_| 1e-7, &start, &direction, &gradient, 1e-4)
+                .unwrap()
+                .expect("a noise step is always taken");
+        assert!(with_floor.noise_step);
+        assert_eq!(calls.get(), 1, "only the starting objective is evaluated");
+        assert!((with_floor.point[0] - (-1e-6)).abs() < 1e-18, "full step");
+
+        calls.set(0);
+        let without_floor =
+            backtracking_line_search(objective, |_| 0.0, &start, &direction, &gradient, 1e-4)
+                .unwrap();
+        assert!(without_floor.is_none(), "Armijo cannot pass at this noise");
+        assert_eq!(calls.get(), 21, "the stall costs 21 whole-subject solves");
+    }
+
+    /// Control for the test above: the floor must not swallow a *resolvable* decrease. A
+    /// threshold 1000x too loose takes a blind step where the properly scaled one runs Armijo.
+    #[test]
+    fn line_search_noise_floor_leaves_a_resolvable_decrease_to_armijo() {
+        let start = [1.0_f64];
+        // f = 0.5 (x - 0)^2; Newton direction from x = 1 is d = 1, predicted decrease 1.
+        let objective = |x: &[f64]| -> Result<f64> { Ok(0.5 * x[0] * x[0]) };
+        let gradient = [1.0];
+        let direction = [1.0];
+
+        let right =
+            backtracking_line_search(objective, |_| 1e-7, &start, &direction, &gradient, 1e-4)
+                .unwrap()
+                .unwrap();
+        assert!(!right.noise_step);
+        assert_eq!(right.accepted_objective, 0.0);
+
+        let too_loose =
+            backtracking_line_search(objective, |_| 1e3, &start, &direction, &gradient, 1e-4)
+                .unwrap()
+                .unwrap();
+        assert!(too_loose.noise_step, "a 1e3 floor hides a decrease of 1");
+    }
+
+    /// Issue #253: the per-subject search on an objective whose value carries solver-sized noise
+    /// and whose curvature is too stiff to reach `eta_tolerance`. Without the
+    /// noise floor the search spends its budget in failed line searches; with it the mode is
+    /// accepted at the noise floor, flagged as such, and within the gradient's resolution of the
+    /// true mode.
+    #[test]
+    fn damped_newton_search_stops_at_the_noise_floor_and_says_so() {
+        use std::cell::Cell;
+        const A: f64 = 1.0e4;
+        const MODE: f64 = 0.37;
+        let noise = |x: f64| 1.0e-8 * (1.0 + (x * 3.0e7).sin().abs());
+        let run = |floor: f64| {
+            let evals = Cell::new(0usize);
+            let objective = |x: &[f64]| -> Result<f64> {
+                evals.set(evals.get() + 1);
+                Ok(0.5 * A * (x[0] - MODE).powi(2) + noise(x[0]))
+            };
+            let gradient_curvature = |x: &[f64]| -> GradientCurvatureResult {
+                // Exact gradient, but a curvature 3x too stiff (as the solver-tolerance-limited
+                // second-order sensitivities are): each step closes only a third of the gap,
+                // so the gradient never halves once steps stop being objective-checkable.
+                let grad = A * (x[0] - MODE);
+                Ok((vec![grad], vec![vec![3.0 * A]], None))
+            };
+            let outcome = damped_newton_eta_search(
+                objective,
+                |_| floor,
+                gradient_curvature,
+                &[0.0],
+                1e-5,
+                200,
+            )
+            .ok()
+            .unwrap();
+            (outcome, evals.get())
+        };
+
+        let (with_floor, evals_with) = run(1e-7);
+        assert!(with_floor.converged && with_floor.stopped_at_noise_floor);
+        assert!(
+            (with_floor.point[0] - MODE).abs() < 1e-4,
+            "mode {} must stay precise, not merely stop",
+            with_floor.point[0]
+        );
+        assert!(
+            with_floor.gradient_norm.unwrap() > 1e-5,
+            "above eta_tolerance by construction"
+        );
+
+        let (without_floor, evals_without) = run(0.0);
+        assert!(!without_floor.stopped_at_noise_floor);
+        assert!(
+            !without_floor.converged,
+            "Armijo cannot pass below the objective noise"
+        );
+        assert!(
+            evals_without > 5 * evals_with,
+            "without the floor the search spends {evals_without} objective solves against \
+             {evals_with} with it"
+        );
+    }
+
+    /// Issue #250 / #253: `warfarin_ode_laplace` (FeRx case, `generic_ode`, default `bdf` at rtol
+    /// 1e-8) at its perturbed parameters. Before the noise-aware line search subjects 4 and 7
+    /// ended their conditional-mode search unconverged at gradient norms 1.5e-5 and 1.7e-5, just
+    /// above `eta_tolerance = 1e-5`, because the Armijo test could not be decided below the
+    /// solver's noise. Every subject must now converge, and the objective must stay where the
+    /// pre-change default put it (76.458918523, from the unconverged-but-stationary modes).
+    #[test]
+    fn generic_ode_perturbed_point_modes_converge_at_the_noise_floor() {
+        let mut template: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json"
+        ))
+        .unwrap();
+        let sm = &mut template["scientific_model"];
+        for (id, value) in [
+            ("TVCL", 0.26),
+            ("TVV", 8.5),
+            ("TVKA", 1.2),
+            ("PROP_ERR", 0.05),
+        ] {
+            let parameter = sm["parameters"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|p| p["id"] == id)
+                .unwrap();
+            parameter["value"] = serde_json::json!(value);
+        }
+        sm["random_effects"][0]["covariance"] =
+            serde_json::json!([[0.12, 0.0, 0.0], [0.0, 0.06, 0.0], [0.0, 0.0, 0.2]]);
+        let model = load_model_package(&serde_json::to_vec(&template).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/ferx/cases/warfarin_ode_laplace/mantra/events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+
+        let evaluation =
+            evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
+        let unconverged: Vec<_> = evaluation
+            .subjects
+            .iter()
+            .filter(|s| !s.converged)
+            .map(|s| (s.subject.0.clone(), s.gradient_norm))
+            .collect();
+        assert!(
+            unconverged.is_empty(),
+            "unconverged conditional modes: {unconverged:?}"
+        );
+        assert_eq!(evaluation.status, PopulationStatus::Converged);
+        let objective = evaluation.objective.unwrap();
+        assert!(
+            (objective - 76.458_918_523).abs() < 1e-6,
+            "objective {objective} moved from the pre-change value"
+        );
+    }
+
+    /// The floor is engaged only for `generic_ode`: an analytical kernel's objective is exact to
+    /// rounding, so its noise floor is exactly zero (and every noise-aware shortcut is off).
+    #[test]
+    fn objective_noise_floor_is_zero_off_generic_ode() {
+        let analytical = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert_eq!(ode::objective_noise_floor(&analytical, -1234.5), 0.0);
     }
 
     fn iov_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {

@@ -73,6 +73,32 @@ use mantra_model::{
 use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::occasions::SubjectOccasionSchedule;
+
+/// Relative/absolute tolerances every `generic_ode` solve below shares (value-only, first-,
+/// second- and higher-order alike). One definition, because the conditional-mode search's
+/// objective noise floor ([`objective_noise_floor`]) is derived from `GENERIC_ODE_RTOL` and must
+/// not drift from the tolerance the solver actually runs at. Mid-range of the sweep validated in
+/// `validation/solver-spike/README.md`.
+pub(crate) const GENERIC_ODE_RTOL: f64 = 1e-8;
+pub(crate) const GENERIC_ODE_ATOL: f64 = 1e-10;
+
+/// Multiple of `GENERIC_ODE_RTOL * max(1, |objective|)` below which a predicted objective decrease
+/// cannot be told apart from solver error (issue #253: the line search stalled at predicted
+/// decreases ~1e-11 against an objective carrying ~1e-8 of solver noise).
+const OBJECTIVE_NOISE_SAFETY: f64 = 10.0;
+
+/// Resolution of the conditional objective at a given value `objective`, for the kernel `plan`
+/// runs: `OBJECTIVE_NOISE_SAFETY * rtol * max(1, |objective|)` for a `generic_ode` component
+/// (whose objective is evaluated through an error-controlled integrator), and exactly `0.0` for
+/// the analytical and matrix-exponential kernels, whose objective is deterministic to rounding.
+/// A zero floor disables every noise-aware shortcut, so those kernels are bitwise unchanged.
+pub(crate) fn objective_noise_floor(plan: &ExecutableModelPlan, objective: f64) -> f64 {
+    if matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
+        OBJECTIVE_NOISE_SAFETY * GENERIC_ODE_RTOL * objective.abs().max(1.0)
+    } else {
+        0.0
+    }
+}
 use crate::shared_block_solver::{SharedBlockLU, SharedBlockLayoutGuard};
 use crate::{telemetry, Prediction, PredictionRecordState};
 
@@ -1025,8 +1051,8 @@ fn solve_ode_segment(
     // Mid-range of the tolerance sweep validated in `validation/solver-spike/README.md`
     // (errors around 1e-8-1e-9 against the independent oracle at this tolerance across every
     // fixture shape tested there).
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
@@ -1543,8 +1569,8 @@ fn solve_ode_run(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
@@ -2020,8 +2046,8 @@ fn solve_ode_segment_value_only(
     };
 
     // Same tolerance choice as `solve_ode_segment`.
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let dimension = fixed
         .values()
@@ -2201,8 +2227,8 @@ fn solve_ode_segment_output_integral(
 
     // Same state tolerances as `solve_ode_segment_value_only`.
     let mut problem = OdeBuilder::<M>::new()
-        .rtol(1e-8)
-        .atol(vec![1e-10; n])
+        .rtol(GENERIC_ODE_RTOL)
+        .atol(vec![GENERIC_ODE_ATOL; n])
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .out_implicit(out, out_jac, 1)
@@ -2415,8 +2441,8 @@ fn solve_ode_run_value_only(
     };
 
     // Same tolerance choice as `solve_ode_segment`.
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let dimension = fixed
         .values()
@@ -3841,8 +3867,8 @@ fn solve_ode_segment_directional(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &V| -> Vec<ForwardValue> {
         (0..n)
@@ -4119,8 +4145,8 @@ fn solve_ode_run_directional(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &V, time: f64| -> OdeState {
         let mut compartments = Vec::with_capacity(n);
@@ -6316,8 +6342,8 @@ fn solve_ode_segment_second_order(
 
     // Same tolerance choice as `solve_ode_segment` (mid-range of the tolerance sweep validated in
     // `validation/solver-spike/README.md`).
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &V| -> Vec<SecondOrderDual> {
         (0..n)
@@ -6692,8 +6718,8 @@ fn solve_ode_run_second_order(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &V, time: f64| -> OdeStateSecondOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -8583,8 +8609,8 @@ fn solve_ode_segment_higher_order(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &HigherOrderV| -> Vec<HigherOrderDual> {
         (0..n)
@@ -8900,8 +8926,8 @@ fn solve_ode_run_higher_order(
         }
     };
 
-    let rtol = 1e-8;
-    let atol = 1e-10;
+    let rtol = GENERIC_ODE_RTOL;
+    let atol = GENERIC_ODE_ATOL;
 
     let extract = |y: &HigherOrderV, time: f64| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);

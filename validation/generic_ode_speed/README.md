@@ -31,7 +31,68 @@ shrinks the radius by 4x and retries up to about 20 times, 21 whole-subject solv
 line-search solves (19k of 25k) were in failed searches. 25% of mode searches in the whole fit end unconverged anyway,
 which is the `generic_ode` mode-not-converged finding (#250).
 
-**Experiment** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
+### Landed (issue #253, stage 1)
+
+The experiment below is now real code, with no switch. `ode::objective_noise_floor` gives the resolution of the
+conditional objective, `10 x rtol x max(1, |obj|)` for a `generic_ode` plan and exactly `0.0` for every other kernel,
+from the one `GENERIC_ODE_RTOL` every solve uses. `backtracking_line_search` takes the full Newton step without
+evaluating the objective when the predicted decrease is below it (`LineSearchOutcome::noise_step`), and
+`damped_newton_eta_search` (`DampedNewton` and `FisherScoring`) stops once such a step no longer at least halves the
+gradient norm, reporting `converged` **and** `SubjectEvaluation::stopped_at_noise_floor`, which `fit`'s boundary
+diagnostics count separately. `trust_region_eta_search` is untouched (a failed step there costs one solve, not 21).
+`validation/scripts/generic_ode_speed_mode_search.py` (`just generic-ode-mode-search BASELINE_BINARY`) runs the landed
+build against a release `mantra` built from the commit before the change, one thread, each arm alone, from the case's
+starting point. Parameter deviations are against the baseline `lbfgs` fit; `mm_oral_ode` uses the case's `tsit45`
+value-only stepper.
+
+![mode search](mode_search.png)
+
+`reports/noise_floor_<case>.json`:
+
+| case | arm | wall (s) | outer iter. | converged | unconverged mode searches | value-only solves | objective | max param. dev. |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | baseline lbfgs | 127 | 41 | yes | 242 / 954 | 115,359 | -43.372738 | 0.0e+00 |
+|  | baseline rtr | 97 | 28 | yes | 201 / 1170 | 92,756 | -43.372738 | 9.6e-06 |
+|  | lbfgs | 93 | 43 | yes | 4 / 1284 | 4,460 | -43.372738 | 1.7e-05 |
+|  | lbfgs+adjoint | 18 | 39 | yes | 4 / 1234 | 4,136 | -43.372738 | 1.1e-05 |
+|  | rtr | 65 | 28 | yes | 0 / 1170 | 1,985 | -43.372738 | 3.0e-05 |
+| mm_oral_ode | baseline lbfgs | 285 | 40 | no | 659 / 2327 | 298,485 | -59.478824 | 0.0e+00 |
+|  | lbfgs | 196 | 51 | no | 7 / 5767 | 15,213 | -59.478824 | 7.5e-05 |
+|  | lbfgs+adjoint | 33 | 41 | no | 7 / 2427 | 9,021 | -59.478826 | 3.1e-05 |
+|  | rtr | 84 | 21 | yes | 0 / 1780 | 3,797 | -59.478821 | 7.2e-05 |
+
+The solve counts are those of the patched experiment, so the production code does what the experiment did. Same
+optimum throughout (objective within 3e-6, parameters within 6e-5 relative). `lbfgs` with the default backend improves
+less than the experiment's headline because the second-order solves (about 4,300 on warfarin) now dominate; the
+existing `implicit-adjoint` backend is what turns the saved solves into 18 s and 33 s. On `mm_oral_ode` the outer
+`lbfgs` still reports `converged=no` before and after, while `rtr` now converges there in 84 s.
+
+Evidence the change must carry, and where it is:
+
+* **Issue #250.** All eight FeRx cells that failed on `mode_converged` (`warfarin_ode_laplace` perturbed subjects 4 and 7,
+  `mm_oral_ode` init subject 15 and perturbed subject 4, at both `eta_at` settings) now converge (at the warfarin perturbed point, checked through
+  `evaluate-population`, none is flagged `stopped_at_noise_floor`: the noise step carries those modes past the 1e-5
+  gradient tolerance; the fixed-point rows do not record the flag). The `mantra-generic-ode-mode-not-converged` known finding is removed (`verify_ferx_report.py` requires that),
+  `reports/*.rows.jsonl` and the FeRx report are regenerated (1374 cells, 0 failed, six negative controls trip), and
+  other quantities moved by at most 1.7e-7 in mode eta and 1e-8 in the Laplace terms. A unit test,
+  `generic_ode_perturbed_point_modes_converge_at_the_noise_floor`, reproduces the warfarin case: the pre-change binary
+  leaves subjects 4 and 7 unconverged at gradient norms 1.5e-5 and 1.7e-5.
+* **Non-`generic_ode` kernels are bitwise unchanged** (`reports/noise_floor_analytical_invariance.json`,
+  `validation/scripts/noise_floor_analytical_invariance.py`): eight analytical, matrix-exponential, mammillary,
+  Michaelis-Menten and zero-order fixture pairs, each through `evaluate-population` (full-dimension and
+  identifiability-subspace searches) and a 30-iteration `lbfgs` fit, byte-identical to the baseline binary. The two
+  `generic_ode` fixtures in the same list are positive controls and do differ in their fits, so the comparison can
+  detect a change.
+* **Unit tests that fail under the wrong implementation:** a stalled line search spends 21 objective solves without the
+  floor and one with it; a floor 1000x too loose swallows a resolvable decrease; the search on an objective with
+  solver-sized noise converges and flags the stop, while without the floor it spends over five times the solves
+  and ends unconverged.
+
+Not done here: a looser tolerance (stage 4, issue #251), the default gradient backend (stage 2) and the dual-number
+storage (stage 3). The patch in `experiments/` and `reports/mode_search_*.json` are the history of the experiment and the
+source of the tolerance and allocation tables below, which were measured with it.
+
+**Experiment (history)** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
 objective's noise (`|g.d| < 10 x 1e-8 x max(1, |obj|)`), take the full Newton step without evaluating the objective,
 and stop when the next gradient norm is not at least halved. Gradients come from the sensitivity equations and are
 better behaved than the objective at this tolerance. Two simpler variants tell why the step matters: stopping at the
@@ -97,10 +158,9 @@ another 1.8x (rtol 1e-6, 1e-5 nats) to 2.8x (rtol 1e-4, 3e-3 nats) on top, at a 
 choose. The outer `lbfgs` reports unconverged from rtol 1e-6 up (the objective noise then reaches its own
 tolerance); `rtr` converges throughout. Parameter deviations were not recorded for these runs.
 
-Caveats: two cases, one thread, single runs; the patch is an experiment (environment variables, thread-local flag, no
-tests) and is not the proposed implementation; "converged" for a mode that stops at the noise floor is a semantic
-choice that has not been made (the experiment reports it converged); the noise threshold is a constant tied to rtol 1e-8
-and would need to follow the tolerance knob (#251).
+Caveats: two cases, one thread, single runs. The patch is the experiment; the landed code is described above, and reports
+a noise-floor stop as `converged` with an explicit flag. The noise threshold is derived from the solver `rtol`, so it will
+follow the tolerance knob (#251) when that lands.
 
 ## 1. Where the time goes
 

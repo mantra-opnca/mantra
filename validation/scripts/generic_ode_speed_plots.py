@@ -67,15 +67,18 @@ fig.savefig(out / "higher_order_width.png", dpi=130)
 bench = json.loads((root / "validation/ferx/reports/optimizer_benchmark.json").read_text())["rows"]
 fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 for ax, c in zip(axes, ["warfarin_ode_laplace", "mm_oral_ode"]):
-    rows = json.loads((out / f"reports/mode_search_{c}.json").read_text())["rows"]
+    rows = json.loads((out / f"reports/noise_floor_{c}.json").read_text())["rows"]
     rows = [r for r in rows if not r["failed"]]
     labels = [r["arm"].replace("+", "\n+") for r in rows]
-    colors = [ds.SERIES[0] if "noise_step" not in r["arm"] else ds.SERIES[2] for r in rows]
+    colors = [ds.SERIES[0] if r["arm"].startswith("baseline") else ds.SERIES[2] for r in rows]
     ax.bar(labels, [r["wall_seconds"] for r in rows], color=colors)
     ferx = [r["wall_seconds"] for r in bench if r["tool"] == "ferx" and r["case"] == c and r["optimizer"] == "nlopt_lbfgs" and not r["failed"]][0]
+    ax.plot([], [], "s", color=ds.SERIES[0], label="before (baseline build)")
+    ax.plot([], [], "s", color=ds.SERIES[2], label="noise-aware mode search")
     ax.axhline(ferx, color=ds.ORANGE, ls="--", label=f"FeRx nlopt_lbfgs ({ferx:.1f} s)")
     ax.set_yscale("log")
-    ax.set_title(f"{c}: wall time, one thread")
+    ax.set_ylim(top=max(r["wall_seconds"] for r in rows) * 6)
+    ax.set_title(f"{c}: wall time, one thread", fontsize=10)
     ax.set_ylabel("seconds")
     ax.tick_params(axis="x", labelsize=7)
     ax.grid(axis="y")

@@ -1107,9 +1107,10 @@ generic-ode-speed-profile:
     cargo build --profile profiling -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_profile.py .
 
-# needs a release mantra built with validation/generic_ode_speed/experiments/mode_search_noise_step.patch applied
-generic-ode-mode-search case='warfarin_ode_laplace':
-    python3 validation/scripts/generic_ode_speed_mode_search.py . {{case}}
+# landed build in target/release; baseline = a release mantra built from the commit before the noise-aware line search
+generic-ode-mode-search baseline case='warfarin_ode_laplace':
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/generic_ode_speed_mode_search.py . {{case}} --baseline-binary {{baseline}}
 
 generic-ode-width-sweep:
     cargo run --release -p mantra-fit --example higher_order_width_sweep_benchmark

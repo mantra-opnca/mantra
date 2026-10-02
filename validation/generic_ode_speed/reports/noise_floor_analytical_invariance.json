@@ -1,0 +1,596 @@
+{
+ "non_generic_ode_all_identical": true,
+ "a_generic_ode_control_differs": true,
+ "rows": [
+  {
+   "model": "one_compartment_oral",
+   "kernels": [
+    "one_compartment_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 4553,
+   "sha256": "84d78cca1f9f310d",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_oral",
+   "kernels": [
+    "one_compartment_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 4621,
+   "sha256": "fa779c923e3a0683",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_oral",
+   "kernels": [
+    "one_compartment_linear"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    1,
+    1
+   ],
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "bitwise_identical": true
+  },
+  {
+   "model": "two_compartment_iv_bolus",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2414,
+   "sha256": "c9c75cb2c3c61830",
+   "bitwise_identical": true
+  },
+  {
+   "model": "two_compartment_iv_bolus",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2448,
+   "sha256": "90e5902601b7022f",
+   "bitwise_identical": true
+  },
+  {
+   "model": "two_compartment_iv_bolus",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 23189,
+   "sha256": "da1f2a498ce51049",
+   "bitwise_identical": false
+  },
+  {
+   "model": "two_compartment_matrix_exponential",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2418,
+   "sha256": "3e49983d9b6b6110",
+   "bitwise_identical": true
+  },
+  {
+   "model": "two_compartment_matrix_exponential",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2452,
+   "sha256": "bbac1fce876a65bc",
+   "bitwise_identical": true
+  },
+  {
+   "model": "two_compartment_matrix_exponential",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 22678,
+   "sha256": "4ae42a2f129272d0",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_two_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2404,
+   "sha256": "ff1a991a3f978d02",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_two_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2438,
+   "sha256": "c8c09936eaaa19e5",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_two_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 21115,
+   "sha256": "c141b41daeb4057e",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_three_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2413,
+   "sha256": "0b75119a00bcd385",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_three_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2447,
+   "sha256": "e8333da1a89e7f30",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_three_compartment",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 22154,
+   "sha256": "38a88dd3f8623b5f",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_dual_absorption",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2416,
+   "sha256": "88e511a3c2f5f2c8",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_dual_absorption",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2450,
+   "sha256": "2aafc5153c765405",
+   "bitwise_identical": true
+  },
+  {
+   "model": "mammillary_dual_absorption",
+   "kernels": [
+    "mammillary_linear"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 16305,
+   "sha256": "a4a987c89cecf15e",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_iv_bolus_michaelis_menten",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2414,
+   "sha256": "1eb7d96ed52fcfcd",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_iv_bolus_michaelis_menten",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2448,
+   "sha256": "dc81aeacd83b9eac",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_iv_bolus_michaelis_menten",
+   "kernels": [
+    "generic_ode"
+   ],
+   "role": "positive_control",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 17252,
+   "sha256": "fc8908c9a023e738",
+   "bitwise_identical": false
+  },
+  {
+   "model": "one_compartment_michaelis_menten_multi_dose",
+   "kernels": [
+    "one_compartment_michaelis_menten"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2966,
+   "sha256": "2d85a0739f844858",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_michaelis_menten_multi_dose",
+   "kernels": [
+    "one_compartment_michaelis_menten"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 3000,
+   "sha256": "b848c9b003e07639",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_michaelis_menten_multi_dose",
+   "kernels": [
+    "one_compartment_michaelis_menten"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 22166,
+   "sha256": "687c9c190d76ed39",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_zero_order_elimination_multi_dose",
+   "kernels": [
+    "one_compartment_zero_order_elimination"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2659,
+   "sha256": "6547e6f2b4f17774",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_zero_order_elimination_multi_dose",
+   "kernels": [
+    "one_compartment_zero_order_elimination"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 2693,
+   "sha256": "25cb5a1beed6016d",
+   "bitwise_identical": true
+  },
+  {
+   "model": "one_compartment_zero_order_elimination_multi_dose",
+   "kernels": [
+    "one_compartment_zero_order_elimination"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 20327,
+   "sha256": "1aeef62cf93ae5d1",
+   "bitwise_identical": true
+  },
+  {
+   "model": "parent_metabolite_enterohepatic",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 3510,
+   "sha256": "720ced312e4f7c01",
+   "bitwise_identical": true
+  },
+  {
+   "model": "parent_metabolite_enterohepatic",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "evaluate-population",
+   "flags": [
+    "--unidentifiable-eta-policy",
+    "shrink-to-prior-mean"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 3544,
+   "sha256": "52339c785ed2ad9d",
+   "bitwise_identical": true
+  },
+  {
+   "model": "parent_metabolite_enterohepatic",
+   "kernels": [
+    "matrix_exponential"
+   ],
+   "role": "invariant",
+   "command": "fit",
+   "flags": [
+    "--optimizer",
+    "lbfgs",
+    "--threads",
+    "1",
+    "--max-iterations",
+    "30",
+    "--no-uncertainty"
+   ],
+   "exit_codes": [
+    0,
+    0
+   ],
+   "bytes": 33269,
+   "sha256": "f2ffa50f627c40fb",
+   "bitwise_identical": true
+  }
+ ]
+}
