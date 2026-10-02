@@ -53,13 +53,13 @@ def endpoint(pred, additive):
     return [{"id": "DV", "component": "PK", "prediction": pred, "likelihood": like}]
 
 
-def package(case, thetas, etas, omega, sigma, indiv, comp, pred, caps, additive=False):
+def package(case, thetas, etas, omega, sigma, indiv, comp, pred, caps, additive=False, extra_random_effects=()):
     return {"schema_version": "mantra.model-package/v1alpha5", "scientific_model": {
         "id": f"ferx-{case}",
         "parameters": [{"id": n, "value": v, "unit": U(u), "domain": "positive", "role": "structural"} for n, v, u in thetas]
         + [{"id": "ADD_ERR" if additive else "PROP_ERR", "value": sigma, "unit": U("mg/L" if additive else "1"),
             "domain": "nonnegative", "role": "residual"}],
-        "random_effects": [{"id": "IIV", "effects": etas, "covariance": omega}],
+        "random_effects": [{"id": "IIV", "effects": etas, "covariance": omega}, *extra_random_effects],
         "individual_parameters": indiv, "components": [comp], "endpoints": endpoint(pred, additive)},
         "data_bindings": [], "capability_requirements": caps, "extensions": {}}
 
@@ -73,7 +73,7 @@ def diag(vals):
     return [[v if i == j else 0.0 for j in range(len(vals))] for i, v in enumerate(vals)]
 
 
-def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False, ss_pre_doses=0):
+def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False, ss_pre_doses=0, endpoints_by_cmt=None):
     """Event document from a NONMEM-style CSV. Event semantics MANTRA's CSV binding rejects are written explicitly:
     ADDL/II -> explicit doses at t + j*II; EVID=4 -> a `reset` record (order 0) before the dose (order 1);
     SS=1 -> `ss_pre_doses` explicit doses at t - j*II (j = N..1) with every time shifted by N*II to stay non-negative
@@ -122,14 +122,16 @@ def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False, ss
                 # MDV=1 observation row: a missing record state, kept (never dropped or turned into a zero).
                 recs.append({"subject": sid, "time": t, "order": None, "source_row": row, "kind": "missing_observation"})
             else:
-                recs.append({"subject": sid, "time": t, "order": None, "source_row": row, "kind": "observation",
-                             "value": float(r["DV"])})
+                rec = {"subject": sid, "time": t, "order": None, "source_row": row, "kind": "observation", "value": float(r["DV"])}
+                if endpoints_by_cmt:
+                    rec["endpoint"] = endpoints_by_cmt[r["CMT"]]
+                recs.append(rec)
         row += 1
     # Same-time dose/observation ties follow FeRx's record-order rule (datareader.rs): an observation whose row comes
     # after a coincident dose row sees that dose (order after it); one listed only before it is a pre-dose trough
     # (order before it). MANTRA requires the order stated explicitly, so it is written here, never left ambiguous.
     for o in recs:
-        if o["kind"] not in ("observation", "missing_observation"):
+        if o["kind"] not in ("observation", "missing_observation", "censored_observation"):
             continue
         same = [d for d in recs if d["kind"] == "dose" and d["subject"] == o["subject"] and d["time"] == o["time"]]
         if not same:
@@ -144,6 +146,14 @@ def events(csv_path, admin, covariates=(), cmt_is_dose=False, infusion=False, ss
         doc["covariates"] = [{"id": c, "value": {"type": "numeric", "unit": "1"}, "missingness": {"policy": "forbidden"}}
                              for c in covariates]
     return doc
+
+
+def iov_blocks(c):
+    """The occasion-level block for IOV cases: one kappa per occasion, a fresh draw at every dose (FeRx: one OCC value per dose)."""
+    if not c.get("omega_iov"):
+        return []
+    return [{"id": "IOV", "effects": ["KAPPA_CL"], "covariance": diag(c["omega_iov"]),
+             "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"}, "before_first_boundary": "reject"}}}]
 
 
 def build_cases():
@@ -288,11 +298,57 @@ def build_cases():
     for frac in (0.25, 0.40):
         cases.append(dict(name=f"warfarin_bloq_f{int(frac * 100)}", recensor_fraction=frac,
                           note=f"upstream data re-censored deterministically so {int(frac * 100)}% of observations fall below a raised LLOQ (derived file shared by both tools)", **bloq))
+    # ---- Tier 5: hierarchy / IOV -------------------------------------------------------------
+    iov_indiv = [{"id": "CL_i", "unit": U("L/h"), "expression": mul(fx("TVCL"), {"op": "exp", "arg": {"op": "add", "args": [
+        {"op": "random_effect", "id": "ETA_CL"}, {"op": "random_effect", "id": "KAPPA_CL"}]}})},
+        lognormal("V1", "TVV", "ETA_V", "L"), lognormal("KA", "TVKA", "ETA_KA", "1/h")]
+    iov = dict(tier=5, admin="extravascular", infusion=False, omega_iov=[0.01], pert_omega_iov=[0.02], **{**warf, "sigma": 0.2, "pert_sigma": 0.12},
+               **{**oral, "indiv": iov_indiv})
+    cases.append(dict(name="warfarin_iov", fixture="warfarin_iov", data="warfarin_iov",
+                      note="IOV on CL: kappa ~ N(0, 0.01) per occasion; the OCC column (one value per dose) becomes a dose-triggered occasion block with independent draws; two occasions per subject", **iov))
+    cases.append(dict(name="warfarin_iov_uneven", fixture="warfarin_iov", data="warfarin_iov", drop_second_occasion_odd_ids=True,
+                      note="derived dataset: the second occasion (OCC=2 rows) of odd-numbered subjects is removed, so subjects have one or two occasions (latent widths 4 and 5); both tools read the same derived file", **iov))
+    cases.append(dict(name="warfarin_iov_bloq", fixture="warfarin_iov_bloq", data="warfarin_iov_bloq", censored=True, tolerance_class="censored",
+                      note="IOV with M3 left censoring (CENS=1 -> censored_observation)", **{**iov, "sigma": 0.1, "pert_sigma": 0.07}))
+    # ---- Tier 6: two endpoints with independent residual models ------------------------------------
+    def pkpd_package(c):
+        iv = lambda i: {"op": "individual", "id": i}  # noqa: E731
+        st = lambda i: {"op": "state", "id": i}  # noqa: E731
+        return {"schema_version": "mantra.model-package/v1alpha5", "scientific_model": {
+            "id": "ferx-pkpd-nonmem",
+            "parameters": [{"id": "TVCL", "value": 2.0, "unit": U("L/h"), "domain": "positive", "role": "structural"},
+                           {"id": "TVV", "value": 20.0, "unit": U("1"), "domain": "positive", "role": "structural"},
+                           {"id": "TVKE0", "value": 0.5, "unit": U("1/h"), "domain": "positive", "role": "structural"},
+                           {"id": "PROP_ERR_PK", "value": 0.10, "unit": U("1"), "domain": "nonnegative", "role": "residual"},
+                           {"id": "ADD_ERR_PD", "value": 0.50, "unit": U("1"), "domain": "nonnegative", "role": "residual"}],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}],
+            "individual_parameters": [lognormal("CL", "TVCL", "ETA_CL", "L/h"), typical("V", "TVV", "1"), typical("KE0", "TVKE0", "1/h"),
+                                      {"id": "INVV_i", "unit": U("1"), "expression": div({"op": "constant", "value": 1.0}, fx("TVV"))}],
+            "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["Central", "Effect"], "derivatives": [
+                {"op": "negate", "arg": mul(div(iv("CL_i"), iv("V_i")), st("Central"))},
+                mul(iv("KE0_i"), sub(st("Central"), st("Effect")))],
+                "dosing": {"mode": "direct", "dose_compartment": "Central"}}],
+            "dose_values": {"bioavailability": {"source": "individual", "id": "INVV_i"}},
+            "endpoints": [{"id": "DV_PK", "component": "PK", "prediction": {"compartment": {"id": "Central"}},
+                           "likelihood": {"kind": "proportional_normal", "sigma_prop": "PROP_ERR_PK"}},
+                          {"id": "DV_PD", "component": "PK", "prediction": {"compartment": {"id": "Effect"}},
+                           "likelihood": {"kind": "additive_normal", "sigma_add": "ADD_ERR_PD"}}]},
+            "data_bindings": [], "capability_requirements": ["pk.generic_ode", "iiv.lognormal"], "extensions": {}}
+    cases.append(dict(
+        name="pkpd_two_endpoint", tier=6, fixture="pkpd_nonmem", data="pkpd_nonmem", admin="iv", infusion=False, ode=True, package_fn=pkpd_package,
+        endpoints_by_cmt={"1": "DV_PK", "2": "DV_PD"},
+        thetas=[("TVCL", 2.0, "L/h"), ("TVV", 20.0, "L"), ("TVKE0", 0.5, "1/h")], pert=[2.4, 17.0, 0.7],
+        etas=["ETA_CL"], omega=[0.09], pert_omega=[0.12], sigma=None, pert_sigma=None,
+        sigmas=[("PROP_ERR_PK", 0.10, 0.15), ("ADD_ERR_PD", 0.50, 0.7)],
+        indiv=[], comp={}, pred="", caps=[],
+        note="two endpoints from one ODE (plasma amount/V with proportional error; effect compartment with additive error), CMT 1/2 -> endpoint DV_PK/DV_PD; the bolus is scaled by dose_values.bioavailability = 1/V so the central state is a concentration (MANTRA's endpoint prediction is a raw state with no implicit division by V, and its unit check requires a dimensionless bioavailability, so the volume TVV/V_i is declared dimensionless (a knowing unit annotation, recorded under constructs.transformed))"))
     return cases
 
 
 REJECTED = [
     {"upstream": "examples/zero_order_absorption.ferx", "tier": 3, "reason": "ships no dataset: the fixture has a [simulation] block and FeRx draws its own data, so there is no shared record set to compare on. A port would need a MANTRA-simulated dataset, which tests nothing about FeRx's likelihood. Not ported."},
+    {"upstream": "examples/fluconazole_free_total_analytic.ferx", "tier": 6, "reason": "FeRx's [scaling] readout `y = if (FREE == 0) central/V + BMAX*C/(KD+C) else central/V` switches the observed quantity per record on a data covariate over an analytical kernel. MANTRA's endpoint prediction is either the kernel's central concentration or a raw ODE compartment state, and an analytical kernel has no per-record readout; expressing it would mean moving the PK to a generic_ode with a bound-drug state, which changes the model rather than porting it. Not ported."},
+    {"upstream": "MANTRA group-level and period-level random-effect blocks (#81)", "tier": 5, "reason": "FeRx has a subject level and one occasion (kappa) level only; there is nothing to compare these against. Tier 5 therefore covers balanced and uneven-occasion IOV and IOV with censoring; correlated kappas and kappas on several parameters were not exercised."},
     {"upstream": "examples/one_cpt_transit.ferx", "tier": 3, "reason": "[simulation]-only fixture with no committed dataset; same reason as zero_order_absorption. data/transit_oral.csv exists but belongs to a different fixture with a different transit parameterization (MTT/N versus KTR), so it is not paired here."},
 ]
 
@@ -301,12 +357,15 @@ def points(c):
     th = [t[1] for t in c["thetas"]]
     names = [t[0] for t in c["thetas"]]
     out = []
-    for pid, vals, om, sg, eta in [("init_eta0", th, c["omega"], c["sigma"], "zero"), ("init_mode", th, c["omega"], c["sigma"], "mode"),
-                                   ("perturbed_eta0", c["pert"], c["pert_omega"], c["pert_sigma"], "zero"),
-                                   ("perturbed_mode", c["pert"], c["pert_omega"], c["pert_sigma"], "mode")]:
+    for pid, vals, om, sg, eta, iov in [("init_eta0", th, c["omega"], c["sigma"], "zero", (c.get("omega_iov") or [0])[0]),
+                                        ("init_mode", th, c["omega"], c["sigma"], "mode", (c.get("omega_iov") or [0])[0]),
+                                        ("perturbed_eta0", c["pert"], c["pert_omega"], c["pert_sigma"], "zero", (c.get("pert_omega_iov") or [0])[0]),
+                                        ("perturbed_mode", c["pert"], c["pert_omega"], c["pert_sigma"], "mode", (c.get("pert_omega_iov") or [0])[0])]:
         out.append({"id": pid, "eta": eta,
-                    "mantra": {"parameters": {**dict(zip(names, vals)), ("ADD_ERR" if c.get("additive") else "PROP_ERR"): sg}, "covariance": diag(om)},
-                    "ferx": {"theta": vals, "omega": diag(om), "sigma": [sg], "eta": eta, "agq_nodes": [3, 5, 9]}})
+                    "mantra": {"parameters": {**dict(zip(names, vals)), **({n: (i0 if pid.startswith("init") else p0) for n, i0, p0 in c["sigmas"]} if c.get("sigmas") else {("ADD_ERR" if c.get("additive") else "PROP_ERR"): sg})}, "covariance": diag(om),
+                               **({"covariance_iov": diag([iov])} if c.get("omega_iov") else {})},
+                    "ferx": {"theta": vals, "omega": diag(om), "sigma": [(i0 if pid.startswith("init") else p0) for _, i0, p0 in c["sigmas"]] if c.get("sigmas") else [sg], "eta": eta, "agq_nodes": [3, 5, 9],
+                             **({"omega_iov": diag([iov])} if c.get("omega_iov") else {})}})
     return out
 
 
@@ -316,6 +375,14 @@ for c in build_cases():
     (case / "ferx").mkdir(parents=True, exist_ok=True)
     data_src = ck / f"data/{c['data']}.csv"
     upstream_data = data_src
+    if c.get("drop_second_occasion_odd_ids"):
+        rows = [r for r in csv.DictReader(open(data_src)) if not (int(r["ID"]) % 2 == 1 and r["OCC"] == "2")]
+        data_src = case / "ferx/derived_data.csv"
+        (case / "ferx").mkdir(parents=True, exist_ok=True)
+        with open(data_src, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
     if c.get("recensor_fraction"):
         # Deterministic re-censoring: every quantified observation below the LLOQ chosen to censor `fraction` of all
         # observations becomes CENS=1 with DV = LLOQ. Both tools read the same derived file.
@@ -349,18 +416,21 @@ for c in build_cases():
     (case / "ferx/model.ferx").write_text(text)
     if data_src != case / "ferx/data.csv":
         shutil.copy(data_src, case / "ferx/data.csv")
-    if c.get("recensor_fraction"):
+    if c.get("recensor_fraction") or c.get("drop_second_occasion_odd_ids"):
         data_src.unlink()
         data_src = case / "ferx/data.csv"
     (case / "mantra/model.template.json").write_text(json.dumps(
-        package(c["name"], c["thetas"], c["etas"], diag(c["omega"]), c["sigma"], c["indiv"], c["comp"], c["pred"], c["caps"], c.get("additive", False)), indent=2) + "\n")
+        c["package_fn"](c) if c.get("package_fn") else package(c["name"], c["thetas"], c["etas"], diag(c["omega"]), c["sigma"], c["indiv"], c["comp"], c["pred"], c["caps"], c.get("additive", False), extra_random_effects=iov_blocks(c)), indent=2) + "\n")
     (case / "mantra/events.json").write_text(json.dumps(
-        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"], ss_pre_doses=c.get("ss_pre_doses", 0)), indent=2) + "\n")
+        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"], ss_pre_doses=c.get("ss_pre_doses", 0), endpoints_by_cmt=c.get("endpoints_by_cmt")), indent=2) + "\n")
     (case / "points.json").write_text(json.dumps(points(c), indent=2) + "\n")
     params = [{"name": n, "natural_scale": "log" if "THETA_" not in n else "identity", "unit": u, "mantra": n, "ferx": {"theta": i}}
               for i, (n, _, u) in enumerate(c["thetas"])]
-    rname = "ADD_ERR" if c.get("additive") else "PROP_ERR"
-    params.append({"name": rname, "form": "sd", "mantra": rname, "ferx": {"sigma": 0}})
+    if c.get("sigmas"):
+        params += [{"name": n, "form": "sd", "mantra": n, "ferx": {"sigma": i}} for i, (n, _, _) in enumerate(c["sigmas"])]
+    else:
+        rname = "ADD_ERR" if c.get("additive") else "PROP_ERR"
+        params.append({"name": rname, "form": "sd", "mantra": rname, "ferx": {"sigma": 0}})
     mapping = {
         "case": c["name"], "tier": c["tier"], "gated": c.get("gated", True), "mantra_ode_solver": c.get("mantra_solver"), "fd_chart_scale": c.get("fd_chart_scale", 0.5), "fd_chart_hessian_scale": c.get("fd_chart_hessian_scale", c.get("fd_chart_scale", 0.5)), "ferx_fd_scale": c.get("ferx_fd_scale"), "tolerance_class": c.get("tolerance_class", "ode_nonlinear" if ode else "default"),
         "mantra_modification": (f"generic_ode stepper {c['mantra_solver']} at every derivative order (MANTRA_ODE_SOLVER); the default bdf is 100-200x less accurate on this system, see reports/mm_ode_oracle.json" if c.get("mantra_solver") else "none (default RuntimePolicy)"),
@@ -387,6 +457,8 @@ for c in build_cases():
         "constructs": ({"exact": ["structure", "omega", "sigma", "objective"], "transformed": ["events: SS=1 steady state written as a finite explicit pre-dose history"],
                        "unsupported": [], "rejected": ["exact steady-state dosing (SS): MANTRA's CSV binding and event model have no SS semantic"]}
                       if c.get("ss_transformed") else
+                      {"exact": ["omega", "sigma", "events", "objective"], "transformed": ["structure: amount/V endpoint expressed as a concentration state with dose_values.bioavailability = 1/V, with the volume parameter declared dimensionless because MANTRA's unit check requires a dimensionless bioavailability"], "unsupported": [], "rejected": []}
+                      if c.get("package_fn") else
                       {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [], "unsupported": [], "rejected": []}),
     }
     (case / "mapping.json").write_text(json.dumps(mapping, indent=2) + "\n")

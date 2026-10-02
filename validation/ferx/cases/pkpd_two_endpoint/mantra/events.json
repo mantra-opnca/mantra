@@ -1,0 +1,1193 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "records": [
+    {
+      "subject": "1",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "1",
+      "time": 0.5,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 4.80556,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "1",
+      "time": 0.5,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 1.22822,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "1",
+      "time": 1.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 4.39153,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "1",
+      "time": 1.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 1.69626,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "1",
+      "time": 2.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 3.3375,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "1",
+      "time": 2.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 3.33837,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "1",
+      "time": 4.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 3.20338,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "1",
+      "time": 4.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 3.33398,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "1",
+      "time": 8.0,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 1.87303,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "1",
+      "time": 8.0,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 1.34581,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "2",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 11,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "2",
+      "time": 0.5,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 5.01546,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "2",
+      "time": 0.5,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 0.79817,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "2",
+      "time": 1.0,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 4.31447,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "2",
+      "time": 1.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 1.41046,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "2",
+      "time": 2.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 3.78857,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "2",
+      "time": 2.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 2.3846,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "2",
+      "time": 4.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 3.45882,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "2",
+      "time": 4.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 3.36431,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "2",
+      "time": 8.0,
+      "order": null,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 2.46446,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "2",
+      "time": 8.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 3.4574,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "3",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 22,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "3",
+      "time": 0.5,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 4.44461,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "3",
+      "time": 0.5,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 1.78147,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "3",
+      "time": 1.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 4.52329,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "3",
+      "time": 1.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 2.09905,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "3",
+      "time": 2.0,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": 3.62385,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "3",
+      "time": 2.0,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 2.83935,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "3",
+      "time": 4.0,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 3.43457,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "3",
+      "time": 4.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 2.85745,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "3",
+      "time": 8.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 1.57743,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "3",
+      "time": 8.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 3.15895,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "4",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 33,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "4",
+      "time": 0.5,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 4.93473,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "4",
+      "time": 0.5,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 0.88999,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "4",
+      "time": 1.0,
+      "order": null,
+      "source_row": 36,
+      "kind": "observation",
+      "value": 4.30185,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "4",
+      "time": 1.0,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 1.13948,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "4",
+      "time": 2.0,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 3.85282,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "4",
+      "time": 2.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 1.653,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "4",
+      "time": 4.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 3.45228,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "4",
+      "time": 4.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 3.45377,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "4",
+      "time": 8.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 1.98526,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "4",
+      "time": 8.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 2.96475,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "5",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 44,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "5",
+      "time": 0.5,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 3.79977,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "5",
+      "time": 0.5,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 1.83474,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "5",
+      "time": 1.0,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 4.70198,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "5",
+      "time": 1.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 1.91287,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "5",
+      "time": 2.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 3.31886,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "5",
+      "time": 2.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 2.90952,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "5",
+      "time": 4.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 2.4611,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "5",
+      "time": 4.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 4.16751,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "5",
+      "time": 8.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 1.99782,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "5",
+      "time": 8.0,
+      "order": null,
+      "source_row": 54,
+      "kind": "observation",
+      "value": 1.59554,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "6",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 55,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "6",
+      "time": 0.5,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 4.94157,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "6",
+      "time": 0.5,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 0.82482,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "6",
+      "time": 1.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 4.89891,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "6",
+      "time": 1.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 0.67856,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "6",
+      "time": 2.0,
+      "order": null,
+      "source_row": 60,
+      "kind": "observation",
+      "value": 3.75965,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "6",
+      "time": 2.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 2.79072,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "6",
+      "time": 4.0,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 3.18496,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "6",
+      "time": 4.0,
+      "order": null,
+      "source_row": 63,
+      "kind": "observation",
+      "value": 2.55547,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "6",
+      "time": 8.0,
+      "order": null,
+      "source_row": 64,
+      "kind": "observation",
+      "value": 1.93041,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "6",
+      "time": 8.0,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 1.96511,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "7",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 66,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "7",
+      "time": 0.5,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 4.34695,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "7",
+      "time": 0.5,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 1.67985,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "7",
+      "time": 1.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 4.52129,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "7",
+      "time": 1.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 2.95548,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "7",
+      "time": 2.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 4.75582,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "7",
+      "time": 2.0,
+      "order": null,
+      "source_row": 72,
+      "kind": "observation",
+      "value": 2.57737,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "7",
+      "time": 4.0,
+      "order": null,
+      "source_row": 73,
+      "kind": "observation",
+      "value": 2.95948,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "7",
+      "time": 4.0,
+      "order": null,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 2.49552,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "7",
+      "time": 8.0,
+      "order": null,
+      "source_row": 75,
+      "kind": "observation",
+      "value": 2.0981,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "7",
+      "time": 8.0,
+      "order": null,
+      "source_row": 76,
+      "kind": "observation",
+      "value": 2.33113,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "8",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 77,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "8",
+      "time": 0.5,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 5.67282,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "8",
+      "time": 0.5,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": 0.9902,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "8",
+      "time": 1.0,
+      "order": null,
+      "source_row": 80,
+      "kind": "observation",
+      "value": 3.94811,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "8",
+      "time": 1.0,
+      "order": null,
+      "source_row": 81,
+      "kind": "observation",
+      "value": 1.98088,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "8",
+      "time": 2.0,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 4.37761,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "8",
+      "time": 2.0,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 3.3805,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "8",
+      "time": 4.0,
+      "order": null,
+      "source_row": 84,
+      "kind": "observation",
+      "value": 4.23193,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "8",
+      "time": 4.0,
+      "order": null,
+      "source_row": 85,
+      "kind": "observation",
+      "value": 4.11422,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "8",
+      "time": 8.0,
+      "order": null,
+      "source_row": 86,
+      "kind": "observation",
+      "value": 2.78126,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "8",
+      "time": 8.0,
+      "order": null,
+      "source_row": 87,
+      "kind": "observation",
+      "value": 2.02537,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "9",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 88,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "9",
+      "time": 0.5,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 5.10696,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "9",
+      "time": 0.5,
+      "order": null,
+      "source_row": 90,
+      "kind": "observation",
+      "value": 1.09597,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "9",
+      "time": 1.0,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 4.17679,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "9",
+      "time": 1.0,
+      "order": null,
+      "source_row": 92,
+      "kind": "observation",
+      "value": 1.49214,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "9",
+      "time": 2.0,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 4.72366,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "9",
+      "time": 2.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 2.19899,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "9",
+      "time": 4.0,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 3.86091,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "9",
+      "time": 4.0,
+      "order": null,
+      "source_row": 96,
+      "kind": "observation",
+      "value": 3.89036,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "9",
+      "time": 8.0,
+      "order": null,
+      "source_row": 97,
+      "kind": "observation",
+      "value": 3.0768,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "9",
+      "time": 8.0,
+      "order": null,
+      "source_row": 98,
+      "kind": "observation",
+      "value": 3.3629,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "10",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 99,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 100,
+      "kind": "observation",
+      "value": 4.8001,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "10",
+      "time": 0.5,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 1.4441,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 4.40862,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "10",
+      "time": 1.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 1.35062,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 3.54291,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "10",
+      "time": 2.0,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 3.41516,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 3.15256,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "10",
+      "time": 4.0,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 3.59936,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "10",
+      "time": 8.0,
+      "order": null,
+      "source_row": 108,
+      "kind": "observation",
+      "value": 2.33549,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "10",
+      "time": 8.0,
+      "order": null,
+      "source_row": 109,
+      "kind": "observation",
+      "value": 2.78425,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "11",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 110,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 111,
+      "kind": "observation",
+      "value": 4.23716,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "11",
+      "time": 0.5,
+      "order": null,
+      "source_row": 112,
+      "kind": "observation",
+      "value": 1.21244,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 4.87314,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "11",
+      "time": 1.0,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 1.73336,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 3.66369,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "11",
+      "time": 2.0,
+      "order": null,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 3.13251,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 117,
+      "kind": "observation",
+      "value": 3.5337,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "11",
+      "time": 4.0,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 3.28639,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 2.36554,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "11",
+      "time": 8.0,
+      "order": null,
+      "source_row": 120,
+      "kind": "observation",
+      "value": 3.29833,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "12",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 121,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 5.43457,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "12",
+      "time": 0.5,
+      "order": null,
+      "source_row": 123,
+      "kind": "observation",
+      "value": 0.47459,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 124,
+      "kind": "observation",
+      "value": 4.24619,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "12",
+      "time": 1.0,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 2.16714,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 126,
+      "kind": "observation",
+      "value": 4.71053,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "12",
+      "time": 2.0,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 3.7175,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 128,
+      "kind": "observation",
+      "value": 3.65217,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "12",
+      "time": 4.0,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 3.59913,
+      "endpoint": "DV_PD"
+    },
+    {
+      "subject": "12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 130,
+      "kind": "observation",
+      "value": 2.80326,
+      "endpoint": "DV_PK"
+    },
+    {
+      "subject": "12",
+      "time": 8.0,
+      "order": null,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 3.05199,
+      "endpoint": "DV_PD"
+    }
+  ]
+}

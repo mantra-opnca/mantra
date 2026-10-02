@@ -7,6 +7,16 @@
       "reason": "ships no dataset: the fixture has a [simulation] block and FeRx draws its own data, so there is no shared record set to compare on. A port would need a MANTRA-simulated dataset, which tests nothing about FeRx's likelihood. Not ported."
     },
     {
+      "upstream": "examples/fluconazole_free_total_analytic.ferx",
+      "tier": 6,
+      "reason": "FeRx's [scaling] readout `y = if (FREE == 0) central/V + BMAX*C/(KD+C) else central/V` switches the observed quantity per record on a data covariate over an analytical kernel. MANTRA's endpoint prediction is either the kernel's central concentration or a raw ODE compartment state, and an analytical kernel has no per-record readout; expressing it would mean moving the PK to a generic_ode with a bound-drug state, which changes the model rather than porting it. Not ported."
+    },
+    {
+      "upstream": "MANTRA group-level and period-level random-effect blocks (#81)",
+      "tier": 5,
+      "reason": "FeRx has a subject level and one occasion (kappa) level only; there is nothing to compare these against. Tier 5 therefore covers balanced and uneven-occasion IOV and IOV with censoring; correlated kappas and kappas on several parameters were not exercised."
+    },
+    {
       "upstream": "examples/one_cpt_transit.ferx",
       "tier": 3,
       "reason": "[simulation]-only fixture with no committed dataset; same reason as zero_order_absorption. data/transit_oral.csv exists but belongs to a different fixture with a different transit parameterization (MTT/N versus KTR), so it is not paired here."

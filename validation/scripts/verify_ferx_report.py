@@ -70,7 +70,7 @@ def check(cond, msg):
 
 KNOWN = {(t["case"], pt, q, tuple(f["pair"]))
          for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for t in f["targets"] for pt in t["points"]
-         for q in f.get("quantities", [f.get("quantity")])}
+         for q in t.get("quantities", f.get("quantities", [f.get("quantity")]))}
 
 # 1. The report's headline counts must equal the independent recomputation.
 real_bad = gate_failures([r for r in rows if (r["case"], r["point"], r["quantity"]) not in {(k[0], k[1], k[2]) for k in KNOWN}])

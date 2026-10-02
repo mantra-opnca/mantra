@@ -1,0 +1,110 @@
+{
+  "case": "warfarin_iov",
+  "tier": 5,
+  "gated": true,
+  "mantra_ode_solver": null,
+  "fd_chart_scale": 0.5,
+  "fd_chart_hessian_scale": 0.5,
+  "ferx_fd_scale": null,
+  "tolerance_class": "default",
+  "mantra_modification": "none (default RuntimePolicy)",
+  "ferx_modification": "none (verbatim upstream file)",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "examples/warfarin_iov.ferx": "475b14ab288469508f2ce83059f2ac6888216eec4e088f46cd60647868cdf65f",
+      "data/warfarin_iov.csv": "27d2851a0c0720ac1f60d7bd701a30e7a6e99c537726a306b223f54dc59582f9"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "TVKA",
+      "natural_scale": "log",
+      "unit": "1/h",
+      "mantra": "TVKA",
+      "ferx": {
+        "theta": 2
+      }
+    },
+    {
+      "name": "PROP_ERR",
+      "form": "sd",
+      "mantra": "PROP_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_V",
+      "ETA_KA"
+    ]
+  },
+  "residual_error": "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 AMT -> extravascular dose event; IOV on CL: kappa ~ N(0, 0.01) per occasion; the OCC column (one value per dose) becomes a dose-triggered occasion block with independent draws; two occasions per subject",
+    "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "IOV on CL: kappa ~ N(0, 0.01) per occasion; the OCC column (one value per dose) becomes a dose-triggered occasion block with independent draws; two occasions per subject",
+  "covariates": "none",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

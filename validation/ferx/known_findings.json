@@ -69,6 +69,45 @@
             "init_eta0",
             "perturbed_eta0"
           ]
+        },
+        {
+          "case": "warfarin_iov_bloq",
+          "points": [
+            "init_eta0",
+            "init_mode"
+          ],
+          "quantities": [
+            "hessian",
+            "laplace_subject",
+            "log_det_hessian",
+            "mode_converged",
+            "mode_eta",
+            "mode_q",
+            "objective_total",
+            "objective_total_jitter_removed",
+            "q_at_eta",
+            "score"
+          ]
+        },
+        {
+          "case": "warfarin_iov_bloq",
+          "points": [
+            "perturbed_eta0",
+            "perturbed_mode"
+          ],
+          "quantities": [
+            "hessian",
+            "laplace_subject",
+            "log_det_hessian",
+            "mode_converged",
+            "mode_eta",
+            "mode_gradient_norm",
+            "mode_q",
+            "objective_total",
+            "objective_total_jitter_removed",
+            "q_at_eta",
+            "score"
+          ]
         }
       ],
       "quantities": [
@@ -80,7 +119,7 @@
         "ferx",
         "mantra"
       ],
-      "summary": "MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Not yet triaged against issues (a search found none)."
+      "summary": "MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Not yet triaged against issues (a search found none). On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats."
     }
   ]
 }

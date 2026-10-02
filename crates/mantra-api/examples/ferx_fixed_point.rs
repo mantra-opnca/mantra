@@ -7,6 +7,11 @@
 //! and its Laplace term, plus the population `LaplaceContinuous` objective, the exact
 //! implicit-adjoint gradient and the observed negative Hessian of that objective.
 //!
+//! A model with an occasion-level block takes the occasion-aware path: the latent vector is
+//! `[eta; kappa per occasion]`, `eta` in the output is that latent vector, and the population
+//! gradient and observed Hessian are reported unavailable (`mantra-information` has no occasion
+//! counterpart wired here).
+//!
 //! Run with: `cargo run --release -p mantra-api --example ferx_fixed_point -- MODEL EVENTS [zero|mode]`
 
 use std::fs;
@@ -14,6 +19,11 @@ use std::fs;
 use mantra_data::compile_event_document;
 use mantra_data::load_event_document;
 use mantra_engine::covariates::resolve_subject_covariates;
+use mantra_engine::occasion_execution::{
+    conditional_nll_occasion_aware_joint_gradient_hessian,
+    evaluate_subject_occasion_aware_laplace_detailed,
+};
+use mantra_engine::occasions::build_subject_schedule;
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_population};
 use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient, population_observed_hessian,
@@ -63,6 +73,78 @@ fn main() {
             second_order: method,
             higher_order: method,
         };
+    }
+    if let Some(block) = plan.occasion_block.as_ref() {
+        let mut subjects = Vec::new();
+        let mut objective = 0.0;
+        let mut ordered: Vec<_> = population.subjects.iter().collect();
+        ordered.sort_by(|a, b| a.subject.cmp(&b.subject));
+        for subject in ordered {
+            let schedule = build_subject_schedule(&block.rule, subject).expect("occasion schedule");
+            let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+                &plan,
+                subject,
+                &schedule,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                None,
+            )
+            .expect("occasion-aware Laplace");
+            let mode = detailed.result.mode.clone();
+            let latent = if eta_at == "mode" {
+                mode.clone()
+            } else {
+                vec![0.0; mode.len()]
+            };
+            let (q, joint_score, joint_hessian) =
+                conditional_nll_occasion_aware_joint_gradient_hessian(
+                    &plan,
+                    subject,
+                    &schedule,
+                    &latent,
+                    policy.generic_ode_solver,
+                )
+                .expect("occasion-aware conditional nll gradient hessian");
+            // The carrier is over [fixed_log; residual_log; eta; kappa...]; the latent block is the trailing
+            // `latent.len()` coordinates and is algebraically the latent-only carrier (the engine pins this).
+            let offset = joint_score.len() - latent.len();
+            let score: Vec<f64> = joint_score[offset..].to_vec();
+            let hessian: Vec<Vec<f64>> = joint_hessian[offset..]
+                .iter()
+                .map(|row| row[offset..].to_vec())
+                .collect();
+            objective += detailed.result.laplace_nll;
+            subjects.push(json!({
+                "subject": subject.subject,
+                "n_records": subject.events.len(),
+                "occasion_groups": schedule.group_count(),
+                "eta": latent, "q": q, "score": score, "hessian": hessian,
+                "mode": {
+                    "eta": mode, "q": detailed.result.conditional_nll,
+                    "laplace_nll": detailed.result.laplace_nll,
+                    "log_det_hessian": detailed.result.hessian_log_determinant,
+                    "iterations": detailed.result.iterations, "converged": detailed.result.converged,
+                    "gradient_norm": detailed.result.gradient_norm,
+                },
+            }));
+        }
+        let reason = json!({"value": null, "unavailable_reason":
+            "occasion-level model: the example reports per-subject quantities only"});
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "tool": "mantra",
+                "objective_id": "laplace_exact_hessian_n1",
+                "objective_name": "occasion_aware_joint_laplace",
+                "objective": objective,
+                "subjects": subjects,
+                "population_gradient": reason,
+                "observed_negative_hessian": reason,
+            }))
+            .unwrap()
+        );
+        return;
     }
     let evaluation = evaluate_population(&plan, &population, &policy).expect("evaluate population");
     let mut subjects = Vec::new();

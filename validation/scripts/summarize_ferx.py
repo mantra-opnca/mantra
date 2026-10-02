@@ -38,7 +38,7 @@ def summarize(rows, tol):
         assert {"mantra", "ferx"} <= tools, f"{case}: both tools must have rows, got {sorted(tools)}"
     known = {(t["case"], pt, q, tuple(f["pair"]))
              for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for t in f["targets"] for pt in t["points"]
-             for q in f.get("quantities", [f.get("quantity")])}
+             for q in t.get("quantities", f.get("quantities", [f.get("quantity")]))}
     gated, classes = {}, {}
     for m in (ferx / "cases").glob("*/mapping.json"):
         mj = json.loads(m.read_text())

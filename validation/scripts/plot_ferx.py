@@ -55,7 +55,7 @@ ax.set_xticks(range(len(cases)))
 ax.set_xticklabels(cases, rotation=60, ha="right", fontsize=7)
 ax.set_yticks(range(len(quantities)))
 ax.set_yticklabels(quantities, fontsize=8)
-ax.set_title("Worst FeRx-vs-MANTRA difference (cell text) and headroom below tolerance (colour)")
+ax.set_title("Worst FeRx-vs-MANTRA difference (text) and headroom (colour); dark red = documented known finding")
 cb = fig.colorbar(im, ax=ax, fraction=0.03)
 cb.set_label("log10(worst / tolerance); <0 passes")
 
@@ -80,9 +80,12 @@ for f in sorted((ferx / "reports").glob("*.rows.jsonl")):
         if r["objective_id"] == "laplace_exact_hessian_n1" and r["quantity"] in ("objective_total", "objective_total_jitter_removed") \
                 and r["tool"] in ("mantra", "ferx") and r["value"] is not None:
             rawv[(r["case"], r["point"], r["quantity"])][r["tool"]] = r["value"]
+known = json.loads((ferx / "known_findings.json").read_text())["findings"]
+known_total_cases = {t["case"] for f in known for t in f["targets"]
+                     if "objective_total" in t.get("quantities", f.get("quantities", []))}
 jit = collections.defaultdict(lambda: collections.defaultdict(float))
 for (c, p, q), v in rawv.items():
-    if len(v) == 2 and maps[c].get("gated", True) and c != "tier0_random_slope":
+    if len(v) == 2 and maps[c].get("gated", True) and c != "tier0_random_slope" and c not in known_total_cases:
         jit[c][q] = max(jit[c][q], abs(v["mantra"] - v["ferx"]) / max(1.0, abs(v["mantra"])))
 jc = sorted(jit)
 ax = axes[1, 0]
@@ -94,7 +97,7 @@ ax.set_yscale("log")
 ax.set_xticks(x)
 ax.set_xticklabels(jc, rotation=60, ha="right", fontsize=7)
 ax.set_ylabel("worst relative |FeRx - MANTRA|, total objective")
-ax.set_title("FeRx's proposal jitter explains the whole total-objective gap")
+ax.set_title("FeRx's proposal jitter explains the total-objective gap\n(cases with a known finding on the total are excluded)")
 ax.legend(fontsize=7)
 ax.grid(axis="y")
 

@@ -37,6 +37,8 @@ def mantra_model(template, point):
         if p["id"] in point["mantra"]["parameters"]:
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
+    if "covariance_iov" in point["mantra"]:
+        sm["random_effects"][1]["covariance"] = point["mantra"]["covariance_iov"]
     return m
 
 

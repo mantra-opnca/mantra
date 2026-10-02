@@ -1,0 +1,226 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "ferx-pkpd-nonmem",
+    "parameters": [
+      {
+        "id": "TVCL",
+        "value": 2.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVV",
+        "value": 20.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVKE0",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PROP_ERR_PK",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "ADD_ERR_PD",
+        "value": 0.5,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVCL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "TVV"
+        }
+      },
+      {
+        "id": "KE0_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "TVKE0"
+        }
+      },
+      {
+        "id": "INVV_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "constant",
+            "value": 1.0
+          },
+          "denominator": {
+            "op": "fixed",
+            "id": "TVV"
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Central",
+          "Effect"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "Central"
+                }
+              ]
+            }
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "individual",
+                "id": "KE0_i"
+              },
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "state",
+                  "id": "Central"
+                },
+                "right": {
+                  "op": "state",
+                  "id": "Effect"
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Central"
+        }
+      }
+    ],
+    "dose_values": {
+      "bioavailability": {
+        "source": "individual",
+        "id": "INVV_i"
+      }
+    },
+    "endpoints": [
+      {
+        "id": "DV_PK",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_ERR_PK"
+        }
+      },
+      {
+        "id": "DV_PD",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Effect"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "ADD_ERR_PD"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

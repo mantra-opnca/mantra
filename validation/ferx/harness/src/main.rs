@@ -10,7 +10,7 @@
 
 use ferx_core::estimation::agq::agq_population_nll;
 use ferx_core::estimation::inner_optimizer::find_ebe;
-use ferx_core::stats::likelihood::individual_nll;
+use ferx_core::stats::likelihood::{individual_nll, individual_nll_iov, iov_occasion_groups};
 use ferx_core::types::{HessianAnchor, OmegaMatrix};
 use ferx_core::api::prepare_run;
 use nalgebra::{DMatrix, DVector};
@@ -24,6 +24,8 @@ struct Point {
     omega: Option<Vec<Vec<f64>>>,
     /// Residual SDs.
     sigma: Option<Vec<f64>>,
+    /// Inter-occasion (kappa) variance matrix; the model must declare `kappa` parameters.
+    omega_iov: Option<Vec<Vec<f64>>>,
     /// "zero" (default), "mode", per-subject etas in population order, or an object keyed by
     /// subject id (the runner passes MANTRA's conditional modes so both tools are evaluated at
     /// the same eta).
@@ -108,30 +110,50 @@ fn main() {
         params.omega = OmegaMatrix::from_matrix_with_mask(m, names, diagonal, params.omega.free_mask.clone());
     }
 
+    if let Some(o) = &point.omega_iov {
+        let q = o.len();
+        let m = DMatrix::from_fn(q, q, |i, j| o[i][j]);
+        let cur = params.omega_iov.clone().expect("model declares no kappa parameters");
+        params.omega_iov = Some(OmegaMatrix::from_matrix_with_mask(m, cur.eta_names.clone(), true, cur.free_mask.clone()));
+    }
+    let n_kappa = params.omega_iov.as_ref().map_or(0, |o| o.matrix.nrows());
+
     // Inner-solve tolerance; an ODE case may need a looser value than the analytical default.
     let ebe_tol: f64 = std::env::var("FERX_EBE_TOL").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-10);
     // FeRx's own default for fits is `inner_restarts = 1` (types.rs FitOptions); restarts apply only to a cold start.
     let restarts: usize = std::env::var("FERX_EBE_RESTARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut subjects = Vec::new();
     let mut eta_hats: Vec<DVector<f64>> = Vec::new();
+    let mut ebe_kappas: Vec<Vec<DVector<f64>>> = Vec::new();
     let mut jitter_correction = 0.0_f64;
     for (si, s) in run.population.subjects.iter().enumerate() {
-        let q = params.omega.matrix.nrows();
+        let q_eta_dim = params.omega.matrix.nrows();
+        let n_occ = if n_kappa > 0 { iov_occasion_groups(s).len() } else { 0 };
+        // Stacked latent [eta; kappa of occasion 0; kappa of occasion 1; ...], FeRx's `stack_mode` order.
+        let q = q_eta_dim + n_occ * n_kappa;
         let start: Option<Vec<f64>> = match &point.ebe_start {
             Some(serde_json::Value::Object(map)) => Some(serde_json::from_value(map[&s.id].clone()).unwrap()),
             _ => None,
         };
         let ebe = find_ebe(model, s, &params, 200, ebe_tol, start.as_deref(), None, restarts);
+        let ebe_stacked: Vec<f64> = ebe.eta.iter().cloned().chain(ebe.kappas.iter().flat_map(|k| k.iter().cloned())).collect();
         let eta: Vec<f64> = match &point.eta {
-            Some(serde_json::Value::String(m)) if m == "mode" => ebe.eta.iter().cloned().collect(),
+            Some(serde_json::Value::String(m)) if m == "mode" => ebe_stacked.clone(),
             Some(serde_json::Value::Array(rows)) => serde_json::from_value(rows[si].clone()).unwrap(),
             Some(serde_json::Value::Object(map)) => serde_json::from_value(map[&s.id].clone()).unwrap(),
             _ => vec![0.0; q],
         };
-        let f = |e: &[f64]| individual_nll(model, s, &params.theta, e, &params.omega, &params.sigma.values);
+        let f = |e: &[f64]| {
+            if n_kappa == 0 {
+                individual_nll(model, s, &params.theta, e, &params.omega, &params.sigma.values)
+            } else {
+                let kappas: Vec<Vec<f64>> = e[q_eta_dim..].chunks(n_kappa).map(|c| c.to_vec()).collect();
+                individual_nll_iov(model, s, &params.theta, &e[..q_eta_dim], &kappas, &params.omega, params.omega_iov.as_ref(), &params.sigma.values)
+            }
+        };
         let (q_eta, g, h, steps) = fd_gradient_hessian(&f, &eta);
         // Same quantities at the conditional mode: the exact Laplace term needs H there.
-        let mode: Vec<f64> = ebe.eta.iter().cloned().collect();
+        let mode: Vec<f64> = ebe_stacked.clone();
         let (q_mode, g_mode, h_mode, _) = fd_gradient_hessian(&f, &mode);
         let h_mode_m = DMatrix::from_fn(q, q, |i, j| h_mode[i][j]);
         subjects.push(json!({
@@ -144,6 +166,7 @@ fn main() {
                      "hard_reject": ebe.hard_reject},
         }));
         eta_hats.push(ebe.eta.clone());
+        ebe_kappas.push(ebe.kappas.clone());
         // FeRx's `build_proposal` factors H + diag(max(1e-6 |H_ii|, 1e-10)) (agq.rs, documented in its
         // own tests as a systematic offset). Remove exactly that term using FeRx's own mode Hessian.
         let mut jittered = h_mode_m.clone();
@@ -156,7 +179,7 @@ fn main() {
             jitter_correction = f64::NAN;
         }
     }
-    let kappas: Vec<Vec<DVector<f64>>> = vec![Vec::new(); eta_hats.len()];
+    let kappas: Vec<Vec<DVector<f64>>> = ebe_kappas;
     let laplace_n1 = agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, 1, HessianAnchor::Exact);
     let mut objectives = vec![json!({
         "objective_id": "laplace_exact_hessian_n1",
