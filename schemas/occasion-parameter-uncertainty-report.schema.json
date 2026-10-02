@@ -231,8 +231,9 @@
       "type": "object"
     },
     "LaplaceGradientBackend": {
-      "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. Both variants differentiate the same objective and retain the conditional mode's\ndependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.",
+      "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. The concrete variants differentiate the same objective and retain the conditional\nmode's dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.\n\n`Auto` (the default, issue #253) is not a third algorithm but a request to pick one when a fit\nstarts: `mantra_fit::fit_with_optimizer` resolves it to `ImplicitAdjoint` for a `generic_ode`\nplan under `bfgs`/`lbfgs`/`rbfgs` (measured 2.5-6x faster there, `validation/generic_ode_speed`)\nand to `FullImplicitClosure` everywhere else — `rtr` (whose matrix-free Hessian action makes\nthe adjoint 3.5-4x slower), the other optimizers, `eta_predictor != off`, `population_mixture`\nplans, and every analytical or matrix-exponential kernel, which therefore run exactly as\nbefore. The concrete choice is reported in `FitResult::laplace_gradient_backend`. Every other\nconsumer (information, uncertainty, geometry) treats `Auto` as `FullImplicitClosure`; an\nexplicit `FullImplicitClosure` or `ImplicitAdjoint` is never overridden.",
       "enum": [
+        "auto",
         "full_implicit_closure",
         "implicit_adjoint"
       ],
@@ -840,7 +841,7 @@
         },
         "laplace_gradient_backend": {
           "$ref": "#/$defs/LaplaceGradientBackend",
-          "default": "full_implicit_closure"
+          "default": "auto"
         },
         "num_threads": {
           "format": "uint",

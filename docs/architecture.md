@@ -156,8 +156,14 @@ For consumers that request only the full `LaplaceContinuous` gradient, runtime p
 `laplace_gradient_backend: implicit_adjoint` (issue #36). This computes the identical exact
 differential with one conditional-mode adjoint solve per subject, carries structural derivatives
 only through third order, and does not materialize `d(eta_hat)/d(theta)` or the population
-Hessian. The default remains `full_implicit_closure`; observed-Hessian consumers always retain the
-fourth-order full closure. The adjoint result is a covector in the declared parameter charts and
+Hessian. The policy default is `auto` (issue #253): `fit_with_optimizer` resolves it to
+`implicit_adjoint` for a `generic_ode` plan under `bfgs`/`lbfgs`/`rbfgs` (2.5-6x faster there, measured in
+`validation/generic_ode_speed/`) and to `full_implicit_closure` for everything else, so `rtr` (whose
+matrix-free Hessian action makes the adjoint 3.5-4x slower), the remaining optimizers,
+`eta_predictor != off`, `population_mixture` plans and every analytical or matrix-exponential kernel run
+exactly as before; an explicit choice is never overridden, and the concrete backend is reported in
+`FitResult::laplace_gradient_backend`. Observed-Hessian consumers (information, uncertainty, geometry) treat
+`auto` as `full_implicit_closure` and always retain the fourth-order full closure. The adjoint result is a covector in the declared parameter charts and
 is kept separate from any expected/observed information metric used by an optimizer or geometry
 analysis. An opt-in geometry diagnostic reports the dual-metric magnitude and angle of the
 published STOP approximation's omitted EBE-sensitivity correction, but never selects that

@@ -1498,6 +1498,7 @@ mod tests {
             diagnostics: None,
             population_evaluation,
             held: None,
+            laplace_gradient_backend: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1581,6 +1582,7 @@ mod tests {
             diagnostics: None,
             population_evaluation,
             held: held_model.held_parameter_request(),
+            laplace_gradient_backend: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

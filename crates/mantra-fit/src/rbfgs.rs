@@ -45,8 +45,7 @@ pub fn fit_rbfgs(
     // `full_gradient`/`assemble_metric` dispatch to only covers the dense `FullImplicitClosure`
     // backend, independent of `eta_predictor`.
     if initial.population_mixture.is_some()
-        && policy.laplace_gradient_backend
-            != mantra_model::LaplaceGradientBackend::FullImplicitClosure
+        && policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint
     {
         return Err(MantraError::Unsupported(
             "fit_rbfgs does not yet support fitting a population_mixture model (issue #175) with \

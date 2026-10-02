@@ -1006,7 +1006,7 @@ fn subject_laplace_score(
 ) -> Result<Vec<f64>> {
     let p = fixed_log_coordinates(model).len();
     match policy.laplace_gradient_backend {
-        LaplaceGradientBackend::FullImplicitClosure => {
+        LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {
             let closure =
                 subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
             Ok(closure.gradient[..p].to_vec())

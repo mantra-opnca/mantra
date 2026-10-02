@@ -433,7 +433,8 @@ fn full_gradient_and_hessian_action(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, RtrHessianAction)> {
     match policy.laplace_gradient_backend {
-        mantra_model::LaplaceGradientBackend::FullImplicitClosure => {
+        mantra_model::LaplaceGradientBackend::Auto
+        | mantra_model::LaplaceGradientBackend::FullImplicitClosure => {
             let (grad, hess) =
                 full_gradient_and_hessian(model, population, policy, base, cache, mixture_cache)?;
             Ok((grad, RtrHessianAction::Dense(hess)))

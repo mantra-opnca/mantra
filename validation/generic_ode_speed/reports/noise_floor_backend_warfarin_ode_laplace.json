@@ -1,0 +1,91 @@
+{
+ "case": "warfarin_ode_laplace",
+ "threads": 1,
+ "rows": [
+  {
+   "arm": "rtr+adjoint",
+   "failed": false,
+   "wall_seconds": 280.674191334,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273827132658,
+   "max_rel_param_dev_vs_reference": 0.0,
+   "mode_searches": 1460,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2114,
+    "first": 880,
+    "second": 2705,
+    "higher": 1920
+   }
+  },
+  {
+   "arm": "rbfgs",
+   "failed": false,
+   "wall_seconds": 114.01694891699998,
+   "iterations": 50,
+   "converged": true,
+   "objective": -43.37273808522444,
+   "max_rel_param_dev_vs_reference": 6.876278079176553e-05,
+   "mode_searches": 2040,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 3472,
+    "first": 1510,
+    "second": 4540,
+    "higher": 500
+   }
+  },
+  {
+   "arm": "rbfgs+adjoint",
+   "failed": false,
+   "wall_seconds": 27.75376470799995,
+   "iterations": 50,
+   "converged": true,
+   "objective": -43.37273810065083,
+   "max_rel_param_dev_vs_reference": 6.999764610515947e-05,
+   "mode_searches": 2040,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 3647,
+    "first": 1510,
+    "second": 4044,
+    "higher": 500
+   }
+  },
+  {
+   "arm": "bfgs",
+   "failed": false,
+   "wall_seconds": 85.65234958400004,
+   "iterations": 34,
+   "converged": true,
+   "objective": -43.372738247787176,
+   "max_rel_param_dev_vs_reference": 1.915477831316419e-05,
+   "mode_searches": 1130,
+   "mode_searches_unconverged": 17,
+   "solves_by_order": {
+    "value": 12843,
+    "first": 10,
+    "second": 7976,
+    "higher": 340
+   }
+  },
+  {
+   "arm": "bfgs+adjoint",
+   "failed": false,
+   "wall_seconds": 27.29046766700003,
+   "iterations": 35,
+   "converged": true,
+   "objective": -43.37273824408275,
+   "max_rel_param_dev_vs_reference": 2.0829458264877228e-05,
+   "mode_searches": 1150,
+   "mode_searches_unconverged": 17,
+   "solves_by_order": {
+    "value": 12466,
+    "first": 10,
+    "second": 7630,
+    "higher": 350
+   }
+  }
+ ]
+}

@@ -21270,13 +21270,24 @@ pub enum EtaOptimizerMode {
 }
 
 /// Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is
-/// required. Both variants differentiate the same objective and retain the conditional mode's
-/// dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint
+/// required. The concrete variants differentiate the same objective and retain the conditional
+/// mode's dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint
 /// linear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.
+///
+/// `Auto` (the default, issue #253) is not a third algorithm but a request to pick one when a fit
+/// starts: `mantra_fit::fit_with_optimizer` resolves it to `ImplicitAdjoint` for a `generic_ode`
+/// plan under `bfgs`/`lbfgs`/`rbfgs` (measured 2.5-6x faster there, `validation/generic_ode_speed`)
+/// and to `FullImplicitClosure` everywhere else — `rtr` (whose matrix-free Hessian action makes
+/// the adjoint 3.5-4x slower), the other optimizers, `eta_predictor != off`, `population_mixture`
+/// plans, and every analytical or matrix-exponential kernel, which therefore run exactly as
+/// before. The concrete choice is reported in `FitResult::laplace_gradient_backend`. Every other
+/// consumer (information, uncertainty, geometry) treats `Auto` as `FullImplicitClosure`; an
+/// explicit `FullImplicitClosure` or `ImplicitAdjoint` is never overridden.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LaplaceGradientBackend {
     #[default]
+    Auto,
     FullImplicitClosure,
     ImplicitAdjoint,
 }
@@ -21454,7 +21465,7 @@ impl Default for RuntimePolicy {
             // jointly estimate Omega and the residual scales, not just the fixed effects).
             eta_max_iterations: 200,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
-            laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+            laplace_gradient_backend: LaplaceGradientBackend::default(),
             eta_predictor: EtaPredictorMode::default(),
             num_threads: None,
             capture_subject_failures: false,

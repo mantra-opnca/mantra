@@ -453,7 +453,11 @@ enum Command {
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring", "trust-region"])]
         eta_optimizer: String,
-        #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
+        /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
+        /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
+        /// model and optimizer, `rtr` included; the choice made is written to the fit result's
+        /// `laplace_gradient_backend`. An explicit value is never overridden.
+        #[arg(long, default_value = "auto", value_parser = ["auto", "full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
         /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
         /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
@@ -3165,7 +3169,8 @@ fn run(cli: Cli) -> Result<()> {
             };
             let gradient_backend = match laplace_gradient_backend.as_str() {
                 "implicit-adjoint" => model::LaplaceGradientBackend::ImplicitAdjoint,
-                _ => model::LaplaceGradientBackend::FullImplicitClosure,
+                "full-implicit-closure" => model::LaplaceGradientBackend::FullImplicitClosure,
+                _ => model::LaplaceGradientBackend::Auto,
             };
             let predictor_mode = match eta_predictor.as_str() {
                 "accepted-step" => model::EtaPredictorMode::AcceptedStep,

@@ -14,8 +14,8 @@
     0,
     0
    ],
-   "bytes": 4553,
-   "sha256": "84d78cca1f9f310d",
+   "bytes": 3137,
+   "sha256": "cc09b0e7eddb2819",
    "bitwise_identical": true
   },
   {
@@ -33,8 +33,8 @@
     0,
     0
    ],
-   "bytes": 4621,
-   "sha256": "fa779c923e3a0683",
+   "bytes": 3193,
+   "sha256": "7de0620a47cdf890",
    "bitwise_identical": true
   },
   {
@@ -73,8 +73,8 @@
     0,
     0
    ],
-   "bytes": 2414,
-   "sha256": "c9c75cb2c3c61830",
+   "bytes": 1704,
+   "sha256": "5cd252230a84f70a",
    "bitwise_identical": true
   },
   {
@@ -92,8 +92,8 @@
     0,
     0
    ],
-   "bytes": 2448,
-   "sha256": "90e5902601b7022f",
+   "bytes": 1732,
+   "sha256": "aa306b4ce6f39e65",
    "bitwise_identical": true
   },
   {
@@ -116,8 +116,8 @@
     0,
     0
    ],
-   "bytes": 23189,
-   "sha256": "da1f2a498ce51049",
+   "bytes": 15322,
+   "sha256": "736977b10e9d26d9",
    "bitwise_identical": false
   },
   {
@@ -132,8 +132,8 @@
     0,
     0
    ],
-   "bytes": 2418,
-   "sha256": "3e49983d9b6b6110",
+   "bytes": 1708,
+   "sha256": "62b45556dc5ff2d4",
    "bitwise_identical": true
   },
   {
@@ -151,8 +151,8 @@
     0,
     0
    ],
-   "bytes": 2452,
-   "sha256": "bbac1fce876a65bc",
+   "bytes": 1736,
+   "sha256": "c0e3a8eef93d5e85",
    "bitwise_identical": true
   },
   {
@@ -175,8 +175,8 @@
     0,
     0
    ],
-   "bytes": 22678,
-   "sha256": "4ae42a2f129272d0",
+   "bytes": 15674,
+   "sha256": "5ac73061b41cd84e",
    "bitwise_identical": true
   },
   {
@@ -191,8 +191,8 @@
     0,
     0
    ],
-   "bytes": 2404,
-   "sha256": "ff1a991a3f978d02",
+   "bytes": 1694,
+   "sha256": "fa37a62e825046f6",
    "bitwise_identical": true
   },
   {
@@ -210,8 +210,8 @@
     0,
     0
    ],
-   "bytes": 2438,
-   "sha256": "c8c09936eaaa19e5",
+   "bytes": 1722,
+   "sha256": "ef797665b316fab1",
    "bitwise_identical": true
   },
   {
@@ -234,8 +234,8 @@
     0,
     0
    ],
-   "bytes": 21115,
-   "sha256": "c141b41daeb4057e",
+   "bytes": 14856,
+   "sha256": "754ee666495c7514",
    "bitwise_identical": true
   },
   {
@@ -250,8 +250,8 @@
     0,
     0
    ],
-   "bytes": 2413,
-   "sha256": "0b75119a00bcd385",
+   "bytes": 1703,
+   "sha256": "a3d9be81616cb5aa",
    "bitwise_identical": true
   },
   {
@@ -269,8 +269,8 @@
     0,
     0
    ],
-   "bytes": 2447,
-   "sha256": "e8333da1a89e7f30",
+   "bytes": 1731,
+   "sha256": "adea07315c6a38ed",
    "bitwise_identical": true
   },
   {
@@ -293,8 +293,8 @@
     0,
     0
    ],
-   "bytes": 22154,
-   "sha256": "38a88dd3f8623b5f",
+   "bytes": 15433,
+   "sha256": "3ae47123d2466e0d",
    "bitwise_identical": true
   },
   {
@@ -309,8 +309,8 @@
     0,
     0
    ],
-   "bytes": 2416,
-   "sha256": "88e511a3c2f5f2c8",
+   "bytes": 1707,
+   "sha256": "e4aaa5a0bab398e0",
    "bitwise_identical": true
   },
   {
@@ -328,8 +328,8 @@
     0,
     0
    ],
-   "bytes": 2450,
-   "sha256": "2aafc5153c765405",
+   "bytes": 1735,
+   "sha256": "7e725ab42a5cca6d",
    "bitwise_identical": true
   },
   {
@@ -352,8 +352,8 @@
     0,
     0
    ],
-   "bytes": 16305,
-   "sha256": "a4a987c89cecf15e",
+   "bytes": 11368,
+   "sha256": "3733d5ac2c9ca579",
    "bitwise_identical": true
   },
   {
@@ -368,8 +368,8 @@
     0,
     0
    ],
-   "bytes": 2414,
-   "sha256": "1eb7d96ed52fcfcd",
+   "bytes": 1704,
+   "sha256": "42dbbeb0c236cd75",
    "bitwise_identical": true
   },
   {
@@ -387,8 +387,8 @@
     0,
     0
    ],
-   "bytes": 2448,
-   "sha256": "dc81aeacd83b9eac",
+   "bytes": 1732,
+   "sha256": "79bf61032a2f908a",
    "bitwise_identical": true
   },
   {
@@ -411,8 +411,8 @@
     0,
     0
    ],
-   "bytes": 17252,
-   "sha256": "fc8908c9a023e738",
+   "bytes": 11185,
+   "sha256": "8921047c0d9f4f7a",
    "bitwise_identical": false
   },
   {
@@ -427,8 +427,8 @@
     0,
     0
    ],
-   "bytes": 2966,
-   "sha256": "2d85a0739f844858",
+   "bytes": 2061,
+   "sha256": "378ba07d1ae07b06",
    "bitwise_identical": true
   },
   {
@@ -446,8 +446,8 @@
     0,
     0
    ],
-   "bytes": 3000,
-   "sha256": "b848c9b003e07639",
+   "bytes": 2089,
+   "sha256": "ed4fc739f6d168b8",
    "bitwise_identical": true
   },
   {
@@ -470,8 +470,8 @@
     0,
     0
    ],
-   "bytes": 22166,
-   "sha256": "687c9c190d76ed39",
+   "bytes": 15755,
+   "sha256": "e6300deea0e6749c",
    "bitwise_identical": true
   },
   {
@@ -486,8 +486,8 @@
     0,
     0
    ],
-   "bytes": 2659,
-   "sha256": "6547e6f2b4f17774",
+   "bytes": 1851,
+   "sha256": "0b8f02a170892705",
    "bitwise_identical": true
   },
   {
@@ -505,8 +505,8 @@
     0,
     0
    ],
-   "bytes": 2693,
-   "sha256": "25cb5a1beed6016d",
+   "bytes": 1879,
+   "sha256": "a23af10591278984",
    "bitwise_identical": true
   },
   {
@@ -529,8 +529,8 @@
     0,
     0
    ],
-   "bytes": 20327,
-   "sha256": "1aeef62cf93ae5d1",
+   "bytes": 14412,
+   "sha256": "50263aac995897a9",
    "bitwise_identical": true
   },
   {
@@ -545,8 +545,8 @@
     0,
     0
    ],
-   "bytes": 3510,
-   "sha256": "720ced312e4f7c01",
+   "bytes": 2408,
+   "sha256": "3446130ead98aa64",
    "bitwise_identical": true
   },
   {
@@ -564,8 +564,8 @@
     0,
     0
    ],
-   "bytes": 3544,
-   "sha256": "52339c785ed2ad9d",
+   "bytes": 2436,
+   "sha256": "a468eb02569d0b2b",
    "bitwise_identical": true
   },
   {
@@ -588,8 +588,8 @@
     0,
     0
    ],
-   "bytes": 33269,
-   "sha256": "f2ffa50f627c40fb",
+   "bytes": 21992,
+   "sha256": "024e82934a152aa7",
    "bitwise_identical": true
   }
  ]

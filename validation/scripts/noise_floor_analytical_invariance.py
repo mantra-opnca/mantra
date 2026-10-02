@@ -8,7 +8,7 @@ Usage: noise_floor_analytical_invariance.py REPO_ROOT --baseline-binary PATH
 matrix-exponential and mammillary fixture pair with the landed binary and a binary built from the commit before the
 change, and requires byte-identical output. Fixtures are classified by the kernel their model declares, not by name:
 `generic_ode` pairs are positive controls (the noise step is allowed to engage there, and at least one pair must differ,
-otherwise the comparison could not detect a change at all). Exit status is non-zero if a non-`generic_ode` pair differs
+otherwise the comparison could not detect a change at all). The one field stage 2 added to `fit` output (`laplace_gradient_backend`) is removed before comparing. Exit status is non-zero if a non-`generic_ode` pair differs
 or no control differs. Writes validation/generic_ode_speed/reports/noise_floor_analytical_invariance.json.
 """
 import argparse
@@ -46,10 +46,22 @@ CMDS = [
 ]
 
 
+def canonical(blob):
+    """The output bytes, minus `fit`'s `laplace_gradient_backend` (issue #253 stage 2 added it to `FitResult`; the
+    baseline binary predates it). Re-serialised with sorted keys, so only values are compared, not whitespace."""
+    try:
+        doc = json.loads(blob)
+    except ValueError:
+        return blob
+    if isinstance(doc, dict):
+        doc.pop("laplace_gradient_backend", None)
+    return json.dumps(doc, sort_keys=True).encode()
+
+
 def run(binary, cmd, model, events, extra, out):
     argv = [str(binary), cmd, str(model), str(events)] + extra + ["--output", str(out)]
     proc = subprocess.run(argv, capture_output=True, text=True)
-    return proc.returncode, (out.read_bytes() if out.exists() else b""), proc.stderr.strip().splitlines()[-1:] or [""]
+    return proc.returncode, canonical(out.read_bytes()) if out.exists() else b"", proc.stderr.strip().splitlines()[-1:] or [""]
 
 
 def kernel_kinds(model_path):

@@ -232,11 +232,10 @@ pub fn fit_rtr_intrinsic_experimental(
                 .into(),
         ));
     }
-    if policy.laplace_gradient_backend != mantra_model::LaplaceGradientBackend::FullImplicitClosure
-    {
+    if policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint {
         return Err(MantraError::Validation(
             "fit_rtr_intrinsic_experimental (issue #167) only supports \
-             LaplaceGradientBackend::FullImplicitClosure"
+             a closure gradient backend (auto or full_implicit_closure)"
                 .into(),
         ));
     }

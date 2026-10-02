@@ -25,6 +25,7 @@ ap.add_argument("--baseline-binary", required=True)
 ap.add_argument("--value-only-solver")
 ap.add_argument("--timeout", type=int, default=400)
 ap.add_argument("--arms")
+ap.add_argument("--tag", help="report name infix, so a follow-up run does not overwrite noise_floor_<case>.json")
 args = ap.parse_args()
 root = Path(args.root).resolve()
 case = root / "validation/ferx/cases" / args.case
@@ -42,6 +43,17 @@ ARMS = {
 }
 names = args.arms.split(",") if args.arms else list(ARMS)
 
+
+def resolve(name):
+    """`ARMS` entry, or the generic `[baseline ]<optimizer>[+adjoint|+closure]` spelling for any other optimizer."""
+    if name in ARMS:
+        return ARMS[name]
+    binary = baseline if name.startswith("baseline ") else landed
+    spec = name.removeprefix("baseline ")
+    optimizer, _, adjoint = spec.partition("+")
+    extra = {"adjoint": ADJ, "closure": ["--laplace-gradient-backend", "full-implicit-closure"]}.get(adjoint, [])
+    return binary, optimizer, extra
+
 template = json.loads((case / "mantra/model.template.json").read_text())
 point = json.loads((case / "points.json").read_text())[0]
 sm = template["scientific_model"]
@@ -52,7 +64,7 @@ sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
 
 rows, reference = [], None
 for name in names:
-    binary, optimizer, extra = ARMS[name]
+    binary, optimizer, extra = resolve(name)
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / "m.json").write_text(json.dumps(template))
@@ -80,6 +92,7 @@ for name in names:
         rows.append({
             "arm": name, "failed": False, "wall_seconds": wall, "iterations": len(fit["iterations"]),
             "converged": fit["converged"], "objective": fit["objective"],
+            "gradient_backend": fit.get("laplace_gradient_backend"),
             "max_rel_param_dev_vs_reference": dev,
             "mode_searches": tel["subject_evaluations"], "mode_searches_unconverged": tel["subject_evaluations_unconverged"],
             "solves_by_order": {o["order"]: o["solves"] for o in tel["by_order"] if o["solves"]},
@@ -87,5 +100,6 @@ for name in names:
         r = rows[-1]
         print(name, round(wall, 1), r["iterations"], r["converged"], r["objective"], r["mode_searches_unconverged"], "/", r["mode_searches"], r["solves_by_order"], flush=True)
 
-out = root / f"validation/generic_ode_speed/reports/noise_floor_{args.case}.json"
+tag = f"_{args.tag}" if args.tag else ""
+out = root / f"validation/generic_ode_speed/reports/noise_floor{tag}_{args.case}.json"
 out.write_text(json.dumps({"case": args.case, "threads": 1, "rows": rows}, indent=1) + "\n")

@@ -88,9 +88,44 @@ Evidence the change must carry, and where it is:
   solver-sized noise converges and flags the stop, while without the floor it spends over five times the solves
   and ends unconverged.
 
-Not done here: a looser tolerance (stage 4, issue #251), the default gradient backend (stage 2) and the dual-number
-storage (stage 3). The patch in `experiments/` and `reports/mode_search_*.json` are the history of the experiment and the
+Not done in stage 1: a looser tolerance (stage 4, issue #251), the default gradient backend (stage 2, below) and the
+dual-number storage (stage 3). The patch in `experiments/` and `reports/mode_search_*.json` are the history of the experiment and the
 source of the tolerance and allocation tables below, which were measured with it.
+
+### Landed (issue #253, stage 2): the gradient backend is `auto`
+
+With the line search fixed, the existing `implicit-adjoint` gradient backend (third-order jets, state width 112 instead of
+310) turns the saved solves into wall time, but only for optimizers that need a gradient and no Hessian. Landed-binary
+runs, one thread, each arm alone (`reports/noise_floor_backend_<case>.json`, `reports/noise_floor_auto_<case>.json`):
+
+| case | optimizer | closure (s) | adjoint (s) | closure / adjoint | converged (closure / adjoint) | `auto` picks |
+|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | `rtr` | 67 | 281 | 0.24x | yes / yes | closure |
+|  | `rbfgs` | 114 | 28 | 4.06x | yes / yes | adjoint |
+|  | `bfgs` | 86 | 27 | 3.14x | yes / yes | adjoint |
+|  | `lbfgs` | 95 | 19 | 5.08x | yes / yes | adjoint |
+| mm_oral_ode | `rtr` | 84 | 293 | 0.29x | yes / yes | closure |
+|  | `rbfgs` | 148 | 40 | 3.67x | yes / yes | adjoint |
+|  | `bfgs` | 101 | 40 | 2.54x | no / no | adjoint |
+|  | `lbfgs` | 198 | 33 | 5.93x | no / no | adjoint |
+
+`rtr` builds a matrix-free Hessian action from the adjoint backend, which needs 6.6x (warfarin) and 6.8x (`mm_oral_ode`)
+as many higher-order solves, so the adjoint is 4.2x and 3.5x *slower* there; the gradient-only optimizers are 2.5x-6x faster
+and reach the same optimum (objectives agree to 3e-6). So `RuntimePolicy`'s default is now `LaplaceGradientBackend::Auto`
+(`mantra_fit::resolve_gradient_backend`, applied once in `fit_with_optimizer`): `implicit_adjoint` for a `generic_ode` plan
+under `bfgs`, `lbfgs` or `rbfgs`, and `full_implicit_closure` for everything else (`rtr`, `natural-gradient`, `fisher`,
+`euclidean`, `joint-simultaneous`, `eta_predictor != off`, a `population_mixture` plan, every non-`generic_ode` kernel). An
+explicit backend is never overridden, the concrete one is written to `FitResult::laplace_gradient_backend`, and information,
+uncertainty and geometry treat `auto` as the closure. With no backend flag, `mantra fit --optimizer lbfgs` now takes 18.6 s
+on warfarin and 33.4 s on `mm_oral_ode` (the explicit-adjoint arms' times); `rtr`, still the default optimizer, is unchanged
+at 67 s and 85 s. `mm_oral_ode`'s outer `lbfgs` and `bfgs` still report `converged=no` with either backend, so that is the outer
+loop, not the backend; `rbfgs` and `rtr` converge there. Whether the default optimizer for `generic_ode` should
+change is a separate decision, deliberately not taken here.
+
+Evidence: `auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster` (each optimizer on a `generic_ode` and an
+analytical plan, a predictor, explicit choices) and `fit_result_reports_the_resolved_gradient_backend` (end to end); the
+non-`generic_ode` invariance check above passes unchanged under `auto` (the report's one new field is removed before
+comparing). `just validation` regenerates reports that echo the policy, which now show `"auto"`.
 
 **Experiment (history)** (`experiments/mode_search_noise_step.patch`, not in the tree): when the predicted decrease is below the
 objective's noise (`|g.d| < 10 x 1e-8 x max(1, |obj|)`), take the full Newton step without evaluating the objective,

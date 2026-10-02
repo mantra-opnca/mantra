@@ -357,6 +357,36 @@ fn joint_simultaneous_production_config(
     }
 }
 
+/// The concrete gradient backend a fit runs with (issue #253). An explicit
+/// `FullImplicitClosure`/`ImplicitAdjoint` is returned untouched; `Auto` becomes `ImplicitAdjoint`
+/// exactly where it was measured faster and is supported (a `generic_ode` plan under
+/// `bfgs`/`lbfgs`/`rbfgs`, without `eta_predictor`, without a `population_mixture` — `rbfgs`
+/// rejects the adjoint for one) and `FullImplicitClosure` everywhere else, so every other kernel
+/// and optimizer — `rtr` above all, whose matrix-free Hessian action makes the adjoint 3.5-4x slower
+/// — runs as it did before `Auto` existed.
+pub fn resolve_gradient_backend(
+    plan: &ExecutableModelPlan,
+    optimizer: OptimizerKind,
+    policy: &RuntimePolicy,
+) -> LaplaceGradientBackend {
+    if policy.laplace_gradient_backend != LaplaceGradientBackend::Auto {
+        return policy.laplace_gradient_backend;
+    }
+    let gradient_only = matches!(
+        optimizer,
+        OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rbfgs
+    );
+    if gradient_only
+        && matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+        && plan.population_mixture.is_none()
+        && policy.eta_predictor == EtaPredictorMode::Off
+    {
+        LaplaceGradientBackend::ImplicitAdjoint
+    } else {
+        LaplaceGradientBackend::FullImplicitClosure
+    }
+}
+
 /// Dispatches to the chosen population optimizer algorithm.
 pub fn fit_with_optimizer(
     optimizer: OptimizerKind,
@@ -387,6 +417,12 @@ pub fn fit_with_optimizer(
     // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
+    let resolved_backend = resolve_gradient_backend(initial, optimizer, policy);
+    let resolved_policy = RuntimePolicy {
+        laplace_gradient_backend: resolved_backend,
+        ..policy.clone()
+    };
+    let policy = &resolved_policy;
     validate_eta_predictor_policy(optimizer, policy)?;
     let run_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -415,7 +451,10 @@ pub fn fit_with_optimizer(
     // actually runs the fit.
     let run = || {
         mantra_engine::eval_counts::reset();
-        run_optimizer()
+        run_optimizer().map(|mut fit| {
+            fit.laplace_gradient_backend = Some(resolved_backend);
+            fit
+        })
     };
     if let Some(threads) = policy.num_threads {
         let pool = rayon::ThreadPoolBuilder::new()
@@ -531,6 +570,11 @@ pub struct FitResult {
     /// (`ScientificModel`) never carries a held annotation; only the sidecar request does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// The concrete gradient backend `fit_with_optimizer` ran with after resolving
+    /// `LaplaceGradientBackend::Auto` (issue #253); `None` when the optimizer was entered
+    /// directly rather than through `fit_with_optimizer`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laplace_gradient_backend: Option<LaplaceGradientBackend>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1685,7 +1729,7 @@ pub(crate) fn full_gradient(
     // than the dense-Hessian-matrix order Rtr's trust-region metric requires.
     let (theta, weight): (Vec<f64>, Option<Vec<f64>>) = if candidate.population_mixture.is_some() {
         match policy.laplace_gradient_backend {
-            LaplaceGradientBackend::FullImplicitClosure => {
+            LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {
                 let closure =
                     population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
                         &candidate,
@@ -1715,7 +1759,7 @@ pub(crate) fn full_gradient(
         }
     } else {
         let theta = match policy.laplace_gradient_backend {
-            LaplaceGradientBackend::FullImplicitClosure => {
+            LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {
                 let (gradient_decomposition, _) =
                     evaluate_cached_closure(&candidate, population, policy, base, cache)?;
                 gradient_decomposition.gradient.values
@@ -2624,6 +2668,7 @@ pub(crate) fn finalize_result(
         diagnostics,
         population_evaluation,
         held,
+        laplace_gradient_backend: None,
     })
 }
 
@@ -3909,6 +3954,125 @@ mod tests {
             "baseline objective {} vs predictor-corrector objective {} disagree",
             baseline.objective,
             predicted.objective
+        );
+    }
+
+    fn generic_ode_fixture() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+        let model = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/two_compartment_iv_bolus.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/two_compartment_iv_bolus.events.json"
+        ))
+        .unwrap()
+        .document;
+        (
+            model,
+            mantra_data::compile_event_document(&document).unwrap(),
+        )
+    }
+
+    /// Issue #253: `Auto` resolves to the adjoint exactly where it was measured faster and is
+    /// supported, and an explicit choice is never overridden. Each negative row is a wrong
+    /// implementation this must fail under: always-adjoint breaks `rtr` (3.5-4x slower) and the
+    /// analytical kernels (not bitwise unchanged), always-closure never delivers the speedup.
+    #[test]
+    fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
+        use mantra_model::{EtaPredictorMode, LaplaceGradientBackend as B};
+        let (ode, _) = generic_ode_fixture();
+        let analytical = perturbed_initial_model();
+        let auto = RuntimePolicy::default();
+        assert_eq!(auto.laplace_gradient_backend, B::Auto);
+
+        for kind in [
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+        ] {
+            assert_eq!(
+                resolve_gradient_backend(&ode, kind, &auto),
+                B::ImplicitAdjoint,
+                "{kind:?} on generic_ode"
+            );
+            assert_eq!(
+                resolve_gradient_backend(&analytical, kind, &auto),
+                B::FullImplicitClosure,
+                "{kind:?} on an analytical kernel"
+            );
+        }
+        for kind in [
+            OptimizerKind::Rtr,
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::JointSimultaneous,
+        ] {
+            assert_eq!(
+                resolve_gradient_backend(&ode, kind, &auto),
+                B::FullImplicitClosure,
+                "{kind:?} on generic_ode"
+            );
+        }
+        let predictor = RuntimePolicy {
+            eta_predictor: EtaPredictorMode::AcceptedStep,
+            ..RuntimePolicy::default()
+        };
+        assert_eq!(
+            resolve_gradient_backend(&ode, OptimizerKind::Lbfgs, &predictor),
+            B::FullImplicitClosure,
+            "the predictor needs d(eta_hat)/d(theta), which the adjoint never forms"
+        );
+        for explicit in [B::FullImplicitClosure, B::ImplicitAdjoint] {
+            let policy = RuntimePolicy {
+                laplace_gradient_backend: explicit,
+                ..RuntimePolicy::default()
+            };
+            for kind in [OptimizerKind::Lbfgs, OptimizerKind::Rtr] {
+                assert_eq!(resolve_gradient_backend(&ode, kind, &policy), explicit);
+                assert_eq!(
+                    resolve_gradient_backend(&analytical, kind, &policy),
+                    explicit
+                );
+            }
+        }
+    }
+
+    /// Issue #253, end to end: the backend a default fit actually ran with is reported in the
+    /// result, and it matches the resolution table (adjoint for `lbfgs` on `generic_ode`, closure
+    /// for `rtr` and for an analytical model).
+    #[test]
+    fn fit_result_reports_the_resolved_gradient_backend() {
+        use mantra_model::LaplaceGradientBackend as B;
+        let (ode, ode_population) = generic_ode_fixture();
+        let config = FitConfig {
+            max_iterations: 2,
+            ..FitConfig::default()
+        };
+        let policy = RuntimePolicy::default();
+        let backend = |plan: &ExecutableModelPlan, population, kind| {
+            fit_with_optimizer(kind, plan, population, &policy, &config)
+                .unwrap()
+                .laplace_gradient_backend
+        };
+        assert_eq!(
+            backend(&ode, &ode_population, OptimizerKind::Lbfgs),
+            Some(B::ImplicitAdjoint)
+        );
+        assert_eq!(
+            backend(&ode, &ode_population, OptimizerKind::Rtr),
+            Some(B::FullImplicitClosure)
+        );
+        assert_eq!(
+            backend(
+                &perturbed_initial_model(),
+                &truth_population(),
+                OptimizerKind::Lbfgs
+            ),
+            Some(B::FullImplicitClosure)
         );
     }
 
