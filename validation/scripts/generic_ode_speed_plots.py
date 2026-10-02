@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Plots for validation/generic_ode_speed (issue #253) from the checked-in reports.
+
+Usage: generic_ode_speed_plots.py REPO_ROOT
+Reads reports/tolerance_sweep_*.json and reports/stepper_policy_*.json; writes tolerance_sweep.png and
+stepper_policy.png. The profile plot is written by generic_ode_speed_profile.py.
+"""
+import json
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+root = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(root / "validation/scripts"))
+import dashboard_style as ds  # noqa: E402
+
+out = root / "validation/generic_ode_speed"
+case = "warfarin_ode_laplace"
+ds.use()
+
+tol = json.loads((out / f"reports/tolerance_sweep_{case}.json").read_text())["rows"]
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+x = [f"{r['rtol']:.0e}" for r in tol]
+colors = [ds.SERIES[0] if r["converged"] else ds.ORANGE for r in tol]
+axes[0].bar(x, [r["wall_seconds"] for r in tol], color=colors)
+axes[0].set_yscale("log")
+axes[0].set_title("wall time by rtol (orange = did not converge)")
+axes[0].set_xlabel("rtol (atol = 1e-2 x rtol)")
+axes[0].set_ylabel("seconds")
+axes[1].bar(x, [r["max_rel_param_dev_vs_ref"] if r["max_rel_param_dev_vs_ref"] > 0 else float("nan") for r in tol], color=colors)
+axes[1].set_yscale("log")
+axes[1].set_title("max relative parameter deviation vs rtol 1e-8")
+axes[1].set_xlabel("rtol")
+for ax in axes:
+    ax.grid(axis="y")
+fig.tight_layout()
+fig.savefig(out / "tolerance_sweep.png", dpi=130)
+
+pol = json.loads((out / f"reports/stepper_policy_{case}.json").read_text())["rows"]
+fig, ax = plt.subplots(figsize=(9, 4.2))
+ax.barh([r["policy"] for r in pol][::-1], [r["wall_seconds"] for r in pol][::-1], color=ds.SERIES[1])
+ax.set_xlabel("wall seconds (full fit to convergence, one thread, run alone)")
+ax.set_title("stepper policy: nothing beats bdf everywhere")
+ax.grid(axis="x")
+fig.tight_layout()
+fig.savefig(out / "stepper_policy.png", dpi=130)

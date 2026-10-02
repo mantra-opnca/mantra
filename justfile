@@ -1106,3 +1106,6 @@ higher-order-dual-scaling:
 generic-ode-speed-profile:
     cargo build --profile profiling -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_profile.py .
+
+generic-ode-speed-plots:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_plots.py .

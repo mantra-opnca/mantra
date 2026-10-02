@@ -1,0 +1,15 @@
+{
+  "case": "warfarin_ode_laplace",
+  "what": "throwaway: tensor::binomial replaced by a static Pascal table (n<128,k<=4), reverted",
+  "command": "mantra fit ... --optimizer rtr --threads 1 --max-iterations 3 --no-uncertainty",
+  "baseline_wall_seconds": [
+    11.96,
+    11.02,
+    11.08
+  ],
+  "table_wall_seconds": [
+    10.98,
+    10.15,
+    10.17
+  ]
+}

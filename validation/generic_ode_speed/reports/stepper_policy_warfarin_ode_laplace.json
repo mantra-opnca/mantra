@@ -1,0 +1,48 @@
+{
+  "case": "warfarin_ode_laplace",
+  "optimizer": "rtr",
+  "threads": 1,
+  "runs": "sequential, one process at a time",
+  "rows": [
+    {
+      "policy": "bdf everywhere (default)",
+      "wall_seconds": 100,
+      "converged": true,
+      "iterations": 28,
+      "objective": -43.37273824683288,
+      "max_rel_param_dev_vs_default": 0.0
+    },
+    {
+      "policy": "value-only: rodas4",
+      "wall_seconds": 119,
+      "converged": true,
+      "iterations": 28,
+      "objective": -43.37273823152429,
+      "max_rel_param_dev_vs_default": 2.029617142226186e-05
+    },
+    {
+      "policy": "higher-order: rodas4_jet",
+      "wall_seconds": 384,
+      "converged": true,
+      "iterations": 28,
+      "objective": -43.372738166294326,
+      "max_rel_param_dev_vs_default": 2.007252535563233e-05
+    },
+    {
+      "policy": "higher-order: esdirk34",
+      "wall_seconds": 659,
+      "converged": true,
+      "iterations": 28,
+      "objective": -43.37273811004901,
+      "max_rel_param_dev_vs_default": 1.9813222161913874e-05
+    },
+    {
+      "policy": "second- and higher-order: rodas4_jet",
+      "wall_seconds": 763,
+      "converged": true,
+      "iterations": 29,
+      "objective": -43.37273766493368,
+      "max_rel_param_dev_vs_default": 1.537680158000549e-05
+    }
+  ]
+}

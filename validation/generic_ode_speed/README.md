@@ -1,0 +1,109 @@
+# generic_ode fit cost (issue #253)
+
+Research evidence for "generic_ode fitting is ~40-100x slower than FeRx at matched tolerance". Measure-and-rank
+only: no production default changes here. Case: `validation/ferx/cases/warfarin_ode_laplace`, `rtr`, one thread,
+from the case starting point (28 iterations to convergence, 1170 subject evaluations).
+
+Regenerate: `just generic-ode-speed-profile` (builds a `profiling` binary, samples one fit with macOS `sample(1)`,
+about 2 min) and `just generic-ode-speed-plots`. Both are on-demand and not part of `just validation`. The
+tolerance sweep and stepper-policy tables were produced by one-off runs recorded in `reports/`; the sweep used a
+throwaway build with `rtol` read from an environment variable, which is not in the tree.
+
+## 1. Where the time goes
+
+![profile](profile_warfarin_ode_laplace.png)
+
+Sampled inclusive time over the first 60 s of the fit, attributed to the solve order that owns it
+(`reports/profile_warfarin_ode_laplace.json`):
+
+| order | solves | BDF steps | steps/solve | state width | sampled time | time per step vs value-only |
+|---|---|---|---|---|---|---|
+| value | 92,756 | 32.96M | 355 | 2 | 17% | 1x |
+| first | 880 | 0.38M | 435 | 14 | 4.7% | 24x |
+| second | 7,285 | 3.09M | 424 | 28 | 23.6% | 15x |
+| higher | 290 | 0.15M | 519 | 310 | **54.6%** | **701x** |
+
+Self time by code family: jet tensor indexing/products 52%, allocation 18%, tape execution 7%, solver and linear
+algebra 5%, other 18%. `sample` is statistical: shares are good to a few points.
+
+**The issue's framing is incomplete.** Value-only solves are 91% of solves and steps but 17% of time. The 290
+higher-order solves (the Laplace Hessian's third/fourth derivatives) are over half of wall time, and each BDF step
+there costs about 700 value-only steps although the state is only 155x wider.
+
+## 2. Hypotheses, measured
+
+| | hypothesis | result | speedup available |
+|---|---|---|---|
+| H1 | per-step jet overhead | **Supported, and the dominant cost.** Higher-order step cost grows faster than width (155x wider, 701x per step); tensor index arithmetic is 52% of self time. | the lever, but see below |
+| H2 | jet width | Not measured directly. Higher-order width is 310 against 28 at second order and 2 at value-only, and cost per step is superlinear in width, so a narrower chart is the plausible large lever. | unmeasured |
+| H3 | value-only step control | Bounded without an experiment: steps/solve are 424 (second) and 519 (higher) against 355 (value-only), so even a step count equal to value-only saves at most 1.46x on the 55% share, about **1.2x overall**. | <= ~1.2x |
+| H4 | Newton mode search second-order solves | Second-order solves are 23.6% of time, about one per mode iteration (mean 5.8 iterations per subject evaluation). A first-order mode search cannot remove more than that share. | <= ~1.3x |
+| H5 | stepper default | **Negative** (table below). `bdf` everywhere is fastest. | none |
+| H6 | tolerance policy | Helps once, then breaks the fit (table below). | ~1.8x at best |
+
+### H5: stepper policy
+
+![stepper policy](stepper_policy.png)
+
+Each fit run alone to convergence (`reports/stepper_policy_warfarin_ode_laplace.json`):
+
+| policy | wall (s) | iterations | converged | max relative parameter deviation vs default |
+|---|---|---|---|---|
+| bdf everywhere (default) | 100 | 28 | yes | reference |
+| value-only: rodas4 | 119 | 28 | yes | 2.0e-5 |
+| higher-order: rodas4_jet | 384 | 28 | yes | 2.0e-5 |
+| higher-order: esdirk34 | 659 | 28 | yes | 2.0e-5 |
+| second- and higher-order: rodas4_jet | 763 | 29 | yes | 1.5e-5 |
+
+All policies reach the same optimum. The stepper is not the bottleneck; this agrees with the issue's own finding
+that swapping steppers did not help. Telemetry step counts for the `rodas4` family are not comparable to BDF's
+(they omit some solves), which is the missing-counter item in the plan.
+
+### H6: tolerance
+
+![tolerance sweep](tolerance_sweep.png)
+
+(`reports/tolerance_sweep_warfarin_ode_laplace.json`; atol = 1e-2 x rtol, single runs.)
+
+| rtol | converged | iterations | max relative parameter deviation vs 1e-8 | wall (s) |
+|---|---|---|---|---|
+| 1e-4 | no | 81 | 1.3e-2 | 141 |
+| 1e-5 | no (hit the 300 cap) | 300 | 3.4e-4 | 764 |
+| 1e-6 | yes | 28 | 3.4e-5 | 58 |
+| 1e-7 | yes | 29 | 1.4e-5 | 106 |
+| 1e-8 | yes | 28 | reference | 104 |
+
+Loosening to 1e-4 or 1e-5 makes the fit fail, not just run faster: derivative error from the solver breaks the
+exact-Hessian trust-region search. Only 1e-6 helps (about 1.8x). A tolerance knob is therefore worth having
+(coordinate with #251, which owns the knob) but cannot close a 40-100x gap.
+
+### H1 micro-experiment: a cheaper `binomial`
+
+`tensor::binomial` is the top self-time symbol. A throwaway change replacing it with a static Pascal table cut the
+3-iteration fit from 11.0 s (11.96, 11.02, 11.08) to 10.2 s (10.98, 10.15, 10.17), about 8%
+(`reports/binomial_table_experiment.json`); reverted. Index arithmetic is smeared across the whole
+`Grading::offset`/`colex_rank`/`get` path: every Leibniz product reads each operand through a sort and rank per
+access, so a real fix is structural (rank-ordered iteration, or avoiding per-access ranking), not a micro-optimization.
+This is consistent with #123's earlier lookup-table regression noted at `Grading::offset`.
+
+## 3. Ranking and decision gates
+
+Measured speedup potential on this case, largest first:
+
+1. **Reduce higher-order cost per step** (H1/H2): over half of wall time, 700x per step. Either restructure the
+   tensor access (structural, no numerical change), or narrow the differentiated width (changes the derivative
+   chart; needs a design). Neither is built.
+2. **Tolerance knob** (H6): up to ~1.8x, no code in the solver; shared with #251.
+3. **First-order mode search** (H4): <= ~1.3x, and a larger change to the mode search.
+4. **Derivative components out of the error norm** (H3): <= ~1.2x.
+5. **Different stepper** (H5): none.
+
+Decision gates for the user (none taken):
+
+- Whether to pursue structural tensor-access work in `HigherOrderDual`/`Grading` now.
+- Whether to pursue the narrower-width design (H2), which first needs a dimension-sweep microbenchmark.
+- Whether to add the tolerance knob under #251 and what default.
+
+Not done: H2 microbenchmark, the H3 experiment itself (bound only), rodas4/rodas4_jet telemetry counters, a
+`MANTRA_ODE_SOLVER=rodas4_jet` option for the FeRx harness, and finer attribution inside the higher-order solve
+(tape execution vs Jacobian vs linear solve vs allocation).
