@@ -1,137 +1,189 @@
 {
-  "_doc": "Predeclared per-quantity tolerances for issue #23 fixed-point gates: |a-b| <= atol + rtol*|reference|. Derived from the Tier 0 closed-form error table (validation/ferx/README.md): FD derivatives of FeRx's individual_nll (Richardson, step 1e-3*(1+|x|)) reach ~1e-9 relative on the Hessian; the exact quantities agree to ~1e-14. Each tolerance is at least 1000x tighter than the smallest plausible-wrong-implementation effect exercised by the verifier's negative controls (missing 2*pi term, dropped log-determinant, SD/variance omega swap).",
-  "tolerances": {
-    "q_at_eta": {
-      "rtol": 1e-09,
-      "atol": 1e-09
-    },
-    "mode_q": {
-      "rtol": 1e-09,
-      "atol": 1e-09
-    },
-    "mode_eta": {
-      "rtol": 1e-05,
-      "atol": 1e-08
-    },
-    "mode_gradient_norm": {
-      "rtol": 0,
-      "atol": 0.0001,
-      "kind": "both_below_atol",
-      "pairs": [
-        [
-          "ferx",
-          "mantra"
-        ]
-      ],
-      "_doc": "A convergence criterion on each tool's own conditional-mode search, not an equivalence quantity (FeRx's BFGS stops near 1e-5-1e-6 on warfarin; MANTRA near 1e-12)."
-    },
-    "mode_converged": {
-      "kind": "both_true",
-      "pairs": [
-        [
-          "ferx",
-          "mantra"
-        ]
-      ]
-    },
-    "score": {
-      "rtol": 1e-06,
-      "atol": 1e-06
-    },
-    "hessian": {
-      "rtol": 1e-05,
-      "atol": 1e-05
-    },
-    "log_det_hessian": {
-      "rtol": 1e-06,
-      "atol": 1e-06
-    },
-    "laplace_subject": {
-      "rtol": 1e-06,
-      "atol": 1e-06
-    },
-    "objective_total": {
-      "rtol": 1e-05,
-      "atol": 1e-06,
-      "_doc": "FeRx's agq_population_nll total differs from the sum of its own exact subject Laplace terms by ~3e-6 relative (Tier 1 rows: laplace_subject agrees at ~1e-9 while the total does not); suspected cause is the relative Hessian jitter in agq.rs build_proposal. Tolerance admits that known gap and remains >1e5x below the effect of any dropped term."
-    },
-    "population_gradient": {
-      "rtol": 1e-05,
-      "atol": 1e-06,
-      "pairs": [
-        [
-          "ferx",
-          "mantra"
-        ]
-      ]
-    },
-    "observed_negative_hessian": {
-      "rtol": 0.001,
-      "atol": 0.001,
-      "pairs": [
-        [
-          "ferx",
-          "mantra"
-        ]
-      ]
-    }
+ "_doc": "Predeclared per-quantity tolerances for issue #23 fixed-point gates: |a-b| <= atol + rtol*|reference|. Derived from the Tier 0 closed-form error table (validation/ferx/README.md): FD derivatives of FeRx's individual_nll (Richardson, step 1e-3*(1+|x|)) reach ~1e-9 relative on the Hessian; the exact quantities agree to ~1e-14. Each tolerance is at least 1000x tighter than the smallest plausible-wrong-implementation effect exercised by the verifier's negative controls (missing 2*pi term, dropped log-determinant, SD/variance omega swap).",
+ "tolerances": {
+  "q_at_eta": {
+   "rtol": 1e-09,
+   "atol": 1e-09
   },
-  "pairs": [
+  "mode_q": {
+   "rtol": 1e-09,
+   "atol": 1e-09
+  },
+  "mode_eta": {
+   "rtol": 1e-05,
+   "atol": 3e-05,
+   "_doc": "Derived, not fitted: FeRx's conditional-mode search stops at a gradient norm <= mode_gradient_norm.atol (1e-4); the posterior curvature is at least the prior curvature 1/omega >= ~3 for every omega used here (<= 0.3), so the eta error is at most 1e-4/3 ~ 3e-5."
+  },
+  "mode_gradient_norm": {
+   "rtol": 0,
+   "atol": 0.0001,
+   "kind": "both_below_atol",
+   "pairs": [
     [
-      "mantra",
-      "analytic"
-    ],
-    [
-      "ferx",
-      "analytic"
-    ],
-    [
-      "ferx",
-      "mantra"
+     "ferx",
+     "mantra"
     ]
-  ],
-  "gated_objective_id": "laplace_exact_hessian_n1",
-  "_pairs_doc": "A quantity is gated only on its declared pairs (default: `pairs`); a row missing from a declared pair is a failure. focei_gauss_newton and agq_exact_hessian_nK rows are reported as approximation arms, never gated against the exact one-node objective.",
-  "_fd_doc": "score/hessian/population-gradient/observed-Hessian tolerances on the FeRx side are finite-difference floors (FeRx exposes none of them); the step-size sweep in README.md justifies each. MANTRA's are exact. log_det/laplace_subject use FeRx's FD conditional Hessian (sweep optimum ~5e-9 relative on H, up to ~1e-7 on log|H| for the dense-omega case); observed-Hessian is a fourth-order FD of FeRx's objective with an inner re-solve per evaluation. The ODE class admits 1e-3 on score/Hessian (measured MANTRA-vs-analytical-twin error 1.5e-5, FeRx-tight 2.6e-4).",
-  "class_overrides": {
-    "ode": {
-      "_doc": "generic_ode cases: MANTRA's diffsol solver runs at a fixed rtol 1e-8 and FeRx at the case's declared ode_reltol, so Q/score/Hessian carry solver error. Set at >=5x the worst MANTRA-vs-exact-analytical-twin error measured in reports/ferx_precision_sweeps.json (Q 1.1e-7 rel, score 1.5e-5 rel).",
-      "q_at_eta": {
-        "rtol": 5e-07,
-        "atol": 1e-06
-      },
-      "mode_q": {
-        "rtol": 5e-07,
-        "atol": 1e-06
-      },
-      "mode_eta": {
-        "rtol": 1e-05,
-        "atol": 1e-06
-      },
-      "score": {
-        "rtol": 0.001,
-        "atol": 0.001
-      },
-      "hessian": {
-        "rtol": 0.001,
-        "atol": 0.001
-      },
-      "log_det_hessian": {
-        "rtol": 1e-06,
-        "atol": 1e-06
-      },
-      "laplace_subject": {
-        "rtol": 1e-06,
-        "atol": 1e-06
-      },
-      "population_gradient": {
-        "rtol": 0.0001,
-        "atol": 0.0001
-      },
-      "observed_negative_hessian": {
-        "rtol": 0.01,
-        "atol": 0.01
-      }
-    }
+   ],
+   "_doc": "A convergence criterion on each tool's own conditional-mode search, not an equivalence quantity (FeRx's BFGS stops near 1e-5-1e-6 on warfarin; MANTRA near 1e-12)."
+  },
+  "mode_converged": {
+   "kind": "both_true",
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ]
+  },
+  "score": {
+   "rtol": 1e-06,
+   "atol": 1e-06
+  },
+  "hessian": {
+   "rtol": 1e-05,
+   "atol": 1e-05
+  },
+  "log_det_hessian": {
+   "rtol": 1e-06,
+   "atol": 1e-06
+  },
+  "laplace_subject": {
+   "rtol": 1e-06,
+   "atol": 1e-06
+  },
+  "objective_total": {
+   "rtol": 1e-05,
+   "atol": 1e-06,
+   "_doc": "Raw FeRx agq_population_nll n=1 total. It includes FeRx's relative proposal jitter (agq.rs build_proposal: Lambda_ii = max(1e-6|H_ii|, 1e-10)), a systematic offset of ~0.5e-6*d per subject that FeRx's own tests document, so this pair is a documented-gap check; the exact comparison is objective_total_jitter_removed."
+  },
+  "population_gradient": {
+   "rtol": 1e-05,
+   "atol": 1e-06,
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ]
+  },
+  "observed_negative_hessian": {
+   "rtol": 0.001,
+   "atol": 0.001,
+   "pairs": [
+    [
+     "ferx",
+     "mantra"
+    ]
+   ]
+  },
+  "objective_total_jitter_removed": {
+   "rtol": 2.5e-07,
+   "atol": 2.5e-07,
+   "_doc": "FeRx's agq_population_nll n=1 minus its documented proposal jitter (0.5*(log|H+L|-log|H|), L=diag(max(1e-6|H_ii|,1e-10)), from FeRx's own mode Hessian). Measured worst gated disagreement with MANTRA's exact one-node Laplace total is 4.5e-8 relative (oral_with_lagtime_additive) across 11 gated cases, versus up to 7.8e-6 for the raw total; tolerance is >=5x that. The 100-10000x drop from raw to jitter-removed is the evidence for the jitter being the whole gap."
   }
+ },
+ "pairs": [
+  [
+   "mantra",
+   "analytic"
+  ],
+  [
+   "ferx",
+   "analytic"
+  ],
+  [
+   "ferx",
+   "mantra"
+  ]
+ ],
+ "gated_objective_id": "laplace_exact_hessian_n1",
+ "_pairs_doc": "A quantity is gated only on its declared pairs (default: `pairs`); a row missing from a declared pair is a failure. focei_gauss_newton and agq_exact_hessian_nK rows are reported as approximation arms, never gated against the exact one-node objective.",
+ "_fd_doc": "score/hessian/population-gradient/observed-Hessian tolerances on the FeRx side are finite-difference floors (FeRx exposes none of them); the step-size sweep in README.md justifies each. MANTRA's are exact. log_det/laplace_subject use FeRx's FD conditional Hessian (sweep optimum ~5e-9 relative on H, up to ~1e-7 on log|H| for the dense-omega case); observed-Hessian is a fourth-order FD of FeRx's objective with an inner re-solve per evaluation. The ODE class admits 1e-3 on score/Hessian (measured MANTRA-vs-analytical-twin error 1.5e-5, FeRx-tight 2.6e-4).",
+ "class_overrides": {
+  "ode": {
+   "_doc": "generic_ode cases: MANTRA's diffsol solver runs at a fixed rtol 1e-8 and FeRx at the case's declared ode_reltol, so Q/score/Hessian carry solver error. Set at >=5x the worst MANTRA-vs-exact-analytical-twin error measured in reports/ferx_precision_sweeps.json (Q 1.1e-7 rel, score 1.5e-5 rel).",
+   "q_at_eta": {
+    "rtol": 5e-07,
+    "atol": 1e-06
+   },
+   "mode_q": {
+    "rtol": 5e-07,
+    "atol": 1e-06
+   },
+   "mode_eta": {
+    "rtol": 1e-05,
+    "atol": 1e-06
+   },
+   "score": {
+    "rtol": 0.001,
+    "atol": 0.001
+   },
+   "hessian": {
+    "rtol": 0.001,
+    "atol": 0.001
+   },
+   "log_det_hessian": {
+    "rtol": 1e-06,
+    "atol": 1e-06
+   },
+   "laplace_subject": {
+    "rtol": 1e-06,
+    "atol": 1e-06
+   },
+   "population_gradient": {
+    "rtol": 0.0001,
+    "atol": 0.0001
+   },
+   "observed_negative_hessian": {
+    "rtol": 0.01,
+    "atol": 0.01
+   }
+  },
+  "ode_nonlinear": {
+   "_doc": "Nonlinear generic_ode (Michaelis-Menten) with MANTRA's tsit45 stepper (the default bdf is 100-200x less accurate, see the ungated default-solver arm). Derived from reports/mm_ode_oracle.json (SciPy DOP853, rtol 1e-12) at >=5x the worst measured MANTRA error: Q 6.2e-7 relative -> 4e-6; score at the mode points 9.9e-5 (MANTRA's exact derivative of its discretised map vs the true derivative) -> 5e-4; Hessian 3.8e-8 -> 1e-6. Population-level quantities have no independent oracle for this model and keep the 'ode' class values.",
+   "q_at_eta": {
+    "rtol": 4e-06,
+    "atol": 1e-06
+   },
+   "mode_q": {
+    "rtol": 4e-06,
+    "atol": 1e-06
+   },
+   "mode_eta": {
+    "rtol": 1e-05,
+    "atol": 1e-06
+   },
+   "score": {
+    "rtol": 0.0005,
+    "atol": 0.0005
+   },
+   "hessian": {
+    "rtol": 1e-06,
+    "atol": 1e-06
+   },
+   "log_det_hessian": {
+    "rtol": 1e-06,
+    "atol": 1e-06
+   },
+   "laplace_subject": {
+    "rtol": 4e-06,
+    "atol": 1e-06
+   },
+   "population_gradient": {
+    "rtol": 0.0001,
+    "atol": 0.0001
+   },
+   "observed_negative_hessian": {
+    "rtol": 0.01,
+    "atol": 0.01
+   }
+  },
+  "fd_noisy": {
+   "_doc": "three_cpt_iv: FeRx's analytic three-compartment objective has an evaluation noise of ~1e-7, so its chart-FD population gradient scatters by ~2.4e-5 across steps h in [5e-4, 5e-3] with no trend (log_TVV3 at init: 2.084185..2.084208; MANTRA's exact value 2.084209 lies inside). The absolute tolerance is >=4x that measured scatter range.",
+   "population_gradient": {
+    "rtol": 1e-05,
+    "atol": 0.0001
+   }
+  }
+ }
 }

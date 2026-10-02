@@ -1,0 +1,186 @@
+[
+  {
+    "id": "init_eta0",
+    "eta": "zero",
+    "mantra": {
+      "parameters": {
+        "TVCL": 5.0,
+        "TVV": 50.0,
+        "PROP_ERR": 0.04
+      },
+      "covariance": [
+        [
+          0.09,
+          0.0
+        ],
+        [
+          0.0,
+          0.04
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        5.0,
+        50.0
+      ],
+      "omega": [
+        [
+          0.09,
+          0.0
+        ],
+        [
+          0.0,
+          0.04
+        ]
+      ],
+      "sigma": [
+        0.04
+      ],
+      "eta": "zero",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    }
+  },
+  {
+    "id": "init_mode",
+    "eta": "mode",
+    "mantra": {
+      "parameters": {
+        "TVCL": 5.0,
+        "TVV": 50.0,
+        "PROP_ERR": 0.04
+      },
+      "covariance": [
+        [
+          0.09,
+          0.0
+        ],
+        [
+          0.0,
+          0.04
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        5.0,
+        50.0
+      ],
+      "omega": [
+        [
+          0.09,
+          0.0
+        ],
+        [
+          0.0,
+          0.04
+        ]
+      ],
+      "sigma": [
+        0.04
+      ],
+      "eta": "mode",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    }
+  },
+  {
+    "id": "perturbed_eta0",
+    "eta": "zero",
+    "mantra": {
+      "parameters": {
+        "TVCL": 6.0,
+        "TVV": 42.0,
+        "PROP_ERR": 0.07
+      },
+      "covariance": [
+        [
+          0.12,
+          0.0
+        ],
+        [
+          0.0,
+          0.06
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        6.0,
+        42.0
+      ],
+      "omega": [
+        [
+          0.12,
+          0.0
+        ],
+        [
+          0.0,
+          0.06
+        ]
+      ],
+      "sigma": [
+        0.07
+      ],
+      "eta": "zero",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    }
+  },
+  {
+    "id": "perturbed_mode",
+    "eta": "mode",
+    "mantra": {
+      "parameters": {
+        "TVCL": 6.0,
+        "TVV": 42.0,
+        "PROP_ERR": 0.07
+      },
+      "covariance": [
+        [
+          0.12,
+          0.0
+        ],
+        [
+          0.0,
+          0.06
+        ]
+      ]
+    },
+    "ferx": {
+      "theta": [
+        6.0,
+        42.0
+      ],
+      "omega": [
+        [
+          0.12,
+          0.0
+        ],
+        [
+          0.0,
+          0.06
+        ]
+      ],
+      "sigma": [
+        0.07
+      ],
+      "eta": "mode",
+      "agq_nodes": [
+        3,
+        5,
+        9
+      ]
+    }
+  }
+]

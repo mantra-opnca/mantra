@@ -31,10 +31,13 @@ def summarize(rows, tol):
     tools_in_case = collections.defaultdict(set)
     for r in rows:
         tools_in_case[r["case"]].add(r["tool"])
+    errored = {r["case"] for r in rows if r["quantity"] == "evaluation_error"}
     for case, tools in tools_in_case.items():
+        if case in errored:
+            continue  # MANTRA refused to evaluate: reported under evaluation_errors, never silently gated
         assert {"mantra", "ferx"} <= tools, f"{case}: both tools must have rows, got {sorted(tools)}"
-    known = {(f["case"], pt, f["quantity"], tuple(f["pair"]))
-             for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for pt in f["points"]}
+    known = {(t["case"], pt, f["quantity"], tuple(f["pair"]))
+             for f in json.loads((ferx / "known_findings.json").read_text())["findings"] for t in f["targets"] for pt in t["points"]}
     gated, classes = {}, {}
     for m in (ferx / "cases").glob("*/mapping.json"):
         mj = json.loads(m.read_text())
@@ -88,6 +91,7 @@ if __name__ == "__main__":
     ]
     report = {
         "approximation_arms": arms,
+        "evaluation_errors": [{k: r[k] for k in ("case", "point", "tool", "reason")} for r in rows if r["quantity"] == "evaluation_error"],
         "schema": "mantra.ferx-fixed-point-report/v1",
         "n_rows": len(rows), "n_cells": len(cells),
         "n_failed": sum(not c["pass"] and c["gated"] and not c["known_finding"] for c in cells),

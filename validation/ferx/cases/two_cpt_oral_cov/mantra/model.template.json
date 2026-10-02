@@ -1,0 +1,337 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "ferx-two_cpt_oral_cov",
+    "parameters": [
+      {
+        "id": "TVCL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVV1",
+        "value": 40.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVQ",
+        "value": 8.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVV2",
+        "value": 80.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVKA",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "THETA_WT",
+        "value": 0.6,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "THETA_CRCL",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PROP_ERR",
+        "value": 0.04,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V1",
+          "ETA_Q",
+          "ETA_V2",
+          "ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.15,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.15,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.08,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.2
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVCL"
+            },
+            {
+              "op": "pow",
+              "base": {
+                "op": "divide",
+                "numerator": {
+                  "op": "covariate",
+                  "id": "WT"
+                },
+                "denominator": {
+                  "op": "constant",
+                  "value": 70.0
+                }
+              },
+              "exponent": {
+                "op": "fixed",
+                "id": "THETA_WT"
+              }
+            },
+            {
+              "op": "pow",
+              "base": {
+                "op": "divide",
+                "numerator": {
+                  "op": "covariate",
+                  "id": "CRCL"
+                },
+                "denominator": {
+                  "op": "constant",
+                  "value": 100.0
+                }
+              },
+              "exponent": {
+                "op": "fixed",
+                "id": "THETA_CRCL"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V1_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVV1"
+            },
+            {
+              "op": "pow",
+              "base": {
+                "op": "divide",
+                "numerator": {
+                  "op": "covariate",
+                  "id": "WT"
+                },
+                "denominator": {
+                  "op": "constant",
+                  "value": 70.0
+                }
+              },
+              "exponent": {
+                "op": "fixed",
+                "id": "THETA_WT"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V1"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Q_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVQ"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_Q"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V2_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVV2"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V2"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVKA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "central_clearance": "CL_i",
+        "central_volume": "V1_i",
+        "peripherals": [
+          {
+            "clearance": "Q_i",
+            "volume": "V2_i"
+          }
+        ],
+        "dosing": {
+          "mode": "depot",
+          "depots": [
+            {
+              "rate_constant": "KA_i",
+              "dosing": "bolus"
+            }
+          ]
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_ERR"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.mammillary",
+    "route.extravascular_first_order",
+    "iiv.lognormal",
+    "covariates.numeric"
+  ],
+  "extensions": {}
+}

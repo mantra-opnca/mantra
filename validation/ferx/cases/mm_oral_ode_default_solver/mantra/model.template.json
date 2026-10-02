@@ -1,0 +1,244 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "ferx-mm_oral_ode_default_solver",
+    "parameters": [
+      {
+        "id": "TVVMAX",
+        "value": 3.5,
+        "unit": {
+          "symbol": "mg/L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVKM",
+        "value": 5.5,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVV",
+        "value": 11.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "TVKA",
+        "value": 1.3,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PROP_ERR",
+        "value": 0.04,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_VMAX",
+          "ETA_V"
+        ],
+        "covariance": [
+          [
+            0.25,
+            0.0
+          ],
+          [
+            0.0,
+            0.2
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "VMAX_i",
+        "unit": {
+          "symbol": "mg/L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVVMAX"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_VMAX"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KM_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "TVKM"
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "TVV"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "TVKA"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Depot",
+          "Central"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "Depot"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "divide",
+              "numerator": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KA_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Depot"
+                  }
+                ]
+              },
+              "denominator": {
+                "op": "individual",
+                "id": "V_i"
+              }
+            },
+            "right": {
+              "op": "divide",
+              "numerator": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "VMAX_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Central"
+                  }
+                ]
+              },
+              "denominator": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "individual",
+                    "id": "KM_i"
+                  },
+                  {
+                    "op": "state",
+                    "id": "Central"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Depot"
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_ERR"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode",
+    "route.extravascular_first_order",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

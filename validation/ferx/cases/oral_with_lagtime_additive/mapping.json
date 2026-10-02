@@ -1,0 +1,117 @@
+{
+  "case": "oral_with_lagtime_additive",
+  "tier": 3,
+  "gated": true,
+  "mantra_ode_solver": null,
+  "fd_chart_scale": 0.2,
+  "fd_chart_hessian_scale": 0.2,
+  "ferx_fd_scale": null,
+  "tolerance_class": "default",
+  "mantra_modification": "none (default RuntimePolicy)",
+  "ferx_modification": "residual model changed from proportional(PROP_ERR) to additive(ADD_ERR) because pre-lag predictions are exactly 0 and a proportional sd is then 0 (MANTRA refuses, FeRx floors the variance at 1e-12: see oral_with_lagtime); the comparison point uses TVLAGTIME=0.55 because at the upstream 0.5 and eta=0 the individual lag equals the observation time 0.5, where the prediction (t-lag)+ has a kink and no second derivative; verbatim file hash is under upstream.files",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "examples/oral_with_lagtime.ferx": "b7e0d5547caefd7b420802eea19f7148e0c74adfd8cdc80e70cf8ed8f8c1815a",
+      "data/one_cpt_oral_lagtime.csv": "59be53ca0da6f3dda484ab7964a4a9b1bb2d576b2e353d51e4c98350744fc54b"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "TVKA",
+      "natural_scale": "log",
+      "unit": "1/h",
+      "mantra": "TVKA",
+      "ferx": {
+        "theta": 2
+      }
+    },
+    {
+      "name": "TVLAGTIME",
+      "natural_scale": "log",
+      "unit": "h",
+      "mantra": "TVLAGTIME",
+      "ferx": {
+        "theta": 3
+      }
+    },
+    {
+      "name": "ADD_ERR",
+      "form": "sd",
+      "mantra": "ADD_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_LAGTIME"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_LAGTIME"
+    ]
+  },
+  "residual_error": "additive: sd = ADD_ERR (FeRx additive(SD) / MANTRA additive_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 AMT -> extravascular dose event; lag is an individual parameter with IIV; additive error replaces proportional, and the comparison point TVLAGTIME is 0.55 rather than the upstream 0.5 (declared modifications, see ferx_modification); fd_chart_scale=0.2 keeps the chart-FD stencil of FeRx's objective (+-1.6% of lag) inside the 2.4-3% distance of the nearest subject mode to a prediction kink",
+    "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "lag is an individual parameter with IIV; additive error replaces proportional, and the comparison point TVLAGTIME is 0.55 rather than the upstream 0.5 (declared modifications, see ferx_modification); fd_chart_scale=0.2 keeps the chart-FD stencil of FeRx's objective (+-1.6% of lag) inside the 2.4-3% distance of the nearest subject mode to a prediction kink",
+  "covariates": "none",
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

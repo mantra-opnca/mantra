@@ -7,6 +7,7 @@ Usage: run_ferx_fixed_point.py REPO_ROOT CASE [CASE...]
 """
 import copy
 import json
+import os
 import math
 import subprocess
 import sys
@@ -22,8 +23,8 @@ MANTRA_BIN = root / "target/release/examples/ferx_fixed_point"
 LOG2PI = math.log(2 * math.pi)
 
 
-def sh(cmd):
-    out = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+def sh(cmd, env=None):
+    out = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env)
     if out.returncode != 0:
         raise RuntimeError(f"{cmd}: {out.stderr[-2000:]}")
     return json.loads(out.stdout)
@@ -42,18 +43,29 @@ def mantra_model(template, point):
 def run_mantra(case, template, point, tmp):
     path = Path(tmp) / f"{point['id']}.model.json"
     path.write_text(json.dumps(mantra_model(template, point)))
-    return sh([MANTRA_BIN, path, case / "mantra/events.json", point["eta"]])
+    solver = json.loads((case / "mapping.json").read_text()).get("mantra_ode_solver")
+    env = {**os.environ, "MANTRA_ODE_SOLVER": solver} if solver else None
+    return sh([MANTRA_BIN, path, case / "mantra/events.json", point["eta"]], env=env)
 
 
 def run_ferx(case, ferx_point, tmp, tag):
     path = Path(tmp) / f"{tag}.ferx.point.json"
     path.write_text(json.dumps(ferx_point))
-    return sh([FERX_BIN, case / "ferx/model.ferx", case / "ferx/data.csv", path])
+    scale = json.loads((case / "mapping.json").read_text()).get("ferx_fd_scale")
+    env = {**os.environ, "FERX_FD_SCALE": str(scale)} if scale else None
+    return sh([FERX_BIN, case / "ferx/model.ferx", case / "ferx/data.csv", path], env=env)
+
+
+WARM_START = None  # MANTRA's conditional modes at the base point, set per point by rows_for_point
 
 
 def ferx_objective(case, ferx_point, tmp, tag, n_obs_total):
-    out = run_ferx(case, {**ferx_point, "eta": "mode", "agq_nodes": []}, tmp, tag)
-    v = next(o["value"] for o in out["objectives"] if o["objective_id"] == "laplace_exact_hessian_n1")
+    """FeRx's exact one-node Laplace objective; its mode search is warm-started at MANTRA's mode
+    (FD stencils only), so that one subject's cold start landing elsewhere cannot corrupt a derivative."""
+    out = run_ferx(case, {**ferx_point, "eta": "mode", "agq_nodes": [], "ebe_start": WARM_START}, tmp, tag)
+    o = next(o for o in out["objectives"] if o["objective_id"] == "laplace_exact_hessian_n1")
+    # Unavailable only when FeRx's FD Hessian at its own mode is not positive definite (as-shipped ODE arm).
+    v = o["value_jitter_removed"] if o["value_jitter_removed"] is not None else o["value"]
     return v + 0.5 * n_obs_total * LOG2PI
 
 
@@ -82,7 +94,14 @@ def rows_for_point(case, template, mapping, point, tmp):
         rows.append({**base, "tool": tool, "objective_id": objective_id, "quantity": quantity,
                      "subject": subject, "index": index, "value": value, **extra})
 
-    mt = run_mantra(case, template, point, tmp)
+    try:
+        mt = run_mantra(case, template, point, tmp)
+    except RuntimeError as e:
+        # An explicit MANTRA refusal is a recorded outcome, never a skipped point.
+        add("mantra", "laplace_exact_hessian_n1", "evaluation_error", None, reason=str(e).splitlines()[-2][:400])
+        return rows
+    global WARM_START
+    WARM_START = {str(m["subject"]): m["mode"]["eta"] for m in mt["subjects"]}
     fpoint = copy.deepcopy(point["ferx"])
     # Both tools are evaluated at the same eta: MANTRA's own eta (zero, or its conditional mode).
     fpoint["eta"] = {str(m["subject"]): m["eta"] for m in mt["subjects"]}
@@ -127,6 +146,12 @@ def rows_for_point(case, template, mapping, point, tmp):
     fobj = next(o["value"] for o in fx["objectives"] if o["objective_id"] == oid)
     add("ferx", oid, "objective_total", fobj + 0.5 * n_obs_total * LOG2PI,
         normalization_offset=0.5 * n_obs_total * LOG2PI)
+    fjr = next(o["value_jitter_removed"] for o in fx["objectives"] if o["objective_id"] == oid)
+    jc = next(o["jitter_correction"] for o in fx["objectives"] if o["objective_id"] == oid)
+    add("mantra", oid, "objective_total_jitter_removed", mobj)
+    add("ferx", oid, "objective_total_jitter_removed", None if fjr is None else fjr + 0.5 * n_obs_total * LOG2PI, jitter_correction=jc,
+        **({"unavailable_reason": "FD Hessian at FeRx's mode is not positive definite for some subject"} if fjr is None else {}),
+        note="agq_population_nll n=1 minus the sum over subjects of 0.5*(log|H+L| - log|H|), L = diag(max(1e-6|H_ii|, 1e-10)): the relative jitter FeRx's build_proposal factors")
     gn = next(o["value"] for o in fx["objectives"] if o["objective_id"] == "focei_gauss_newton")
     add("ferx", "focei_gauss_newton", "objective_total", gn + 0.5 * n_obs_total * LOG2PI,
         note="named approximation-difference arm, never pooled with the exact-Hessian objective")
@@ -152,6 +177,7 @@ def rows_for_point(case, template, mapping, point, tmp):
             add("analytic", oid, "laplace_subject", r["laplace"], sid)
             tot += r["marginal_nll"]
         add("analytic", oid, "objective_total", tot, note="exact Gaussian marginal")
+        add("analytic", oid, "objective_total_jitter_removed", tot, note="exact Gaussian marginal")
 
     # Population gradient and fixed-effect observed Hessian of the declared objective, by central
     # differences of FeRx's own objective (it exposes neither), mapped into MANTRA's chart.
@@ -159,7 +185,7 @@ def rows_for_point(case, template, mapping, point, tmp):
     if "gradient" in pg:
         g = pg["gradient"]["gradient"]
         for name, mval in zip(g["parameters"], g["values"]):
-            fval = ferx_chart_derivative(case, mapping, point, name, tmp, n_obs_total)
+            fval = ferx_chart_derivative(case, mapping, point, name, tmp, n_obs_total, h=1e-2 * mapping.get("fd_chart_scale", 0.5))
             add("mantra", oid, "population_gradient", mval, None, name, chart=g["chart"])
             add("ferx", oid, "population_gradient", fval, None, name, chart=g["chart"],
                 gradient_source="central_fd_of_agq_population_nll")
@@ -169,7 +195,7 @@ def rows_for_point(case, template, mapping, point, tmp):
                 add("mantra", oid, "observed_negative_hessian", oh["values"][a_i][b_i], None, [pa, pb],
                     chart=oh["chart"])
                 if b_i <= a_i:
-                    fval = ferx_chart_hessian(case, mapping, point, pa, pb, tmp, n_obs_total)
+                    fval = ferx_chart_hessian(case, mapping, point, pa, pb, tmp, n_obs_total, h=2e-2 * mapping.get("fd_chart_hessian_scale", mapping.get("fd_chart_scale", 0.5)))
                     for idx in ([pa, pb], [pb, pa]) if a_i != b_i else ([pa, pb],):
                         add("ferx", oid, "observed_negative_hessian", fval, None, idx, chart=oh["chart"],
                             hessian_source="fourth_order_fd_of_agq_population_nll")

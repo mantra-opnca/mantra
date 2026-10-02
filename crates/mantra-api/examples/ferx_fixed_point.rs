@@ -13,11 +13,14 @@ use std::fs;
 
 use mantra_data::compile_event_document;
 use mantra_data::load_event_document;
+use mantra_engine::covariates::resolve_subject_covariates;
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_population};
 use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient, population_observed_hessian,
 };
-use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_model::{
+    load_model_package, GenericOdeSolverMethod, GenericOdeSolverPolicy, RuntimePolicy,
+};
 use serde_json::json;
 
 fn main() {
@@ -44,7 +47,23 @@ fn main() {
         .document;
     let population = compile_event_document(&document).expect("compile events");
 
-    let policy = RuntimePolicy::default();
+    let mut policy = RuntimePolicy::default();
+    // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4 applies one stepper at every derivative order.
+    if let Ok(name) = std::env::var("MANTRA_ODE_SOLVER") {
+        let method = match name.as_str() {
+            "bdf" => GenericOdeSolverMethod::Bdf,
+            "tsit45" => GenericOdeSolverMethod::Tsit45,
+            "esdirk34" => GenericOdeSolverMethod::Esdirk34,
+            "rodas4" => GenericOdeSolverMethod::Rodas4,
+            other => panic!("unknown MANTRA_ODE_SOLVER {other}"),
+        };
+        policy.generic_ode_solver = GenericOdeSolverPolicy {
+            value_only: method,
+            first_order: method,
+            second_order: method,
+            higher_order: method,
+        };
+    }
     let evaluation = evaluate_population(&plan, &population, &policy).expect("evaluate population");
     let mut subjects = Vec::new();
     for (subject, evaluated) in population.subjects.iter().zip(&evaluation.subjects) {
@@ -53,9 +72,17 @@ fn main() {
         } else {
             vec![0.0; evaluated.eta.len()]
         };
-        let (q, score, hessian) =
-            conditional_nll_gradient_hessian(&plan, subject, &eta, policy.generic_ode_solver)
-                .expect("conditional nll gradient hessian");
+        // Time-invariant covariates resolve per subject, as in `evaluate_population`.
+        let subject_plan = plan
+            .with_covariates(&resolve_subject_covariates(subject))
+            .expect("bind subject covariates");
+        let (q, score, hessian) = conditional_nll_gradient_hessian(
+            &subject_plan,
+            subject,
+            &eta,
+            policy.generic_ode_solver,
+        )
+        .expect("conditional nll gradient hessian");
         subjects.push(json!({
             "subject": evaluated.subject,
             "n_records": subject.events.len(),

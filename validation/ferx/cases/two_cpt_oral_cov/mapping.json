@@ -1,0 +1,153 @@
+{
+  "case": "two_cpt_oral_cov",
+  "tier": 3,
+  "gated": true,
+  "mantra_ode_solver": null,
+  "fd_chart_scale": 0.5,
+  "fd_chart_hessian_scale": 0.5,
+  "ferx_fd_scale": null,
+  "tolerance_class": "default",
+  "mantra_modification": "none (default RuntimePolicy)",
+  "ferx_modification": "none (verbatim upstream file)",
+  "upstream": {
+    "repo": "FeRx-NLME/ferx-core",
+    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "license": "MIT (ferx-core LICENSE)",
+    "files": {
+      "examples/two_cpt_oral_cov.ferx": "acafd3804c2bbf63ac3a70e3ca82ee85aeb6f07dc62ddbb283661d799bdffa32",
+      "data/two_cpt_oral_cov.csv": "d7c03b6285d9c6a5696fd36280fd4e0f1ba8a244e3aa4967414ca13c9d8a6fc9"
+    }
+  },
+  "mantra_artifacts": {
+    "model_template": "mantra/model.template.json",
+    "events": "mantra/events.json"
+  },
+  "ferx_artifacts": {
+    "model": "ferx/model.ferx",
+    "data": "ferx/data.csv"
+  },
+  "parameters": [
+    {
+      "name": "TVCL",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVCL",
+      "ferx": {
+        "theta": 0
+      }
+    },
+    {
+      "name": "TVV1",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV1",
+      "ferx": {
+        "theta": 1
+      }
+    },
+    {
+      "name": "TVQ",
+      "natural_scale": "log",
+      "unit": "L/h",
+      "mantra": "TVQ",
+      "ferx": {
+        "theta": 2
+      }
+    },
+    {
+      "name": "TVV2",
+      "natural_scale": "log",
+      "unit": "L",
+      "mantra": "TVV2",
+      "ferx": {
+        "theta": 3
+      }
+    },
+    {
+      "name": "TVKA",
+      "natural_scale": "log",
+      "unit": "1/h",
+      "mantra": "TVKA",
+      "ferx": {
+        "theta": 4
+      }
+    },
+    {
+      "name": "THETA_WT",
+      "natural_scale": "identity",
+      "unit": "1",
+      "mantra": "THETA_WT",
+      "ferx": {
+        "theta": 5
+      }
+    },
+    {
+      "name": "THETA_CRCL",
+      "natural_scale": "identity",
+      "unit": "1",
+      "mantra": "THETA_CRCL",
+      "ferx": {
+        "theta": 6
+      }
+    },
+    {
+      "name": "PROP_ERR",
+      "form": "sd",
+      "mantra": "PROP_ERR",
+      "ferx": {
+        "sigma": 0
+      }
+    }
+  ],
+  "omega": {
+    "form": "variance/covariance",
+    "random_effect_order": [
+      "ETA_CL",
+      "ETA_V1",
+      "ETA_Q",
+      "ETA_V2",
+      "ETA_KA"
+    ],
+    "structure": "diagonal",
+    "ferx_omega_order": [
+      "ETA_CL",
+      "ETA_V1",
+      "ETA_Q",
+      "ETA_V2",
+      "ETA_KA"
+    ]
+  },
+  "residual_error": "proportional: sd = PROP_ERR * pred (FeRx proportional(SD) / MANTRA proportional_normal)",
+  "record_mapping": {
+    "observation": "EVID=0, MDV=0, numeric DV -> observation",
+    "dose": "EVID=1 AMT -> extravascular dose event; allometric WT and CRCL power covariates on CL; WT on V1",
+    "missing": "MDV=1 observation rows -> missing_observation records (kept in the document; FeRx skips MDV=1 rows)",
+    "censored": "none",
+    "excluded": "none",
+    "aggregate": "none"
+  },
+  "event_semantics": "allometric WT and CRCL power covariates on CL; WT on V1",
+  "covariates": [
+    "WT",
+    "CRCL"
+  ],
+  "objective": {
+    "objective_id": "laplace_exact_hessian_n1",
+    "normalization": {
+      "mantra": "full negative log joint density, all 2*pi constants included",
+      "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"
+    }
+  },
+  "constructs": {
+    "exact": [
+      "structure",
+      "omega",
+      "sigma",
+      "events",
+      "objective"
+    ],
+    "transformed": [],
+    "unsupported": [],
+    "rejected": []
+  }
+}

@@ -3,11 +3,30 @@
   "findings": [
     {
       "id": "mantra-generic-ode-mode-not-converged",
-      "case": "warfarin_ode_laplace",
-      "points": ["perturbed_eta0", "perturbed_mode"],
       "quantity": "mode_converged",
-      "pair": ["ferx", "mantra"],
-      "summary": "On the generic_ode warfarin twin at the perturbed parameter point, MANTRA's default RuntimePolicy conditional-mode search reports converged=false for subjects 4 and 7 (final gradient norm ~1.5e-5, diffsol rtol 1e-8), while the exact analytical twin converges everywhere. FeRx converges on all subjects. Not yet triaged against existing issues."
+      "pair": [
+        "ferx",
+        "mantra"
+      ],
+      "summary": "MANTRA's default RuntimePolicy conditional-mode search reports converged=false on generic_ode models while FeRx converges on every subject and MANTRA's exact analytical twin converges everywhere: warfarin_ode_laplace at the perturbed point (subjects 4 and 7, final gradient norm ~1.5e-5, diffsol rtol 1e-8) and mm_oral_ode (Michaelis-Menten, tsit45 stepper) at all four points (subject 15 at the init parameters, subject 4 at the perturbed; gradient norm up to 1.6e-5). The failures are not stepper-specific (bdf and tsit45) and not specific to the nonlinear model. Not yet triaged against existing issues.",
+      "targets": [
+        {
+          "case": "warfarin_ode_laplace",
+          "points": [
+            "perturbed_eta0",
+            "perturbed_mode"
+          ]
+        },
+        {
+          "case": "mm_oral_ode",
+          "points": [
+            "init_eta0",
+            "init_mode",
+            "perturbed_eta0",
+            "perturbed_mode"
+          ]
+        }
+      ]
     }
   ]
 }

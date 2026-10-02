@@ -30,6 +30,12 @@ struct Point {
     eta: Option<serde_json::Value>,
     #[serde(default)]
     agq_nodes: Vec<usize>,
+    /// Optional warm start for FeRx's own conditional-mode search, an object keyed by subject id.
+    /// Absent means FeRx's cold start (what a user of `find_ebe` gets). The runner warm-starts
+    /// only the finite-difference stencils, so that a cold-start landing in a different
+    /// stationary point of one subject cannot corrupt a chart derivative; the point-level
+    /// comparison stays cold-started and reports that failure instead.
+    ebe_start: Option<serde_json::Value>,
 }
 
 fn fd_gradient_hessian(f: &dyn Fn(&[f64]) -> f64, x: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>, Vec<f64>) {
@@ -106,9 +112,14 @@ fn main() {
     let ebe_tol: f64 = std::env::var("FERX_EBE_TOL").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-10);
     let mut subjects = Vec::new();
     let mut eta_hats: Vec<DVector<f64>> = Vec::new();
+    let mut jitter_correction = 0.0_f64;
     for (si, s) in run.population.subjects.iter().enumerate() {
         let q = params.omega.matrix.nrows();
-        let ebe = find_ebe(model, s, &params, 200, ebe_tol, None, None, 0);
+        let start: Option<Vec<f64>> = match &point.ebe_start {
+            Some(serde_json::Value::Object(map)) => Some(serde_json::from_value(map[&s.id].clone()).unwrap()),
+            _ => None,
+        };
+        let ebe = find_ebe(model, s, &params, 200, ebe_tol, start.as_deref(), None, 0);
         let eta: Vec<f64> = match &point.eta {
             Some(serde_json::Value::String(m)) if m == "mode" => ebe.eta.iter().cloned().collect(),
             Some(serde_json::Value::Array(rows)) => serde_json::from_value(rows[si].clone()).unwrap(),
@@ -131,11 +142,25 @@ fn main() {
                      "hard_reject": ebe.hard_reject},
         }));
         eta_hats.push(ebe.eta.clone());
+        // FeRx's `build_proposal` factors H + diag(max(1e-6 |H_ii|, 1e-10)) (agq.rs, documented in its
+        // own tests as a systematic offset). Remove exactly that term using FeRx's own mode Hessian.
+        let mut jittered = h_mode_m.clone();
+        for i in 0..q {
+            jittered[(i, i)] += (1e-6 * h_mode_m[(i, i)].abs()).max(1e-10);
+        }
+        if let (Some(a), Some(b)) = (logdet(&jittered), logdet(&h_mode_m)) {
+            jitter_correction += 0.5 * (a - b);
+        } else {
+            jitter_correction = f64::NAN;
+        }
     }
     let kappas: Vec<Vec<DVector<f64>>> = vec![Vec::new(); eta_hats.len()];
+    let laplace_n1 = agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, 1, HessianAnchor::Exact);
     let mut objectives = vec![json!({
         "objective_id": "laplace_exact_hessian_n1",
-        "value": agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, 1, HessianAnchor::Exact)})];
+        "value": laplace_n1,
+        "jitter_correction": jitter_correction,
+        "value_jitter_removed": laplace_n1 - jitter_correction})];
     objectives.push(json!({
         "objective_id": "focei_gauss_newton",
         "value": agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, 1, HessianAnchor::GaussNewton)}));

@@ -1,0 +1,15 @@
+{
+  "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+  "rejected": [
+    {
+      "upstream": "examples/zero_order_absorption.ferx",
+      "tier": 3,
+      "reason": "ships no dataset: the fixture has a [simulation] block and FeRx draws its own data, so there is no shared record set to compare on. A port would need a MANTRA-simulated dataset, which tests nothing about FeRx's likelihood. Not ported."
+    },
+    {
+      "upstream": "examples/one_cpt_transit.ferx",
+      "tier": 3,
+      "reason": "[simulation]-only fixture with no committed dataset; same reason as zero_order_absorption. data/transit_oral.csv exists but belongs to a different fixture with a different transit parameterization (MTT/N versus KTR), so it is not paired here."
+    }
+  ]
+}
