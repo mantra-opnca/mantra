@@ -1,0 +1,62 @@
+{
+  "case": "warfarin_ode_laplace",
+  "optimizer": "rtr",
+  "threads": 1,
+  "solver_policy": "default (bdf at every order)",
+  "fit_wall_seconds_with_sampler_attached": 104.82872720900001,
+  "iterations": 28,
+  "converged": true,
+  "sample_window_seconds": 60,
+  "sampled_solve_samples": 10232,
+  "by_order": [
+    {
+      "order": "value",
+      "solves": 92756,
+      "steps": 32955463,
+      "mean_steps_per_solve": 355.291981111734,
+      "mean_augmented_state_width": 2.0,
+      "error_test_failures": 34281,
+      "sampled_time_share": 0.17064112587959343,
+      "cost_per_step_vs_value": 1.0
+    },
+    {
+      "order": "first",
+      "solves": 880,
+      "steps": 382771,
+      "mean_steps_per_solve": 434.9670454545454,
+      "mean_augmented_state_width": 14.0,
+      "error_test_failures": 3208,
+      "sampled_time_share": 0.04749804534792807,
+      "cost_per_step_vs_value": 23.96516484634955
+    },
+    {
+      "order": "second",
+      "solves": 7285,
+      "steps": 3088558,
+      "mean_steps_per_solve": 423.9612903225806,
+      "mean_augmented_state_width": 28.38846945778998,
+      "error_test_failures": 58182,
+      "sampled_time_share": 0.23573103987490227,
+      "cost_per_step_vs_value": 14.740245618108254
+    },
+    {
+      "order": "higher",
+      "solves": 290,
+      "steps": 150490,
+      "mean_steps_per_solve": 518.9310344827586,
+      "mean_augmented_state_width": 310.0,
+      "error_test_failures": 7433,
+      "sampled_time_share": 0.5461297888975762,
+      "cost_per_step_vs_value": 700.8610636487437
+    }
+  ],
+  "self_time_by_family": {
+    "jet tensor indexing/products": 0.519852441510533,
+    "allocation": 0.18124453936511017,
+    "other": 0.18124453936511017,
+    "tape execution": 0.06601300844578196,
+    "solver / linear algebra": 0.05164547131346471
+  },
+  "subject_evaluations": 1170,
+  "mean_conditional_mode_iterations": 5.798290598290598
+}

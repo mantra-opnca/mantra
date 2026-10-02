@@ -1,0 +1,14 @@
+{
+  "issue": 253,
+  "hypothesis": "H6 tolerance policy",
+  "case": "warfarin_ode_laplace",
+  "protocol": "rtr, 1 thread, max 300 iterations, default solver policy (bdf at every order), from the case starting point; throwaway build with rtol read from an env var and atol = 1e-2 * rtol at all ode.rs sites; one run per row (wall seconds are single runs)",
+  "reference": "rtol 1e-8",
+  "rows": [
+    {"rtol": 1e-4, "converged": false, "iterations": 81,  "objective": -43.366906, "max_rel_param_dev_vs_ref": 1.3e-2, "bdf_steps": 90376827,  "wall_seconds": 141},
+    {"rtol": 1e-5, "converged": false, "iterations": 300, "objective": -43.372458, "max_rel_param_dev_vs_ref": 3.4e-4, "bdf_steps": 489554171, "wall_seconds": 764},
+    {"rtol": 1e-6, "converged": true,  "iterations": 28,  "objective": -43.372724, "max_rel_param_dev_vs_ref": 3.4e-5, "bdf_steps": 16922262,  "wall_seconds": 58},
+    {"rtol": 1e-7, "converged": true,  "iterations": 29,  "objective": -43.372745, "max_rel_param_dev_vs_ref": 1.4e-5, "bdf_steps": 50366569,  "wall_seconds": 106},
+    {"rtol": 1e-8, "converged": true,  "iterations": 28,  "objective": -43.372738, "max_rel_param_dev_vs_ref": 0.0,    "bdf_steps": 36577282,  "wall_seconds": 104}
+  ]
+}

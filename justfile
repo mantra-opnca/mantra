@@ -1100,3 +1100,9 @@ generic-ode-tape-evaluator-profile:
 higher-order-dual-scaling:
     cargo run -q --release -p mantra-model --example higher_order_dual_scaling
     python3 validation/scripts/verify_higher_order_dual_scaling.py .
+
+# Where a generic_ode fit spends its time (issue #253): solver telemetry plus a sampled profile of one fit.
+# macOS `sample(1)`; exploratory, deliberately not part of `just validation`.
+generic-ode-speed-profile:
+    cargo build --profile profiling -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_profile.py .
