@@ -1,0 +1,122 @@
+{
+ "baseline": {
+  "wall_seconds": 97.20470912500001,
+  "iterations": 28,
+  "converged": true,
+  "by_order": [
+   {
+    "order": "value",
+    "solves": 92756,
+    "steps": 32955463,
+    "mean_steps_per_solve": 355.291981111734,
+    "error_test_failures": 34281
+   },
+   {
+    "order": "first",
+    "solves": 880,
+    "steps": 382771,
+    "mean_steps_per_solve": 434.9670454545454,
+    "error_test_failures": 3208
+   },
+   {
+    "order": "second",
+    "solves": 7285,
+    "steps": 3088558,
+    "mean_steps_per_solve": 423.9612903225806,
+    "error_test_failures": 58182
+   },
+   {
+    "order": "higher",
+    "solves": 290,
+    "steps": 150490,
+    "mean_steps_per_solve": 518.9310344827586,
+    "error_test_failures": 7433
+   },
+   {
+    "order": "directional",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   },
+   {
+    "order": "adjoint",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   },
+   {
+    "order": "conditional_mode_directional",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   }
+  ],
+  "fit": {
+   "objective": -43.37273824683288,
+   "converged": true
+  }
+ },
+ "h3": {
+  "wall_seconds": 105.41934875000001,
+  "iterations": 45,
+  "converged": true,
+  "by_order": [
+   {
+    "order": "value",
+    "solves": 238659,
+    "steps": 85155979,
+    "mean_steps_per_solve": 356.81025647471915,
+    "error_test_failures": 144337
+   },
+   {
+    "order": "first",
+    "solves": 940,
+    "steps": 409192,
+    "mean_steps_per_solve": 435.31063829787234,
+    "error_test_failures": 3357
+   },
+   {
+    "order": "second",
+    "solves": 15554,
+    "steps": 4725275,
+    "mean_steps_per_solve": 303.7980583772663,
+    "error_test_failures": 1589
+   },
+   {
+    "order": "higher",
+    "solves": 310,
+    "steps": 81543,
+    "mean_steps_per_solve": 263.041935483871,
+    "error_test_failures": 140
+   },
+   {
+    "order": "directional",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   },
+   {
+    "order": "adjoint",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   },
+   {
+    "order": "conditional_mode_directional",
+    "solves": 0,
+    "steps": 0,
+    "mean_steps_per_solve": 0.0,
+    "error_test_failures": 0
+   }
+  ],
+  "fit": {
+   "objective": -43.372800489089066,
+   "converged": true
+  }
+ }
+}

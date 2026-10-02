@@ -34,12 +34,53 @@ there costs about 700 value-only steps although the state is only 155x wider.
 
 | | hypothesis | result | speedup available |
 |---|---|---|---|
-| H1 | per-step jet overhead | **Supported, and the dominant cost.** Higher-order step cost grows faster than width (155x wider, 701x per step); tensor index arithmetic is 52% of self time. | the lever, but see below |
+| H1 | per-step jet overhead | **Supported, and the dominant cost; attribution below.** Higher-order step cost grows faster than width (155x wider, 701x per step); tensor index arithmetic is 52% of self time. | the lever, but see below |
 | H2 | jet width | **Supported, measured (section below).** The fit already uses the `Hessian` grading; cost per step grows as width^1.4, so halving the width saves about 2.6x per step. | ~2x-4x on the 55% share, only with a narrower grading that still yields the Hessian |
-| H3 | value-only step control | Bounded without an experiment: steps/solve are 424 (second) and 519 (higher) against 355 (value-only), so even a step count equal to value-only saves at most 1.46x on the 55% share, about **1.2x overall**. | <= ~1.2x |
+| H3 | value-only step control | **Measured, does not pay (section below).** Per fit iteration it is 1.5x faster, but the loosened derivative accuracy costs 45 iterations instead of 28, so wall time is 105 s against 97 s. | none as tried |
 | H4 | Newton mode search second-order solves | Second-order solves are 23.6% of time, about one per mode iteration (mean 5.8 iterations per subject evaluation). A first-order mode search cannot remove more than that share. | <= ~1.3x |
 | H5 | stepper default | **Negative** (table below). `bdf` everywhere is fastest. | none |
 | H6 | tolerance policy | Helps once, then breaks the fit (table below). | ~1.8x at best |
+
+### Inside the higher-order solve
+
+The profile figure's fourth panel and `reports/profile_warfarin_ode_laplace.json` split each solve order's
+inclusive call tree by what the subtree is (a node goes to the first matching category):
+
+| order | RHS tape execution | Jacobian build | block LU | other solver glue |
+|---|---|---|---|---|
+| value | 48% | 6% | 0% | 46% |
+| first | 71% | 0.5% | 0% | 28% |
+| second | 51% | 17% | 17% | 15% |
+| higher | **92%** | 1.6% | 1.0% | 5.5% |
+
+Drilling into the 92% (higher order): essentially all of the tape time is the jet operation itself, and of the
+jet operations 73% is `leibniz_sum` (the product), 11% `compose_scalar_owned`, 8% `Tensor4` indexing and 4%
+`Grading::offset`. Roughly `0.92 x 0.73` = two thirds of every higher-order solve, about **36% of the fit's wall
+time**, is `HigherOrderDual` products. The Jacobian and the linear solve together are under 3% there, so no
+solver-side change (Jacobian reuse, a different LU, a different stepper) can move the dominant cost. At second
+order the Jacobian and LU matter more (34% together) but that bucket is 23% of the fit. `sample` is statistical:
+shares are good to a few points, and the two runs used for this table agree on the higher-order share
+(54.6% and 54.3%).
+
+### H3: value-only error control
+
+A throwaway change gave every derivative slot an `atol` of 1e30 at the second- and higher-order run sites, so
+only each compartment's value slot controls the step (not in the tree; `reports/h3_value_only_error_norm.json`):
+
+| | baseline | value-only error norm |
+|---|---|---|
+| wall (s) | 97 | 105 |
+| iterations | 28 | 45 |
+| second-order steps per solve | 424 | 304 |
+| higher-order steps per solve | 519 | 263 |
+| second-order error-test failures | 58,182 | 1,589 |
+| objective at the end | -43.37274 | -43.37280 |
+
+Per iteration it is faster (3.5 s against 2.3 s): the derivative components were forcing the higher-order solve to
+take twice the steps, more than the earlier 1.2x bound allowed for. But the less accurate derivatives
+weaken the exact-Hessian trust-region steps, so the fit takes 45 iterations and ends up no faster overall.
+The same optimum is reached. This mirrors H6's finding that derivative accuracy is load-bearing for this
+optimizer. A middle setting (derivative `atol` loose but finite) was not tried.
 
 ### H5: stepper policy
 
@@ -120,13 +161,13 @@ The sweep is a synthetic chain, not warfarin, and wall time includes everything 
 
 Measured speedup potential on this case, largest first:
 
-1. **Reduce higher-order cost per step** (H1/H2): over half of wall time, 700x per step. Either restructure the
+1. **Reduce higher-order cost per step** (H1/H2): over half of wall time, 700x per step, and about 36% of the fit is `leibniz_sum`-based jet products alone. Either restructure the
    tensor access (structural, no numerical change), or narrow the differentiated width below the `Hessian`
    grading (changes the derivative chart; the obvious narrow grading loses once its `d` solves are counted).
    Neither is built.
 2. **Tolerance knob** (H6): up to ~1.8x, no code in the solver; shared with #251.
 3. **First-order mode search** (H4): <= ~1.3x, and a larger change to the mode search.
-4. **Derivative components out of the error norm** (H3): <= ~1.2x.
+4. **Derivative components out of the error norm** (H3): measured, no net gain (1.5x per iteration, 1.6x more iterations).
 5. **Different stepper** (H5): none.
 
 Decision gates for the user (none taken):
@@ -135,6 +176,5 @@ Decision gates for the user (none taken):
 - Whether to pursue a narrower-width design (H2); the sweep says the obvious candidate does not pay at this dimension.
 - Whether to add the tolerance knob under #251 and what default.
 
-Not done: the H3 experiment itself (bound only), rodas4/rodas4_jet telemetry counters, a
-`MANTRA_ODE_SOLVER=rodas4_jet` option for the FeRx harness, and finer attribution inside the higher-order solve
-(tape execution vs Jacobian vs linear solve vs allocation).
+Not done: `rodas4`/`rodas4_jet` RHS and Jacobian counters (they would not change the ranking), a middle H3 setting
+(finite loose derivative `atol`), and attribution inside `leibniz_sum` itself.

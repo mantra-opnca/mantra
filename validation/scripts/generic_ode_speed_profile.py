@@ -25,6 +25,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("root")
 ap.add_argument("--case", default="warfarin_ode_laplace")
 ap.add_argument("--window", type=int, default=60)
+ap.add_argument("--keep-sample", help="also write the raw sample(1) output here")
 args = ap.parse_args()
 root = Path(args.root).resolve()
 case = root / "validation/ferx/cases" / args.case
@@ -58,6 +59,8 @@ with tempfile.TemporaryDirectory() as tmp:
     tel = json.loads((tmp / "tel.json").read_text())
     fit = json.loads((tmp / "fit.json").read_text())
     sample = (tmp / "sample.txt").read_text()
+    if args.keep_sample:
+        Path(args.keep_sample).write_text(sample)
 
 # inclusive samples per solve-order entry point (the entry points never nest inside one another)
 order_of = {"solve_ode_run_value_only": "value", "solve_ode_run": "first", "solve_ode_run_second_order": "second",
@@ -68,6 +71,83 @@ for line in sample.splitlines():
     if m and m[2] in order_of:
         incl[order_of[m[2]]] += int(m[1])
 total = sum(incl.values())
+
+# inside each solve order: split the inclusive call tree by what the subtree is. A node is assigned to the first
+# matching category and its subtree is not counted again; what no category claims is "other (solver glue)".
+categories = [
+    ("rhs tape execution", r"ode_tape_forward"),
+    ("jacobian build", r"jacobian_inplace|__jacobian_updates|weighted_jacobian_decomposition"),
+    ("block LU (setup + solve)", r"^_RNvX\w*13mantra_engine19shared_block_solver|shared_block_solver\d+extract_"),
+]
+breakdown = {o: dict.fromkeys([c for c, _ in categories] + ["other (solver glue)"], 0) for o in order_of.values()}
+lines = sample.splitlines()
+node_re = re.compile(r"^([ +!:|]*?)(\d+) (\S+)")
+i = 0
+while i < len(lines):
+    m = node_re.match(lines[i])
+    entry = re.search(r"13mantra_engine3ode\d+(solve_ode_run\w*)", m[3]) if m else None
+    if not (m and entry and entry[1] in order_of and "(in mantra)" in lines[i]):
+        i += 1
+        continue
+    d0, total_n, order = len(m[1]), int(m[2]), order_of[entry[1]]
+    j, claimed, skip_below = i + 1, 0, None
+    while j < len(lines):
+        c = node_re.match(lines[j])
+        if not c:
+            j += 1
+            continue
+        dj = len(c[1])
+        if dj <= d0:
+            break
+        if skip_below is not None and dj > skip_below:
+            j += 1
+            continue
+        skip_below = None
+        for cat, pat in categories:
+            if re.search(pat, c[3]):
+                breakdown[order][cat] += int(c[2])
+                claimed += int(c[2])
+                skip_below = dj
+                break
+        j += 1
+    breakdown[order]["other (solver glue)"] += total_n - claimed
+    i = j
+bd_total = {o: sum(v.values()) for o, v in breakdown.items()}
+
+
+
+def short(name):
+    return "/".join(re.findall(r"\d+([A-Za-z_][A-Za-z0-9_]*)", name)[-2:])[:60]
+
+
+def child_split(root_pat, gate):
+    """Inclusive split of every `root_pat` node (whose symbol also contains `gate`) into its direct children."""
+    agg, total, i = {}, 0, 0
+    while i < len(lines):
+        m = node_re.match(lines[i])
+        if m and re.search(root_pat, m[3]) and gate in m[3] and "(in mantra)" in lines[i]:
+            d0, n, j, ch = len(m[1]), int(m[2]), i + 1, 0
+            total += n
+            while j < len(lines):
+                c = node_re.match(lines[j])
+                if c:
+                    if len(c[1]) <= d0:
+                        break
+                    if len(c[1]) - d0 == 2:
+                        key = short(c[3]) or "(unnamed)"
+                        agg[key] = agg.get(key, 0) + int(c[2])
+                        ch += int(c[2])
+                j += 1
+            agg["(self)"] = agg.get("(self)", 0) + n - ch
+            i = j
+        else:
+            i += 1
+    return {k: v / total for k, v in sorted(agg.items(), key=lambda kv: -kv[1])[:6]} if total else {}
+
+
+# inside the jet tape: which tape op node, and inside the jet product what
+tape_ops_children = child_split(r"execute_tape_op(?!s)", "higher_order_dual")
+jet_product_children = child_split(r"DualNumber\d+", "higher_order_dual")
 
 # leaf (self) time by code family, busy threads only
 leaf = {}
@@ -114,6 +194,9 @@ report = {
     "sample_window_seconds": args.window, "sampled_solve_samples": total,
     "by_order": rows,
     "self_time_by_family": {k: v / leaf_total for k, v in sorted(leaf.items(), key=lambda kv: -kv[1])},
+    "inclusive_breakdown_by_order": {o: {k: (v / bd_total[o] if bd_total[o] else None) for k, v in b.items()} for o, b in breakdown.items()},
+    "higher_order_tape_op_children": tape_ops_children,
+    "higher_order_jet_product_children": jet_product_children,
     "subject_evaluations": tel["subject_evaluations"],
     "mean_conditional_mode_iterations": tel["mean_conditional_mode_iterations"],
 }
@@ -125,7 +208,7 @@ sys.path.insert(0, str(root / "validation/scripts"))
 import dashboard_style as ds  # noqa: E402
 
 ds.use()
-fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+fig, axes = plt.subplots(1, 4, figsize=(21, 4.6))
 orders = [r["order"] for r in rows]
 axes[0].bar(orders, [r["solves"] for r in rows], color=ds.SERIES[0])
 axes[0].set_yscale("log")
@@ -135,6 +218,13 @@ axes[1].set_title("share of sampled time (%)")
 axes[2].bar(orders, [r["cost_per_step_vs_value"] for r in rows], color=ds.SERIES[2])
 axes[2].set_yscale("log")
 axes[2].set_title("time per BDF step, relative to value-only")
+bottom = [0.0] * len(orders)
+for k, (cat, col) in enumerate(zip(list(breakdown["value"]), ds.SERIES)):
+    vals = [100 * breakdown[o][cat] / bd_total[o] for o in orders]
+    axes[3].bar(orders, vals, bottom=bottom, color=col, label=cat)
+    bottom = [b + v for b, v in zip(bottom, vals)]
+axes[3].set_title("inside each solve: share of inclusive time (%)")
+axes[3].legend(fontsize=7)
 for ax in axes:
     ax.grid(axis="y")
 fig.tight_layout()
