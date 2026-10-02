@@ -1,0 +1,150 @@
+{
+ "description": "Best arms (noise step patch) at looser ODE tolerance. rtol read from MANTRA_RTOL by a throwaway change (atol = 1e-2 x rtol, noise threshold = 10 x rtol x max(1,|obj|)); objective is the fit own objective computed at that rtol, not re-scored.",
+ "case": "warfarin_ode_laplace",
+ "rows": [
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 14.004468208,
+   "iterations": 36,
+   "converged": true,
+   "objective": -43.37274242094483,
+   "mode_searches": 1024,
+   "mode_searches_unconverged": 4,
+   "solves_by_order": {
+    "value": 3943,
+    "first": 10,
+    "second": 3496,
+    "higher": 360
+   },
+   "rtol": 1e-07,
+   "objective_diff_vs_rtol_1e-8": -4.1792148905983595e-06
+  },
+  {
+   "arm": "rtr+noise_step",
+   "failed": false,
+   "wall_seconds": 50.980229582999996,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37274446556894,
+   "mode_searches": 1170,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2213,
+    "first": 880,
+    "second": 2901,
+    "higher": 290
+   },
+   "rtol": 1e-07,
+   "objective_diff_vs_rtol_1e-8": -6.233546159251091e-06
+  },
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 10.406533458,
+   "iterations": 37,
+   "converged": false,
+   "objective": -43.37272548771838,
+   "mode_searches": 1094,
+   "mode_searches_unconverged": 4,
+   "solves_by_order": {
+    "value": 3714,
+    "first": 10,
+    "second": 3382,
+    "higher": 370
+   },
+   "rtol": 1e-06,
+   "objective_diff_vs_rtol_1e-8": 1.2754011564197754e-05
+  },
+  {
+   "arm": "rtr+noise_step",
+   "failed": false,
+   "wall_seconds": 40.697943292000005,
+   "iterations": 41,
+   "converged": true,
+   "objective": -43.372727536529766,
+   "mode_searches": 1330,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2171,
+    "first": 910,
+    "second": 3067,
+    "higher": 300
+   },
+   "rtol": 1e-06,
+   "objective_diff_vs_rtol_1e-8": 1.0695493017465196e-05
+  },
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 8.368807833,
+   "iterations": 38,
+   "converged": false,
+   "objective": -43.372429412382395,
+   "mode_searches": 1204,
+   "mode_searches_unconverged": 4,
+   "solves_by_order": {
+    "value": 3632,
+    "first": 10,
+    "second": 3536,
+    "higher": 380
+   },
+   "rtol": 1e-05,
+   "objective_diff_vs_rtol_1e-8": 0.0003088293475457249
+  },
+  {
+   "arm": "rtr+noise_step",
+   "failed": false,
+   "wall_seconds": 29.258533625000002,
+   "iterations": 52,
+   "converged": true,
+   "objective": -43.3724566010045,
+   "mode_searches": 1380,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2088,
+    "first": 850,
+    "second": 3079,
+    "higher": 280
+   },
+   "rtol": 1e-05,
+   "objective_diff_vs_rtol_1e-8": 0.000281631018282269
+  },
+  {
+   "arm": "lbfgs+adjoint+noise_step",
+   "failed": false,
+   "wall_seconds": 6.557926459,
+   "iterations": 28,
+   "converged": false,
+   "objective": -43.36943681718775,
+   "mode_searches": 1064,
+   "mode_searches_unconverged": 4,
+   "solves_by_order": {
+    "value": 3932,
+    "first": 10,
+    "second": 3823,
+    "higher": 280
+   },
+   "rtol": 0.0001,
+   "objective_diff_vs_rtol_1e-8": 0.0033014245421938426
+  },
+  {
+   "arm": "rtr+noise_step",
+   "failed": false,
+   "wall_seconds": 25.199636040999998,
+   "iterations": 42,
+   "converged": true,
+   "objective": -43.36978099004148,
+   "mode_searches": 1340,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2353,
+    "first": 910,
+    "second": 3373,
+    "higher": 300
+   },
+   "rtol": 0.0001,
+   "objective_diff_vs_rtol_1e-8": 0.0029572419813064243
+  }
+ ]
+}

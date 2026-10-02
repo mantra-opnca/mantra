@@ -80,6 +80,23 @@ That is another 1.15x-1.4x for a one-line, numerically neutral change, and it le
 (2.4 s). The remaining allocation is a design issue (nested `Vec`s per dual), which flat or stack storage would remove
 rather than make cheaper.
 
+**Tolerance, revisited.** Section 2's sweep found rtol 1e-5 and looser breaks the fit. With the noise step that is no
+longer so (`reports/mode_search_tolerance_warfarin_ode_laplace.json`, throwaway `rtol` from an environment variable,
+`atol` = 1e-2 x rtol, noise threshold scaled to rtol; objective difference is against the same arm at rtol 1e-8):
+
+| rtol | `lbfgs` + adjoint + noise step | converged | `rtr` + noise step | converged | objective shift (nats) |
+|---|---|---|---|---|---|
+| 1e-8 | 18.5 s | yes | 67 s | yes | reference |
+| 1e-7 | 14.0 s | yes | 51 s | yes | 4e-6 |
+| 1e-6 | 10.4 s | no | 41 s | yes | 1e-5 |
+| 1e-5 | 8.4 s | no | 29 s | yes | 3e-4 |
+| 1e-4 | 6.6 s | no | 25 s | yes | 3e-3 |
+
+So the earlier "breaks the fit" was largely the same line-search stall, and a tolerance knob (#251) now buys up to
+another 1.8x (rtol 1e-6, 1e-5 nats) to 2.8x (rtol 1e-4, 3e-3 nats) on top, at a cost in the optimum that the user must
+choose. The outer `lbfgs` reports unconverged from rtol 1e-6 up (the objective noise then reaches its own
+tolerance); `rtr` converges throughout. Parameter deviations were not recorded for these runs.
+
 Caveats: two cases, one thread, single runs; the patch is an experiment (environment variables, thread-local flag, no
 tests) and is not the proposed implementation; "converged" for a mode that stops at the noise floor is a semantic
 choice that has not been made (the experiment reports it converged); the noise threshold is a constant tied to rtol 1e-8
@@ -260,7 +277,7 @@ Measured speedup potential on this case, largest first:
    tensor access (structural, no numerical change), or narrow the differentiated width below the `Hessian`
    grading (changes the derivative chart; the obvious narrow grading loses once its `d` solves are counted).
    Neither is built.
-2. **Tolerance knob** (H6): up to ~1.8x, no code in the solver; shared with #251.
+2. **Tolerance knob** (H6): up to ~1.8x alone, but 1.8x-2.8x more once the line search is noise-aware (section 0); shared with #251.
 3. **First-order mode search** (H4): <= ~1.3x, and a larger change to the mode search.
 4. **Derivative components out of the error norm** (H3): measured, no net gain (1.5x per iteration, 1.6x more iterations).
 5. **Different stepper** (H5): none.
