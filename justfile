@@ -1151,3 +1151,11 @@ generic-ode-stage1-256-invariance baseline:
 
 generic-ode-stage1-256-report:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py .
+
+# Issue #256, gate D stage 2: tables and plot for the fixed-width second-order jets from the checked-in reports, and the on-demand
+# tape microbenchmark (dynamic vs fixed width) on one model template.
+generic-ode-stage2-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py . --stage 2
+
+fixed-jet-tape-bench case='warfarin_ode_laplace':
+    cargo run --release -p mantra-model --example fixed_jet_tape_bench -- validation/ferx/cases/{{case}}/mantra/model.template.json
