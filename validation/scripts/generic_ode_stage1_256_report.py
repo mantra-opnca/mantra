@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tables and a plot for issue #256 gate D, stage 1, from the checked-in reports.
 
-Usage: generic_ode_stage1_256_report.py REPO_ROOT [--stage 1|2]
+Usage: generic_ode_stage1_256_report.py REPO_ROOT [--stage 1|2|3]  (3 = stage 2c)
 
 Reads reports/stage1_256_invariance.json (baseline vs new wall, bitwise comparison, solve counts),
 reports/profile_<case>_stage1_256_<optimizer>.json and the pre-stage reports/profile_<case>_post256_<optimizer>.json
@@ -22,13 +22,14 @@ import matplotlib.pyplot as plt
 
 ap = argparse.ArgumentParser()
 ap.add_argument("root")
-ap.add_argument("--stage", type=int, choices=(1, 2), default=1)
+ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1)
 args = ap.parse_args()
 root = Path(args.root).resolve()
 # stage 1 compares the pre-stage profile (`post256`) with `stage1_256`; stage 2 compares `stage1_256` with `stage2_256`
-TAGS = {1: ("post256", "stage1_256"), 2: ("stage1_256", "stage2_256")}
+TAGS = {1: ("post256", "stage1_256"), 2: ("stage1_256", "stage2_256"), 3: ("stage2_256", "stage2c_256")}
 BEFORE, AFTER = TAGS[args.stage]
-NAME = f"stage{args.stage}_256"
+STAGE = {1: "1", 2: "2", 3: "2c"}[args.stage]  # `--stage 3` is gate D stage 2c
+NAME = {1: "stage1_256", 2: "stage2_256", 3: "stage2c_256"}[args.stage]
 sys.path.insert(0, str(root / "validation/scripts"))
 import dashboard_style as ds  # noqa: E402
 
@@ -74,8 +75,8 @@ for case, opt, us in per_step:
     lines.append(f"| {case} | {opt} | {us:.2f} | {FERX_SECOND[case]:.2f} | {us / FERX_SECOND[case]:.1f}x |")
 
 x = range(len(labels))
-axes[0].bar([i - 0.2 for i in x], before, 0.4, color=ds.SERIES[0], label=f"before stage {args.stage}")
-axes[0].bar([i + 0.2 for i in x], after, 0.4, color=ds.SERIES[1], label=f"after stage {args.stage}")
+axes[0].bar([i - 0.2 for i in x], before, 0.4, color=ds.SERIES[0], label=f"before stage {STAGE}")
+axes[0].bar([i + 0.2 for i in x], after, 0.4, color=ds.SERIES[1], label=f"after stage {STAGE}")
 axes[0].set_xticks(list(x), labels)
 axes[0].set_ylabel("fit wall, one thread (s)")
 axes[0].set_title("wall time (median of 3, bitwise-identical fits)")

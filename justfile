@@ -1159,3 +1159,7 @@ generic-ode-stage2-256-report:
 
 fixed-jet-tape-bench case='warfarin_ode_laplace':
     cargo run --release -p mantra-model --example fixed_jet_tape_bench -- validation/ferx/cases/{{case}}/mantra/model.template.json
+
+# Issue #256, gate D stage 2c: tables and plot for the unrolled higher-order product kernels, from the checked-in reports.
+generic-ode-stage2c-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py . --stage 3

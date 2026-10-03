@@ -1,0 +1,105 @@
+{
+  "case": "mm_oral_ode",
+  "optimizer": "rtr",
+  "extra_flags": "",
+  "threads": 1,
+  "solver_policy": "default (bdf at every order)",
+  "fit_wall_seconds_with_sampler_attached": 15.653646833,
+  "iterations": 21,
+  "converged": true,
+  "sample_window_seconds": 60,
+  "sampled_solve_samples": 2592,
+  "by_order": [
+    {
+      "order": "value",
+      "solves": 3794,
+      "steps": 1758546,
+      "mean_steps_per_solve": 463.5071164997364,
+      "mean_augmented_state_width": 2.0,
+      "error_test_failures": 7021,
+      "sampled_time_share": 0.03587962962962963,
+      "cost_per_step_vs_value": 1.0
+    },
+    {
+      "order": "first",
+      "solves": 1340,
+      "steps": 792850,
+      "mean_steps_per_solve": 591.679104477612,
+      "mean_augmented_state_width": 14.0,
+      "error_test_failures": 4509,
+      "sampled_time_share": 0.3533950617283951,
+      "cost_per_step_vs_value": 21.84616591431077
+    },
+    {
+      "order": "second",
+      "solves": 4233,
+      "steps": 941197,
+      "mean_steps_per_solve": 222.3475076777699,
+      "mean_augmented_state_width": 21.48405386250886,
+      "error_test_failures": 4221,
+      "sampled_time_share": 0.23070987654320987,
+      "cost_per_step_vs_value": 12.014105305231256
+    },
+    {
+      "order": "higher",
+      "solves": 440,
+      "steps": 325467,
+      "mean_steps_per_solve": 739.6977272727273,
+      "mean_augmented_state_width": 230.0,
+      "error_test_failures": 17514,
+      "sampled_time_share": 0.3800154320987654,
+      "cost_per_step_vs_value": 57.22687806315432
+    }
+  ],
+  "self_time_by_family": {
+    "other": 0.38507055075102414,
+    "jet tensor indexing/products": 0.24670004551661356,
+    "tape execution": 0.19162494310423306,
+    "solver / linear algebra": 0.10286754665452891,
+    "allocation": 0.07373691397360037
+  },
+  "inclusive_breakdown_by_order": {
+    "value": {
+      "rhs tape execution": 0.6666666666666666,
+      "jacobian build": 0.053763440860215055,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.27956989247311825
+    },
+    "first": {
+      "rhs tape execution": 0.6233624454148472,
+      "jacobian build": 0.002183406113537118,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.37445414847161573
+    },
+    "second": {
+      "rhs tape execution": 0.7792642140468228,
+      "jacobian build": 0.0,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.22073578595317725
+    },
+    "higher": {
+      "rhs tape execution": 0.6060913705583756,
+      "jacobian build": 0.12791878172588833,
+      "block LU (setup + solve)": 0.14111675126903553,
+      "other (solver glue)": 0.12487309644670051
+    }
+  },
+  "higher_order_tape_op_children": {
+    "_NtCsdfFqPeKzqKL_12mantra_model17higher_order_dualNtB5_15Hig": 0.8961937716262975,
+    "(self)": 0.06920415224913495,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb1_EB4_": 0.02249134948096886,
+    "(unnamed)": 0.010380622837370242,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb0_EB4_": 0.0017301038062283738
+  },
+  "higher_order_jet_product_children": {
+    "(unnamed)": 0.2537313432835821,
+    "(self)": 0.21641791044776118,
+    "_NtCsdfFqPeKzqKL_12mantra_model17higher_order_dualNtB5_15Hig": 0.13805970149253732,
+    "mantra_model17higher_order_dual20compose_scalar_owned": 0.10074626865671642,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb1_EB4_": 0.06529850746268656,
+    "_NtNtCs7mRY9FNn263_3std6thread5localINtB6_8LocalKeyINtNtCslW": 0.06529850746268656
+  },
+  "leibniz_sum_self_time": {},
+  "subject_evaluations": 1780,
+  "mean_conditional_mode_iterations": 2.1196629213483145
+}

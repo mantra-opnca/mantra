@@ -781,7 +781,8 @@ the end. Same optimum where the fit converges; much slower everywhere.
   both cases, not yet checked against #250 cells.
 * **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): the user chose to stage it. Stage 1 (the
   interpreter fixes of section 5.7) cut the gap to 4.0-6.6x at bitwise-identical fits, and stage 2a/2b (fixed-width second-order
-  jets, section 5.8) to 1.9-5.0x, again bitwise-identical; the higher-order carrier (stage 2c) is the open decision.
+  jets, section 5.8) to 1.9-5.0x, again bitwise-identical, and stage 2c (unrolled higher-order product kernels, section 5.9) to 1.8-4.7x with
+  fits that are still bit-identical.
 
 ### 5.7 Gate D, stage 1: interpreter fixes, bitwise-invariant (issue #256)
 
@@ -928,7 +929,70 @@ sampled window, good to a few points):
   plan (below).
 * **The first-order solve** (`rtr`, 23-30% of solve time) is the legacy path through diffsol's native sensitivity closure. It was not
   touched in stage 2.
-* **Stage 2c, not built.** Candidate, bit-identical by construction: store `HigherOrderDual`'s five orders in one contiguous buffer
-  so `read_slot`'s five-way `match` becomes a plain index, resolve `LeibnizPlan` terms to offsets once, and plan the order-1 and order-2
-  products that still go through the unplanned `leibniz_sum`; the per-output-entry term order stays strictly serial. No upper bound
-  is measured yet; the 23-45% product-kernel share is what a cheaper kernel could act on.
+* **Stage 2c** (the higher-order carrier) is section 5.9.
+
+### 5.9 Gate D, stage 2c: the higher-order product kernel (issue #256)
+
+After stage 2 the higher-order solve was the largest share of solve time (section 5.8), and within it the planned Leibniz product
+`plan_sum` was 73-76% of the multiply / divide time under `rtr` (`higher_order_jet_product_children` in
+`reports/profile_*_stage2_256_*.json`; the unplanned order-1 and order-2 products were the 10-15% "self" remainder). Two changes,
+both bit-identical by construction and by the fit comparison below:
+
+* **Order-3 and order-4 plan entries with the subset masks unrolled** (`plan_sum_order3` / `plan_sum_order4` in
+  `higher_order_dual.rs`). The derivative order each mask reads is fixed by the mask's popcount, the same for every entry, so the
+  generic loop's five-way slot `match` per operand read (a shift and a jump table per term) becomes one offset into a known buffer.
+  Same products, same ascending-mask order, same `0.0` seed (a `-0.0` product must still be turned into `+0.0` by the seed, as before).
+  `FULL = false` is `divide_owned`'s lower-order part, which drops the last mask.
+* **Order-1 and order-2 products unrolled** (`product_order1` / `product_order2`), replacing the generic mask loop that built two
+  index lists per mask. **This one did not pay**: against the stage-2 binary the fits moved by -0.2% to -2.0% (4.36 s to 4.34 s,
+  10.85 s to 10.82 s, 11.69 s to 11.46 s, 16.12 s to 15.99 s); the 10-15% "self" share had suggested more. It is kept because the
+  unrolled form is shorter than the loop, and `leibniz_sum` / `get` stay as the `#[cfg(test)]` reference the planned products are
+  compared with (`planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum`, over six grading combinations).
+
+**Invariance and wall time** (`reports/stage2c_256_invariance.json`; same harness, the baseline the stage-2 release build, one thread,
+300 iterations, median of 3 alternating runs; objective trace, fitted model and every order's solve / step / Newton / setup counts
+bit-identical; `just check` passes):
+
+| case | optimizer | iterations | final objective | bitwise identical | baseline s | now s | change |
+|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 37 | -43.37273688233221 | yes | 4.34 | 3.90 | -10.2% |
+| warfarin_ode_laplace | rtr | 28 | -43.37273693245484 | yes | 11.04 | 9.03 | -18.2% |
+| mm_oral_ode | lbfgs | 46 | -59.478790077933866 | yes | 11.87 | 11.05 | -6.9% |
+| mm_oral_ode | rtr | 21 | -59.4788121883171 | yes | 16.29 | 13.97 | -14.2% |
+
+Cumulative against the pre-#256 build `27727328`: warfarin `lbfgs` 6.58 s to 3.90 s (-41%), `rtr` 14.58 s to 9.03 s (-38%);
+`mm_oral_ode` `lbfgs` 22.53 s to 11.05 s (-51%), `rtr` 23.28 s to 13.97 s (-40%).
+
+**Self-time families and solve-time shares** (`reports/profile_*_stage2c_256_*.json` against the stage-2 reports):
+
+| case | optimizer | build | jet tensor indexing/products | tape execution | allocation | solver / linear algebra | other | value / first / second / higher share of solve time |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | before | 32% | 31% | 11% | 8% | 19% | 12 / 1 / 48 / 39 |
+| warfarin_ode_laplace | lbfgs | after | 22% | 42% | 3% | 8% | 24% | 13 / 1 / 52 / 34 |
+| warfarin_ode_laplace | rtr | before | 45% | 18% | 6% | 6% | 25% | 2 / 23 / 24 / 51 |
+| warfarin_ode_laplace | rtr | after | 31% | 23% | 10% | 7% | 29% | 3 / 27 / 28 / 42 |
+| mm_oral_ode | lbfgs | before | 23% | 31% | 7% | 12% | 28% | 17 / 1 / 50 / 32 |
+| mm_oral_ode | lbfgs | after | 20% | 32% | 8% | 12% | 28% | 18 / 1 / 52 / 30 |
+| mm_oral_ode | rtr | before | 35% | 19% | 7% | 9% | 30% | 3 / 30 / 22 / 45 |
+| mm_oral_ode | rtr | after | 25% | 19% | 7% | 10% | 39% | 4 / 35 / 23 / 38 |
+
+**Second-order microseconds per step against FeRx** (the section 5.7 estimate):
+
+| case | optimizer | second-order us/step now | FeRx second-order us/step | ratio |
+|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 3.60 | 1.07 | 3.4x |
+| warfarin_ode_laplace | rtr | 5.07 | 1.07 | 4.7x |
+| mm_oral_ode | lbfgs | 2.41 | 1.33 | 1.8x |
+| mm_oral_ode | rtr | 3.38 | 1.33 | 2.5x |
+
+
+![stage 2c wall, self-time families and second-order us per step](stage2c_256.png)
+
+* **The product kernel's share of self time fell** (jet tensor indexing/products 32% to 22% on warfarin `lbfgs`, 45% to 31% on
+  `rtr`), and the higher-order share of solve time fell to 30-42%. Tape execution (the interpreter's own dispatch, leaf lookups and the
+  `is_finite` scans) is now the largest named family under `lbfgs` (32-42%).
+* **What remains of the gap:** second-order cost per step is 1.8x (`mm_oral_ode`) to 4.7x (warfarin `rtr`) FeRx's at equal width,
+  from 5.4-7.4x before #256 stage 1.
+* **Not built:** a const-generic or otherwise fixed-width higher-order carrier (its width depends on the grading and varies by solve);
+  slot-indexed tape leaves (the tape-execution family is now the larger target; the leaf lookups were about 4-5% of the stage-1 profile); the first-order solve path
+  (23-35% of `rtr` solve time, the legacy diffsol sensitivity closure); `compose_scalar_owned` (4-10% of the product time).
