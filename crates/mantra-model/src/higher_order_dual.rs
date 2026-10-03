@@ -699,6 +699,25 @@ impl DualNumber for HigherOrderDual {
         out
     }
 
+    fn duplicate_into(&self, mut buffer: Self) -> Self {
+        // Every shape must match before anything is copied: a partial copy into `buffer` that is
+        // then abandoned for a clone would be harmless, but a half-written result never is.
+        if buffer.d1.len() == self.d1.len()
+            && buffer.d3.grading() == self.d3.grading()
+            && buffer.d4.grading() == self.d4.grading()
+            && buffer.d2.copy_from_same_shape(&self.d2)
+            && buffer.d3.copy_from_same_shape(&self.d3)
+            && buffer.d4.copy_from_same_shape(&self.d4)
+        {
+            buffer.value = self.value;
+            buffer.d1.copy_from_slice(&self.d1);
+            buffer.max_order = self.max_order;
+            buffer
+        } else {
+            self.clone()
+        }
+    }
+
     fn value(&self) -> f64 {
         self.value
     }
@@ -827,7 +846,18 @@ impl DualNumber for HigherOrderDual {
         // allocation, exactly like the pre-#119 raw-slice zip. Only reallocate on a genuine
         // mismatch (a dense literal operand whose storage layout doesn't match the smaller graded
         // one) -- see `effective_grading`'s doc comment.
-        if self.d3.grading() == d3_grading {
+        if self.d3.grading() == other.d3.grading() {
+            // Same grading means the same packed layout, so a slot-for-slot zip is exactly the
+            // per-index sum without resolving any index.
+            for (left, right) in self
+                .d3
+                .as_packed_mut_slice()
+                .iter_mut()
+                .zip(other.d3.as_packed_slice())
+            {
+                *left += right;
+            }
+        } else if self.d3.grading() == d3_grading {
             for &idx in retained_indices_order3(n, d3_grading).iter() {
                 self.d3[idx] += other.d3[idx];
             }
@@ -840,7 +870,16 @@ impl DualNumber for HigherOrderDual {
         }
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            if self.d4.grading() == d4_grading {
+            if self.d4.grading() == other.d4.grading() {
+                for (left, right) in self
+                    .d4
+                    .as_packed_mut_slice()
+                    .iter_mut()
+                    .zip(other.d4.as_packed_slice())
+                {
+                    *left += right;
+                }
+            } else if self.d4.grading() == d4_grading {
                 for &idx in retained_indices_order4(n, d4_grading).iter() {
                     self.d4[idx] += other.d4[idx];
                 }
@@ -875,7 +914,17 @@ impl DualNumber for HigherOrderDual {
             *left -= right;
         }
         // See `add_owned`'s comment on the in-place-vs-fresh-buffer split.
-        if self.d3.grading() == d3_grading {
+        if self.d3.grading() == other.d3.grading() {
+            // See `add_owned`: same grading, same packed layout.
+            for (left, right) in self
+                .d3
+                .as_packed_mut_slice()
+                .iter_mut()
+                .zip(other.d3.as_packed_slice())
+            {
+                *left -= right;
+            }
+        } else if self.d3.grading() == d3_grading {
             for &idx in retained_indices_order3(n, d3_grading).iter() {
                 self.d3[idx] -= other.d3[idx];
             }
@@ -888,7 +937,16 @@ impl DualNumber for HigherOrderDual {
         }
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            if self.d4.grading() == d4_grading {
+            if self.d4.grading() == other.d4.grading() {
+                for (left, right) in self
+                    .d4
+                    .as_packed_mut_slice()
+                    .iter_mut()
+                    .zip(other.d4.as_packed_slice())
+                {
+                    *left -= right;
+                }
+            } else if self.d4.grading() == d4_grading {
                 for &idx in retained_indices_order4(n, d4_grading).iter() {
                     self.d4[idx] -= other.d4[idx];
                 }
@@ -1348,6 +1406,30 @@ mod tests {
         h
     }
 
+    /// The per-index sum/difference `add_owned`/`subtract_owned` used before the packed-slice
+    /// fast path.
+    fn reference_sum(f: &HigherOrderDual, g: &HigherOrderDual, subtract: bool) -> HigherOrderDual {
+        let n = f.dimension();
+        let r3 = effective_grading(f.d3.grading(), g.d3.grading());
+        let r4 = effective_grading(f.d4.grading(), g.d4.grading());
+        let op = |a: f64, b: f64| if subtract { a - b } else { a + b };
+        let mut h = HigherOrderDual::dimension_zeros_graded(n, 4, r3, r4);
+        h.value = op(f.value, g.value);
+        for i in 0..n {
+            h.d1[i] = op(f.d1[i], g.d1[i]);
+            for j in 0..n {
+                h.d2[i][j] = op(f.d2[i][j], g.d2[i][j]);
+            }
+        }
+        for &idx in retained_indices_order3(n, r3).iter() {
+            h.d3[idx] = op(f.d3[idx], g.d3[idx]);
+        }
+        for &idx in retained_indices_order4(n, r4).iter() {
+            h.d4[idx] = op(f.d4[idx], g.d4[idx]);
+        }
+        h
+    }
+
     #[test]
     fn planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum() {
         let n = 5;
@@ -1373,6 +1455,15 @@ mod tests {
             let quotient = f.clone().divide_owned(&g);
             let reference = reference_product(&f, &g, true);
             assert_eq!(quotient, reference, "divide, combo {index}");
+            for subtract in [false, true] {
+                let sum = if subtract {
+                    f.clone().subtract_owned(&g)
+                } else {
+                    f.clone().add_owned(&g)
+                };
+                let reference = reference_sum(&f, &g, subtract);
+                assert_eq!(sum, reference, "subtract={subtract}, combo {index}");
+            }
         }
     }
 
@@ -1450,6 +1541,29 @@ mod tests {
                     outer.len()
                 );
             }
+        }
+    }
+
+    /// `duplicate_into` equals `clone` whatever the buffer holds, and reuses the buffer's storage
+    /// only when its shape matches. Fails under: a copy that skips a tensor, or a shape check that
+    /// lets a differently graded buffer be overwritten in place.
+    #[test]
+    fn duplicate_into_equals_clone_and_reuses_a_matching_buffer() {
+        let n = 5;
+        let hessian = Grading::hessian(2);
+        let source = filled(n, hessian, hessian, 0.4);
+        let same_shape = filled(n, hessian, hessian, 2.2);
+        let buffer_d1 = same_shape.d1.as_ptr();
+        let copy = source.duplicate_into(same_shape);
+        assert_eq!(copy, source);
+        assert_eq!(copy.d1.as_ptr(), buffer_d1, "matching buffer is reused");
+        for other in [
+            filled(n, Grading::dense(), Grading::dense(), 1.1),
+            filled(n, Grading::gradient(2), Grading::hessian(2), 1.3),
+            filled(n + 1, hessian, hessian, 1.7),
+            HigherOrderDual::constant(0.0, 0),
+        ] {
+            assert_eq!(source.duplicate_into(other), source);
         }
     }
 

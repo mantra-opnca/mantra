@@ -53,6 +53,16 @@ impl FlatSquare {
         self.n == 0
     }
 
+    /// Overwrites this matrix with `other`'s entries when both are `n x n` for the same `n`,
+    /// reusing this matrix's storage; returns `false` (leaving `self` untouched) otherwise.
+    pub fn copy_from_same_shape(&mut self, other: &Self) -> bool {
+        if self.n != other.n {
+            return false;
+        }
+        self.data.copy_from_slice(&other.data);
+        true
+    }
+
     pub fn as_flat(&self) -> &[f64] {
         &self.data
     }

@@ -1,0 +1,26 @@
+{
+  "case": "mm_oral_ode",
+  "threads": 1,
+  "rows": [
+    {
+      "arm": "rtr",
+      "failed": false,
+      "wall_seconds": 23.990216292,
+      "iterations": 21,
+      "converged": true,
+      "objective": -59.4788121883171,
+      "gradient_backend": "full_implicit_closure",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 1780,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 3794,
+        "first": 1340,
+        "second": 4233,
+        "higher": 440
+      }
+    }
+  ],
+  "commit_note": "stage 3 of issue #254: buffer reuse in the jet right-hand sides and tape evaluator; bit-identical to the stage 1 and baseline fits"
+}

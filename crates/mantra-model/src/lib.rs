@@ -8796,6 +8796,12 @@ matrix_exponential_values family instead (see issue #37)"
 /// unchanged.
 pub trait DualNumber: Clone {
     fn constant(value: f64, dimension: usize) -> Self;
+    /// `self.clone()`, written into `buffer`'s storage when `buffer` already has this value's
+    /// shape (the tape evaluator recycles the slot it is about to overwrite). Bit-identical to
+    /// `clone()`; the default is `clone()` for carriers without storage worth reusing.
+    fn duplicate_into(&self, _buffer: Self) -> Self {
+        self.clone()
+    }
     /// A value carrying an explicit first-order gradient, for the analysis-only decision block
     /// (issue #66 stage 3). Only first-order carriers implement it; every other implementor
     /// returns `None`, and a decision-seeded plan then fails explicitly.
@@ -9396,6 +9402,18 @@ impl DualNumber for SecondOrderDual {
             value,
             gradient: vec![0.0; dimension],
             hessian: FlatSquare::zeros(dimension),
+        }
+    }
+
+    fn duplicate_into(&self, mut buffer: Self) -> Self {
+        if buffer.gradient.len() == self.gradient.len()
+            && buffer.hessian.copy_from_same_shape(&self.hessian)
+        {
+            buffer.value = self.value;
+            buffer.gradient.copy_from_slice(&self.gradient);
+            buffer
+        } else {
+            self.clone()
         }
     }
 
@@ -10782,20 +10800,30 @@ fn execute_tape_op<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     state: &BTreeMap<SemanticId, T>,
+    recycled: T,
 ) -> Result<T> {
+    // The slot's previous value, offered to the first copy this op makes so a steady-state tape
+    // walk reuses its buffers instead of allocating one per op.
+    let mut spare = Some(recycled);
+    let mut dup = |source: &T| -> T {
+        match spare.take() {
+            Some(buffer) => source.duplicate_into(buffer),
+            None => source.clone(),
+        }
+    };
     let result = match op {
         TapeOp::Constant(value) => T::constant(*value, dimension),
         // `Covariate` shares `Fixed`'s opcode and lookup: both are per-subject-constant values
         // resolved from the same `fixed` map at runtime (issue #60, Stage 1) — see
         // `Expression::Covariate`'s doc comment for why the distinction is grammar-level only.
-        TapeOp::Fixed(id) => fixed.get(id).cloned().ok_or_else(|| {
+        TapeOp::Fixed(id) => fixed.get(id).map(&mut dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
         TapeOp::RandomEffect(id) => random
             .get(id)
-            .cloned()
+            .map(&mut dup)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
-        TapeOp::State(id) => state.get(id).cloned().ok_or_else(|| {
+        TapeOp::State(id) => state.get(id).map(&mut dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved state reference {}", id.0))
         })?,
         TapeOp::Add(args) => match args.split_first() {
@@ -10807,7 +10835,7 @@ fn execute_tape_op<T: DualNumber>(
             // schema/lowering invariant guarantees `args` is non-empty, so the empty case keeps
             // the old identity-seed behavior rather than panicking.
             Some((&first, rest)) => {
-                let mut total = scratch[first].clone();
+                let mut total = dup(&scratch[first]);
                 for &slot in rest {
                     total = total.add_owned(&scratch[slot]);
                 }
@@ -10815,11 +10843,11 @@ fn execute_tape_op<T: DualNumber>(
             }
             None => T::constant(0.0, dimension),
         },
-        TapeOp::Subtract(left, right) => scratch[*left].clone().subtract_owned(&scratch[*right]),
+        TapeOp::Subtract(left, right) => dup(&scratch[*left]).subtract_owned(&scratch[*right]),
         TapeOp::Multiply(args) => match args.split_first() {
             // Same reasoning as `Add` above, with `1.0 * a == a` as the identity.
             Some((&first, rest)) => {
-                let mut product = scratch[first].clone();
+                let mut product = dup(&scratch[first]);
                 for &slot in rest {
                     product = product.multiply_owned(&scratch[slot]);
                 }
@@ -10827,56 +10855,56 @@ fn execute_tape_op<T: DualNumber>(
             }
             None => T::constant(1.0, dimension),
         },
-        TapeOp::Divide(numerator, denominator) => scratch[*numerator]
-            .clone()
-            .divide_owned(&scratch[*denominator]),
-        TapeOp::Exp(a) => scratch[*a].clone().exp_owned(),
-        TapeOp::Log(a) => scratch[*a].clone().log_owned()?,
-        TapeOp::Sin(a) => scratch[*a].clone().sin_owned(),
-        TapeOp::Cos(a) => scratch[*a].clone().cos_owned(),
+        TapeOp::Divide(numerator, denominator) => {
+            dup(&scratch[*numerator]).divide_owned(&scratch[*denominator])
+        }
+        TapeOp::Exp(a) => dup(&scratch[*a]).exp_owned(),
+        TapeOp::Log(a) => dup(&scratch[*a]).log_owned()?,
+        TapeOp::Sin(a) => dup(&scratch[*a]).sin_owned(),
+        TapeOp::Cos(a) => dup(&scratch[*a]).cos_owned(),
         TapeOp::Tan(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let cosine = x.cos();
             x.sin_owned().divide_owned(&cosine)
         }
-        TapeOp::Asin(a) => scratch[*a].clone().asin_owned()?,
+        TapeOp::Asin(a) => dup(&scratch[*a]).asin_owned()?,
         TapeOp::Acos(a) => {
-            let x = scratch[*a].clone().asin()?;
+            let x = dup(&scratch[*a]).asin()?;
             x.scale_owned(-1.0)
                 .add_scalar_owned(std::f64::consts::FRAC_PI_2)
         }
-        TapeOp::Atan(a) => scratch[*a].clone().atan_owned(),
+        TapeOp::Atan(a) => dup(&scratch[*a]).atan_owned(),
         TapeOp::Sinh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let neg_x = negate(&x);
             x.exp_owned()
                 .subtract_owned(&neg_x.exp_owned())
                 .scale_owned(0.5)
         }
         TapeOp::Cosh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let neg_x = negate(&x);
             x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
         TapeOp::Tanh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let neg_x = negate(&x);
             let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
             let denominator = e_pos.add(&e_neg);
             e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
         }
         TapeOp::Asinh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let inner = x.multiply(&x).add_scalar_owned(1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         TapeOp::Acosh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let inner = x.multiply(&x).add_scalar_owned(-1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         TapeOp::Atanh(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let numerator = x.clone().add_scalar_owned(1.0);
             let denominator = x.scale_owned(-1.0).add_scalar_owned(1.0);
             numerator
@@ -10885,12 +10913,12 @@ fn execute_tape_op<T: DualNumber>(
                 .scale_owned(0.5)
         }
         TapeOp::Logit(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let denominator = x.clone().scale_owned(-1.0).add_scalar_owned(1.0);
             x.divide_owned(&denominator).log_owned()?
         }
         TapeOp::Expit(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             let neg_x = negate(&x);
             // The `+1` seed is avoidable (see `add_scalar_owned`); the final `1 / denominator` is
             // a genuine reciprocal of a graded quantity (nonzero derivatives at every order in
@@ -10898,32 +10926,32 @@ fn execute_tape_op<T: DualNumber>(
             let denominator = neg_x.exp_owned().add_scalar_owned(1.0);
             T::constant(1.0, dimension).divide_owned(&denominator)
         }
-        TapeOp::Lgamma(a) => scratch[*a].clone().lgamma_owned()?,
-        TapeOp::Digamma(a) => scratch[*a].clone().digamma_owned()?,
-        TapeOp::Special(a, op) => scratch[*a].clone().special_unary_owned(*op)?,
-        TapeOp::Sqrt(a) => scratch[*a].clone().sqrt_owned()?,
-        TapeOp::Abs(a) => scratch[*a].clone().abs_owned(),
+        TapeOp::Lgamma(a) => dup(&scratch[*a]).lgamma_owned()?,
+        TapeOp::Digamma(a) => dup(&scratch[*a]).digamma_owned()?,
+        TapeOp::Special(a, op) => dup(&scratch[*a]).special_unary_owned(*op)?,
+        TapeOp::Sqrt(a) => dup(&scratch[*a]).sqrt_owned()?,
+        TapeOp::Abs(a) => dup(&scratch[*a]).abs_owned(),
         TapeOp::Negate(a) => negate(&scratch[*a]),
         TapeOp::Pow(base, exponent) => {
-            let base = scratch[*base].clone();
+            let base = dup(&scratch[*base]);
             if base.value() <= 0.0 {
                 return Err(MantraError::Numerical(
                     "pow expression received a non-positive base".into(),
                 ));
             }
-            let exponent = scratch[*exponent].clone();
+            let exponent = dup(&scratch[*exponent]);
             exponent.multiply_owned(&base.log()?).exp_owned()
         }
         TapeOp::Softplus(a) => {
-            let x = scratch[*a].clone();
+            let x = dup(&scratch[*a]);
             x.exp_owned().add_scalar_owned(1.0).log_owned()?
         }
         // `Relu`'s `max` against a literal 0 isn't an add/subtract, so `add_scalar_owned` doesn't
         // apply; left as a genuine dense-vs-graded `max_owned` (issue #123 didn't add a
         // `max_scalar_owned` sibling since no exercised model currently uses `Relu`/`Min`/`Max`).
-        TapeOp::Relu(a) => scratch[*a].clone().max_owned(&T::constant(0.0, dimension)),
-        TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
-        TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
+        TapeOp::Relu(a) => dup(&scratch[*a]).max_owned(&T::constant(0.0, dimension)),
+        TapeOp::Min(left, right) => dup(&scratch[*left]).min_owned(&scratch[*right]),
+        TapeOp::Max(left, right) => dup(&scratch[*left]).max_owned(&scratch[*right]),
         TapeOp::BoxCox(lambda, arg) => eval_box_cox(&scratch[*lambda], &scratch[*arg]),
         // Never reached directly (issue #187, Stage 2): `execute_tape_ops_in_range`'s
         // `select_branch_starts` lookup always intercepts a `Select` op itself, running only the
@@ -11018,6 +11046,7 @@ fn execute_tape_ops_in_range<T: DualNumber>(
             scratch[select_slot] = scratch[value_slot].clone();
             slot = select_slot + 1;
         } else {
+            let recycled = std::mem::replace(&mut scratch[slot], T::constant(0.0, 0));
             let value = execute_tape_op(
                 &ops[slot],
                 &scratch[..slot],
@@ -11025,6 +11054,7 @@ fn execute_tape_ops_in_range<T: DualNumber>(
                 fixed,
                 random,
                 state,
+                recycled,
             )?;
             scratch[slot] = value;
             slot += 1;

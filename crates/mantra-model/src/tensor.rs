@@ -779,6 +779,16 @@ impl Tensor2 {
         self.data.iter().all(|x| x.is_finite())
     }
 
+    /// Overwrites this tensor with `other`'s entries when both have the same shape, reusing this
+    /// tensor's storage; returns `false` (leaving `self` untouched) otherwise.
+    pub fn copy_from_same_shape(&mut self, other: &Self) -> bool {
+        if self.dim != other.dim {
+            return false;
+        }
+        self.data.copy_from_slice(&other.data);
+        true
+    }
+
     pub fn as_flat_slice(&self) -> &[f64] {
         &self.data
     }
@@ -859,6 +869,17 @@ impl Tensor3 {
 
     pub fn grading(&self) -> Grading {
         self.grading
+    }
+
+    /// Overwrites this tensor with `other`'s entries when both have the same dimension and
+    /// grading, reusing this tensor's storage; returns `false` (leaving `self` untouched)
+    /// otherwise.
+    pub fn copy_from_same_shape(&mut self, other: &Self) -> bool {
+        if self.dim != other.dim || self.grading != other.grading {
+            return false;
+        }
+        self.data.copy_from_slice(&other.data);
+        true
     }
 
     /// Whether `idx` (in any order) is retained by this tensor's grading — a non-panicking
@@ -954,6 +975,17 @@ impl Tensor4 {
 
     pub fn grading(&self) -> Grading {
         self.grading
+    }
+
+    /// Overwrites this tensor with `other`'s entries when both have the same dimension and
+    /// grading, reusing this tensor's storage; returns `false` (leaving `self` untouched)
+    /// otherwise.
+    pub fn copy_from_same_shape(&mut self, other: &Self) -> bool {
+        if self.dim != other.dim || self.grading != other.grading {
+            return false;
+        }
+        self.data.copy_from_slice(&other.data);
+        true
     }
 
     /// See `Tensor3::retains`'s doc comment.

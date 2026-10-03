@@ -6037,6 +6037,21 @@ fn second_order_coupling_dependencies(dimension: usize, chunk_len: usize) -> Vec
 const SECOND_ORDER_COUPLING_FD_RELATIVE_STEP: f64 = 1.490_116_119_384_765_6e-8;
 const SECOND_ORDER_COUPLING_FD_NORM_FLOOR: f64 = 1e-8;
 
+/// Per-thread storage `evaluate_augmented_second_order_rhs` reuses between calls.
+struct SecondOrderRhsWorkspace {
+    state_map: BTreeMap<SemanticId, SecondOrderDual>,
+    chunk: Vec<f64>,
+}
+
+thread_local! {
+    static SECOND_ORDER_RHS: RefCell<SecondOrderRhsWorkspace> = const {
+        RefCell::new(SecondOrderRhsWorkspace {
+            state_map: BTreeMap::new(),
+            chunk: Vec::new(),
+        })
+    };
+}
+
 /// Shared by `solve_ode_segment_second_order`'s `rhs` closure and its Phase 2 off-diagonal coupling
 /// probes: one full nonlinear evaluation of the augmented second-order RHS at packed state `x`,
 /// written into `y`. Factored out so the coupling probes below can call the *exact* same RHS the
@@ -6057,35 +6072,64 @@ fn evaluate_augmented_second_order_rhs(
     x: &V,
     y: &mut V,
 ) {
-    let state_map: BTreeMap<SemanticId, SecondOrderDual> = compartments
-        .iter()
-        .enumerate()
-        .map(|(i, id)| {
+    // The unpacked state is reused from the previous call on this thread: this runs on every
+    // solver step, and rebuilding the map (a key `String`, a chunk `Vec`, a gradient and a Hessian
+    // per compartment) was a large share of the second-order solve's allocations. Not re-entrant:
+    // nothing the tape evaluator calls comes back here.
+    SECOND_ORDER_RHS.with(|cell| {
+        let workspace = &mut *cell.borrow_mut();
+        let state_map = &mut workspace.state_map;
+        let chunk = &mut workspace.chunk;
+        chunk.resize(chunk_len, 0.0);
+        for (i, id) in compartments.iter().enumerate() {
             let base = i * chunk_len;
-            let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
-            (id.clone(), unpack_second_order(&chunk, dimension))
-        })
-        .collect();
-    let ok = plan
-        .ode_tape_forward(fixed, random, &state_map, scratch)
-        .is_ok();
-    for i in 0..n {
-        let derivative = if ok {
-            plan.ode_tape_compartment(scratch, i).ok()
-        } else {
-            None
+            for (k, slot) in chunk.iter_mut().enumerate() {
+                *slot = x[base + k];
+            }
+            match state_map.get_mut(id) {
+                Some(dual) if dual.gradient.len() == dimension => {
+                    dual.value = chunk[0];
+                    dual.gradient.copy_from_slice(&chunk[1..1 + dimension]);
+                    dual.hessian
+                        .as_flat_mut()
+                        .copy_from_slice(&chunk[1 + dimension..]);
+                }
+                _ => {
+                    state_map.insert(id.clone(), unpack_second_order(chunk, dimension));
+                }
+            }
         }
-        .cloned()
-        .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
-        let mut packed = pack_second_order(&derivative);
-        if i == dose_index {
-            packed[0] += infusion_rate;
+        let ok = plan
+            .ode_tape_forward(fixed, random, state_map, scratch)
+            .is_ok();
+        for i in 0..n {
+            let base = i * chunk_len;
+            let nan;
+            let derivative = match if ok {
+                plan.ode_tape_compartment(scratch, i).ok()
+            } else {
+                None
+            } {
+                Some(derivative) => derivative,
+                None => {
+                    nan = SecondOrderDual::constant(f64::NAN, dimension);
+                    &nan
+                }
+            };
+            // `pack_second_order` written straight into the solver's output vector.
+            y[base] = if i == dose_index {
+                derivative.value + infusion_rate
+            } else {
+                derivative.value
+            };
+            for (k, value) in derivative.gradient.iter().enumerate() {
+                y[base + 1 + k] = *value;
+            }
+            for (k, value) in derivative.hessian.as_flat().iter().enumerate() {
+                y[base + 1 + dimension + k] = *value;
+            }
         }
-        let base = i * chunk_len;
-        for (k, value) in packed.into_iter().enumerate() {
-            y[base + k] = value;
-        }
-    }
+    });
 }
 
 fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize {
@@ -8459,27 +8503,83 @@ impl SymmetricIndex {
     /// Extracts one compartment's `HigherOrderDual` into its packed chunk, reading only the
     /// canonical-slot entries.
     fn pack(&self, dual: &HigherOrderDual) -> Vec<f64> {
-        let mut packed = Vec::with_capacity(self.chunk_len());
-        packed.push(dual.value);
-        packed.extend_from_slice(&dual.d1);
+        let mut packed = vec![0.0; self.chunk_len()];
+        self.pack_into(dual, &mut packed);
+        packed
+    }
+
+    /// `pack` into an existing `chunk_len()`-long buffer, so the right-hand side (evaluated on
+    /// every solver step) does not allocate one chunk per compartment per call.
+    fn pack_into(&self, dual: &HigherOrderDual, packed: &mut [f64]) {
+        debug_assert_eq!(packed.len(), self.chunk_len());
+        packed[0] = dual.value;
+        let mut cursor = 1;
+        packed[cursor..cursor + dual.d1.len()].copy_from_slice(&dual.d1);
+        cursor += dual.d1.len();
         for idx in &self.order2 {
-            packed.push(dual.d2[idx[0]][idx[1]]);
+            packed[cursor] = dual.d2[idx[0]][idx[1]];
+            cursor += 1;
         }
         // A right-hand side that is a pure literal evaluates to a dense dual, whose packed layout
         // is not this scheme's; its slots are read through its own grading instead.
         if dual.d3.grading() == self.d3_grading {
             let d3 = dual.d3.as_packed_slice();
-            packed.extend(self.order3_offsets.iter().map(|&offset| d3[offset]));
+            for &offset in &self.order3_offsets {
+                packed[cursor] = d3[offset];
+                cursor += 1;
+            }
         } else {
-            packed.extend(self.order3.iter().map(|&idx| dual.d3[idx]));
+            for &idx in self.order3.iter() {
+                packed[cursor] = dual.d3[idx];
+                cursor += 1;
+            }
         }
         if self.order4.is_empty() || dual.d4.grading() == self.d4_grading {
             let d4 = dual.d4.as_packed_slice();
-            packed.extend(self.order4_offsets.iter().map(|&offset| d4[offset]));
+            for &offset in &self.order4_offsets {
+                packed[cursor] = d4[offset];
+                cursor += 1;
+            }
         } else {
-            packed.extend(self.order4.iter().map(|&idx| dual.d4[idx]));
+            for &idx in self.order4.iter() {
+                packed[cursor] = dual.d4[idx];
+                cursor += 1;
+            }
         }
-        packed
+    }
+
+    /// `unpack` into an existing dual of this scheme's shape (every retained slot is overwritten),
+    /// allocating only when `dual` does not have that shape yet -- the first call.
+    fn unpack_into(&self, chunk: &[f64], dual: &mut HigherOrderDual) {
+        let dim = self.dimension;
+        let shaped = dual.d1.len() == dim
+            && dual.d3.grading() == self.d3_grading
+            && dual.d3.packed_len() == self.order3_offsets.len()
+            && dual.d4.packed_len() == self.order4_offsets.len()
+            && (self.order4.is_empty() || dual.d4.grading() == self.d4_grading);
+        if !shaped {
+            *dual = self.unpack(chunk);
+            return;
+        }
+        dual.value = chunk[0];
+        dual.d1.copy_from_slice(&chunk[1..1 + dim]);
+        let base2 = 1 + dim;
+        for (slot, &[i, j]) in self.order2.iter().enumerate() {
+            let entry = chunk[base2 + slot];
+            dual.d2[i][j] = entry;
+            dual.d2[j][i] = entry;
+        }
+        let base3 = base2 + self.order2.len();
+        let d3 = dual.d3.as_packed_mut_slice();
+        for (slot, &offset) in self.order3_offsets.iter().enumerate() {
+            d3[offset] = chunk[base3 + slot];
+        }
+        let base4 = base3 + self.order3.len();
+        let d4 = dual.d4.as_packed_mut_slice();
+        for (slot, &offset) in self.order4_offsets.iter().enumerate() {
+            d4[offset] = chunk[base4 + slot];
+        }
+        dual.max_order = if self.order4.is_empty() { 3 } else { 4 };
     }
 
     /// Inverse of `pack`: writes each canonical-slot value directly into the symmetric tensor
@@ -8516,6 +8616,32 @@ impl SymmetricIndex {
             d3,
             d4,
             max_order: if self.order4.is_empty() { 3 } else { 4 },
+        }
+    }
+}
+
+/// Loads every compartment's packed chunk from the solver state `x` into `state_map`, reusing the
+/// duals (and `chunk`) from the previous call: the right-hand side runs on every solver step, and
+/// rebuilding the map (a key `String`, a chunk `Vec` and four tensors per compartment) dominated
+/// its allocations.
+fn load_higher_order_state_map(
+    state_map: &mut BTreeMap<SemanticId, HigherOrderDual>,
+    chunk: &mut [f64],
+    compartments: &[SemanticId],
+    index: &SymmetricIndex,
+    x: &HigherOrderV,
+) {
+    let chunk_len = chunk.len();
+    for (i, id) in compartments.iter().enumerate() {
+        let base = i * chunk_len;
+        for (k, slot) in chunk.iter_mut().enumerate() {
+            *slot = x[base + k];
+        }
+        match state_map.get_mut(id) {
+            Some(dual) => index.unpack_into(chunk, dual),
+            None => {
+                state_map.insert(id.clone(), index.unpack(chunk));
+            }
         }
     }
 }
@@ -8639,16 +8765,23 @@ fn solve_ode_segment_higher_order(
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
     let rhs_smooth = smooth.clone();
+    // Reused across calls (the right-hand side runs on every solver step): the unpacked state,
+    // the chunk and output buffers, and the two constant packings below.
+    let rhs_state_map: RefCell<BTreeMap<SemanticId, HigherOrderDual>> =
+        RefCell::new(BTreeMap::new());
+    let rhs_chunk: RefCell<Vec<f64>> = RefCell::new(vec![0.0; chunk_len]);
+    let rhs_packed: RefCell<Vec<f64>> = RefCell::new(vec![0.0; chunk_len]);
+    let zero_forcing = rhs_index.pack(&HigherOrderDual::constant(0.0, dimension));
+    let nan_packed = rhs_index.pack(&HigherOrderDual::constant(f64::NAN, dimension));
     let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, t: f64, y: &mut HigherOrderV| {
-        let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let base = i * chunk_len;
-                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
-                (id.clone(), rhs_index.unpack(&chunk))
-            })
-            .collect();
+        let mut state_map = rhs_state_map.borrow_mut();
+        load_higher_order_state_map(
+            &mut state_map,
+            &mut rhs_chunk.borrow_mut(),
+            &rhs_compartments,
+            &rhs_index,
+            x,
+        );
         let mut scratch = rhs_scratch.borrow_mut();
         // Issue #215: the `HigherOrderDual` sibling of `solve_ode_segment`/
         // `solve_ode_segment_second_order`'s identical `Smooth` handling (issue #60, Stage 3).
@@ -8673,24 +8806,32 @@ fn solve_ode_segment_higher_order(
         // Issue #93: state-independent, so never touched by the Jacobian probes below (see
         // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
         // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
-        let forcing_packed = sum_transit_forcing(
-            &rhs_transit_values,
-            dimension,
-            &rhs_transit_history,
-            dt_cutoff,
-            segment_start + t,
-        )
-        .map(|forcing| rhs_index.pack(&forcing))
-        .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
+        // Without transit dosing the forcing is exactly the all-zero packing, computed once.
+        let computed_forcing;
+        let forcing_packed: &[f64] = if rhs_transit_values.is_none() {
+            &zero_forcing
+        } else {
+            computed_forcing = sum_transit_forcing(
+                &rhs_transit_values,
+                dimension,
+                &rhs_transit_history,
+                dt_cutoff,
+                segment_start + t,
+            )
+            .map(|forcing| rhs_index.pack(&forcing))
+            .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
+            &computed_forcing
+        };
+        let mut packed = rhs_packed.borrow_mut();
         for i in 0..n {
-            let derivative = if ok {
+            match if ok {
                 rhs_plan.ode_tape_compartment(&scratch, i).ok()
             } else {
                 None
+            } {
+                Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
+                None => packed.copy_from_slice(&nan_packed),
             }
-            .cloned()
-            .unwrap_or_else(|| HigherOrderDual::constant(f64::NAN, dimension));
-            let mut packed = rhs_index.pack(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
                 for (k, delta) in forcing_packed.iter().enumerate() {
@@ -8698,8 +8839,8 @@ fn solve_ode_segment_higher_order(
                 }
             }
             let base = i * chunk_len;
-            for (k, value) in packed.into_iter().enumerate() {
-                y[base + k] = value;
+            for (k, value) in packed.iter().enumerate() {
+                y[base + k] = *value;
             }
         }
     };
@@ -9022,35 +9163,41 @@ fn solve_ode_run_higher_order(
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
+    // See the first higher-order right-hand side's identical reuse.
+    let rhs_state_map: RefCell<BTreeMap<SemanticId, HigherOrderDual>> =
+        RefCell::new(BTreeMap::new());
+    let rhs_chunk: RefCell<Vec<f64>> = RefCell::new(vec![0.0; chunk_len]);
+    let rhs_packed: RefCell<Vec<f64>> = RefCell::new(vec![0.0; chunk_len]);
+    let nan_packed = rhs_index.pack(&HigherOrderDual::constant(f64::NAN, dimension));
     let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
-        let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let base = i * chunk_len;
-                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
-                (id.clone(), rhs_index.unpack(&chunk))
-            })
-            .collect();
+        let mut state_map = rhs_state_map.borrow_mut();
+        load_higher_order_state_map(
+            &mut state_map,
+            &mut rhs_chunk.borrow_mut(),
+            &rhs_compartments,
+            &rhs_index,
+            x,
+        );
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = rhs_plan
             .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
             .is_ok();
+        let mut packed = rhs_packed.borrow_mut();
         for i in 0..n {
-            let derivative = if ok {
+            match if ok {
                 rhs_plan.ode_tape_compartment(&scratch, i).ok()
             } else {
                 None
+            } {
+                Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
+                None => packed.copy_from_slice(&nan_packed),
             }
-            .cloned()
-            .unwrap_or_else(|| HigherOrderDual::constant(f64::NAN, dimension));
-            let mut packed = rhs_index.pack(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
             }
             let base = i * chunk_len;
-            for (k, value) in packed.into_iter().enumerate() {
-                y[base + k] = value;
+            for (k, value) in packed.iter().enumerate() {
+                y[base + k] = *value;
             }
         }
     };
