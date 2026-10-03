@@ -1184,3 +1184,7 @@ first-order-jac-bench case='warfarin_ode_laplace':
 # Issue #256, gate D stage 4: tables and plots from the checked-in dense-Jacobian reports (rebuilds them; runs no fits).
 generic-ode-dense-jacobian-256-report:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_dense_jacobian_256.py . unused unused --tables-only
+
+# Gate C of #256: rebuild the derivative-atol-factor tables and plots from the committed report (no fits); the fits need two binaries, see the script header.
+generic-ode-deriv-atol-default-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_deriv_atol_default_256.py . unused --tables-only

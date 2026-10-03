@@ -777,8 +777,8 @@ the end. Same optimum where the fit converges; much slower everywhere.
   higher-order work entirely would save at most that 32-40% at a fixed iteration count, which cannot be predicted.
 * **Gate B, a finite-difference third-order term:** bounded above by the higher-order shares of 5.4, and it would trade the exact
   `d log|H|/dx` for FeRx's documented ~1e-4 relative noise. At the `lbfgs` + adjoint arm that is at most 23% / 5% of solve time.
-* **Gate C (new), the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
-  both cases, not yet checked against #250 cells.
+* **Gate C, the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
+  both cases. **Decided: landed as a relative `deriv_atol_factor`, default 100** (section 5.12: 1e3 failed the oracle error table, so the default is 1e2; the `lbfgs` caveat is recorded there).
 * **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): the user chose to stage it. Stage 1 (the
   interpreter fixes of section 5.7) cut the gap to 4.0-6.6x at bitwise-identical fits, and stage 2a/2b (fixed-width second-order
   jets, section 5.8) to 1.9-5.0x, again bitwise-identical, and stage 2c (unrolled higher-order product kernels, section 5.9) to 1.8-4.7x with
@@ -1196,3 +1196,181 @@ difference is about 1e-16 relative per call; why a fit this long does not amplif
 
 **Gate E, decided: landed as the default.** It is the only stage of gate D that gives up bit-identity with the previous build, so the choice was
 the user's (options were land, keep only `experiments/dense_jacobian.patch`, or drop); they chose to land it. The patch stays as the diff against `6e3be3fe`.
+
+### 5.12 Gate C: the derivative-slot tolerance as a relative factor (issue #256)
+
+Short version: landed at factor **100** (derivative atol 1e-8), after the first choice, 1e3, failed `initial_state_error_table` against the independent oracle (below).
+The user chose 1e3 from the fit-level evidence, then chose to measure 1e2 when the oracle table showed it ~10x less accurate.
+
+Section 5.2 loosened the absolute tolerance of the derivative slots of the second- and higher-order state to 1e-6 through an environment
+variable and measured -24% to -31% of `rtr` wall time. This stage puts it in the tree as `GenericOdeTolerances::deriv_atol_factor`
+(`--generic-ode-deriv-atol-factor`), re-measures it on the current build, and lands a default. The derivative slots of the second- and
+higher-order solves (offset != 0 of each compartment chunk, `augmented_atol` in `ode.rs`) get an absolute tolerance of `factor x atol`; the value
+slots keep `atol` and `rtol` is untouched. The first-order sensitivity solves, the value-only solves and the adjoint are unchanged.
+
+**It is relative to `atol` on purpose.** An absolute 1e-6 would act as a floor: a user who tightens `atol` to 1e-12 would still get 1e-6 on every derivative
+slot, and `rtol` would only govern derivative slots larger than about `1e-6 / rtol` = 100. As a factor, tightening or loosening `atol` moves the derivative
+slots with it, and `factor = 1` reproduces the uniform vector of every earlier build bit for bit (identity table below). One caveat stays: `rtol` governs a derivative
+slot only where its magnitude exceeds `factor x atol / rtol` (1e-8 / 1e-8 = 1 at the defaults, 10 at factor 1e3), and diffsol chooses each step from one error norm over every slot, so
+loosening the derivative weights also lets the value slots take larger steps. That is why the shift against a tight reference is the evidence below, not the slot split.
+
+![derivative atol factor](deriv_atol_default_256.png)
+
+**Factor against factor 1** (`reports/deriv_atol_default_256.json`; one thread, 300 iterations; wall is the median of 3 alternating runs at the benchmark start and one run at the
+perturbed start, which moves every fixed parameter off the benchmark values; the last two columns are the same quantities for `--generic-ode-rtol 1e-9` against 1e-8 at factor 1)
+
+| case | start | optimizer | factor (deriv. atol) | wall s | vs factor 1 | iterations (ref / now) | objective shift (nats) | max param. dev. | max per-iteration objective diff | rtol 1e-9 objective shift | rtol 1e-9 param. dev. |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | init_eta0 | rtr | 1 (1e-10) | 7.34 | +0.0% | 28 / 28 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | rtr | 1000 (1e-07) | 5.36 | -26.9% | 28 / 28 | -3.5e-07 | 1.8e-07 | 1.9e-03 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | rtr | 10000 (1e-06) | 4.89 | -33.4% | 28 / 28 | -1.5e-06 | 7.6e-07 | 1.6e-03 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 1 (1e-10) | 3.93 | +0.0% | 37 / 37 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 1000 (1e-07) | 2.93 | -25.5% | 37 / 35 | -2.3e-07 | 1.8e-04 | 8.6e-03 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 10000 (1e-06) | 2.71 | -31.0% | 37 / 34 | -1.5e-07 | 1.6e-04 | 3.5e-02 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 1 (1e-10) | 10.61 | +0.0% | 42 / 42 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 1000 (1e-07) | 7.91 | -25.4% | 42 / 42 | -3.5e-07 | 1.7e-07 | 5.9e-03 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 10000 (1e-06) | 7.07 | -33.3% | 42 / 42 | -1.5e-06 | 7.6e-07 | 1.1e-02 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 1 (1e-10) | 3.91 | +0.0% | 36 / 36 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -5.2e-07 | 6.8e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 1000 (1e-07) | 3.35 | -14.4% | 36 / 42 | -1.4e-06 | 6.0e-04 | 1.2e-01 | -5.2e-07 | 6.8e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 10000 (1e-06) | 2.76 | -29.4% | 36 / 33 | -6.8e-07 | 1.4e-03 | 3.1e+00 | -5.2e-07 | 6.8e-04 |
+| mm_oral_ode | init_eta0 | rtr | 1 (1e-10) | 10.71 | +0.0% | 21 / 21 | +0.0e+00 | 0.0e+00 | 0.0e+00 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | rtr | 1000 (1e-07) | 7.90 | -26.3% | 21 / 21 | +1.7e-06 | 7.5e-06 | 1.7e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | rtr | 10000 (1e-06) | 7.13 | -33.5% | 21 / 21 | +4.8e-07 | 7.2e-06 | 7.5e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | lbfgs | 1 (1e-10) | 11.50 | +0.0% | 46 / 46 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | init_eta0 | lbfgs | 1000 (1e-07) | 8.36 | -27.3% | 46 / 36 | +2.4e-05 | 7.3e-04 | 3.2e-01 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | init_eta0 | lbfgs | 10000 (1e-06) | 8.33 | -27.5% | 46 / 39 | +7.8e-05 | 9.1e-04 | 1.1e-01 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | perturbed_eta0 | rtr | 1 (1e-10) | 10.84 | +0.0% | 22 / 22 | +0.0e+00 | 0.0e+00 | 0.0e+00 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | rtr | 1000 (1e-07) | 7.78 | -28.2% | 22 / 22 | +1.7e-06 | 7.5e-06 | 1.3e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | rtr | 10000 (1e-06) | 7.12 | -34.3% | 22 / 22 | +4.8e-07 | 7.2e-06 | 1.0e-03 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 1 (1e-10) | 11.12 | +0.0% | 50 / 50 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.0e-05 | 5.8e-04 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 1000 (1e-07) | 9.29 | -16.4% | 50 / 51 | +3.2e-05 | 3.6e-04 | 7.7e-03 | -2.0e-05 | 5.8e-04 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 10000 (1e-06) | 7.88 | -29.1% | 50 / 42 | +2.9e-05 | 1.3e-03 | 7.5e-02 | -2.0e-05 | 5.8e-04 |
+
+![objective shift against a tight reference](deriv_atol_default_256_convergence.png)
+
+Convergence, `rtr`, benchmark point, shift against a fit at rtol 1e-11 / atol 1e-13 (factor 1):
+
+| case | rtol | atol | factor | objective shift (nats) | max param. dev. | wall s |
+|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | 1e-08 | 1e-10 | 1 | +2.62e-08 | 6.5e-08 | 7.5 |
+| warfarin_ode_laplace | 1e-08 | 1e-10 | 10000 | -1.51e-06 | 6.9e-07 | 4.9 |
+| warfarin_ode_laplace | 1e-09 | 1e-11 | 1 | -5.61e-09 | 1.4e-09 | 9.9 |
+| warfarin_ode_laplace | 1e-09 | 1e-11 | 10000 | -3.94e-08 | 1.5e-07 | 6.7 |
+| warfarin_ode_laplace | 1e-10 | 1e-12 | 1 | +3.50e-10 | 2.0e-10 | 13.6 |
+| warfarin_ode_laplace | 1e-10 | 1e-12 | 10000 | -1.49e-08 | 8.4e-09 | 8.8 |
+| mm_oral_ode | 1e-08 | 1e-10 | 1 | -2.98e-07 | 1.5e-06 | 10.7 |
+| mm_oral_ode | 1e-08 | 1e-10 | 10000 | +1.82e-07 | 5.7e-06 | 7.1 |
+| mm_oral_ode | 1e-09 | 1e-11 | 1 | -4.96e-08 | 6.4e-08 | 14.9 |
+| mm_oral_ode | 1e-09 | 1e-11 | 10000 | -3.64e-07 | 2.0e-06 | 9.9 |
+| mm_oral_ode | 1e-10 | 1e-12 | 1 | -1.36e-09 | 1.3e-08 | 21.6 |
+| mm_oral_ode | 1e-10 | 1e-12 | 10000 | +2.90e-09 | 6.4e-08 | 14.1 |
+
+Identity point (factor 1 against the build before the factor):
+
+| case | optimizer | objective trace bitwise | fitted model bitwise | solver counts equal |
+|---|---|---|---|---|
+| warfarin_ode_laplace | rtr | True | True | True |
+| warfarin_ode_laplace | lbfgs | True | True | True |
+| mm_oral_ode | rtr | True | True | True |
+| mm_oral_ode | lbfgs | True | True | True |
+
+**What the evidence says**
+
+* **Wall, `rtr` (the default optimizer): -25% to -28% at factor 1e3 and -33% to -34% at 1e4**, on both cases and both starts, with the iteration count unchanged (28, 42, 21, 22).
+  The second-order steps fall 24-29% and the higher-order steps 32-46% (1e3 to 1e4); the first-order and value solves do not move.
+* **Final objective, `rtr`:** at most 1.7e-6 at 1e3 and 1.5e-6 at 1e4, inside gate C's 3e-6. Against the rtol 1e-9 control (-2.5e-8 warfarin, +3.1e-7 `mm_oral_ode`) that is 14x
+  and 5.5x at 1e3. The shift is not monotone in the factor: `mm_oral_ode` is +1.7e-6 at 1e3 and +4.8e-7 at 1e4.
+* **Parameters, `rtr`:** 1.8e-7 (warfarin) and 7.5e-6 (`mm_oral_ode`) relative at 1e3, 2.8x and 5.4x the rtol 1e-9 control's. At 1e4 warfarin is 7.6e-7, 12x the control's.
+* **The iteration path is not close:** the largest per-iteration objective difference is 1.9e-3 and 5.9e-3 at 1e3 on warfarin `rtr` (the control's is 5e-5 and 1e-4, so 37x and 49x), and
+  1.7e-4 and 1.3e-4 on `mm_oral_ode` (the control's 1.9e-4 and 1.0e-4, the same size). The fits arrive at the same optimum by a slightly different trajectory, which the
+  final objective and iteration counts do not show.
+* **No hidden accuracy cap.** Tightening `rtol` and `atol` together, the shift at factor 1e4 against a fit at rtol 1e-11 falls from 1.5e-6 to 3.9e-8 to 1.5e-8 on warfarin and
+  from 1.8e-7 to 3.6e-7 to 2.9e-9 on `mm_oral_ode`, with parameters following; it does not plateau near the 1e-6 a fixed floor would leave. It does fall more slowly than factor 1
+  on warfarin (3.5e-10 at the tightest). The grid ran at 1e4, the larger of the two candidate factors; 1e3 was not run.
+* **`lbfgs` is not a clean reference and does not meet the gate on `mm_oral_ode`:** shifts +2.4e-5 and +3.2e-5 at 1e3 (+7.8e-5, +2.9e-5 at 1e4) against a gate of 3e-6. The rtol 1e-9 control
+  moves the same fits by -2.1e-5 and -2.0e-5, so at 1e3 this is the size of that optimizer's own noise (its outer noise-floor stop and a wandering iteration count: 46 to 36, 50 to 51), and the
+  1e4 shift is up to 4x the control. Its wall changes (-14% to -27% at 1e3) are partly those changed iteration counts, so they are not claimed as a gain.
+
+**Not covered, so the claim stays narrow:** two benchmark cases; the perturbed start moves the fixed parameters, it is not the #250 per-subject mode-not-converged cells; the split of
+the objective shift between value slots and derivative slots (it needs an engine hook and no result here depends on it); the convergence grid at the landed factor 100 (it ran at 1e4);
+the first-order forward directional solves (`solve_ode_*_directional`, which carry derivative slots but are not the second- and higher-order solves the evidence measures); other
+models and kernels (non-`generic_ode` kernels do not read the setting).
+
+#### Why 1e3 was not landed: the oracle error table
+
+`crates/mantra-engine/tests/initial_state_error_table.rs` compares the default-policy `generic_ode` value, gradient, Hessian and third derivative with an independent oracle
+on a baseline + dose + full and partial reset scenario. Its bounds (1e-8, 1e-7, 1e-6, 1e-6) were set about two orders above the errors measured when it was built. The scaled
+error against the oracle, by the derivative-atol factor (the default policy patched temporarily for each row; bounds untouched):
+
+| factor (derivative atol) | value | gradient | Hessian | third | inside the bounds? |
+|---|---|---|---|---|---|
+| 1 (1e-10, every earlier build) | 7.3e-10 | 9.1e-9 | 5.5e-8 | 8.1e-8 | yes |
+| 10 | 1.5e-9 | 1.9e-8 | 1.1e-7 | 1.7e-7 | yes |
+| 30 | 1.8e-9 | 2.2e-8 | 1.6e-7 | 2.0e-7 | yes |
+| **100 (1e-8, landed)** | 3.1e-9 | 3.9e-8 | 2.7e-7 | 3.7e-7 | yes, margin 2.5x or more |
+| 300 | 4.6e-9 | 5.8e-8 | 3.5e-7 | 5.5e-7 | yes, margin 1.7x |
+| 1000 (1e-7) | 8.5e-9 | **1.06e-7** | 6.7e-7 | **1.02e-6** | **no: gradient fails, third at the bound** |
+
+The errors grow smoothly, about a factor of 10 from factor 1 to 1e3, **including the value slot**: the derivative weights enter the same step-error norm, so a looser derivative
+tolerance also loosens the value. This is the answer to whether the factor leaves the user's `rtol`/`atol` alone: it does not entirely, and the size is in this table. The
+fit-level evidence (final objective, parameters) did not show it; the oracle check did. 300 also fits the bounds but with about 1.7x margin on the gradient and third-order
+checks for 3-4% more wall, so the default is 100 (a judgment; 300 is a smaller step along the same curve, not a different design).
+
+#### The scan at 10, 100 and 300 (the landed factor's fit-level evidence)
+
+![derivative atol factor scan](deriv_atol_scan_256.png)
+
+| case | start | optimizer | factor (deriv. atol) | wall s | vs factor 1 | iterations (ref / now) | objective shift (nats) | max param. dev. | max per-iteration objective diff | rtol 1e-9 objective shift | rtol 1e-9 param. dev. |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | init_eta0 | rtr | 1 (1e-10) | 7.32 | +0.0% | 28 / 28 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | rtr | 10 (1e-09) | 6.61 | -9.7% | 28 / 28 | -6.7e-08 | 2.3e-08 | 2.1e-04 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | rtr | 100 (1e-08) | 5.88 | -19.7% | 28 / 28 | -5.8e-08 | 5.5e-08 | 6.2e-05 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | rtr | 300 (3e-08) | 5.65 | -22.8% | 28 / 28 | -1.5e-07 | 6.7e-08 | 2.4e-04 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 1 (1e-10) | 3.92 | +0.0% | 37 / 37 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 10 (1e-09) | 3.65 | -6.9% | 37 / 38 | -1.2e-07 | 2.2e-04 | 7.4e-04 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 100 (1e-08) | 3.31 | -15.6% | 37 / 39 | -1.1e-07 | 2.8e-04 | 1.9e-03 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | init_eta0 | lbfgs | 300 (3e-08) | 2.91 | -25.8% | 37 / 33 | +4.2e-07 | 1.3e-03 | 3.7e-03 | -8.7e-08 | 2.6e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 1 (1e-10) | 10.51 | +0.0% | 42 / 42 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 10 (1e-09) | 9.43 | -10.3% | 42 / 42 | -6.7e-08 | 3.7e-08 | 9.7e-04 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 100 (1e-08) | 8.41 | -20.0% | 42 / 42 | -5.8e-08 | 5.5e-08 | 1.2e-04 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | rtr | 300 (3e-08) | 8.11 | -22.8% | 42 / 42 | -1.5e-07 | 4.0e-08 | 3.3e-05 | -2.5e-08 | 6.4e-08 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 1 (1e-10) | 3.92 | +0.0% | 36 / 36 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -5.2e-07 | 6.8e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 10 (1e-09) | 3.49 | -10.8% | 36 / 35 | -5.5e-07 | 5.6e-04 | 1.1e-02 | -5.2e-07 | 6.8e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 100 (1e-08) | 3.26 | -16.7% | 36 / 37 | -3.7e-07 | 6.1e-04 | 5.8e-02 | -5.2e-07 | 6.8e-04 |
+| warfarin_ode_laplace | perturbed_eta0 | lbfgs | 300 (3e-08) | 3.16 | -19.4% | 36 / 37 | -1.0e-06 | 6.9e-04 | 9.0e-02 | -5.2e-07 | 6.8e-04 |
+| mm_oral_ode | init_eta0 | rtr | 1 (1e-10) | 10.61 | +0.0% | 21 / 21 | +0.0e+00 | 0.0e+00 | 0.0e+00 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | rtr | 10 (1e-09) | 9.52 | -10.2% | 21 / 21 | -6.9e-08 | 3.2e-06 | 1.1e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | rtr | 100 (1e-08) | 8.52 | -19.7% | 21 / 21 | -5.3e-07 | 1.7e-05 | 4.5e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | rtr | 300 (3e-08) | 8.08 | -23.8% | 21 / 21 | -1.1e-06 | 1.4e-05 | 9.5e-05 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | init_eta0 | lbfgs | 1 (1e-10) | 10.98 | +0.0% | 46 / 46 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | init_eta0 | lbfgs | 10 (1e-09) | 9.28 | -15.5% | 46 / 39 | +5.9e-06 | 3.8e-04 | 1.0e-01 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | init_eta0 | lbfgs | 100 (1e-08) | 9.05 | -17.6% | 46 / 42 | +4.0e-05 | 3.9e-04 | 2.7e-01 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | init_eta0 | lbfgs | 300 (3e-08) | 8.44 | -23.1% | 46 / 37 | -4.5e-06 | 7.7e-04 | 1.5e-01 | -2.1e-05 | 4.8e-04 |
+| mm_oral_ode | perturbed_eta0 | rtr | 1 (1e-10) | 10.50 | +0.0% | 22 / 22 | +0.0e+00 | 0.0e+00 | 0.0e+00 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | rtr | 10 (1e-09) | 9.40 | -10.5% | 22 / 22 | -7.0e-08 | 3.2e-06 | 1.0e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | rtr | 100 (1e-08) | 8.42 | -19.8% | 22 / 22 | -5.3e-07 | 1.7e-05 | 2.4e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | rtr | 300 (3e-08) | 7.99 | -24.0% | 22 / 22 | -1.1e-06 | 1.4e-05 | 8.3e-04 | +3.1e-07 | 1.4e-06 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 1 (1e-10) | 10.92 | +0.0% | 50 / 50 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.0e-05 | 5.8e-04 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 10 (1e-09) | 11.02 | +1.0% | 50 / 57 | -3.8e-06 | 4.3e-04 | 2.7e-03 | -2.0e-05 | 5.8e-04 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 100 (1e-08) | 9.78 | -10.4% | 50 / 54 | +1.7e-05 | 3.9e-04 | 7.2e-03 | -2.0e-05 | 5.8e-04 |
+| mm_oral_ode | perturbed_eta0 | lbfgs | 300 (3e-08) | 9.45 | -13.4% | 50 / 51 | +3.5e-06 | 8.6e-04 | 2.4e-02 | -2.0e-05 | 5.8e-04 |
+
+* **`rtr` wall at factor 100: -19.7% to -20.0%** on all four cells (-10% at 10, -23% to -24% at 300), iteration counts unchanged.
+* **Final objective at 100:** at most 5.3e-7 (`mm_oral_ode`), 6x inside gate C's 3e-6; warfarin -5.8e-8, the size of the rtol 1e-9 control (-2.5e-8).
+* **Parameters at 100:** warfarin 5.5e-8 (the control's 6.4e-8); `mm_oral_ode` 1.7e-5 (12x the control's 1.4e-6, the same 1.7e-5 section 5.2 saw at 1e-8, and larger than at 1e3 (7.5e-6): the
+  deviation is not monotone in the factor on this case).
+* **`lbfgs` is still not a clean reference:** `mm_oral_ode` at 100 shifts +4.0e-5 and +1.7e-5 against the gate's 3e-6, 2x and 1x the rtol 1e-9 control's own -2.1e-5 / -2.0e-5, with iteration counts moving (46 to 42, 50 to 54).
+  Its wall changes (-10% to -18%) are partly those counts.
+* The identity and convergence tables above are at factors 1 and 1e4. The convergence grid was not rerun at 100, which is tighter than the 1e4 it did cover.
+
+* **The higher-order oracle report moves too.** `validation/ode/reports/two_compartment_iv_bolus_higher_order.json` (regenerated by `ode_higher_order_independent_oracle_validation`, exit 0)
+  has the largest third-derivative absolute error against the independent oracle at 1.6e-6 where it was 3.0e-7 (5.4x) and the fourth at 5.9e-6 where it was 1.3e-6 (4.4x), the same
+  few-fold loss the oracle table above shows for factor 100 at the other orders. The committed file is the regenerated one so this is on record; `occasion_dose_paths_golden.json` was regenerated
+  for the same reason (five `generic_ode_bolus` keys, nothing else).
+
+**Cumulative wall** against the pre-#256 build `27727328`'s recorded timings (6.58, 14.58, 22.53, 23.28 s) and the factor-100 default at the benchmark start: warfarin `lbfgs` -50%, warfarin `rtr` -60%, mm `lbfgs` -60%, mm `rtr` -63%. These compare runs from
+different sessions on one machine, so the factor's own effect is the within-table column.
+
+**Gate C, decided: landed at factor 100 (derivative atol 1e-8 at the default `atol`).** The options at the first gate were 1e4 (the 1e-6 of section 5.2), 1e3, opt-in only and dropping it; the user chose 1e3, then, when the
+oracle table failed at 1e3, chose to measure 1e2 first with the rule "the largest factor whose oracle errors stay inside the existing bounds, else opt-in". 300 satisfies that rule narrowly; 100 was
+chosen for the margin (disclosed above). `--generic-ode-deriv-atol-factor 1` restores the previous behaviour exactly, bit for bit (identity table). The 1e3 and 1e4 rows stay in the tables as candidates.
