@@ -9393,6 +9393,25 @@ impl SecondOrderDual {
             hessian,
         }
     }
+
+    /// [`Self::compose1`] over `self`'s own storage (issue #256): same expressions, the Hessian
+    /// first because it reads the gradient that is then overwritten.
+    fn compose1_owned(mut self, phi0: f64, phi1: f64, phi2: f64) -> Self {
+        let dimension = self.gradient.len();
+        let sg = &mut self.gradient;
+        let sh = self.hessian.as_flat_mut();
+        for i in 0..dimension {
+            let row = i * dimension;
+            for j in 0..dimension {
+                sh[row + j] = phi1 * sh[row + j] + phi2 * sg[i] * sg[j];
+            }
+        }
+        for g in sg.iter_mut() {
+            *g *= phi1;
+        }
+        self.value = phi0;
+        self
+    }
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -9633,6 +9652,192 @@ impl DualNumber for SecondOrderDual {
         self.value.is_finite()
             && self.gradient.iter().all(|g| g.is_finite())
             && self.hessian.as_flat().iter().all(|h| h.is_finite())
+    }
+
+    // Owned counterparts (issue #256): the tape walk copies the left operand into the slot's
+    // recycled buffer and then consumes it, so each operation updates that storage in place
+    // instead of allocating a gradient and a Hessian and dropping the originals. Every entry is
+    // computed by the same floating-point expression, in the same order, as the allocating
+    // method above (the Hessian first where it reads the old gradient or value), so results are
+    // bit-identical; `second_order_owned_operations_are_bit_identical_to_the_allocating_ones`
+    // holds each of them to that.
+    fn add_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.gradient.len(), other.gradient.len());
+        for (a, b) in self
+            .hessian
+            .as_flat_mut()
+            .iter_mut()
+            .zip(other.hessian.as_flat())
+        {
+            *a += b;
+        }
+        for (a, b) in self.gradient.iter_mut().zip(&other.gradient) {
+            *a += b;
+        }
+        self.value += other.value;
+        self
+    }
+
+    fn subtract_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.gradient.len(), other.gradient.len());
+        for (a, b) in self
+            .hessian
+            .as_flat_mut()
+            .iter_mut()
+            .zip(other.hessian.as_flat())
+        {
+            *a -= b;
+        }
+        for (a, b) in self.gradient.iter_mut().zip(&other.gradient) {
+            *a -= b;
+        }
+        self.value -= other.value;
+        self
+    }
+
+    fn multiply_owned(mut self, other: &Self) -> Self {
+        let dimension = self.gradient.len();
+        assert_eq!(dimension, other.gradient.len());
+        let (sv, ov) = (self.value, other.value);
+        let (sg, og) = (&mut self.gradient, &other.gradient);
+        let (sh, oh) = (self.hessian.as_flat_mut(), other.hessian.as_flat());
+        for i in 0..dimension {
+            let row = i * dimension;
+            for j in 0..dimension {
+                sh[row + j] = sv * oh[row + j] + ov * sh[row + j] + sg[i] * og[j] + og[i] * sg[j];
+            }
+        }
+        for i in 0..dimension {
+            sg[i] = sv * og[i] + ov * sg[i];
+        }
+        self.value = sv * ov;
+        self
+    }
+
+    fn divide_owned(mut self, other: &Self) -> Self {
+        let dimension = self.gradient.len();
+        assert_eq!(dimension, other.gradient.len());
+        let ov = other.value;
+        let value = self.value / ov;
+        let (sg, og) = (&mut self.gradient, &other.gradient);
+        for i in 0..dimension {
+            sg[i] = (sg[i] - value * og[i]) / ov;
+        }
+        let (sh, oh) = (self.hessian.as_flat_mut(), other.hessian.as_flat());
+        for i in 0..dimension {
+            let row = i * dimension;
+            for j in 0..dimension {
+                sh[row + j] =
+                    (sh[row + j] - sg[i] * og[j] - sg[j] * og[i] - value * oh[row + j]) / ov;
+            }
+        }
+        self.value = value;
+        self
+    }
+
+    fn scale_owned(mut self, factor: f64) -> Self {
+        self.value *= factor;
+        for g in &mut self.gradient {
+            *g *= factor;
+        }
+        for h in self.hessian.as_flat_mut() {
+            *h *= factor;
+        }
+        self
+    }
+
+    fn exp_owned(mut self) -> Self {
+        let dimension = self.gradient.len();
+        let value = self.value.exp();
+        let sg = &mut self.gradient;
+        let sh = self.hessian.as_flat_mut();
+        for i in 0..dimension {
+            let row = i * dimension;
+            for j in 0..dimension {
+                sh[row + j] = value * (sh[row + j] + sg[i] * sg[j]);
+            }
+        }
+        for g in sg.iter_mut() {
+            *g *= value;
+        }
+        self.value = value;
+        self
+    }
+
+    fn log_owned(mut self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        let dimension = self.gradient.len();
+        let sv = self.value;
+        let sg = &mut self.gradient;
+        let sh = self.hessian.as_flat_mut();
+        for i in 0..dimension {
+            let row = i * dimension;
+            for j in 0..dimension {
+                sh[row + j] = sh[row + j] / sv - sg[i] * sg[j] / (sv * sv);
+            }
+        }
+        for g in sg.iter_mut() {
+            *g /= sv;
+        }
+        self.value = sv.ln();
+        Ok(self)
+    }
+
+    fn sin_owned(self) -> Self {
+        let outer = sin_outer(self.value);
+        self.compose1_owned(outer[0], outer[1], outer[2])
+    }
+
+    fn cos_owned(self) -> Self {
+        let outer = cos_outer(self.value);
+        self.compose1_owned(outer[0], outer[1], outer[2])
+    }
+
+    fn asin_owned(self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
+    }
+
+    fn atan_owned(self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1_owned(outer[0], outer[1], outer[2])
+    }
+
+    fn sqrt_owned(self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
+    }
+
+    fn abs_owned(self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1_owned(outer[0], outer[1], outer[2])
+    }
+
+    fn lgamma_owned(self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
+    }
+
+    fn digamma_owned(self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
+    }
+
+    fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
+    }
+
+    // A constant's derivatives are zero, so only the value moves. The allocating route adds
+    // `+0.0` to every derivative entry, which differs only in turning a `-0.0` entry into `+0.0`
+    // (equal under `==`; `HigherOrderDual::add_scalar_owned` makes the same choice).
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.value += c;
+        self
     }
 }
 
@@ -22111,6 +22316,108 @@ mod tests {
                 vec![5.0, 0.0, 4.0],
             ]
         );
+    }
+
+    /// Issue #256: the in-place `*_owned` operations must reproduce the allocating ones to the
+    /// last bit, at several widths, on values spanning signs and magnitudes. Any change to the
+    /// order of a floating-point expression in either would flip a bit here.
+    #[test]
+    fn second_order_owned_operations_are_bit_identical_to_the_allocating_ones() {
+        fn bits(x: &SecondOrderDual) -> Vec<u64> {
+            let mut out = vec![x.value.to_bits()];
+            out.extend(x.gradient.iter().map(|g| g.to_bits()));
+            out.extend(x.hessian.as_flat().iter().map(|h| h.to_bits()));
+            out
+        }
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
+        };
+        for dimension in [0usize, 1, 3, 5] {
+            for _ in 0..40 {
+                let mut draw = |positive: bool| {
+                    let scale = 10f64.powf(next() * 2.0);
+                    let value = if positive {
+                        0.1 + next().abs() * scale
+                    } else {
+                        next() * scale
+                    };
+                    let gradient: Vec<f64> = (0..dimension).map(|_| next() * scale).collect();
+                    let mut hessian = FlatSquare::zeros(dimension);
+                    for i in 0..dimension {
+                        for j in 0..=i {
+                            let entry = next() * scale;
+                            hessian[i][j] = entry;
+                            hessian[j][i] = entry;
+                        }
+                    }
+                    SecondOrderDual {
+                        value,
+                        gradient,
+                        hessian,
+                    }
+                };
+                let (a, b) = (draw(false), draw(false));
+                let (p, q) = (draw(true), draw(true));
+                let factor = next() * 3.0;
+                assert_eq!(bits(&a.clone().add_owned(&b)), bits(&a.add(&b)));
+                assert_eq!(bits(&a.clone().subtract_owned(&b)), bits(&a.subtract(&b)));
+                assert_eq!(bits(&a.clone().multiply_owned(&b)), bits(&a.multiply(&b)));
+                assert_eq!(bits(&a.clone().divide_owned(&q)), bits(&a.divide(&q)));
+                assert_eq!(bits(&a.clone().scale_owned(factor)), bits(&a.scale(factor)));
+                let small = a.clone().scale(0.01);
+                assert_eq!(bits(&small.clone().exp_owned()), bits(&small.exp()));
+                assert_eq!(
+                    bits(&p.clone().log_owned().unwrap()),
+                    bits(&p.log().unwrap())
+                );
+                assert_eq!(bits(&a.clone().sin_owned()), bits(&a.sin()));
+                assert_eq!(bits(&a.clone().cos_owned()), bits(&a.cos()));
+                assert_eq!(bits(&a.clone().atan_owned()), bits(&a.atan()));
+                assert_eq!(bits(&a.clone().abs_owned()), bits(&a.abs()));
+                assert_eq!(
+                    bits(&p.clone().sqrt_owned().unwrap()),
+                    bits(&p.sqrt().unwrap())
+                );
+                assert_eq!(
+                    bits(&p.clone().lgamma_owned().unwrap()),
+                    bits(&p.lgamma().unwrap())
+                );
+                assert_eq!(
+                    bits(&p.clone().digamma_owned().unwrap()),
+                    bits(&p.digamma().unwrap())
+                );
+                for op in [
+                    SpecialUnary::Log1p,
+                    SpecialUnary::Expm1,
+                    SpecialUnary::Erf,
+                    SpecialUnary::LogNdtr,
+                    SpecialUnary::Trigamma,
+                ] {
+                    let x = if matches!(op, SpecialUnary::Expm1) {
+                        &small
+                    } else {
+                        &p
+                    };
+                    assert_eq!(
+                        bits(&x.clone().special_unary_owned(op).unwrap()),
+                        bits(&x.special_unary(op).unwrap())
+                    );
+                }
+                // The scalar add moves only the value: equal to the allocating route under `==`
+                // (which differs from it only in the sign of a zero derivative entry).
+                let shifted = a.clone().add_scalar_owned(0.75);
+                let reference = a.add(&SecondOrderDual::constant(0.75, dimension));
+                assert_eq!(shifted, reference);
+            }
+        }
+        // Errors are preserved: the domain checks run before any storage is touched.
+        let negative = SecondOrderDual::constant(-1.0, 2);
+        assert!(negative.clone().log_owned().is_err());
+        assert!(negative.sqrt_owned().is_err());
     }
 
     #[test]
