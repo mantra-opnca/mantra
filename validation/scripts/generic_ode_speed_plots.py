@@ -111,3 +111,49 @@ for col, c in enumerate(["warfarin_ode_laplace", "mm_oral_ode"]):
         ax.legend()
 fig.tight_layout()
 fig.savefig(out / "tolerance_knob.png", dpi=130)
+
+# Issue #254: the same fits, one thread, before this series (baseline e31d099e) and after it, against FeRx.
+# Rows come from the stage reports; FeRx's `nlopt_lbfgs` figures are validation/ferx/README.md's (2.4 s, 3.6 s).
+def _row(report, arm):
+    return next(r for r in json.loads((out / f"reports/{report}.json").read_text())["rows"] if r["arm"] == arm)
+
+
+gap = {
+    "warfarin_ode_laplace": {
+        "FeRx": 2.4,
+        "rtr": (
+            _row("jet_product_plans_warfarin_ode_laplace", "baseline rtr"),
+            _row("rtr_product_reuse_warfarin_ode_laplace", "rtr"),
+        ),
+        "lbfgs (adjoint)": (
+            _row("jet_product_plans_warfarin_ode_laplace", "baseline lbfgs+adjoint"),
+            _row("outer_noise_floor_warfarin_ode_laplace", "lbfgs"),
+        ),
+    },
+    "mm_oral_ode": {
+        "FeRx": 3.6,
+        "rtr": (
+            _row("jet_product_plans_mm_oral_ode", "baseline rtr"),
+            _row("tape_allocation_mm_oral_ode", "rtr"),
+        ),
+        "lbfgs (adjoint)": (
+            _row("outer_noise_floor_mm_oral_ode", "baseline lbfgs"),
+            _row("outer_noise_floor_mm_oral_ode", "lbfgs"),
+        ),
+    },
+}
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+for ax, (c, arms) in zip(axes, gap.items()):
+    names = [k for k in arms if k != "FeRx"]
+    xs = range(len(names))
+    ax.bar([x - 0.2 for x in xs], [arms[n][0]["wall_seconds"] for n in names], 0.4, color=ds.SERIES[1], label="before (e31d099e)")
+    ax.bar([x + 0.2 for x in xs], [arms[n][1]["wall_seconds"] for n in names], 0.4, color=ds.SERIES[0], label="after")
+    ax.axhline(arms["FeRx"], color=ds.ORANGE, ls="--", label="FeRx nlopt_lbfgs")
+    ax.set_xticks(list(xs), names)
+    ax.set_yscale("log")
+    ax.set_ylabel("seconds (one thread, run alone)")
+    ax.set_title(c)
+    ax.grid(axis="y")
+    ax.legend()
+fig.tight_layout()
+fig.savefig(out / "fit_gap_254.png", dpi=130)

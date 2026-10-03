@@ -459,3 +459,94 @@ Decision gates for the user (none taken):
 
 Not done: `rodas4`/`rodas4_jet` RHS and Jacobian counters (they would not change the ranking) and a middle H3
 setting (finite loose derivative `atol`).
+
+## 4. Closing the remaining gap to FeRx (issue #254)
+
+Same fits, one thread, each arm run alone, before this series (release binary of `e31d099e`) and after it. Objectives
+and solve counts are identical (bitwise) through stages 1, 3 and 5; stage 4 changes only where an outer fit stops.
+
+![fit gap](fit_gap_254.png)
+
+| case | arm | before (s) | after (s) | FeRx `nlopt_lbfgs` (s) | evidence |
+|---|---|---|---|---|---|
+| warfarin_ode_laplace | `rtr` (closure) | 61.9 | 14.5 | 2.4 | `reports/jet_product_plans_*`, `tape_allocation_*`, `rtr_product_reuse_*` |
+|  | `lbfgs` (`auto` = adjoint) | 13.7 | 6.4 | | `reports/outer_noise_floor_warfarin_ode_laplace.json` |
+|  | `rtr` + adjoint | 275.9 | 31.7 | | `reports/rtr_product_reuse_warfarin_ode_laplace.json` |
+| mm_oral_ode (tsit45) | `rtr` | 80.1 | 24.0 | 3.6 | `reports/tape_allocation_mm_oral_ode.json` |
+|  | `lbfgs` | 42.2 (not converged) | 24.1 (converged) | | `reports/outer_noise_floor_mm_oral_ode.json` |
+|  | `bfgs` | 41.6 (not converged) | 27.0 (converged) | | |
+
+The default `rtr` path went from about 27x FeRx's time to about 6x (warfarin) and from 23x to 6.7x (`mm_oral_ode`); the
+best arm is now 2.7x and 6.7x.
+
+### What FeRx does (read from the pinned source, commit `4a9510f`; not run)
+
+* **Sensitivities:** forward AD through the RK45 stages with `Dual2<N>` (value, gradient and dense Hessian over the `N`
+  individual parameters: 13 doubles per state for warfarin). Step control reads values only, so every jet solve takes the
+  value solve's step sequence. The inner mode gradient is a first-order `Dual1` walk.
+* **The structural difference:** FeRx never builds a third-order sensitivity. The `d log|H| / dx` term central-differences
+  the second-order jets in eta (`1 + 2 n_eta` second-order solves per subject, step `cbrt(rtol)`), and it documents the
+  result as carrying about 1e-4 relative noise (its own ODE test asserts agreement to 5e-3). MANTRA's term is exact, through
+  width-310 jets (closure) or width-112 jets (adjoint). That is an accuracy choice, not an inefficiency, and it is the main
+  algorithmic cost.
+* **Inner search:** warm-started dense BFGS seeded with the exact conditional Hessian, `inner_tol` 1e-5, an
+  objective-stall stop at the ODE noise floor. **Outer:** NLopt L-BFGS with `xtol_rel` 1e-4 and `ftol_rel` 1e-6, loosened
+  on purpose because its gradient has that noise floor. Stack-allocated duals, RK45, threads matched at one.
+* FeRx's 2.4 s is a single raw-wall run; MANTRA's figures exclude about 6 s of fixed start-up (`mantra_fixed_overhead_seconds`).
+
+### What was built, and what each stage bought
+
+1. **Slot plans for jet products** (`mantra-model/src/tensor.rs`, `higher_order_dual.rs`, `mantra-engine/src/ode.rs`).
+   `leibniz_sum`, scalar composition and the ODE state packing resolved every packed offset (sort, colex rank, `binomial`,
+   theta-degree) on every read; they now replay precomputed `(f_slot, g_slot)` lists keyed by the operands' gradings, in the
+   same term order. Warfarin `rtr` 61.9 -> 18.3 s, `mm_oral_ode` `rtr` 80.1 -> 29.7 s, `lbfgs`+adjoint 13.7 -> 9.2 s. This is
+   well past the 1.4x upper bound estimated in section 1, because the same arithmetic also fed `compose_scalar_owned` and
+   the state packing. Tests: planned products, sums and compositions equal the indexed algorithm bit for bit for every
+   operand-grading pair a solve produces (reversing the term order fails them), and `pack`/`unpack` match indexed reads
+   for a graded and a dense (literal right-hand side) dual.
+2. **Not built: dropping the closure's second joint second-order solve.** The Hessian-graded higher-order jet already
+   holds the same `d1`/`d2`, but it comes from the `bdf` higher-order solve, which issue #251 measured about 100x less
+   accurate than the `auto` second-order solve the closure uses today, and the saving is 290 of 2,582 second-order solves
+   on warfarin (11%; the rest are the mode search). Trading accuracy for that was the opposite of the #251 decision.
+3. **Buffer reuse in the tape evaluator and the jet right-hand sides.** Each tape op recycles the slot it overwrites
+   (`DualNumber::duplicate_into`), the higher-order and second-order right-hand sides keep their unpacked state and output
+   buffers between calls, a state-independent forcing is computed once, and `add`/`subtract` of equally graded duals zip the
+   packed buffers. Bit-identical. `rtr` 18.3 -> 15.3 s, `lbfgs`+adjoint 9.2 -> 6.8 s (`reports/profile_*_after_plans.json`
+   and `_after_allocation.json` are the profiles either side).
+4. **The outer line search stops at the objective's resolution** (`NoiseFloorStop`, `bfgs`, `lbfgs`, `rbfgs`, and the
+   descent optimizers sharing `run_descent`). Once the decrease Armijo predicts, `-alpha g.p`, is below
+   `10 x rtol x max(1, |objective|)` the remaining halvings cannot change the verdict. The fit is reported `converged` with
+   `FitResult::stopped_at_noise_floor` and a boundary diagnostic, mirroring the inner search. It engages only after a first
+   evaluated trial and only while every trial was a resolved evaluation, and the floor is exactly zero off `generic_ode`.
+   `mm_oral_ode` `lbfgs` and `bfgs` now report `converged` (they did not). Optimum: `bfgs` agrees with the old fit to
+   1.1e-6 in objective; `lbfgs` stops 9.0e-6 above the old (itself unconverged) fit and 2.2e-5 above the `rtr` optimum, with
+   parameters within 9.4e-5 relative, which is inside the spread already between `bfgs`, `rbfgs` and `rtr` (7.5e-5) and
+   about four floors. This is a looser agreement than the 3e-6 of earlier stages, and it is the price of stopping where
+   the objective cannot resolve more. On warfarin `bfgs` and `rbfgs` are bit-identical to before and `lbfgs` stops two
+   iterations earlier (objective +6e-8). Non-`generic_ode` kernels are bitwise unchanged
+   (`reports/outer_noise_floor_invariance.json`).
+5. **`rtr` + adjoint: Hessian products reused.** The curvature check's product `H grad_riemann` seeds tCG's first
+   iteration (`p_0 = -grad_riemann`), and tCG returns `H eta` accumulated from the products it formed, instead of one more
+   solve for the predicted reduction. Applied only where an `apply` costs ODE solves (matrix-free), so the default dense
+   closure is unchanged. Higher-order solves 1,920 -> 1,360, same objective to the last bit, 275.9 -> 31.7 s with stages
+   1-3. The adjoint still loses to the closure for `rtr` (31.7 vs 14.5 s), so `auto` still picks the closure. Sharing the
+   duplicated third-order jet between the adjoint gradient and the operator would save a further 290 solves (21%); not built.
+
+### Answers to the issue's questions
+
+* **Why does the closure's Hessian action not get cheaper by batching directions?** It already is the batched form: one
+  wide solve per subject per build, cached across the tCG iterations. The `HessianVector` jet is *narrower* only for
+  `p >= 5`; at the real fits it is wider (telemetry, warfarin: gradient-graded jets width 112, HessianVector 362, Hessian 310; mean
+  `higher` width 255 over the adjoint arm's 1,360 solves, 310 for the closure's 290). The "4.9x cheaper per step" of section 2 is
+  the d = 9 synthetic chain and does not transfer to p = 3-4.
+* **How many solves per FeRx objective/gradient, and of what order?** About one warm inner solve (first-order `Dual1`),
+  one `Dual2` base jet and `2 n_eta` perturbed `Dual2` jets per subject: second order throughout, no third order. MANTRA
+  pays one width-310 fourth-order jet per subject per build for an exact `log|H|` gradient. FeRx's own wall time was not profiled.
+* **Algorithmic vs implementation share of the gap.** Implementation (slot arithmetic, allocation) accounted for most of the
+  measured improvement: 4.2x on warfarin `rtr`. The remaining ~6x to FeRx is mostly algorithmic, namely exact third/fourth-order
+  jets against a finite difference of second-order ones, plus Newton-with-exact-Hessian against warm BFGS. Any further large
+  step would trade the exactness of that term, which is a decision, not an optimization.
+* **Is a noise-floor-aware outer rule acceptable?** Built as `converged` plus `stopped_at_noise_floor` (stage 4).
+
+Not run in this series: `just validation`, `just check-heavy` and `just ferx-optimizer-benchmark` are run once, after the
+last stage (below).
