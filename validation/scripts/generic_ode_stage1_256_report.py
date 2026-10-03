@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
 """Tables and a plot for issue #256 gate D, stage 1, from the checked-in reports.
 
-Usage: generic_ode_stage1_256_report.py REPO_ROOT
+Usage: generic_ode_stage1_256_report.py REPO_ROOT [--stage 1|2]
 
 Reads reports/stage1_256_invariance.json (baseline vs new wall, bitwise comparison, solve counts),
 reports/profile_<case>_stage1_256_<optimizer>.json and the pre-stage reports/profile_<case>_post256_<optimizer>.json
 (sampled self-time families and time shares by jet order), and reports/ferx_instrumented_<case>.json. Writes
-stage1_256.png and reports/stage1_256_tables.md (pasted into README section 5.7).
+stage<N>_256.png and reports/stage<N>_256_tables.md (pasted into README sections 5.7 and 5.8).
 
 MANTRA's second-order microseconds per step is the sampled share of solve time x (median wall minus the measured load,
 compile and finalize cost) / steps, the same estimate as reports/gap_256_tables.md, so it is good to a few points. The
 baseline column of that estimate uses the `lbfgs` + adjoint benchmark wall of 5.1; here both columns use this script's own
 median walls, so the two baselines differ by a few percent.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-root = Path(sys.argv[1]).resolve()
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--stage", type=int, choices=(1, 2), default=1)
+args = ap.parse_args()
+root = Path(args.root).resolve()
+# stage 1 compares the pre-stage profile (`post256`) with `stage1_256`; stage 2 compares `stage1_256` with `stage2_256`
+TAGS = {1: ("post256", "stage1_256"), 2: ("stage1_256", "stage2_256")}
+BEFORE, AFTER = TAGS[args.stage]
+NAME = f"stage{args.stage}_256"
 sys.path.insert(0, str(root / "validation/scripts"))
 import dashboard_style as ds  # noqa: E402
 
@@ -27,7 +36,7 @@ out = root / "validation/generic_ode_speed"
 rep = out / "reports"
 NON_SOLVE = {"warfarin_ode_laplace": 0.08, "mm_oral_ode": 0.17}
 FERX_SECOND = {"warfarin_ode_laplace": 1.07, "mm_oral_ode": 1.33}  # us/step, reports/gap_256_tables.md (section 5.1)
-inv = json.loads((rep / "stage1_256_invariance.json").read_text())
+inv = json.loads((rep / f"{NAME}_invariance.json").read_text())
 
 lines = ["| case | optimizer | iterations | final objective | bitwise identical | baseline s | now s | change |",
          "|---|---|---|---|---|---|---|---|"]
@@ -45,7 +54,7 @@ labels, before, after, per_step = [], [], [], []
 for r in inv["rows"]:
     case, opt = r["case"], r["optimizer"]
     rows = {}
-    for build, tag in (("before", f"post256_{opt}"), ("after", f"stage1_256_{opt}")):
+    for build, tag in (("before", f"{BEFORE}_{opt}"), ("after", f"{AFTER}_{opt}")):
         p = json.loads((rep / f"profile_{case}_{tag}.json").read_text())
         fam = p["self_time_by_family"]
         shares = {x["order"]: x["sampled_time_share"] for x in p["by_order"]}
@@ -65,8 +74,8 @@ for case, opt, us in per_step:
     lines.append(f"| {case} | {opt} | {us:.2f} | {FERX_SECOND[case]:.2f} | {us / FERX_SECOND[case]:.1f}x |")
 
 x = range(len(labels))
-axes[0].bar([i - 0.2 for i in x], before, 0.4, color=ds.SERIES[0], label="before stage 1")
-axes[0].bar([i + 0.2 for i in x], after, 0.4, color=ds.SERIES[1], label="after stage 1")
+axes[0].bar([i - 0.2 for i in x], before, 0.4, color=ds.SERIES[0], label=f"before stage {args.stage}")
+axes[0].bar([i + 0.2 for i in x], after, 0.4, color=ds.SERIES[1], label=f"after stage {args.stage}")
 axes[0].set_xticks(list(x), labels)
 axes[0].set_ylabel("fit wall, one thread (s)")
 axes[0].set_title("wall time (median of 3, bitwise-identical fits)")
@@ -76,7 +85,7 @@ for k, fam in enumerate(FAMILIES):
     for j, build in enumerate(("before", "after")):
         vals = []
         for r in inv["rows"]:
-            tag = f"post256_{r['optimizer']}" if build == "before" else f"stage1_256_{r['optimizer']}"
+            tag = f"{BEFORE}_{r['optimizer']}" if build == "before" else f"{AFTER}_{r['optimizer']}"
             p = json.loads((rep / f"profile_{r['case']}_{tag}.json").read_text())
             vals.append(100 * p["self_time_by_family"].get(fam, 0))
         axes[1].bar([i + (j - 0.5) * 0.4 for i in x], vals, 0.38, bottom=bottoms[build], color=ds.SERIES[k % len(ds.SERIES)],
@@ -91,6 +100,6 @@ axes[2].plot([f"{c.split('_')[0]}\n{o}" for c, o, _ in per_step], [FERX_SECOND[c
 axes[2].set_title("second-order us per step")
 axes[2].legend()
 fig.tight_layout()
-fig.savefig(out / "stage1_256.png", dpi=130)
-(rep / "stage1_256_tables.md").write_text("\n".join(lines) + "\n")
+fig.savefig(out / f"{NAME}.png", dpi=130)
+(rep / f"{NAME}_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))

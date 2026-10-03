@@ -780,8 +780,8 @@ the end. Same optimum where the fit converges; much slower everywhere.
 * **Gate C (new), the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
   both cases, not yet checked against #250 cells.
 * **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): the user chose to stage it. Stage 1 (the
-  interpreter fixes of section 5.7) is done and cut the gap to 4.0-6.6x at bitwise-identical fits; a compiled / fixed-width path
-  (stage 2) is a design decision, not an optimization of the present interpreter, and is still open.
+  interpreter fixes of section 5.7) cut the gap to 4.0-6.6x at bitwise-identical fits, and stage 2a/2b (fixed-width second-order
+  jets, section 5.8) to 1.9-5.0x, again bitwise-identical; the higher-order carrier (stage 2c) is the open decision.
 
 ### 5.7 Gate D, stage 1: interpreter fixes, bitwise-invariant (issue #256)
 
@@ -852,3 +852,83 @@ FeRx's from section 5.1; `reports/stage1_256_tables.md`, `stage1_256.png`):
   interpreter over packed tensors. A compiled or fixed-width jet carrier would attack that directly, but it is a new numerical
   kernel beside `HigherOrderDual` and `SecondOrderDual` that has to stay bit-compatible with them or be validated as a separate
   algorithm. The data above is the input to that choice; nothing is built.
+
+### 5.8 Gate D, stage 2: fixed-width second-order jets (issue #256)
+
+The user chose to build the compiled / fixed-width jet after section 5.7. Stage 2a adds `SecondOrderFixed<N>`
+(`crates/mantra-model/src/fixed_jet.rs`): the same value / gradient / Hessian as `SecondOrderDual`, stored in `[f64; N]` and
+`[[f64; N]; N]`, so it is `Copy`, lives on the stack and its loops unroll. Every operation evaluates the same floating-point
+expressions in the same order as the dynamic carrier's, with no FMA, no reassociation and both Hessian triangles computed
+(the existing kernels are not bitwise symmetric, so computing one triangle and mirroring it would change bits; that is a separate
+gate, not taken). `fixed_second_order_matches_the_dynamic_carrier_bit_for_bit` compares every `DualNumber` operation, owned and
+allocating, error cases included, against `SecondOrderDual` at N = 1, 2, 3, 4, 6 and 8. Stage 2b (`SecondOrderRhsEvaluator` in
+`mantra-engine/src/ode.rs`) converts the seeded `fixed` / `random` leaves once per solve and, for a seeded width of 1 to 8, runs the
+augmented right-hand side of both second-order solves (`solve_ode_segment_second_order`, `solve_ode_run_second_order`) and their
+finite-difference coupling probes on `SecondOrderFixed<N>`. A wider jet and a solve with a `Smooth` covariate override keep the
+dynamic path (the override changes the `fixed` leaves per call), which stays the reference.
+
+**Go / no-go before touching the solver** (`examples/fixed_jet_tape_bench.rs`; `reports/fixed_jet_tape_bench_*.json`): one
+`ode_tape_forward` over the real tape, best of 5 x 200,000 evaluations, leaf lookups included, after asserting every compartment
+derivative is bit-identical between the two carriers.
+
+| case | width | dynamic ns | fixed ns | speedup |
+|---|---|---|---|---|
+| warfarin_ode_laplace | 3 | 565 | 356 | 1.59x |
+| mm_oral_ode | 2 | 498 | 223 | 2.24x |
+
+The plan's bar was 1.5x on both; both cleared it, so stage 2b was built.
+
+**Invariance and wall time** (`reports/stage2_256_invariance.json`; same harness as 5.7, the baseline now a release build of the last
+stage-1 commit `3d8a5a39`; one thread, 300 iterations, median of 3 alternating runs). The per-iteration objective and gradient norm,
+the fitted model and every solve order's solves / steps / Newton iterations / linear-solver setups are bit-identical. The seven ODE
+oracle examples exit 0.
+
+| case | optimizer | iterations | final objective | bitwise identical | baseline s | now s | change |
+|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 37 | -43.37273688233221 | yes | 5.24 | 4.49 | -14.4% |
+| warfarin_ode_laplace | rtr | 28 | -43.37273693245484 | yes | 11.86 | 11.23 | -5.3% |
+| mm_oral_ode | lbfgs | 46 | -59.478790077933866 | yes | 17.17 | 11.93 | -30.5% |
+| mm_oral_ode | rtr | 21 | -59.4788121883171 | yes | 17.97 | 16.54 | -8.0% |
+
+Cumulative against the pre-#256 build (`27727328`, the baseline of 5.7): warfarin `lbfgs` 6.58 s to 4.49 s (-32%), `mm_oral_ode`
+`lbfgs` 22.53 s to 11.93 s (-47%); `rtr` 14.58 s to 11.23 s (-23%) and 23.28 s to 16.54 s (-29%).
+
+**Self-time families and solve-time shares** (`reports/profile_*_stage2_256_*.json` against the stage-1 `profile_*_stage1_256_*.json`;
+sampled window, good to a few points):
+
+| case | optimizer | build | jet tensor indexing/products | tape execution | allocation | solver / linear algebra | other | value / first / second / higher share of solve time |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | before | 27% | 21% | 5% | 4% | 43% | 8 / 0 / 62 / 29 |
+| warfarin_ode_laplace | lbfgs | after | 32% | 31% | 11% | 8% | 19% | 12 / 1 / 48 / 39 |
+| warfarin_ode_laplace | rtr | before | 42% | 13% | 6% | 7% | 32% | 2 / 20 / 30 / 48 |
+| warfarin_ode_laplace | rtr | after | 45% | 18% | 6% | 6% | 25% | 2 / 23 / 24 / 51 |
+| mm_oral_ode | lbfgs | before | 15% | 26% | 5% | 8% | 47% | 9 / 0 / 74 / 16 |
+| mm_oral_ode | lbfgs | after | 23% | 31% | 7% | 12% | 28% | 17 / 1 / 50 / 32 |
+| mm_oral_ode | rtr | before | 32% | 17% | 6% | 9% | 36% | 3 / 26 / 31 / 40 |
+| mm_oral_ode | rtr | after | 35% | 19% | 7% | 9% | 30% | 3 / 30 / 22 / 45 |
+
+**What is left of the gap** (second-order microseconds per step, the section 5.7 estimate; FeRx's from 5.1):
+
+| case | optimizer | second-order us/step now | FeRx second-order us/step | ratio |
+|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 3.86 | 1.07 | 3.6x |
+| warfarin_ode_laplace | rtr | 5.35 | 1.07 | 5.0x |
+| mm_oral_ode | lbfgs | 2.54 | 1.33 | 1.9x |
+| mm_oral_ode | rtr | 3.89 | 1.33 | 2.9x |
+
+
+![stage 2 wall, self-time families and second-order us per step](stage2_256.png)
+
+* **The second-order solve got 1.4-2x cheaper per step where it dominates.** Warfarin `lbfgs` 5.63 to 3.86 us per step (ratio to FeRx
+  5.3x to 3.6x), `mm_oral_ode` `lbfgs` 5.37 to 2.54 us (4.0x to 1.9x). Wall falls 14% and 31% under `lbfgs` and by 5-8% under
+  `rtr`, where the second-order solve is only 22-24% of solve time.
+* **The higher-order solve is now the largest share and the `rtr` limit:** 39% and 32% of solve time under `lbfgs`, 51% and 45% under
+  `rtr`, with the jet product kernel (`plan_sum`) 23-45% of self time. That carrier is `HigherOrderDual`'s packed graded tensors,
+  whose width depends on the grading and varies by solve, so a const-generic width is not the tool; the candidate is stage 2c of the
+  plan (below).
+* **The first-order solve** (`rtr`, 23-30% of solve time) is the legacy path through diffsol's native sensitivity closure. It was not
+  touched in stage 2.
+* **Stage 2c, not built.** Candidate, bit-identical by construction: store `HigherOrderDual`'s five orders in one contiguous buffer
+  so `read_slot`'s five-way `match` becomes a plain index, resolve `LeibnizPlan` terms to offsets once, and plan the order-1 and order-2
+  products that still go through the unplanned `leibniz_sum`; the per-output-entry term order stays strictly serial. No upper bound
+  is measured yet; the 23-45% product-kernel share is what a cheaper kernel could act on.
