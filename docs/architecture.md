@@ -50,7 +50,11 @@ evaluated through an error-controlled integrator, so it is only resolved to abou
 `RuntimePolicy::generic_ode_solver.tolerances` value every solve at every derivative order runs at,
 default `rtol = 1e-8`, `atol = 1e-10`, issue #251; the CLI flags are `--generic-ode-rtol` and
 `--generic-ode-atol`, validated to `0 < rtol <= 1e-2` and `atol > 0`, and loosening them is an explicit
-accuracy trade measured in `validation/generic_ode_speed/README.md`). The stepper is a per-order
+accuracy trade measured in `validation/generic_ode_speed/README.md`). The derivative slots of the second- and
+higher-order solves use `deriv_atol_factor x atol` as their absolute tolerance (`--generic-ode-deriv-atol-factor`,
+default `1e2`, so `1e-8`; at least 1, and 1 is the uniform `atol` of every earlier build): a relative factor, so
+the user's `atol` moves the derivative slots with it and there is no absolute floor, while value slots and `rtol`
+are untouched (issue #256, gate C, `validation/generic_ode_speed/README.md` section 5.12)). The stepper is a per-order
 policy field (`RuntimePolicy::generic_ode_solver`): `bdf` at value-only, first and higher order and
 `auto` at second order, where `auto` runs `tsit45` and falls back to `bdf` on a typed stiffness failure
 (`StepBudgetExceeded`, `MinimumStepSizeReached`). The conditional mode's solver error enters through the

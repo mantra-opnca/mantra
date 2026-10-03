@@ -4011,6 +4011,28 @@ fn unpack_first_order(chunk: &[f64], dimension: usize) -> ForwardValue {
     }
 }
 
+/// Per-entry absolute tolerance of a packed augmented state of `augmented_len / chunk_len`
+/// compartments (issue #256, gate C): the value slot of each compartment (offset 0 of its chunk, as
+/// `pack_second_order` and `HigherOrderDual::pack_into` lay it out) keeps `tolerances.atol`, every
+/// derivative slot gets `tolerances.deriv_atol()`. With a factor of 1 this is the uniform vector
+/// every solve used before the factor existed.
+fn augmented_atol(
+    tolerances: GenericOdeTolerances,
+    augmented_len: usize,
+    chunk_len: usize,
+) -> Vec<f64> {
+    let deriv_atol = tolerances.deriv_atol();
+    (0..augmented_len)
+        .map(|i| {
+            if i % chunk_len == 0 {
+                tolerances.atol
+            } else {
+                deriv_atol
+            }
+        })
+        .collect()
+}
+
 /// Number of scalars one compartment's `ForwardValue` occupies in the packed augmented state:
 /// `1` (value) + `dimension` (first-order derivatives).
 fn first_order_chunk_len(dimension: usize) -> usize {
@@ -6997,7 +7019,7 @@ fn solve_ode_segment_second_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -7370,7 +7392,7 @@ fn solve_ode_run_second_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -9374,7 +9396,7 @@ fn solve_ode_segment_higher_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -9712,7 +9734,7 @@ fn solve_ode_run_higher_order(
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
-        .atol(vec![atol; augmented_len])
+        .atol(augmented_atol(tolerances, augmented_len, chunk_len))
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
@@ -14426,6 +14448,48 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let mut two = direction(0, 1.0);
         two.set_index(d - 1, 1.0);
         assert!(!columns.try_column(&x, &two, &mut y), "two nonzero entries");
+    }
+
+    /// Gate C (issue #256): the value slot of every compartment chunk (offset 0) keeps `atol`, every
+    /// derivative slot gets `deriv_atol_factor * atol`, and a factor of 1 is the uniform vector of every
+    /// earlier build. A stride error would put the loose tolerance on a value slot (or the tight one on
+    /// a derivative slot) for all but the first compartment, which a first-chunk-only check would miss.
+    #[test]
+    fn augmented_atol_loosens_only_the_derivative_slots() {
+        let tolerances = GenericOdeTolerances {
+            rtol: 1e-8,
+            atol: 1e-10,
+            deriv_atol_factor: 1e3,
+        };
+        let (chunk_len, compartments) = (6, 3);
+        let atol = augmented_atol(tolerances, chunk_len * compartments, chunk_len);
+        assert_eq!(atol.len(), chunk_len * compartments);
+        for (i, &a) in atol.iter().enumerate() {
+            if i % chunk_len == 0 {
+                assert_eq!(a, 1e-10, "slot {i} is a value slot");
+            } else {
+                assert_eq!(a, 1e-10 * 1e3, "slot {i} is a derivative slot");
+            }
+        }
+        let uniform = augmented_atol(
+            GenericOdeTolerances {
+                deriv_atol_factor: 1.0,
+                ..tolerances
+            },
+            chunk_len * compartments,
+            chunk_len,
+        );
+        assert!(uniform.iter().all(|&a| a == 1e-10));
+        // Tightening atol moves the derivative slots with it: no absolute floor.
+        let tight = augmented_atol(
+            GenericOdeTolerances {
+                atol: 1e-13,
+                ..tolerances
+            },
+            chunk_len,
+            chunk_len,
+        );
+        assert_eq!(tight[1], 1e-13 * 1e3);
     }
 
     /// Issue #256, gate D stage 4: the dense Jacobian serves a unit direction with the width-1 pass's bits, any other finite

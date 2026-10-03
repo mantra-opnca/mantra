@@ -9201,7 +9201,15 @@ mod tests {
         use mantra_model::GenericOdeTolerances;
         let (model, _) = warfarin_ode_perturbed_fixture();
         let at = |rtol: f64| {
-            ode::objective_noise_floor(&model, GenericOdeTolerances { rtol, atol: 1e-10 }, 76.0)
+            ode::objective_noise_floor(
+                &model,
+                GenericOdeTolerances {
+                    rtol,
+                    atol: 1e-10,
+                    ..GenericOdeTolerances::default()
+                },
+                76.0,
+            )
         };
         assert!((at(1e-8) - 10.0 * 1e-8 * 76.0).abs() < 1e-18);
         assert!((at(1e-4) / at(1e-8) - 1e4).abs() < 1e-6);

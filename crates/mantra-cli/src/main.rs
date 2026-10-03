@@ -50,6 +50,12 @@ struct Cli {
     /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
     #[arg(long, global = true, value_name = "ATOL")]
     generic_ode_atol: Option<f64>,
+    /// Factor applied to `--generic-ode-atol` for the derivative slots of the second- and
+    /// higher-order `generic_ode` solves (issue #256, gate C); value slots keep the plain `atol`.
+    /// Default `1e2` (derivative atol `1e-8` at the default `atol`). `1` reproduces the earlier
+    /// behaviour bit for bit. Must be at least 1.
+    #[arg(long, global = true, value_name = "FACTOR")]
+    generic_ode_deriv_atol_factor: Option<f64>,
 }
 
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
@@ -92,6 +98,9 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
             let tolerances = model::GenericOdeTolerances {
                 rtol: cli.generic_ode_rtol.unwrap_or(defaults.rtol),
                 atol: cli.generic_ode_atol.unwrap_or(defaults.atol),
+                deriv_atol_factor: cli
+                    .generic_ode_deriv_atol_factor
+                    .unwrap_or(defaults.deriv_atol_factor),
             };
             tolerances.validate().map_err(anyhow::Error::msg)?;
             tolerances

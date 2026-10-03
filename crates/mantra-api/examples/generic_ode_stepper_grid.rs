@@ -150,7 +150,11 @@ fn main() {
             first_order: method,
             second_order: method,
             higher_order: method,
-            tolerances: GenericOdeTolerances { rtol, atol },
+            tolerances: GenericOdeTolerances {
+                rtol,
+                atol,
+                ..GenericOdeTolerances::default()
+            },
         };
         policy.tolerances.validate().expect("tolerances");
         for subject in &population.subjects {

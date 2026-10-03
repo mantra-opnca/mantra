@@ -21870,11 +21870,18 @@ impl Default for GenericOdeSolverPolicy {
     }
 }
 
-/// Relative and absolute error tolerances of the `generic_ode` integrator, shared by every solve
-/// order (value, first, second and higher) so that a derivative is never computed more loosely
-/// than the value it differentiates. The default, `rtol = 1e-8` and `atol = 1e-10`, is the mid-range
-/// of the sweep in `validation/solver-spike/README.md` and is what every `generic_ode` result
-/// before this policy existed was computed at, bit for bit.
+/// Relative and absolute error tolerances of the `generic_ode` integrator. `rtol` and `atol` are
+/// shared by every solve order (value, first, second and higher); the second- and higher-order
+/// solves additionally carry derivative slots (gradient and Hessian pieces of each compartment),
+/// whose absolute tolerance is `deriv_atol_factor * atol` (issue #256, gate C) while their value
+/// slots keep `atol` and `rtol` is untouched. The default, `rtol = 1e-8` and `atol = 1e-10`, is the
+/// mid-range of the sweep in `validation/solver-spike/README.md`.
+///
+/// `deriv_atol_factor` is relative to `atol`, so tightening or loosening `atol` moves the derivative
+/// slots with it and there is no absolute floor. `rtol` governs a derivative slot only where its
+/// magnitude exceeds `deriv_atol_factor * atol / rtol` (about 1 at the defaults); below that the
+/// absolute term decides. A factor of 1 reproduces every result computed before the factor existed,
+/// bit for bit.
 ///
 /// Loosening it is an explicit accuracy trade (`validation/generic_ode_speed/README.md` section 0
 /// measures the wall time and the shift in the optimum); it also moves the conditional-mode
@@ -21888,10 +21895,13 @@ pub struct GenericOdeTolerances {
     pub rtol: f64,
     #[serde(default = "default_generic_ode_atol")]
     pub atol: f64,
+    #[serde(default = "default_generic_ode_deriv_atol_factor")]
+    pub deriv_atol_factor: f64,
 }
 
 pub const DEFAULT_GENERIC_ODE_RTOL: f64 = 1e-8;
 pub const DEFAULT_GENERIC_ODE_ATOL: f64 = 1e-10;
+pub const DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR: f64 = 1e2;
 
 fn default_generic_ode_rtol() -> f64 {
     DEFAULT_GENERIC_ODE_RTOL
@@ -21901,11 +21911,16 @@ fn default_generic_ode_atol() -> f64 {
     DEFAULT_GENERIC_ODE_ATOL
 }
 
+fn default_generic_ode_deriv_atol_factor() -> f64 {
+    DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR
+}
+
 impl Default for GenericOdeTolerances {
     fn default() -> Self {
         Self {
             rtol: DEFAULT_GENERIC_ODE_RTOL,
             atol: DEFAULT_GENERIC_ODE_ATOL,
+            deriv_atol_factor: DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR,
         }
     }
 }
@@ -21933,7 +21948,19 @@ impl GenericOdeTolerances {
                 self.atol
             )));
         }
+        if !(self.deriv_atol_factor.is_finite() && self.deriv_atol_factor >= 1.0) {
+            return Err(MantraError::Validation(format!(
+                "generic_ode deriv_atol_factor must be finite and at least 1 (derivative slots \
+are never tolerated more tightly than value slots), got {}",
+                self.deriv_atol_factor
+            )));
+        }
         Ok(())
+    }
+
+    /// Absolute tolerance of a derivative slot of the second- and higher-order augmented state.
+    pub fn deriv_atol(&self) -> f64 {
+        self.atol * self.deriv_atol_factor
     }
 }
 
@@ -22454,6 +22481,7 @@ mod tests {
     fn generic_ode_tolerances_default_to_the_historical_values_and_reject_nonsense() {
         let default = GenericOdeTolerances::default();
         assert_eq!((default.rtol, default.atol), (1e-8, 1e-10));
+        assert_eq!(default.deriv_atol_factor, 1e2);
         default.validate().unwrap();
         // Absent from a serialized policy (every pre-#251 file): the default.
         let policy: GenericOdeSolverPolicy = serde_json::from_str("{}").unwrap();
@@ -22476,16 +22504,41 @@ mod tests {
             (1e-8, f64::NAN),
         ] {
             assert!(
-                GenericOdeTolerances { rtol, atol }.validate().is_err(),
+                GenericOdeTolerances {
+                    rtol,
+                    atol,
+                    ..GenericOdeTolerances::default()
+                }
+                .validate()
+                .is_err(),
                 "rtol {rtol}, atol {atol} must be rejected"
             );
         }
         GenericOdeTolerances {
             rtol: 1e-2,
             atol: 1e-4,
+            ..GenericOdeTolerances::default()
         }
         .validate()
         .expect("the documented upper bound is inclusive");
+        for factor in [0.5, 0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(
+                GenericOdeTolerances {
+                    deriv_atol_factor: factor,
+                    ..GenericOdeTolerances::default()
+                }
+                .validate()
+                .is_err(),
+                "deriv_atol_factor {factor} must be rejected"
+            );
+        }
+        let one = GenericOdeTolerances {
+            deriv_atol_factor: 1.0,
+            ..GenericOdeTolerances::default()
+        };
+        one.validate().expect("factor 1 is the pre-#256 behaviour");
+        assert_eq!(one.deriv_atol(), one.atol);
+        assert!((default.deriv_atol() - 1e-8).abs() < 1e-22);
     }
 
     #[test]
