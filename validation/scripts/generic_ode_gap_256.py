@@ -106,5 +106,27 @@ if have:
     fig.tight_layout()
     fig.savefig(out / "derivative_atol_256.png", dpi=130)
 
+
+# quasi-Newton mode search (item 2)
+qn_rows = []
+for f, label in (("qn_mode_warfarin_ode_laplace.json", "default (`bdf` first order)"), ("qn_mode_warfarin_ode_laplace_first_tsit45.json", "first order `tsit45`"),
+                 ("qn_mode_mm_oral_ode_first_tsit45.json", "first order `tsit45`")):
+    path = rep / f
+    if not path.exists():
+        continue
+    d = json.loads(path.read_text())
+    for r in d["rows"]:
+        qn_rows.append((d["case"], label, r))
+if qn_rows:
+    lines += ["**Quasi-Newton conditional-mode search against damped Newton** (one thread, each fit run alone)", "",
+              "| case | first-order stepper | optimizer | mode search | wall (s) | outer iterations | value / first / second / higher solves | mode iterations per search | objective shift | max rel. param dev |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    for case, label, r in qn_rows:
+        sv = r["solves"]
+        lines.append(f"| {case} | {label} | {r['optimizer']} | {r['arm'].replace('_', ' ')} | {r['wall_seconds']:.1f} | {r['iterations']}{'' if r['converged'] else ' (not converged)'} | "
+                     f"{sv['value']:,} / {sv['first']:,} / {sv['second']:,} / {sv['higher']:,} | {r['mean_conditional_mode_iterations']:.2f} | "
+                     f"{r.get('objective_shift_vs_baseline', 0):+.1e} | {r.get('max_rel_param_dev_vs_baseline', 0):.1e} |")
+    lines.append("")
+
 (rep / "gap_256_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))

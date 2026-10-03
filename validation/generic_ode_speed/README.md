@@ -566,8 +566,8 @@ first use, so the example now warms the owned chain before measuring its zero-al
 ## 5. Research: what is left of the gap to FeRx (issue #256)
 
 Nothing in this section changes the tree. Instruments are patches under `experiments/` (`ferx_instrumentation.patch`,
-`fixed_cost_phase_timers.patch`, `derivative_atol.patch`); every number comes from a report in `reports/` and a script in
-`validation/scripts/` (`ferx_instrumented.py`, `ferx_profile_shares.py`, `generic_ode_deriv_atol.py`, `generic_ode_gap_256.py`).
+`fixed_cost_phase_timers.patch`, `derivative_atol.patch`, `mode_search_quasi_newton.patch`); every number comes from a report in `reports/` and a script in
+`validation/scripts/` (`ferx_instrumented.py`, `ferx_profile_shares.py`, `generic_ode_deriv_atol.py`, `generic_ode_qn_mode.py`, `generic_ode_gap_256.py`).
 FeRx is the pinned commit `4a9510f`, run, for the first time, under count-only instrumentation (one thread, ODE tolerance
 1e-8/1e-10, dense Omega, as `bench_optimizers.py` runs it; the instrumented fit reproduces the stock harness's iteration
 count and objective exactly: 48 / -288.9118932317233 on `warfarin_ode_laplace`, 34 / -455.2885469415306 on `mm_oral_ode`).
@@ -725,13 +725,53 @@ finite-difference term would replace, is the higher-order share only: at most 23
 `lbfgs` + adjoint and 40% and 32% under the `rtr` closure. **Not done:** the count of structurally zero Leibniz terms and
 the per-solve allocation count; the profile above says allocation is still a quarter of self time, so both remain open.
 
-### 5.5 Not done, and the gates
+### 5.5 A quasi-Newton conditional-mode search (item 2): built, and slower
 
-* **The first-order / quasi-Newton mode search (item 2 experiment) was not built.** The measurements say what it could save:
-  the mode search runs second-order (width 26 per two states) solves where FeRx runs first-order (`Dual1`, 0.48 us/step)
-  ones, and MANTRA takes 3.0 conditional-mode iterations per search. It remains the largest untested lever; its
-  accuracy question (Hessian formed once, at a mode found with first-order gradients) is the one `generic_ode_mode_accuracy.py`
-  can answer.
+`experiments/mode_search_quasi_newton.patch` (not in the tree; `MANTRA_EXPERIMENT_QN_MODE=1` on the full-dimension `DampedNewton`
+search; `validation/scripts/generic_ode_qn_mode.py`) copies FeRx's inner search: one exact gradient and Hessian at the warm seed,
+then first-order gradients with a BFGS inverse update (same Armijo search and noise-floor step), and the exact Hessian once at
+the end. Same optimum where the fit converges; much slower everywhere.
+
+**Quasi-Newton conditional-mode search against damped Newton** (one thread, each fit run alone)
+
+| case | first-order stepper | optimizer | mode search | wall (s) | outer iterations | value / first / second / higher solves | mode iterations per search | objective shift | max rel. param dev |
+|---|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | default (`bdf` first order) | rtr | baseline | 15.4 | 28 | 1,928 / 880 / 2,582 / 290 | 1.95 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | default (`bdf` first order) | rtr | quasi newton | 60.8 | 28 | 11,556 / 11,072 / 2,640 / 290 | 8.71 | +1.4e-07 | 9.0e-06 |
+| warfarin_ode_laplace | default (`bdf` first order) | lbfgs | baseline | 6.5 | 37 | 3,820 / 10 / 2,872 / 370 | 3.35 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | default (`bdf` first order) | lbfgs | quasi newton | 52.8 | 35 | 13,045 / 10,227 / 1,640 / 350 | 12.52 | +3.3e-08 | 1.6e-05 |
+| warfarin_ode_laplace | first order `tsit45` | rtr | baseline | 20.4 | 28 | 1,964 / 880 / 2,586 / 290 | 1.95 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | first order `tsit45` | rtr | quasi newton | 40.8 | 28 | 3,296 / 2,822 / 1,820 / 290 | 2.36 | -1.1e-12 | 1.4e-08 |
+| mm_oral_ode | first order `tsit45` | rtr | baseline | 33.7 | 21 | 3,794 / 1,340 / 4,233 / 440 | 2.12 | +0.0e+00 | 0.0e+00 |
+| mm_oral_ode | first order `tsit45` | rtr | quasi newton | 155.0 | 76 (not converged) | 11,803 / 10,350 / 5,917 / 440 | 3.23 | -3.5e-08 | 4.1e-06 |
+
+* **Warm-started Newton is already short.** It needs 1.95 iterations per search on warfarin and 2.12 on `mm_oral_ode`
+  (`rtr`). The "7.6 second-order solves per subject per iteration" of the issue is many searches per outer iteration (line
+  search trials, gradient and Hessian evaluations), not many iterations per search. With a good seed the exact Hessian is
+  needed at the start and the end anyway, so the quasi-Newton search removes only about 0.65 second-order solves per search
+  (2,586 to 1,820 on warfarin with `tsit45` first order) and adds about 2.4 first-order and 0.5 value-only solves.
+* **The first-order solve is the legacy path and costs more than a second-order one.** Timing the solve-count differences
+  (second-order about 1.5 ms, from section 5.1's seconds per solve) puts a first-order solve near 10 ms: warfarin `rtr`
+  gains 1,942 first-order solves and loses 766 second-order ones and takes 20 s longer. That path goes through diffsol's native
+  sensitivity closure, which builds a `BTreeMap` of state values on every call (`ode.rs:999`; 7,014 closure calls per
+  solve in telemetry), whereas the second-order path is the tape jet with the slot plans and buffer reuse of #254. This is an
+  inference from timings, not a profile of the first-order solve.
+* **With the default `bdf` first order the gradients are poor.** The search then needs 8.7 (`rtr`) and 12.5 (`lbfgs`)
+  iterations per search, and `lbfgs` has 17 unconverged searches against 4. FeRx also takes about 13 first-order steps
+  per search (6,200 `Dual1` solves for 480 searches), but at 0.48 us per step.
+* **`mm_oral_ode` is worse still:** the outer `rtr` fit does not converge in 76 iterations (21 with Newton) although every mode
+  search converges and the objective ends 3.5e-8 below the baseline's. Why the outer path changes was not diagnosed.
+* **Could a fast first-order path rescue it?** Break-even against the numbers above: the 0.65 second-order solves saved
+  (about 1 ms per search) must pay for 2.4 first-order and 0.5 value-only solves, so a first-order solve would have to cost under
+  about 0.35 ms, 23% of a second-order solve; a tape jet half the width of the second-order one would plausibly cost half. A rough
+  estimate, not a measurement; it says the idea is likely a loss at 2-3 etas even with a fast path, and that a first-order
+  jet path is worth building only for its own sake (the `rtr` closure runs 880-1,340 of these solves).
+* **Not run:** the mode-level oracle (`generic_ode_mode_accuracy.py`) on the quasi-Newton modes, and `lbfgs` with a
+  non-`bdf` first-order stepper (the checkpointed adjoint requires `bdf` at first order).
+
+### 5.6 Not done, and the gates
+
+* **The first-order / quasi-Newton mode search (item 2 experiment) was built and loses**: section 5.5.
 * **Gate A, a cheaper curvature model for `rtr`:** `rtr` spends 24-30% of its solve time in 880 / 1,340 first-order
   solves and 32-40% in 290 / 440 higher-order solves, against 10 / 20 first-order solves for `lbfgs`; removing the
   higher-order work entirely would save at most that 32-40% at a fixed iteration count, which cannot be predicted.

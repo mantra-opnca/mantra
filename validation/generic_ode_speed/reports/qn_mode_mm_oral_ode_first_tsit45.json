@@ -1,0 +1,83 @@
+{
+ "case": "mm_oral_ode",
+ "rows": [
+  {
+   "optimizer": "rtr",
+   "arm": "baseline",
+   "wall_seconds": 33.700055917,
+   "failed": false,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.47881218831691,
+   "parameters": {
+    "TVVMAX": 4.13920174073159,
+    "TVKM": 5.936574210091282,
+    "TVV": 11.110932404101847,
+    "TVKA": 1.5105517099701278,
+    "PROP_ERR": 0.020282815516076858
+   },
+   "subject_evaluations": 1780,
+   "subject_evaluations_unconverged": 0,
+   "mean_conditional_mode_iterations": 2.1196629213483145,
+   "solves": {
+    "value": 3794,
+    "first": 1340,
+    "second": 4233,
+    "higher": 440
+   },
+   "steps": {
+    "value": 758032,
+    "first": 330305,
+    "second": 941197,
+    "higher": 325439
+   },
+   "width": {
+    "value": 2.0,
+    "first": 14.0,
+    "second": 21.48405386250886,
+    "higher": 230.0
+   },
+   "objective_shift_vs_baseline": 0.0,
+   "max_rel_param_dev_vs_baseline": 0.0
+  },
+  {
+   "optimizer": "rtr",
+   "arm": "quasi_newton",
+   "wall_seconds": 154.95345187499998,
+   "failed": false,
+   "iterations": 76,
+   "converged": false,
+   "objective": -59.47881222340369,
+   "parameters": {
+    "TVVMAX": 4.139218690768086,
+    "TVKM": 5.936574182098703,
+    "TVV": 11.1109293016723,
+    "TVKA": 1.510551712606219,
+    "PROP_ERR": 0.020282815515837466
+   },
+   "subject_evaluations": 2880,
+   "subject_evaluations_unconverged": 0,
+   "mean_conditional_mode_iterations": 3.2336805555555554,
+   "solves": {
+    "value": 11803,
+    "first": 10350,
+    "second": 5917,
+    "higher": 440
+   },
+   "steps": {
+    "value": 2374265,
+    "first": 2527156,
+    "second": 1313279,
+    "higher": 325609
+   },
+   "width": {
+    "value": 2.0,
+    "first": 14.0,
+    "second": 19.35406455974311,
+    "higher": 230.0
+   },
+   "objective_shift_vs_baseline": -3.5086785032945045e-08,
+   "max_rel_param_dev_vs_baseline": 4.095001296834386e-06
+  }
+ ]
+}

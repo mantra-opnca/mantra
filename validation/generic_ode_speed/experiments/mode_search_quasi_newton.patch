@@ -1,0 +1,140 @@
+diff --git a/crates/mantra-engine/src/lib.rs b/crates/mantra-engine/src/lib.rs
+index 84d72d96..70c9d49d 100644
+--- a/crates/mantra-engine/src/lib.rs
++++ b/crates/mantra-engine/src/lib.rs
+@@ -7504,6 +7504,95 @@ fn damped_newton_eta_search<
+     })
+ }
+ 
++/// EXPERIMENT (issue #256, item 2; not in the tree): quasi-Newton conditional-mode search. One exact
++/// (gradient, Hessian) evaluation at the seed fixes the initial inverse curvature; every later iteration
++/// takes a first-order gradient (`first` solves) and a BFGS inverse update, with the same Armijo line
++/// search and noise-floor step as `damped_newton_eta_search`. `last_eval` is left `None`, so the caller
++/// forms the exact Hessian once, at the end. Mirrors FeRx's warm BFGS seeded with the exact Hessian.
++fn quasi_newton_eta_search<
++    Obj: Fn(&[f64]) -> Result<f64>,
++    Noise: Fn(f64) -> f64,
++    Grad: FnMut(&[f64]) -> Result<Vec<f64>>,
++    Exact: FnMut(&[f64]) -> GradientCurvatureResult,
++>(
++    objective: Obj,
++    noise_floor: Noise,
++    mut gradient_only: Grad,
++    mut exact: Exact,
++    initial: &[f64],
++    tolerance: f64,
++    max_iterations: usize,
++) -> std::result::Result<DampedNewtonSearchOutcome, DampedNewtonSearchFailure> {
++    let fail = |error: MantraError, kind: SubjectErrorKind, iterations: usize, point: &[f64], gn: Option<f64>| {
++        DampedNewtonSearchFailure { error, error_kind: kind, iterations, point: point.to_vec(), gradient_norm: gn }
++    };
++    let q = initial.len();
++    let mut point = initial.to_vec();
++    let (mut gradient, curvature, eval) = match exact(&point) {
++        Ok(r) => r,
++        Err((e, k)) => return Err(fail(e, k, 1, &point, None)),
++    };
++    let norm = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
++    let mut gradient_norm = norm(&gradient);
++    if gradient_norm <= tolerance {
++        return Ok(DampedNewtonSearchOutcome { point, iterations: 1, converged: true, stopped_at_noise_floor: false, gradient_norm: Some(gradient_norm), last_eval: eval });
++    }
++    // inverse of the (damped, positive definite) seed Hessian, column by column
++    let mut damping = 0.0_f64;
++    let mut inverse = vec![vec![0.0; q]; q];
++    for j in 0..q {
++        let mut unit = vec![0.0; q];
++        unit[j] = 1.0;
++        let col = damped_newton_direction(&unit, &curvature, &mut damping)
++            .map_err(|e| fail(e, SubjectErrorKind::CurvatureSolveFailed, 1, &point, Some(gradient_norm)))?;
++        for i in 0..q { inverse[i][j] = col[i]; }
++    }
++    let seed_inverse = inverse.clone();
++    let mut converged = false;
++    let mut stopped_at_noise_floor = false;
++    let mut pending_noise_step_from: Option<f64> = None;
++    let mut iterations = 1;
++    let mut resets = 0;
++    for iteration in 0..max_iterations {
++        iterations = iteration + 1;
++        let mut direction: Vec<f64> = (0..q).map(|i| (0..q).map(|j| inverse[i][j] * gradient[j]).sum()).collect();
++        let dn = norm(&direction);
++        if dn > 2.0 { for d in &mut direction { *d *= 2.0 / dn; } }
++        match backtracking_line_search(&objective, &noise_floor, &point, &direction, &gradient, DAMPED_NEWTON_ARMIJO_C1) {
++            Ok(Some(outcome)) => {
++                let step: Vec<f64> = outcome.point.iter().zip(&point).map(|(a, b)| a - b).collect();
++                let noise_step = outcome.noise_step;
++                let new_gradient = gradient_only(&outcome.point)
++                    .map_err(|e| { let kind = classify_subject_error(&e); fail(e, kind, iterations, &point, Some(gradient_norm)) })?;
++                let new_norm = norm(&new_gradient);
++                point = outcome.point;
++                if new_norm <= tolerance { gradient = new_gradient; gradient_norm = new_norm; converged = true; break; }
++                if noise_step { pending_noise_step_from = Some(gradient_norm); }
++                else if let Some(prev) = pending_noise_step_from.take() { if new_norm >= 0.5 * prev { converged = true; stopped_at_noise_floor = true; gradient = new_gradient; gradient_norm = new_norm; break; } }
++                if let Some(prev) = pending_noise_step_from { if noise_step && false { let _ = prev; } }
++                let y: Vec<f64> = new_gradient.iter().zip(&gradient).map(|(a, b)| a - b).collect();
++                let sy: f64 = step.iter().zip(&y).map(|(a, b)| a * b).sum();
++                if sy > 1e-10 * norm(&step) * norm(&y) {
++                    let by: Vec<f64> = (0..q).map(|i| (0..q).map(|j| inverse[i][j] * y[j]).sum()).collect();
++                    let yby: f64 = y.iter().zip(&by).map(|(a, b)| a * b).sum();
++                    for i in 0..q { for j in 0..q {
++                        inverse[i][j] += (1.0 + yby / sy) * step[i] * step[j] / sy - (by[i] * step[j] + step[i] * by[j]) / sy;
++                    } }
++                }
++                gradient = new_gradient;
++                gradient_norm = new_norm;
++            }
++            Ok(None) => {
++                resets += 1;
++                if resets > 2 { break; }
++                inverse = seed_inverse.clone();
++            }
++            Err(e) => return Err(fail(e, SubjectErrorKind::LineSearchFailed, iterations, &point, Some(gradient_norm))),
++        }
++    }
++    Ok(DampedNewtonSearchOutcome { point, iterations, converged, stopped_at_noise_floor, gradient_norm: Some(gradient_norm), last_eval: None })
++}
++
+ fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
+     match err {
+         MantraError::OdeSolverFailure { kind, .. } => SubjectErrorKind::OdeSolverFailure(*kind),
+@@ -8205,14 +8294,31 @@ fn evaluate_subject_detailed_inner(
+                 EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+             }
+         };
+-        match damped_newton_eta_search(
+-            objective,
+-            |value| ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value),
+-            gradient_curvature,
+-            &eta,
+-            policy.eta_tolerance,
+-            policy.eta_max_iterations,
+-        ) {
++        let qn = std::env::var("MANTRA_EXPERIMENT_QN_MODE").is_ok()
++            && policy.eta_optimizer == EtaOptimizerMode::DampedNewton;
++        let searched = if qn {
++            quasi_newton_eta_search(
++                &objective,
++                |value| ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value),
++                |value: &[f64]| {
++                    conditional_nll_gradient(model, subject, value, policy.generic_ode_solver).map(|(_, g)| g)
++                },
++                gradient_curvature,
++                &eta,
++                policy.eta_tolerance,
++                policy.eta_max_iterations,
++            )
++        } else {
++            damped_newton_eta_search(
++                &objective,
++                |value| ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, value),
++                gradient_curvature,
++                &eta,
++                policy.eta_tolerance,
++                policy.eta_max_iterations,
++            )
++        };
++        match searched {
+             Ok(outcome) => {
+                 stopped_at_noise_floor = outcome.stopped_at_noise_floor;
+                 (

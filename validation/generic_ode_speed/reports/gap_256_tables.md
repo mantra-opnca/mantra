@@ -70,3 +70,16 @@
 | lbfgs | auto | 1e-6 | 20.2 | 47 | 279 | 152 | -2.1e-05 | 4.7e-04 |
 | lbfgs | auto | 1e-5 | 19.1 | 42 | 286 | 145 | -1.6e-05 | 6.6e-04 |
 
+**Quasi-Newton conditional-mode search against damped Newton** (one thread, each fit run alone)
+
+| case | first-order stepper | optimizer | mode search | wall (s) | outer iterations | value / first / second / higher solves | mode iterations per search | objective shift | max rel. param dev |
+|---|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | default (`bdf` first order) | rtr | baseline | 15.4 | 28 | 1,928 / 880 / 2,582 / 290 | 1.95 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | default (`bdf` first order) | rtr | quasi newton | 60.8 | 28 | 11,556 / 11,072 / 2,640 / 290 | 8.71 | +1.4e-07 | 9.0e-06 |
+| warfarin_ode_laplace | default (`bdf` first order) | lbfgs | baseline | 6.5 | 37 | 3,820 / 10 / 2,872 / 370 | 3.35 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | default (`bdf` first order) | lbfgs | quasi newton | 52.8 | 35 | 13,045 / 10,227 / 1,640 / 350 | 12.52 | +3.3e-08 | 1.6e-05 |
+| warfarin_ode_laplace | first order `tsit45` | rtr | baseline | 20.4 | 28 | 1,964 / 880 / 2,586 / 290 | 1.95 | +0.0e+00 | 0.0e+00 |
+| warfarin_ode_laplace | first order `tsit45` | rtr | quasi newton | 40.8 | 28 | 3,296 / 2,822 / 1,820 / 290 | 2.36 | -1.1e-12 | 1.4e-08 |
+| mm_oral_ode | first order `tsit45` | rtr | baseline | 33.7 | 21 | 3,794 / 1,340 / 4,233 / 440 | 2.12 | +0.0e+00 | 0.0e+00 |
+| mm_oral_ode | first order `tsit45` | rtr | quasi newton | 155.0 | 76 (not converged) | 11,803 / 10,350 / 5,917 / 440 | 3.23 | -3.5e-08 | 4.1e-06 |
+
