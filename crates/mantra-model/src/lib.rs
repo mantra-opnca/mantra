@@ -8802,6 +8802,13 @@ pub trait DualNumber: Clone {
     fn duplicate_into(&self, _buffer: Self) -> Self {
         self.clone()
     }
+    /// `Self::constant(value, dimension)`, written into `buffer`'s storage when `buffer` already
+    /// has that shape (issue #256: the tape's `Constant` ops used to allocate a fresh derivative
+    /// carrier and drop the slot's recycled one). Bit-identical to `constant`; the default is
+    /// `constant`.
+    fn constant_into(value: f64, dimension: usize, _buffer: Self) -> Self {
+        Self::constant(value, dimension)
+    }
     /// A value carrying an explicit first-order gradient, for the analysis-only decision block
     /// (issue #66 stage 3). Only first-order carriers implement it; every other implementor
     /// returns `None`, and a decision-seeded plan then fails explicitly.
@@ -9170,6 +9177,26 @@ impl DualNumber for ForwardValue {
         Self {
             value,
             derivatives: vec![0.0; dimension],
+        }
+    }
+
+    fn duplicate_into(&self, mut buffer: Self) -> Self {
+        if buffer.derivatives.len() == self.derivatives.len() {
+            buffer.value = self.value;
+            buffer.derivatives.copy_from_slice(&self.derivatives);
+            buffer
+        } else {
+            self.clone()
+        }
+    }
+
+    fn constant_into(value: f64, dimension: usize, mut buffer: Self) -> Self {
+        if buffer.derivatives.len() == dimension {
+            buffer.value = value;
+            buffer.derivatives.fill(0.0);
+            buffer
+        } else {
+            Self::constant(value, dimension)
         }
     }
 
@@ -9558,6 +9585,17 @@ impl DualNumber for SecondOrderDual {
             value,
             gradient: vec![0.0; dimension],
             hessian: FlatSquare::zeros(dimension),
+        }
+    }
+
+    fn constant_into(value: f64, dimension: usize, mut buffer: Self) -> Self {
+        if buffer.gradient.len() == dimension && buffer.hessian.len() == dimension {
+            buffer.value = value;
+            buffer.gradient.fill(0.0);
+            buffer.hessian.as_flat_mut().fill(0.0);
+            buffer
+        } else {
+            Self::constant(value, dimension)
         }
     }
 
@@ -11154,26 +11192,30 @@ fn execute_tape_op<T: DualNumber>(
 ) -> Result<T> {
     // The slot's previous value, offered to the first copy this op makes so a steady-state tape
     // walk reuses its buffers instead of allocating one per op.
-    let mut spare = Some(recycled);
-    let mut dup = |source: &T| -> T {
+    // A `Cell`, so that both `dup` and the `Constant` arm below can claim the buffer.
+    let spare = std::cell::Cell::new(Some(recycled));
+    let dup = |source: &T| -> T {
         match spare.take() {
             Some(buffer) => source.duplicate_into(buffer),
             None => source.clone(),
         }
     };
     let result = match op {
-        TapeOp::Constant(value) => T::constant(*value, dimension),
+        TapeOp::Constant(value) => match spare.take() {
+            Some(buffer) => T::constant_into(*value, dimension, buffer),
+            None => T::constant(*value, dimension),
+        },
         // `Covariate` shares `Fixed`'s opcode and lookup: both are per-subject-constant values
         // resolved from the same `fixed` map at runtime (issue #60, Stage 1) — see
         // `Expression::Covariate`'s doc comment for why the distinction is grammar-level only.
-        TapeOp::Fixed(id) => fixed.get(id).map(&mut dup).ok_or_else(|| {
+        TapeOp::Fixed(id) => fixed.get(id).map(&dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
         TapeOp::RandomEffect(id) => random
             .get(id)
-            .map(&mut dup)
+            .map(&dup)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
-        TapeOp::State(id) => state.get(id).map(&mut dup).ok_or_else(|| {
+        TapeOp::State(id) => state.get(id).map(&dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved state reference {}", id.0))
         })?,
         TapeOp::Add(args) => match args.split_first() {
@@ -11281,7 +11323,7 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Special(a, op) => dup(&scratch[*a]).special_unary_owned(*op)?,
         TapeOp::Sqrt(a) => dup(&scratch[*a]).sqrt_owned()?,
         TapeOp::Abs(a) => dup(&scratch[*a]).abs_owned(),
-        TapeOp::Negate(a) => negate(&scratch[*a]),
+        TapeOp::Negate(a) => dup(&scratch[*a]).scale_owned(-1.0),
         TapeOp::Pow(base, exponent) => {
             let base = dup(&scratch[*base]);
             if base.value() <= 0.0 {
@@ -22648,6 +22690,37 @@ mod tests {
         }
         assert!(ForwardValue::constant(-1.0, 2).log_owned().is_err());
         assert!(ForwardValue::constant(-1.0, 2).sqrt_owned().is_err());
+    }
+
+    /// Issue #256: writing a constant or a copy into a recycled buffer gives exactly what the
+    /// allocating route gives, whether or not the buffer has the right shape (a wrong-shaped one
+    /// must fall back to a fresh value, never leak its old entries).
+    #[test]
+    fn constant_into_and_duplicate_into_match_the_allocating_routes() {
+        for dimension in [0usize, 1, 4] {
+            for buffer_dimension in [0usize, 1, 4, 5] {
+                let dirty_fv = ForwardValue {
+                    value: 9.0,
+                    derivatives: vec![7.0; buffer_dimension],
+                };
+                assert_eq!(
+                    ForwardValue::constant_into(2.5, dimension, dirty_fv.clone()),
+                    ForwardValue::constant(2.5, dimension)
+                );
+                let mut dirty_sod = SecondOrderDual::constant(9.0, buffer_dimension);
+                dirty_sod.gradient.fill(7.0);
+                dirty_sod.hessian.as_flat_mut().fill(-3.0);
+                assert_eq!(
+                    SecondOrderDual::constant_into(2.5, dimension, dirty_sod.clone()),
+                    SecondOrderDual::constant(2.5, dimension)
+                );
+                let source_fv = ForwardValue {
+                    value: -1.5,
+                    derivatives: (0..dimension).map(|k| k as f64 + 0.25).collect(),
+                };
+                assert_eq!(source_fv.duplicate_into(dirty_fv), source_fv);
+            }
+        }
     }
 
     /// Issue #256: the branchless finiteness scan must flag a non-finite entry wherever it sits.
