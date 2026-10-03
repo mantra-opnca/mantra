@@ -382,12 +382,12 @@ Protocol: 1 thread, median of up to 3 runs (1 for the ODE case), start values fr
 
 | case | MANTRA fastest converged arm within 1e-3 nats of best | FeRx fastest converged arm within 1e-3 nats of best |
 |---|---|---|
-| one_cpt_iv_bolus | `joint-simultaneous`: 0.00 s, 18 it | `nlopt_lbfgs`: 0.06 s, 33 it |
-| warfarin_laplace | `joint-simultaneous`: 0.11 s, 40 it | `nlopt_lbfgs`: 0.23 s, 48 it |
-| warfarin_block_omega_laplace | `joint-simultaneous`: 0.07 s, 33 it | `nlopt_lbfgs`: 0.25 s, 47 it |
-| two_cpt_iv | `joint-simultaneous`: 1.25 s, 37 it | `mma`: 1.07 s, 53 it |
-| warfarin_ode_laplace | `joint-simultaneous`: 5.24 s, 39 it | `nlopt_lbfgs@default-tol`: 1.08 s, 49 it |
-| mm_oral_ode | none within 1e-3 nats before the timeout | `nlopt_lbfgs@default-tol`: 1.01 s, 34 it |
+| one_cpt_iv_bolus | `joint-simultaneous`: 0.00 s, 18 it | `bfgs`: 0.06 s, 33 it |
+| warfarin_laplace | `joint-simultaneous`: 0.04 s, 40 it | `bfgs`: 0.23 s, 48 it |
+| warfarin_block_omega_laplace | `joint-simultaneous`: 0.03 s, 33 it | `bfgs`: 0.25 s, 47 it |
+| two_cpt_iv | `joint-simultaneous`: 0.51 s, 37 it | `mma`: 1.06 s, 53 it |
+| warfarin_ode_laplace | `joint-simultaneous`: 2.09 s, 42 it | `nlopt_lbfgs@default-tol`: 1.08 s, 49 it |
+| mm_oral_ode | `lbfgs`: 19.53 s, 46 it | `nlopt_lbfgs@default-tol`: 1.01 s, 34 it |
 
 Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). `joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows that this tolerance alone is worth a factor of about 2-3, not the 40-100x between the tools. MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.
 
@@ -395,13 +395,13 @@ Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs`
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 20 | 41 | 0.22 | 0.0e+00 |  |
-| mantra | `natural-gradient` | no | 300 | 601 | 3.28 | 3.0e-03 |  |
-| mantra | `fisher` | no | 300 | 601 | 3.70 | 1.3e-03 |  |
-| mantra | `euclidean` | yes | 270 | 4245 | 5.42 | 1.4e-08 |  |
-| mantra | `bfgs` | yes | 22 | 123 | 0.31 | 1.1e-13 |  |
-| mantra | `lbfgs` | yes | 28 | 109 | 0.31 | 4.3e-10 |  |
-| mantra | `rbfgs` | yes | 26 | 30 | 0.31 | 1.5e-07 |  |
+| mantra | `rtr` | yes | 20 | 41 | 0.09 | 0.0e+00 |  |
+| mantra | `natural-gradient` | no | 300 | 601 | 1.01 | 3.0e-03 |  |
+| mantra | `fisher` | no | 300 | 601 | 1.42 | 1.3e-03 |  |
+| mantra | `euclidean` | yes | 270 | 4245 | 3.04 | 1.4e-08 |  |
+| mantra | `bfgs` | yes | 22 | 123 | 0.14 | 1.1e-13 |  |
+| mantra | `lbfgs` | yes | 28 | 109 | 0.11 | 4.3e-10 |  |
+| mantra | `rbfgs` | yes | 26 | 30 | 0.12 | 1.5e-07 |  |
 | mantra | `joint-simultaneous` | yes | 18 | 1 | 0.00 | 1.6e-05 |  |
 | ferx | `nlopt_lbfgs` | yes | 33 | 33 | 0.06 | 4.9e-08 |  |
 | ferx | `bfgs` | yes | 33 | 33 | 0.06 | 4.9e-08 |  |
@@ -414,98 +414,98 @@ Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs`
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 1.60 | 1.5e-08 |  |
-| mantra | `natural-gradient` | no | 300 | 625 | 16.39 | 1.3e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 17.06 | 1.3e+01 |  |
-| mantra | `euclidean` | yes | 251 | 4191 | 19.69 | 1.9e-08 |  |
-| mantra | `bfgs` | yes | 35 | 185 | 2.18 | 0.0e+00 |  |
-| mantra | `lbfgs` | yes | 39 | 105 | 2.11 | 1.1e-09 |  |
-| mantra | `rbfgs` | yes | 50 | 53 | 2.89 | 1.6e-07 |  |
-| mantra | `joint-simultaneous` | yes | 40 | 1 | 0.11 | 2.1e-07 |  |
+| mantra | `rtr` | yes | 28 | 57 | 0.41 | 1.5e-08 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 3.36 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 3.95 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 251 | 4191 | 7.56 | 1.9e-08 |  |
+| mantra | `bfgs` | yes | 35 | 185 | 0.68 | 0.0e+00 |  |
+| mantra | `lbfgs` | yes | 39 | 105 | 0.49 | 1.1e-09 |  |
+| mantra | `rbfgs` | yes | 50 | 53 | 0.76 | 1.6e-07 |  |
+| mantra | `joint-simultaneous` | yes | 40 | 1 | 0.04 | 2.1e-07 |  |
 | ferx | `nlopt_lbfgs` | yes | 48 | 48 | 0.23 | 1.9e-06 |  |
 | ferx | `bfgs` | yes | 48 | 48 | 0.23 | 1.9e-06 |  |
 | ferx | `slsqp` | yes | 105 | 104 | 0.50 | 3.7e-04 |  |
 | ferx | `mma` | yes | 61 | 61 | 0.30 | 5.4e-06 |  |
-| ferx | `bobyqa` | yes | 174 | 174 | 0.72 | 3.3e-03 |  |
+| ferx | `bobyqa` | yes | 174 | 174 | 0.71 | 3.3e-03 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`warfarin_block_omega_laplace`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 1.53 | 1.0e-09 |  |
-| mantra | `natural-gradient` | no | 300 | 625 | 16.41 | 1.3e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 17.10 | 1.3e+01 |  |
-| mantra | `euclidean` | yes | 296 | 4707 | 23.25 | 1.6e-08 |  |
-| mantra | `bfgs` | yes | 32 | 185 | 2.01 | 0.0e+00 |  |
-| mantra | `lbfgs` | yes | 37 | 111 | 2.03 | 1.7e-09 |  |
-| mantra | `rbfgs` | yes | 54 | 58 | 3.16 | 3.1e-08 |  |
-| mantra | `joint-simultaneous` | yes | 33 | 1 | 0.07 | 2.1e-07 |  |
+| mantra | `rtr` | yes | 28 | 57 | 0.39 | 1.0e-09 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 3.37 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 3.92 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 296 | 4707 | 8.73 | 1.6e-08 |  |
+| mantra | `bfgs` | yes | 32 | 185 | 0.61 | 0.0e+00 |  |
+| mantra | `lbfgs` | yes | 37 | 111 | 0.48 | 1.7e-09 |  |
+| mantra | `rbfgs` | yes | 54 | 58 | 0.85 | 3.1e-08 |  |
+| mantra | `joint-simultaneous` | yes | 33 | 1 | 0.03 | 2.1e-07 |  |
 | ferx | `nlopt_lbfgs` | yes | 47 | 47 | 0.25 | 8.4e-09 |  |
 | ferx | `bfgs` | yes | 47 | 47 | 0.25 | 8.4e-09 |  |
-| ferx | `slsqp` | yes | 109 | 108 | 0.56 | 4.1e-03 |  |
-| ferx | `mma` | yes | 62 | 62 | 0.30 | 3.4e-05 |  |
-| ferx | `bobyqa` | yes | 239 | 239 | 0.96 | 2.6e-02 |  |
+| ferx | `slsqp` | yes | 109 | 108 | 0.55 | 4.1e-03 |  |
+| ferx | `mma` | yes | 62 | 62 | 0.29 | 3.4e-05 |  |
+| ferx | `bobyqa` | yes | 239 | 239 | 0.93 | 2.6e-02 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`two_cpt_iv`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 20 | 41 | 16.57 | 0.0e+00 |  |
-| mantra | `natural-gradient` | no | 300 | 603 | 255.89 | 1.1e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 259.12 | 1.1e+01 |  |
-| mantra | `euclidean` | yes | 182 | 3009 | 187.45 | 2.2e-10 |  |
-| mantra | `bfgs` | yes | 32 | 257 | 31.08 | 1.6e-11 |  |
-| mantra | `lbfgs` | yes | 23 | 65 | 18.92 | 9.0e-10 |  |
-| mantra | `rbfgs` | yes | 46 | 47 | 39.62 | 4.6e-04 |  |
-| mantra | `joint-simultaneous` | yes | 37 | 1 | 1.25 | 2.5e-07 |  |
-| ferx | `nlopt_lbfgs` | yes | 27 | 27 | 0.27 | 1.9e-03 |  |
+| mantra | `rtr` | yes | 20 | 41 | 3.22 | 0.0e+00 |  |
+| mantra | `natural-gradient` | no | 300 | 603 | 47.03 | 1.1e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 50.07 | 1.1e+01 |  |
+| mantra | `euclidean` | yes | 182 | 3009 | 45.91 | 2.2e-10 |  |
+| mantra | `bfgs` | yes | 32 | 257 | 7.49 | 1.6e-11 |  |
+| mantra | `lbfgs` | yes | 23 | 65 | 3.70 | 9.0e-10 |  |
+| mantra | `rbfgs` | yes | 46 | 47 | 7.69 | 4.6e-04 |  |
+| mantra | `joint-simultaneous` | yes | 37 | 1 | 0.51 | 2.5e-07 |  |
+| ferx | `nlopt_lbfgs` | yes | 27 | 27 | 0.26 | 1.9e-03 |  |
 | ferx | `bfgs` | yes | 27 | 27 | 0.27 | 1.9e-03 |  |
-| ferx | `slsqp` | yes | 129 | 129 | 1.16 | 1.6e-03 |  |
-| ferx | `mma` | yes | 53 | 53 | 1.07 | 3.3e-05 |  |
-| ferx | `bobyqa` | yes | 145 | 145 | 1.07 | 3.4e-01 |  |
+| ferx | `slsqp` | yes | 129 | 129 | 1.15 | 1.6e-03 |  |
+| ferx | `mma` | yes | 53 | 53 | 1.06 | 3.3e-05 |  |
+| ferx | `bobyqa` | yes | 145 | 145 | 1.06 | 3.4e-01 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`warfarin_ode_laplace`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 94.11 | 4.7e-07 |  |
-| mantra | `natural-gradient` | failed | - | - | - | - | timeout after 180s |
-| mantra | `fisher` | failed | - | - | - | - | timeout after 180s |
-| mantra | `euclidean` | failed | - | - | - | - | timeout after 180s |
-| mantra | `bfgs` | yes | 34 | 185 | 114.77 | 7.3e-09 |  |
-| mantra | `lbfgs` | yes | 41 | 113 | 120.33 | 0.0e+00 |  |
-| mantra | `rbfgs` | yes | 50 | 53 | 167.06 | 1.3e-07 |  |
-| mantra | `joint-simultaneous` | yes | 39 | 1 | 5.24 | 1.6e-07 |  |
-| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 2.36 | 1.9e-06 |  |
-| ferx | `bfgs` | yes | 48 | 48 | 2.31 | 1.9e-06 |  |
+| mantra | `rtr` | yes | 28 | 57 | 13.00 | 1.3e-08 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 107.09 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 141.04 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 153 | 2197 | 131.53 | 3.1e-05 |  |
+| mantra | `bfgs` | yes | 35 | 185 | 17.95 | 0.0e+00 |  |
+| mantra | `lbfgs` | yes | 37 | 101 | 4.93 | 6.1e-08 |  |
+| mantra | `rbfgs` | yes | 50 | 53 | 13.67 | 1.9e-07 |  |
+| mantra | `joint-simultaneous` | yes | 42 | 1 | 2.09 | 2.1e-07 |  |
+| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 2.38 | 1.9e-06 |  |
+| ferx | `bfgs` | yes | 48 | 48 | 2.32 | 1.9e-06 |  |
 | ferx | `slsqp` | yes | 107 | 106 | 6.31 | 2.1e-03 |  |
-| ferx | `mma` | yes | 61 | 61 | 3.75 | 5.4e-06 |  |
+| ferx | `mma` | yes | 61 | 61 | 3.77 | 5.4e-06 |  |
 | ferx | `bobyqa` | yes | 171 | 171 | 4.90 | 2.3e-02 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
-| ferx | `nlopt_lbfgs@default-tol` | yes | 49 | 49 | 1.08 | 2.4e-06 |  |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 49 | 49 | 1.08 | 2.5e-06 |  |
 
 **`mm_oral_ode`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | failed | - | - | - | - | timeout after 180s |
+| mantra | `rtr` | yes | 21 | 43 | 20.18 | 0.0e+00 |  |
 | mantra | `natural-gradient` | failed | - | - | - | - | timeout after 180s |
 | mantra | `fisher` | failed | - | - | - | - | timeout after 180s |
 | mantra | `euclidean` | failed | - | - | - | - | timeout after 180s |
-| mantra | `bfgs` | failed | - | - | - | - | timeout after 180s |
-| mantra | `lbfgs` | failed | - | - | - | - | timeout after 180s |
-| mantra | `rbfgs` | failed | - | - | - | - | timeout after 180s |
-| mantra | `joint-simultaneous` | no | 300 | 1 | 120.20 | 4.4e+01 |  |
-| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 3.57 | 0.0e+00 |  |
-| ferx | `bfgs` | yes | 34 | 34 | 3.53 | 0.0e+00 |  |
-| ferx | `slsqp` | yes | 72 | 71 | 7.09 | 1.3e-04 |  |
-| ferx | `mma` | yes | 41 | 41 | 6.81 | 6.1e-05 |  |
-| ferx | `bobyqa` | yes | 230 | 230 | 11.97 | 1.7e+00 |  |
+| mantra | `bfgs` | yes | 20 | 155 | 23.26 | 1.2e-05 |  |
+| mantra | `lbfgs` | yes | 46 | 131 | 19.53 | 2.2e-05 |  |
+| mantra | `rbfgs` | yes | 39 | 40 | 23.85 | 1.7e-05 |  |
+| mantra | `joint-simultaneous` | no | 300 | 1 | 42.48 | 3.1e+01 |  |
+| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 3.57 | 2.0e-04 |  |
+| ferx | `bfgs` | yes | 34 | 34 | 3.50 | 2.0e-04 |  |
+| ferx | `slsqp` | yes | 72 | 71 | 7.09 | 3.3e-04 |  |
+| ferx | `mma` | yes | 41 | 41 | 6.85 | 2.6e-04 |  |
+| ferx | `bobyqa` | yes | 230 | 230 | 11.95 | 1.7e+00 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
-| ferx | `nlopt_lbfgs@default-tol` | yes | 34 | 34 | 1.01 | 1.8e-05 |  |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 34 | 34 | 1.01 | 2.2e-04 |  |
 
 ## Limitations
 

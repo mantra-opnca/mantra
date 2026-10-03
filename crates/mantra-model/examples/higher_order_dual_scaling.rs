@@ -80,6 +80,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let owned_multiply_allocated_bytes = after.1 - before.1;
         drop(product);
 
+        // The owned operations replay a per-thread slot plan built on first use at each
+        // (dimension, grading); one unmeasured pass makes the chain below the steady state
+        // the zero-allocation claim is about.
+        drop(black_box(
+            left.clone()
+                .multiply_owned(&right)
+                .exp_owned()
+                .divide_owned(&right),
+        ));
+
         let owned_left = left.clone();
         let start = Instant::now();
         let before = allocation_snapshot();
