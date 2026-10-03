@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 1 of gate D (issue #256): the interpreter fixes change wall time and nothing else.
 
-Usage: generic_ode_stage1_invariance.py REPO_ROOT BASELINE_BIN NEW_BIN [--repeats 3]
+Usage: generic_ode_stage1_invariance.py REPO_ROOT BASELINE_BIN NEW_BIN [--repeats 3] [--tag stage1_256] [--label "gate D, stage 1"]
 
 Runs `mantra fit` (one thread, 300 iterations) with a baseline binary and a new one on the two FeRx-comparison
 `generic_ode` cases under `lbfgs` and `rtr`, and compares everything the change must not move, bit for bit:
@@ -18,7 +18,8 @@ The baseline binary is a release `mantra` built from the commit before the stage
 
     git worktree add /tmp/mantra-baseline 27727328 && (cd /tmp/mantra-baseline && cargo build --release -p mantra-cli)
 
-Writes validation/generic_ode_speed/reports/stage1_256_invariance.json.
+Writes validation/generic_ode_speed/reports/<tag>_invariance.json (default tag stage1_256; stage 2 of gate D reuses this
+script with --tag stage2_256 and a baseline built from the last stage-1 commit, 3d8a5a39).
 """
 import argparse
 import json
@@ -34,6 +35,8 @@ ap.add_argument("root")
 ap.add_argument("baseline")
 ap.add_argument("new")
 ap.add_argument("--repeats", type=int, default=3)
+ap.add_argument("--tag", default="stage1_256")
+ap.add_argument("--label", default="gate D, stage 1")
 args = ap.parse_args()
 root = Path(args.root).resolve()
 CASES = ["warfarin_ode_laplace", "mm_oral_ode"]
@@ -101,9 +104,9 @@ with tempfile.TemporaryDirectory() as tmp:
             print(f"{case_name} {optimizer}: identical={rows[-1]['bitwise_identical']} "
                   f"{rows[-1]['baseline_median_s']} s -> {rows[-1]['new_median_s']} s ({rows[-1]['change_percent']:+.1f}%)")
 
-report = {"issue": 256, "stage": "gate D, stage 1", "repeats": args.repeats,
+report = {"issue": 256, "stage": args.label, "repeats": args.repeats,
           "all_bitwise_identical": all(r["bitwise_identical"] for r in rows), "rows": rows}
-out_path = root / "validation/generic_ode_speed/reports/stage1_256_invariance.json"
+out_path = root / f"validation/generic_ode_speed/reports/{args.tag}_invariance.json"
 out_path.write_text(json.dumps(report, indent=1) + "\n")
 print("wrote", out_path)
 if not report["all_bitwise_identical"]:

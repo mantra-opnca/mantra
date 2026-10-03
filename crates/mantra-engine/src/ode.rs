@@ -68,7 +68,8 @@ use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
     CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
     GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances, GenericOdeTransitValues,
-    Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2, Tensor3, Tensor4,
+    Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, SecondOrderFixed, Tensor2, Tensor3,
+    Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -6108,6 +6109,225 @@ fn evaluate_augmented_second_order_rhs(
     });
 }
 
+/// The widest second-order jet the fixed-width right-hand side is instantiated for (issue #256,
+/// gate D stage 2). Wider jets, and any solve with a `Smooth` covariate override, use the dynamic
+/// `SecondOrderDual` path above, which is the reference the fixed path is bit-identical to.
+const FIXED_WIDTH_RHS_MAX: usize = 8;
+
+/// [`evaluate_augmented_second_order_rhs`] over `SecondOrderFixed<N>`: the same unpack, tape walk
+/// and pack, with the fixed and random leaves converted once per solve and every jet on the stack.
+/// The tape's arithmetic is bit-identical to the dynamic path's (`SecondOrderFixed`'s own test and
+/// `validation/generic_ode_speed/reports/stage2_256_invariance.json`), including the NaN a failed
+/// tape evaluation packs.
+struct FixedWidthRhs<const N: usize> {
+    fixed: BTreeMap<SemanticId, SecondOrderFixed<N>>,
+    random: BTreeMap<SemanticId, SecondOrderFixed<N>>,
+    state: RefCell<BTreeMap<SemanticId, SecondOrderFixed<N>>>,
+    scratch: RefCell<Vec<SecondOrderFixed<N>>>,
+}
+
+impl<const N: usize> FixedWidthRhs<N> {
+    fn new(
+        compartments: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+        random: &BTreeMap<SemanticId, SecondOrderDual>,
+    ) -> Option<Self> {
+        let convert = |map: &BTreeMap<SemanticId, SecondOrderDual>| {
+            map.iter()
+                .map(|(id, value)| (id.clone(), SecondOrderFixed::<N>::from_dynamic(value)))
+                .collect::<BTreeMap<_, _>>()
+        };
+        if !fixed
+            .values()
+            .chain(random.values())
+            .all(|value| value.gradient.len() == N && value.hessian.len() == N)
+        {
+            return None;
+        }
+        Some(Self {
+            fixed: convert(fixed),
+            random: convert(random),
+            state: RefCell::new(
+                compartments
+                    .iter()
+                    .map(|id| (id.clone(), SecondOrderFixed::<N>::constant(0.0, N)))
+                    .collect(),
+            ),
+            scratch: RefCell::new(Vec::new()),
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn evaluate(
+        &self,
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        dose_index: usize,
+        infusion_rate: f64,
+        chunk_len: usize,
+        n: usize,
+        x: &V,
+        y: &mut V,
+    ) {
+        let mut state = self.state.borrow_mut();
+        for (i, id) in compartments.iter().enumerate() {
+            let base = i * chunk_len;
+            let dual = state
+                .get_mut(id)
+                .expect("every compartment has a state leaf");
+            dual.value = x[base];
+            for k in 0..N {
+                dual.gradient[k] = x[base + 1 + k];
+                for l in 0..N {
+                    dual.hessian[k][l] = x[base + 1 + N + k * N + l];
+                }
+            }
+        }
+        let mut scratch = self.scratch.borrow_mut();
+        let ok = plan
+            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
+            .is_ok();
+        for i in 0..n {
+            let base = i * chunk_len;
+            let derivative = if ok {
+                plan.ode_tape_compartment(&scratch, i).ok().copied()
+            } else {
+                None
+            };
+            // The dynamic path's failure value: a NaN value with a zero gradient and Hessian.
+            let derivative = derivative.unwrap_or_else(|| SecondOrderFixed::constant(f64::NAN, N));
+            y[base] = if i == dose_index {
+                derivative.value + infusion_rate
+            } else {
+                derivative.value
+            };
+            for k in 0..N {
+                y[base + 1 + k] = derivative.gradient[k];
+                for l in 0..N {
+                    y[base + 1 + N + k * N + l] = derivative.hessian[k][l];
+                }
+            }
+        }
+    }
+}
+
+/// One width's [`FixedWidthRhs`], chosen once per solve from the seeded jet width.
+enum FastSecondOrderRhs {
+    W1(FixedWidthRhs<1>),
+    W2(FixedWidthRhs<2>),
+    W3(FixedWidthRhs<3>),
+    W4(FixedWidthRhs<4>),
+    W5(FixedWidthRhs<5>),
+    W6(FixedWidthRhs<6>),
+    W7(FixedWidthRhs<7>),
+    W8(FixedWidthRhs<8>),
+}
+
+/// What every call to the second-order augmented right-hand side shares for one solve: the plan,
+/// the compartments, the seeded `fixed` / `random` leaves, and either a fixed-width fast path (the
+/// seeded width is 1..=[`FIXED_WIDTH_RHS_MAX`]) or the dynamic `SecondOrderDual` scratch.
+struct SecondOrderRhsEvaluator {
+    plan: Rc<ExecutableModelPlan>,
+    compartments: Vec<SemanticId>,
+    fixed: BTreeMap<SemanticId, SecondOrderDual>,
+    random: BTreeMap<SemanticId, SecondOrderDual>,
+    dynamic_scratch: RefCell<Vec<SecondOrderDual>>,
+    fast: Option<FastSecondOrderRhs>,
+}
+
+impl SecondOrderRhsEvaluator {
+    fn new(
+        plan: &Rc<ExecutableModelPlan>,
+        compartments: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+        random: &BTreeMap<SemanticId, SecondOrderDual>,
+    ) -> Self {
+        let width = fixed
+            .values()
+            .next()
+            .map_or(0, |value| value.gradient.len());
+        let fast = match width {
+            1 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W1),
+            2 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W2),
+            3 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W3),
+            4 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W4),
+            5 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W5),
+            6 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W6),
+            7 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W7),
+            8 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W8),
+            _ => None,
+        };
+        debug_assert!(width <= FIXED_WIDTH_RHS_MAX || fast.is_none());
+        Self {
+            plan: plan.clone(),
+            compartments: compartments.to_vec(),
+            fixed: fixed.clone(),
+            random: random.clone(),
+            dynamic_scratch: RefCell::new(Vec::new()),
+            fast,
+        }
+    }
+
+    /// One evaluation at packed state `x` into `y`. `fixed_override` is a per-call replacement of
+    /// the `fixed` leaves (a `Smooth` covariate's value at the current time); it always takes the
+    /// dynamic path, since the fixed-width leaves are converted once.
+    #[allow(clippy::too_many_arguments)]
+    fn evaluate(
+        &self,
+        fixed_override: Option<&BTreeMap<SemanticId, SecondOrderDual>>,
+        dose_index: usize,
+        infusion_rate: f64,
+        dimension: usize,
+        chunk_len: usize,
+        n: usize,
+        x: &V,
+        y: &mut V,
+    ) {
+        if fixed_override.is_none() {
+            let (plan, compartments) = (&*self.plan, self.compartments.as_slice());
+            macro_rules! fast {
+                ($rhs:expr) => {
+                    return $rhs.evaluate(
+                        plan,
+                        compartments,
+                        dose_index,
+                        infusion_rate,
+                        chunk_len,
+                        n,
+                        x,
+                        y,
+                    )
+                };
+            }
+            match &self.fast {
+                Some(FastSecondOrderRhs::W1(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W2(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W3(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W4(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W5(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W6(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W7(rhs)) => fast!(rhs),
+                Some(FastSecondOrderRhs::W8(rhs)) => fast!(rhs),
+                None => {}
+            }
+        }
+        evaluate_augmented_second_order_rhs(
+            &self.plan,
+            &self.compartments,
+            fixed_override.unwrap_or(&self.fixed),
+            &self.random,
+            &mut self.dynamic_scratch.borrow_mut(),
+            dose_index,
+            infusion_rate,
+            dimension,
+            chunk_len,
+            n,
+            x,
+            y,
+        );
+    }
+}
+
 fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize {
     n_compartments * second_order_chunk_len(dimension)
 }
@@ -6238,11 +6458,7 @@ fn solve_ode_segment_second_order(
     let rhs_transit_values = resolve_generic_ode_transit_values(ode, plan, fixed, random)?;
     let rhs_transit_history = transit_history.clone();
 
-    let rhs_plan = plan.clone();
-    let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed.clone();
-    let rhs_random = random.clone();
-    let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let rhs_eval = SecondOrderRhsEvaluator::new(plan, &compartment_ids, fixed, random);
     let rhs_smooth = smooth.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         // Issue #215: the `SecondOrderDual` sibling of `solve_ode_segment`'s identical `Smooth`
@@ -6253,18 +6469,14 @@ fn solve_ode_segment_second_order(
             None
         } else {
             Some(smooth_covariate_fixed_map(
-                &rhs_fixed,
+                &rhs_eval.fixed,
                 &rhs_smooth,
                 segment_start + t,
                 dimension,
             ))
         };
-        evaluate_augmented_second_order_rhs(
-            &rhs_plan,
-            &rhs_compartments,
-            fixed_now.as_ref().unwrap_or(&rhs_fixed),
-            &rhs_random,
-            &mut rhs_scratch.borrow_mut(),
+        rhs_eval.evaluate(
+            fixed_now.as_ref(),
             dose_index,
             infusion_rate,
             dimension,
@@ -6296,11 +6508,7 @@ fn solve_ode_segment_second_order(
     // dependents (value, each gradient component) to finite-difference the coupling terms
     // `SharedBlockLU` forward-substitutes with (see `evaluate_augmented_second_order_rhs` and
     // `second_order_coupling_affected`'s doc comments).
-    let coupling_plan = plan.clone();
-    let coupling_compartments = compartment_ids.clone();
-    let coupling_fixed = fixed.clone();
-    let coupling_random = random.clone();
-    let coupling_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let coupling_eval = SecondOrderRhsEvaluator::new(plan, &compartment_ids, fixed, random);
     let coupling_dependencies = second_order_coupling_dependencies(dimension, chunk_len);
     let coupling_smooth = smooth.clone();
     // Issue #130 Phase 2 cost fix: `rhs(x)` is the same for every slot *and every `jac()` call*
@@ -6353,7 +6561,7 @@ fn solve_ode_segment_second_order(
             None
         } else {
             Some(smooth_covariate_fixed_map(
-                &coupling_fixed,
+                &coupling_eval.fixed,
                 &coupling_smooth,
                 segment_start + t,
                 dimension,
@@ -6415,12 +6623,8 @@ fn solve_ode_segment_second_order(
                 };
                 if stale {
                     let mut baseline = V::zeros(n * chunk_len, ctx);
-                    evaluate_augmented_second_order_rhs(
-                        &coupling_plan,
-                        &coupling_compartments,
-                        coupling_fixed_now.as_ref().unwrap_or(&coupling_fixed),
-                        &coupling_random,
-                        &mut coupling_scratch.borrow_mut(),
+                    coupling_eval.evaluate(
+                        coupling_fixed_now.as_ref(),
                         dose_index,
                         infusion_rate,
                         dimension,
@@ -6455,12 +6659,8 @@ fn solve_ode_segment_second_order(
                 x_perturbed[base + slot] = x[base + slot] + h * v[base + slot];
             }
             let mut perturbed = V::zeros(n * chunk_len, ctx);
-            evaluate_augmented_second_order_rhs(
-                &coupling_plan,
-                &coupling_compartments,
-                coupling_fixed_now.as_ref().unwrap_or(&coupling_fixed),
-                &coupling_random,
-                &mut coupling_scratch.borrow_mut(),
+            coupling_eval.evaluate(
+                coupling_fixed_now.as_ref(),
                 dose_index,
                 infusion_rate,
                 dimension,
@@ -6703,18 +6903,10 @@ fn solve_ode_run_second_order(
     let infusion_rate = state.infusion_rate;
     let transit_history = state.transit_history.clone();
 
-    let rhs_plan = plan.clone();
-    let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed.clone();
-    let rhs_random = random.clone();
-    let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let rhs_eval = SecondOrderRhsEvaluator::new(plan, &compartment_ids, fixed, random);
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        evaluate_augmented_second_order_rhs(
-            &rhs_plan,
-            &rhs_compartments,
-            &rhs_fixed,
-            &rhs_random,
-            &mut rhs_scratch.borrow_mut(),
+        rhs_eval.evaluate(
+            None,
             dose_index,
             infusion_rate,
             dimension,
@@ -6728,11 +6920,7 @@ fn solve_ode_run_second_order(
     // Issue #130 Phase 2: off-diagonal coupling captures -- mirrors
     // `solve_ode_segment_second_order`'s identical captures; see that function's own comment and
     // `evaluate_augmented_second_order_rhs`/`second_order_coupling_affected`'s doc comments.
-    let coupling_plan = plan.clone();
-    let coupling_compartments = compartment_ids.clone();
-    let coupling_fixed = fixed.clone();
-    let coupling_random = random.clone();
-    let coupling_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let coupling_eval = SecondOrderRhsEvaluator::new(plan, &compartment_ids, fixed, random);
     let coupling_dependencies = second_order_coupling_dependencies(dimension, chunk_len);
     // Issue #130 Phase 2 cost fix: see `solve_ode_segment_second_order`'s identical cache for
     // rationale.
@@ -6798,12 +6986,8 @@ fn solve_ode_run_second_order(
                 };
                 if stale {
                     let mut baseline = V::zeros(n * chunk_len, ctx);
-                    evaluate_augmented_second_order_rhs(
-                        &coupling_plan,
-                        &coupling_compartments,
-                        &coupling_fixed,
-                        &coupling_random,
-                        &mut coupling_scratch.borrow_mut(),
+                    coupling_eval.evaluate(
+                        None,
                         dose_index,
                         infusion_rate,
                         dimension,
@@ -6834,12 +7018,8 @@ fn solve_ode_run_second_order(
                 x_perturbed[base + slot] = x[base + slot] + h * v[base + slot];
             }
             let mut perturbed = V::zeros(n * chunk_len, ctx);
-            evaluate_augmented_second_order_rhs(
-                &coupling_plan,
-                &coupling_compartments,
-                &coupling_fixed,
-                &coupling_random,
-                &mut coupling_scratch.borrow_mut(),
+            coupling_eval.evaluate(
+                None,
                 dose_index,
                 infusion_rate,
                 dimension,
