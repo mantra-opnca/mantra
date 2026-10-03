@@ -1,0 +1,40 @@
+{
+  "issue": 256,
+  "label": "before stage 3 (stage 2c build)",
+  "optimizer": "rtr",
+  "method": "Which diffsol closure the first-order solve's tape passes come from (issue #256, gate D stage 3).",
+  "cases": {
+    "warfarin_ode_laplace": {
+      "first_order_solve_samples": 437,
+      "tape_pass_samples": 279,
+      "tape_share_of_first_order_solve": 0.6384439359267735,
+      "tape_samples_by_closure": {
+        "sens (one call per coordinate)": 119,
+        "jac": 131,
+        "rhs": 29
+      },
+      "tape_share_by_closure": {
+        "sens (one call per coordinate)": 0.4265232974910394,
+        "jac": 0.46953405017921146,
+        "rhs": 0.1039426523297491
+      }
+    },
+    "mm_oral_ode": {
+      "first_order_solve_samples": 925,
+      "tape_pass_samples": 595,
+      "tape_share_of_first_order_solve": 0.6432432432432432,
+      "tape_samples_by_closure": {
+        "sens (one call per coordinate)": 262,
+        "jac": 273,
+        "rhs": 58,
+        "unattributed": 2
+      },
+      "tape_share_by_closure": {
+        "sens (one call per coordinate)": 0.4403361344537815,
+        "jac": 0.4588235294117647,
+        "rhs": 0.09747899159663866,
+        "unattributed": 0.0033613445378151263
+      }
+    }
+  }
+}

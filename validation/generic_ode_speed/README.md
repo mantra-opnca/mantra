@@ -755,7 +755,7 @@ the end. Same optimum where the fit converges; much slower everywhere.
   gains 1,942 first-order solves and loses 766 second-order ones and takes 20 s longer. That path goes through diffsol's native
   sensitivity closure, which builds a `BTreeMap` of state values on every call (`ode.rs:999`; 7,014 closure calls per
   solve in telemetry), whereas the second-order path is the tape jet with the slot plans and buffer reuse of #254. This is an
-  inference from timings, not a profile of the first-order solve.
+  inference from timings; section 5.10 profiles the first-order solve.
 * **With the default `bdf` first order the gradients are poor.** The search then needs 8.7 (`rtr`) and 12.5 (`lbfgs`)
   iterations per search, and `lbfgs` has 17 unconverged searches against 4. FeRx also takes about 13 first-order steps
   per search (6,200 `Dual1` solves for 480 searches), but at 0.48 us per step.
@@ -928,7 +928,7 @@ sampled window, good to a few points):
   whose width depends on the grading and varies by solve, so a const-generic width is not the tool; the candidate is stage 2c of the
   plan (below).
 * **The first-order solve** (`rtr`, 23-30% of solve time) is the legacy path through diffsol's native sensitivity closure. It was not
-  touched in stage 2.
+  touched in stage 2; stage 3 (section 5.10) takes it up.
 * **Stage 2c** (the higher-order carrier) is section 5.9.
 
 ### 5.9 Gate D, stage 2c: the higher-order product kernel (issue #256)
@@ -996,3 +996,92 @@ Cumulative against the pre-#256 build `27727328`: warfarin `lbfgs` 6.58 s to 3.9
 * **Not built:** a const-generic or otherwise fixed-width higher-order carrier (its width depends on the grading and varies by solve);
   slot-indexed tape leaves (the tape-execution family is now the larger target; the leaf lookups were about 4-5% of the stage-1 profile); the first-order solve path
   (23-35% of `rtr` solve time, the legacy diffsol sensitivity closure); `compose_scalar_owned` (4-10% of the product time).
+
+### 5.10 Gate D, stage 3: the first-order sensitivity matrix in one tape pass (issue #256)
+
+Under `rtr` the first-order solve was 27% (warfarin) and 35% (`mm_oral_ode`) of solve time after stage 2c (section 5.9), and section 5.5
+could only infer from timings where it went. It is the legacy path: `bdf_sens` with diffsol's native sensitivities, whose three closures
+each run one `generic_ode` tape pass over `ForwardValue`s (`rhs` at width 0, `jac` at width 1 as a Jacobian-vector product, `sens` at
+width 1 as `df/dp . v`). Closures are inlined into diffsol frames, so `scripts/generic_ode_first_order_closures.py` attributes each
+tape pass in a raw `sample(1)` profile to the diffsol method that called it (`reports/first_order_closures_*.json`):
+
+* **`sens` was about 44% of the tape passes and 50% of the first-order solve** (`sens_inplace`, inclusive), `jac` 46-47%, `rhs` 10%.
+* **diffsol calls `sens` once per coordinate, all at the same state.** `sens_inplace` falls back to `_default_sens_inplace`
+  (`diffsol-0.16.2/src/op/linear_op.rs`; `ClosureWithSens` has no sparsity coloring here): `d` calls with `v = e_j` exactly, `d` = fixed
+  plus eta coordinates (6 on both cases; width 14 = 2 x (1 + 6)). That was `d` width-1 tape passes, each also rebuilding a
+  `BTreeMap` of state leaves, for one `d x n` matrix (about 7,000 closure calls per solve in telemetry).
+
+**The change** (`FirstOrderSensColumns`, `ode.rs`, used by `solve_ode_run` and `solve_ode_segment`): a first-order dual's gradient
+entries are independent of one another, so one width-`d` pass whose seed for coordinate `k` is exactly what the width-1 path seeds for
+`v = e_k` (`v[idx] * chart`, `v[idx]`, with the literal `1.0` / `0.0`) produces every column. The first call at a new state runs it; the
+other `d - 1` calls read their column from a cache keyed on the state's bits. It declines, and the unchanged width-1 code runs, when
+`v` is not bit-for-bit a unit vector, when the wide pass fails (a non-finite value in one column must not decide the others), for
+`Smooth` covariates (the tape then depends on `t`) and for transit dosing (a per-direction forcing term). Not built, because batching
+makes it matter only on those fallbacks: the allocation-free single-column closure that stage 3b of the plan described.
+
+**Upper bound first** (`examples/first_order_sens_tape_bench.rs`, `reports/first_order_sens_tape_bench_*.json`; the columns are
+asserted bit-identical before timing). One sensitivity matrix, six directions, two compartments:
+
+| case | `d` width-1 passes as the closure was (ns) | the same over a reused state template (ns) | one width-`d` pass (ns) | speedup |
+|---|---|---|---|---|
+| warfarin_ode_laplace | 2,205 | 1,692 | 340 | 6.5x |
+| mm_oral_ode | 1,991 | 1,551 | 314 | 6.3x |
+
+(Reusing the state template alone would have been 1.3x; the batching is the gain.) Test:
+`first_order_sens_columns_equal_the_width_one_passes_bitwise`, which also checks that a scaled, zero or two-entry direction is declined.
+
+**Invariance and wall time** (`reports/stage3_256_invariance.json`; same harness, baseline the stage-2c release build `30d15b77`, one
+thread, 300 iterations, median of 3 alternating runs; objective trace, fitted model and every order's solve / step / Newton / setup counts
+bit-identical; `just check` and the seven ODE oracle examples pass). The `lbfgs` rows are unchanged because its adjoint path takes
+almost no first-order solves (1% of solve time):
+
+| case | optimizer | iterations | final objective | bitwise identical | baseline s | now s | change |
+|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 37 | -43.37273688233221 | yes | 3.91 | 3.90 | -0.2% |
+| warfarin_ode_laplace | rtr | 28 | -43.37273693245484 | yes | 8.99 | 7.99 | -11.1% |
+| mm_oral_ode | lbfgs | 46 | -59.478790077933866 | yes | 11.00 | 10.99 | -0.0% |
+| mm_oral_ode | rtr | 21 | -59.4788121883171 | yes | 13.94 | 12.22 | -12.3% |
+
+Cumulative against the pre-#256 build `27727328`: warfarin `lbfgs` 6.58 s to 3.90 s (-41%), `rtr` 14.58 s to 7.99 s (-45%);
+`mm_oral_ode` `lbfgs` 22.53 s to 10.99 s (-51%), `rtr` 23.28 s to 12.22 s (-48%).
+
+**Where the first-order tape time goes now** (`rtr`; shares of the tape passes, and the tape passes' share of the first-order solve's samples):
+
+| case | build | tape share of first-order solve | rhs | jac | sens (one call per coordinate) | sens (batched columns) |
+|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | before | 64% | 10% | 47% | 43% | 0% |
+| warfarin_ode_laplace | after | 77% | 10% | 72% | 0% | 17% |
+| mm_oral_ode | before | 64% | 10% | 46% | 44% | 0% |
+| mm_oral_ode | after | 75% | 16% | 68% | 0% | 15% |
+
+![first-order tape passes by closure](stage3_256_closures.png)
+
+**Self-time families and solve-time shares** (`reports/profile_*_stage3_256_*.json` against the stage-2c reports): the first-order
+share of solve time under `rtr` fell from 27% to 18% (warfarin) and 35% to 25% (`mm_oral_ode`).
+
+| case | optimizer | build | jet tensor indexing/products | tape execution | allocation | solver / linear algebra | other | value / first / second / higher share of solve time |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | before | 22% | 42% | 3% | 8% | 24% | 13 / 1 / 52 / 34 |
+| warfarin_ode_laplace | lbfgs | after | 26% | 39% | 14% | 2% | 19% | 14 / 1 / 45 / 40 |
+| warfarin_ode_laplace | rtr | before | 31% | 23% | 10% | 7% | 29% | 3 / 27 / 28 / 42 |
+| warfarin_ode_laplace | rtr | after | 36% | 23% | 6% | 6% | 28% | 4 / 18 / 30 / 48 |
+| mm_oral_ode | lbfgs | before | 20% | 32% | 8% | 12% | 28% | 18 / 1 / 52 / 30 |
+| mm_oral_ode | lbfgs | after | 19% | 34% | 8% | 10% | 28% | 17 / 0 / 53 / 29 |
+| mm_oral_ode | rtr | before | 25% | 19% | 7% | 10% | 39% | 4 / 35 / 23 / 38 |
+| mm_oral_ode | rtr | after | 29% | 20% | 8% | 9% | 34% | 4 / 25 / 26 / 45 |
+
+(The `lbfgs` family percentages move by a few points between profiles with no change to that path; the sampled shares are good to a few points.)
+Second-order microseconds per step are unchanged by this stage (2.9x, 4.4x, 1.9x and 2.5x FeRx's, within the estimate's noise).
+
+![stage 3 wall, self-time families and second-order us per step](stage3_256.png)
+
+* **What is left in the first-order solve is the `jac` closure**: 68-72% of its tape passes. diffsol's BDF with sensitivities evaluates
+  the sensitivity right-hand side `J s_i + S_i` for each of the `d` sensitivity columns (`SensRhs::call_inplace`, which calls the `jac`
+  closure's `jac_mul_inplace`), and each Newton iteration and error estimate evaluates it again. Those `s_i` are arbitrary vectors, not
+  unit vectors, so the state-keyed cache does not apply, and diffsol hands them over one at a time.
+* **Not done, and why** (each is a decision for the user, not folded in):
+  * a stack-resident first-order carrier (`SecondOrderFixed` for width 0, 1 and `d`) for the remaining passes: bit-identical, but
+    only the tape-pass fraction of an 18-25% share moves, so a few percent of wall at most;
+  * computing `J . s_k` from the dense `n x n` Jacobian (`n` unit-vector passes per state, then a matrix-vector product): far fewer
+    passes, but it is not the arithmetic the jet performs, so it changes bits, and it needs tolerance evidence like gate B;
+  * a recorded tangent tape (replay the linear tangent propagation per `s_k` after one value pass): bit-identical in principle, large to build.

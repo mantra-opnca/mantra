@@ -1,0 +1,106 @@
+{
+  "case": "warfarin_ode_laplace",
+  "optimizer": "lbfgs",
+  "extra_flags": "",
+  "threads": 1,
+  "solver_policy": "default (bdf at every order)",
+  "fit_wall_seconds_with_sampler_attached": 4.212428834,
+  "iterations": 37,
+  "converged": true,
+  "sample_window_seconds": 60,
+  "sampled_solve_samples": 445,
+  "by_order": [
+    {
+      "order": "value",
+      "solves": 3820,
+      "steps": 1351146,
+      "mean_steps_per_solve": 353.70314136125654,
+      "mean_augmented_state_width": 2.0,
+      "error_test_failures": 1177,
+      "sampled_time_share": 0.14382022471910114,
+      "cost_per_step_vs_value": 1.0
+    },
+    {
+      "order": "first",
+      "solves": 10,
+      "steps": 4318,
+      "mean_steps_per_solve": 431.8,
+      "mean_augmented_state_width": 14.0,
+      "error_test_failures": 36,
+      "sampled_time_share": 0.006741573033707865,
+      "cost_per_step_vs_value": 14.667662980546549
+    },
+    {
+      "order": "second",
+      "solves": 2872,
+      "steps": 552319,
+      "mean_steps_per_solve": 192.31162952646238,
+      "mean_augmented_state_width": 26.0,
+      "error_test_failures": 20398,
+      "sampled_time_share": 0.449438202247191,
+      "cost_per_step_vs_value": 7.644732935133501
+    },
+    {
+      "order": "higher",
+      "solves": 370,
+      "steps": 173270,
+      "mean_steps_per_solve": 468.2972972972973,
+      "mean_augmented_state_width": 112.0,
+      "error_test_failures": 5605,
+      "sampled_time_share": 0.4,
+      "cost_per_step_vs_value": 21.687971446297684
+    }
+  ],
+  "self_time_by_family": {
+    "tape execution": 0.391304347826087,
+    "jet tensor indexing/products": 0.2644927536231884,
+    "other": 0.18840579710144928,
+    "allocation": 0.13768115942028986,
+    "solver / linear algebra": 0.018115942028985508
+  },
+  "inclusive_breakdown_by_order": {
+    "value": {
+      "rhs tape execution": 0.71875,
+      "jacobian build": 0.015625,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.265625
+    },
+    "first": {
+      "rhs tape execution": 1.0,
+      "jacobian build": 0.0,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.0
+    },
+    "second": {
+      "rhs tape execution": 0.85,
+      "jacobian build": 0.0,
+      "block LU (setup + solve)": 0.0,
+      "other (solver glue)": 0.15
+    },
+    "higher": {
+      "rhs tape execution": 0.5280898876404494,
+      "jacobian build": 0.14606741573033707,
+      "block LU (setup + solve)": 0.17415730337078653,
+      "other (solver glue)": 0.15168539325842698
+    }
+  },
+  "higher_order_tape_op_children": {
+    "_NtCsdfFqPeKzqKL_12mantra_model17higher_order_dualNtB5_15Hig": 0.8518518518518519,
+    "(self)": 0.07407407407407407,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb1_EB4_": 0.037037037037037035,
+    "mantra_model17higher_order_dual20compose_scalar_owned": 0.012345679012345678,
+    "_NtNtCs7mRY9FNn263_3std6thread5localINtB6_8LocalKeyINtNtCslW": 0.012345679012345678,
+    "(unnamed)": 0.012345679012345678
+  },
+  "higher_order_jet_product_children": {
+    "(self)": 0.5068493150684932,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb1_EB4_": 0.2191780821917808,
+    "mantra_model17higher_order_dual15plan_sum_order3Kb0_EB4_": 0.0684931506849315,
+    "_NtCsdfFqPeKzqKL_12mantra_model17higher_order_dualNtB5_15Hig": 0.0410958904109589,
+    "_NtNtCs7mRY9FNn263_3std6thread5localINtB6_8LocalKeyINtNtCslW": 0.0273972602739726,
+    "mantra_model17higher_order_dualNtB4_15HigherOrderDual22dimen": 0.0273972602739726
+  },
+  "leibniz_sum_self_time": {},
+  "subject_evaluations": 854,
+  "mean_conditional_mode_iterations": 3.350117096018735
+}

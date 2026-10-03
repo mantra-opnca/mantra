@@ -1,0 +1,38 @@
+{
+  "issue": 256,
+  "label": "after stage 3 (batched sensitivity columns)",
+  "optimizer": "rtr",
+  "method": "Which diffsol closure the first-order solve's tape passes come from (issue #256, gate D stage 3).",
+  "cases": {
+    "warfarin_ode_laplace": {
+      "first_order_solve_samples": 247,
+      "tape_pass_samples": 189,
+      "tape_share_of_first_order_solve": 0.7651821862348178,
+      "tape_samples_by_closure": {
+        "jac": 137,
+        "rhs": 19,
+        "sens (batched columns)": 33
+      },
+      "tape_share_by_closure": {
+        "jac": 0.7248677248677249,
+        "rhs": 0.10052910052910052,
+        "sens (batched columns)": 0.1746031746031746
+      }
+    },
+    "mm_oral_ode": {
+      "first_order_solve_samples": 522,
+      "tape_pass_samples": 394,
+      "tape_share_of_first_order_solve": 0.7547892720306514,
+      "tape_samples_by_closure": {
+        "jac": 269,
+        "rhs": 64,
+        "sens (batched columns)": 61
+      },
+      "tape_share_by_closure": {
+        "jac": 0.682741116751269,
+        "rhs": 0.16243654822335024,
+        "sens (batched columns)": 0.1548223350253807
+      }
+    }
+  }
+}

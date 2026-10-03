@@ -1,0 +1,16 @@
+{
+  "batched_ns_per_matrix": 314.4354,
+  "bitwise_identical_columns": true,
+  "compartments": 2,
+  "directions": 6,
+  "evaluations_per_repeat": 20000,
+  "issue": 256,
+  "legacy_ns_per_matrix": 1991.3104,
+  "legacy_over_batched": 6.332971414796171,
+  "legacy_over_reused": 1.2842900028158395,
+  "model": "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+  "repeats": 5,
+  "reused_over_batched": 4.931106993678193,
+  "reused_template_ns_per_matrix": 1550.5146,
+  "stage": "gate D, stage 3a"
+}

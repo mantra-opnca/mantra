@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Tables and a plot for issue #256 gate D, stage 1, from the checked-in reports.
 
-Usage: generic_ode_stage1_256_report.py REPO_ROOT [--stage 1|2|3]  (3 = stage 2c)
+Usage: generic_ode_stage1_256_report.py REPO_ROOT [--stage 1|2|3|4]  (3 = stage 2c, 4 = stage 3)
 
 Reads reports/stage1_256_invariance.json (baseline vs new wall, bitwise comparison, solve counts),
 reports/profile_<case>_stage1_256_<optimizer>.json and the pre-stage reports/profile_<case>_post256_<optimizer>.json
 (sampled self-time families and time shares by jet order), and reports/ferx_instrumented_<case>.json. Writes
-stage<N>_256.png and reports/stage<N>_256_tables.md (pasted into README sections 5.7 and 5.8).
+stage<N>_256.png and reports/stage<N>_256_tables.md (pasted into README sections 5.7 to 5.10).
 
 MANTRA's second-order microseconds per step is the sampled share of solve time x (median wall minus the measured load,
 compile and finalize cost) / steps, the same estimate as reports/gap_256_tables.md, so it is good to a few points. The
@@ -22,14 +22,14 @@ import matplotlib.pyplot as plt
 
 ap = argparse.ArgumentParser()
 ap.add_argument("root")
-ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1)
+ap.add_argument("--stage", type=int, choices=(1, 2, 3, 4), default=1)
 args = ap.parse_args()
 root = Path(args.root).resolve()
 # stage 1 compares the pre-stage profile (`post256`) with `stage1_256`; stage 2 compares `stage1_256` with `stage2_256`
-TAGS = {1: ("post256", "stage1_256"), 2: ("stage1_256", "stage2_256"), 3: ("stage2_256", "stage2c_256")}
+TAGS = {1: ("post256", "stage1_256"), 2: ("stage1_256", "stage2_256"), 3: ("stage2_256", "stage2c_256"), 4: ("stage2c_256", "stage3_256")}
 BEFORE, AFTER = TAGS[args.stage]
-STAGE = {1: "1", 2: "2", 3: "2c"}[args.stage]  # `--stage 3` is gate D stage 2c
-NAME = {1: "stage1_256", 2: "stage2_256", 3: "stage2c_256"}[args.stage]
+STAGE = {1: "1", 2: "2", 3: "2c", 4: "3"}[args.stage]  # `--stage 3` is gate D stage 2c, `--stage 4` stage 3
+NAME = {1: "stage1_256", 2: "stage2_256", 3: "stage2c_256", 4: "stage3_256"}[args.stage]
 sys.path.insert(0, str(root / "validation/scripts"))
 import dashboard_style as ds  # noqa: E402
 
@@ -102,5 +102,32 @@ axes[2].set_title("second-order us per step")
 axes[2].legend()
 fig.tight_layout()
 fig.savefig(out / f"{NAME}.png", dpi=130)
+if args.stage == 4:
+    # Which closure the first-order solve's tape passes come from, before and after (generic_ode_first_order_closures.py).
+    CLOSURES = ["rhs", "jac", "sens (one call per coordinate)", "sens (batched columns)"]
+    before_c = json.loads((rep / f"first_order_closures_{BEFORE}.json").read_text())["cases"]
+    after_c = json.loads((rep / f"first_order_closures_{AFTER}.json").read_text())["cases"]
+    lines += ["", "| case | build | tape share of first-order solve | " + " | ".join(CLOSURES) + " |",
+              "|---|---|---|" + "---|" * len(CLOSURES)]
+    fig2, ax2 = plt.subplots(figsize=(7.5, 4.2))
+    cases = list(after_c)
+    for k, (build, data) in enumerate((("before", before_c), ("after", after_c))):
+        bottoms = [0.0] * len(cases)
+        for ci, closure in enumerate(CLOSURES):
+            vals = [100 * data[c]["tape_share_by_closure"].get(closure, 0.0) * data[c]["tape_share_of_first_order_solve"]
+                    for c in cases]
+            ax2.bar([i + (k - 0.5) * 0.4 for i in range(len(cases))], vals, 0.38, bottom=bottoms, color=ds.SERIES[ci % len(ds.SERIES)],
+                    label=closure if k == 0 else None)
+            bottoms = [a + b for a, b in zip(bottoms, vals)]
+        for c in cases:
+            d = data[c]
+            lines.append(f"| {c} | {build} | {100 * d['tape_share_of_first_order_solve']:.0f}% | " + " | ".join(
+                f"{100 * d['tape_share_by_closure'].get(closure, 0.0):.0f}%" for closure in CLOSURES) + " |")
+    ax2.set_xticks(range(len(cases)), [c.split("_")[0] for c in cases])
+    ax2.set_ylabel("% of first-order solve samples (rtr)")
+    ax2.set_title("first-order tape passes by closure (left bar before, right after)")
+    ax2.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    fig2.tight_layout()
+    fig2.savefig(out / f"{NAME}_closures.png", dpi=130)
 (rep / f"{NAME}_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))

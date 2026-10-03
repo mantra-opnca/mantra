@@ -1,0 +1,16 @@
+{
+  "batched_ns_per_matrix": 340.0146,
+  "bitwise_identical_columns": true,
+  "compartments": 2,
+  "directions": 6,
+  "evaluations_per_repeat": 20000,
+  "issue": 256,
+  "legacy_ns_per_matrix": 2205.49375,
+  "legacy_over_batched": 6.4864677869715015,
+  "legacy_over_reused": 1.3036968111030478,
+  "model": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+  "repeats": 5,
+  "reused_over_batched": 4.975441936905063,
+  "reused_template_ns_per_matrix": 1691.7229,
+  "stage": "gate D, stage 3a"
+}

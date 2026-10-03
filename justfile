@@ -1163,3 +1163,16 @@ fixed-jet-tape-bench case='warfarin_ode_laplace':
 # Issue #256, gate D stage 2c: tables and plot for the unrolled higher-order product kernels, from the checked-in reports.
 generic-ode-stage2c-256-report:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py . --stage 3
+
+# Issue #256, gate D stage 3: one width-d tape pass for the first-order sensitivity matrix against d width-1 passes (bitwise-checked).
+first-order-sens-tape-bench case='warfarin_ode_laplace':
+    cargo run --release -p mantra-model --example first_order_sens_tape_bench -- validation/ferx/cases/{{case}}/mantra/model.template.json
+
+# Issue #256, gate D stage 3: tables and plots from the checked-in reports (invariance, profiles, first-order closure attribution).
+generic-ode-stage3-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py . --stage 4
+
+# Issue #256, gate D stage 3: attribute first-order tape passes to rhs / jac / sens from raw sample(1) output of `rtr` fits
+# (generic_ode_speed_profile.py --keep-sample FILE); e.g. `just generic-ode-first-order-closures mytag "label" warfarin_ode_laplace=a.txt mm_oral_ode=b.txt`.
+generic-ode-first-order-closures tag label *samples:
+    python3 validation/scripts/generic_ode_first_order_closures.py . {{tag}} "{{label}}" {{samples}}
