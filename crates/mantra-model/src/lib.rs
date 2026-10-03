@@ -2,6 +2,7 @@
 
 pub mod aggregate;
 pub mod distributions;
+mod fixed_jet;
 mod flat_square;
 pub mod gauss_hermite;
 pub mod held;
@@ -25,6 +26,7 @@ pub use distributions::{
     DistributionFamily, LagSource, LagTerm, LagTransform, ParameterBinding, ParameterLink,
     TermCoefficient,
 };
+pub use fixed_jet::SecondOrderFixed;
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
