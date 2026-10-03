@@ -493,7 +493,7 @@ best arm is now 2.7x and 6.7x.
 * **Inner search:** warm-started dense BFGS seeded with the exact conditional Hessian, `inner_tol` 1e-5, an
   objective-stall stop at the ODE noise floor. **Outer:** NLopt L-BFGS with `xtol_rel` 1e-4 and `ftol_rel` 1e-6, loosened
   on purpose because its gradient has that noise floor. Stack-allocated duals, RK45, threads matched at one.
-* Both tools' times are gross process wall (`wall_seconds`), one run for the ODE cases. MANTRA's includes a fixed per-fit cost (`mantra_fixed_overhead_seconds`: 1.5 s on warfarin, 3.7 s on `mm_oral_ode`) that the benchmark also reports net; the earlier statement here that the figures exclude about 6 s was wrong.
+* Both tools' times are gross process wall (`wall_seconds`), one run for the ODE cases. MANTRA's includes a fixed per-fit cost (`mantra_fixed_overhead_seconds`: 1.5 s on warfarin, 3.7 s on `mm_oral_ode`) that the benchmark also reports net; the earlier statement here that the figures exclude about 6 s was wrong. Section 5.3 shows the "fixed" cost is mostly one iteration's work, not setup (the true fixed part is 0.07-0.17 s).
 
 ### What was built, and what each stage bought
 
@@ -562,3 +562,182 @@ pass, and `just ferx-optimizer-benchmark` was regenerated (`validation/ferx/`): 
 `lbfgs` 6.5 s against FeRx's 2.4 s; `mm_oral_ode` `rtr` 23.9 s, `lbfgs` 23.2 s against 3.6 s, with every MANTRA arm
 reported converged. `just validation` first stopped on `verify_higher_order_dual_scaling.py` (the slot plans are built on
 first use, so the example now warms the owned chain before measuring its zero-allocation claim), and was then rerun in full.
+
+## 5. Research: what is left of the gap to FeRx (issue #256)
+
+Nothing in this section changes the tree. Instruments are patches under `experiments/` (`ferx_instrumentation.patch`,
+`fixed_cost_phase_timers.patch`, `derivative_atol.patch`); every number comes from a report in `reports/` and a script in
+`validation/scripts/` (`ferx_instrumented.py`, `ferx_profile_shares.py`, `generic_ode_deriv_atol.py`, `generic_ode_gap_256.py`).
+FeRx is the pinned commit `4a9510f`, run, for the first time, under count-only instrumentation (one thread, ODE tolerance
+1e-8/1e-10, dense Omega, as `bench_optimizers.py` runs it; the instrumented fit reproduces the stock harness's iteration
+count and objective exactly: 48 / -288.9118932317233 on `warfarin_ode_laplace`, 34 / -455.2885469415306 on `mm_oral_ode`).
+
+![gap 256](gap_256.png)
+
+### 5.1 The gap is cost per step, not solves or steps (items 1, 2, 3)
+
+Time per jet order, MANTRA `lbfgs` (adjoint) against FeRx `nlopt_lbfgs`. FeRx's seconds are the wall time of its own
+`integrate_resolved_g` calls. MANTRA's are the sampled share of solve time (a window over the front of the fit,
+good to a few points) times gross wall less the measured non-solve time of section 5.3.
+
+**warfarin_ode_laplace** (MANTRA `lbfgs` + adjoint, FeRx `nlopt_lbfgs`; one thread; gross wall 6.4 s vs 2.4 s)
+
+| tool | jet | solves | steps/solve | width | seconds | us/step |
+|---|---|---|---|---|---|---|
+| FeRx | first-order (Dual1, mode gradient) | 6,200 | 189 | 3 | 0.56 | 0.48 |
+| FeRx | second-order (DualMixed, outer jets) | 4,410 | 185 | 3, 3 | 0.87 | 1.07 |
+| FeRx | value-only (f64) | 11,139 | 217 | 1 | 0.70 | 0.29 |
+| MANTRA | value-only | 3,820 | 354 | 2 | 0.53 | 0.39 |
+| MANTRA | second-order | 2,872 | 192 | 26 | 4.40 | 7.96 |
+| MANTRA | higher-order | 370 | 468 | 112 | 1.44 | 8.29 |
+
+**mm_oral_ode** (MANTRA `lbfgs` + adjoint, FeRx `nlopt_lbfgs`; one thread; gross wall 23.2 s vs 3.6 s)
+
+| tool | jet | solves | steps/solve | width | seconds | us/step |
+|---|---|---|---|---|---|---|
+| FeRx | first-order (Dual1, mode gradient) | 9,953 | 161 | 4 | 0.97 | 0.61 |
+| FeRx | second-order (DualMixed, outer jets) | 4,900 | 162 | 2, 4 | 1.06 | 1.33 |
+| FeRx | value-only (f64) | 18,161 | 232 | 1 | 1.43 | 0.34 |
+| MANTRA | value-only | 8,723 | 362 | 2 | 5.48 | 1.74 |
+| MANTRA | second-order | 6,950 | 328 | 14 | 16.38 | 7.18 |
+| MANTRA | higher-order | 920 | 626 | 88 | 1.17 | 2.04 |
+
+* **Step counts match on warfarin, not on `mm_oral_ode`.** MANTRA's second-order solves take 192 steps against FeRx's 185 on
+  warfarin; on `mm_oral_ode` they take 328 against 162 and the value-only solves 362 against 232 (`tsit45` with derivative
+  error control against RK45 on values). The `bdf` higher-order solves have no FeRx counterpart (468 and 626 steps).
+* **MANTRA does two to three times fewer solves.** 7,000 against 22,000 on warfarin (16,600 against 33,000 on `mm_oral_ode`): the item 2 hypothesis (seven
+  second-order solves per subject per iteration) is true as a count but is not where the time goes.
+* **Per step, MANTRA is much more expensive at equal width.** A warfarin second-order solve carries 26 doubles for two
+  states (13 per state), which is the width of FeRx's `Dual2` (README section 4 cites 13 doubles per state): 7.96 against 1.07
+  microseconds per step, 7.4x. This is what the tape interpreter over run-time-sized jets costs against stack-allocated
+  const-generic duals. On `mm_oral_ode` it is 7.2 against 1.3 us. Even the value-only solve is 5x slower there
+  (1.74 against 0.34 us/step), and it is a quarter of MANTRA's time.
+* **FeRx's own split** (sampled, `reports/ferx_profile_*.json`): warfarin, the `log|H|` finite difference 31%, the first-order mode
+  gradient 24%, the value-only line search 24%, other `Dual2` jets 12%, the exact-Hessian seed 5%, other 4%; `mm_oral_ode`
+  22 / 29 / 32 / 10 / 5 / 3. FeRx's finite difference makes 9 `DualMixed` solves per subject per gradient (90 for the 10
+  warfarin subjects), not the 7 (`1 + 2 n_eta`) that reading the source suggested; the cause was not chased.
+* **`auto` at higher order, width 112:** steps per solve fall from 468 to 213, but the higher-order solves take 2.8x more
+  time (44% of solve time against 23%, `reports/profile_warfarin_ode_laplace_post256_lbfgs_higher_auto.json`). The
+  telemetry cannot say why: the solve was 92% right-hand-side tape execution against 60% under `bdf`, which fits an
+  explicit method evaluating the width-112 tape at every stage (about 6x the cost per step), but stage counts and the
+  `bdf` fallback rate were not counted, so that is an inference. `bdf` stays the default.
+
+### 5.2 A looser derivative tolerance (item 3, the untried middle H3 setting)
+
+The absolute tolerance of every derivative slot of the second- and higher-order state (value slots keep `atol` 1e-10, the
+relative tolerance is untouched) is set to the value shown; H3 (section 2) took 1e30.
+
+![derivative atol](derivative_atol_256.png)
+
+**Derivative-slot absolute tolerance, warfarin_ode_laplace** (value slots keep atol; baseline = unset)
+
+| optimizer | higher-order | deriv. atol | wall (s) | iterations | 2nd steps/solve | higher steps/solve | objective shift | max rel. param dev |
+|---|---|---|---|---|---|---|---|---|
+| rtr | bdf | none | 15.7 | 28 | 193 | 519 | +0.0e+00 | 0.0e+00 |
+| rtr | bdf | 1e-8 | 12.6 | 28 | 157 | 398 | -5.8e-08 | 9.1e-08 |
+| rtr | bdf | 1e-7 | 11.7 | 28 | 147 | 351 | -3.5e-07 | 1.8e-07 |
+| rtr | bdf | 1e-6 | 10.9 | 28 | 138 | 310 | -1.5e-06 | 7.6e-07 |
+| rtr | bdf | 1e-5 | 10.3 | 28 | 133 | 278 | -2.6e-06 | 3.8e-06 |
+| rtr | auto | none | 17.7 | 28 | 193 | 233 | +5.4e-11 | 3.6e-08 |
+| rtr | auto | 1e-8 | 14.5 | 28 | 157 | 178 | -5.8e-08 | 6.4e-08 |
+| rtr | auto | 1e-7 | 13.3 | 28 | 147 | 154 | -3.5e-07 | 1.8e-07 |
+| rtr | auto | 1e-6 | 12.3 | 28 | 138 | 133 | -1.5e-06 | 7.6e-07 |
+| rtr | auto | 1e-5 | 12.0 | 28 | 133 | 120 | -2.6e-06 | 3.9e-06 |
+| lbfgs | bdf | none | 6.6 | 37 | 192 | 468 | +0.0e+00 | 0.0e+00 |
+| lbfgs | bdf | 1e-8 | 5.6 | 39 | 158 | 368 | -1.1e-07 | 1.6e-05 |
+| lbfgs | bdf | 1e-7 | 4.9 | 35 | 148 | 334 | -2.3e-07 | 1.3e-05 |
+| lbfgs | bdf | 1e-6 | 4.5 | 34 | 138 | 302 | -1.5e-07 | 7.6e-05 |
+| lbfgs | bdf | 1e-5 | 4.6 | 37 | 134 | 284 | +7.8e-06 | 2.2e-04 |
+| lbfgs | auto | none | 7.5 | 39 | 192 | 213 | -6.1e-08 | 3.9e-06 |
+| lbfgs | auto | 1e-8 | 6.1 | 39 | 158 | 166 | -1.2e-07 | 2.9e-06 |
+| lbfgs | auto | 1e-7 | 5.7 | 39 | 148 | 147 | -4.1e-07 | 2.8e-06 |
+| lbfgs | auto | 1e-6 | 5.0 | 35 | 138 | 132 | -1.6e-06 | 1.3e-05 |
+| lbfgs | auto | 1e-5 | 5.2 | 39 | 134 | 123 | -2.7e-06 | 6.7e-06 |
+
+
+**Derivative-slot absolute tolerance, mm_oral_ode** (value slots keep atol; baseline = unset)
+
+| optimizer | higher-order | deriv. atol | wall (s) | iterations | 2nd steps/solve | higher steps/solve | objective shift | max rel. param dev |
+|---|---|---|---|---|---|---|---|---|
+| rtr | bdf | none | 24.2 | 21 | 222 | 740 | +0.0e+00 | 0.0e+00 |
+| rtr | bdf | 1e-8 | 21.0 | 21 | 177 | 549 | -5.3e-07 | 1.7e-05 |
+| rtr | bdf | 1e-7 | 19.5 | 21 | 169 | 466 | +1.7e-06 | 7.5e-06 |
+| rtr | bdf | 1e-6 | 18.4 | 21 | 167 | 398 | +4.8e-07 | 7.2e-06 |
+| rtr | bdf | 1e-5 | 17.7 | 21 | 166 | 357 | +5.5e-07 | 1.3e-05 |
+| rtr | auto | none | 27.3 | 21 | 222 | 300 | -9.2e-14 | 4.3e-08 |
+| rtr | auto | 1e-8 | 22.4 | 21 | 177 | 219 | -5.3e-07 | 1.7e-05 |
+| rtr | auto | 1e-7 | 20.5 | 21 | 169 | 181 | +1.7e-06 | 7.5e-06 |
+| rtr | auto | 1e-6 | 19.3 | 21 | 167 | 151 | +4.8e-07 | 7.2e-06 |
+| rtr | auto | 1e-5 | 18.9 | 21 | 166 | 135 | +5.5e-07 | 1.3e-05 |
+| lbfgs | bdf | none | 23.5 | 46 | 328 | 626 | +0.0e+00 | 0.0e+00 |
+| lbfgs | bdf | 1e-8 | 19.8 | 42 | 296 | 475 | +4.0e-05 | 3.9e-04 |
+| lbfgs | bdf | 1e-7 | 17.9 | 36 | 305 | 418 | +2.2e-05 | 2.4e-04 |
+| lbfgs | bdf | 1e-6 | 18.1 | 39 | 295 | 378 | +7.8e-05 | 9.1e-04 |
+| lbfgs | bdf | 1e-5 | 19.0 | 42 | 282 | 362 | +8.2e-04 | 2.9e-03 |
+| lbfgs | auto | none | 23.3 | 41 | 332 | 260 | -2.1e-05 | 4.3e-04 |
+| lbfgs | auto | 1e-8 | 20.5 | 42 | 293 | 192 | -7.9e-06 | 7.9e-04 |
+| lbfgs | auto | 1e-7 | 19.7 | 41 | 286 | 166 | -2.0e-05 | 4.5e-04 |
+| lbfgs | auto | 1e-6 | 20.2 | 47 | 279 | 152 | -2.1e-05 | 4.7e-04 |
+| lbfgs | auto | 1e-5 | 19.1 | 42 | 286 | 145 | -1.6e-05 | 6.6e-04 |
+
+
+* `rtr` (the default): wall falls monotonically, 15.7 to 10.9 s at 1e-6 on warfarin (-31%) and 24.2 to 18.4 s on `mm_oral_ode`
+  (-24%), with the iteration count unchanged (28 and 21), the objective moving by 1.5e-6 and 4.8e-7. Over all `rtr` cells no parameter moves by more than 3.9e-6 (warfarin) or
+  1.7e-5 (`mm_oral_ode`) relative, and every objective shift is inside the 3e-6 gate; at 1e-5 the
+  warfarin shift is 2.6e-6, the edge. Unlike H3 the loosening is finite, and the exact-Hessian steps survive it.
+* `lbfgs` is not a clean reference here: its outer noise-floor stop (#254 stage 4) already moves the optimum 2e-5 between
+  `bdf` and `auto` on `mm_oral_ode`, and its iteration count wanders (34-39, 36-46) with the tolerance. The
+  `bdf` shifts on `mm_oral_ode` reach 8e-4 (parameters 2.9e-3) at 1e-5, outside the gate. Treat the `lbfgs` rows as
+  the noise of that optimizer, not as a gain.
+* Not run: the #250 perturbed-point cells, other starting points, a bitwise check of non-`generic_ode` kernels (the
+  patch is not in the tree and reads an environment variable only at the second- and higher-order `generic_ode` sites).
+  A default would be a **decision**: the knob would be a `GenericOdeTolerances` field next to `rtol` and `atol`.
+
+### 5.3 The "fixed per-fit cost" is mostly not fixed (item 4)
+
+`bench_optimizers.py` takes the fixed cost to be a `max_iterations = 1` `rtr` fit. That run contains an `rtr` iteration. Phase
+timers (`experiments/fixed_cost_phase_timers.patch`, not in the tree), `--no-uncertainty`, one thread, release build:
+
+| phase | warfarin | `mm_oral_ode` |
+|---|---|---|
+| load + compile | 0.003 s | not recorded |
+| `finalize_result`: final population evaluation (warm cache) | 0.012 s | 0.022 s |
+| `finalize_result`: diagnostics and the rest | 0.06 s | 0.15 s |
+| `finalize_result` total | **0.07 s** | **0.17 s** |
+| `fit --max-iterations 0` (`lbfgs` / `rtr`; objective + gradient at the start, cold caches) | 0.49 / 1.08 s | 1.30 / 2.71 s |
+| `fit --max-iterations 1` (`rtr`) = the benchmark's "fixed cost" | 1.50 s | 3.61 s |
+| full fit (`lbfgs` / `rtr`) | 6.7 / 14.9 s | 23.4 / 24.1 s |
+
+The true fixed part is about 0.07 s and 0.17 s, 1% and 0.7% of the `lbfgs` wall, not the 24% and 16% that the issue and
+`mantra_fixed_overhead_seconds` imply; the rest of "fixed" is the first iteration's work (the start-point evaluation, its
+line search, one `rtr` step), which a converged fit also pays. The gross walls in section 4 are the honest numbers; the
+"net of fixed cost" column over-corrects. Nothing in `finalize_result` or the CLI is worth trimming; after the fit
+returns the CLI adds nothing measurable (one 0.7 s excess was the first run of a freshly built binary).
+
+### 5.4 Remaining jet cost (item 5)
+
+Post-#254 self-time families on the `lbfgs` + adjoint fit (`reports/profile_*_post256_*.json`, sampled window): warfarin
+other 38%, allocation 26%, jet products 19%, tape execution 11%, linear algebra 5%; `mm_oral_ode` other 47%, tape execution
+25%, allocation 21%. Solve time by order, same fits: warfarin `value` 8%, `second` 69%, `higher` 23%; `mm_oral_ode`
+`value` 24%, `second` 71%, `higher` 5%. `rtr` (closure): warfarin `first` 24%, `second` 33%, `higher` 40%; `mm_oral_ode`
+30 / 34 / 32. The second-order jets are the cost to attack in the `lbfgs` arm; the exact `d log|H|/dx`, which is what a
+finite-difference term would replace, is the higher-order share only: at most 23% and 5% of solve time under
+`lbfgs` + adjoint and 40% and 32% under the `rtr` closure. **Not done:** the count of structurally zero Leibniz terms and
+the per-solve allocation count; the profile above says allocation is still a quarter of self time, so both remain open.
+
+### 5.5 Not done, and the gates
+
+* **The first-order / quasi-Newton mode search (item 2 experiment) was not built.** The measurements say what it could save:
+  the mode search runs second-order (width 26 per two states) solves where FeRx runs first-order (`Dual1`, 0.48 us/step)
+  ones, and MANTRA takes 3.0 conditional-mode iterations per search. It remains the largest untested lever; its
+  accuracy question (Hessian formed once, at a mode found with first-order gradients) is the one `generic_ode_mode_accuracy.py`
+  can answer.
+* **Gate A, a cheaper curvature model for `rtr`:** `rtr` spends 24-30% of its solve time in 880 / 1,340 first-order
+  solves and 32-40% in 290 / 440 higher-order solves, against 10 / 20 first-order solves for `lbfgs`; removing the
+  higher-order work entirely would save at most that 32-40% at a fixed iteration count, which cannot be predicted.
+* **Gate B, a finite-difference third-order term:** bounded above by the higher-order shares of 5.4, and it would trade the exact
+  `d log|H|/dx` for FeRx's documented ~1e-4 relative noise. At the `lbfgs` + adjoint arm that is at most 23% / 5% of solve time.
+* **Gate C (new), the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
+  both cases, not yet checked against #250 cells.
+* **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): a compiled / fixed-width path is a design
+  decision, not an optimization of the present interpreter.

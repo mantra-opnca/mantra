@@ -1,0 +1,22 @@
+{
+ "case": "mm_oral_ode",
+ "tool": "ferx-core 4a9510f (nlopt_lbfgs, 1 thread, ode tol 1e-8/1e-10)",
+ "callback_samples": 2190,
+ "samples_ms": 2190,
+ "shares": {
+  "population gradient / log|H| finite difference": 0.21689497716894976,
+  "inner search / Dual1 mode gradient": 0.28584474885844746,
+  "inner search / Dual2 Hessian seed": 0.04794520547945205,
+  "inner search / value-only line search": 0.32100456621004564,
+  "population gradient / other Dual2 jets": 0.0958904109589041,
+  "other": 0.032420091324200914
+ },
+ "samples": {
+  "population gradient / log|H| finite difference": 475,
+  "inner search / Dual1 mode gradient": 626,
+  "inner search / Dual2 Hessian seed": 105,
+  "inner search / value-only line search": 703,
+  "population gradient / other Dual2 jets": 210,
+  "other": 71
+ }
+}

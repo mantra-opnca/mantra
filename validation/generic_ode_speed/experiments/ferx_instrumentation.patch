@@ -1,0 +1,110 @@
+diff --git a/src/estimation/outer_optimizer.rs b/src/estimation/outer_optimizer.rs
+index 316248ff..be5df10e 100644
+--- a/src/estimation/outer_optimizer.rs
++++ b/src/estimation/outer_optimizer.rs
+@@ -3139,6 +3139,7 @@ fn optimize_nlopt_once(
+             .observe(xs, ofv, contribs, gradient_requested, warm_start_improved);
+         state.n_evals += 1;
+         n_evals_cl.fetch_add(1, Ordering::Relaxed);
++        crate::mantra_probe::dump("outer_eval", state.n_evals, gradient_requested);
+         if ofv < state.best_ofv {
+             state.best_ofv = ofv;
+             if verbose {
+diff --git a/src/lib.rs b/src/lib.rs
+index 14ddb556..68285912 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,5 @@
+ pub mod api;
++pub mod mantra_probe;
+ pub mod build_info;
+ pub mod cancel;
+ #[cfg(feature = "survival")]
+diff --git a/src/mantra_probe.rs b/src/mantra_probe.rs
+new file mode 100644
+index 00000000..a7aae39f
+--- /dev/null
++++ b/src/mantra_probe.rs
+@@ -0,0 +1,30 @@
++//! Count-only instrumentation for MANTRA issue #256 (not part of upstream FeRx).
++//! Global counters keyed by the jet type of each ODE integration, plus subject-level entry counts.
++use std::collections::BTreeMap;
++use std::sync::Mutex;
++use std::sync::atomic::{AtomicU64, Ordering};
++
++#[derive(Default, Clone, Copy)]
++pub struct C { pub calls: u64, pub attempted: u64, pub accepted: u64, pub rejected: u64, pub nanos: u64 }
++
++static BY_TYPE: Mutex<BTreeMap<&'static str, C>> = Mutex::new(BTreeMap::new());
++pub static SENS_SUBJECT_CALLS: AtomicU64 = AtomicU64::new(0); // ode_subject_sensitivities (Dual2 outer)
++pub static ETA_GRAD_SUBJECT_CALLS: AtomicU64 = AtomicU64::new(0); // ode_subject_eta_grad (Dual1 inner)
++
++pub fn record(ty: &'static str, attempted: u64, accepted: u64, rejected: u64, nanos: u64) {
++    let mut m = BY_TYPE.lock().unwrap();
++    let e = m.entry(ty).or_default();
++    e.calls += 1; e.attempted += attempted; e.accepted += accepted; e.rejected += rejected; e.nanos += nanos;
++}
++
++/// One JSON line of cumulative counters; the runner differences consecutive lines.
++pub fn dump(tag: &str, n_evals: usize, gradient_requested: bool) {
++    let m = BY_TYPE.lock().unwrap();
++    let mut s = String::new();
++    for (k, c) in m.iter() {
++        if !s.is_empty() { s.push(','); }
++        s.push_str(&format!("\"{}\":[{},{},{},{},{}]", k, c.calls, c.attempted, c.accepted, c.rejected, c.nanos));
++    }
++    eprintln!("PROBE {{\"tag\":\"{}\",\"eval\":{},\"grad\":{},\"sens_subject\":{},\"eta_grad_subject\":{},\"types\":{{{}}}}}",
++        tag, n_evals, gradient_requested, SENS_SUBJECT_CALLS.load(Ordering::Relaxed), ETA_GRAD_SUBJECT_CALLS.load(Ordering::Relaxed), s);
++}
+diff --git a/src/ode/solver.rs b/src/ode/solver.rs
+index 0596f503..cbc09db1 100644
+--- a/src/ode/solver.rs
++++ b/src/ode/solver.rs
+@@ -2103,11 +2103,8 @@ fn integrate_resolved_g<T: PkNum>(
+     stats: Option<&mut OdeSolverStats>,
+     auto_state: &mut OdeAutoSwitchState,
+ ) -> (Vec<SolPointG<T>>, Vec<SolPointG<T>>) {
+-    if !stats_sink_active() {
+-        return integrate_resolved_g_inner(
+-            rhs, u0, t_span, params, saveat, interp_at, opts, stats, auto_state,
+-        );
+-    }
++    // MANTRA #256 probe: always collect local stats and time the integration.
++    let t0_probe = std::time::Instant::now();
+     let mut local = OdeSolverStats::default();
+     let out = integrate_resolved_g_inner(
+         rhs,
+@@ -2121,6 +2118,13 @@ fn integrate_resolved_g<T: PkNum>(
+         auto_state,
+     );
+     record_to_stats_sink(&local);
++    crate::mantra_probe::record(
++        std::any::type_name::<T>(),
++        local.attempted_steps as u64,
++        local.accepted_steps as u64,
++        local.rejected_steps as u64,
++        t0_probe.elapsed().as_nanos() as u64,
++    );
+     if let Some(s) = stats {
+         s.merge(&local);
+     }
+diff --git a/src/sens/ode_provider.rs b/src/sens/ode_provider.rs
+index 7dc80e14..b3c90938 100644
+--- a/src/sens/ode_provider.rs
++++ b/src/sens/ode_provider.rs
+@@ -1172,6 +1172,7 @@ pub fn ode_subject_sensitivities(
+     theta: &[f64],
+     eta: &[f64],
+ ) -> Option<SubjectSens> {
++    crate::mantra_probe::SENS_SUBJECT_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+     // Time-varying covariates: the `(θ,η)`-seeded event-driven walk (dual width
+     // `M = n_theta + n_eta ≤ MAX_ODE_AXES`), mirroring the analytical TV-cov path.
+     if ode_tvcov_supported(model, subject) {
+@@ -1339,6 +1340,7 @@ pub fn ode_subject_eta_grad(
+     theta: &[f64],
+     eta: &[f64],
+ ) -> Option<Vec<ObsGrad>> {
++    crate::mantra_probe::ETA_GRAD_SUBJECT_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+     // Time-varying covariates: the light η-only walk (`Dual1<n_eta>`), mirroring the
+     // outer TV-cov dispatch so the inner/outer analytic scope stays matched.
+     if ode_tvcov_supported(model, subject) {

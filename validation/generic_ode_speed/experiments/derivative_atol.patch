@@ -1,0 +1,57 @@
+diff --git a/crates/mantra-engine/src/ode.rs b/crates/mantra-engine/src/ode.rs
+index 9c4819fe..e1a2d785 100644
+--- a/crates/mantra-engine/src/ode.rs
++++ b/crates/mantra-engine/src/ode.rs
+@@ -1358,6 +1358,16 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
+ /// problem-building step below is identical to `solve_ode_segment`'s; only the solve call and the
+ /// unpacking of its now-multi-column result differ.
+ #[allow(clippy::too_many_arguments)]
++/// EXPERIMENT (issue #256, item 3; not in the tree): loosen the absolute tolerance of every derivative slot of the
++/// second- and higher-order augmented state to `MANTRA_EXPERIMENT_DERIV_ATOL`, leaving each compartment's value slot
++/// (offset 0 of its chunk) at `atol`. Unset = the baseline vector.
++fn experiment_atol_vector(atol: f64, augmented_len: usize, chunk_len: usize) -> Vec<f64> {
++    match std::env::var("MANTRA_EXPERIMENT_DERIV_ATOL").ok().and_then(|v| v.parse::<f64>().ok()) {
++        Some(deriv) => (0..augmented_len).map(|i| if i % chunk_len == 0 { atol } else { deriv.max(atol) }).collect(),
++        None => vec![atol; augmented_len],
++    }
++}
++
+ fn solve_ode_run(
+     ode: &CompiledOdeComponent,
+     plan: &Rc<ExecutableModelPlan>,
+@@ -6538,7 +6548,7 @@ fn solve_ode_segment_second_order(
+     let construction_started = std::time::Instant::now();
+     let mut problem = OdeBuilder::<M>::new()
+         .rtol(rtol)
+-        .atol(vec![atol; augmented_len])
++        .atol(experiment_atol_vector(atol, augmented_len, chunk_len))
+         .rhs_implicit(rhs, jac)
+         .init(init, augmented_len)
+         .build()
+@@ -6939,7 +6949,7 @@ fn solve_ode_run_second_order(
+     let construction_started = std::time::Instant::now();
+     let mut problem = OdeBuilder::<M>::new()
+         .rtol(rtol)
+-        .atol(vec![atol; augmented_len])
++        .atol(experiment_atol_vector(atol, augmented_len, chunk_len))
+         .rhs_implicit(rhs, jac)
+         .init(init, augmented_len)
+         .build()
+@@ -8951,7 +8961,7 @@ fn solve_ode_segment_higher_order(
+     let construction_started = std::time::Instant::now();
+     let mut problem = OdeBuilder::<HigherOrderM>::new()
+         .rtol(rtol)
+-        .atol(vec![atol; augmented_len])
++        .atol(experiment_atol_vector(atol, augmented_len, chunk_len))
+         .rhs_implicit(rhs, jac)
+         .init(init, augmented_len)
+         .build()
+@@ -9297,7 +9307,7 @@ fn solve_ode_run_higher_order(
+     let construction_started = std::time::Instant::now();
+     let mut problem = OdeBuilder::<HigherOrderM>::new()
+         .rtol(rtol)
+-        .atol(vec![atol; augmented_len])
++        .atol(experiment_atol_vector(atol, augmented_len, chunk_len))
+         .rhs_implicit(rhs, jac)
+         .init(init, augmented_len)
+         .build()

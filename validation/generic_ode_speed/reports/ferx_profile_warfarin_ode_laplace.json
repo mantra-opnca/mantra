@@ -1,0 +1,22 @@
+{
+ "case": "warfarin_ode_laplace",
+ "tool": "ferx-core 4a9510f (nlopt_lbfgs, 1 thread, ode tol 1e-8/1e-10)",
+ "callback_samples": 1700,
+ "samples_ms": 1700,
+ "shares": {
+  "population gradient / log|H| finite difference": 0.31176470588235294,
+  "inner search / Dual1 mode gradient": 0.2376470588235294,
+  "inner search / Dual2 Hessian seed": 0.052941176470588235,
+  "inner search / value-only line search": 0.2411764705882353,
+  "population gradient / other Dual2 jets": 0.11529411764705882,
+  "other": 0.041176470588235294
+ },
+ "samples": {
+  "population gradient / log|H| finite difference": 530,
+  "inner search / Dual1 mode gradient": 404,
+  "inner search / Dual2 Hessian seed": 90,
+  "inner search / value-only line search": 410,
+  "population gradient / other Dual2 jets": 196,
+  "other": 70
+ }
+}

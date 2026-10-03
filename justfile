@@ -1135,3 +1135,9 @@ generic-ode-stepper-default-report:
 
 generic-ode-speed-plots:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_plots.py .
+
+# Issue #256: tables and plots from the checked-in FeRx-instrumentation, profile and derivative-tolerance reports. The
+# measurements themselves are on-demand (they need the patched FeRx build and experiments/derivative_atol.patch); see
+# validation/generic_ode_speed/README.md section 5.
+generic-ode-gap-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_gap_256.py .

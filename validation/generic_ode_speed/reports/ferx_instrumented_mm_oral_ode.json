@@ -1,0 +1,1022 @@
+{
+ "case": "mm_oral_ode",
+ "optimizer": "nlopt_lbfgs",
+ "ode_tolerance": "1e-8,1e-10",
+ "n_outer_evals": 34,
+ "ferx_iterations": 34,
+ "converged": true,
+ "ofv": -455.2885469415306,
+ "wall_seconds_instrumented": 4.025079958,
+ "ferx_reported_wall_seconds": 3.9814522500000002,
+ "totals_by_jet_type": {
+  "f64": {
+   "calls": 18161,
+   "attempted": 4220748,
+   "accepted": 3604645,
+   "rejected": 616103,
+   "nanos": 1425511082
+  },
+  "Dual1<4>": {
+   "calls": 9953,
+   "attempted": 1607118,
+   "accepted": 1579453,
+   "rejected": 27665,
+   "nanos": 973357600
+  },
+  "DualMixed<2, 4>": {
+   "calls": 4900,
+   "attempted": 791860,
+   "accepted": 777716,
+   "rejected": 14144,
+   "nanos": 1055135653
+  }
+ },
+ "per_eval": [
+  {
+   "eval": 1,
+   "grad": true,
+   "sens_subject_calls": 280,
+   "eta_grad_subject_calls": 1878,
+   "by_type": {
+    "f64": {
+     "calls": 4214,
+     "attempted": 1630884,
+     "accepted": 1206429,
+     "rejected": 424455,
+     "nanos": 524003910
+    },
+    "Dual1<4>": {
+     "calls": 1878,
+     "attempted": 302381,
+     "accepted": 297691,
+     "rejected": 4690,
+     "nanos": 168046012
+    },
+    "DualMixed<2, 4>": {
+     "calls": 280,
+     "attempted": 44378,
+     "accepted": 43710,
+     "rejected": 668,
+     "nanos": 52976598
+    }
+   }
+  },
+  {
+   "eval": 2,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 351,
+   "by_type": {
+    "f64": {
+     "calls": 540,
+     "attempted": 92121,
+     "accepted": 90985,
+     "rejected": 1136,
+     "nanos": 31054037
+    },
+    "Dual1<4>": {
+     "calls": 351,
+     "attempted": 54087,
+     "accepted": 53462,
+     "rejected": 625,
+     "nanos": 29358251
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21754,
+     "accepted": 21516,
+     "rejected": 238,
+     "nanos": 25477828
+    }
+   }
+  },
+  {
+   "eval": 3,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 203,
+   "by_type": {
+    "f64": {
+     "calls": 427,
+     "attempted": 68646,
+     "accepted": 67599,
+     "rejected": 1047,
+     "nanos": 20914969
+    },
+    "Dual1<4>": {
+     "calls": 203,
+     "attempted": 32234,
+     "accepted": 31735,
+     "rejected": 499,
+     "nanos": 16921415
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 22067,
+     "accepted": 21725,
+     "rejected": 342,
+     "nanos": 25563379
+    }
+   }
+  },
+  {
+   "eval": 4,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 260,
+   "by_type": {
+    "f64": {
+     "calls": 298,
+     "attempted": 46118,
+     "accepted": 45522,
+     "rejected": 596,
+     "nanos": 14058167
+    },
+    "Dual1<4>": {
+     "calls": 260,
+     "attempted": 40442,
+     "accepted": 39922,
+     "rejected": 520,
+     "nanos": 21589164
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21657,
+     "accepted": 21377,
+     "rejected": 280,
+     "nanos": 25326497
+    }
+   }
+  },
+  {
+   "eval": 5,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 360,
+   "by_type": {
+    "f64": {
+     "calls": 704,
+     "attempted": 224241,
+     "accepted": 168477,
+     "rejected": 55764,
+     "nanos": 69890499
+    },
+    "Dual1<4>": {
+     "calls": 360,
+     "attempted": 54586,
+     "accepted": 53854,
+     "rejected": 732,
+     "nanos": 29560291
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21274,
+     "accepted": 20965,
+     "rejected": 309,
+     "nanos": 25055380
+    }
+   }
+  },
+  {
+   "eval": 6,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 319,
+   "by_type": {
+    "f64": {
+     "calls": 709,
+     "attempted": 197634,
+     "accepted": 156515,
+     "rejected": 41119,
+     "nanos": 63244172
+    },
+    "Dual1<4>": {
+     "calls": 319,
+     "attempted": 49457,
+     "accepted": 48646,
+     "rejected": 811,
+     "nanos": 26689990
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21666,
+     "accepted": 21312,
+     "rejected": 354,
+     "nanos": 25114089
+    }
+   }
+  },
+  {
+   "eval": 7,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 224,
+   "by_type": {
+    "f64": {
+     "calls": 396,
+     "attempted": 61832,
+     "accepted": 60869,
+     "rejected": 963,
+     "nanos": 19166045
+    },
+    "Dual1<4>": {
+     "calls": 224,
+     "attempted": 35016,
+     "accepted": 34458,
+     "rejected": 558,
+     "nanos": 19011753
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21775,
+     "accepted": 21427,
+     "rejected": 348,
+     "nanos": 25737585
+    }
+   }
+  },
+  {
+   "eval": 8,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 265,
+   "by_type": {
+    "f64": {
+     "calls": 434,
+     "attempted": 68607,
+     "accepted": 67561,
+     "rejected": 1046,
+     "nanos": 21381921
+    },
+    "Dual1<4>": {
+     "calls": 265,
+     "attempted": 41853,
+     "accepted": 41220,
+     "rejected": 633,
+     "nanos": 22763669
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21998,
+     "accepted": 21662,
+     "rejected": 336,
+     "nanos": 26271708
+    }
+   }
+  },
+  {
+   "eval": 9,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 220,
+   "by_type": {
+    "f64": {
+     "calls": 378,
+     "attempted": 58675,
+     "accepted": 57732,
+     "rejected": 943,
+     "nanos": 18272070
+    },
+    "Dual1<4>": {
+     "calls": 220,
+     "attempted": 34740,
+     "accepted": 34189,
+     "rejected": 551,
+     "nanos": 18845592
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21991,
+     "accepted": 21644,
+     "rejected": 347,
+     "nanos": 25929169
+    }
+   }
+  },
+  {
+   "eval": 10,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 198,
+   "by_type": {
+    "f64": {
+     "calls": 333,
+     "attempted": 52894,
+     "accepted": 51971,
+     "rejected": 923,
+     "nanos": 16564787
+    },
+    "Dual1<4>": {
+     "calls": 198,
+     "attempted": 31002,
+     "accepted": 30454,
+     "rejected": 548,
+     "nanos": 16966917
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21923,
+     "accepted": 21533,
+     "rejected": 390,
+     "nanos": 25553504
+    }
+   }
+  },
+  {
+   "eval": 11,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 234,
+   "by_type": {
+    "f64": {
+     "calls": 392,
+     "attempted": 61740,
+     "accepted": 60706,
+     "rejected": 1034,
+     "nanos": 19364161
+    },
+    "Dual1<4>": {
+     "calls": 234,
+     "attempted": 36788,
+     "accepted": 36166,
+     "rejected": 622,
+     "nanos": 20045007
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 21956,
+     "accepted": 21583,
+     "rejected": 373,
+     "nanos": 25569214
+    }
+   }
+  },
+  {
+   "eval": 12,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 251,
+   "by_type": {
+    "f64": {
+     "calls": 399,
+     "attempted": 64960,
+     "accepted": 63893,
+     "rejected": 1067,
+     "nanos": 20189415
+    },
+    "Dual1<4>": {
+     "calls": 251,
+     "attempted": 40645,
+     "accepted": 39978,
+     "rejected": 667,
+     "nanos": 22107251
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 22556,
+     "accepted": 22184,
+     "rejected": 372,
+     "nanos": 26757589
+    }
+   }
+  },
+  {
+   "eval": 13,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 542,
+   "by_type": {
+    "f64": {
+     "calls": 1028,
+     "attempted": 281220,
+     "accepted": 225331,
+     "rejected": 55889,
+     "nanos": 91257627
+    },
+    "Dual1<4>": {
+     "calls": 542,
+     "attempted": 88780,
+     "accepted": 87307,
+     "rejected": 1473,
+     "nanos": 49627131
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23518,
+     "accepted": 23069,
+     "rejected": 449,
+     "nanos": 32883427
+    }
+   }
+  },
+  {
+   "eval": 14,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 277,
+   "by_type": {
+    "f64": {
+     "calls": 453,
+     "attempted": 72811,
+     "accepted": 71501,
+     "rejected": 1310,
+     "nanos": 28718489
+    },
+    "Dual1<4>": {
+     "calls": 277,
+     "attempted": 44967,
+     "accepted": 44143,
+     "rejected": 824,
+     "nanos": 30129492
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 22677,
+     "accepted": 22261,
+     "rejected": 416,
+     "nanos": 28663617
+    }
+   }
+  },
+  {
+   "eval": 15,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 222,
+   "by_type": {
+    "f64": {
+     "calls": 347,
+     "attempted": 57287,
+     "accepted": 56234,
+     "rejected": 1053,
+     "nanos": 22477385
+    },
+    "Dual1<4>": {
+     "calls": 222,
+     "attempted": 36544,
+     "accepted": 35863,
+     "rejected": 681,
+     "nanos": 29224076
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23066,
+     "accepted": 22637,
+     "rejected": 429,
+     "nanos": 28979083
+    }
+   }
+  },
+  {
+   "eval": 16,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 224,
+   "by_type": {
+    "f64": {
+     "calls": 289,
+     "attempted": 46957,
+     "accepted": 46085,
+     "rejected": 872,
+     "nanos": 15800006
+    },
+    "Dual1<4>": {
+     "calls": 224,
+     "attempted": 36487,
+     "accepted": 35819,
+     "rejected": 668,
+     "nanos": 26740282
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 22755,
+     "accepted": 22337,
+     "rejected": 418,
+     "nanos": 53719124
+    }
+   }
+  },
+  {
+   "eval": 17,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 238,
+   "by_type": {
+    "f64": {
+     "calls": 379,
+     "attempted": 62490,
+     "accepted": 61283,
+     "rejected": 1207,
+     "nanos": 19839030
+    },
+    "Dual1<4>": {
+     "calls": 238,
+     "attempted": 39120,
+     "accepted": 38360,
+     "rejected": 760,
+     "nanos": 21771796
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 22916,
+     "accepted": 22470,
+     "rejected": 446,
+     "nanos": 27791541
+    }
+   }
+  },
+  {
+   "eval": 18,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 224,
+   "by_type": {
+    "f64": {
+     "calls": 446,
+     "attempted": 74718,
+     "accepted": 73296,
+     "rejected": 1422,
+     "nanos": 23517472
+    },
+    "Dual1<4>": {
+     "calls": 224,
+     "attempted": 36915,
+     "accepted": 36196,
+     "rejected": 719,
+     "nanos": 20452168
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23082,
+     "accepted": 22634,
+     "rejected": 448,
+     "nanos": 27750126
+    }
+   }
+  },
+  {
+   "eval": 19,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 207,
+   "by_type": {
+    "f64": {
+     "calls": 369,
+     "attempted": 60766,
+     "accepted": 59585,
+     "rejected": 1181,
+     "nanos": 19286624
+    },
+    "Dual1<4>": {
+     "calls": 207,
+     "attempted": 34131,
+     "accepted": 33469,
+     "rejected": 662,
+     "nanos": 18892876
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23018,
+     "accepted": 22570,
+     "rejected": 448,
+     "nanos": 27466212
+    }
+   }
+  },
+  {
+   "eval": 20,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 258,
+   "by_type": {
+    "f64": {
+     "calls": 440,
+     "attempted": 71742,
+     "accepted": 70335,
+     "rejected": 1407,
+     "nanos": 22851875
+    },
+    "Dual1<4>": {
+     "calls": 258,
+     "attempted": 42485,
+     "accepted": 41656,
+     "rejected": 829,
+     "nanos": 23565995
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23028,
+     "accepted": 22578,
+     "rejected": 450,
+     "nanos": 27914911
+    }
+   }
+  },
+  {
+   "eval": 21,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 275,
+   "by_type": {
+    "f64": {
+     "calls": 482,
+     "attempted": 79346,
+     "accepted": 77823,
+     "rejected": 1523,
+     "nanos": 25214318
+    },
+    "Dual1<4>": {
+     "calls": 275,
+     "attempted": 45185,
+     "accepted": 44302,
+     "rejected": 883,
+     "nanos": 25094002
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23024,
+     "accepted": 22575,
+     "rejected": 449,
+     "nanos": 27946167
+    }
+   }
+  },
+  {
+   "eval": 22,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 264,
+   "by_type": {
+    "f64": {
+     "calls": 473,
+     "attempted": 78889,
+     "accepted": 77387,
+     "rejected": 1502,
+     "nanos": 25340639
+    },
+    "Dual1<4>": {
+     "calls": 264,
+     "attempted": 43731,
+     "accepted": 42889,
+     "rejected": 842,
+     "nanos": 24569918
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23026,
+     "accepted": 22577,
+     "rejected": 449,
+     "nanos": 27959244
+    }
+   }
+  },
+  {
+   "eval": 23,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 304,
+   "by_type": {
+    "f64": {
+     "calls": 490,
+     "attempted": 80495,
+     "accepted": 78928,
+     "rejected": 1567,
+     "nanos": 25748946
+    },
+    "Dual1<4>": {
+     "calls": 304,
+     "attempted": 50173,
+     "accepted": 49204,
+     "rejected": 969,
+     "nanos": 27879390
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23033,
+     "accepted": 22586,
+     "rejected": 447,
+     "nanos": 27825762
+    }
+   }
+  },
+  {
+   "eval": 24,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 222,
+   "by_type": {
+    "f64": {
+     "calls": 424,
+     "attempted": 70471,
+     "accepted": 69118,
+     "rejected": 1353,
+     "nanos": 25422947
+    },
+    "Dual1<4>": {
+     "calls": 222,
+     "attempted": 36622,
+     "accepted": 35915,
+     "rejected": 707,
+     "nanos": 22014623
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23138,
+     "accepted": 22692,
+     "rejected": 446,
+     "nanos": 28241873
+    }
+   }
+  },
+  {
+   "eval": 25,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 297,
+   "by_type": {
+    "f64": {
+     "calls": 502,
+     "attempted": 94426,
+     "accepted": 87675,
+     "rejected": 6751,
+     "nanos": 36568426
+    },
+    "Dual1<4>": {
+     "calls": 297,
+     "attempted": 48979,
+     "accepted": 48021,
+     "rejected": 958,
+     "nanos": 32699792
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23149,
+     "accepted": 22696,
+     "rejected": 453,
+     "nanos": 39176459
+    }
+   }
+  },
+  {
+   "eval": 26,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 204,
+   "by_type": {
+    "f64": {
+     "calls": 330,
+     "attempted": 54607,
+     "accepted": 53576,
+     "rejected": 1031,
+     "nanos": 19764369
+    },
+    "Dual1<4>": {
+     "calls": 204,
+     "attempted": 33841,
+     "accepted": 33189,
+     "rejected": 652,
+     "nanos": 23025672
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23103,
+     "accepted": 22653,
+     "rejected": 450,
+     "nanos": 41942296
+    }
+   }
+  },
+  {
+   "eval": 27,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 208,
+   "by_type": {
+    "f64": {
+     "calls": 323,
+     "attempted": 52098,
+     "accepted": 51065,
+     "rejected": 1033,
+     "nanos": 36417286
+    },
+    "Dual1<4>": {
+     "calls": 208,
+     "attempted": 34323,
+     "accepted": 33654,
+     "rejected": 669,
+     "nanos": 35910827
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23075,
+     "accepted": 22624,
+     "rejected": 451,
+     "nanos": 37723004
+    }
+   }
+  },
+  {
+   "eval": 28,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 226,
+   "by_type": {
+    "f64": {
+     "calls": 381,
+     "attempted": 62207,
+     "accepted": 61003,
+     "rejected": 1204,
+     "nanos": 44148909
+    },
+    "Dual1<4>": {
+     "calls": 226,
+     "attempted": 37316,
+     "accepted": 36594,
+     "rejected": 722,
+     "nanos": 47580745
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23024,
+     "accepted": 22574,
+     "rejected": 450,
+     "nanos": 48300081
+    }
+   }
+  },
+  {
+   "eval": 29,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 191,
+   "by_type": {
+    "f64": {
+     "calls": 350,
+     "attempted": 56835,
+     "accepted": 55730,
+     "rejected": 1105,
+     "nanos": 19502506
+    },
+    "Dual1<4>": {
+     "calls": 191,
+     "attempted": 31480,
+     "accepted": 30873,
+     "rejected": 607,
+     "nanos": 20259590
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23043,
+     "accepted": 22595,
+     "rejected": 448,
+     "nanos": 42186042
+    }
+   }
+  },
+  {
+   "eval": 30,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 166,
+   "by_type": {
+    "f64": {
+     "calls": 344,
+     "attempted": 54008,
+     "accepted": 52886,
+     "rejected": 1122,
+     "nanos": 20771321
+    },
+    "Dual1<4>": {
+     "calls": 166,
+     "attempted": 27155,
+     "accepted": 26623,
+     "rejected": 532,
+     "nanos": 18035004
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23038,
+     "accepted": 22590,
+     "rejected": 448,
+     "nanos": 29601164
+    }
+   }
+  },
+  {
+   "eval": 31,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 182,
+   "by_type": {
+    "f64": {
+     "calls": 343,
+     "attempted": 56978,
+     "accepted": 55903,
+     "rejected": 1075,
+     "nanos": 19334165
+    },
+    "Dual1<4>": {
+     "calls": 182,
+     "attempted": 30003,
+     "accepted": 29421,
+     "rejected": 582,
+     "nanos": 17329620
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23038,
+     "accepted": 22590,
+     "rejected": 448,
+     "nanos": 28223668
+    }
+   }
+  },
+  {
+   "eval": 32,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 171,
+   "by_type": {
+    "f64": {
+     "calls": 306,
+     "attempted": 51241,
+     "accepted": 50255,
+     "rejected": 986,
+     "nanos": 17751664
+    },
+    "Dual1<4>": {
+     "calls": 171,
+     "attempted": 28134,
+     "accepted": 27585,
+     "rejected": 549,
+     "nanos": 16652330
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23038,
+     "accepted": 22590,
+     "rejected": 448,
+     "nanos": 28030802
+    }
+   }
+  },
+  {
+   "eval": 33,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 139,
+   "by_type": {
+    "f64": {
+     "calls": 172,
+     "attempted": 28740,
+     "accepted": 28183,
+     "rejected": 557,
+     "nanos": 10446539
+    },
+    "Dual1<4>": {
+     "calls": 139,
+     "attempted": 22947,
+     "accepted": 22503,
+     "rejected": 444,
+     "nanos": 12921666
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23038,
+     "accepted": 22590,
+     "rejected": 448,
+     "nanos": 28386009
+    }
+   }
+  },
+  {
+   "eval": 34,
+   "grad": true,
+   "sens_subject_calls": 140,
+   "eta_grad_subject_calls": 149,
+   "by_type": {
+    "f64": {
+     "calls": 266,
+     "attempted": 44064,
+     "accepted": 43204,
+     "rejected": 860,
+     "nanos": 17226386
+    },
+    "Dual1<4>": {
+     "calls": 149,
+     "attempted": 24569,
+     "accepted": 24092,
+     "rejected": 477,
+     "nanos": 17075293
+    },
+    "DualMixed<2, 4>": {
+     "calls": 140,
+     "attempted": 23038,
+     "accepted": 22590,
+     "rejected": 448,
+     "nanos": 29092501
+    }
+   }
+  }
+ ]
+}

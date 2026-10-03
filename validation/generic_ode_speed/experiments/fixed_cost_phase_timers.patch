@@ -1,0 +1,59 @@
+diff --git a/crates/mantra-cli/src/main.rs b/crates/mantra-cli/src/main.rs
+index dca9c8d2..576d4756 100644
+--- a/crates/mantra-cli/src/main.rs
++++ b/crates/mantra-cli/src/main.rs
+@@ -3171,8 +3171,10 @@ fn run(cli: Cli) -> Result<()> {
+             bundle,
+             overwrite,
+         } => {
++            let __t0 = std::time::Instant::now();
+             let (package, population) = load(&source, &events)?;
+             let plan = compile_checked(&package, &population)?;
++            eprintln!("PHASE cli.load+compile {:.3}", __t0.elapsed().as_secs_f64());
+             let (plan, held_request_document) =
+                 apply_held_request(plan, &package, held_request.as_deref())?;
+             // Read before the fit so a malformed request fails in seconds, not after it.
+@@ -3219,6 +3221,7 @@ fn run(cli: Cli) -> Result<()> {
+             let mut result =
+                 fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
+                     .map_err(anyhow::Error::msg)?;
++            eprintln!("PHASE cli.until_fit_returned {:.3}", __t0.elapsed().as_secs_f64());
+             anyhow::ensure!(
+                 !no_uncertainty
+                     || (uncertainty_request.is_none()
+diff --git a/crates/mantra-fit/src/lib.rs b/crates/mantra-fit/src/lib.rs
+index fcd0eb00..ceacf44c 100644
+--- a/crates/mantra-fit/src/lib.rs
++++ b/crates/mantra-fit/src/lib.rs
+@@ -2486,6 +2486,7 @@ pub(crate) fn finalize_result(
+     cache: Option<&SubjectModeCache>,
+     mixture_cache: Option<&MixtureModeCache>,
+ ) -> Result<FitResult> {
++    let __t_fin = std::time::Instant::now();
+     // Issue #175: this final re-evaluation of the fitted model, for the returned `FitResult`'s own
+     // reporting, must warm-start each mixture class from *its own* recorded mode too — `cache` (the
+     // flat, non-mixture `SubjectModeCache`) only ever holds each subject's *MAP*-class eta (the
+@@ -2528,6 +2529,7 @@ pub(crate) fn finalize_result(
+         (active, eval)
+     };
+ 
++    eprintln!("PHASE finalize.final_population_evaluation {:.3}", __t_fin.elapsed().as_secs_f64());
+     let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
+         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+     let closure_unconverged = closure_unconverged_subjects();
+@@ -2666,6 +2668,7 @@ pub(crate) fn finalize_result(
+             config.fixed_effect_metric.description()
+         )
+     };
++    eprintln!("PHASE finalize.until_diagnostics {:.3}", __t_fin.elapsed().as_secs_f64());
+     let diag_config = DiagnosticsConfig::default();
+     let model_id = model.model.id.0.clone();
+     let diagnostics = compute_population_diagnostics(
+@@ -2677,6 +2680,7 @@ pub(crate) fn finalize_result(
+         &diag_config,
+     )
+     .ok();
++    eprintln!("PHASE finalize.total {:.3}", __t_fin.elapsed().as_secs_f64());
+     let held = model.held_parameter_request();
+     Ok(FitResult {
+         optimizer: method.0.into(),
