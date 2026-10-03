@@ -42,7 +42,7 @@ use crate::{
     special_unary_outer, sqrt_outer,
     tensor::{
         compose_plan, leibniz_plan, retained_indices_order3, retained_indices_order4, slot_offset,
-        slot_order, ComposePlanKey, Grading, LeibnizPlanKey, Slot,
+        ComposePlanKey, Grading, LeibnizPlanKey, Slot,
     },
     DualNumber, SpecialUnary, Tensor2, Tensor3, Tensor4,
 };
@@ -178,7 +178,10 @@ fn effective_grading(a: Grading, b: Grading) -> Grading {
     }
 }
 
-/// Reads the tensor entry at `idx` (order = `idx.len()`, 0..=4).
+/// Reads the tensor entry at `idx` (order = `idx.len()`, 0..=4). The indexed reference algorithm's
+/// reader: production reads through plans and the unrolled low-order products; the tests keep this
+/// one as the oracle they are bit-compared against.
+#[cfg(test)]
 fn get(t: &HigherOrderDual, idx: &[usize]) -> f64 {
     match idx.len() {
         0 => t.value,
@@ -190,6 +193,7 @@ fn get(t: &HigherOrderDual, idx: &[usize]) -> f64 {
     }
 }
 
+#[cfg(test)]
 /// The generalized Leibniz product-rule sum for `h = f*g` at index list `idx`: sums, over every
 /// subset `S` of the `idx` positions, `(f at idx[S]) * (g at idx[complement(S)])`. When
 /// `exclude_full_set` is set, the `S = idx` term (which would read `g`'s order-0 value only when
@@ -226,27 +230,124 @@ fn leibniz_sum(
     total
 }
 
-/// Reads the entry a plan slot names. Equivalent to `get` at the multi-index the slot was built
-/// from, without re-deriving the packed offset.
+/// [`leibniz_sum`] at `idx = [i]` with the subset loop unrolled: masks 0 and 1, in that order, from
+/// the same `0.0` seed, so the result is bit-identical (issue #256 gate D stage 2c; measured to move
+/// fit wall time by under 2%, kept because it is simpler than the generic loop it replaces).
 #[inline]
-fn read_slot(t: &HigherOrderDual, slot: Slot) -> f64 {
-    let offset = slot_offset(slot);
-    match slot_order(slot) {
-        0 => t.value,
-        1 => t.d1[offset],
-        2 => t.d2.as_flat_slice()[offset],
-        3 => t.d3.as_packed_slice()[offset],
-        _ => t.d4.as_packed_slice()[offset],
+fn product_order1(
+    f: &HigherOrderDual,
+    g: &HigherOrderDual,
+    i: usize,
+    exclude_full_set: bool,
+) -> f64 {
+    let mut total = 0.0;
+    total += f.value * g.d1[i];
+    if !exclude_full_set {
+        total += f.d1[i] * g.value;
     }
+    total
 }
 
-/// `leibniz_sum` replayed from a plan's `(f_slot, g_slot)` pairs: the same products added in the
-/// same (ascending subset-mask) order, so the result is bit-identical.
+/// [`leibniz_sum`] at `idx = [i, j]` with the subset loop unrolled: masks 0..=3 in ascending order
+/// (`i` and `j` each go to `f` when their bit is set), from the same `0.0` seed.
 #[inline]
-fn plan_sum(f: &HigherOrderDual, g: &HigherOrderDual, terms: &[(Slot, Slot)]) -> f64 {
+fn product_order2(
+    f: &HigherOrderDual,
+    g: &HigherOrderDual,
+    i: usize,
+    j: usize,
+    exclude_full_set: bool,
+) -> f64 {
     let mut total = 0.0;
-    for &(f_slot, g_slot) in terms {
-        total += read_slot(f, f_slot) * read_slot(g, g_slot);
+    total += f.value * g.d2[i][j];
+    total += f.d1[i] * g.d1[j];
+    total += f.d1[j] * g.d1[i];
+    if !exclude_full_set {
+        total += f.d2[i][j] * g.value;
+    }
+    total
+}
+
+/// An order-3 plan entry's Leibniz sum (`leibniz_sum` replayed from the plan's `(f_slot, g_slot)`
+/// pairs) with the subset masks unrolled: the derivative order each mask reads is fixed by the
+/// mask's popcount (the same for every entry), so the five-way slot match is gone and each read is
+/// one offset into a known buffer. Same products, same ascending-mask order, same `0.0` seed, so
+/// bit-identical. `FULL = false` drops the all-set mask (`divide_owned`'s lower-order part).
+#[inline]
+fn plan_sum_order3<const FULL: bool>(
+    f: &HigherOrderDual,
+    g: &HigherOrderDual,
+    terms: &[(Slot, Slot)],
+) -> f64 {
+    let t: &[(Slot, Slot); 8] = terms.try_into().expect("an order-3 plan entry has 8 terms");
+    let (f1, f2, f3) = (
+        f.d1.as_slice(),
+        f.d2.as_flat_slice(),
+        f.d3.as_packed_slice(),
+    );
+    let (g1, g2, g3) = (
+        g.d1.as_slice(),
+        g.d2.as_flat_slice(),
+        g.d3.as_packed_slice(),
+    );
+    let mut total = 0.0;
+    total += f.value * g3[slot_offset(t[0].1)];
+    total += f1[slot_offset(t[1].0)] * g2[slot_offset(t[1].1)];
+    total += f1[slot_offset(t[2].0)] * g2[slot_offset(t[2].1)];
+    total += f2[slot_offset(t[3].0)] * g1[slot_offset(t[3].1)];
+    total += f1[slot_offset(t[4].0)] * g2[slot_offset(t[4].1)];
+    total += f2[slot_offset(t[5].0)] * g1[slot_offset(t[5].1)];
+    total += f2[slot_offset(t[6].0)] * g1[slot_offset(t[6].1)];
+    if FULL {
+        total += f3[slot_offset(t[7].0)] * g.value;
+    }
+    total
+}
+
+/// [`plan_sum`]'s replay of an order-4 plan entry with the subset masks unrolled: the derivative order each
+/// mask reads is fixed by the mask's popcount (the same for every entry), so the five-way slot match
+/// is gone and each read is one offset into a known buffer. Same products, same ascending-mask order,
+/// same `0.0` seed, so bit-identical. `FULL = false` drops the all-set mask (`divide_owned`'s lower-order
+/// part).
+#[inline]
+fn plan_sum_order4<const FULL: bool>(
+    f: &HigherOrderDual,
+    g: &HigherOrderDual,
+    terms: &[(Slot, Slot)],
+) -> f64 {
+    let t: &[(Slot, Slot); 16] = terms
+        .try_into()
+        .expect("an order-4 plan entry has 16 terms");
+    let (f1, f2, f3, f4) = (
+        f.d1.as_slice(),
+        f.d2.as_flat_slice(),
+        f.d3.as_packed_slice(),
+        f.d4.as_packed_slice(),
+    );
+    let (g1, g2, g3, g4) = (
+        g.d1.as_slice(),
+        g.d2.as_flat_slice(),
+        g.d3.as_packed_slice(),
+        g.d4.as_packed_slice(),
+    );
+    let mut total = 0.0;
+    total += f.value * g4[slot_offset(t[0].1)];
+    total += f1[slot_offset(t[1].0)] * g3[slot_offset(t[1].1)];
+    total += f1[slot_offset(t[2].0)] * g3[slot_offset(t[2].1)];
+    total += f2[slot_offset(t[3].0)] * g2[slot_offset(t[3].1)];
+    total += f1[slot_offset(t[4].0)] * g3[slot_offset(t[4].1)];
+    total += f2[slot_offset(t[5].0)] * g2[slot_offset(t[5].1)];
+    total += f2[slot_offset(t[6].0)] * g2[slot_offset(t[6].1)];
+    total += f3[slot_offset(t[7].0)] * g1[slot_offset(t[7].1)];
+    total += f1[slot_offset(t[8].0)] * g3[slot_offset(t[8].1)];
+    total += f2[slot_offset(t[9].0)] * g2[slot_offset(t[9].1)];
+    total += f2[slot_offset(t[10].0)] * g2[slot_offset(t[10].1)];
+    total += f3[slot_offset(t[11].0)] * g1[slot_offset(t[11].1)];
+    total += f2[slot_offset(t[12].0)] * g2[slot_offset(t[12].1)];
+    total += f3[slot_offset(t[13].0)] * g1[slot_offset(t[13].1)];
+    total += f3[slot_offset(t[14].0)] * g1[slot_offset(t[14].1)];
+    if FULL {
+        total += f4[slot_offset(t[15].0)] * g.value;
     }
     total
 }
@@ -983,13 +1084,13 @@ impl DualNumber for HigherOrderDual {
             let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
             if self.d4.grading() == d4_grading {
                 for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let value = plan_sum(&self, other, terms);
+                    let value = plan_sum_order4::<true>(&self, other, terms);
                     self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
             } else {
                 let mut new_d4 = Tensor4::zeros(n, d4_grading);
                 for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                    let value = plan_sum(&self, other, terms);
+                    let value = plan_sum_order4::<true>(&self, other, terms);
                     new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
                 self.d4 = new_d4;
@@ -1000,26 +1101,26 @@ impl DualNumber for HigherOrderDual {
         let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
         if self.d3.grading() == d3_grading {
             for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let value = plan_sum(&self, other, terms);
+                let value = plan_sum_order3::<true>(&self, other, terms);
                 self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
         } else {
             let mut new_d3 = Tensor3::zeros(n, d3_grading);
             for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
-                let value = plan_sum(&self, other, terms);
+                let value = plan_sum_order3::<true>(&self, other, terms);
                 new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
             self.d3 = new_d3;
         }
         for i in 0..n {
             for j in i..n {
-                let value = leibniz_sum(&self, other, &[i, j], false);
+                let value = product_order2(&self, other, i, j, false);
                 self.d2[i][j] = value;
                 self.d2[j][i] = value;
             }
         }
         for i in 0..n {
-            self.d1[i] = leibniz_sum(&self, other, &[i], false);
+            self.d1[i] = product_order1(&self, other, i, false);
         }
         self.value *= other.value;
         self
@@ -1033,12 +1134,12 @@ impl DualNumber for HigherOrderDual {
         self.value /= other.value;
         for i in 0..n {
             let numerator = self.d1[i];
-            self.d1[i] = (numerator - leibniz_sum(&self, other, &[i], true)) / other.value;
+            self.d1[i] = (numerator - product_order1(&self, other, i, true)) / other.value;
         }
         for i in 0..n {
             for j in i..n {
                 let numerator = self.d2[i][j];
-                let value = (numerator - leibniz_sum(&self, other, &[i, j], true)) / other.value;
+                let value = (numerator - product_order2(&self, other, i, j, true)) / other.value;
                 self.d2[i][j] = value;
                 self.d2[j][i] = value;
             }
@@ -1056,18 +1157,19 @@ impl DualNumber for HigherOrderDual {
         // see `add_owned`'s comment.
         // `exclude_full_set` drops the final (all-set) mask, the last term of each plan entry.
         let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
-        let lower = plan.stride - 1;
         if self.d3.grading() == d3_grading {
             for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
                 let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
-                let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                let value =
+                    (numerator - plan_sum_order3::<false>(&self, other, terms)) / other.value;
                 self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
         } else {
             let mut new_d3 = Tensor3::zeros(n, d3_grading);
             for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
                 let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
-                let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                let value =
+                    (numerator - plan_sum_order3::<false>(&self, other, terms)) / other.value;
                 new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
             self.d3 = new_d3;
@@ -1075,18 +1177,19 @@ impl DualNumber for HigherOrderDual {
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
             let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
-            let lower = plan.stride - 1;
             if self.d4.grading() == d4_grading {
                 for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
                     let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
-                    let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                    let value =
+                        (numerator - plan_sum_order4::<false>(&self, other, terms)) / other.value;
                     self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
             } else {
                 let mut new_d4 = Tensor4::zeros(n, d4_grading);
                 for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
                     let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
-                    let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                    let value =
+                        (numerator - plan_sum_order4::<false>(&self, other, terms)) / other.value;
                     new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
                 self.d4 = new_d4;

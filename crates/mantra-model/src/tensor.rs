@@ -554,10 +554,6 @@ fn pack_slot(order: usize, offset: usize) -> Slot {
     ((order as u32) << SLOT_ORDER_SHIFT) | offset as u32
 }
 
-pub fn slot_order(slot: Slot) -> u32 {
-    slot >> SLOT_ORDER_SHIFT
-}
-
 pub fn slot_offset(slot: Slot) -> usize {
     (slot & SLOT_OFFSET_MASK) as usize
 }
