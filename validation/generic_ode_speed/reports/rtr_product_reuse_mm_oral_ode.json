@@ -1,0 +1,45 @@
+{
+  "case": "mm_oral_ode",
+  "threads": 1,
+  "rows": [
+    {
+      "arm": "baseline rtr+adjoint",
+      "failed": false,
+      "wall_seconds": 293.835409,
+      "iterations": 21,
+      "converged": true,
+      "objective": -59.47879789737334,
+      "gradient_backend": "implicit_adjoint",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 2220,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 4196,
+        "first": 1340,
+        "second": 4416,
+        "higher": 2980
+      }
+    },
+    {
+      "arm": "rtr+adjoint",
+      "failed": false,
+      "wall_seconds": 42.501342833000024,
+      "iterations": 21,
+      "converged": true,
+      "objective": -59.47879789737334,
+      "gradient_backend": "implicit_adjoint",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 2220,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 4196,
+        "first": 1340,
+        "second": 4416,
+        "higher": 1700
+      }
+    }
+  ],
+  "commit_note": "stage 5 of issue #254 on mm_oral_ode: baseline vs product reuse + shared jets"
+}

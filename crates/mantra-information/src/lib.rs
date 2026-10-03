@@ -3,6 +3,9 @@
 #![allow(clippy::type_complexity)]
 
 mod omega_cell_fold;
+mod third_order_jet_memo;
+pub use third_order_jet_memo::ThirdOrderJetMemo;
+
 mod population_conditional_nll_closure;
 use population_conditional_nll_closure::all_subjects_failed_error;
 pub use population_conditional_nll_closure::{
@@ -10,6 +13,7 @@ pub use population_conditional_nll_closure::{
     population_laplace_nll_implicit_adjoint_gradient,
     population_laplace_nll_implicit_adjoint_gradient_batched_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached,
+    population_laplace_nll_implicit_adjoint_gradient_cached_shared,
     population_laplace_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_function_theorem_closure_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,

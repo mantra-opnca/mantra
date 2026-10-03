@@ -449,8 +449,20 @@ fn full_gradient_and_hessian_action(
         }
         mantra_model::LaplaceGradientBackend::ImplicitAdjoint => {
             let candidate = apply_coordinates(model, base)?;
-            let grad = crate::full_gradient(model, population, policy, base, cache, mixture_cache)?
-                .to_vec();
+            // Issue #254: the adjoint gradient and the operator below each need the same
+            // `Gradient`-graded third-order jet at the same conditional mode; the memo (scoped to
+            // this one point, dropped at the end of this call) lets the second reuse the first's.
+            let jets = mantra_information::ThirdOrderJetMemo::new();
+            let grad = crate::full_gradient_sharing_jets(
+                model,
+                population,
+                policy,
+                base,
+                cache,
+                mixture_cache,
+                Some(&jets),
+            )?
+            .to_vec();
             if candidate.population_mixture.is_some() {
                 let operator =
                     mantra_information::PopulationMixtureLaplaceHessianVectorOperator::new(
@@ -462,12 +474,13 @@ fn full_gradient_and_hessian_action(
                 Ok((grad, RtrHessianAction::MixtureMatrixFree(operator)))
             } else {
                 let operator =
-                    mantra_information::PopulationLaplaceHessianVectorOperator::new_with_scope(
+                    mantra_information::PopulationLaplaceHessianVectorOperator::new_with_scope_shared(
                         &candidate,
                         population,
                         policy,
                         cache,
                         mantra_information::HessianVectorScope::JointRtrOrder,
+                        Some(&jets),
                     )?;
                 record_unconverged_closure_subjects(&operator.unconverged_subjects());
                 record_damped_closure_subjects(&operator.damped_subjects());

@@ -96,7 +96,7 @@ use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_metric_cached,
     expected_information_residual_log_positive_metric_cached, monte_carlo_score_information,
-    population_laplace_nll_implicit_adjoint_gradient_cached,
+    population_laplace_nll_implicit_adjoint_gradient_cached_shared,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
@@ -1723,6 +1723,21 @@ pub(crate) fn full_gradient(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<JointCoordinates> {
+    full_gradient_sharing_jets(model, population, policy, base, cache, mixture_cache, None)
+}
+
+/// [`full_gradient`] whose `ImplicitAdjoint` (non-mixture) branch shares each subject's
+/// third-order jet through `jets` with a Hessian-vector operator built at the same point
+/// (issue #254). `jets` must be scoped to the point `base` describes.
+pub(crate) fn full_gradient_sharing_jets(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
+    jets: Option<&mantra_information::ThirdOrderJetMemo>,
+) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
@@ -1772,8 +1787,8 @@ pub(crate) fn full_gradient(
                 gradient_decomposition.gradient.values
             }
             LaplaceGradientBackend::ImplicitAdjoint => {
-                let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
-                    &candidate, population, policy, cache,
+                let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+                    &candidate, population, policy, cache, jets,
                 )?;
                 record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
                 record_damped_closure_subjects(&adjoint.damped_subjects);

@@ -471,8 +471,9 @@ and solve counts are identical (bitwise) through stages 1, 3 and 5; stage 4 chan
 |---|---|---|---|---|---|
 | warfarin_ode_laplace | `rtr` (closure) | 61.9 | 14.5 | 2.4 | `reports/jet_product_plans_*`, `tape_allocation_*`, `rtr_product_reuse_*` |
 |  | `lbfgs` (`auto` = adjoint) | 13.7 | 6.4 | | `reports/outer_noise_floor_warfarin_ode_laplace.json` |
-|  | `rtr` + adjoint | 275.9 | 31.7 | | `reports/rtr_product_reuse_warfarin_ode_laplace.json` |
+|  | `rtr` + adjoint | 275.9 | 30.7 | | `reports/rtr_product_reuse_warfarin_ode_laplace.json` |
 | mm_oral_ode (tsit45) | `rtr` | 80.1 | 24.0 | 3.6 | `reports/tape_allocation_mm_oral_ode.json` |
+|  | `rtr` + adjoint | 293.8 | 42.5 | | `reports/rtr_product_reuse_mm_oral_ode.json` |
 |  | `lbfgs` | 42.2 (not converged) | 24.1 (converged) | | `reports/outer_noise_floor_mm_oral_ode.json` |
 |  | `bfgs` | 41.6 (not converged) | 27.0 (converged) | | |
 
@@ -525,12 +526,20 @@ best arm is now 2.7x and 6.7x.
    the objective cannot resolve more. On warfarin `bfgs` and `rbfgs` are bit-identical to before and `lbfgs` stops two
    iterations earlier (objective +6e-8). Non-`generic_ode` kernels are bitwise unchanged
    (`reports/outer_noise_floor_invariance.json`).
-5. **`rtr` + adjoint: Hessian products reused.** The curvature check's product `H grad_riemann` seeds tCG's first
-   iteration (`p_0 = -grad_riemann`), and tCG returns `H eta` accumulated from the products it formed, instead of one more
-   solve for the predicted reduction. Applied only where an `apply` costs ODE solves (matrix-free), so the default dense
-   closure is unchanged. Higher-order solves 1,920 -> 1,360, same objective to the last bit, 275.9 -> 31.7 s with stages
-   1-3. The adjoint still loses to the closure for `rtr` (31.7 vs 14.5 s), so `auto` still picks the closure. Sharing the
-   duplicated third-order jet between the adjoint gradient and the operator would save a further 290 solves (21%); not built.
+5. **`rtr` + adjoint: Hessian products reused and the third-order jet shared.** The curvature check's product
+   `H grad_riemann` seeds tCG's first iteration (`p_0 = -grad_riemann`), and tCG returns `H eta` accumulated from the
+   products it formed, instead of one more solve for the predicted reduction. Applied only where an `apply` costs ODE
+   solves (matrix-free), so the default dense closure is unchanged. The adjoint gradient and the Hessian-vector operator
+   also each solved the same `Gradient`-graded third-order jet at the same conditional mode; a `ThirdOrderJetMemo`,
+   created per accepted point in `full_gradient_and_hessian_action` and passed to both, makes the second reuse the
+   first's (guarded by the mode's bit pattern and the coordinate dimension, so a moved mode or an omega-folded plan
+   recomputes). Higher-order solves on warfarin 1,920 -> 1,360 (products) -> 1,070 (shared jets); on `mm_oral_ode`
+   2,980 -> 1,700. Objectives are identical to the last bit to the baseline's. Wall time 275.9 -> 30.7 s on warfarin and
+   293.8 -> 42.5 s on `mm_oral_ode` (with stages 1-3); the shared jet is the narrow (width-112) one, so it bought 3% of
+   wall time, and the Hessian-vector solves (width 362) dominate what is left. The adjoint still loses to the closure for
+   `rtr` (30.7 vs 14.5 s, 42.5 vs 24.0 s), so `auto` still picks the closure
+   (`reports/rtr_product_reuse_*.json`; tests: `tracked_tcg_reuses_the_seed_and_returns_the_hessian_product_of_the_step`,
+   `a_jet_is_reused_only_at_the_same_mode_dimension_and_subject`).
 
 ### Answers to the issue's questions
 

@@ -143,6 +143,7 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
             policy,
             &template.precomputed,
             Some(&warm_start),
+            None,
         )?;
 
         converged = converged && evaluation.converged && adjoint.converged && operator.converged();

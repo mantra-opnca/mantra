@@ -43,6 +43,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::omega_cell_fold::OmegaCellFold;
+use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{
     add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
     InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
@@ -1250,14 +1251,49 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceAdjointGradient> {
+    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_shared(
+        model,
+        subject,
+        policy,
+        precomputed,
+        cache,
+        None,
+    )
+}
+
+/// [`subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`] taking its third-order
+/// jet from `jets` when the Hessian-vector operator built at the same point already solved it
+/// (issue #254; see [`ThirdOrderJetMemo`] for the scope contract). `None` is exactly the unshared
+/// call.
+pub(crate) fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_shared(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+    jets: Option<&ThirdOrderJetMemo>,
+) -> Result<SubjectLaplaceAdjointGradient> {
     // Issue #97, stage 3: see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`.
     // Every theta-shaped field is linear in the derivative vector over `theta'`, so each folds like
     // a gradient.
     let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
-        return adjoint_gradient_without_omega_reads(model, subject, policy, precomputed, cache);
+        return adjoint_gradient_without_omega_reads(
+            model,
+            subject,
+            policy,
+            precomputed,
+            cache,
+            jets,
+        );
     };
-    let inner =
-        adjoint_gradient_without_omega_reads(&fold.plan, subject, policy, precomputed, cache)?;
+    let inner = adjoint_gradient_without_omega_reads(
+        &fold.plan,
+        subject,
+        policy,
+        precomputed,
+        cache,
+        jets,
+    )?;
     Ok(SubjectLaplaceAdjointGradient {
         gradient: fold.fold_vector(&inner.gradient)?,
         stop_gradient: fold.fold_vector(&inner.stop_gradient)?,
@@ -1273,6 +1309,7 @@ fn adjoint_gradient_without_omega_reads(
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
+    jets: Option<&ThirdOrderJetMemo>,
 ) -> Result<SubjectLaplaceAdjointGradient> {
     // Issue #199: a held-zero Omega group makes `cholesky(&model.omega)` below fail outright —
     // reject explicitly rather than let it crash (defense in depth: every caller reaching this
@@ -1306,12 +1343,20 @@ fn adjoint_gradient_without_omega_reads(
     let theta_dim = free_len + m;
     let eta_pos = |k: usize| p_full + r_full + k;
 
-    let higher = conditional_nll_joint_third_order_derivatives(
-        model,
-        subject,
+    let higher = shared_third_order_jet(
+        jets,
+        &subject.subject,
         &eta_hat,
-        GradingPolicy::Gradient,
-        policy.generic_ode_solver,
+        p_full + r_full + q,
+        || {
+            conditional_nll_joint_third_order_derivatives(
+                model,
+                subject,
+                &eta_hat,
+                GradingPolicy::Gradient,
+                policy.generic_ode_solver,
+            )
+        },
     )?;
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, &eta_hat)?;
@@ -2280,6 +2325,21 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationLaplaceAdjointGradient> {
+    population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+        model, population, policy, cache, None,
+    )
+}
+
+/// [`population_laplace_nll_implicit_adjoint_gradient_cached`] sharing each subject's third-order
+/// jet with the Hessian-vector operator built at the same point (issue #254). `jets` must be
+/// scoped to this one `model`; see [`ThirdOrderJetMemo`].
+pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    jets: Option<&ThirdOrderJetMemo>,
+) -> Result<PopulationLaplaceAdjointGradient> {
     mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_cached",
@@ -2293,13 +2353,15 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
             .par_iter()
             .map(|subject| {
                 let subject_id = subject.subject.clone();
-                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
-                    model,
-                    subject,
-                    policy,
-                    &precomputed,
-                    cache,
-                );
+                let result =
+                    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached_shared(
+                        model,
+                        subject,
+                        policy,
+                        &precomputed,
+                        cache,
+                        jets,
+                    );
                 (subject_id, result)
             })
             .collect::<Vec<_>>()

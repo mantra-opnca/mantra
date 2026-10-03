@@ -84,6 +84,7 @@ use rayon::prelude::*;
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::all_subjects_failed_error;
+use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
 
 fn zero_matrix(n: usize) -> Vec<Vec<f64>> {
@@ -195,6 +196,7 @@ impl SubjectLaplaceHessianVectorOperator {
             policy,
             precomputed,
             cache,
+            None,
         )
     }
 
@@ -209,6 +211,9 @@ impl SubjectLaplaceHessianVectorOperator {
     /// `PopulationMixtureLaplaceHessianVectorOperator` builds one `Arc<ExecutableModelPlan>` per
     /// mixture class (not per subject) and shares each across every subject's per-class operator
     /// the same way.
+    ///
+    /// `jets`, when given, supplies this subject's third-order jet if the adjoint gradient at the
+    /// same point already solved it (issue #254; see [`ThirdOrderJetMemo`]).
     pub(crate) fn new_with_precomputed_and_shared_model(
         model: &ExecutableModelPlan,
         model_shared: Arc<ExecutableModelPlan>,
@@ -216,6 +221,7 @@ impl SubjectLaplaceHessianVectorOperator {
         policy: &RuntimePolicy,
         precomputed: &OmegaPrecomputedDerivatives,
         cache: Option<&SubjectModeCache>,
+        jets: Option<&ThirdOrderJetMemo>,
     ) -> Result<Self> {
         // Bind this subject's declared covariate and categorical covariate values, if the model
         // reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op
@@ -242,13 +248,15 @@ impl SubjectLaplaceHessianVectorOperator {
         let m = precomputed.m;
         let eta_pos = |k: usize| p + r + k;
 
-        let higher = conditional_nll_joint_third_order_derivatives(
-            model,
-            subject,
-            &eta_hat,
-            GradingPolicy::Gradient,
-            policy.generic_ode_solver,
-        )?;
+        let higher = shared_third_order_jet(jets, &subject.subject, &eta_hat, p + r + q, || {
+            conditional_nll_joint_third_order_derivatives(
+                model,
+                subject,
+                &eta_hat,
+                GradingPolicy::Gradient,
+                policy.generic_ode_solver,
+            )
+        })?;
 
         // The eta-prior's Hessian contribution to the eta-eta block is exactly `Omega^-1`
         // (constant in eta) — the same fact `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`
@@ -705,6 +713,20 @@ impl PopulationLaplaceHessianVectorOperator {
         cache: Option<&SubjectModeCache>,
         scope: HessianVectorScope,
     ) -> Result<Self> {
+        Self::new_with_scope_shared(model, population, policy, cache, scope, None)
+    }
+
+    /// [`Self::new_with_scope`] taking each subject's third-order jet from `jets` when the adjoint
+    /// gradient at the same point already solved it (issue #254). `jets` must be scoped to this
+    /// one `model`; see [`ThirdOrderJetMemo`].
+    pub fn new_with_scope_shared(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+        cache: Option<&SubjectModeCache>,
+        scope: HessianVectorScope,
+        jets: Option<&ThirdOrderJetMemo>,
+    ) -> Result<Self> {
         // Issue #199: this matrix-free Hessian-vector operator (the `ImplicitAdjoint` +
         // matrix-free Hessian backend combination) has not been extended to the free coordinate
         // space the way `population_conditional_nll_closure.rs`'s dense closure has — it still
@@ -759,6 +781,7 @@ impl PopulationLaplaceHessianVectorOperator {
                                 policy,
                                 &precomputed,
                                 cache,
+                                jets,
                             )?;
                         Ok((subject.subject.clone(), operator))
                     })
@@ -792,6 +815,7 @@ impl PopulationLaplaceHessianVectorOperator {
                                     policy,
                                     &precomputed,
                                     cache,
+                                    jets,
                                 );
                             (id, result)
                         })
