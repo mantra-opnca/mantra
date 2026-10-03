@@ -779,5 +779,76 @@ the end. Same optimum where the fit converges; much slower everywhere.
   `d log|H|/dx` for FeRx's documented ~1e-4 relative noise. At the `lbfgs` + adjoint arm that is at most 23% / 5% of solve time.
 * **Gate C (new), the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
   both cases, not yet checked against #250 cells.
-* **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): a compiled / fixed-width path is a design
-  decision, not an optimization of the present interpreter.
+* **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): the user chose to stage it. Stage 1 (the
+  interpreter fixes of section 5.7) is done and cut the gap to 4.0-6.6x at bitwise-identical fits; a compiled / fixed-width path
+  (stage 2) is a design decision, not an optimization of the present interpreter, and is still open.
+
+### 5.7 Gate D, stage 1: interpreter fixes, bitwise-invariant (issue #256)
+
+Five commits changed how the `generic_ode` tape is walked and nothing it computes: `feb67d25` (`SecondOrderDual` gets in-place
+`*_owned` operations that reuse the consumed operand's gradient and Hessian buffers), `c5670cf4` (the same for `ForwardValue`, and a
+branchless finiteness scan the compiler can vectorize), `9fa117a6` (the diffsol right-hand-side and Jacobian closures keep one
+state-leaf `BTreeMap` per closure and overwrite its values, rather than building a map of freshly cloned ids per call) and
+`fd0e5b06` (tape constants, leaf copies and negations are written into the slot being recycled instead of a new allocation).
+Every owned operation evaluates the same floating-point expressions in the same order as the allocating one, reading the old value
+before it is overwritten, and a unit test per carrier compares owned against allocating results bit for bit. Independence is
+unaffected: the change is production-side carrier code, `mantra-reference`'s `Jet3` is untouched, and the seven ODE oracle examples
+(`ode_independent`, `ode_second_order_independent`, `ode_higher_order_independent`, `ode_nonlinear_independent`,
+`ode_nonlinear_second_order_independent`, `michaelis_menten_second_order_independent`, `generic_ode_transit_independent`) all exit 0.
+
+**Invariance and wall time** (`reports/stage1_256_invariance.json`, `scripts/generic_ode_stage1_invariance.py`; one thread, 300
+iterations, median of 3 alternating runs of a release build of `27727328` against the landed build). Compared bit for bit: the
+per-iteration objective and gradient norm, the fitted model, and the solves / steps / Newton iterations / linear-solver setups of
+every solve order. A change that flipped one bit in one floating-point expression would show in a fit this long.
+
+| case | optimizer | iterations | final objective | bitwise identical | baseline s | now s | change |
+|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 37 | -43.37273688233221 | yes | 6.58 | 5.12 | -22.1% |
+| warfarin_ode_laplace | rtr | 28 | -43.37273693245484 | yes | 14.58 | 11.63 | -20.3% |
+| mm_oral_ode | lbfgs | 46 | -59.478790077933866 | yes | 22.53 | 17.07 | -24.2% |
+| mm_oral_ode | rtr | 21 | -59.4788121883171 | yes | 23.28 | 17.85 | -23.3% |
+
+**Self-time families and where the solve time sits** (`reports/profile_*_stage1_256_*.json` against the pre-stage
+`profile_*_post256_*.json`; sampled window, so good to a few points; the `lbfgs` rows use the adjoint backend, the `rtr` rows the
+closure):
+
+| case | optimizer | build | jet tensor indexing/products | tape execution | allocation | solver / linear algebra | other | value / first / second / higher share of solve time |
+|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | before | 19% | 11% | 26% | 5% | 38% | 8 / 0 / 69 / 23 |
+| warfarin_ode_laplace | lbfgs | after | 27% | 21% | 5% | 4% | 43% | 8 / 0 / 62 / 29 |
+| warfarin_ode_laplace | rtr | before | 36% | 12% | 24% | 5% | 23% | 3 / 24 / 33 / 40 |
+| warfarin_ode_laplace | rtr | after | 42% | 13% | 6% | 7% | 32% | 2 / 20 / 30 / 48 |
+| mm_oral_ode | lbfgs | before | 3% | 25% | 21% | 4% | 47% | 24 / 0 / 71 / 5 |
+| mm_oral_ode | lbfgs | after | 15% | 26% | 5% | 8% | 47% | 9 / 0 / 74 / 16 |
+| mm_oral_ode | rtr | before | 26% | 15% | 24% | 5% | 30% | 5 / 30 / 34 / 32 |
+| mm_oral_ode | rtr | after | 32% | 17% | 6% | 9% | 36% | 3 / 26 / 31 / 40 |
+
+**What is left of the gap** (second-order microseconds per step; MANTRA's is the sampled solve-time share x median wall / steps,
+FeRx's from section 5.1; `reports/stage1_256_tables.md`, `stage1_256.png`):
+
+| case | optimizer | second-order us/step now | FeRx second-order us/step | ratio |
+|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 5.63 | 1.07 | 5.3x |
+| warfarin_ode_laplace | rtr | 7.06 | 1.07 | 6.6x |
+| mm_oral_ode | lbfgs | 5.37 | 1.33 | 4.0x |
+| mm_oral_ode | rtr | 5.90 | 1.33 | 4.4x |
+
+
+![stage 1 wall, self-time families and second-order us per step](stage1_256.png)
+
+* **The allocation family fell from 21-26% to 5-6% of self time** and the wall fell 20-24% on all four fits. The per-step cost
+  of the second-order jet is down from 7.96 and 7.18 us (section 5.1) to 5.6 and 5.4 us under `lbfgs`; the FeRx ratio goes from 7.4x
+  and 5.4x to 5.3x and 4.0x.
+* **What remains is compute, not bookkeeping.** After the change the jet product kernel (`higher_order_dual::plan_sum`, the ordered
+  Leibniz product) is the largest named family, 27-42% of self time on warfarin and 15-32% on `mm_oral_ode`, and its share of solve
+  time under `rtr` is the higher-order solve at 40-48%. Tape execution is 13-26% and "other" (the unattributed remainder of the
+  sampled leaf frames, not broken down further here) 32-47%. None of this is allocation any more, so another interpreter fix has no large single target.
+* **Not built: slot-indexed leaves** (the original plan's step 3: resolve `Fixed` / `RandomEffect` / `State` leaves to indices into
+  flat arrays at tape build time). It would change every caller of `ode_tape_forward` for an estimated 4-5% (the `memcmp` of the
+  `BTreeMap` lookups in the sampled profile), so it is left as an optional small win.
+* **Not changed:** the per-op `select_branch_starts` lookup, which is a lookup on an empty map and negligible in the profile.
+* **The decision for the user (stage 2).** The remaining ratio is 4.0x (`mm_oral_ode`) to 6.6x (warfarin `rtr`, whose higher-order
+  solve is 36 us per step because it is wide), and what is left is the arithmetic of a 26- to 112-wide jet evaluated by a generic
+  interpreter over packed tensors. A compiled or fixed-width jet carrier would attack that directly, but it is a new numerical
+  kernel beside `HigherOrderDual` and `SecondOrderDual` that has to stay bit-compatible with them or be validated as a separate
+  algorithm. The data above is the input to that choice; nothing is built.

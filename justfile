@@ -1141,3 +1141,13 @@ generic-ode-speed-plots:
 # validation/generic_ode_speed/README.md section 5.
 generic-ode-gap-256-report:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_gap_256.py .
+
+# Issue #256, gate D stage 1: bitwise invariance and wall time against a release `mantra` built from 27727328 (see the script's
+# docstring), then the tables and plot. On-demand; the report recipe alone regenerates the tables from the checked-in reports.
+generic-ode-stage1-256-invariance baseline:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/generic_ode_stage1_invariance.py . {{baseline}} target/release/mantra
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py .
+
+generic-ode-stage1-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_stage1_256_report.py .
