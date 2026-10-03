@@ -557,5 +557,8 @@ best arm is now 2.7x and 6.7x.
   step would trade the exactness of that term, which is a decision, not an optimization.
 * **Is a noise-floor-aware outer rule acceptable?** Built as `converged` plus `stopped_at_noise_floor` (stage 4).
 
-Not run in this series: `just validation`, `just check-heavy` and `just ferx-optimizer-benchmark` are run once, after the
-last stage (below).
+Final gates, run once after the last stage: `just check`, `just schemas-check`, `just check-heavy` and `just validation`
+pass, and `just ferx-optimizer-benchmark` was regenerated (`validation/ferx/`): warfarin_ode_laplace `rtr` 14.5 s,
+`lbfgs` 6.5 s against FeRx's 2.4 s; `mm_oral_ode` `rtr` 23.9 s, `lbfgs` 23.2 s against 3.6 s, with every MANTRA arm
+reported converged. `just validation` first stopped on `verify_higher_order_dual_scaling.py` (the slot plans are built on
+first use, so the example now warms the owned chain before measuring its zero-allocation claim), and was then rerun in full.
