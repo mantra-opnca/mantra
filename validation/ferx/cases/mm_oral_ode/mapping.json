@@ -7,7 +7,7 @@
   "fd_chart_hessian_scale": 0.5,
   "ferx_fd_scale": null,
   "tolerance_class": "ode_nonlinear",
-  "mantra_modification": "generic_ode stepper tsit45 at every derivative order (MANTRA_ODE_SOLVER); the default bdf is 100-200x less accurate on this system, see reports/mm_ode_oracle.json",
+  "mantra_modification": "generic_ode stepper tsit45 at every derivative order (MANTRA_ODE_SOLVER); bdf at every order is 100-200x less accurate on this system (the shipped default now uses tsit45 at second order and is gated in mm_oral_ode_default_solver), see reports/mm_ode_oracle.json",
   "ferx_modification": "ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files",
   "upstream": {
     "repo": "FeRx-NLME/ferx-core",

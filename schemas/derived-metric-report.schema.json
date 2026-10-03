@@ -361,7 +361,7 @@
       "type": "string"
     },
     "GenericOdeSolverMethod": {
-      "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the default and\nthe most thoroughly exercised variant; `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures, but still not the\ndefault: `bdf` remains the conservative, universally-applicable choice.\n`Tsit45`/`Esdirk34`/`Rodas4` remain experimental research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.",
+      "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,\nuniversally applicable method and the default at every order except `second_order`; `Auto`\n(issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures.\n`Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.\n\n`Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed\nstiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),\nre-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs\nalways take the same path, and a non-stiffness failure (a non-finite state, say) propagates\nunchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x\n`tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order\nsolve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).\nA stiff model pays for the failed explicit attempt before falling back. Supported at\n`value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot\nbe retried (window integrals, output integrals) reject it explicitly, and the checkpointed\nadjoint still requires `bdf` at `first_order`.",
       "oneOf": [
         {
           "enum": [
@@ -373,6 +373,11 @@
           "type": "string"
         },
         {
+          "const": "auto",
+          "description": "Issue #251: `Tsit45`, falling back to `Bdf` on a typed stiffness failure. See the type docs.",
+          "type": "string"
+        },
+        {
           "const": "rodas4_jet",
           "description": "Issue #145: the same Rodas4 tableau as `Rodas4`, but propagated through a\nphysical-ODE-state-width jet-valued state (`ForwardValue`/`SecondOrderDual`/\n`HigherOrderDual`) instead of a widened scalar sensitivity system — the Jacobian needed is\n`n_phys x n_phys`, independent of joint (fixed-effect + eta) dimension, avoiding the\nwidened system's documented Jacobian-cost blowup at high dimension (issue #137). At\n`second_order`, the stage-matrix linear solve automatically dispatches to whichever of two\nvalidated formulations is faster for the physical dimension at hand — a direct jet-valued\nLU below a measured crossover, primal-factorization reuse above it (see\n`mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible\neffect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not\n`value_only`, a permanent scope boundary: there is no dual/jet content to propagate at\nthat order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.",
           "type": "string"
@@ -381,7 +386,7 @@
     },
     "GenericOdeSolverPolicy": {
       "additionalProperties": false,
-      "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous. Every field defaults to `Bdf`, so this\npolicy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver\nchoice starts as an explicit research policy, never an automatic default, per the issue's own\ndecision-gate framing.",
+      "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous.\n\nDefaults (issue #251): `bdf` at `value_only`, `first_order` and `higher_order`, and `auto`\n(`tsit45` with a `bdf` fallback) at `second_order`. The measurement behind it\n(`validation/generic_ode_stepper_default/README.md`): every bit of the conditional mode's\nsolver error comes from the second-order solve, and `tsit45` there is more accurate at the same\n`rtol` and no slower on non-stiff models, while the other orders show no such gain.",
       "properties": {
         "first_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
@@ -393,7 +398,7 @@
         },
         "second_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
-          "default": "bdf"
+          "default": "auto"
         },
         "tolerances": {
           "$ref": "#/$defs/GenericOdeTolerances",

@@ -62,7 +62,8 @@ fn method_label(method: GenericOdeSolverMethod) -> &'static str {
     match method {
         GenericOdeSolverMethod::Bdf => "bdf",
         GenericOdeSolverMethod::Esdirk34 => "esdirk34",
-        GenericOdeSolverMethod::Tsit45
+        GenericOdeSolverMethod::Auto
+        | GenericOdeSolverMethod::Tsit45
         | GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet => {
             unreachable!("not swept by this spike")

@@ -11,7 +11,7 @@ diffsol's low-level operator/linear-solver traits, and added typed solver-failur
 This directory is phase 5 (the benchmark matrix) and phase 6 (the decision-gate write-up) of that
 spike.
 
-**This is a research decision record, not a production change.** BDF stays the default everywhere;
+**This is a research decision record, not a production change.** (Update, issue #251: with an independent oracle the picture changed for one order. `second_order` now defaults to `auto`, `tsit45` with a `bdf` fallback, because `bdf`'s error per `rtol` is about 100x `tsit45`'s on non-stiff models and the conditional mode's error comes entirely from that solve; see `validation/generic_ode_stepper_default/README.md`. This record's own measurements compared methods against `bdf` only and are unchanged, and its fixtures' `second_order` baselines now run `auto` unless an arm sets `bdf` explicitly.) BDF stays the default at every other order;
 `GenericOdeSolverPolicy` is an explicit, off-by-default opt-in. Production dispatch is deferred to
 a follow-up capability issue, filed only if warranted (see "Decision gate" below).
 

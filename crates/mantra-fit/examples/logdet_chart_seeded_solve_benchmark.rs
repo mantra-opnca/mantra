@@ -76,6 +76,7 @@ fn method_label(method: GenericOdeSolverMethod) -> &'static str {
         GenericOdeSolverMethod::Rodas4 => "rodas4",
         // Issue #145 phase 1: not in this benchmark's `METHODS` sweep yet; see
         // `rodas4_jet_comparison.rs` for the dedicated jet-valued-vs-widened comparison.
+        GenericOdeSolverMethod::Auto => "auto",
         GenericOdeSolverMethod::Rodas4Jet => "rodas4_jet",
     }
 }

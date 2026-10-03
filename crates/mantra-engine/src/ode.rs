@@ -198,6 +198,48 @@ fn narrow_quiet_tail_growth_deadzone<Eqn: OdeEquations<T = f64>>(
     }
 }
 
+/// Issue #251: whether `error` is the typed symptom of an explicit stepper hitting stiffness, i.e.
+/// the failures `GenericOdeSolverMethod::Auto` falls back from. Anything else (a non-finite state, a
+/// validation error, a singular stage matrix of an implicit method) is not evidence that an implicit
+/// stepper would do better and propagates unchanged.
+fn is_explicit_stiffness_failure(error: &MantraError) -> bool {
+    matches!(
+        error,
+        MantraError::OdeSolverFailure {
+            kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded
+                | mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
+            ..
+        }
+    )
+}
+
+/// Resolves `GenericOdeSolverMethod::Auto` for one retry-safe solve (issue #251): runs `solve`
+/// with `Tsit45`, and with `Bdf` if that fails with [`is_explicit_stiffness_failure`]. Every other
+/// method is passed straight through, so explicit policies are bit-for-bit what they were. `solve`
+/// must be a pure function of its captured inputs; the entry points that cannot be retried (they
+/// accumulate into a caller-owned integral) reject `Auto` instead of calling this.
+fn solve_with_auto_fallback<T>(
+    method: GenericOdeSolverMethod,
+    mut solve: impl FnMut(GenericOdeSolverMethod) -> Result<T>,
+) -> Result<T> {
+    if method != GenericOdeSolverMethod::Auto {
+        return solve(method);
+    }
+    match solve(GenericOdeSolverMethod::Tsit45) {
+        Err(error) if is_explicit_stiffness_failure(&error) => solve(GenericOdeSolverMethod::Bdf),
+        other => other,
+    }
+}
+
+/// The error for a dispatch reached with an unresolved `Auto`: either a path that cannot retry (so
+/// `Auto` is unsupported there) or a caller that skipped [`solve_with_auto_fallback`].
+fn auto_method_unsupported() -> MantraError {
+    MantraError::Unsupported(
+        "GenericOdeSolverMethod::Auto is not supported by this generic_ode path (it cannot retry a          failed solve); choose bdf or tsit45 explicitly"
+            .into(),
+    )
+}
+
 /// Classifies a diffsol failure by the underlying typed error diffsol itself raised, rather than
 /// substring-matching a stringified message (issue #137 phase 3: "record singular stage-matrix
 /// and minimum-step failures as typed solver failures"). `diffsol-la`'s `LinearSolverError` family
@@ -683,6 +725,22 @@ fn solve_ode_segment(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_segment(
+                ode,
+                plan,
+                state,
+                target,
+                fixed,
+                random,
+                coordinate_of,
+                m,
+                tolerances,
+                smooth,
+            )
+        });
+    }
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1080,6 +1138,7 @@ fn solve_ode_segment(
     // `n * (1 + dimension)`: diffsol carries the state plus one sensitivity vector per parameter
     // direction internally, so the effective integrated width is not just `n`.
     let compartments = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -1310,6 +1369,21 @@ fn solve_ode_run(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_run(
+                ode,
+                plan,
+                state,
+                targets,
+                fixed,
+                random,
+                coordinate_of,
+                m,
+                tolerances,
+            )
+        });
+    }
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1621,6 +1695,7 @@ fn solve_ode_run(
     // `n * (1 + dimension)`: same accounting as `solve_ode_segment` (diffsol carries the state plus
     // one sensitivity vector per parameter direction internally).
     let extra = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -2008,6 +2083,13 @@ fn solve_ode_segment_value_only(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_segment_value_only(
+                ode, plan, state, target, fixed, random, m, tolerances, smooth,
+            )
+        });
+    }
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -2069,6 +2151,7 @@ fn solve_ode_segment_value_only(
     narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     let compartments = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -2249,6 +2332,7 @@ fn solve_ode_segment_output_integral(
         }};
     }
     let (compartments, integral) = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => drive!(problem.bdf::<LS>()),
         GenericOdeSolverMethod::Esdirk34 => drive!(problem.esdirk34::<LS>()),
         GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
@@ -2299,6 +2383,11 @@ fn solve_ode_run_value_only(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_run_value_only(ode, plan, state, targets, fixed, random, m, tolerances)
+        });
+    }
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -2484,6 +2573,7 @@ fn solve_ode_run_value_only(
     narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -3673,6 +3763,22 @@ fn solve_ode_segment_directional(
     // `None` and a transit-dosed component stays an explicit `Unsupported` there.
     transit_tangents: Option<&[(Vec<f64>, Vec<f64>)]>,
 ) -> Result<OdeState> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_segment_directional(
+                ode,
+                plan,
+                state,
+                target,
+                fixed,
+                random,
+                m,
+                tolerances,
+                forcing_gradient,
+                transit_tangents,
+            )
+        });
+    }
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -3912,6 +4018,7 @@ fn solve_ode_segment_directional(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     let compartments = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -4004,6 +4111,11 @@ fn solve_ode_run_directional(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeState>> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_run_directional(ode, plan, state, targets, fixed, random, m, tolerances)
+        });
+    }
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -4204,6 +4316,7 @@ fn solve_ode_run_directional(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -6032,6 +6145,13 @@ fn solve_ode_segment_second_order(
     order: telemetry::SolveOrder,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateSecondOrder> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_segment_second_order(
+                ode, plan, state, target, fixed, random, m, tolerances, order, smooth,
+            )
+        });
+    }
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -6388,6 +6508,7 @@ fn solve_ode_segment_second_order(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, coupling_dependencies);
     let compartments = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -6506,6 +6627,13 @@ fn solve_ode_run_second_order(
     tolerances: GenericOdeTolerances,
     order: telemetry::SolveOrder,
 ) -> Result<Vec<OdeStateSecondOrder>> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_run_second_order(
+                ode, plan, state, targets, fixed, random, m, tolerances, order,
+            )
+        });
+    }
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -6781,6 +6909,7 @@ fn solve_ode_run_second_order(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, coupling_dependencies);
     match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -8403,6 +8532,13 @@ fn solve_ode_segment_higher_order(
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateHigherOrder> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_segment_higher_order(
+                ode, plan, state, target, fixed, random, m, tolerances, smooth,
+            )
+        });
+    }
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -8661,6 +8797,7 @@ fn solve_ode_segment_higher_order(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     let compartments = match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -8784,6 +8921,11 @@ fn solve_ode_run_higher_order(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
 ) -> Result<Vec<OdeStateHigherOrder>> {
+    if method == GenericOdeSolverMethod::Auto {
+        return solve_with_auto_fallback(method, |m| {
+            solve_ode_run_higher_order(ode, plan, state, targets, fixed, random, m, tolerances)
+        });
+    }
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -8995,6 +9137,7 @@ fn solve_ode_run_higher_order(
     let _shared_block_layout_guard =
         SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     match method {
+        GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
             let mut solver = problem.bdf::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
@@ -13733,5 +13876,177 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 mantra_types::OdeSolverFailureKind::StepBudgetExceeded
             )
         );
+    }
+    // ---- Issue #251: `GenericOdeSolverMethod::Auto` and the second-order default -------------------
+
+    fn stepper_failure(kind: mantra_types::OdeSolverFailureKind) -> MantraError {
+        MantraError::OdeSolverFailure {
+            kind,
+            message: "synthetic".into(),
+        }
+    }
+
+    #[test]
+    fn auto_runs_tsit45_first_and_falls_back_to_bdf_only_on_stiffness_symptoms() {
+        use mantra_types::OdeSolverFailureKind as Kind;
+        let attempts = std::cell::RefCell::new(Vec::new());
+        let run = |failure: Option<Kind>| {
+            attempts.borrow_mut().clear();
+            let result = solve_with_auto_fallback(GenericOdeSolverMethod::Auto, |method| {
+                attempts.borrow_mut().push(method);
+                match (method, &failure) {
+                    (GenericOdeSolverMethod::Tsit45, Some(kind)) => Err(stepper_failure(*kind)),
+                    _ => Ok(method),
+                }
+            });
+            (result, attempts.borrow().clone())
+        };
+
+        // A solve the explicit stepper completes never touches bdf.
+        let (result, tried) = run(None);
+        assert_eq!(result.unwrap(), GenericOdeSolverMethod::Tsit45);
+        assert_eq!(tried, vec![GenericOdeSolverMethod::Tsit45]);
+
+        // Both typed stiffness symptoms are retried with bdf.
+        for kind in [Kind::StepBudgetExceeded, Kind::MinimumStepSizeReached] {
+            let (result, tried) = run(Some(kind));
+            assert_eq!(result.unwrap(), GenericOdeSolverMethod::Bdf, "{kind:?}");
+            assert_eq!(
+                tried,
+                vec![GenericOdeSolverMethod::Tsit45, GenericOdeSolverMethod::Bdf]
+            );
+        }
+
+        // Anything else is not evidence an implicit stepper would do better: it propagates, no retry.
+        for kind in [
+            Kind::NonlinearSolverDiverged,
+            Kind::SingularStageMatrix,
+            Kind::Other,
+        ] {
+            let (result, tried) = run(Some(kind));
+            assert!(result.is_err(), "{kind:?} must propagate");
+            assert_eq!(tried, vec![GenericOdeSolverMethod::Tsit45], "{kind:?}");
+        }
+
+        // An explicit method is passed through untouched, including its failure.
+        let mut calls = 0;
+        let explicit = solve_with_auto_fallback(GenericOdeSolverMethod::Tsit45, |method| {
+            calls += 1;
+            assert_eq!(method, GenericOdeSolverMethod::Tsit45);
+            Err::<(), _>(stepper_failure(Kind::StepBudgetExceeded))
+        });
+        assert!(explicit.is_err());
+        assert_eq!(calls, 1);
+    }
+
+    /// The reason `Auto` exists, against an independent oracle: the closed-form Lambert-W solution of
+    /// Michaelis-Menten elimination (`mantra_reference::nonlinear_ode`, no shared code with diffsol).
+    /// At the same `rtol`, the second-order solve under the shipped default must be markedly closer to
+    /// it than explicit `bdf`, in the prediction, the gradient and the Hessian; under the old
+    /// `bdf`-everywhere default the ratio is exactly 1.
+    #[test]
+    fn default_second_order_policy_is_more_accurate_than_bdf_against_the_lambert_w_oracle() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = mm_stiff_model();
+        let (vmax, km, dose) = (50.0_f64, 0.5_f64, 100.0_f64);
+        // Only records while the drug is still present: from t = 2.5 on the true amount is below 1e-19
+        // (under `atol`), where a relative error says nothing about either stepper.
+        let times = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0];
+        let subject = mm_stiff_subject(dose, &times);
+        let eta = vec![0.0];
+
+        let default_policy = GenericOdeSolverPolicy::default();
+        assert_eq!(default_policy.second_order, GenericOdeSolverMethod::Auto);
+        let bdf_policy = GenericOdeSolverPolicy {
+            second_order: GenericOdeSolverMethod::Bdf,
+            ..default_policy
+        };
+        let worst_errors = |policy: GenericOdeSolverPolicy| -> [f64; 3] {
+            let rows = simulate_subject_with_joint_second_order_sensitivities(
+                &plan, &subject, &eta, policy,
+            )
+            .unwrap();
+            assert_eq!(rows.len(), times.len());
+            let mut worst = [0.0_f64; 3];
+            for (row, &t) in rows.iter().zip(&times) {
+                let (a, [d_v, _], [[d_vv, _], _]) =
+                    mantra_reference::nonlinear_ode::michaelis_menten_state_and_second_order_sensitivity(
+                        vmax, km, dose, t,
+                    );
+                // Coordinate 0 is log(VMAX) (the eta enters VMAX_i = VMAX*exp(eta), so at eta = 0 it is
+                // the same direction): d/dlog = VMAX d/dVMAX and d2/dlog2 = VMAX^2 d2/dVMAX2 + VMAX d/dVMAX.
+                let gradient = vmax * d_v;
+                let hessian = vmax * vmax * d_vv + vmax * d_v;
+                let relative = |got: f64, want: f64| (got - want).abs() / want.abs().max(1e-9);
+                worst[0] = worst[0].max(relative(row.prediction.prediction, a));
+                worst[1] = worst[1].max(relative(row.gradient[0], gradient));
+                worst[2] = worst[2].max(relative(row.hessian[0][0], hessian));
+            }
+            worst
+        };
+        let shipped = worst_errors(default_policy);
+        let bdf = worst_errors(bdf_policy);
+        for (name, (new, old)) in ["prediction", "gradient", "hessian"]
+            .into_iter()
+            .zip(shipped.into_iter().zip(bdf))
+        {
+            assert!(
+                new < 0.25 * old,
+                "{name}: default error {new:e} should be well below bdf's {old:e}"
+            );
+        }
+    }
+
+    /// `Auto` on a genuinely stiff system: the explicit stepper cannot finish within the step budget
+    /// (so `Tsit45` alone fails with the typed symptom), and `Auto` must then return exactly what
+    /// `Bdf` returns, bit for bit, rather than fail or return the explicit stepper's partial answer.
+    #[test]
+    fn auto_second_order_falls_back_to_bdf_bitwise_on_a_stiff_system() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = stiff_linear_generic_ode_model(1.0e5, 0.5);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0]);
+        let eta = vec![0.0];
+        let with = |method: GenericOdeSolverMethod| {
+            simulate_subject_with_joint_second_order_sensitivities(
+                &plan,
+                &subject,
+                &eta,
+                GenericOdeSolverPolicy {
+                    second_order: method,
+                    ..GenericOdeSolverPolicy::default()
+                },
+            )
+        };
+
+        let explicit = with(GenericOdeSolverMethod::Tsit45);
+        assert!(
+            matches!(
+                explicit,
+                Err(MantraError::OdeSolverFailure {
+                    kind: mantra_types::OdeSolverFailureKind::StepBudgetExceeded,
+                    ..
+                })
+            ),
+            "the fixture must be stiff enough to defeat the explicit stepper, got {explicit:?}"
+        );
+
+        let bdf = with(GenericOdeSolverMethod::Bdf).unwrap();
+        let auto = with(GenericOdeSolverMethod::Auto).unwrap();
+        assert_eq!(auto.len(), bdf.len());
+        for (a, b) in auto.iter().zip(&bdf) {
+            assert_eq!(
+                a.prediction.prediction.to_bits(),
+                b.prediction.prediction.to_bits()
+            );
+            assert_eq!(a.gradient, b.gradient);
+            assert_eq!(a.hessian, b.hessian);
+        }
+    }
+
+    #[test]
+    fn auto_is_rejected_where_a_failed_solve_cannot_be_retried() {
+        let error = auto_method_unsupported();
+        assert!(matches!(error, MantraError::Unsupported(_)));
+        assert!(error.to_string().contains("Auto"));
     }
 }

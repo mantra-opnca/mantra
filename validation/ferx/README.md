@@ -26,7 +26,7 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 |---|---|---|---|---|---|---|---|---|
 | `dose_rate_mixed` | 4 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
 | `mm_oral_ode` | 3 | gated | ode_nonlinear | 4 | 52 | 52 | 0 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
-| `mm_oral_ode_default_solver` | 3 | information arm | ode_nonlinear | 4 | 52 | 26 | 26 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
+| `mm_oral_ode_default_solver` | 3 | gated | ode_nonlinear | 4 | 52 | 48 | 4 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `one_cpt_infusion` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
 | `one_cpt_iv_bolus` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
 | `oral_with_lagtime` | 3 | information arm | default | 2 | 26 | 1 | 25 | none (verbatim upstream file) |
@@ -78,6 +78,7 @@ exactly Gaussian, so the Laplace term equals the exact marginal.
 |---|---|---|---|---|---|---|---|---|
 | `dose_rate_mixed` | 8e-15 | 2e-08 | 4e-11 | 3e-09 | 8e-09 | 4e-09 | 8e-06 | 1e-05 |
 | `mm_oral_ode` | 6e-07 | 1e-08 | 1e-04 | 4e-07 | 3e-07 | 2e-08 | 9e-06 | 1e-04 |
+| `mm_oral_ode_default_solver` | 6e-07 | 1e-08 | 1e-04 | 4e-07 | 3e-07 | 2e-08 | 5e-03 | 1e-04 |
 | `one_cpt_infusion` | 1e-13 | 2e-09 | 2e-08 | 7e-10 | 4e-10 | 6e-11 | 1e-06 | 1e-05 |
 | `one_cpt_iv_bolus` | 2e-14 | 7e-10 | 1e-08 | 3e-08 | 1e-09 | 2e-09 | 2e-06 | 1e-05 |
 | `oral_with_lagtime_additive` | 4e-15 | 2e-07 | 3e-11 | 4e-08 | 2e-07 | 4e-08 | 7e-07 | 1e-04 |
@@ -168,6 +169,7 @@ the warfarin cases show how far Gauss-Newton FOCEI and higher-node AGQ sit from 
 |---|---|---|---|---|---|
 | dose_rate_mixed | perturbed_mode | -23.095395 | -23.071323 | -23.097806 | -23.100030 |
 | mm_oral_ode | perturbed_mode | 237.568240 | 238.684103 | 238.634021 | 238.632708 |
+| mm_oral_ode_default_solver | perturbed_mode | 237.568240 | 238.684103 | 238.634021 | 238.632708 |
 | one_cpt_infusion | perturbed_mode | -129.116501 | -129.021839 | -129.055821 | -129.056805 |
 | one_cpt_iv_bolus | perturbed_mode | -81.271254 | -81.290061 | -81.311393 | -81.311904 |
 | oral_with_lagtime_additive | perturbed_mode | 18.311189 | 17.066587 | 16.996630 | 16.949542 |
@@ -220,6 +222,7 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
 
 - **`ferx-cold-start-ebe-wrong-basin`** (warfarin_ss_prehistory: init_eta0, init_mode): On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect.
 - **`mantra-builtin-censored-normal-cdf-tail`** (warfarin_bloq_f25: init_eta0, perturbed_eta0; warfarin_bloq_f40: init_eta0, perturbed_eta0; warfarin_iov_bloq: init_eta0, init_mode; warfarin_iov_bloq: perturbed_eta0, perturbed_mode): MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Filed as #249. On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats.
+- **`mantra-default-higher-order-bdf-population-gradient`** (mm_oral_ode_default_solver: init_eta0, init_mode, perturbed_eta0, perturbed_mode): With MANTRA's shipped generic_ode policy (bdf, auto = tsit45 with a bdf fallback at second order; issue #251) the conditional mode, Q, score, Hessian and the objective match the tsit45-everywhere arm exactly, but the population gradient differs from FeRx by up to 2.3e-2 absolute (4.8e-3 relative). The gradient needs the third/fourth-order solve as well as the second-order one: swapping both to tsit45 reproduces the tsit45-everywhere gradient to the last digit, either one alone leaves the 4.7e-3 error, and value-only and first-order are irrelevant (validation/generic_ode_stepper_default/README.md). The default keeps bdf at higher order by decision: auto there costs about 60% more fit wall time (80 to 129 s on mm_oral_ode, 62 to 103 s on warfarin) with no change in the fitted optimum. --generic-ode-solver-higher-order auto closes the gap. The gated tsit45 arm (mm_oral_ode) passes.
 - **FeRx's n=1 "exact" Laplace total carries a documented relative proposal jitter** (`build_proposal` factors `H + diag(max(1e-6|H_ii|, 1e-10))`).
   Removing exactly that term with FeRx's own mode Hessian cuts the total-objective disagreement with MANTRA by 100-10,000x in every case
   (table below), so it is the whole gap; it also biases FeRx's chart-FD population gradient by up to 5e-4, which no step size removes. An
@@ -228,8 +231,10 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
   subject 15 at a parameter step of +0.02 in log CL with the harness at `inner_restarts = 0` (eta_Q = -2.6, Q = +929 against about -45 for the others),
   and on the SS warfarin case at the upstream init with FeRx's documented default `inner_restarts = 1` (subject 2: Q 564.49 against MANTRA's 489.04; the
   known finding below). FD stencils are therefore warm-started at MANTRA's mode; point-level mode comparisons stay cold-started with FeRx's default restarts.
-- **Default `bdf` generic_ode accuracy on Michaelis-Menten**: Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
-  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only (filed as #251).
+- **`bdf` generic_ode accuracy on Michaelis-Menten (issue #251, closed)**: with `bdf` at every order Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
+  The error enters through the second-order solve, so the shipped default now runs `auto` (`tsit45` with a `bdf` fallback) there: `mm_oral_ode_default_solver` is gated and matches the `tsit45` arm
+  (score 1e-4, Hessian 4e-8). Its population gradient still differs from FeRx by up to 4.8e-3 relative because the default keeps `bdf` at higher order
+  (known finding `mantra-default-higher-order-bdf-population-gradient`; `--generic-ode-solver-higher-order auto` closes it at about 60% more fit time). See `validation/generic_ode_stepper_default/README.md`.
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
 - **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the
@@ -286,7 +291,7 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 |---|---|---|---|
 | `dose_rate_mixed` | 1.7e-07 | 4.3e-09 | 40x |
 | `mm_oral_ode` | 4.0e-07 | 2.1e-08 | 19x |
-| `mm_oral_ode_default_solver` | 1.4e-06 | 1.0e-06 | 1x |
+| `mm_oral_ode_default_solver` | 4.0e-07 | 2.1e-08 | 19x |
 | `one_cpt_infusion` | 3.0e-07 | 6.1e-11 | 4818x |
 | `one_cpt_iv_bolus` | 6.7e-06 | 2.0e-09 | 3296x |
 | `oral_with_lagtime` | 1.0e+00 | 0.0e+00 | 9999999999990960x |
@@ -312,14 +317,14 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 
 | MANTRA stepper | point | max rel error of Q vs DOP853 | wall s (full eval) |
 |---|---|---|---|
-| bdf | init_eta0 | 4.3e-06 | 0.69 |
-| bdf | perturbed_eta0 | 4.1e-06 | 0.63 |
-| tsit45 | init_eta0 | 1.9e-08 | 1.3 |
-| tsit45 | perturbed_eta0 | 4.3e-08 | 1.3 |
-| esdirk34 | init_eta0 | 1.0e-05 | 9.2 |
-| esdirk34 | perturbed_eta0 | 1.0e-05 | 8.99 |
-| rodas4 | init_eta0 | 1.6e-07 | 68.64 |
-| rodas4 | perturbed_eta0 | 2.0e-07 | 49.02 |
+| bdf | init_eta0 | 4.3e-06 | 0.61 |
+| bdf | perturbed_eta0 | 4.1e-06 | 0.59 |
+| tsit45 | init_eta0 | 1.9e-08 | 0.89 |
+| tsit45 | perturbed_eta0 | 4.3e-08 | 0.89 |
+| esdirk34 | init_eta0 | 1.0e-05 | 5.39 |
+| esdirk34 | perturbed_eta0 | 1.0e-05 | 5.35 |
+| rodas4 | init_eta0 | 1.6e-07 | 47.17 |
+| rodas4 | perturbed_eta0 | 2.0e-07 | 46.28 |
 
 | arm | point | MANTRA Q error | FeRx Q error |
 |---|---|---|---|
@@ -327,16 +332,16 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 | mm_oral_ode | init_mode | 6.2e-07 | 7.1e-10 |
 | mm_oral_ode | perturbed_eta0 | 4.3e-08 | 4.8e-10 |
 | mm_oral_ode | perturbed_mode | 1.6e-07 | 2.8e-10 |
-| mm_oral_ode_default_solver | init_eta0 | 4.3e-06 | 4.5e-10 |
-| mm_oral_ode_default_solver | init_mode | 3.3e-05 | 7.1e-10 |
-| mm_oral_ode_default_solver | perturbed_eta0 | 4.1e-06 | 4.8e-10 |
-| mm_oral_ode_default_solver | perturbed_mode | 1.2e-05 | 2.8e-10 |
+| mm_oral_ode_default_solver | init_eta0 | 1.9e-08 | 4.5e-10 |
+| mm_oral_ode_default_solver | init_mode | 6.2e-07 | 7.1e-10 |
+| mm_oral_ode_default_solver | perturbed_eta0 | 4.3e-08 | 4.8e-10 |
+| mm_oral_ode_default_solver | perturbed_mode | 1.6e-07 | 2.8e-10 |
 
 | arm | tool | score error at mode points | Hessian error at mode points |
 |---|---|---|---|
 | mm_oral_ode | mantra | 9.9e-05 | 3.8e-08 |
 | mm_oral_ode | ferx | 2.5e-06 | 1.6e-08 |
-| mm_oral_ode_default_solver | mantra | 7.1e-03 | 3.6e-06 |
+| mm_oral_ode_default_solver | mantra | 9.9e-05 | 3.8e-08 |
 | mm_oral_ode_default_solver | ferx | 2.5e-06 | 1.6e-08 |
 
 ### FeRx chart-FD scatter on `three_cpt_iv` (basis of the `fd_noisy` class)

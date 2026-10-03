@@ -449,13 +449,13 @@ Measured speedup potential on this case, largest first:
 2. **Tolerance knob** (H6): up to ~1.8x alone, but 1.8x-2.8x more once the line search is noise-aware (section 0); shared with #251.
 3. **First-order mode search** (H4): <= ~1.3x, and a larger change to the mode search.
 4. **Derivative components out of the error norm** (H3): measured, no net gain (1.5x per iteration, 1.6x more iterations).
-5. **Different stepper** (H5): none.
+5. **Different stepper** (H5): none for speed. Issue #251 later showed it matters for *accuracy*: `second_order` now defaults to `auto` (`tsit45` with a `bdf` fallback) at no wall-time cost on these cases (`validation/generic_ode_stepper_default/README.md`).
 
 Decision gates for the user (none taken):
 
 - Whether to pursue structural tensor-access work in `HigherOrderDual`/`Grading` now.
 - Whether to pursue a narrower-width design (H2); the sweep says the obvious candidate does not pay at this dimension.
-- Whether to add the tolerance knob under #251 and what default.
+- Whether to add the tolerance knob under #251 and what default. (Decided: the knob landed with default 1e-8/1e-10 unchanged; the stepper question of #251 is closed in `validation/generic_ode_stepper_default/README.md`.)
 
 Not done: `rodas4`/`rodas4_jet` RHS and Jacobian counters (they would not change the ranking) and a middle H3
 setting (finite loose derivative `atol`).

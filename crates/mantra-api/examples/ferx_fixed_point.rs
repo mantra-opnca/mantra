@@ -58,16 +58,18 @@ fn main() {
     let population = compile_event_document(&document).expect("compile events");
 
     let mut policy = RuntimePolicy::default();
-    // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4|rodas4_jet applies one stepper at every derivative order.
+    // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4|rodas4_jet applies one stepper at every derivative order;
+    // MANTRA_ODE_SOLVER_{VALUE_ONLY,FIRST_ORDER,SECOND_ORDER,HIGHER_ORDER} then override a single order (issue #251).
+    let parse_method = |name: &str| match name {
+        "bdf" => GenericOdeSolverMethod::Bdf,
+        "tsit45" => GenericOdeSolverMethod::Tsit45,
+        "esdirk34" => GenericOdeSolverMethod::Esdirk34,
+        "rodas4" => GenericOdeSolverMethod::Rodas4,
+        "rodas4_jet" => GenericOdeSolverMethod::Rodas4Jet,
+        other => panic!("unknown stepper {other}"),
+    };
     if let Ok(name) = std::env::var("MANTRA_ODE_SOLVER") {
-        let method = match name.as_str() {
-            "bdf" => GenericOdeSolverMethod::Bdf,
-            "tsit45" => GenericOdeSolverMethod::Tsit45,
-            "esdirk34" => GenericOdeSolverMethod::Esdirk34,
-            "rodas4" => GenericOdeSolverMethod::Rodas4,
-            "rodas4_jet" => GenericOdeSolverMethod::Rodas4Jet,
-            other => panic!("unknown MANTRA_ODE_SOLVER {other}"),
-        };
+        let method = parse_method(&name);
         policy.generic_ode_solver = GenericOdeSolverPolicy {
             value_only: method,
             first_order: method,
@@ -75,6 +77,28 @@ fn main() {
             higher_order: method,
             ..GenericOdeSolverPolicy::default()
         };
+    }
+    for (variable, target) in [
+        (
+            "MANTRA_ODE_SOLVER_VALUE_ONLY",
+            &mut policy.generic_ode_solver.value_only,
+        ),
+        (
+            "MANTRA_ODE_SOLVER_FIRST_ORDER",
+            &mut policy.generic_ode_solver.first_order,
+        ),
+        (
+            "MANTRA_ODE_SOLVER_SECOND_ORDER",
+            &mut policy.generic_ode_solver.second_order,
+        ),
+        (
+            "MANTRA_ODE_SOLVER_HIGHER_ORDER",
+            &mut policy.generic_ode_solver.higher_order,
+        ),
+    ] {
+        if let Ok(name) = std::env::var(variable) {
+            *target = parse_method(&name);
+        }
     }
     // MANTRA_ODE_RTOL / MANTRA_ODE_ATOL override the generic_ode integrator tolerances (issue #251).
     for (variable, target) in [

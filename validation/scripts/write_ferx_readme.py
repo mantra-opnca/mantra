@@ -230,8 +230,10 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
   subject 15 at a parameter step of +0.02 in log CL with the harness at `inner_restarts = 0` (eta_Q = -2.6, Q = +929 against about -45 for the others),
   and on the SS warfarin case at the upstream init with FeRx's documented default `inner_restarts = 1` (subject 2: Q 564.49 against MANTRA's 489.04; the
   known finding below). FD stencils are therefore warm-started at MANTRA's mode; point-level mode comparisons stay cold-started with FeRx's default restarts.
-- **Default `bdf` generic_ode accuracy on Michaelis-Menten**: Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
-  `tsit45` is 100-200x more accurate at about twice the cost, so the gated MM arm uses it and the default arm is information only (filed as #251).
+- **`bdf` generic_ode accuracy on Michaelis-Menten (issue #251, closed)**: with `bdf` at every order Q is off by up to 3.3e-5 relative and the reported mode has a true score of 7e-3 (tables below).
+  The error enters through the second-order solve, so the shipped default now runs `auto` (`tsit45` with a `bdf` fallback) there: `mm_oral_ode_default_solver` is gated and matches the `tsit45` arm
+  (score 1e-4, Hessian 4e-8). Its population gradient still differs from FeRx by up to 4.8e-3 relative because the default keeps `bdf` at higher order
+  (known finding `mantra-default-higher-order-bdf-population-gradient`; `--generic-ode-solver-higher-order auto` closes it at about 60% more fit time). See `validation/generic_ode_stepper_default/README.md`.
 - **Nonsmooth lag**: with an individual lag the prediction `(t - lag)+` has a kink at `lag = t_obs`; at the upstream init (lag 0.5, eta 0, obs at 0.5) the
   comparison point sits on it, so the gated lag case moves it to 0.55 and shrinks the chart-FD stencil to stay inside the 2.4% distance of the nearest mode to a kink.
 - **Proportional error with pre-lag predictions of exactly 0 is singular**: MANTRA refuses to evaluate (non-positive-definite log-det), FeRx floors the

@@ -50,7 +50,14 @@ evaluated through an error-controlled integrator, so it is only resolved to abou
 `RuntimePolicy::generic_ode_solver.tolerances` value every solve at every derivative order runs at,
 default `rtol = 1e-8`, `atol = 1e-10`, issue #251; the CLI flags are `--generic-ode-rtol` and
 `--generic-ode-atol`, validated to `0 < rtol <= 1e-2` and `atol > 0`, and loosening them is an explicit
-accuracy trade measured in `validation/generic_ode_speed/README.md`). `eta_tolerance` is an absolute gradient norm, so near the mode the
+accuracy trade measured in `validation/generic_ode_speed/README.md`). The stepper is a per-order
+policy field (`RuntimePolicy::generic_ode_solver`): `bdf` at value-only, first and higher order and
+`auto` at second order, where `auto` runs `tsit45` and falls back to `bdf` on a typed stiffness failure
+(`StepBudgetExceeded`, `MinimumStepSizeReached`). The conditional mode's solver error enters through the
+second-order solve and `bdf`'s error per `rtol` is about 100x `tsit45`'s on non-stiff models, so this closes
+issue #251's accuracy gap at no wall-time cost; `validation/generic_ode_stepper_default/README.md` has the
+evidence, the stiffness limits and the one known remainder (the population gradient needs `higher_order = auto`
+too, a 60% fit-time cost left to the caller). `eta_tolerance` is an absolute gradient norm, so near the mode the
 Armijo test of `DampedNewton`/`FisherScoring`'s line search cannot be decided: the predicted decrease is
 below what the objective can show, and each retry costs a whole-subject solve. When the predicted decrease
 is below the floor the line search therefore takes the full Newton step without evaluating the objective, and

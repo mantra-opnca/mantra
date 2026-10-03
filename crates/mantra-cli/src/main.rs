@@ -23,10 +23,10 @@ struct Cli {
     /// in a run bundle. Applies to whichever subcommand is run.
     #[arg(long, global = true, value_name = "PATH")]
     solver_telemetry: Option<PathBuf>,
-    /// Override the `generic_ode` solver method for value-only solves (issue #137 research
-    /// spike): `bdf` (default), `tsit45`, `esdirk34`, or `rodas4`. An explicit, off-by-default
-    /// research policy — omitting this flag preserves today's validated `bdf`-everywhere
-    /// behavior exactly.
+    /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
+    /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
+    /// `tsit45`, `esdirk34`, `rodas4`, or `rodas4_jet` (not at value-only). Omitting a
+    /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_value_only: Option<String>,
     /// Override the `generic_ode` solver method for first-order (native sensitivity) solves.
@@ -56,33 +56,37 @@ struct Cli {
 fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolverMethod> {
     match value.to_ascii_lowercase().as_str() {
         "bdf" => Ok(model::GenericOdeSolverMethod::Bdf),
+        "auto" => Ok(model::GenericOdeSolverMethod::Auto),
         "tsit45" => Ok(model::GenericOdeSolverMethod::Tsit45),
         "esdirk34" => Ok(model::GenericOdeSolverMethod::Esdirk34),
         "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
         "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
         other => anyhow::bail!(
-            "unrecognized generic_ode solver method '{other}' (expected bdf, tsit45, esdirk34, \
-             rodas4, or rodas4_jet)"
+            "unrecognized generic_ode solver method '{other}' (expected bdf, auto, tsit45, \
+             esdirk34, rodas4, or rodas4_jet)"
         ),
     }
 }
 
 /// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
-/// `--generic-ode-solver-*` overrides, defaulting every unspecified order to `Bdf` (issue #137:
-/// solver choice starts as an explicit research policy, never an automatic default).
+/// `--generic-ode-solver-*` overrides; an order with no flag keeps the policy default for that order
+/// (`bdf`, except `auto` at second order, issue #251).
 fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolverPolicy> {
-    let resolve = |value: &Option<String>| -> Result<model::GenericOdeSolverMethod> {
+    let defaults = model::GenericOdeSolverPolicy::default();
+    let resolve = |value: &Option<String>,
+                   default: model::GenericOdeSolverMethod|
+     -> Result<model::GenericOdeSolverMethod> {
         value
             .as_deref()
             .map(parse_generic_ode_solver_method)
             .transpose()
-            .map(Option::unwrap_or_default)
+            .map(|method| method.unwrap_or(default))
     };
     Ok(model::GenericOdeSolverPolicy {
-        value_only: resolve(&cli.generic_ode_solver_value_only)?,
-        first_order: resolve(&cli.generic_ode_solver_first_order)?,
-        second_order: resolve(&cli.generic_ode_solver_second_order)?,
-        higher_order: resolve(&cli.generic_ode_solver_higher_order)?,
+        value_only: resolve(&cli.generic_ode_solver_value_only, defaults.value_only)?,
+        first_order: resolve(&cli.generic_ode_solver_first_order, defaults.first_order)?,
+        second_order: resolve(&cli.generic_ode_solver_second_order, defaults.second_order)?,
+        higher_order: resolve(&cli.generic_ode_solver_higher_order, defaults.higher_order)?,
         tolerances: {
             let defaults = model::GenericOdeTolerances::default();
             let tolerances = model::GenericOdeTolerances {
@@ -4056,6 +4060,38 @@ mod tests {
             .find(|(candidate, _)| *candidate == name)
             .unwrap()
             .1
+    }
+
+    #[test]
+    fn omitted_generic_ode_solver_flags_keep_the_per_order_default() {
+        // Issue #251: an order with no flag must keep the policy default (`auto` at second order), not be
+        // overwritten with `bdf`; a flag overrides only its own order.
+        let defaults = model::GenericOdeSolverPolicy::default();
+        let none = Cli::try_parse_from(["mantra", "schema"]).unwrap();
+        assert_eq!(generic_ode_solver_policy_from_cli(&none).unwrap(), defaults);
+        assert_eq!(defaults.second_order, model::GenericOdeSolverMethod::Auto);
+
+        let bdf_second = Cli::try_parse_from([
+            "mantra",
+            "--generic-ode-solver-second-order",
+            "bdf",
+            "schema",
+        ])
+        .unwrap();
+        let policy = generic_ode_solver_policy_from_cli(&bdf_second).unwrap();
+        assert_eq!(policy.second_order, model::GenericOdeSolverMethod::Bdf);
+        assert_eq!(policy.first_order, defaults.first_order);
+
+        let auto_value = Cli::try_parse_from([
+            "mantra",
+            "--generic-ode-solver-value-only",
+            "auto",
+            "schema",
+        ])
+        .unwrap();
+        let policy = generic_ode_solver_policy_from_cli(&auto_value).unwrap();
+        assert_eq!(policy.value_only, model::GenericOdeSolverMethod::Auto);
+        assert_eq!(policy.second_order, model::GenericOdeSolverMethod::Auto);
     }
 
     #[test]

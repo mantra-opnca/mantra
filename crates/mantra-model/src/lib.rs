@@ -21354,22 +21354,36 @@ pub enum OccasionLatentTreatmentMode {
 }
 
 /// Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used
-/// for one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the default and
-/// the most thoroughly exercised variant; `Rodas4Jet` (issue #145) is a production-supported
+/// for one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,
+/// universally applicable method and the default at every order except `second_order`; `Auto`
+/// (issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported
 /// opt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent
 /// closed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably
-/// faster than the existing `Rodas4` on wide-augmented-carrier fixtures, but still not the
-/// default: `bdf` remains the conservative, universally-applicable choice.
-/// `Tsit45`/`Esdirk34`/`Rodas4` remain experimental research-policy choices for comparing
+/// faster than the existing `Rodas4` on wide-augmented-carrier fixtures.
+/// `Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing
 /// stiffness/derivative-order behavior against `bdf`. This is deliberately distinct from
 /// `EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the
 /// inner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model
 /// itself.
+///
+/// `Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed
+/// stiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),
+/// re-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs
+/// always take the same path, and a non-stiffness failure (a non-finite state, say) propagates
+/// unchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x
+/// `tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order
+/// solve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).
+/// A stiff model pays for the failed explicit attempt before falling back. Supported at
+/// `value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot
+/// be retried (window integrals, output integrals) reject it explicitly, and the checkpointed
+/// adjoint still requires `bdf` at `first_order`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum GenericOdeSolverMethod {
     #[default]
     Bdf,
+    /// Issue #251: `Tsit45`, falling back to `Bdf` on a typed stiffness failure. See the type docs.
+    Auto,
     Tsit45,
     Esdirk34,
     Rodas4,
@@ -21393,24 +21407,43 @@ pub enum GenericOdeSolverMethod {
 /// systems need not share the same stiffness characteristics — e.g. a non-stiff physical model's
 /// second-order augmented system can still be effectively stiff. Field names mirror
 /// `mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so
-/// the mapping from policy to call site is unambiguous. Every field defaults to `Bdf`, so this
-/// policy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver
-/// choice starts as an explicit research policy, never an automatic default, per the issue's own
-/// decision-gate framing.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+/// the mapping from policy to call site is unambiguous.
+///
+/// Defaults (issue #251): `bdf` at `value_only`, `first_order` and `higher_order`, and `auto`
+/// (`tsit45` with a `bdf` fallback) at `second_order`. The measurement behind it
+/// (`validation/generic_ode_stepper_default/README.md`): every bit of the conditional mode's
+/// solver error comes from the second-order solve, and `tsit45` there is more accurate at the same
+/// `rtol` and no slower on non-stiff models, while the other orders show no such gain.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GenericOdeSolverPolicy {
     #[serde(default)]
     pub value_only: GenericOdeSolverMethod,
     #[serde(default)]
     pub first_order: GenericOdeSolverMethod,
-    #[serde(default)]
+    #[serde(default = "default_second_order_method")]
     pub second_order: GenericOdeSolverMethod,
     #[serde(default)]
     pub higher_order: GenericOdeSolverMethod,
     /// Error tolerances every `generic_ode` solve runs at (issue #251, #253).
     #[serde(default)]
     pub tolerances: GenericOdeTolerances,
+}
+
+fn default_second_order_method() -> GenericOdeSolverMethod {
+    GenericOdeSolverMethod::Auto
+}
+
+impl Default for GenericOdeSolverPolicy {
+    fn default() -> Self {
+        Self {
+            value_only: GenericOdeSolverMethod::Bdf,
+            first_order: GenericOdeSolverMethod::Bdf,
+            second_order: default_second_order_method(),
+            higher_order: GenericOdeSolverMethod::Bdf,
+            tolerances: GenericOdeTolerances::default(),
+        }
+    }
 }
 
 /// Relative and absolute error tolerances of the `generic_ode` integrator, shared by every solve
@@ -21971,6 +22004,26 @@ mod tests {
         let embedded = local.embed(&[1, 3, 4], 6);
         assert_eq!(embedded.value, 3.5);
         assert_eq!(embedded.derivatives, vec![0.0, 1.0, 0.0, 2.0, 3.0, 0.0]);
+    }
+
+    #[test]
+    fn generic_ode_solver_policy_defaults_to_auto_at_second_order_only() {
+        // Issue #251: the second-order solve is where solver error reaches the conditional mode, so it
+        // alone defaults to `tsit45` with a `bdf` fallback; every other order stays `bdf`.
+        let default = GenericOdeSolverPolicy::default();
+        assert_eq!(default.value_only, GenericOdeSolverMethod::Bdf);
+        assert_eq!(default.first_order, GenericOdeSolverMethod::Bdf);
+        assert_eq!(default.second_order, GenericOdeSolverMethod::Auto);
+        assert_eq!(default.higher_order, GenericOdeSolverMethod::Bdf);
+        // An omitted field takes the same per-order default through serde, so an old policy document
+        // and `Default` agree; an explicit value is honored.
+        let from_empty: GenericOdeSolverPolicy = serde_json::from_str("{}").unwrap();
+        assert_eq!(from_empty, default);
+        let explicit: GenericOdeSolverPolicy =
+            serde_json::from_str(r#"{"second_order": "bdf", "value_only": "auto"}"#).unwrap();
+        assert_eq!(explicit.second_order, GenericOdeSolverMethod::Bdf);
+        assert_eq!(explicit.value_only, GenericOdeSolverMethod::Auto);
+        assert_eq!(explicit.first_order, GenericOdeSolverMethod::Bdf);
     }
 
     #[test]
