@@ -1115,5 +1115,23 @@ generic-ode-mode-search baseline case='warfarin_ode_laplace':
 generic-ode-width-sweep:
     cargo run --release -p mantra-fit --example higher_order_width_sweep_benchmark
 
+# Issue #251: accuracy and cost of every generic_ode stepper (stepper default). On-demand: the grid is ~40 min cold
+# (stiff rungs hit per-arm caps) and the fit-cost run ~25 min; neither is part of `just validation`.
+generic-ode-stepper-grid:
+    cargo build --release -p mantra-api --example generic_ode_stepper_grid
+    python3 validation/scripts/generic_ode_stepper_grid.py .
+
+generic-ode-mode-accuracy:
+    cargo build --release -p mantra-api --example ferx_fixed_point
+    python3 validation/scripts/generic_ode_mode_accuracy.py .
+
+generic-ode-stepper-fit-cost:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/generic_ode_stepper_fit_cost.py .
+
+generic-ode-stepper-default-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_generic_ode_stepper_default.py .
+    python3 validation/scripts/write_generic_ode_stepper_default_readme.py .
+
 generic-ode-speed-plots:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_speed_plots.py .

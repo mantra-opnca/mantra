@@ -1,0 +1,151 @@
+{
+ "reference_arm": "tsit45_all_orders_rtol_1e-10",
+ "optimizer": "rtr",
+ "threads": 1,
+ "rows": [
+  {
+   "case": "mm_oral_ode",
+   "arm": "default",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 79.415185667,
+   "iterations": 21,
+   "objective": -59.4788121883171,
+   "max_rel_parameter_deviation_vs_reference": 1.4630222254608012e-06,
+   "objective_minus_reference": -2.9689925895581837e-07
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "bdf_everywhere",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 79.578156583,
+   "iterations": 21,
+   "objective": -59.478821420459994,
+   "max_rel_parameter_deviation_vs_reference": 0.0003455387062104554,
+   "objective_minus_reference": -9.529042152678358e-06
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "bdf_rtol_1e-10",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 152.523880291,
+   "iterations": 21,
+   "objective": -59.47881217808447,
+   "max_rel_parameter_deviation_vs_reference": 1.0320795392899466e-05,
+   "objective_minus_reference": -2.866666264367268e-07
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "auto_second_and_higher",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 127.09031216699998,
+   "iterations": 21,
+   "objective": -59.47881218831719,
+   "max_rel_parameter_deviation_vs_reference": 1.4625205817665373e-06,
+   "objective_minus_reference": -2.96899351326374e-07
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "tsit45_all_orders",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 136.04221275000003,
+   "iterations": 21,
+   "objective": -59.47881218831791,
+   "max_rel_parameter_deviation_vs_reference": 1.462535676179286e-06,
+   "objective_minus_reference": -2.9690006897453713e-07
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "tsit45_all_orders_rtol_1e-10",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 316.39115241600007,
+   "iterations": 21,
+   "objective": -59.47881189141784,
+   "max_rel_parameter_deviation_vs_reference": 0.0,
+   "objective_minus_reference": 0.0
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "default",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 60.912250208000046,
+   "iterations": 28,
+   "objective": -43.37273693245484,
+   "max_rel_parameter_deviation_vs_reference": 6.523716456523147e-08,
+   "objective_minus_reference": 2.5809178794133913e-08
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "bdf_everywhere",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 61.57714129200008,
+   "iterations": 28,
+   "objective": -43.37273823202278,
+   "max_rel_parameter_deviation_vs_reference": 3.191346356998469e-07,
+   "objective_minus_reference": -1.2737587624656044e-06
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "bdf_rtol_1e-10",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 108.35687441699997,
+   "iterations": 28,
+   "objective": -43.37273700230799,
+   "max_rel_parameter_deviation_vs_reference": 2.0771524761011722e-08,
+   "objective_minus_reference": -4.404397202506516e-08
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "auto_second_and_higher",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 101.80666350000001,
+   "iterations": 28,
+   "objective": -43.372736932401224,
+   "max_rel_parameter_deviation_vs_reference": 1.0144500432710916e-07,
+   "objective_minus_reference": 2.586279634897437e-08
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "tsit45_all_orders",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 107.23710120800001,
+   "iterations": 28,
+   "objective": -43.372736932454714,
+   "max_rel_parameter_deviation_vs_reference": 6.523814772784884e-08,
+   "objective_minus_reference": 2.580930669182635e-08
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "tsit45_all_orders_rtol_1e-10",
+   "optimizer": "rtr",
+   "failed": false,
+   "converged": true,
+   "wall_seconds": 247.95976725000003,
+   "iterations": 28,
+   "objective": -43.37273695826402,
+   "max_rel_parameter_deviation_vs_reference": 0.0,
+   "objective_minus_reference": 0.0
+  }
+ ]
+}
