@@ -355,6 +355,14 @@ impl Grading {
         block_offset + theta_rank * self.eta_len(dim, order - g) + eta_rank
     }
 
+    /// The position of the sorted multi-index `sorted_idx` in this grading's packed storage of
+    /// its own order -- the offset `Tensor3`/`Tensor4` indexing resolves, for a caller (such as
+    /// the ODE state packer) that reuses one index list many times and so computes it once.
+    /// Panics, like indexing, on a slot this grading drops.
+    pub fn packed_offset(&self, sorted_idx: &[usize], dim: usize) -> usize {
+        self.offset(sorted_idx, dim)
+    }
+
     /// The number of retained canonical multi-indices of the given `order` over `0..dim` under
     /// this grading — the packed storage length `Tensor3`/`Tensor4::zeros` must allocate. Equals
     /// `symmetric_len(dim, order)` whenever `max_theta_degree >= order` (nothing dropped), by the
@@ -526,6 +534,231 @@ pub fn retained_indices_order4(dim: usize, grading: Grading) -> Rc<Vec<[usize; 4
         );
         *cache = Some(((dim, grading), value.clone()));
         value
+    })
+}
+
+/// A packed read location in a `HigherOrderDual`: the derivative order in the top three bits
+/// (0 = value, 1 = `d1`, 2 = dense `d2`, 3 = packed `d3`, 4 = packed `d4`) and the position in
+/// that order's flat buffer below. Resolving a slot is a shift and a match; it never sorts,
+/// ranks or calls `binomial`.
+pub type Slot = u32;
+
+const SLOT_ORDER_SHIFT: u32 = 29;
+const SLOT_OFFSET_MASK: u32 = (1 << SLOT_ORDER_SHIFT) - 1;
+
+fn pack_slot(order: usize, offset: usize) -> Slot {
+    assert!(
+        offset <= SLOT_OFFSET_MASK as usize,
+        "product plan slot offset overflow"
+    );
+    ((order as u32) << SLOT_ORDER_SHIFT) | offset as u32
+}
+
+pub fn slot_order(slot: Slot) -> u32 {
+    slot >> SLOT_ORDER_SHIFT
+}
+
+pub fn slot_offset(slot: Slot) -> usize {
+    (slot & SLOT_OFFSET_MASK) as usize
+}
+
+/// The packed-storage location of the entry at sorted multi-index `sorted` (order 0..=4) of an
+/// operand whose `d3`/`d4` tensors carry `grading3`/`grading4` and whose coordinate dimension
+/// is `dim`. This is exactly the location `HigherOrderDual`'s own indexing resolves, computed
+/// once so a plan can replay it.
+fn operand_slot(sorted: &[usize], dim: usize, grading3: Grading, grading4: Grading) -> Slot {
+    match sorted.len() {
+        0 => pack_slot(0, 0),
+        1 => pack_slot(1, sorted[0]),
+        2 => pack_slot(2, sorted[0] * dim + sorted[1]),
+        3 => pack_slot(3, grading3.offset(sorted, dim)),
+        4 => pack_slot(4, grading4.offset(sorted, dim)),
+        _ => unreachable!("HigherOrderDual only supports orders 0..=4"),
+    }
+}
+
+/// The identity of one [`LeibnizPlan`]: everything its slot locations depend on. `f`/`g` are
+/// the two operands' `d3`/`d4` gradings and `result` is the grading of the tensor written
+/// (the effective one, which differs from `f`'s only when a dense literal is multiplied by a
+/// graded dual).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeibnizPlanKey {
+    pub dim: usize,
+    pub order: usize,
+    pub f3: Grading,
+    pub f4: Grading,
+    pub g3: Grading,
+    pub g4: Grading,
+    pub result: Grading,
+}
+
+/// Every retained order-`order` (3 or 4) index of the result grading, in the iteration order of
+/// `retained_indices_order3/4`, with the slots `leibniz_sum` reads for it. Entry `n` owns
+/// `terms[n * stride .. (n + 1) * stride]` (`stride = 2^order`), one `(f_slot, g_slot)` pair per
+/// subset mask in ascending mask order, so a plan replays `leibniz_sum`'s arithmetic term for
+/// term and in the same order. `out[n]` is where the product is written in the result tensor and
+/// `numerator[n]` is the same index's slot in the (possibly differently graded) left operand,
+/// which `divide_owned` reads.
+#[derive(Debug)]
+pub struct LeibnizPlan {
+    pub stride: usize,
+    pub out: Vec<u32>,
+    pub numerator: Vec<u32>,
+    pub terms: Vec<(Slot, Slot)>,
+}
+
+impl LeibnizPlan {
+    fn build(key: LeibnizPlanKey) -> Self {
+        let stride = 1usize << key.order;
+        let indices: Vec<Vec<usize>> = match key.order {
+            3 => retained_indices_order3(key.dim, key.result)
+                .iter()
+                .map(|idx| idx.to_vec())
+                .collect(),
+            4 => retained_indices_order4(key.dim, key.result)
+                .iter()
+                .map(|idx| idx.to_vec())
+                .collect(),
+            _ => unreachable!("Leibniz plans cover orders 3 and 4"),
+        };
+        let mut out = Vec::with_capacity(indices.len());
+        let mut numerator = Vec::with_capacity(indices.len());
+        let mut terms = Vec::with_capacity(indices.len() * stride);
+        for idx in &indices {
+            let own = if key.order == 3 { key.f3 } else { key.f4 };
+            out.push(key.result.offset(idx, key.dim) as u32);
+            numerator.push(own.offset(idx, key.dim) as u32);
+            for mask in 0..stride {
+                let mut f_idx = [0usize; 4];
+                let mut f_len = 0;
+                let mut g_idx = [0usize; 4];
+                let mut g_len = 0;
+                for (position, &direction) in idx.iter().enumerate() {
+                    if (mask >> position) & 1 == 1 {
+                        f_idx[f_len] = direction;
+                        f_len += 1;
+                    } else {
+                        g_idx[g_len] = direction;
+                        g_len += 1;
+                    }
+                }
+                terms.push((
+                    operand_slot(&f_idx[..f_len], key.dim, key.f3, key.f4),
+                    operand_slot(&g_idx[..g_len], key.dim, key.g3, key.g4),
+                ));
+            }
+        }
+        LeibnizPlan {
+            stride,
+            out,
+            numerator,
+            terms,
+        }
+    }
+}
+
+type PlanCache = Vec<(LeibnizPlanKey, Rc<LeibnizPlan>)>;
+
+/// How many distinct plans a thread keeps. One `generic_ode` solve alternates between a handful
+/// of operand-grading combinations (graded x graded, graded x dense literal, and each at two
+/// orders), so the single-slot cache the index lists use would thrash here; an exhaustive
+/// most-recently-used scan over a few entries compares small keys, never hashes.
+const PLAN_CACHE_CAPACITY: usize = 8;
+
+thread_local! {
+    static PLAN_CACHE: RefCell<PlanCache> = const { RefCell::new(Vec::new()) };
+}
+
+/// The memoized [`LeibnizPlan`] for `key`, built on first use. Per-thread, so it cannot affect
+/// cross-thread bitwise invariance.
+pub fn leibniz_plan(key: LeibnizPlanKey) -> Rc<LeibnizPlan> {
+    PLAN_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
+            if position != 0 {
+                let entry = cache.remove(position);
+                cache.insert(0, entry);
+            }
+            return cache[0].1.clone();
+        }
+        let plan = Rc::new(LeibnizPlan::build(key));
+        if cache.len() == PLAN_CACHE_CAPACITY {
+            cache.pop();
+        }
+        cache.insert(0, (key, plan.clone()));
+        plan
+    })
+}
+
+/// The identity of one [`ComposePlan`]: a scalar composition reads and writes the retained
+/// order-`order` (3 or 4) slots of one dual, plus (at order 4) four sub-triples of each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComposePlanKey {
+    pub dim: usize,
+    pub order: usize,
+    pub g3: Grading,
+    pub g4: Grading,
+}
+
+/// Packed offsets for `compose_scalar_owned`, one entry per retained index in
+/// `retained_indices_order{3,4}` order: `own[n]` is the index's slot in the order-`order`
+/// tensor and, at order 4 only, `triples[n]` the `d3` slots of its sub-triples
+/// `[ijk, ijl, ikl, jkl]` (all retained, by the down-set property).
+#[derive(Debug)]
+pub struct ComposePlan {
+    pub own: Vec<u32>,
+    pub triples: Vec<[u32; 4]>,
+}
+
+impl ComposePlan {
+    fn build(key: ComposePlanKey) -> Self {
+        match key.order {
+            3 => ComposePlan {
+                own: retained_indices_order3(key.dim, key.g3)
+                    .iter()
+                    .map(|idx| key.g3.offset(idx, key.dim) as u32)
+                    .collect(),
+                triples: Vec::new(),
+            },
+            4 => {
+                let indices = retained_indices_order4(key.dim, key.g4);
+                let mut own = Vec::with_capacity(indices.len());
+                let mut triples = Vec::with_capacity(indices.len());
+                for &[i, j, k, l] in indices.iter() {
+                    own.push(key.g4.offset(&[i, j, k, l], key.dim) as u32);
+                    let at = |t: [usize; 3]| key.g3.offset(&t, key.dim) as u32;
+                    triples.push([at([i, j, k]), at([i, j, l]), at([i, k, l]), at([j, k, l])]);
+                }
+                ComposePlan { own, triples }
+            }
+            _ => unreachable!("compose plans cover orders 3 and 4"),
+        }
+    }
+}
+
+type ComposeCache = Vec<(ComposePlanKey, Rc<ComposePlan>)>;
+
+thread_local! {
+    static COMPOSE_CACHE: RefCell<ComposeCache> = const { RefCell::new(Vec::new()) };
+}
+
+/// The memoized [`ComposePlan`] for `key` (same most-recently-used scan as [`leibniz_plan`]).
+pub fn compose_plan(key: ComposePlanKey) -> Rc<ComposePlan> {
+    COMPOSE_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(position) = cache.iter().position(|(k, _)| *k == key) {
+            if position != 0 {
+                let entry = cache.remove(position);
+                cache.insert(0, entry);
+            }
+            return cache[0].1.clone();
+        }
+        let plan = Rc::new(ComposePlan::build(key));
+        if cache.len() == PLAN_CACHE_CAPACITY {
+            cache.pop();
+        }
+        cache.insert(0, (key, plan.clone()));
+        plan
     })
 }
 

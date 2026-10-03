@@ -1,0 +1,83 @@
+{
+  "case": "warfarin_ode_laplace",
+  "threads": 1,
+  "rows": [
+    {
+      "arm": "baseline rtr",
+      "failed": false,
+      "wall_seconds": 61.87631675,
+      "iterations": 28,
+      "converged": true,
+      "objective": -43.37273693245484,
+      "gradient_backend": "full_implicit_closure",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 1170,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 1928,
+        "first": 880,
+        "second": 2582,
+        "higher": 290
+      }
+    },
+    {
+      "arm": "rtr",
+      "failed": false,
+      "wall_seconds": 18.286592000000002,
+      "iterations": 28,
+      "converged": true,
+      "objective": -43.37273693245484,
+      "gradient_backend": "full_implicit_closure",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 1170,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 1928,
+        "first": 880,
+        "second": 2582,
+        "higher": 290
+      }
+    },
+    {
+      "arm": "baseline lbfgs+adjoint",
+      "failed": false,
+      "wall_seconds": 13.659058167,
+      "iterations": 39,
+      "converged": true,
+      "objective": -43.372736943257195,
+      "gradient_backend": "implicit_adjoint",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 904,
+      "mode_searches_unconverged": 4,
+      "solves_by_order": {
+        "value": 3865,
+        "first": 10,
+        "second": 2957,
+        "higher": 390
+      }
+    },
+    {
+      "arm": "lbfgs+adjoint",
+      "failed": false,
+      "wall_seconds": 9.167976583000002,
+      "iterations": 39,
+      "converged": true,
+      "objective": -43.372736943257195,
+      "gradient_backend": "implicit_adjoint",
+      "max_rel_param_dev_vs_reference": 2.4829769466821286e-05,
+      "objective_shift_vs_reference": -1.0802352790051373e-08,
+      "mode_searches": 904,
+      "mode_searches_unconverged": 4,
+      "solves_by_order": {
+        "value": 3865,
+        "first": 10,
+        "second": 2957,
+        "higher": 390
+      }
+    }
+  ],
+  "commit_note": "stage 1 of issue #254: jet product plans; baseline = e31d099e release binary, same machine"
+}

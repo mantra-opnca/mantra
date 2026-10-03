@@ -1,0 +1,45 @@
+{
+  "case": "mm_oral_ode",
+  "threads": 1,
+  "rows": [
+    {
+      "arm": "baseline rtr",
+      "failed": false,
+      "wall_seconds": 80.0872535,
+      "iterations": 21,
+      "converged": true,
+      "objective": -59.4788121883171,
+      "gradient_backend": "full_implicit_closure",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 1780,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 3794,
+        "first": 1340,
+        "second": 4233,
+        "higher": 440
+      }
+    },
+    {
+      "arm": "rtr",
+      "failed": false,
+      "wall_seconds": 29.746306165999997,
+      "iterations": 21,
+      "converged": true,
+      "objective": -59.4788121883171,
+      "gradient_backend": "full_implicit_closure",
+      "max_rel_param_dev_vs_reference": 0.0,
+      "objective_shift_vs_reference": 0.0,
+      "mode_searches": 1780,
+      "mode_searches_unconverged": 0,
+      "solves_by_order": {
+        "value": 3794,
+        "first": 1340,
+        "second": 4233,
+        "higher": 440
+      }
+    }
+  ],
+  "commit_note": "stage 1 of issue #254: jet product plans; baseline = e31d099e release binary, same machine"
+}

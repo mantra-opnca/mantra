@@ -8411,6 +8411,11 @@ struct SymmetricIndex {
     order4: Rc<Vec<[usize; 4]>>,
     d3_grading: Grading,
     d4_grading: Grading,
+    /// `order3[slot]`'s position in a `Tensor3` of `d3_grading`, so `pack`/`unpack` (run on every
+    /// right-hand-side evaluation) move values by position instead of re-deriving each packed
+    /// offset from its multi-index.
+    order3_offsets: Vec<usize>,
+    order4_offsets: Vec<usize>,
 }
 
 impl SymmetricIndex {
@@ -8426,6 +8431,15 @@ impl SymmetricIndex {
             Rc::new(Vec::new())
         };
 
+        let order3_offsets = order3
+            .iter()
+            .map(|idx| d3_grading.packed_offset(idx, dimension))
+            .collect();
+        let order4_offsets = order4
+            .iter()
+            .map(|idx| d4_grading.packed_offset(idx, dimension))
+            .collect();
+
         Self {
             dimension,
             order2,
@@ -8433,6 +8447,8 @@ impl SymmetricIndex {
             order4,
             d3_grading,
             d4_grading,
+            order3_offsets,
+            order4_offsets,
         }
     }
 
@@ -8449,11 +8465,19 @@ impl SymmetricIndex {
         for idx in &self.order2 {
             packed.push(dual.d2[idx[0]][idx[1]]);
         }
-        for idx in self.order3.iter() {
-            packed.push(dual.d3[*idx]);
+        // A right-hand side that is a pure literal evaluates to a dense dual, whose packed layout
+        // is not this scheme's; its slots are read through its own grading instead.
+        if dual.d3.grading() == self.d3_grading {
+            let d3 = dual.d3.as_packed_slice();
+            packed.extend(self.order3_offsets.iter().map(|&offset| d3[offset]));
+        } else {
+            packed.extend(self.order3.iter().map(|&idx| dual.d3[idx]));
         }
-        for idx in self.order4.iter() {
-            packed.push(dual.d4[*idx]);
+        if self.order4.is_empty() || dual.d4.grading() == self.d4_grading {
+            let d4 = dual.d4.as_packed_slice();
+            packed.extend(self.order4_offsets.iter().map(|&offset| d4[offset]));
+        } else {
+            packed.extend(self.order4.iter().map(|&idx| dual.d4[idx]));
         }
         packed
     }
@@ -8473,8 +8497,8 @@ impl SymmetricIndex {
         }
         let base3 = base2 + self.order2.len();
         let mut d3 = Tensor3::zeros(dim, self.d3_grading);
-        for (slot, &idx) in self.order3.iter().enumerate() {
-            d3[idx] = chunk[base3 + slot];
+        for (slot, &offset) in self.order3_offsets.iter().enumerate() {
+            d3.as_packed_mut_slice()[offset] = chunk[base3 + slot];
         }
         let base4 = base3 + self.order3.len();
         let mut d4 = if self.order4.is_empty() {
@@ -8482,8 +8506,8 @@ impl SymmetricIndex {
         } else {
             Tensor4::zeros(dim, self.d4_grading)
         };
-        for (slot, &idx) in self.order4.iter().enumerate() {
-            d4[idx] = chunk[base4 + slot];
+        for (slot, &offset) in self.order4_offsets.iter().enumerate() {
+            d4.as_packed_mut_slice()[offset] = chunk[base4 + slot];
         }
         HigherOrderDual {
             value,
@@ -10243,6 +10267,57 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     );
                 }
             }
+        }
+    }
+
+    /// `pack`/`unpack` move values by precomputed packed offsets. They must agree with reading each
+    /// slot through the dual's own `Index`, including for a dense dual (a literal right-hand side)
+    /// whose packed layout is not the scheme's graded one. Fails under: an offset list built with
+    /// the wrong grading or in the wrong order, or a `pack` that trusts the scheme's layout for a
+    /// dual that carries another.
+    #[test]
+    fn symmetric_index_pack_unpack_match_indexed_reads_for_graded_and_dense_duals() {
+        let dim = 5;
+        let hessian = Grading::hessian(2);
+        let index = SymmetricIndex::build(dim, 4, hessian, hessian);
+        for dual_grading in [hessian, Grading::dense()] {
+            let mut dual =
+                HigherOrderDual::dimension_zeros_graded(dim, 4, dual_grading, dual_grading);
+            let mut next = 0.5;
+            let mut fill = || {
+                next += 0.37;
+                next
+            };
+            dual.value = fill();
+            for i in 0..dim {
+                dual.d1[i] = fill();
+                for j in i..dim {
+                    let v = fill();
+                    dual.d2[i][j] = v;
+                    dual.d2[j][i] = v;
+                }
+            }
+            for &idx in index.order3.iter() {
+                dual.d3[idx] = fill();
+            }
+            for &idx in index.order4.iter() {
+                dual.d4[idx] = fill();
+            }
+            let packed = index.pack(&dual);
+            let mut expected = vec![dual.value];
+            expected.extend_from_slice(&dual.d1);
+            expected.extend(index.order2.iter().map(|i| dual.d2[i[0]][i[1]]));
+            expected.extend(index.order3.iter().map(|&i| dual.d3[i]));
+            expected.extend(index.order4.iter().map(|&i| dual.d4[i]));
+            assert_eq!(packed, expected, "pack, dual grading {dual_grading:?}");
+            let round_trip = index.unpack(&packed);
+            for &idx in index.order3.iter() {
+                assert_eq!(round_trip.d3[idx], dual.d3[idx]);
+            }
+            for &idx in index.order4.iter() {
+                assert_eq!(round_trip.d4[idx], dual.d4[idx]);
+            }
+            assert_eq!(index.pack(&round_trip), packed);
         }
     }
 

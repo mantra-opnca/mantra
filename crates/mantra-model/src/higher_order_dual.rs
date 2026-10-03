@@ -40,7 +40,10 @@ use mantra_types::{MantraError, Result};
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
     special_unary_outer, sqrt_outer,
-    tensor::{retained_indices_order3, retained_indices_order4, Grading},
+    tensor::{
+        compose_plan, leibniz_plan, retained_indices_order3, retained_indices_order4, slot_offset,
+        slot_order, ComposePlanKey, Grading, LeibnizPlanKey, Slot,
+    },
     DualNumber, SpecialUnary, Tensor2, Tensor3, Tensor4,
 };
 
@@ -223,6 +226,49 @@ fn leibniz_sum(
     total
 }
 
+/// Reads the entry a plan slot names. Equivalent to `get` at the multi-index the slot was built
+/// from, without re-deriving the packed offset.
+#[inline]
+fn read_slot(t: &HigherOrderDual, slot: Slot) -> f64 {
+    let offset = slot_offset(slot);
+    match slot_order(slot) {
+        0 => t.value,
+        1 => t.d1[offset],
+        2 => t.d2.as_flat_slice()[offset],
+        3 => t.d3.as_packed_slice()[offset],
+        _ => t.d4.as_packed_slice()[offset],
+    }
+}
+
+/// `leibniz_sum` replayed from a plan's `(f_slot, g_slot)` pairs: the same products added in the
+/// same (ascending subset-mask) order, so the result is bit-identical.
+#[inline]
+fn plan_sum(f: &HigherOrderDual, g: &HigherOrderDual, terms: &[(Slot, Slot)]) -> f64 {
+    let mut total = 0.0;
+    for &(f_slot, g_slot) in terms {
+        total += read_slot(f, f_slot) * read_slot(g, g_slot);
+    }
+    total
+}
+
+/// The plan key for a product writing an order-`order` result under `result` grading.
+fn plan_key(
+    f: &HigherOrderDual,
+    g: &HigherOrderDual,
+    order: usize,
+    result: Grading,
+) -> LeibnizPlanKey {
+    LeibnizPlanKey {
+        dim: f.dimension(),
+        order,
+        f3: f.d3.grading(),
+        f4: f.d4.grading(),
+        g3: g.d3.grading(),
+        g4: g.d4.grading(),
+        result,
+    }
+}
+
 /// Composes a scalar function `phi` with `f`, given `phi`'s own derivative sequence
 /// `outer = [phi(x0), phi'(x0), phi''(x0), ...]` at `x0 = f.value`, up to order `outer.len() - 1`.
 /// The explicit order-at-most-four Faà di Bruno expansion lets an owned input be overwritten from
@@ -244,17 +290,28 @@ fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDua
         // Every sub-triple of a retained order-4 index is itself retained (the down-set property
         // `GradingPolicy`'s doc comment proves), so each `f.d3[...]` read below is always in
         // bounds for this tensor's own grading.
-        for &[i, j, k, l] in retained_indices_order4(n, f.d4.grading()).iter() {
+        let plan = compose_plan(ComposePlanKey {
+            dim: n,
+            order: 4,
+            g3: f.d3.grading(),
+            g4: f.d4.grading(),
+        });
+        for (entry, &[i, j, k, l]) in retained_indices_order4(n, f.d4.grading())
+            .iter()
+            .enumerate()
+        {
             let fi = f.d1[i];
             let fj = f.d1[j];
             let fk = f.d1[k];
             let fl = f.d1[l];
-            let value = outer[1] * f.d4[[i, j, k, l]]
+            let [ijk, ijl, ikl, jkl] = plan.triples[entry].map(|offset| offset as usize);
+            let own = plan.own[entry] as usize;
+            let value = outer[1] * f.d4.as_packed_slice()[own]
                 + outer[2]
-                    * (f.d3[[i, j, k]] * fl
-                        + f.d3[[i, j, l]] * fk
-                        + f.d3[[i, k, l]] * fj
-                        + f.d3[[j, k, l]] * fi
+                    * (f.d3.as_packed_slice()[ijk] * fl
+                        + f.d3.as_packed_slice()[ijl] * fk
+                        + f.d3.as_packed_slice()[ikl] * fj
+                        + f.d3.as_packed_slice()[jkl] * fi
                         + f.d2[i][j] * f.d2[k][l]
                         + f.d2[i][k] * f.d2[j][l]
                         + f.d2[i][l] * f.d2[j][k])
@@ -266,15 +323,25 @@ fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDua
                         + f.d2[j][l] * fi * fk
                         + f.d2[k][l] * fi * fj)
                 + outer[4] * fi * fj * fk * fl;
-            f.d4[[i, j, k, l]] = value;
+            f.d4.as_packed_mut_slice()[own] = value;
         }
     }
     if order >= 3 {
-        for &[i, j, k] in retained_indices_order3(n, f.d3.grading()).iter() {
-            let value = outer[1] * f.d3[[i, j, k]]
+        let plan = compose_plan(ComposePlanKey {
+            dim: n,
+            order: 3,
+            g3: f.d3.grading(),
+            g4: f.d4.grading(),
+        });
+        for (entry, &[i, j, k]) in retained_indices_order3(n, f.d3.grading())
+            .iter()
+            .enumerate()
+        {
+            let own = plan.own[entry] as usize;
+            let value = outer[1] * f.d3.as_packed_slice()[own]
                 + outer[2] * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
                 + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
-            f.d3[[i, j, k]] = value;
+            f.d3.as_packed_mut_slice()[own] = value;
         }
     }
     if order >= 2 {
@@ -855,28 +922,34 @@ impl DualNumber for HigherOrderDual {
         // otherwise be written into as if it already had the smaller graded shape).
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
             if self.d4.grading() == d4_grading {
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    self.d4[idx] = leibniz_sum(&self, other, &idx, false);
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let value = plan_sum(&self, other, terms);
+                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
             } else {
                 let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    new_d4[idx] = leibniz_sum(&self, other, &idx, false);
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let value = plan_sum(&self, other, terms);
+                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
                 self.d4 = new_d4;
             }
         } else if self.d4.packed_len() != 0 {
             self.d4 = Tensor4::zeros(0, Grading::dense());
         }
+        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
         if self.d3.grading() == d3_grading {
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                self.d3[idx] = leibniz_sum(&self, other, &idx, false);
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let value = plan_sum(&self, other, terms);
+                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
         } else {
             let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                new_d3[idx] = leibniz_sum(&self, other, &idx, false);
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let value = plan_sum(&self, other, terms);
+                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
             self.d3 = new_d3;
         }
@@ -923,32 +996,40 @@ impl DualNumber for HigherOrderDual {
         // in-place implementation relied on. In place (no allocation) when this tensor's own
         // grading already matches the effective one; a fresh buffer only on a genuine mismatch --
         // see `add_owned`'s comment.
+        // `exclude_full_set` drops the final (all-set) mask, the last term of each plan entry.
+        let plan = leibniz_plan(plan_key(&self, other, 3, d3_grading));
+        let lower = plan.stride - 1;
         if self.d3.grading() == d3_grading {
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                let numerator = self.d3[idx];
-                self.d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
+                let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                self.d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
         } else {
             let mut new_d3 = Tensor3::zeros(n, d3_grading);
-            for &idx in retained_indices_order3(n, d3_grading).iter() {
-                let numerator = self.d3[idx];
-                new_d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+            for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                let numerator = self.d3.as_packed_slice()[plan.numerator[entry] as usize];
+                let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                new_d3.as_packed_mut_slice()[plan.out[entry] as usize] = value;
             }
             self.d3 = new_d3;
         }
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let plan = leibniz_plan(plan_key(&self, other, 4, d4_grading));
+            let lower = plan.stride - 1;
             if self.d4.grading() == d4_grading {
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    let numerator = self.d4[idx];
-                    self.d4[idx] =
-                        (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
+                    let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                    self.d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
             } else {
                 let mut new_d4 = Tensor4::zeros(n, d4_grading);
-                for &idx in retained_indices_order4(n, d4_grading).iter() {
-                    let numerator = self.d4[idx];
-                    new_d4[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+                for (entry, terms) in plan.terms.chunks_exact(plan.stride).enumerate() {
+                    let numerator = self.d4.as_packed_slice()[plan.numerator[entry] as usize];
+                    let value = (numerator - plan_sum(&self, other, &terms[..lower])) / other.value;
+                    new_d4.as_packed_mut_slice()[plan.out[entry] as usize] = value;
                 }
                 self.d4 = new_d4;
             }
@@ -1186,6 +1267,190 @@ mod tests {
         assert_eq!(x.log().unwrap(), x.clone().log_owned().unwrap());
         assert_eq!(x.sin(), x.clone().sin_owned());
         assert_eq!(x.sqrt().unwrap(), x.clone().sqrt_owned().unwrap());
+    }
+
+    /// A dual with a distinct nonzero value in every slot its gradings retain, so any
+    /// mis-ordered, dropped or mis-addressed Leibniz term changes the result.
+    fn filled(n: usize, g3: Grading, g4: Grading, seed: f64) -> HigherOrderDual {
+        let mut d = HigherOrderDual::dimension_zeros_graded(n, 4, g3, g4);
+        let mut counter = seed;
+        let mut next = || {
+            counter += 0.173;
+            1.0 + (counter * 7.31).sin() * 0.45
+        };
+        d.value = next();
+        for i in 0..n {
+            d.d1[i] = next();
+        }
+        for i in 0..n {
+            for j in i..n {
+                let v = next();
+                d.d2[i][j] = v;
+                d.d2[j][i] = v;
+            }
+        }
+        for &idx in retained_indices_order3(n, g3).iter() {
+            d.d3[idx] = next();
+        }
+        for &idx in retained_indices_order4(n, g4).iter() {
+            d.d4[idx] = next();
+        }
+        d
+    }
+
+    /// The pre-plan algorithm: `leibniz_sum` through `Index`, one slot at a time.
+    fn reference_product(
+        f: &HigherOrderDual,
+        g: &HigherOrderDual,
+        divide: bool,
+    ) -> HigherOrderDual {
+        let n = f.dimension();
+        let r3 = effective_grading(f.d3.grading(), g.d3.grading());
+        let r4 = effective_grading(f.d4.grading(), g.d4.grading());
+        let mut h = HigherOrderDual::dimension_zeros_graded(n, 4, r3, r4);
+        if divide {
+            h.value = f.value / g.value;
+            for i in 0..n {
+                h.d1[i] = (f.d1[i] - leibniz_sum(&h, g, &[i], true)) / g.value;
+            }
+            for i in 0..n {
+                for j in i..n {
+                    let v = (f.d2[i][j] - leibniz_sum(&h, g, &[i, j], true)) / g.value;
+                    h.d2[i][j] = v;
+                    h.d2[j][i] = v;
+                }
+            }
+            for &idx in retained_indices_order3(n, r3).iter() {
+                h.d3[idx] = (f.d3[idx] - leibniz_sum(&h, g, &idx, true)) / g.value;
+            }
+            for &idx in retained_indices_order4(n, r4).iter() {
+                h.d4[idx] = (f.d4[idx] - leibniz_sum(&h, g, &idx, true)) / g.value;
+            }
+        } else {
+            h.value = f.value * g.value;
+            for i in 0..n {
+                h.d1[i] = leibniz_sum(f, g, &[i], false);
+            }
+            for i in 0..n {
+                for j in i..n {
+                    let v = leibniz_sum(f, g, &[i, j], false);
+                    h.d2[i][j] = v;
+                    h.d2[j][i] = v;
+                }
+            }
+            for &idx in retained_indices_order3(n, r3).iter() {
+                h.d3[idx] = leibniz_sum(f, g, &idx, false);
+            }
+            for &idx in retained_indices_order4(n, r4).iter() {
+                h.d4[idx] = leibniz_sum(f, g, &idx, false);
+            }
+        }
+        h
+    }
+
+    #[test]
+    fn planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum() {
+        let n = 5;
+        let dense = Grading::dense();
+        let hessian = Grading::hessian(2);
+        let gradient = Grading::gradient(2);
+        // graded x graded, graded x dense literal, dense x graded, and dense x dense: every
+        // operand-grading combination a `generic_ode` solve produces.
+        let combos = [
+            (dense, dense),
+            (hessian, hessian),
+            (gradient, gradient),
+            (hessian, dense),
+            (dense, hessian),
+            (gradient, dense),
+        ];
+        for (index, &(fg, gg)) in combos.iter().enumerate() {
+            let f = filled(n, fg, fg, 0.3 + index as f64);
+            let g = filled(n, gg, gg, 1.9 + index as f64);
+            let product = f.clone().multiply_owned(&g);
+            let reference = reference_product(&f, &g, false);
+            assert_eq!(product, reference, "multiply, combo {index}");
+            let quotient = f.clone().divide_owned(&g);
+            let reference = reference_product(&f, &g, true);
+            assert_eq!(quotient, reference, "divide, combo {index}");
+        }
+    }
+
+    /// The pre-plan `compose_scalar_owned`: every slot read and written through `Index`.
+    fn reference_compose(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
+        let n = f.dimension();
+        let order = (outer.len() - 1).min(f.max_order as usize);
+        let mut h = f.clone();
+        if order < 4 && f.max_order >= 4 {
+            h = h.truncate_to_third_order();
+        }
+        h.max_order = order as u8;
+        if order >= 4 {
+            for &[i, j, k, l] in retained_indices_order4(n, f.d4.grading()).iter() {
+                let (fi, fj, fk, fl) = (h.d1[i], h.d1[j], h.d1[k], h.d1[l]);
+                let value = outer[1] * h.d4[[i, j, k, l]]
+                    + outer[2]
+                        * (h.d3[[i, j, k]] * fl
+                            + h.d3[[i, j, l]] * fk
+                            + h.d3[[i, k, l]] * fj
+                            + h.d3[[j, k, l]] * fi
+                            + h.d2[i][j] * h.d2[k][l]
+                            + h.d2[i][k] * h.d2[j][l]
+                            + h.d2[i][l] * h.d2[j][k])
+                    + outer[3]
+                        * (h.d2[i][j] * fk * fl
+                            + h.d2[i][k] * fj * fl
+                            + h.d2[i][l] * fj * fk
+                            + h.d2[j][k] * fi * fl
+                            + h.d2[j][l] * fi * fk
+                            + h.d2[k][l] * fi * fj)
+                    + outer[4] * fi * fj * fk * fl;
+                h.d4[[i, j, k, l]] = value;
+            }
+        }
+        if order >= 3 {
+            for &[i, j, k] in retained_indices_order3(n, h.d3.grading()).iter() {
+                let value = outer[1] * h.d3[[i, j, k]]
+                    + outer[2]
+                        * (h.d2[i][j] * h.d1[k] + h.d2[i][k] * h.d1[j] + h.d2[j][k] * h.d1[i])
+                    + outer[3] * h.d1[i] * h.d1[j] * h.d1[k];
+                h.d3[[i, j, k]] = value;
+            }
+        }
+        for i in 0..n {
+            for j in i..n {
+                let value = outer[1] * h.d2[i][j] + outer[2] * h.d1[i] * h.d1[j];
+                h.d2[i][j] = value;
+                h.d2[j][i] = value;
+            }
+        }
+        for derivative in &mut h.d1 {
+            *derivative *= outer[1];
+        }
+        h.value = outer[0];
+        h
+    }
+
+    #[test]
+    fn planned_composition_is_bitwise_identical_to_the_indexed_algorithm() {
+        let n = 5;
+        for (index, grading) in [Grading::dense(), Grading::hessian(2), Grading::gradient(2)]
+            .into_iter()
+            .enumerate()
+        {
+            let f = filled(n, grading, grading, 0.7 + index as f64);
+            for outer in [
+                &[1.3, 0.9, -0.4, 0.25, 0.6][..],
+                &[1.3, 0.9, -0.4, 0.25][..],
+            ] {
+                assert_eq!(
+                    compose_scalar_owned(f.clone(), outer),
+                    reference_compose(&f, outer),
+                    "grading {index}, outer length {}",
+                    outer.len()
+                );
+            }
+        }
     }
 
     fn assert_symmetric(d: &HigherOrderDual, tolerance: f64) {
