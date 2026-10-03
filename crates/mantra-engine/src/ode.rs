@@ -838,13 +838,13 @@ fn solve_ode_segment(
         resolve_generic_ode_transit_values(ode, plan, &fixed_map, &random_map)?;
     let rhs_transit_history = transit_history.clone();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_smooth = smooth.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
+        let mut state_map = rhs_state.borrow_mut();
+        for (i, id) in rhs_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], None);
+        }
         // A domain violation (e.g. log of a negative value) mid-step is expected during an
         // implicit solver's exploratory Newton iterations; propagate it as NaN so diffsol's own
         // step-size controller can reject and retry, rather than treating every transient domain
@@ -910,21 +910,13 @@ fn solve_ode_segment(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: x[i],
-                        derivatives: vec![v[i]],
-                    },
-                )
-            })
-            .collect();
+        let mut state_map = jac_state.borrow_mut();
+        for (i, id) in jac_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+        }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = if jac_smooth.is_empty() {
             jac_plan
@@ -1479,12 +1471,12 @@ fn solve_ode_run(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
+        let mut state_map = rhs_state.borrow_mut();
+        for (i, id) in rhs_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], None);
+        }
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = rhs_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -1515,20 +1507,12 @@ fn solve_ode_run(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: x[i],
-                        derivatives: vec![v[i]],
-                    },
-                )
-            })
-            .collect();
+        let mut state_map = jac_state.borrow_mut();
+        for (i, id) in jac_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+        }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = jac_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -1948,13 +1932,13 @@ fn value_only_segment_system(
         resolve_generic_ode_transit_values(ode, plan, &fixed_map, &random_map)?;
     let rhs_transit_history = transit_history.clone();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_smooth = smooth.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
+        let mut state_map = rhs_state.borrow_mut();
+        for (i, id) in rhs_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], None);
+        }
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = if rhs_smooth.is_empty() {
             rhs_plan
@@ -2007,21 +1991,13 @@ fn value_only_segment_system(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: x[i],
-                        derivatives: vec![v[i]],
-                    },
-                )
-            })
-            .collect();
+        let mut state_map = jac_state.borrow_mut();
+        for (i, id) in jac_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+        }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = if jac_smooth.is_empty() {
             jac_plan
@@ -2458,12 +2434,12 @@ fn solve_ode_run_value_only(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
+        let mut state_map = rhs_state.borrow_mut();
+        for (i, id) in rhs_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], None);
+        }
         let mut scratch = rhs_scratch.borrow_mut();
         let ok = rhs_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -2494,20 +2470,12 @@ fn solve_ode_run_value_only(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: x[i],
-                        derivatives: vec![v[i]],
-                    },
-                )
-            })
-            .collect();
+        let mut state_map = jac_state.borrow_mut();
+        for (i, id) in jac_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+        }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = jac_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -2706,6 +2674,38 @@ fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
 /// themselves needn't change shape between the two modes: `solve_ode_segment_value_only` never
 /// reads their `.derivatives`, only `.value`, so passing the same already-seeded maps either way
 /// is correct, not merely convenient.
+/// The per-compartment state leaves a `generic_ode` tape reads, built once per solve (issue #256).
+/// The right-hand-side and Jacobian closures used to rebuild this `BTreeMap` on every call —
+/// one `String` clone, one derivative `Vec` and one tree node per compartment, for each of the
+/// many calls a step makes — and now only overwrite the numbers in the map they captured, via
+/// [`set_state_leaf`]. Every entry is created at the width the call sites previously gave it
+/// (`derivative_width` 0 for a value-only rhs, 1 for a Jacobian-vector product).
+fn state_leaf_template(
+    ids: &[SemanticId],
+    derivative_width: usize,
+) -> BTreeMap<SemanticId, ForwardValue> {
+    ids.iter()
+        .map(|id| (id.clone(), ForwardValue::constant(0.0, derivative_width)))
+        .collect()
+}
+
+/// Overwrites one compartment's leaf in a map from [`state_leaf_template`]: its value, and, for a
+/// width-1 template, its single tangent entry. The same numbers a freshly built map held.
+fn set_state_leaf(
+    map: &mut BTreeMap<SemanticId, ForwardValue>,
+    id: &SemanticId,
+    value: f64,
+    tangent: Option<f64>,
+) {
+    let leaf = map
+        .get_mut(id)
+        .expect("a state leaf template holds every compartment id");
+    leaf.value = value;
+    if let Some(tangent) = tangent {
+        leaf.derivatives[0] = tangent;
+    }
+}
+
 /// Clones `base` with every `Smooth`-imputed series-backed covariate's entry overridden by its
 /// interpolated value at `t` (issue #60, Stage 3) — called once per RHS/Jacobian/sensitivity
 /// evaluation inside a `generic_ode` segment solve whenever `smooth` is non-empty, since (unlike a
@@ -3940,6 +3940,7 @@ fn solve_ode_segment_directional(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
         for slot in 0..chunk_len {
@@ -3949,20 +3950,11 @@ fn solve_ode_segment_directional(
                 }
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             let mut scratch = jac_scratch.borrow_mut();
             let ok = jac_plan
                 .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -4225,6 +4217,7 @@ fn solve_ode_run_directional(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
         for slot in 0..chunk_len {
@@ -4234,20 +4227,11 @@ fn solve_ode_run_directional(
                 }
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             let mut scratch = jac_scratch.borrow_mut();
             let ok = jac_plan
                 .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -5389,14 +5373,14 @@ transit dosing has no continuous-infusion input"
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_transit_values = adjoint_transit_values.clone();
     let rhs_transit_history = adjoint_transit_history.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
+        let mut state_map = rhs_state.borrow_mut();
+        for (i, id) in rhs_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], None);
+        }
         let infusion_rate = active_infusion_rate_at(
             initial_infusion_rate,
             &rhs_boundary_events,
@@ -5443,20 +5427,12 @@ transit dosing has no continuous-infusion input"
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: x[i],
-                        derivatives: vec![v[i]],
-                    },
-                )
-            })
-            .collect();
+        let mut state_map = jac_state.borrow_mut();
+        for (i, id) in jac_compartments.iter().enumerate() {
+            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+        }
         let mut scratch = jac_scratch.borrow_mut();
         let ok = jac_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
@@ -6350,6 +6326,7 @@ fn solve_ode_segment_second_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         // Issue #130 Phase 2: a Hessian output slot can now receive contributions from three
@@ -6391,20 +6368,11 @@ fn solve_ode_segment_second_order(
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             {
                 let mut scratch = jac_scratch.borrow_mut();
                 let ok = jac_plan
@@ -6782,6 +6750,7 @@ fn solve_ode_run_second_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         // Issue #130 Phase 2: see `solve_ode_segment_second_order`'s identical zero-init comment.
         for k in 0..n * chunk_len {
@@ -6791,20 +6760,11 @@ fn solve_ode_run_second_order(
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             {
                 let mut scratch = jac_scratch.borrow_mut();
                 let ok = jac_plan
@@ -8857,6 +8817,7 @@ fn solve_ode_segment_higher_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
@@ -8891,20 +8852,11 @@ fn solve_ode_segment_higher_order(
                 }
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             let mut scratch = jac_scratch.borrow_mut();
             let ok = jac_plan
                 .ode_tape_forward(
@@ -9214,6 +9166,7 @@ fn solve_ode_run_higher_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     _t: f64,
@@ -9226,20 +9179,11 @@ fn solve_ode_run_higher_order(
                 }
                 continue;
             }
-            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let base = i * chunk_len;
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[base],
-                            derivatives: vec![v[base + slot]],
-                        },
-                    )
-                })
-                .collect();
+            let mut state_map = jac_state.borrow_mut();
+            for (i, id) in jac_compartments.iter().enumerate() {
+                let base = i * chunk_len;
+                set_state_leaf(&mut state_map, id, x[base], Some(v[base + slot]));
+            }
             let mut scratch = jac_scratch.borrow_mut();
             let ok = jac_plan
                 .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
