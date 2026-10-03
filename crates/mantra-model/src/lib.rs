@@ -21887,7 +21887,8 @@ impl Default for GenericOdeSolverPolicy {
 /// measures the wall time and the shift in the optimum); it also moves the conditional-mode
 /// search's objective noise floor, which is derived from `rtol`. The adjoint-gradient primitive
 /// (`conditional_nll_adjoint_gradient`, issue #128) runs at its own tighter tolerances and ignores
-/// this setting.
+/// this setting, as do the first-order directional solves (`solve_ode_*_directional`), which no default fit
+/// or uncertainty run reaches (zero solves in the benchmark fits, README section 5.12).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GenericOdeTolerances {

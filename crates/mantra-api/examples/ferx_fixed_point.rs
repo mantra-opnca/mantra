@@ -100,7 +100,7 @@ fn main() {
             *target = parse_method(&name);
         }
     }
-    // MANTRA_ODE_RTOL / MANTRA_ODE_ATOL override the generic_ode integrator tolerances (issue #251).
+    // MANTRA_ODE_RTOL / MANTRA_ODE_ATOL / MANTRA_ODE_DERIV_ATOL_FACTOR override the generic_ode integrator tolerances (issues #251, #256).
     for (variable, target) in [
         (
             "MANTRA_ODE_RTOL",
@@ -109,6 +109,10 @@ fn main() {
         (
             "MANTRA_ODE_ATOL",
             &mut policy.generic_ode_solver.tolerances.atol,
+        ),
+        (
+            "MANTRA_ODE_DERIV_ATOL_FACTOR",
+            &mut policy.generic_ode_solver.tolerances.deriv_atol_factor,
         ),
     ] {
         if let Ok(text) = std::env::var(variable) {

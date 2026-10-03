@@ -2,7 +2,7 @@
 """Gate C of issue #256: the derivative-slot absolute tolerance (`--generic-ode-deriv-atol-factor`), evidence for a new default.
 
 Usage: generic_ode_deriv_atol_default_256.py REPO_ROOT NEW_BIN [--previous-bin BIN] [--repeats 3] [--tag deriv_atol_default_256]
-                                              [--convergence] [--tables-only]
+                                              [--convergence] [--convergence-factors 1,1e4] [--tables-only]
 
 One binary carries the knob, so the previous behaviour is the same binary at factor 1 (identity point: the derivative slots get
 `atol`, exactly the vector every solve used before). With --previous-bin (the build of the commit before the factor) factor 1 is
@@ -40,6 +40,7 @@ ap.add_argument("--repeats", type=int, default=3)
 ap.add_argument("--tag", default="deriv_atol_default_256")
 ap.add_argument("--convergence", action="store_true")
 ap.add_argument("--factors", default="1,1e3,1e4", help="comma-separated factors; the first is the reference and must be 1")
+ap.add_argument("--convergence-factors", default="1,1e4", help="factors of the --convergence grid")
 ap.add_argument("--tables-only", action="store_true")
 args = ap.parse_args()
 root = Path(args.root).resolve()
@@ -50,6 +51,7 @@ CASES = ["warfarin_ode_laplace", "mm_oral_ode"]
 OPTIMIZERS = ["rtr", "lbfgs"]
 POINTS = [("init_eta0", 0), ("perturbed_eta0", 2)]
 FACTORS = [float(x) for x in args.factors.split(",")]
+CONVERGENCE_FACTORS = [float(x) for x in args.convergence_factors.split(",")]
 assert FACTORS[0] == 1.0
 OBJECTIVE_GATE = 3e-6
 rep = root / "validation/generic_ode_speed/reports"
@@ -161,7 +163,7 @@ else:
                 _, ref[case_name] = run(args.new, model, events, "rtr", tmp,
                                         (*fx(1.0), "--generic-ode-rtol", "1e-11", "--generic-ode-atol", "1e-13"))
                 for rtol, atol in ((1e-8, 1e-10), (1e-9, 1e-11), (1e-10, 1e-12)):
-                    for f in (1.0, 1e4):
+                    for f in CONVERGENCE_FACTORS:
                         wall, r = run(args.new, model, events, "rtr", tmp, (*fx(f), "--generic-ode-rtol", repr(rtol),
                                                                               "--generic-ode-atol", repr(atol)))
                         c = compare(ref[case_name], r)
@@ -229,7 +231,7 @@ fig.savefig(root / f"validation/generic_ode_speed/{args.tag}.png", dpi=130)
 if convergence:
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
     for ax, case_name in zip(axes, CASES):
-        for k, f in enumerate((1.0, 1e4)):
+        for k, f in enumerate(CONVERGENCE_FACTORS):
             pts = [c for c in convergence if c["case"] == case_name and c["factor"] == f]
             ax.plot([c["rtol"] for c in pts], [max(abs(c["objective_shift"]), 1e-16) for c in pts], "o-", color=ds.SERIES[k],
                     label=f"factor {f:g}")

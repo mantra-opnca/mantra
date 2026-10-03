@@ -1,0 +1,336 @@
+{
+ "cases": {
+  "mm_oral_ode": {
+   "comparisons": {
+    "committed": {
+     "missing_rows": 0,
+     "mode_converged_changed": 0,
+     "worst": {
+      "hessian": {
+       "diff": 3.2794072360013373e-07,
+       "index": "[0, 0]",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      },
+      "laplace_subject": {
+       "diff": 1.57635257735933e-07,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "3"
+      },
+      "log_det_hessian": {
+       "diff": 8.609994241903429e-10,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "16"
+      },
+      "mode_eta": {
+       "diff": 2.054080683322468e-09,
+       "index": "1",
+       "point": "init_eta0",
+       "subject": "5"
+      },
+      "mode_gradient_norm": {
+       "diff": 2.731644166203329e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      },
+      "mode_q": {
+       "diff": 3.3624091644313125e-07,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "5"
+      },
+      "objective_total": {
+       "diff": 1.0357257068293389e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "objective_total_jitter_removed": {
+       "diff": 1.0357257068293389e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "observed_negative_hessian": {
+       "diff": 1.3627349522075976e-08,
+       "index": "['log_TVKA', 'log_TVKA']",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "population_gradient": {
+       "diff": 8.801931470259283e-05,
+       "index": "log_TVV",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "q_at_eta": {
+       "diff": 3.3624091644313125e-07,
+       "index": "None",
+       "point": "init_mode",
+       "subject": "5"
+      },
+      "score": {
+       "diff": 2.73610594015883e-07,
+       "index": "0",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      }
+     }
+    },
+    "factor_1": {
+     "missing_rows": 0,
+     "mode_converged_changed": 0,
+     "worst": {
+      "hessian": {
+       "diff": 3.2794072360013373e-07,
+       "index": "[0, 0]",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      },
+      "laplace_subject": {
+       "diff": 1.57635257735933e-07,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "3"
+      },
+      "log_det_hessian": {
+       "diff": 8.609994241903429e-10,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "16"
+      },
+      "mode_eta": {
+       "diff": 2.054080683322468e-09,
+       "index": "1",
+       "point": "init_eta0",
+       "subject": "5"
+      },
+      "mode_gradient_norm": {
+       "diff": 2.731644166203329e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      },
+      "mode_q": {
+       "diff": 3.3624091644313125e-07,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "5"
+      },
+      "objective_total": {
+       "diff": 1.0357257068293389e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "objective_total_jitter_removed": {
+       "diff": 1.0357257068293389e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "observed_negative_hessian": {
+       "diff": 1.3627349522075976e-08,
+       "index": "['log_TVKA', 'log_TVKA']",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "population_gradient": {
+       "diff": 8.801931470259283e-05,
+       "index": "log_TVV",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "q_at_eta": {
+       "diff": 3.3624091644313125e-07,
+       "index": "None",
+       "point": "init_mode",
+       "subject": "5"
+      },
+      "score": {
+       "diff": 2.73610594015883e-07,
+       "index": "0",
+       "point": "perturbed_eta0",
+       "subject": "14"
+      }
+     }
+    }
+   },
+   "mode_cells": 80,
+   "not_converged_at_factor_100": 0,
+   "rows": 1224
+  },
+  "warfarin_ode_laplace": {
+   "comparisons": {
+    "committed": {
+     "missing_rows": 0,
+     "mode_converged_changed": 0,
+     "worst": {
+      "hessian": {
+       "diff": 3.359067932201857e-06,
+       "index": "[0, 1]",
+       "point": "perturbed_mode",
+       "subject": "9"
+      },
+      "laplace_subject": {
+       "diff": 1.6906748179223996e-07,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "6"
+      },
+      "log_det_hessian": {
+       "diff": 3.9987297905865645e-09,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "6"
+      },
+      "mode_eta": {
+       "diff": 5.619230719622337e-09,
+       "index": "1",
+       "point": "init_eta0",
+       "subject": "7"
+      },
+      "mode_gradient_norm": {
+       "diff": 5.787221021991495e-06,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "9"
+      },
+      "mode_q": {
+       "diff": 3.49930830978451e-08,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "2"
+      },
+      "objective_total": {
+       "diff": 3.89803119042201e-08,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "objective_total_jitter_removed": {
+       "diff": 3.89803119042201e-08,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "observed_negative_hessian": {
+       "diff": 1.3139146548546421e-08,
+       "index": "['log_TVCL', 'log_TVV']",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "population_gradient": {
+       "diff": 2.6240211626947577e-05,
+       "index": "log_TVCL",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "q_at_eta": {
+       "diff": 1.0695929046810321e-07,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "8"
+      },
+      "score": {
+       "diff": 5.559571092383919e-06,
+       "index": "0",
+       "point": "init_mode",
+       "subject": "9"
+      }
+     }
+    },
+    "factor_1": {
+     "missing_rows": 0,
+     "mode_converged_changed": 0,
+     "worst": {
+      "hessian": {
+       "diff": 7.048417923797539e-08,
+       "index": "[2, 2]",
+       "point": "init_eta0",
+       "subject": "9"
+      },
+      "laplace_subject": {
+       "diff": 8.945582052888312e-09,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "3"
+      },
+      "log_det_hessian": {
+       "diff": 7.40963760987094e-11,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "8"
+      },
+      "mode_eta": {
+       "diff": 1.6229478871920833e-10,
+       "index": "2",
+       "point": "init_eta0",
+       "subject": "3"
+      },
+      "mode_gradient_norm": {
+       "diff": 4.1804509972643184e-10,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "10"
+      },
+      "mode_q": {
+       "diff": 1.6969119442933334e-09,
+       "index": "None",
+       "point": "perturbed_eta0",
+       "subject": "2"
+      },
+      "objective_total": {
+       "diff": 8.931817302587046e-10,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "objective_total_jitter_removed": {
+       "diff": 8.931817302587046e-10,
+       "index": "None",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "observed_negative_hessian": {
+       "diff": 2.2965018775522594e-10,
+       "index": "['log_TVV', 'log_TVKA']",
+       "point": "perturbed_eta0",
+       "subject": "None"
+      },
+      "population_gradient": {
+       "diff": 8.804538728875706e-06,
+       "index": "log_TVCL",
+       "point": "init_eta0",
+       "subject": "None"
+      },
+      "q_at_eta": {
+       "diff": 1.6969119442933334e-09,
+       "index": "None",
+       "point": "perturbed_mode",
+       "subject": "2"
+      },
+      "score": {
+       "diff": 2.021216721347781e-08,
+       "index": "2",
+       "point": "perturbed_eta0",
+       "subject": "6"
+      }
+     }
+    }
+   },
+   "mode_cells": 40,
+   "not_converged_at_factor_100": 0,
+   "rows": 924
+  }
+ },
+ "issue": 256,
+ "stage": "gate C #250 cells",
+ "verify_ferx_report": {
+  "exit_code": 0,
+  "last_line": "OK: 61126 rows, 1374 cells, all gates pass, 6 negative controls trip"
+ }
+}
