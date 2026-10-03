@@ -493,7 +493,7 @@ best arm is now 2.7x and 6.7x.
 * **Inner search:** warm-started dense BFGS seeded with the exact conditional Hessian, `inner_tol` 1e-5, an
   objective-stall stop at the ODE noise floor. **Outer:** NLopt L-BFGS with `xtol_rel` 1e-4 and `ftol_rel` 1e-6, loosened
   on purpose because its gradient has that noise floor. Stack-allocated duals, RK45, threads matched at one.
-* FeRx's 2.4 s is a single raw-wall run; MANTRA's figures exclude about 6 s of fixed start-up (`mantra_fixed_overhead_seconds`).
+* Both tools' times are gross process wall (`wall_seconds`), one run for the ODE cases. MANTRA's includes a fixed per-fit cost (`mantra_fixed_overhead_seconds`: 1.5 s on warfarin, 3.7 s on `mm_oral_ode`) that the benchmark also reports net; the earlier statement here that the figures exclude about 6 s was wrong.
 
 ### What was built, and what each stage bought
 
