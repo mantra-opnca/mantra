@@ -783,7 +783,7 @@ the end. Same optimum where the fit converges; much slower everywhere.
   interpreter fixes of section 5.7) cut the gap to 4.0-6.6x at bitwise-identical fits, and stage 2a/2b (fixed-width second-order
   jets, section 5.8) to 1.9-5.0x, again bitwise-identical, and stage 2c (unrolled higher-order product kernels, section 5.9) to 1.8-4.7x with
   fits that are still bit-identical. Stage 3 (section 5.10) batched the first-order sensitivity matrix, still bit-identical; stage 4 (section 5.11)
-  serves the Jacobian-vector products from a dense Jacobian, which changes bits and is gate E.
+  serves the Jacobian-vector products from a dense Jacobian, which changes bits (gate E, landed).
 
 ### 5.7 Gate D, stage 1: interpreter fixes, bitwise-invariant (issue #256)
 
@@ -1123,7 +1123,7 @@ columns are asserted bitwise equal to the separate passes before timing), `n = 2
 Measured `jac` share (section 5.10) times that ratio predicts at most about 9% (warfarin) and 13% (`mm_oral_ode`) of `rtr` solve time, and nothing
 for `lbfgs`, whose adjoint path takes about 1% first-order solves. That cleared the 5% go bar set in the plan.
 
-**The change** (`FirstOrderSensColumns::try_jvp`, `ode.rs`, the diff against `6e3be3fe` kept as `experiments/dense_jacobian.patch`; same exclusions as stage 3: no `Smooth` covariates, no transit dosing): the cache holds the
+**The change** (`FirstOrderSensColumns::try_jvp`, `ode.rs`, landed; the diff against `6e3be3fe` is kept as `experiments/dense_jacobian.patch`; same exclusions as stage 3: no `Smooth` covariates, no transit dosing): the cache holds the
 dense Jacobian beside the sensitivity columns, filled by the one wide pass. A unit `v = e_k` is column `k`, which is bit for bit what the width-1 pass
 returns; any other finite `v` is the dense product; a non-finite `v`, a non-finite Jacobian entry or a failed pass falls back to the unchanged tape
 code. `rhs` is untouched. Test: `first_order_dense_jacobian_jvp_matches_the_tape` (unit columns bitwise, arbitrary directions within 1e-13 relative,
@@ -1194,5 +1194,5 @@ diffsol's own step, Newton and LU work.
 perturbed-point cells; `Smooth`-covariate and transit models (excluded, unchanged); one fit for the noise reference. The dense product's rounding
 difference is about 1e-16 relative per call; why a fit this long does not amplify it into the optimum is shown here, not proved.
 
-**Gate E: land it as the default?** It is the only stage of gate D that gives up bit-identity with the previous build. Options: land it (the evidence
-above), keep it only as `experiments/dense_jacobian.patch`, or drop it. Not decided here; the code is not in the tree.
+**Gate E, decided: landed as the default.** It is the only stage of gate D that gives up bit-identity with the previous build, so the choice was
+the user's (options were land, keep only `experiments/dense_jacobian.patch`, or drop); they chose to land it. The patch stays as the diff against `6e3be3fe`.
