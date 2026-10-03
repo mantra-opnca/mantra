@@ -1,0 +1,437 @@
+diff --git a/crates/mantra-engine/src/ode.rs b/crates/mantra-engine/src/ode.rs
+index dd272e84..a2e5331d 100644
+--- a/crates/mantra-engine/src/ode.rs
++++ b/crates/mantra-engine/src/ode.rs
+@@ -912,8 +912,30 @@ fn solve_ode_segment(
+         .collect();
+     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
++    // Issue #256, gate D stages 3 and 4: one tape pass of width `n + dimension` per state gives the Jacobian (for the `jac`
++    // closure) and the sensitivity matrix (for the `sens` closure) instead of one width-1 pass per call.
++    let sens_columns = (smooth.is_empty()
++        && !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }))
++    .then(|| {
++        Rc::new(FirstOrderSensColumns::new(
++            plan,
++            &compartment_ids,
++            &fixed_values,
++            &random_values,
++            coordinate_of,
++            &fixed_chart_derivative,
++            dimension,
++            true,
++        ))
++    });
++    let jac_columns = sens_columns.clone();
+     let jac_smooth = smooth.clone();
+     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
++        if let Some(columns) = &jac_columns {
++            if columns.try_jvp(x, v, y) {
++                return;
++            }
++        }
+         let mut state_map = jac_state.borrow_mut();
+         for (i, id) in jac_compartments.iter().enumerate() {
+             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+@@ -988,21 +1010,6 @@ fn solve_ode_segment(
+     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+     let sens_transit_plan = plan.clone();
+     let sens_transit_history = transit_history.clone();
+-    // Issue #256, gate D stage 3: one width-`dimension` tape pass per state instead of one width-1 pass per coordinate.
+-    let sens_columns = (smooth.is_empty()
+-        && !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }))
+-    .then(|| {
+-        FirstOrderSensColumns::new(
+-            plan,
+-            &compartment_ids,
+-            &fixed_values,
+-            &random_values,
+-            coordinate_of,
+-            &fixed_chart_derivative,
+-            dimension,
+-            true,
+-        )
+-    });
+     let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+         telemetry::record_native_sens_closure_call();
+         if let Some(columns) = &sens_columns {
+@@ -1528,8 +1535,24 @@ fn solve_ode_run(
+         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+         .collect();
+     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
++    // Issue #256, gate D stages 3 and 4: one tape pass of width `n + dimension` per state gives the Jacobian (for the `jac`
++    // closure) and the sensitivity matrix (for the `sens` closure) instead of one width-1 pass per call.
++    let sens_columns = Rc::new(FirstOrderSensColumns::new(
++        plan,
++        &compartment_ids,
++        &fixed_values,
++        &random_values,
++        coordinate_of,
++        &fixed_chart_derivative,
++        dimension,
++        false,
++    ));
++    let jac_columns = sens_columns.clone();
+     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
+     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
++        if jac_columns.try_jvp(x, v, y) {
++            return;
++        }
+         let mut state_map = jac_state.borrow_mut();
+         for (i, id) in jac_compartments.iter().enumerate() {
+             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+@@ -1590,17 +1613,6 @@ fn solve_ode_run(
+             .collect(),
+     );
+     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+-    // Issue #256, gate D stage 3: one width-`dimension` tape pass per state instead of one width-1 pass per coordinate.
+-    let sens_columns = FirstOrderSensColumns::new(
+-        plan,
+-        &compartment_ids,
+-        &fixed_values,
+-        &random_values,
+-        coordinate_of,
+-        &fixed_chart_derivative,
+-        dimension,
+-        false,
+-    );
+     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+         telemetry::record_native_sens_closure_call();
+         if sens_columns.try_column(x, v, y) {
+@@ -2755,6 +2767,10 @@ struct SensColumnsCache {
+     x: Vec<f64>,
+     /// Column `j` of the `n x d` sensitivity matrix at `columns[j * n .. (j + 1) * n]`.
+     columns: Vec<f64>,
++    /// Column `k` of the dense `n x n` Jacobian `df/dx` at `jacobian[k * n .. (k + 1) * n]`.
++    jacobian: Vec<f64>,
++    /// Every entry of `jacobian` is finite (a dense `J v` is only trusted then).
++    jacobian_finite: bool,
+ }
+ 
+ /// The whole first-order sensitivity matrix of one `generic_ode` right-hand side, from one tape pass (issue #256, gate D stage 3).
+@@ -2800,15 +2816,19 @@ impl FirstOrderSensColumns {
+         add_zero: bool,
+     ) -> Self {
+         let unit = |idx: usize, j: usize| if idx == j { 1.0 } else { 0.0 };
++        let n = compartments.len();
+         let fixed = fixed_values
+             .iter()
+             .map(|(id, value)| {
+                 let chart = chart_derivative.get(id).copied().unwrap_or(1.0);
+-                let derivatives = (0..d)
+-                    .map(|j| {
+-                        coordinate_of
+-                            .get(id)
+-                            .map_or(0.0, |&idx| unit(idx, j) * chart)
++                // Slots `0..n` carry the state tangents (zero for a parameter), slots `n..n + d` the parameter seeds.
++                let derivatives = (0..n + d)
++                    .map(|slot| {
++                        slot.checked_sub(n).map_or(0.0, |j| {
++                            coordinate_of
++                                .get(id)
++                                .map_or(0.0, |&idx| unit(idx, j) * chart)
++                        })
+                     })
+                     .collect();
+                 (
+@@ -2823,8 +2843,12 @@ impl FirstOrderSensColumns {
+         let random = random_values
+             .iter()
+             .map(|(id, value)| {
+-                let derivatives = (0..d)
+-                    .map(|j| coordinate_of.get(id).map_or(0.0, |&idx| unit(idx, j)))
++                let derivatives = (0..n + d)
++                    .map(|slot| {
++                        slot.checked_sub(n).map_or(0.0, |j| {
++                            coordinate_of.get(id).map_or(0.0, |&idx| unit(idx, j))
++                        })
++                    })
+                     .collect();
+                 (
+                     id.clone(),
+@@ -2835,7 +2859,14 @@ impl FirstOrderSensColumns {
+                 )
+             })
+             .collect();
+-        let n = compartments.len();
++        // State leaf `i` carries the unit tangent `e_i` in slot `i`: slot `k` of the result is column `k` of `df/dx`.
++        let mut state = state_leaf_template(compartments, n + d);
++        for (i, id) in compartments.iter().enumerate() {
++            state
++                .get_mut(id)
++                .expect("a state leaf template holds every compartment id")
++                .derivatives[i] = 1.0;
++        }
+         Self {
+             plan: plan.clone(),
+             compartments: compartments.to_vec(),
+@@ -2844,20 +2875,22 @@ impl FirstOrderSensColumns {
+             add_zero,
+             fixed,
+             random,
+-            state: RefCell::new(state_leaf_template(compartments, d)),
++            state: RefCell::new(state),
+             scratch: RefCell::new(Vec::new()),
+             cache: RefCell::new(SensColumnsCache {
+                 state: SensColumnsState::Empty,
+                 x: vec![0.0; n],
+                 columns: vec![0.0; n * d],
++                jacobian: vec![0.0; n * n],
++                jacobian_finite: false,
+             }),
+         }
+     }
+ 
+-    /// `Some(j)` when `v` is bit-for-bit the unit vector `e_j`.
+-    fn unit_direction(&self, v: &V) -> Option<usize> {
++    /// `Some(j)` when the first `len` entries of `v` are bit-for-bit the unit vector `e_j`.
++    fn unit_direction(v: &V, len: usize) -> Option<usize> {
+         let mut found = None;
+-        for k in 0..self.d {
++        for k in 0..len {
+             let bits = v[k].to_bits();
+             if bits == 1.0f64.to_bits() {
+                 if found.is_some() {
+@@ -2871,44 +2904,60 @@ impl FirstOrderSensColumns {
+         found
+     }
+ 
+-    fn try_column(&self, x: &V, v: &V, y: &mut V) -> bool {
+-        let Some(j) = self.unit_direction(v) else {
+-            return false;
+-        };
++    /// The cache at state `x`, filling it from one tape pass of width `n + d` when `x` is new: columns `0..n` are the Jacobian
++    /// `df/dx` (state leaves seeded with unit tangents), columns `n..n + d` the sensitivity matrix `df/dp`. Tangent slots do not
++    /// interact, so the sensitivity columns are the same bits the width-`d` pass gave.
++    fn at_state(&self, x: &V) -> std::cell::RefMut<'_, SensColumnsCache> {
+         let mut cache = self.cache.borrow_mut();
+         let same_state = !matches!(cache.state, SensColumnsState::Empty)
+             && (0..self.n).all(|i| cache.x[i].to_bits() == x[i].to_bits());
+-        if !same_state {
++        if same_state {
++            return cache;
++        }
++        for i in 0..self.n {
++            cache.x[i] = x[i];
++        }
++        cache.state = SensColumnsState::Failed;
++        cache.jacobian_finite = false;
++        let mut state = self.state.borrow_mut();
++        for (i, id) in self.compartments.iter().enumerate() {
++            set_state_leaf(&mut state, id, x[i], None);
++        }
++        let mut scratch = self.scratch.borrow_mut();
++        if self
++            .plan
++            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
++            .is_ok()
++        {
++            let mut complete = true;
++            let mut finite = true;
+             for i in 0..self.n {
+-                cache.x[i] = x[i];
+-            }
+-            cache.state = SensColumnsState::Failed;
+-            let mut state = self.state.borrow_mut();
+-            for (i, id) in self.compartments.iter().enumerate() {
+-                set_state_leaf(&mut state, id, x[i], None);
+-            }
+-            let mut scratch = self.scratch.borrow_mut();
+-            if self
+-                .plan
+-                .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
+-                .is_ok()
+-            {
+-                let mut complete = true;
+-                for i in 0..self.n {
+-                    match self.plan.ode_tape_compartment(&scratch, i) {
+-                        Ok(value) => {
+-                            for k in 0..self.d {
+-                                cache.columns[k * self.n + i] = value.derivatives[k];
+-                            }
++                match self.plan.ode_tape_compartment(&scratch, i) {
++                    Ok(value) => {
++                        for k in 0..self.n {
++                            finite &= value.derivatives[k].is_finite();
++                            cache.jacobian[k * self.n + i] = value.derivatives[k];
++                        }
++                        for k in 0..self.d {
++                            cache.columns[k * self.n + i] = value.derivatives[self.n + k];
+                         }
+-                        Err(_) => complete = false,
+                     }
+-                }
+-                if complete {
+-                    cache.state = SensColumnsState::Columns;
++                    Err(_) => complete = false,
+                 }
+             }
++            if complete {
++                cache.state = SensColumnsState::Columns;
++                cache.jacobian_finite = finite;
++            }
+         }
++        cache
++    }
++
++    fn try_column(&self, x: &V, v: &V, y: &mut V) -> bool {
++        let Some(j) = Self::unit_direction(v, self.d) else {
++            return false;
++        };
++        let cache = self.at_state(x);
+         if !matches!(cache.state, SensColumnsState::Columns) {
+             return false;
+         }
+@@ -2918,6 +2967,35 @@ impl FirstOrderSensColumns {
+         }
+         true
+     }
++
++    /// `y = (df/dx) v` for the `jac` closure, from the cached dense Jacobian. A unit `v = e_k` is column `k`, the width-1 pass's
++    /// bits; any other finite `v` is the dense product, summed in column order, which rounds differently from the tape's tangent
++    /// propagation (issue #256, stage 4). `false` (the caller runs the tape) for a non-finite `v`, a non-finite Jacobian entry or a
++    /// failed pass.
++    fn try_jvp(&self, x: &V, v: &V, y: &mut V) -> bool {
++        let n = self.n;
++        if (0..n).any(|k| !v[k].is_finite()) {
++            return false;
++        }
++        let cache = self.at_state(x);
++        if !matches!(cache.state, SensColumnsState::Columns) || !cache.jacobian_finite {
++            return false;
++        }
++        if let Some(k) = Self::unit_direction(v, n) {
++            for i in 0..n {
++                y[i] = cache.jacobian[k * n + i];
++            }
++            return true;
++        }
++        for i in 0..n {
++            let mut sum = 0.0;
++            for k in 0..n {
++                sum += cache.jacobian[k * n + i] * v[k];
++            }
++            y[i] = sum;
++        }
++        true
++    }
+ }
+ 
+ /// Clones `base` with every `Smooth`-imputed series-backed covariate's entry overridden by its
+@@ -14350,6 +14428,116 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
+         assert!(!columns.try_column(&x, &two, &mut y), "two nonzero entries");
+     }
+ 
++    /// Issue #256, gate D stage 4: the dense Jacobian serves a unit direction with the width-1 pass's bits, any other finite
++    /// direction within rounding of it, and declines a non-finite one; the sensitivity columns are the same bits as before.
++    #[test]
++    fn first_order_dense_jacobian_jvp_matches_the_tape() {
++        let plan = Rc::new(stiff_linear_generic_ode_model(3.0, 0.7));
++        let eta = vec![0.0; plan.eta_ids.len()];
++        let (fixed_seed, random_seed) = plan.seed_fixed_and_random(&eta);
++        let d = fixed_seed.values().next().unwrap().derivatives.len();
++        let coordinate_of = plan.coordinate_index();
++        let fixed_values: BTreeMap<SemanticId, f64> = fixed_seed
++            .iter()
++            .map(|(id, v)| (id.clone(), v.value))
++            .collect();
++        let random_values: BTreeMap<SemanticId, f64> = random_seed
++            .iter()
++            .map(|(id, v)| (id.clone(), v.value))
++            .collect();
++        let chart: BTreeMap<SemanticId, f64> = plan
++            .model
++            .parameters
++            .iter()
++            .map(|p| (p.id.clone(), p.domain.coordinate_derivatives(p.value).0))
++            .collect();
++        let compartments: Vec<SemanticId> = plan
++            .kernel
++            .compartment_names()
++            .into_iter()
++            .map(SemanticId)
++            .collect();
++        let n = compartments.len();
++        assert!(
++            n >= 2,
++            "the dense product needs a Jacobian that mixes compartments"
++        );
++        let columns = FirstOrderSensColumns::new(
++            &plan,
++            &compartments,
++            &fixed_values,
++            &random_values,
++            &coordinate_of,
++            &chart,
++            d,
++            false,
++        );
++        let fixed1: BTreeMap<SemanticId, ForwardValue> = fixed_values
++            .iter()
++            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
++            .collect();
++        let random1: BTreeMap<SemanticId, ForwardValue> = random_values
++            .iter()
++            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
++            .collect();
++        // The width-1 reference, written out as the `jac` closure computes it.
++        let tape = |x: &V, v: &V| -> Vec<f64> {
++            let state: BTreeMap<SemanticId, ForwardValue> = compartments
++                .iter()
++                .enumerate()
++                .map(|(i, id)| {
++                    let mut leaf = ForwardValue::constant(x[i], 1);
++                    leaf.derivatives[0] = v[i];
++                    (id.clone(), leaf)
++                })
++                .collect();
++            let mut scratch = Vec::new();
++            plan.ode_tape_forward(&fixed1, &random1, &state, &mut scratch)
++                .unwrap();
++            (0..n)
++                .map(|i| plan.ode_tape_compartment(&scratch, i).unwrap().derivatives[0])
++                .collect()
++        };
++        let vector = |entries: &[f64]| {
++            let mut v = V::zeros(n, Default::default());
++            for (i, e) in entries.iter().enumerate() {
++                v.set_index(i, *e);
++            }
++            v
++        };
++        for x_values in [[3.7, 0.4], [0.25, 6.0], [11.0, 1.5]] {
++            let x = vector(&x_values);
++            for k in 0..n {
++                let mut e = vec![0.0; n];
++                e[k] = 1.0;
++                let v = vector(&e);
++                let mut y = V::zeros(n, Default::default());
++                assert!(columns.try_jvp(&x, &v, &mut y));
++                let got: Vec<u64> = (0..n).map(|i| y[i].to_bits()).collect();
++                let want: Vec<u64> = tape(&x, &v).iter().map(|f| f.to_bits()).collect();
++                assert_eq!(got, want, "x = {x_values:?}, unit column {k}");
++            }
++            for s in [[0.3, -1.7], [2.5, 0.01], [-0.8, 0.9]] {
++                let v = vector(&s);
++                let mut y = V::zeros(n, Default::default());
++                assert!(columns.try_jvp(&x, &v, &mut y));
++                let want = tape(&x, &v);
++                let scale = want.iter().fold(0.0f64, |a, w| a.max(w.abs()));
++                for i in 0..n {
++                    assert!(
++                        (y[i] - want[i]).abs() <= 1e-13 * scale,
++                        "x = {x_values:?}, s = {s:?}: {} against {}",
++                        y[i],
++                        want[i]
++                    );
++                }
++            }
++            let mut y = V::zeros(n, Default::default());
++            assert!(!columns.try_jvp(&x, &vector(&[f64::NAN, 1.0]), &mut y));
++            assert!(!columns.try_jvp(&x, &vector(&[1.0, f64::INFINITY]), &mut y));
++        }
++    }
++
+     /// The `SecondOrderDual` sibling of `generic_ode_first_order_batches_an_observation_run_into_one_solve`
+     /// (issue #124): `simulate_subject_with_second_order_sensitivities` has no `value_only` branch,
+     /// so its entire observation run after the bolus must batch into one solve.

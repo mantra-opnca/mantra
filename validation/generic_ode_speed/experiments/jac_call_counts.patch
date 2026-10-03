@@ -1,0 +1,104 @@
+diff --git a/crates/mantra-engine/src/ode.rs b/crates/mantra-engine/src/ode.rs
+index dd272e84..267e5661 100644
+--- a/crates/mantra-engine/src/ode.rs
++++ b/crates/mantra-engine/src/ode.rs
+@@ -914,6 +914,7 @@ fn solve_ode_segment(
+     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
+     let jac_smooth = smooth.clone();
+     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
++        jacstat::jac(&(0..n).map(|i| x[i]).collect::<Vec<f64>>(), &(0..n).map(|i| v[i]).collect::<Vec<f64>>());
+         let mut state_map = jac_state.borrow_mut();
+         for (i, id) in jac_compartments.iter().enumerate() {
+             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+@@ -1005,6 +1006,7 @@ fn solve_ode_segment(
+     });
+     let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+         telemetry::record_native_sens_closure_call();
++        jacstat::sens(&(0..n).map(|i| x[i]).collect::<Vec<f64>>());
+         if let Some(columns) = &sens_columns {
+             if columns.try_column(x, v, y) {
+                 return;
+@@ -1530,6 +1532,7 @@ fn solve_ode_run(
+     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
+     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
++        jacstat::jac(&(0..n).map(|i| x[i]).collect::<Vec<f64>>(), &(0..n).map(|i| v[i]).collect::<Vec<f64>>());
+         let mut state_map = jac_state.borrow_mut();
+         for (i, id) in jac_compartments.iter().enumerate() {
+             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+@@ -1603,6 +1606,7 @@ fn solve_ode_run(
+     );
+     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+         telemetry::record_native_sens_closure_call();
++        jacstat::sens(&(0..n).map(|i| x[i]).collect::<Vec<f64>>());
+         if sens_columns.try_column(x, v, y) {
+             return;
+         }
+@@ -2709,6 +2713,67 @@ fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
+ /// themselves needn't change shape between the two modes: `solve_ode_segment_value_only` never
+ /// reads their `.derivatives`, only `.value`, so passing the same already-seeded maps either way
+ /// is correct, not merely convenient.
++// TEMPORARY stage 4a instrumentation (issue #256), not to be committed.
++mod jacstat {
++    use std::cell::RefCell;
++    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++    static C: [AtomicU64; 12] = [const { AtomicU64::new(0) }; 12];
++    // 0 jac calls, 1 unit, 2 arbitrary, 3 jac new x, 4 sens calls, 5 sens new x,
++    // 6 jac new x == last sens x, 7 sens new x == last jac x
++    type Last = (Vec<u64>, Vec<u64>);
++    thread_local! { static LAST: RefCell<Last> = const { RefCell::new((Vec::new(), Vec::new())) }; }
++    fn bits(x: &[f64]) -> Vec<u64> {
++        x.iter().map(|v| v.to_bits()).collect()
++    }
++    fn dump() {
++        if let Ok(path) = std::env::var("MANTRA_JACSTAT") {
++            let v: Vec<u64> = C.iter().map(|c| c.load(Relaxed)).collect();
++            let _ = std::fs::write(path, format!("{v:?}\n"));
++        }
++    }
++    pub fn jac(x: &[f64], v: &[f64]) {
++        let n = C[0].fetch_add(1, Relaxed) + 1;
++        let ones = v.iter().filter(|e| e.to_bits() == 1.0f64.to_bits()).count();
++        let zeros = v.iter().filter(|e| e.to_bits() == 0).count();
++        if ones == 1 && ones + zeros == v.len() {
++            C[1].fetch_add(1, Relaxed);
++        } else {
++            C[2].fetch_add(1, Relaxed);
++        }
++        let b = bits(x);
++        LAST.with(|l| {
++            let mut l = l.borrow_mut();
++            if l.0 != b {
++                C[3].fetch_add(1, Relaxed);
++                if l.1 == b {
++                    C[6].fetch_add(1, Relaxed);
++                }
++                l.0 = b;
++            }
++        });
++        if n % 20000 == 0 {
++            dump();
++        }
++    }
++    pub fn sens(x: &[f64]) {
++        let n = C[4].fetch_add(1, Relaxed) + 1;
++        let b = bits(x);
++        LAST.with(|l| {
++            let mut l = l.borrow_mut();
++            if l.1 != b {
++                C[5].fetch_add(1, Relaxed);
++                if l.0 == b {
++                    C[7].fetch_add(1, Relaxed);
++                }
++                l.1 = b;
++            }
++        });
++        if n % 20000 == 0 {
++            dump();
++        }
++    }
++}
++
+ /// The per-compartment state leaves a `generic_ode` tape reads, built once per solve (issue #256).
+ /// The right-hand-side and Jacobian closures used to rebuild this `BTreeMap` on every call —
+ /// one `String` clone, one derivative `Vec` and one tree node per compartment, for each of the

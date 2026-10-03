@@ -1,0 +1,18 @@
+{
+  "compartments": 2,
+  "dense_pass_plus_matvecs_ns": 348.8417,
+  "directions": 6,
+  "evaluations_per_repeat": 20000,
+  "fused_columns_bitwise_identical": true,
+  "fused_pass_plus_matvecs_ns": 397.51665,
+  "issue": 256,
+  "max_relative_difference_dense_vs_tape": 2.5714312725468692e-17,
+  "model": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+  "repeats": 5,
+  "sens_pass_ns": 380.87915,
+  "stage": "gate D, stage 4a",
+  "tape_jvp_ns_per_state": 1969.28545,
+  "today_ns_per_state": 2350.1646,
+  "today_over_fused": 5.912116134003443,
+  "unit_columns_bitwise_identical": true
+}

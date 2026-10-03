@@ -1,0 +1,35 @@
+{
+  "issue": 256,
+  "stage": "gate D, stage 4a",
+  "method": "experiments/jac_call_counts.patch (temporary counters in the first-order jac and sens closures, MANTRA_JACSTAT dump; the counters flush every 20000 calls so each count is short of the final by at most 20000), one rtr fit, 300 iterations, one thread",
+  "cases": {
+    "warfarin_ode_laplace": {
+      "jac_calls": 2560622,
+      "jac_unit_vector_calls": 13668,
+      "jac_arbitrary_vector_calls": 2546954,
+      "jac_distinct_states": 386666,
+      "sens_calls": 2320000,
+      "sens_distinct_states": 386667,
+      "jac_new_state_equal_to_last_sens_state": 386666,
+      "sens_new_state_equal_to_last_jac_state": 0,
+      "jac_calls_per_state": 6.622309693637403,
+      "sens_calls_per_state": 5.999994827590666,
+      "unit_vector_share_of_jac_calls": 0.005337765589766862,
+      "jac_state_always_follows_sens_state": true
+    },
+    "mm_oral_ode": {
+      "jac_calls": 5385085,
+      "jac_unit_vector_calls": 26766,
+      "jac_arbitrary_vector_calls": 5358319,
+      "jac_distinct_states": 796666,
+      "sens_calls": 4780000,
+      "sens_distinct_states": 796667,
+      "jac_new_state_equal_to_last_sens_state": 796666,
+      "sens_new_state_equal_to_last_jac_state": 0,
+      "jac_calls_per_state": 6.759526577009688,
+      "sens_calls_per_state": 5.9999974895407995,
+      "unit_vector_share_of_jac_calls": 0.004970395081971779,
+      "jac_state_always_follows_sens_state": true
+    }
+  }
+}

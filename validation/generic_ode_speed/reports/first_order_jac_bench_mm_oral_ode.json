@@ -1,0 +1,18 @@
+{
+  "compartments": 2,
+  "dense_pass_plus_matvecs_ns": 275.9229,
+  "directions": 6,
+  "evaluations_per_repeat": 20000,
+  "fused_columns_bitwise_identical": true,
+  "fused_pass_plus_matvecs_ns": 322.47915,
+  "issue": 256,
+  "max_relative_difference_dense_vs_tape": 2.0345223730580046e-16,
+  "model": "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+  "repeats": 5,
+  "sens_pass_ns": 309.13955,
+  "stage": "gate D, stage 4a",
+  "tape_jvp_ns_per_state": 1572.86455,
+  "today_ns_per_state": 1882.0041,
+  "today_over_fused": 5.836048935256745,
+  "unit_columns_bitwise_identical": true
+}

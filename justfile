@@ -1176,3 +1176,11 @@ generic-ode-stage3-256-report:
 # (generic_ode_speed_profile.py --keep-sample FILE); e.g. `just generic-ode-first-order-closures mytag "label" warfarin_ode_laplace=a.txt mm_oral_ode=b.txt`.
 generic-ode-first-order-closures tag label *samples:
     python3 validation/scripts/generic_ode_first_order_closures.py . {{tag}} "{{label}}" {{samples}}
+
+# Issue #256, gate D stage 4: dense-Jacobian J.s against d width-1 JVP passes (unit columns and the fused pass are bitwise-checked).
+first-order-jac-bench case='warfarin_ode_laplace':
+    cargo run --release -p mantra-model --example first_order_jac_bench -- validation/ferx/cases/{{case}}/mantra/model.template.json
+
+# Issue #256, gate D stage 4: tables and plots from the checked-in dense-Jacobian reports (rebuilds them; runs no fits).
+generic-ode-dense-jacobian-256-report:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_dense_jacobian_256.py . unused unused --tables-only

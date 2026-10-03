@@ -782,7 +782,8 @@ the end. Same optimum where the fit converges; much slower everywhere.
 * **Gate D (new), per-step cost of the jet right-hand sides** (7x FeRx at equal width): the user chose to stage it. Stage 1 (the
   interpreter fixes of section 5.7) cut the gap to 4.0-6.6x at bitwise-identical fits, and stage 2a/2b (fixed-width second-order
   jets, section 5.8) to 1.9-5.0x, again bitwise-identical, and stage 2c (unrolled higher-order product kernels, section 5.9) to 1.8-4.7x with
-  fits that are still bit-identical.
+  fits that are still bit-identical. Stage 3 (section 5.10) batched the first-order sensitivity matrix, still bit-identical; stage 4 (section 5.11)
+  serves the Jacobian-vector products from a dense Jacobian, which changes bits and is gate E.
 
 ### 5.7 Gate D, stage 1: interpreter fixes, bitwise-invariant (issue #256)
 
@@ -1083,5 +1084,115 @@ Second-order microseconds per step are unchanged by this stage (2.9x, 4.4x, 1.9x
   * a stack-resident first-order carrier (`SecondOrderFixed` for width 0, 1 and `d`) for the remaining passes: bit-identical, but
     only the tape-pass fraction of an 18-25% share moves, so a few percent of wall at most;
   * computing `J . s_k` from the dense `n x n` Jacobian (`n` unit-vector passes per state, then a matrix-vector product): far fewer
-    passes, but it is not the arithmetic the jet performs, so it changes bits, and it needs tolerance evidence like gate B;
+    passes, but it is not the arithmetic the jet performs, so it changes bits, and it needs tolerance evidence like gate B (built and
+    measured in section 5.11);
   * a recorded tangent tape (replay the linear tangent propagation per `s_k` after one value pass): bit-identical in principle, large to build.
+
+
+### 5.11 Gate D, stage 4: the Jacobian-vector products from a dense Jacobian (issue #256)
+
+Section 5.10 ended with the `jac` closure as 68-72% of the first-order solve's tape passes. diffsol's BDF with sensitivities evaluates
+the sensitivity right-hand side `J s_i + S_i` for each of the `d` columns (`SensRhs::call_inplace`, `diffsol-0.16.2/src/ode_equations/sens_equations.rs`),
+and `J s_i` goes through the `jac` closure at the current state with an **arbitrary** vector `s_i`: one width-1 tape pass each. This stage asks
+what happens if the closure is served from a dense `n x n` Jacobian instead. **Unlike stages 1 to 3 this changes bits**: a tape pass propagates
+the tangent `s_i` through the expression graph, a dense product sums `J[i][k] s[k]` in column order, and the two round differently. So the
+evidence is a tolerance (the style of section 5.2), not the bitwise harness, and the result is a **decision for the user (gate E)**.
+
+**Upper bound first** (`reports/first_order_jac_call_counts.json`, `experiments/jac_call_counts.patch`: temporary counters in the two first-order
+closures, one `rtr` fit each; not in the tree). Per distinct state, warfarin / `mm_oral_ode`:
+
+| | warfarin_ode_laplace | mm_oral_ode |
+|---|---|---|
+| distinct states | 386,666 | 796,666 |
+| `sens` calls per state | 6.0 | 6.0 |
+| `jac` calls per state | 6.6 | 6.8 |
+| `jac` calls that are a unit vector | 0.5% | 0.5% |
+| `jac` state bit-equal to the preceding `sens` state | every one | every one |
+
+Nearly every `jac` call is an arbitrary vector, so the state-keyed cache of stage 3 cannot serve it, and every `jac` state was just seen by the
+`sens` call, so **one tape pass of width `n + d`** (state leaves seeded with the unit tangents, parameters seeded as in stage 3) gives both the
+Jacobian and the sensitivity columns. Tangent slots do not interact, so the sensitivity columns are the same bits as before. Microbenchmark
+(`examples/first_order_jac_bench.rs`, `reports/first_order_jac_bench_*.json`; unit-vector columns, the fused Jacobian and the fused sensitivity
+columns are asserted bitwise equal to the separate passes before timing), `n = 2`, `d = 6`, per distinct state:
+
+| case | `d` width-1 JVP passes (ns) | width-`d` sens pass (ns) | today per state (ns) | fused pass + `d` matvecs (ns) | speedup | max relative difference dense vs tape `J s` |
+|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | 1,969 | 381 | 2,350 | 398 | 5.9x | 2.6e-17 |
+| mm_oral_ode | 1,573 | 309 | 1,882 | 322 | 5.8x | 2.0e-16 |
+
+Measured `jac` share (section 5.10) times that ratio predicts at most about 9% (warfarin) and 13% (`mm_oral_ode`) of `rtr` solve time, and nothing
+for `lbfgs`, whose adjoint path takes about 1% first-order solves. That cleared the 5% go bar set in the plan.
+
+**The change** (`FirstOrderSensColumns::try_jvp`, `ode.rs`, the diff against `6e3be3fe` kept as `experiments/dense_jacobian.patch`; same exclusions as stage 3: no `Smooth` covariates, no transit dosing): the cache holds the
+dense Jacobian beside the sensitivity columns, filled by the one wide pass. A unit `v = e_k` is column `k`, which is bit for bit what the width-1 pass
+returns; any other finite `v` is the dense product; a non-finite `v`, a non-finite Jacobian entry or a failed pass falls back to the unchanged tape
+code. `rhs` is untouched. Test: `first_order_dense_jacobian_jvp_matches_the_tape` (unit columns bitwise, arbitrary directions within 1e-13 relative,
+NaN and infinite directions declined, on a two-compartment model); `just check` and the seven ODE oracle examples pass.
+
+**Evidence** (`reports/dense_jacobian_256.json`, `scripts/generic_ode_dense_jacobian_256.py`; baseline the stage 3 release build `6e3be3fe`, one thread,
+300 iterations, median of 3 alternating runs). Objective shift is new minus baseline in nats; parameter deviation is the largest relative deviation of
+any numeric leaf of the fitted model; the last three columns are the noise reference, the baseline binary at `--generic-ode-rtol 1e-9` (one fit) against
+itself at the default 1e-8. The dashed line in the plot is gate C's 3e-6 objective bound (section 5.2); a zero shift is drawn at the 1e-16 floor.
+
+| case | optimizer | baseline s | now s | change | iterations (base / now) | objective shift (nats) | max param. dev. | max per-iteration objective diff | rtol 1e-9 objective shift | rtol 1e-9 param. dev. | rtol 1e-9 per-iteration diff |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | 3.99 | 3.95 | -1.0% | 37 / 37 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -8.7e-08 | 2.6e-04 | 1.8e-03 |
+| warfarin_ode_laplace | rtr | 8.06 | 7.31 | -9.3% | 28 / 28 | +4.1e-13 | 2.9e-11 | 5.4e-06 | -2.5e-08 | 6.4e-08 | 4.8e-05 |
+| mm_oral_ode | lbfgs | 10.99 | 10.96 | -0.3% | 46 / 46 | +0.0e+00 | 0.0e+00 | 0.0e+00 | -2.1e-05 | 4.8e-04 | 2.6e-02 |
+| mm_oral_ode | rtr | 11.97 | 10.55 | -11.9% | 21 / 21 | +2.2e-13 | 2.0e-10 | 4.5e-07 | +3.1e-07 | 1.4e-06 | 1.9e-04 |
+
+![dense Jacobian: wall time and the optimum](dense_jacobian_256.png)
+
+* **Wall: `rtr` -9.3% (warfarin, 8.06 to 7.31 s) and -11.9% (`mm_oral_ode`, 11.97 to 10.55 s), against a ceiling of about -9% and -12%.** `lbfgs` is
+  unchanged (-1.0% and -0.3%), as predicted. Cumulative against the pre-#256 build `27727328` (6.58, 14.58, 22.53, 23.28 s): warfarin `lbfgs` 3.95 s (-40%),
+  `rtr` 7.31 s (-50%); `mm_oral_ode` `lbfgs` 10.96 s (-51%), `rtr` 10.55 s (-55%). The stage 3 build measured 7.99 and 12.22 s in its own run, so the
+  baseline column here moves a few percent between sessions (the machine's), which the within-session comparison does not.
+* **The optimum does not move.** Final objective shift 4e-13 and 2e-13 nats, largest parameter deviation 2.9e-11 and 2.0e-10, the same iteration counts (28 and 21).
+  The `lbfgs` fits have an identical objective trace and identical parameters (its objective comes from the adjoint; the few first-order solves it takes shift by a step or two).
+* **The path moves a little, and that is the honest cost.** The largest per-iteration objective difference under `rtr` is 5.4e-6 (warfarin) and 4.5e-7
+  (`mm_oral_ode`) nats, and the solver counts shift by a few steps. 5.4e-6 is above gate C's 3e-6 bound, which was set on the final objective, not on an
+  intermediate iterate; set against the same quantity for a ten times tighter `rtol` (4.8e-5 and 1.9e-4), it is 9x and 420x smaller.
+
+Solver counts per order, `[solves, steps, Newton iterations, linear-solver setups]`, baseline then now:
+
+| case | optimizer | order | baseline | now |
+|---|---|---|---|---|
+| warfarin_ode_laplace | lbfgs | value | [3820, 1351146, 1590391, 115859] | [3820, 1351146, 1590391, 115859] |
+| warfarin_ode_laplace | lbfgs | first | [10, 4318, 33552, 389] | [10, 4320, 33544, 383] |
+| warfarin_ode_laplace | lbfgs | second | [2872, 552319, 1508, 159] | [2872, 552319, 1508, 159] |
+| warfarin_ode_laplace | lbfgs | higher | [370, 173270, 256763, 21045] | [370, 173270, 256763, 21045] |
+| warfarin_ode_laplace | rtr | value | [1928, 686458, 808601, 59368] | [1926, 685646, 807666, 59307] |
+| warfarin_ode_laplace | rtr | first | [880, 382827, 2974299, 34668] | [880, 382787, 2972932, 34480] |
+| warfarin_ode_laplace | rtr | second | [2582, 497658, 0, 0] | [2581, 497407, 0, 0] |
+| warfarin_ode_laplace | rtr | higher | [290, 150439, 232217, 20662] | [290, 150490, 232206, 20648] |
+| mm_oral_ode | lbfgs | value | [8906, 4224303, 5193620, 338322] | [8906, 4224303, 5193620, 338322] |
+| mm_oral_ode | lbfgs | first | [20, 11776, 94280, 870] | [20, 11776, 94280, 870] |
+| mm_oral_ode | lbfgs | second | [7068, 2326473, 51363, 5426] | [7068, 2326473, 51363, 5426] |
+| mm_oral_ode | lbfgs | higher | [920, 576273, 790068, 59282] | [920, 576273, 790068, 59282] |
+| mm_oral_ode | rtr | value | [3794, 1758546, 2157340, 138479] | [3794, 1758544, 2157325, 138472] |
+| mm_oral_ode | rtr | first | [1340, 792850, 6353566, 58896] | [1340, 792850, 6353568, 58896] |
+| mm_oral_ode | rtr | second | [4233, 941197, 0, 0] | [4233, 941197, 0, 0] |
+| mm_oral_ode | rtr | higher | [440, 325467, 465852, 41614] | [440, 325449, 465869, 41694] |
+
+**Where the first-order tape time goes now** (`reports/first_order_closures_stage4_256.json`, `rtr`; shares of the tape passes and the tape passes' share of
+the first-order solve; first-order share of solve time from `reports/profile_*_stage4_256_rtr.json`):
+
+| case | build | tape share of first-order solve | rhs | jac | sens (batched columns) | first-order share of `rtr` solve time |
+|---|---|---|---|---|---|---|
+| warfarin_ode_laplace | stage 3 | 77% | 10% | 72% | 17% | 18% |
+| mm_oral_ode | stage 3 | 75% | 16% | 68% | 15% | 25% |
+| warfarin_ode_laplace | stage 4 | 48% | 57% | 0% | 43% | 8% |
+| mm_oral_ode | stage 4 | 48% | 59% | 0% | 41% | 12% |
+
+![first-order tape passes by closure](dense_jacobian_256_closures.png)
+
+The `jac` closure's tape passes are gone from the profile (in the microbenchmark the Jacobian costs 13-17 ns beyond the sensitivity pass, and each dense product a few ns), and the first-order solve
+fell from 18% to 8% (warfarin) and from 25% to 12% (`mm_oral_ode`) of `rtr` solve time. What is left of it is `rhs` and the batched `sens`/Jacobian pass, and
+diffsol's own step, Newton and LU work.
+
+**Not covered, so the claim stays narrow**: two benchmark cases at their starting points, one `rtr` and one `lbfgs` configuration each; the #250
+perturbed-point cells; `Smooth`-covariate and transit models (excluded, unchanged); one fit for the noise reference. The dense product's rounding
+difference is about 1e-16 relative per call; why a fit this long does not amplify it into the optimum is shown here, not proved.
+
+**Gate E: land it as the default?** It is the only stage of gate D that gives up bit-identity with the previous build. Options: land it (the evidence
+above), keep it only as `experiments/dense_jacobian.patch`, or drop it. Not decided here; the code is not in the tree.
