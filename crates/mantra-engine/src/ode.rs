@@ -988,8 +988,28 @@ fn solve_ode_segment(
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let sens_transit_plan = plan.clone();
     let sens_transit_history = transit_history.clone();
+    // Issue #256, gate D stage 3: one width-`dimension` tape pass per state instead of one width-1 pass per coordinate.
+    let sens_columns = (smooth.is_empty()
+        && !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }))
+    .then(|| {
+        FirstOrderSensColumns::new(
+            plan,
+            &compartment_ids,
+            &fixed_values,
+            &random_values,
+            coordinate_of,
+            &fixed_chart_derivative,
+            dimension,
+            true,
+        )
+    });
     let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
+        if let Some(columns) = &sens_columns {
+            if columns.try_column(x, v, y) {
+                return;
+            }
+        }
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
             .enumerate()
@@ -1570,8 +1590,22 @@ fn solve_ode_run(
             .collect(),
     );
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    // Issue #256, gate D stage 3: one width-`dimension` tape pass per state instead of one width-1 pass per coordinate.
+    let sens_columns = FirstOrderSensColumns::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        coordinate_of,
+        &fixed_chart_derivative,
+        dimension,
+        false,
+    );
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
+        if sens_columns.try_column(x, v, y) {
+            return;
+        }
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
             .enumerate()
@@ -2704,6 +2738,185 @@ fn set_state_leaf(
     leaf.value = value;
     if let Some(tangent) = tangent {
         leaf.derivatives[0] = tangent;
+    }
+}
+
+/// What the batched sensitivity columns last computed, keyed by the state they were computed at.
+enum SensColumnsState {
+    Empty,
+    Columns,
+    /// The width-`d` pass failed at this state: every column falls back to the width-1 path
+    /// without re-running the failing pass `d` times.
+    Failed,
+}
+
+struct SensColumnsCache {
+    state: SensColumnsState,
+    x: Vec<f64>,
+    /// Column `j` of the `n x d` sensitivity matrix at `columns[j * n .. (j + 1) * n]`.
+    columns: Vec<f64>,
+}
+
+/// The whole first-order sensitivity matrix of one `generic_ode` right-hand side, from one tape pass (issue #256, gate D stage 3).
+///
+/// diffsol fills `df/dp` one column at a time: `sens_inplace` calls the `sens` closure once per
+/// coordinate `j`, with `v = e_j`, all at the same state `x` (`op/linear_op.rs`,
+/// `_default_sens_inplace`; no sparsity coloring is set on this problem). Each call used to be a
+/// width-1 tape pass. A first-order dual's gradient entries are independent of each other, so one
+/// width-`d` pass whose seed for coordinate `k` is exactly what the width-1 path seeds for
+/// `v = e_k` yields every column bit for bit; the first call at a new `x` runs it and the other
+/// `d - 1` calls read their column from the cache.
+///
+/// [`Self::try_column`] returns `false` — and the caller runs the unchanged width-1 code — when
+/// `v` is not exactly a unit vector or when the wide pass fails (a non-finite value in one
+/// column must not decide the others). The caller does not build this at all for `Smooth`
+/// covariates (the tape then depends on `t`) or transit dosing (the forcing adds a per-direction term).
+struct FirstOrderSensColumns {
+    plan: Rc<ExecutableModelPlan>,
+    compartments: Vec<SemanticId>,
+    n: usize,
+    d: usize,
+    /// The segment solve's closure adds `0.0` to every output (its dose-compartment forcing term); `-0.0` normalizes there.
+    add_zero: bool,
+    fixed: BTreeMap<SemanticId, ForwardValue>,
+    random: BTreeMap<SemanticId, ForwardValue>,
+    state: RefCell<BTreeMap<SemanticId, ForwardValue>>,
+    scratch: RefCell<Vec<ForwardValue>>,
+    cache: RefCell<SensColumnsCache>,
+}
+
+impl FirstOrderSensColumns {
+    /// Seeds column `j` of every parameter exactly as the width-1 `sens` closure does for `v = e_j`: `v[idx] * chart` for a fixed
+    /// effect (`0.0` when the id has no coordinate), `v[idx]` for a random effect, with `v[idx]` the literal `1.0` or `0.0`.
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        plan: &Rc<ExecutableModelPlan>,
+        compartments: &[SemanticId],
+        fixed_values: &BTreeMap<SemanticId, f64>,
+        random_values: &BTreeMap<SemanticId, f64>,
+        coordinate_of: &BTreeMap<SemanticId, usize>,
+        chart_derivative: &BTreeMap<SemanticId, f64>,
+        d: usize,
+        add_zero: bool,
+    ) -> Self {
+        let unit = |idx: usize, j: usize| if idx == j { 1.0 } else { 0.0 };
+        let fixed = fixed_values
+            .iter()
+            .map(|(id, value)| {
+                let chart = chart_derivative.get(id).copied().unwrap_or(1.0);
+                let derivatives = (0..d)
+                    .map(|j| {
+                        coordinate_of
+                            .get(id)
+                            .map_or(0.0, |&idx| unit(idx, j) * chart)
+                    })
+                    .collect();
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random = random_values
+            .iter()
+            .map(|(id, value)| {
+                let derivatives = (0..d)
+                    .map(|j| coordinate_of.get(id).map_or(0.0, |&idx| unit(idx, j)))
+                    .collect();
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let n = compartments.len();
+        Self {
+            plan: plan.clone(),
+            compartments: compartments.to_vec(),
+            n,
+            d,
+            add_zero,
+            fixed,
+            random,
+            state: RefCell::new(state_leaf_template(compartments, d)),
+            scratch: RefCell::new(Vec::new()),
+            cache: RefCell::new(SensColumnsCache {
+                state: SensColumnsState::Empty,
+                x: vec![0.0; n],
+                columns: vec![0.0; n * d],
+            }),
+        }
+    }
+
+    /// `Some(j)` when `v` is bit-for-bit the unit vector `e_j`.
+    fn unit_direction(&self, v: &V) -> Option<usize> {
+        let mut found = None;
+        for k in 0..self.d {
+            let bits = v[k].to_bits();
+            if bits == 1.0f64.to_bits() {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(k);
+            } else if bits != 0 {
+                return None;
+            }
+        }
+        found
+    }
+
+    fn try_column(&self, x: &V, v: &V, y: &mut V) -> bool {
+        let Some(j) = self.unit_direction(v) else {
+            return false;
+        };
+        let mut cache = self.cache.borrow_mut();
+        let same_state = !matches!(cache.state, SensColumnsState::Empty)
+            && (0..self.n).all(|i| cache.x[i].to_bits() == x[i].to_bits());
+        if !same_state {
+            for i in 0..self.n {
+                cache.x[i] = x[i];
+            }
+            cache.state = SensColumnsState::Failed;
+            let mut state = self.state.borrow_mut();
+            for (i, id) in self.compartments.iter().enumerate() {
+                set_state_leaf(&mut state, id, x[i], None);
+            }
+            let mut scratch = self.scratch.borrow_mut();
+            if self
+                .plan
+                .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
+                .is_ok()
+            {
+                let mut complete = true;
+                for i in 0..self.n {
+                    match self.plan.ode_tape_compartment(&scratch, i) {
+                        Ok(value) => {
+                            for k in 0..self.d {
+                                cache.columns[k * self.n + i] = value.derivatives[k];
+                            }
+                        }
+                        Err(_) => complete = false,
+                    }
+                }
+                if complete {
+                    cache.state = SensColumnsState::Columns;
+                }
+            }
+        }
+        if !matches!(cache.state, SensColumnsState::Columns) {
+            return false;
+        }
+        for i in 0..self.n {
+            let base = cache.columns[j * self.n + i];
+            y[i] = if self.add_zero { base + 0.0 } else { base };
+        }
+        true
     }
 }
 
@@ -14022,6 +14235,119 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             first_order.solves
         );
         assert_eq!(first_order.segment_targets, times.len() as u64);
+    }
+
+    /// Issue #256, gate D stage 3: the batched sensitivity columns are the width-1 `sens` closure's output bit for bit, and a
+    /// direction that is not exactly a unit vector is left to the width-1 path.
+    #[test]
+    fn first_order_sens_columns_equal_the_width_one_passes_bitwise() {
+        let plan = Rc::new(one_compartment_generic_ode_model_real_cl(4.0, 20.0));
+        let eta = vec![0.0];
+        let (fixed_seed, random_seed) = plan.seed_fixed_and_random(&eta);
+        let d = fixed_seed.values().next().unwrap().derivatives.len();
+        let coordinate_of = plan.coordinate_index();
+        let fixed_values: BTreeMap<SemanticId, f64> = fixed_seed
+            .iter()
+            .map(|(id, v)| (id.clone(), v.value))
+            .collect();
+        let random_values: BTreeMap<SemanticId, f64> = random_seed
+            .iter()
+            .map(|(id, v)| (id.clone(), v.value))
+            .collect();
+        let chart: BTreeMap<SemanticId, f64> = plan
+            .model
+            .parameters
+            .iter()
+            .map(|p| (p.id.clone(), p.domain.coordinate_derivatives(p.value).0))
+            .collect();
+        let compartments: Vec<SemanticId> = plan
+            .kernel
+            .compartment_names()
+            .into_iter()
+            .map(SemanticId)
+            .collect();
+        let n = compartments.len();
+        let columns = FirstOrderSensColumns::new(
+            &plan,
+            &compartments,
+            &fixed_values,
+            &random_values,
+            &coordinate_of,
+            &chart,
+            d,
+            false,
+        );
+        let direction = |j: usize, value: f64| {
+            let mut v = V::zeros(d, Default::default());
+            v.set_index(j, value);
+            v
+        };
+        // The width-1 reference, written out as the `sens` closure computes it.
+        let reference = |x: f64, j: usize| -> Vec<u64> {
+            let v = direction(j, 1.0);
+            let fixed: BTreeMap<SemanticId, ForwardValue> = fixed_values
+                .iter()
+                .map(|(id, value)| {
+                    let seed = coordinate_of
+                        .get(id)
+                        .map_or(0.0, |&idx| v[idx] * chart.get(id).copied().unwrap_or(1.0));
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: *value,
+                            derivatives: vec![seed],
+                        },
+                    )
+                })
+                .collect();
+            let random: BTreeMap<SemanticId, ForwardValue> = random_values
+                .iter()
+                .map(|(id, value)| {
+                    let seed = coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: *value,
+                            derivatives: vec![seed],
+                        },
+                    )
+                })
+                .collect();
+            let state: BTreeMap<SemanticId, ForwardValue> = compartments
+                .iter()
+                .map(|id| (id.clone(), ForwardValue::constant(x, 1)))
+                .collect();
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                .unwrap();
+            (0..n)
+                .map(|i| plan.ode_tape_compartment(&scratch, i).unwrap().derivatives[0].to_bits())
+                .collect()
+        };
+        for x_value in [3.7, 0.25, 11.0] {
+            let mut x = V::zeros(n, Default::default());
+            x.set_index(0, x_value);
+            for j in 0..d {
+                let mut y = V::zeros(n, Default::default());
+                assert!(columns.try_column(&x, &direction(j, 1.0), &mut y));
+                let got: Vec<u64> = (0..n).map(|i| y[i].to_bits()).collect();
+                assert_eq!(got, reference(x_value, j), "x = {x_value}, column {j}");
+            }
+        }
+        let mut x = V::zeros(n, Default::default());
+        x.set_index(0, 3.7);
+        let mut y = V::zeros(n, Default::default());
+        assert!(
+            !columns.try_column(&x, &direction(0, 2.0), &mut y),
+            "scaled direction"
+        );
+        assert!(
+            !columns.try_column(&x, &V::zeros(d, Default::default()), &mut y),
+            "zero direction"
+        );
+        let mut two = direction(0, 1.0);
+        two.set_index(d - 1, 1.0);
+        assert!(!columns.try_column(&x, &two, &mut y), "two nonzero entries");
     }
 
     /// The `SecondOrderDual` sibling of `generic_ode_first_order_batches_an_observation_run_into_one_solve`
