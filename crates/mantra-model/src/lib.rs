@@ -9140,6 +9140,15 @@ impl ForwardValue {
         }
     }
 
+    /// [`Self::compose1`] over `self`'s own storage (issue #256).
+    fn compose1_owned(mut self, phi0: f64, phi1: f64) -> Self {
+        for d in &mut self.derivatives {
+            *d *= phi1;
+        }
+        self.value = phi0;
+        self
+    }
+
     /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
     /// local index `j` becomes global index `slot_map[j]`; every other global coordinate's
     /// derivative is exactly zero (issue #52 Stage 2). `slot_map` must be injective.
@@ -9326,7 +9335,135 @@ impl DualNumber for ForwardValue {
     }
 
     fn is_finite(&self) -> bool {
-        self.value.is_finite() && self.derivatives.iter().all(|d| d.is_finite())
+        self.value.is_finite()
+            && self
+                .derivatives
+                .iter()
+                .fold(true, |ok, d| ok & d.is_finite())
+    }
+
+    // Owned counterparts (issue #256), mirroring `SecondOrderDual`'s: the same floating-point
+    // expression per entry as the allocating method, written over the consumed operand's own
+    // storage. `forward_value_owned_operations_are_bit_identical_to_the_allocating_ones` holds
+    // each of them to bit equality.
+    fn add_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.derivatives.len(), other.derivatives.len());
+        for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+            *a += b;
+        }
+        self.value += other.value;
+        self
+    }
+
+    fn subtract_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.derivatives.len(), other.derivatives.len());
+        for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+            *a -= b;
+        }
+        self.value -= other.value;
+        self
+    }
+
+    fn multiply_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.derivatives.len(), other.derivatives.len());
+        let self_value = self.value;
+        for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+            *a = *a * other.value + self_value * b;
+        }
+        self.value = self_value * other.value;
+        self
+    }
+
+    fn divide_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.derivatives.len(), other.derivatives.len());
+        let self_value = self.value;
+        for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+            *a = (*a * other.value - self_value * b) / other.value.powi(2);
+        }
+        self.value = self_value / other.value;
+        self
+    }
+
+    fn scale_owned(mut self, factor: f64) -> Self {
+        self.value *= factor;
+        for d in &mut self.derivatives {
+            *d *= factor;
+        }
+        self
+    }
+
+    fn exp_owned(mut self) -> Self {
+        let value = self.value.exp();
+        for d in &mut self.derivatives {
+            *d *= value;
+        }
+        self.value = value;
+        self
+    }
+
+    fn log_owned(mut self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        let value = self.value;
+        for d in &mut self.derivatives {
+            *d /= value;
+        }
+        self.value = value.ln();
+        Ok(self)
+    }
+
+    fn sin_owned(self) -> Self {
+        let outer = sin_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn cos_owned(self) -> Self {
+        let outer = cos_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn asin_owned(self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn atan_owned(self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn sqrt_owned(self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn abs_owned(self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn lgamma_owned(self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn digamma_owned(self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    // See `SecondOrderDual::add_scalar_owned`: only the value moves.
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.value += c;
+        self
     }
 }
 
@@ -9648,10 +9785,18 @@ impl DualNumber for SecondOrderDual {
         }
     }
 
+    // The tape walk runs this after every operation (issue #256), so the scans use a non-short-
+    // circuiting `&` fold: the same predicate as `all(is_finite)`, but a branchless reduction the
+    // compiler can vectorize, where an early exit cannot be (an all-finite jet, the common case,
+    // is scanned in full either way).
     fn is_finite(&self) -> bool {
         self.value.is_finite()
-            && self.gradient.iter().all(|g| g.is_finite())
-            && self.hessian.as_flat().iter().all(|h| h.is_finite())
+            && self.gradient.iter().fold(true, |ok, g| ok & g.is_finite())
+            && self
+                .hessian
+                .as_flat()
+                .iter()
+                .fold(true, |ok, h| ok & h.is_finite())
     }
 
     // Owned counterparts (issue #256): the tape walk copies the left operand into the slot's
@@ -22418,6 +22563,114 @@ mod tests {
         let negative = SecondOrderDual::constant(-1.0, 2);
         assert!(negative.clone().log_owned().is_err());
         assert!(negative.sqrt_owned().is_err());
+    }
+
+    /// Issue #256: `ForwardValue`'s in-place operations against the allocating ones, bit for bit.
+    #[test]
+    fn forward_value_owned_operations_are_bit_identical_to_the_allocating_ones() {
+        fn bits(x: &ForwardValue) -> Vec<u64> {
+            let mut out = vec![x.value.to_bits()];
+            out.extend(x.derivatives.iter().map(|d| d.to_bits()));
+            out
+        }
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
+        };
+        for dimension in [0usize, 1, 2, 7] {
+            for _ in 0..60 {
+                let mut draw = |positive: bool| {
+                    let scale = 10f64.powf(next() * 2.0);
+                    ForwardValue {
+                        value: if positive {
+                            0.1 + next().abs() * scale
+                        } else {
+                            next() * scale
+                        },
+                        derivatives: (0..dimension).map(|_| next() * scale).collect(),
+                    }
+                };
+                let (a, b) = (draw(false), draw(false));
+                let (p, q) = (draw(true), draw(true));
+                let factor = next() * 3.0;
+                assert_eq!(bits(&a.clone().add_owned(&b)), bits(&a.add(&b)));
+                assert_eq!(bits(&a.clone().subtract_owned(&b)), bits(&a.subtract(&b)));
+                assert_eq!(bits(&a.clone().multiply_owned(&b)), bits(&a.multiply(&b)));
+                assert_eq!(bits(&a.clone().divide_owned(&q)), bits(&a.divide(&q)));
+                assert_eq!(bits(&a.clone().scale_owned(factor)), bits(&a.scale(factor)));
+                let small = a.scale(0.01);
+                assert_eq!(bits(&small.clone().exp_owned()), bits(&small.exp()));
+                assert_eq!(
+                    bits(&p.clone().log_owned().unwrap()),
+                    bits(&p.log().unwrap())
+                );
+                assert_eq!(bits(&a.clone().sin_owned()), bits(&a.sin()));
+                assert_eq!(bits(&a.clone().cos_owned()), bits(&a.cos()));
+                assert_eq!(bits(&a.clone().atan_owned()), bits(&a.atan()));
+                assert_eq!(bits(&a.clone().abs_owned()), bits(&a.abs()));
+                assert_eq!(
+                    bits(&p.clone().sqrt_owned().unwrap()),
+                    bits(&p.sqrt().unwrap())
+                );
+                assert_eq!(
+                    bits(&p.clone().lgamma_owned().unwrap()),
+                    bits(&p.lgamma().unwrap())
+                );
+                assert_eq!(
+                    bits(&p.clone().digamma_owned().unwrap()),
+                    bits(&p.digamma().unwrap())
+                );
+                for op in [
+                    SpecialUnary::Log1p,
+                    SpecialUnary::Expm1,
+                    SpecialUnary::Erf,
+                    SpecialUnary::LogNdtr,
+                    SpecialUnary::Trigamma,
+                ] {
+                    let x = if matches!(op, SpecialUnary::Expm1) {
+                        &small
+                    } else {
+                        &p
+                    };
+                    assert_eq!(
+                        bits(&x.clone().special_unary_owned(op).unwrap()),
+                        bits(&x.special_unary(op).unwrap())
+                    );
+                }
+                assert_eq!(
+                    a.clone().add_scalar_owned(0.75),
+                    a.add(&ForwardValue::constant(0.75, dimension))
+                );
+            }
+        }
+        assert!(ForwardValue::constant(-1.0, 2).log_owned().is_err());
+        assert!(ForwardValue::constant(-1.0, 2).sqrt_owned().is_err());
+    }
+
+    /// Issue #256: the branchless finiteness scan must flag a non-finite entry wherever it sits.
+    #[test]
+    fn second_order_is_finite_flags_a_bad_value_gradient_or_hessian_entry() {
+        let clean = SecondOrderDual::constant(1.0, 4);
+        assert!(clean.is_finite());
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut value = clean.clone();
+            value.value = bad;
+            assert!(!value.is_finite());
+            for k in 0..4 {
+                let mut gradient = clean.clone();
+                gradient.gradient[k] = bad;
+                assert!(!gradient.is_finite());
+            }
+            for k in 0..16 {
+                let mut hessian = clean.clone();
+                hessian.hessian.as_flat_mut()[k] = bad;
+                assert!(!hessian.is_finite(), "entry {k}");
+            }
+        }
+        assert!(SecondOrderDual::constant(0.0, 0).is_finite());
     }
 
     #[test]
