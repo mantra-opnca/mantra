@@ -153,6 +153,7 @@ supported"
 
     let mut trace = Vec::with_capacity(config.max_iterations);
     let mut converged = grad_norm < config.gradient_tolerance;
+    let mut stopped_at_noise_floor = false;
 
     for iteration in 0..config.max_iterations {
         if converged {
@@ -196,8 +197,13 @@ supported"
         let c1 = 1e-4;
         let mut alpha = config.initial_step;
         let mut accepted = None;
+        // Issue #254: see `NoiseFloorStop`.
+        let mut noise_stop = crate::NoiseFloorStop::new(&model, policy, current_obj);
 
         for trial in 0..25 {
+            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
+                break;
+            }
             let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
             crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
             let candidate_coords = coordinates.with_vec(&candidate_x);
@@ -221,6 +227,7 @@ supported"
                     Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
+                        noise_stop.observe(candidate_obj);
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
                         if is_step_acceptable_armijo(
                             &current_eval,
@@ -239,8 +246,14 @@ supported"
                             ));
                             break;
                         }
+                    } else {
+                        noise_stop.failed();
                     }
+                } else {
+                    noise_stop.failed();
                 }
+            } else {
+                noise_stop.failed();
             }
             alpha *= 0.5;
         }
@@ -257,6 +270,10 @@ supported"
                     step: 0.0,
                     ..Default::default()
                 });
+                if noise_stop.engaged() {
+                    converged = true;
+                    stopped_at_noise_floor = true;
+                }
                 break;
             }
         };
@@ -472,20 +489,23 @@ supported"
         lower_k = next_lower;
     }
 
-    finalize_result(
-        (
-            "damped_rbfgs_product_manifold",
-            "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
-        ),
-        model,
-        population,
-        policy,
-        config,
-        converged,
-        trace,
-        &permanently_excluded,
-        Some(&cache),
-        Some(&mixture_cache),
+    crate::with_noise_floor_stop(
+        finalize_result(
+            (
+                "damped_rbfgs_product_manifold",
+                "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+            ),
+            model,
+            population,
+            policy,
+            config,
+            converged,
+            trace,
+            &permanently_excluded,
+            Some(&cache),
+            Some(&mixture_cache),
+        )?,
+        stopped_at_noise_floor,
     )
 }
 

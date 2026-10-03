@@ -6988,6 +6988,19 @@ pub(crate) struct LineSearchOutcome {
     pub noise_step: bool,
 }
 
+/// The numerical resolution of the population objective `objective` under `policy`: how large
+/// a change in it can be told apart from `generic_ode` solver error (`10 x rtol x max(1, |obj|)`,
+/// see `ode::objective_noise_floor`), and exactly `0.0` for every other kernel, whose objective
+/// is deterministic to rounding. Used by the outer line searches (issue #254) to stop where the
+/// Armijo test can no longer be decided.
+pub fn population_objective_noise_floor(
+    model: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    objective: f64,
+) -> f64 {
+    ode::objective_noise_floor(model, policy.generic_ode_solver.tolerances, objective)
+}
+
 /// Backtracking line search along `direction` from `eta`, halving the step until an Armijo
 /// sufficient-decrease condition is satisfied or 20 attempts are exhausted (`None`). Requires
 /// `gradient · direction > 0` (guaranteed whenever `direction` came from

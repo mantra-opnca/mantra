@@ -576,6 +576,12 @@ pub struct FitResult {
     /// directly rather than through `fit_with_optimizer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laplace_gradient_backend: Option<LaplaceGradientBackend>,
+    /// The outer line search stopped because no further step could be told apart from
+    /// `generic_ode` solver error (issue #254); `converged` is then `true` and
+    /// `boundary_diagnostics` says so. Always `false` off `generic_ode`, whose objective has no
+    /// numerical floor, and omitted from the serialized result then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped_at_noise_floor: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2670,7 +2676,79 @@ pub(crate) fn finalize_result(
         population_evaluation,
         held,
         laplace_gradient_backend: None,
+        stopped_at_noise_floor: false,
     })
+}
+
+/// Decides when an outer backtracking line search has stopped being able to tell a step from
+/// solver error (issue #254). `generic_ode` objectives carry error of order `rtol`, so once the
+/// decrease Armijo predicts, `-alpha * g.p`, is below `population_objective_noise_floor` the
+/// halvings that remain cannot change the verdict, and the 20-25 whole-population evaluations
+/// they cost are pure waste (outer `lbfgs` on `mm_oral_ode` spent them and still reported
+/// `converged=no`). The floor is exactly `0.0` off `generic_ode`, so every other kernel's search
+/// is untouched.
+///
+/// Engaged only when every trial before it was a resolved evaluation (a finite objective that
+/// merely failed Armijo): a trial that errored is a different failure and keeps its explicit
+/// non-convergence.
+pub(crate) struct NoiseFloorStop {
+    floor: f64,
+    resolved: bool,
+    engaged: bool,
+}
+
+impl NoiseFloorStop {
+    pub(crate) fn new(model: &ExecutableModelPlan, policy: &RuntimePolicy, objective: f64) -> Self {
+        Self {
+            floor: mantra_engine::population_objective_noise_floor(model, policy, objective),
+            resolved: true,
+            engaged: false,
+        }
+    }
+
+    /// Whether the search should stop before evaluating trial `trial` at step `alpha`. The first
+    /// trial is always evaluated: a step the objective accepts is taken whatever its size.
+    pub(crate) fn unresolvable(&mut self, trial: usize, alpha: f64, g_dot_p: f64) -> bool {
+        if trial > 0 && self.resolved && -alpha * g_dot_p < self.floor {
+            self.engaged = true;
+        }
+        self.engaged
+    }
+
+    /// Records a trial that evaluated to `objective`; a non-finite one is unresolved.
+    pub(crate) fn observe(&mut self, objective: f64) {
+        if !objective.is_finite() {
+            self.resolved = false;
+        }
+    }
+
+    /// Records a trial whose model or evaluation errored.
+    pub(crate) fn failed(&mut self) {
+        self.resolved = false;
+    }
+
+    pub(crate) fn engaged(&self) -> bool {
+        self.engaged
+    }
+}
+
+/// Stamps a finished result with the outer noise-floor stop (issue #254), adding the explicit
+/// boundary diagnostic that says why `converged` is `true` with the gradient still large.
+pub(crate) fn with_noise_floor_stop(
+    mut result: FitResult,
+    stopped_at_noise_floor: bool,
+) -> Result<FitResult> {
+    if stopped_at_noise_floor {
+        result.stopped_at_noise_floor = true;
+        result.boundary_diagnostics.push(
+            "the outer line search stopped at the objective's numerical resolution (generic_ode \
+             solver tolerance): the step it predicted could no longer be told apart from solver \
+             error, so the fit is reported as converged although the gradient norm is above \
+             gradient_tolerance"
+                .into(),
+        );
+    }
+    Ok(result)
 }
 
 pub(crate) fn is_step_acceptable_armijo(
@@ -2748,6 +2826,7 @@ fn run_descent(
     let mut model = initial.clone();
     let mut trace = Vec::new();
     let mut converged = false;
+    let mut stopped_at_noise_floor = false;
 
     let mut permanently_excluded: std::collections::BTreeMap<
         mantra_types::SubjectId,
@@ -2867,8 +2946,13 @@ fn run_descent(
         let c1 = 1e-4;
         let mut alpha = config.initial_step;
         let mut accepted = None;
+        // Issue #254: see `NoiseFloorStop`.
+        let mut noise_stop = NoiseFloorStop::new(&model, policy, current);
 
         for trial in 0..20 {
+            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
+                break;
+            }
             let mut candidate_coordinates = step_joint(&coordinates, &direction, alpha);
             canonicalize_fixed_coordinates(&model, &mut candidate_coordinates.fixed);
             // `AcceptedStep` only predicts the first (undamped) trial each outer iteration — the
@@ -2896,6 +2980,7 @@ fn run_descent(
                     Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_objective) = candidate_eval.objective_value() {
+                        noise_stop.observe(candidate_objective);
                         let arm_threshold = current + c1 * alpha * g_dot_p;
                         if is_step_acceptable_armijo(
                             &current_eval,
@@ -2907,8 +2992,14 @@ fn run_descent(
                             accepted = Some((candidate, candidate_objective, candidate_eval));
                             break;
                         }
+                    } else {
+                        noise_stop.failed();
                     }
+                } else {
+                    noise_stop.failed();
                 }
+            } else {
+                noise_stop.failed();
             }
             alpha *= 0.5;
         }
@@ -2960,20 +3051,27 @@ fn run_descent(
                 break;
             }
         } else {
+            if noise_stop.engaged() {
+                converged = true;
+                stopped_at_noise_floor = true;
+            }
             break;
         }
     }
-    finalize_result(
-        method,
-        model,
-        population,
-        policy,
-        config,
-        converged,
-        trace,
-        &permanently_excluded,
-        Some(&cache),
-        Some(&mixture_cache),
+    with_noise_floor_stop(
+        finalize_result(
+            method,
+            model,
+            population,
+            policy,
+            config,
+            converged,
+            trace,
+            &permanently_excluded,
+            Some(&cache),
+            Some(&mixture_cache),
+        )?,
+        stopped_at_noise_floor,
     )
 }
 
@@ -3992,6 +4090,54 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("rtol"), "{error}");
+    }
+
+    /// Issue #254: the outer line search's noise-floor stop. The floor is `10 x rtol x max(1,
+    /// |objective|)` on `generic_ode` and exactly zero elsewhere; the stop engages only after the
+    /// first trial, only while every trial was a resolved evaluation, and only when the predicted
+    /// decrease is below the floor. Fails under: a stop that fires on a resolvable decrease
+    /// (the control), that also engages on an analytical kernel, that skips the first trial, or
+    /// that swallows an errored trial as if it were noise.
+    #[test]
+    fn noise_floor_stop_engages_only_below_the_floor_after_resolved_trials() {
+        let (ode, _) = generic_ode_fixture();
+        let analytical = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let rtol = policy.generic_ode_solver.tolerances.rtol;
+
+        let floor = NoiseFloorStop::new(&ode, &policy, -59.5).floor;
+        assert!((floor - 10.0 * rtol * 59.5).abs() < 1e-18, "floor {floor}");
+        assert_eq!(NoiseFloorStop::new(&analytical, &policy, -59.5).floor, 0.0);
+
+        // The decrease Armijo predicts at this alpha is 4x the floor: still resolvable.
+        let g_dot_p = -4.0 * floor / 0.5;
+        let mut stop = NoiseFloorStop::new(&ode, &policy, -59.5);
+        assert!(!stop.unresolvable(1, 0.5, g_dot_p), "resolvable decrease");
+        // Halved four times it is half the floor: unresolvable, from the second trial on only.
+        assert!(
+            !stop.unresolvable(0, 0.0625, g_dot_p),
+            "first trial is always evaluated"
+        );
+        assert!(stop.unresolvable(4, 0.0625, g_dot_p));
+        assert!(stop.engaged());
+
+        let mut errored = NoiseFloorStop::new(&ode, &policy, -59.5);
+        errored.failed();
+        assert!(
+            !errored.unresolvable(4, 0.0625, g_dot_p),
+            "an errored trial is not noise"
+        );
+        assert!(!errored.engaged());
+        let mut non_finite = NoiseFloorStop::new(&ode, &policy, -59.5);
+        non_finite.observe(f64::NAN);
+        assert!(!non_finite.unresolvable(4, 0.0625, g_dot_p));
+
+        let mut exact = NoiseFloorStop::new(&analytical, &policy, -59.5);
+        assert!(
+            !exact.unresolvable(20, 1e-12, g_dot_p),
+            "no floor off generic_ode"
+        );
+        assert!(!exact.engaged());
     }
 
     /// Issue #253: `Auto` resolves to the adjoint exactly where it was measured faster and is

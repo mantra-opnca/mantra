@@ -186,6 +186,7 @@ pub(crate) fn run_quasi_newton(
     let mut model = initial.clone();
     let mut trace = Vec::new();
     let mut converged = false;
+    let mut stopped_at_noise_floor = false;
 
     let coordinates = read_coordinates(&model)?;
     let mut x_k = coordinates.to_vec();
@@ -263,8 +264,14 @@ pub(crate) fn run_quasi_newton(
         let c1 = 1e-4;
         let mut alpha = config.initial_step;
         let mut accepted = None;
+        // Issue #254: once the predicted decrease `-alpha * g.p` is below what the objective can
+        // resolve, a further halving cannot be told apart from solver error; see `NoiseFloorStop`.
+        let mut noise_stop = crate::NoiseFloorStop::new(&model, policy, current_obj);
 
         for trial in 0..25 {
+            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
+                break;
+            }
             let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
             crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
             let candidate_coords = coordinates.with_vec(&candidate_x);
@@ -289,6 +296,7 @@ pub(crate) fn run_quasi_newton(
                     Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
+                        noise_stop.observe(candidate_obj);
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
                         if is_step_acceptable_armijo(
                             &current_eval,
@@ -306,8 +314,14 @@ pub(crate) fn run_quasi_newton(
                             ));
                             break;
                         }
+                    } else {
+                        noise_stop.failed();
                     }
+                } else {
+                    noise_stop.failed();
                 }
+            } else {
+                noise_stop.failed();
             }
             alpha *= 0.5;
         }
@@ -439,21 +453,28 @@ pub(crate) fn run_quasi_newton(
             current_eval = next_eval;
             norm = l2_norm(&g_k);
         } else {
+            if noise_stop.engaged() {
+                converged = true;
+                stopped_at_noise_floor = true;
+            }
             break;
         }
     }
 
-    finalize_result(
-        method,
-        model,
-        population,
-        policy,
-        config,
-        converged,
-        trace,
-        &permanently_excluded,
-        Some(&cache),
-        Some(&mixture_cache),
+    crate::with_noise_floor_stop(
+        finalize_result(
+            method,
+            model,
+            population,
+            policy,
+            config,
+            converged,
+            trace,
+            &permanently_excluded,
+            Some(&cache),
+            Some(&mixture_cache),
+        )?,
+        stopped_at_noise_floor,
     )
 }
 
