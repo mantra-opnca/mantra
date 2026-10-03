@@ -1,0 +1,189 @@
+{
+  "mode_search_solves_by_order": [
+    [
+      "value",
+      362
+    ],
+    [
+      "first",
+      0
+    ],
+    [
+      "second",
+      183
+    ],
+    [
+      "higher",
+      0
+    ],
+    [
+      "directional",
+      0
+    ],
+    [
+      "adjoint",
+      0
+    ],
+    [
+      "conditional_mode_directional",
+      0
+    ]
+  ],
+  "repeats": 3,
+  "rows": [
+    {
+      "gradient_graded_third_order_ms": 2.9562500000000003,
+      "hessian_graded_fourth_order_ms": 9.877749999999999,
+      "second_order_ms": 0.30174999999999996,
+      "subject": "1"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.719958,
+      "hessian_graded_fourth_order_ms": 9.357167,
+      "second_order_ms": 0.268,
+      "subject": "10"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.896666,
+      "hessian_graded_fourth_order_ms": 9.479166000000001,
+      "second_order_ms": 0.30370800000000003,
+      "subject": "11"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.895417,
+      "hessian_graded_fourth_order_ms": 10.175084,
+      "second_order_ms": 0.27399999999999997,
+      "subject": "12"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.945541,
+      "hessian_graded_fourth_order_ms": 10.415417,
+      "second_order_ms": 0.300542,
+      "subject": "13"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.829417,
+      "hessian_graded_fourth_order_ms": 9.390625,
+      "second_order_ms": 0.303666,
+      "subject": "14"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.0875,
+      "hessian_graded_fourth_order_ms": 10.916875,
+      "second_order_ms": 0.27841699999999997,
+      "subject": "15"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.751875,
+      "hessian_graded_fourth_order_ms": 9.171541,
+      "second_order_ms": 0.289333,
+      "subject": "16"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.824375,
+      "hessian_graded_fourth_order_ms": 9.619542,
+      "second_order_ms": 0.29133400000000004,
+      "subject": "17"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.142416,
+      "hessian_graded_fourth_order_ms": 11.207541999999998,
+      "second_order_ms": 0.327625,
+      "subject": "18"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.944041,
+      "hessian_graded_fourth_order_ms": 9.38775,
+      "second_order_ms": 0.308292,
+      "subject": "19"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.8860840000000003,
+      "hessian_graded_fourth_order_ms": 10.269957999999999,
+      "second_order_ms": 0.28150000000000003,
+      "subject": "2"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.008083,
+      "hessian_graded_fourth_order_ms": 10.223667,
+      "second_order_ms": 0.293375,
+      "subject": "20"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.6212090000000003,
+      "hessian_graded_fourth_order_ms": 8.765333,
+      "second_order_ms": 0.264209,
+      "subject": "3"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.889333,
+      "hessian_graded_fourth_order_ms": 9.839875,
+      "second_order_ms": 0.279458,
+      "subject": "4"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.958541,
+      "hessian_graded_fourth_order_ms": 10.287625,
+      "second_order_ms": 0.28162499999999996,
+      "subject": "5"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.905417,
+      "hessian_graded_fourth_order_ms": 10.154,
+      "second_order_ms": 0.3025,
+      "subject": "6"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.189542,
+      "hessian_graded_fourth_order_ms": 11.501083000000001,
+      "second_order_ms": 0.29654200000000003,
+      "subject": "7"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.818042,
+      "hessian_graded_fourth_order_ms": 9.579208000000001,
+      "second_order_ms": 0.28575,
+      "subject": "8"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.0785,
+      "hessian_graded_fourth_order_ms": 10.837125,
+      "second_order_ms": 0.30725,
+      "subject": "9"
+    }
+  ],
+  "search_plus_closure_solves_by_order": [
+    [
+      "value",
+      362
+    ],
+    [
+      "first",
+      0
+    ],
+    [
+      "second",
+      203
+    ],
+    [
+      "higher",
+      20
+    ],
+    [
+      "directional",
+      0
+    ],
+    [
+      "adjoint",
+      0
+    ],
+    [
+      "conditional_mode_directional",
+      0
+    ]
+  ],
+  "subjects": 20,
+  "total_gradient_graded_third_order_ms": 58.348207,
+  "total_hessian_graded_fourth_order_ms": 200.45633299999997,
+  "total_second_order_ms": 5.838875999999999
+}

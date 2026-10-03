@@ -1,0 +1,129 @@
+{
+  "mode_search_solves_by_order": [
+    [
+      "value",
+      131
+    ],
+    [
+      "first",
+      0
+    ],
+    [
+      "second",
+      80
+    ],
+    [
+      "higher",
+      0
+    ],
+    [
+      "directional",
+      0
+    ],
+    [
+      "adjoint",
+      0
+    ],
+    [
+      "conditional_mode_directional",
+      0
+    ]
+  ],
+  "repeats": 3,
+  "rows": [
+    {
+      "gradient_graded_third_order_ms": 3.023416,
+      "hessian_graded_fourth_order_ms": 11.830125,
+      "second_order_ms": 0.42804200000000003,
+      "subject": "1"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.967833,
+      "hessian_graded_fourth_order_ms": 11.010667,
+      "second_order_ms": 0.37533299999999997,
+      "subject": "10"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.9863329999999997,
+      "hessian_graded_fourth_order_ms": 11.306334,
+      "second_order_ms": 0.39137500000000003,
+      "subject": "2"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.013125,
+      "hessian_graded_fourth_order_ms": 11.691540999999999,
+      "second_order_ms": 0.415334,
+      "subject": "3"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.9454580000000004,
+      "hessian_graded_fourth_order_ms": 11.025416,
+      "second_order_ms": 0.38129199999999996,
+      "subject": "4"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.116125,
+      "hessian_graded_fourth_order_ms": 12.158583,
+      "second_order_ms": 0.45233399999999996,
+      "subject": "5"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.1997079999999998,
+      "hessian_graded_fourth_order_ms": 12.228791,
+      "second_order_ms": 0.571041,
+      "subject": "6"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.984209,
+      "hessian_graded_fourth_order_ms": 10.924542,
+      "second_order_ms": 0.37041599999999997,
+      "subject": "7"
+    },
+    {
+      "gradient_graded_third_order_ms": 3.144584,
+      "hessian_graded_fourth_order_ms": 11.597,
+      "second_order_ms": 0.39395800000000003,
+      "subject": "8"
+    },
+    {
+      "gradient_graded_third_order_ms": 2.959875,
+      "hessian_graded_fourth_order_ms": 11.234458,
+      "second_order_ms": 0.378542,
+      "subject": "9"
+    }
+  ],
+  "search_plus_closure_solves_by_order": [
+    [
+      "value",
+      131
+    ],
+    [
+      "first",
+      0
+    ],
+    [
+      "second",
+      90
+    ],
+    [
+      "higher",
+      10
+    ],
+    [
+      "directional",
+      0
+    ],
+    [
+      "adjoint",
+      0
+    ],
+    [
+      "conditional_mode_directional",
+      0
+    ]
+  ],
+  "subjects": 10,
+  "total_gradient_graded_third_order_ms": 30.340666000000002,
+  "total_hessian_graded_fourth_order_ms": 115.007457,
+  "total_second_order_ms": 4.157667
+}

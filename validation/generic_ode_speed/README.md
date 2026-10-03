@@ -772,7 +772,7 @@ the end. Same optimum where the fit converges; much slower everywhere.
 ### 5.6 Not done, and the gates
 
 * **The first-order / quasi-Newton mode search (item 2 experiment) was built and loses**: section 5.5.
-* **Gate A, a cheaper curvature model for `rtr`:** `rtr` spends 24-30% of its solve time in 880 / 1,340 first-order
+* **Gate A, a cheaper curvature model for `rtr`** (measured in section 5.13: -39% wall on the `generic_ode` cases, not safe as a default without a guard): `rtr` spends 24-30% of its solve time in 880 / 1,340 first-order
   solves and 32-40% in 290 / 440 higher-order solves, against 10 / 20 first-order solves for `lbfgs`; removing the
   higher-order work entirely would save at most that 32-40% at a fixed iteration count, which cannot be predicted.
 * **Gate B, a finite-difference third-order term:** bounded above by the higher-order shares of 5.4, and it would trade the exact
@@ -1416,3 +1416,64 @@ rtol 1e-11 / atol 1e-13), now with the landed factor beside 1 and 1e4 (`reports/
   Its `lbfgs` rows repeat the caveat above (`mm_oral_ode` +4.0e-5 and +1.7e-5, iteration counts 46 to 42 and 50 to 54).
 
 **Still not covered:** other models and kernels, and the value/derivative split of the objective shift. Gate C's claim stays "two benchmark cases plus the FeRx `generic_ode` cells", with the oracle error table as the accuracy bound.
+
+### 5.13 Gate A: a cheaper curvature model for `rtr` (issue #256)
+
+Measurement and an experiment, **no production change**: the closure variants live in `experiments/gate_a_curvature.patch` (selected by environment variables, off by default); landing any of them is the user's decision.
+
+**What the default `rtr` Hessian costs.** `full_gradient_and_hessian` assembles, per subject at the conditional mode, the second-order IFT Hessian of the conditional NLL plus the exact Hessian of `0.5 log|H_i|`.
+The log-determinant Hessian is what needs the `GradingPolicy::Hessian` fourth-order jet (`d3` and `d4`, width 310 on warfarin) and `d2_eta_hat`. The log-determinant *gradient* needs `d3` slots with at most one theta index, which the narrow
+`GradingPolicy::Gradient` third-order jet (width 112) provides. `rtr_jet_grading_bench` (`crates/mantra-api/examples`, `reports/rtr_jet_grading_*.json`; one thread, best of 3, at each subject's converged mode at the benchmark start point) times both:
+
+| case | subjects | second-order joint pass (all subjects) | Gradient-graded third-order jet | Hessian-graded fourth-order jet | ratio |
+|---|---|---|---|---|---|
+| warfarin_ode_laplace | 10 | 4 ms | 31 ms | 116 ms | 3.7x |
+| mm_oral_ode | 20 | 6 ms | 58 ms | 200 ms | 3.5x |
+
+At HEAD the default `rtr` fit is 5.8 s (warfarin, 28 iterations, 290 higher-order solves) and 8.4 s (`mm_oral_ode`, 21 iterations, 440), so the fourth-order jets alone are about 3.4 s and 4.4 s of those (29 and 22 closure evaluations at the bench's per-evaluation times), more than half. That bounds what dropping the
+`d4` term can save per iteration; whether the iteration count survives is what the fits below measure. The 880 / 1,340 first-order solves of 5.6 do **not** come from the mode search or the closure: a cold-start search plus one closure per subject made zero first-order solves in the bench.
+They are made elsewhere in the outer iteration; the Fisher metric (`assemble_metric`) is the remaining caller by elimination, which was read in the code but not traced with a call count. It is a separate lever, untouched here.
+
+**Variants** (the log-determinant *gradient* is exact in all of them):
+
+* `excluded`: drop `0.5 d2 log|H_i|`, build the Gradient-graded jet only. The Newton model is then the profiled conditional-NLL Hessian.
+* `adaptive`: start from `excluded`; after three consecutive accepted steps whose exact gradient change the Hessian predicts to worse than 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`, free since both Hessians and gradients are in hand), recompute the exact Hessian at that point and use it for the rest of the fit.
+  The 10% and three steps were read off an exploratory mismatch trace (scratch, not committed): the last steps of the exact-Hessian fits that converge are mostly under 0.01 (a few end at 0.06-0.17), the fits `excluded` stalls on end at 0.14-0.64, and the two `generic_ode` cases end under 0.07 (early iterations reach 0.25 and 0.61).
+* `excluded_sr1`: `excluded` plus a symmetric-rank-one correction learned from the exact gradient differences (the repair that worked for `LogDetCurvature::Secant` in the IOV joint fitter). A negative result, below.
+* A `trace_product` variant (keep `-0.5 tr(X_b X_a)`, drop only `0.5 tr(H^-1 d2G)`) was tried on the two `generic_ode` cases in single runs and dropped: 46 iterations and 4.23 s on warfarin (28 and 5.92 s at HEAD), 23 iterations and 5.77 s on `mm_oral_ode`, never better than `excluded`. It is in the patch but not in the harness.
+
+`generic_ode_rtr_curvature_256.py` runs every FeRx-comparison case that `rtr` can fit, at start points 0 and 2 (points 1 and 3 repeated them in the exploratory sweep, identical iteration counts on every case), `rtr`, one thread, 300 iterations, no uncertainty.
+The two `generic_ode` cases are timed 3 times alternating, the rest once, so the small cases' wall times are noise-level. `exact` is the experiment binary with the switches off.
+
+![rtr curvature](rtr_curvature_256.png)
+
+(full per-case table: `reports/rtr_curvature_256_tables.md`, data `reports/rtr_curvature_256.json`)
+
+| subset | variant | converged | wall s | iterations |
+|---|---|---|---|---|
+| generic_ode (4 fits) | HEAD | 4 / 4 | 31.7 | 113 |
+| | exact (switches off) | 4 / 4 | 31.6 | 113 |
+| | excluded | 4 / 4 | 19.2 | 114 |
+| | adaptive | 4 / 4 | 19.3 | 114 |
+| | excluded + SR1 | 4 / 4 | 32.2 | 253 |
+| all fitted (41 fits) | HEAD | 39 / 41 | 134.2 | 1,517 |
+| | exact | 39 / 41 | 133.6 | 1,517 |
+| | excluded | 35 / 41 | 96.9 | 2,410 |
+| | adaptive | 38 / 40 | 97.1 | 1,398 |
+| | excluded + SR1 | 34 / 41 | 114.6 | 3,118 |
+
+**Findings.**
+
+* **The switches-off build is HEAD:** the `exact` objective trace equals HEAD's bit for bit on all 41 fitted pairs.
+* **On the two `generic_ode` cases `excluded` is a clean win:** -39% wall (31.6 to 19.2 s; warfarin 5.97 to 3.55 s and 8.62 to 5.00 s, `mm_oral_ode` 8.45 to 5.34 s and 8.54 to 5.36 s), +1 iteration in 113, same optimum (final objective within 1.5e-8, largest relative parameter deviation 2.2e-5, the size solver noise already makes: 5.2). It never triggers the `adaptive` switch there, so `adaptive` is the same fit.
+* **`excluded` is not safe in general:** on analytic kernels it fails to converge where `exact` does (`dose_rate_mixed` 0 of 2 starts, 300 iterations of a linear tail; `oral_with_lagtime_additive` 1 of 2; `warfarin_ss_prehistory` 0 of 2 against 1 of 2) and costs up to 12x the iterations on several others (2-5x on `oral_with_lagtime_additive`, `pkpd_two_endpoint`, `warfarin_addl`). 4 of the 39 pairs `exact` converges are lost: 35 of 39. That is the same linear tail `LogDetCurvature::Excluded` showed in the IOV fitter.
+* **`adaptive` recovers all but one:** it converges on 38 of the 39 pairs `exact` converges, with iteration counts within a few of `exact`'s (the sub-second cases' wall times are noise-level; `warfarin_ss_prehistory` is below). Across the fitted pairs where it converges the objective is within 7.4e-7 of `exact`'s (gate C's bound was 3e-6; largest relative parameter deviation 2.2e-5). It keeps `excluded`'s wall win only where it never switches (24 of 41 fits did not); on `two_cpt_oral_cov` it switches at iteration 7 and 4 and saves 25% and 16% where `excluded` saves 73% and 78% (4.08 s and 5.33 s against 15.3 s and 24.5 s, at 25 and 41 iterations against 15 and 25), so the trigger is conservative.
+* **`adaptive` is not equivalent to `exact`: `warfarin_ss_prehistory`.** Start 2 converges under `exact` (56 iterations) and **errors** under `adaptive` (a matrix not numerically positive definite); start 0 fails under both but ends at a different, worse objective (197.0 against 193.5). The cheap phase's accepted steps change the path, and this is a case `exact` itself converges on only one start of two. It is the one disclosed loss.
+* **SR1 does not repair it:** 253 against 113 iterations on the `generic_ode` cases and 3,118 against 1,517 overall, 34 of 41 converged. Dropped.
+* `oral_with_lagtime` start 2 does not converge under any variant (it does not at HEAD); start 0 errors for every variant (subject 10's log-determinant matrix is not positive definite at the start).
+* Not fitted by `rtr` here, same error for every variant: the three small-sample cases (more Omega parameters than subjects) and the IOV cases (occasion models take another path).
+
+**What this does and does not establish.** `excluded` / `adaptive` save about 40% of `rtr` wall on the two `generic_ode` benchmark cases at a fixed optimum. Neither is shown safe as a default: `adaptive` loses one convergence out of 39 on the analytic kernels,
+the `generic_ode` evidence is two models at two starts each, and the experiment is a global switch (`static` plus environment variables, permanent once flipped for the process) that a landing would replace by a per-fit policy field. Not tested: other `generic_ode` models (a lag or rate-limited
+absorption model is the analogue of `dose_rate_mixed`, where `excluded` fails), `lbfgs` and `fisher`/`natural-gradient` (they do not use this Hessian), uncertainty runs (the patch changes the closure every caller shares, and the harness passes `--no-uncertainty`, so the reported Hessian would need its own exact path), and a larger sample of starts.
+**Decision for the user:** land nothing, land `adaptive` as an opt-in policy field (exact stays the default), or land it as the default for `generic_ode` only after the untested cases above are run.

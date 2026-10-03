@@ -1,0 +1,269 @@
+diff --git a/crates/mantra-fit/src/rtr.rs b/crates/mantra-fit/src/rtr.rs
+index 9074ca50..b7ca5a93 100644
+--- a/crates/mantra-fit/src/rtr.rs
++++ b/crates/mantra-fit/src/rtr.rs
+@@ -409,6 +409,29 @@ impl MatrixFreeOperator for RtrHessianAction {
+     }
+ }
+ 
++/// Issue #256 gate A experiment: SR1 update of the correction `C` so that `(H_new + C) s = y` holds for the last accepted step
++/// (`s` the step, `y` the exact gradient difference), skipped when the denominator is too small.
++fn sr1_update(c: &mut [Vec<f64>], h_new: &[Vec<f64>], s: &[f64], g_old: &[f64], g_new: &[f64]) {
++    let n = s.len();
++    let r: Vec<f64> = (0..n)
++        .map(|i| {
++            let hs: f64 = (0..n).map(|j| (h_new[i][j] + c[i][j]) * s[j]).sum();
++            (g_new[i] - g_old[i]) - hs
++        })
++        .collect();
++    let r_dot_s: f64 = r.iter().zip(s).map(|(a, b)| a * b).sum();
++    let r_norm = r.iter().map(|v| v * v).sum::<f64>().sqrt();
++    let s_norm = s.iter().map(|v| v * v).sum::<f64>().sqrt();
++    if r_dot_s.abs() <= 1e-8 * r_norm * s_norm || r_dot_s == 0.0 {
++        return;
++    }
++    for i in 0..n {
++        for j in 0..n {
++            c[i][j] += r[i] * r[j] / r_dot_s;
++        }
++    }
++}
++
+ /// Computes the exact population Laplace NLL gradient and a [`RtrHessianAction`] (implementing
+ /// [`MatrixFreeOperator`]) for RTR's trust-region subproblem, branching on
+ /// `policy.laplace_gradient_backend` (issue #152). `FullImplicitClosure`
+@@ -1051,6 +1074,15 @@ fn fit_rtr_with_hessian_action(
+ 
+     let mut trace = Vec::with_capacity(config.max_iterations);
+     let mut converged = grad_norm < config.gradient_tolerance;
++    // Issue #256 gate A experiment: a symmetric-rank-one secant correction `C` added to the dense curvature, learned from the exact
++    // gradient differences along accepted steps (`MANTRA_RTR_SR1`, default off).
++    let sr1_enabled = std::env::var("MANTRA_RTR_SR1").is_ok();
++    let trace_mismatch = std::env::var("MANTRA_RTR_TRACE_MISMATCH").is_ok();
++    // Issue #256 gate A experiment: start from the cheap curvature and switch to the exact one after three consecutive accepted
++    // steps whose gradient change the curvature predicts to worse than 10% (`MANTRA_RTR_ADAPTIVE`, with `MANTRA_LOGDET_HESSIAN=excluded`).
++    let adaptive_cheap = std::env::var("MANTRA_RTR_ADAPTIVE").is_ok();
++    let mut mismatch_run = 0usize;
++    let mut sr1_c: Vec<Vec<f64>> = vec![vec![0.0; grad_coords.len()]; grad_coords.len()];
+ 
+     for iteration in 0..config.max_iterations {
+         if converged {
+@@ -1194,6 +1226,12 @@ fn fit_rtr_with_hessian_action(
+                     // Step acceptance test
+                     if computed_rho > 1e-4 {
+                         step_accepted = true;
++                        let sr1_step: Vec<f64> = candidate_x
++                            .iter()
++                            .zip(&x_k)
++                            .map(|(new, old)| new - old)
++                            .collect();
++                        let sr1_old_grad = grad_coords.clone();
+                         model = cand_model;
+                         coordinates = candidate_coords;
+                         x_k = candidate_x;
+@@ -1255,6 +1293,73 @@ fn fit_rtr_with_hessian_action(
+                         } else {
+                             next_hessian_action
+                         };
++                        let mut mismatch_value: Option<f64> = None;
++                        if trace_mismatch || adaptive_cheap {
++                            if let (RtrHessianAction::Dense(h_old), RtrHessianAction::Dense(h_new)) =
++                                (&hessian_action, &next_hessian_action)
++                            {
++                                let n = sr1_step.len();
++                                let (mut num, mut den) = (0.0f64, 0.0f64);
++                                for i in 0..n {
++                                    let bs: f64 = (0..n)
++                                        .map(|j| 0.5 * (h_old[i][j] + h_new[i][j]) * sr1_step[j])
++                                        .sum();
++                                    let y = next_grad[i] - sr1_old_grad[i];
++                                    num += (y - bs) * (y - bs);
++                                    den += y * y;
++                                }
++                                mismatch_value = Some((num / den.max(1e-300)).sqrt());
++                                if trace_mismatch {
++                                    eprintln!(
++                                        "MISMATCH iter={iteration} rel={:.6e} step={:.6e} grad={:.6e}",
++                                        (num / den.max(1e-300)).sqrt(),
++                                        sr1_step.iter().map(|v| v * v).sum::<f64>().sqrt(),
++                                        den.sqrt()
++                                    );
++                                }
++                            }
++                        }
++                        // Cheap curvature that keeps mispredicting the gradient change is replaced by the exact one at this point.
++                        let (next_grad, next_hessian_action) = if adaptive_cheap
++                            && mantra_information::logdet_hessian_is_cheap()
++                        {
++                            match mismatch_value {
++                                Some(rel) if rel > 0.1 => mismatch_run += 1,
++                                Some(_) => mismatch_run = 0,
++                                None => {}
++                            }
++                            if mismatch_run >= 3 {
++                                mantra_information::use_exact_logdet_hessian();
++                                if std::env::var("MANTRA_RTR_ADAPTIVE_VERBOSE").is_ok() {
++                                    eprintln!("ADAPTIVE switch to exact at iter={iteration}");
++                                }
++                                let (grad, action) = full_gradient_and_hessian_action(
++                                    &model,
++                                    &active_population,
++                                    policy,
++                                    &coordinates,
++                                    Some(&cache),
++                                    Some(&mixture_cache),
++                                )?;
++                                (grad, action)
++                            } else {
++                                (next_grad, next_hessian_action)
++                            }
++                        } else {
++                            (next_grad, next_hessian_action)
++                        };
++                        let next_hessian_action = match next_hessian_action {
++                            RtrHessianAction::Dense(mut h) if sr1_enabled => {
++                                sr1_update(&mut sr1_c, &h, &sr1_step, &sr1_old_grad, &next_grad);
++                                for (row, c_row) in h.iter_mut().zip(&sr1_c) {
++                                    for (value, c) in row.iter_mut().zip(c_row) {
++                                        *value += c;
++                                    }
++                                }
++                                RtrHessianAction::Dense(h)
++                            }
++                            other => other,
++                        };
+                         let (next_g, next_lower) = assemble_metric(
+                             &model,
+                             &active_population,
+diff --git a/crates/mantra-information/src/lib.rs b/crates/mantra-information/src/lib.rs
+index c5fdba66..599672da 100644
+--- a/crates/mantra-information/src/lib.rs
++++ b/crates/mantra-information/src/lib.rs
+@@ -9,6 +9,7 @@ pub use third_order_jet_memo::ThirdOrderJetMemo;
+ mod population_conditional_nll_closure;
+ use population_conditional_nll_closure::all_subjects_failed_error;
+ pub use population_conditional_nll_closure::{
++    logdet_hessian_is_cheap, use_exact_logdet_hessian,
+     population_conditional_nll_implicit_function_theorem_closure,
+     population_laplace_nll_implicit_adjoint_gradient,
+     population_laplace_nll_implicit_adjoint_gradient_batched_cached,
+diff --git a/crates/mantra-information/src/population_conditional_nll_closure.rs b/crates/mantra-information/src/population_conditional_nll_closure.rs
+index 02c45e66..a2d56581 100644
+--- a/crates/mantra-information/src/population_conditional_nll_closure.rs
++++ b/crates/mantra-information/src/population_conditional_nll_closure.rs
+@@ -1526,6 +1526,45 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
+ }
+ 
+ #[allow(clippy::needless_range_loop)]
++/// Issue #256 gate A experiment: which part of the Laplace log-determinant's Hessian the closure assembles, read once from
++/// `MANTRA_LOGDET_HESSIAN` (`exact` default, `trace_product`, `excluded`). The gradient is exact in every variant.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum LogDetHessianVariant {
++    Exact,
++    TraceProduct,
++    Excluded,
++}
++
++fn logdet_hessian_variant() -> LogDetHessianVariant {
++    match LOGDET_HESSIAN_VARIANT.load(std::sync::atomic::Ordering::Relaxed) {
++        0 => LogDetHessianVariant::Exact,
++        1 => LogDetHessianVariant::TraceProduct,
++        2 => LogDetHessianVariant::Excluded,
++        _ => {
++            let initial = match std::env::var("MANTRA_LOGDET_HESSIAN").as_deref() {
++                Ok("trace_product") => 1,
++                Ok("excluded") => 2,
++                _ => 0,
++            };
++            LOGDET_HESSIAN_VARIANT.store(initial, std::sync::atomic::Ordering::Relaxed);
++            logdet_hessian_variant()
++        }
++    }
++}
++
++/// 0 exact, 1 trace product, 2 excluded, 255 not yet read from the environment.
++static LOGDET_HESSIAN_VARIANT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(255);
++
++/// Issue #256 gate A experiment: whether the closure is currently assembling the cheap (log-determinant-Hessian-free) curvature.
++pub fn logdet_hessian_is_cheap() -> bool {
++    logdet_hessian_variant() != LogDetHessianVariant::Exact
++}
++
++/// Issue #256 gate A experiment: switch the closure to the exact log-determinant Hessian for the rest of the process.
++pub fn use_exact_logdet_hessian() {
++    LOGDET_HESSIAN_VARIANT.store(0, std::sync::atomic::Ordering::Relaxed);
++}
++
+ fn laplace_closure_without_omega_reads(
+     model: &ExecutableModelPlan,
+     subject: &SubjectEvents,
+@@ -1590,13 +1629,25 @@ fn laplace_closure_without_omega_reads(
+         }
+     }
+ 
+-    let higher = conditional_nll_joint_higher_order_derivatives(
+-        model,
+-        subject,
+-        &eta_hat,
+-        GradingPolicy::Hessian,
+-        policy.generic_ode_solver,
+-    )?;
++    let variant = logdet_hessian_variant();
++    let higher = if variant == LogDetHessianVariant::Exact {
++        conditional_nll_joint_higher_order_derivatives(
++            model,
++            subject,
++            &eta_hat,
++            GradingPolicy::Hessian,
++            policy.generic_ode_solver,
++        )?
++    } else {
++        // The log-determinant gradient and the trace-product term read only `d3` slots with at most one theta index.
++        mantra_engine::conditional_nll_joint_third_order_derivatives(
++            model,
++            subject,
++            &eta_hat,
++            GradingPolicy::Gradient,
++            policy.generic_ode_solver,
++        )?
++    };
+     let is_omega = |c: usize| c >= free_len;
+ 
+     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
+@@ -1646,7 +1697,12 @@ fn laplace_closure_without_omega_reads(
+     // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
+     // identity once more (see this function's own doc comment for the term-by-term derivation).
+     let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
+-    for a in 0..theta_dim {
++    let d2_range = if variant == LogDetHessianVariant::Exact {
++        theta_dim
++    } else {
++        0
++    };
++    for a in 0..d2_range {
+         for b in 0..=a {
+             let mut rhs = vec![0.0; q];
+             for k in 0..q {
+@@ -1726,10 +1782,20 @@ fn laplace_closure_without_omega_reads(
+ 
+     // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
+     let mut total_hessian = base.hessian.clone();
+-    for a in 0..theta_dim {
++    let hessian_range = if variant == LogDetHessianVariant::Excluded {
++        0
++    } else {
++        theta_dim
++    };
++    for a in 0..hessian_range {
+         for b in 0..=a {
+             let mut d2_g = vec![vec![0.0; q]; q];
+-            for k in 0..q {
++            let d2_terms = if variant == LogDetHessianVariant::Exact {
++                q
++            } else {
++                0
++            };
++            for k in 0..d2_terms {
+                 for l in 0..q {
+                     let direct2 = if !is_omega(a) && !is_omega(b) {
+                         higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
