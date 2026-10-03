@@ -3,252 +3,252 @@
     "dimension": 3,
     "order": 2,
     "records": 10,
-    "seconds": 0.000122583,
+    "seconds": 0.000060875,
     "states": 2
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 10,
-    "seconds": 0.000231334,
+    "seconds": 0.000054083,
     "states": 2
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 10,
-    "seconds": 0.000487125,
+    "seconds": 0.00054825,
     "states": 2
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 10,
-    "seconds": 0.002191667,
+    "seconds": 0.002447542,
     "states": 2
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 50,
-    "seconds": 0.000287084,
+    "seconds": 0.000147458,
     "states": 2
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 50,
-    "seconds": 0.000924959,
+    "seconds": 0.000214625,
     "states": 2
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 50,
-    "seconds": 0.002200208,
+    "seconds": 0.002113875,
     "states": 2
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 50,
-    "seconds": 0.008713791,
-    "states": 2
-  },
-  {
-    "dimension": 3,
-    "order": 2,
-    "records": 200,
-    "seconds": 0.000897916,
-    "states": 2
-  },
-  {
-    "dimension": 12,
-    "order": 2,
-    "records": 200,
-    "seconds": 0.002299958,
-    "states": 2
-  },
-  {
-    "dimension": 6,
-    "order": 3,
-    "records": 200,
-    "seconds": 0.005780167,
-    "states": 2
-  },
-  {
-    "dimension": 6,
-    "order": 4,
-    "records": 200,
-    "seconds": 0.02344925,
+    "seconds": 0.008303042,
     "states": 2
   },
   {
     "dimension": 3,
     "order": 2,
+    "records": 200,
+    "seconds": 0.00039075,
+    "states": 2
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.00066775,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 200,
+    "seconds": 0.005533042,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 200,
+    "seconds": 0.023539459,
+    "states": 2
+  },
+  {
+    "dimension": 3,
+    "order": 2,
     "records": 10,
-    "seconds": 0.000052042,
+    "seconds": 0.000028833,
     "states": 3
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 10,
-    "seconds": 0.000154125,
+    "seconds": 0.000042375,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 10,
-    "seconds": 0.00040975,
+    "seconds": 0.000418958,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 10,
-    "seconds": 0.002047083,
+    "seconds": 0.002075084,
     "states": 3
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 50,
-    "seconds": 0.000258833,
+    "seconds": 0.000124875,
     "states": 3
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 50,
-    "seconds": 0.000784792,
+    "seconds": 0.000209958,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 50,
-    "seconds": 0.002099417,
+    "seconds": 0.002085584,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 50,
-    "seconds": 0.010101,
+    "seconds": 0.010317833,
     "states": 3
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 200,
-    "seconds": 0.000894042,
+    "seconds": 0.000466666,
     "states": 3
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 200,
-    "seconds": 0.002924625,
+    "seconds": 0.000800916,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 200,
-    "seconds": 0.0075745,
+    "seconds": 0.007656875,
     "states": 3
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 200,
-    "seconds": 0.038625417,
+    "seconds": 0.039357042,
     "states": 3
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 10,
-    "seconds": 0.000093625,
+    "seconds": 0.000047667,
     "states": 5
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 10,
-    "seconds": 0.000340708,
+    "seconds": 0.000089084,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 10,
-    "seconds": 0.000889625,
+    "seconds": 0.000942584,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 10,
-    "seconds": 0.004556959,
+    "seconds": 0.004647416,
     "states": 5
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 50,
-    "seconds": 0.0004485,
+    "seconds": 0.000218458,
     "states": 5
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 50,
-    "seconds": 0.001748875,
+    "seconds": 0.000455917,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 50,
-    "seconds": 0.004864292,
+    "seconds": 0.005050375,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 50,
-    "seconds": 0.024768,
+    "seconds": 0.024916958,
     "states": 5
   },
   {
     "dimension": 3,
     "order": 2,
     "records": 200,
-    "seconds": 0.001831875,
+    "seconds": 0.000954416,
     "states": 5
   },
   {
     "dimension": 12,
     "order": 2,
     "records": 200,
-    "seconds": 0.007181541,
+    "seconds": 0.001744459,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 3,
     "records": 200,
-    "seconds": 0.019451209,
+    "seconds": 0.020192125,
     "states": 5
   },
   {
     "dimension": 6,
     "order": 4,
     "records": 200,
-    "seconds": 0.100065958,
+    "seconds": 0.098343542,
     "states": 5
   }
 ]
