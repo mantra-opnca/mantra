@@ -1,0 +1,63 @@
+{
+ "case": "warfarin_ode_laplace",
+ "threads": 1,
+ "rows": [
+  {
+   "arm": "baseline rtr+adjoint",
+   "failed": false,
+   "wall_seconds": 275.881741042,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273693875926,
+   "gradient_backend": "implicit_adjoint",
+   "max_rel_param_dev_vs_reference": 0.0,
+   "objective_shift_vs_reference": 0.0,
+   "mode_searches": 1460,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2108,
+    "first": 880,
+    "second": 2656,
+    "higher": 1920
+   }
+  },
+  {
+   "arm": "rtr+adjoint",
+   "failed": false,
+   "wall_seconds": 31.700933332999966,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273693875926,
+   "gradient_backend": "implicit_adjoint",
+   "max_rel_param_dev_vs_reference": 0.0,
+   "objective_shift_vs_reference": 0.0,
+   "mode_searches": 1460,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 2108,
+    "first": 880,
+    "second": 2656,
+    "higher": 1360
+   }
+  },
+  {
+   "arm": "rtr",
+   "failed": false,
+   "wall_seconds": 14.501128542000004,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273693245484,
+   "gradient_backend": "full_implicit_closure",
+   "max_rel_param_dev_vs_reference": 3.045555159974636e-06,
+   "objective_shift_vs_reference": 6.304418320723926e-09,
+   "mode_searches": 1170,
+   "mode_searches_unconverged": 0,
+   "solves_by_order": {
+    "value": 1928,
+    "first": 880,
+    "second": 2582,
+    "higher": 290
+   }
+  }
+ ]
+}

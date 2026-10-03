@@ -383,6 +383,14 @@ enum RtrHessianAction {
     MixtureMatrixFree(mantra_information::PopulationMixtureLaplaceHessianVectorOperator),
 }
 
+impl RtrHessianAction {
+    /// Whether one `apply` costs ODE solves rather than a dense matrix-vector product; only then
+    /// is it worth reusing products across the curvature check, tCG and the predicted reduction.
+    fn apply_is_expensive(&self) -> bool {
+        !matches!(self, RtrHessianAction::Dense(_))
+    }
+}
+
 impl MatrixFreeOperator for RtrHessianAction {
     fn dimension(&self) -> usize {
         match self {
@@ -482,8 +490,22 @@ pub(crate) fn curvature_disagreement_ratio(
     hessian_action: &dyn MatrixFreeOperator,
 ) -> Result<f64> {
     let h_grad = hessian_action.apply(grad_riemann)?;
-    let kappa_grad: f64 = grad_riemann.iter().zip(&h_grad).map(|(g, hg)| g * hg).sum();
-    Ok(kappa_grad / grad_norm_sq.max(1e-300))
+    Ok(curvature_disagreement_ratio_from_product(
+        grad_riemann,
+        grad_norm_sq,
+        &h_grad,
+    ))
+}
+
+/// [`curvature_disagreement_ratio`] from the product $H_{\text{euc}}\,\text{grad\_riemann}$
+/// the caller already holds (issue #254: the same product seeds the tCG solve).
+pub(crate) fn curvature_disagreement_ratio_from_product(
+    grad_riemann: &[f64],
+    grad_norm_sq: f64,
+    h_grad: &[f64],
+) -> f64 {
+    let kappa_grad: f64 = grad_riemann.iter().zip(h_grad).map(|(g, hg)| g * hg).sum();
+    kappa_grad / grad_norm_sq.max(1e-300)
 }
 
 /// Exact minimizer of the same bilinear model `pred_reduction` uses, restricted to the ray
@@ -577,8 +599,39 @@ pub(crate) fn steihaug_toint_tcg_with(
     delta: f64,
     cg_tolerance: f64,
 ) -> Result<(Vec<f64>, bool)> {
+    let (eta, hit_boundary, _) = steihaug_toint_tcg_tracked(
+        inner,
+        precondition,
+        g_euc,
+        hessian_action,
+        delta,
+        cg_tolerance,
+        None,
+    )?;
+    Ok((eta, hit_boundary))
+}
+
+/// [`steihaug_toint_tcg_with`] that also returns $H_{\text{euc}}\eta$, accumulated from the
+/// products it already formed ($\eta$ is a combination of the search directions $p_j$, and
+/// $H$ is linear), so a matrix-free caller does not pay one more Hessian-vector solve for the
+/// predicted reduction (issue #254). `first_product`, when given, is $H_{\text{euc}} r_0$ with
+/// $r_0 = G^{-1} g_{\text{euc}}$ -- the product `curvature_disagreement_ratio` has just
+/// formed -- and stands in for the first iteration's $H_{\text{euc}} p_0$, $p_0 = -r_0$. With
+/// `first_product = None` every number $\eta$ is built from is exactly the one
+/// [`steihaug_toint_tcg_with`] always produced.
+pub(crate) fn steihaug_toint_tcg_tracked(
+    inner: &dyn Fn(&[f64], &[f64]) -> f64,
+    precondition: &dyn Fn(&[f64]) -> Result<Vec<f64>>,
+    g_euc: &[f64],
+    hessian_action: &dyn MatrixFreeOperator,
+    delta: f64,
+    cg_tolerance: f64,
+    first_product: Option<&[f64]>,
+) -> Result<(Vec<f64>, bool, Vec<f64>)> {
     let d = g_euc.len();
     let mut eta = vec![0.0; d];
+    let mut h_eta = vec![0.0; d];
+    let mut first_product = first_product;
 
     // Initial Riemannian gradient r_0 = G^{-1} g_euc
     let mut r = precondition(g_euc)?;
@@ -586,12 +639,15 @@ pub(crate) fn steihaug_toint_tcg_with(
 
     let mut r_dot_r = inner(&r, &r);
     if r_dot_r.sqrt() < cg_tolerance {
-        return Ok((eta, false));
+        return Ok((eta, false, h_eta));
     }
 
     for _ in 0..d {
         // Compute H_euc * p
-        let hp = hessian_action.apply(&p)?;
+        let hp = match first_product.take() {
+            Some(product) => product.iter().map(|v| -v).collect(),
+            None => hessian_action.apply(&p)?,
+        };
 
         // Curvature kappa = p^T H_euc p = <p, G^{-1} H_euc p>_G
         let kappa: f64 = (0..d).map(|i| p[i] * hp[i]).sum();
@@ -601,8 +657,9 @@ pub(crate) fn steihaug_toint_tcg_with(
             let tau = solve_boundary_intersection_with(inner, &eta, &p, delta);
             for i in 0..d {
                 eta[i] += tau * p[i];
+                h_eta[i] += tau * hp[i];
             }
-            return Ok((eta, true));
+            return Ok((eta, true, h_eta));
         }
 
         let alpha = r_dot_r / kappa;
@@ -617,11 +674,15 @@ pub(crate) fn steihaug_toint_tcg_with(
             let tau = solve_boundary_intersection_with(inner, &eta, &p, delta);
             for i in 0..d {
                 eta[i] += tau * p[i];
+                h_eta[i] += tau * hp[i];
             }
-            return Ok((eta, true));
+            return Ok((eta, true, h_eta));
         }
 
         eta = next_eta;
+        for i in 0..d {
+            h_eta[i] += alpha * hp[i];
+        }
 
         // Riemannian operator action: H_riem[p] = G^{-1} (H_euc * p)
         let h_riem_p = precondition(&hp)?;
@@ -631,7 +692,7 @@ pub(crate) fn steihaug_toint_tcg_with(
 
         let next_r_dot_r = inner(&r, &r);
         if next_r_dot_r.sqrt() < cg_tolerance {
-            return Ok((eta, false));
+            return Ok((eta, false, h_eta));
         }
 
         let beta = next_r_dot_r / r_dot_r;
@@ -641,7 +702,7 @@ pub(crate) fn steihaug_toint_tcg_with(
         r_dot_r = next_r_dot_r;
     }
 
-    Ok((eta, false))
+    Ok((eta, false, h_eta))
 }
 
 /// Each reset explores a radius strictly larger than anything tried since the last accepted
@@ -1002,22 +1063,42 @@ fn fit_rtr_with_hessian_action(
         // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be trusted
         // as this iteration's Newton model before solving the tCG subproblem.
         let grad_norm_sq = grad_norm * grad_norm;
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action)?;
+        let h_grad = hessian_action.apply(&grad_riemann)?;
+        let chi = curvature_disagreement_ratio_from_product(&grad_riemann, grad_norm_sq, &h_grad);
         let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
+        // Issue #254: with a matrix-free action every `apply` is a set of ODE solves, so the
+        // product above seeds tCG's first iteration (its p_0 is -grad_riemann) and tCG returns
+        // H_euc * eta from the products it formed, instead of one more solve for the predicted
+        // reduction. A dense action keeps its own (free) matrix-vector products unchanged.
+        let reuse_products = hessian_action.apply_is_expensive();
 
-        let (eta, hit_boundary) = if used_curvature_fallback {
+        let (eta, hit_boundary, tcg_h_eta) = if used_curvature_fallback {
             // kappa_grad = chi * grad_norm_sq recovers the Rayleigh-quotient numerator without
             // repeating curvature_disagreement_ratio's matvec.
             let kappa_grad = chi * grad_norm_sq;
-            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta)
+            let (eta, hit_boundary) =
+                cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+            (eta, hit_boundary, None)
         } else {
-            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hessian_action, delta, cg_tol)?
+            let (eta, hit_boundary, h_eta) = steihaug_toint_tcg_tracked(
+                &|a, b| riemannian_inner_product(&g_k, a, b),
+                &|v| solve_cholesky(&lower_k, v),
+                &grad_coords,
+                &hessian_action,
+                delta,
+                cg_tol,
+                reuse_products.then_some(h_grad.as_slice()),
+            )?;
+            (eta, hit_boundary, reuse_products.then_some(h_eta))
         };
 
         let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
 
         // Predicted reduction: m(0) - m(eta) = -g_euc^T eta - 1/2 eta^T H_euc eta
-        let h_eta = hessian_action.apply(&eta)?;
+        let h_eta = match tcg_h_eta {
+            Some(h_eta) => h_eta,
+            None => hessian_action.apply(&eta)?,
+        };
         let g_dot_eta: f64 = (0..d).map(|i| grad_coords[i] * eta[i]).sum();
         let eta_h_eta: f64 = (0..d).map(|i| eta[i] * h_eta[i]).sum();
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
@@ -1457,6 +1538,110 @@ pub(crate) mod tests {
             1e-4,
             &config
         ));
+    }
+
+    /// Counts `apply` calls on a dense operator.
+    struct CountingAction<'a> {
+        h_euc: &'a [Vec<f64>],
+        applies: std::sync::atomic::AtomicUsize,
+    }
+
+    impl MatrixFreeOperator for CountingAction<'_> {
+        fn dimension(&self) -> usize {
+            self.h_euc.len()
+        }
+
+        fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+            self.applies
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            DenseHessianAction { h_euc: self.h_euc }.apply(v)
+        }
+    }
+
+    /// Issue #254: seeding tCG with `H r_0` and reading back its accumulated `H eta` changes
+    /// nothing about the step (bitwise, against the unseeded solve), saves exactly the one
+    /// application the seed stands for, and returns the true product `H eta` -- in the
+    /// interior-solution, boundary and negative-curvature exits alike. Fails under: a seed with
+    /// the wrong sign (p_0 is `-r_0`), an accumulation that misses the final boundary leg, or one
+    /// that drops an interior iteration's step.
+    #[test]
+    fn tracked_tcg_reuses_the_seed_and_returns_the_hessian_product_of_the_step() {
+        let g_metric = vec![
+            vec![2.0, 0.3, 0.1],
+            vec![0.3, 1.5, 0.0],
+            vec![0.1, 0.0, 2.5],
+        ];
+        let lower = cholesky(&g_metric).unwrap();
+        let cases = [
+            // interior Newton step, boundary exit, negative curvature
+            (
+                vec![
+                    vec![4.0, 1.0, 0.5],
+                    vec![1.0, 3.0, 0.2],
+                    vec![0.5, 0.2, 2.0],
+                ],
+                vec![2.0, -1.0, 3.0],
+                100.0,
+            ),
+            (
+                vec![
+                    vec![4.0, 1.0, 0.5],
+                    vec![1.0, 3.0, 0.2],
+                    vec![0.5, 0.2, 2.0],
+                ],
+                vec![2.0, -1.0, 3.0],
+                0.4,
+            ),
+            (
+                vec![
+                    vec![-2.0, 0.5, 0.0],
+                    vec![0.5, 3.0, 0.2],
+                    vec![0.0, 0.2, 1.5],
+                ],
+                vec![1.0, -0.5, 0.8],
+                0.75,
+            ),
+        ];
+        for (index, (h_euc, g_euc, delta)) in cases.iter().enumerate() {
+            let inner = |a: &[f64], b: &[f64]| riemannian_inner_product(&g_metric, a, b);
+            let precondition = |v: &[f64]| solve_cholesky(&lower, v);
+            let run = |seed: Option<&[f64]>| {
+                let action = CountingAction {
+                    h_euc,
+                    applies: Default::default(),
+                };
+                let (eta, boundary, h_eta) = steihaug_toint_tcg_tracked(
+                    &inner,
+                    &precondition,
+                    g_euc,
+                    &action,
+                    *delta,
+                    1e-12,
+                    seed,
+                )
+                .unwrap();
+                let applies = action.applies.load(std::sync::atomic::Ordering::Relaxed);
+                (eta, boundary, h_eta, applies)
+            };
+            let (eta, boundary, h_eta, applies) = run(None);
+            let r0 = solve_cholesky(&lower, g_euc).unwrap();
+            let h_r0 = DenseHessianAction { h_euc }.apply(&r0).unwrap();
+            let (seeded_eta, seeded_boundary, seeded_h_eta, seeded_applies) = run(Some(&h_r0));
+            assert_eq!(seeded_eta, eta, "case {index}: seeded step");
+            assert_eq!(seeded_boundary, boundary, "case {index}");
+            assert_eq!(seeded_applies + 1, applies, "case {index}: one fewer apply");
+            let exact = DenseHessianAction { h_euc }.apply(&eta).unwrap();
+            for (tracked, expected) in h_eta
+                .iter()
+                .zip(&exact)
+                .chain(seeded_h_eta.iter().zip(&exact))
+            {
+                assert!(
+                    (tracked - expected).abs() <= 1e-12 * (1.0 + expected.abs()),
+                    "case {index}: H eta {tracked} vs {expected}"
+                );
+            }
+        }
     }
 
     #[test]
