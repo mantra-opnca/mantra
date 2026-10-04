@@ -581,158 +581,158 @@
     14,
     20
    ],
-   "oracle_total": 243.66048452139972,
-   "oracle_convergence_total": 1.0800249583553523e-12,
-   "mantra_laplace_total": 243.68768189767252,
-   "mantra_total_error": 0.02719737627279528,
+   "oracle_total": 243.66048452139876,
+   "oracle_convergence_total": 2.1032064978498966e-12,
+   "mantra_laplace_total": 243.68768265861218,
+   "mantra_total_error": 0.027198137213417795,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.02729567515962117,
-    "agq_exact_hessian_n3": 0.01814098381498752,
-    "agq_exact_hessian_n5": 0.00016895801772420782,
-    "agq_exact_hessian_n9": 2.547253643570002e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.02720246778062574
+    "laplace_exact_hessian_n1": 0.02729572409134562,
+    "agq_exact_hessian_n3": 0.018140983928248033,
+    "agq_exact_hessian_n5": 0.0001689580896879761,
+    "agq_exact_hessian_n9": 2.5472621700828313e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.02720251671235019
    },
-   "max_abs_subject_laplace_error": 0.0016584623899937867,
+   "max_abs_subject_laplace_error": 0.001658384934170698,
    "subjects": [
     {
      "subject": "1",
-     "nll_exact": 13.085364043153412,
-     "oracle_convergence": 8.5158546880848e-12,
-     "mantra_laplace": 13.0869707322753,
-     "laplace_error": 0.0016066891218891044
+     "nll_exact": 13.085364043153364,
+     "oracle_convergence": 8.485656621814996e-12,
+     "mantra_laplace": 13.086970588775564,
+     "laplace_error": 0.001606545622200528
     },
     {
      "subject": "10",
-     "nll_exact": 7.57047073915208,
-     "oracle_convergence": 5.1514348342607263e-14,
-     "mantra_laplace": 7.5713978146845315,
-     "laplace_error": 0.0009270755324513047
+     "nll_exact": 7.570470739152073,
+     "oracle_convergence": 2.6645352591003757e-14,
+     "mantra_laplace": 7.571397551204536,
+     "laplace_error": 0.000926812052463255
     },
     {
      "subject": "11",
-     "nll_exact": 13.839356039059574,
-     "oracle_convergence": 6.66844357510854e-12,
-     "mantra_laplace": 13.840938298128712,
-     "laplace_error": 0.0015822590691385585
+     "nll_exact": 13.839356039059659,
+     "oracle_convergence": 6.5991656583719305e-12,
+     "mantra_laplace": 13.840937986491905,
+     "laplace_error": 0.0015819474322462668
     },
     {
      "subject": "12",
-     "nll_exact": 7.181592625926109,
-     "oracle_convergence": 2.220446049250313e-14,
-     "mantra_laplace": 7.182686814740843,
-     "laplace_error": 0.0010941888147337764
+     "nll_exact": 7.18159262592614,
+     "oracle_convergence": 4.796163466380676e-14,
+     "mantra_laplace": 7.182687015621906,
+     "laplace_error": 0.0010943896957664734
     },
     {
      "subject": "13",
-     "nll_exact": 15.111992032483663,
-     "oracle_convergence": 1.2256862191861728e-13,
-     "mantra_laplace": 15.11343252382176,
-     "laplace_error": 0.0014404913380978712
+     "nll_exact": 15.111992032483634,
+     "oracle_convergence": 1.2612133559741778e-13,
+     "mantra_laplace": 15.113432625876843,
+     "laplace_error": 0.0014405933932089
     },
     {
      "subject": "14",
-     "nll_exact": 13.095180411228391,
-     "oracle_convergence": 1.3500311979441904e-13,
-     "mantra_laplace": 13.09658967140917,
-     "laplace_error": 0.0014092601807789151
+     "nll_exact": 13.095180411228448,
+     "oracle_convergence": 1.723066134218243e-13,
+     "mantra_laplace": 13.096590689927478,
+     "laplace_error": 0.0014102786990299876
     },
     {
      "subject": "15",
-     "nll_exact": 13.744187695998809,
-     "oracle_convergence": 1.8474111129762605e-13,
-     "mantra_laplace": 13.745608624306762,
-     "laplace_error": 0.0014209283079527069
+     "nll_exact": 13.744187695998807,
+     "oracle_convergence": 1.1723955140041653e-13,
+     "mantra_laplace": 13.745608800591274,
+     "laplace_error": 0.0014211045924668042
     },
     {
      "subject": "16",
-     "nll_exact": 13.323533640777438,
-     "oracle_convergence": 2.4868995751603507e-14,
-     "mantra_laplace": 13.324936928149736,
-     "laplace_error": 0.001403287372298223
+     "nll_exact": 13.323533640777594,
+     "oracle_convergence": 1.5631940186722204e-13,
+     "mantra_laplace": 13.324936890865835,
+     "laplace_error": 0.0014032500882414922
     },
     {
      "subject": "17",
-     "nll_exact": 9.671057097715632,
-     "oracle_convergence": 2.1316282072803006e-14,
-     "mantra_laplace": 9.672395189384986,
-     "laplace_error": 0.0013380916693535028
+     "nll_exact": 9.671057097715618,
+     "oracle_convergence": 7.105427357601002e-15,
+     "mantra_laplace": 9.67239544565982,
+     "laplace_error": 0.0013383479442019564
     },
     {
      "subject": "18",
-     "nll_exact": 15.594869292650085,
-     "oracle_convergence": 2.3447910280083306e-13,
-     "mantra_laplace": 15.5964675182347,
-     "laplace_error": 0.0015982255846154203
+     "nll_exact": 15.594869292650564,
+     "oracle_convergence": 2.2382096176443156e-13,
+     "mantra_laplace": 15.596467680033381,
+     "laplace_error": 0.0015983873828169237
     },
     {
      "subject": "19",
-     "nll_exact": 12.451931451506134,
-     "oracle_convergence": 3.907985046680551e-14,
-     "mantra_laplace": 12.453454159537628,
-     "laplace_error": 0.0015227080314943464
+     "nll_exact": 12.45193145150601,
+     "oracle_convergence": 3.552713678800501e-14,
+     "mantra_laplace": 12.45345347158787,
+     "laplace_error": 0.0015220200818610863
     },
     {
      "subject": "2",
-     "nll_exact": 11.797227913519748,
-     "oracle_convergence": 9.059419880941277e-14,
-     "mantra_laplace": 11.798442564803803,
-     "laplace_error": 0.0012146512840551793
+     "nll_exact": 11.797227913519716,
+     "oracle_convergence": 7.283063041541027e-14,
+     "mantra_laplace": 11.798442423812372,
+     "laplace_error": 0.0012145102926552909
     },
     {
      "subject": "20",
-     "nll_exact": 15.59762089722983,
-     "oracle_convergence": 5.1514348342607263e-14,
-     "mantra_laplace": 15.598997645900443,
-     "laplace_error": 0.001376748670613992
+     "nll_exact": 15.59762089722981,
+     "oracle_convergence": 7.105427357601002e-14,
+     "mantra_laplace": 15.598997852313875,
+     "laplace_error": 0.0013769550840656564
     },
     {
      "subject": "3",
-     "nll_exact": -0.9695486915961649,
-     "oracle_convergence": 4.263256414560601e-14,
-     "mantra_laplace": -0.9684977493930669,
-     "laplace_error": 0.001050942203097982
+     "nll_exact": -0.9695486915961364,
+     "oracle_convergence": 1.0658141036401503e-14,
+     "mantra_laplace": -0.9684979070283246,
+     "laplace_error": 0.0010507845678118244
     },
     {
      "subject": "4",
-     "nll_exact": 14.320878199463252,
-     "oracle_convergence": 5.1514348342607263e-14,
-     "mantra_laplace": 14.32204769984347,
-     "laplace_error": 0.0011695003802181247
+     "nll_exact": 14.320878199463326,
+     "oracle_convergence": 2.3092638912203256e-14,
+     "mantra_laplace": 14.322047938481855,
+     "laplace_error": 0.0011697390185290146
     },
     {
      "subject": "5",
-     "nll_exact": 8.655255932506552,
-     "oracle_convergence": 1.5987211554602254e-14,
-     "mantra_laplace": 8.65642789465343,
-     "laplace_error": 0.0011719621468770924
+     "nll_exact": 8.65525593250654,
+     "oracle_convergence": 1.2434497875801753e-14,
+     "mantra_laplace": 8.656428235992877,
+     "laplace_error": 0.0011723034863369008
     },
     {
      "subject": "6",
-     "nll_exact": 17.20172269607633,
-     "oracle_convergence": 6.394884621840902e-14,
-     "mantra_laplace": 17.203203190557293,
-     "laplace_error": 0.0014804944809618803
+     "nll_exact": 17.20172269607628,
+     "oracle_convergence": 8.881784197001252e-14,
+     "mantra_laplace": 17.203203098091116,
+     "laplace_error": 0.0014804020148346808
     },
     {
      "subject": "7",
-     "nll_exact": 15.82824544127719,
-     "oracle_convergence": 1.3589129821411916e-12,
-     "mantra_laplace": 15.829739266900791,
-     "laplace_error": 0.0014938256236014524
+     "nll_exact": 15.828245441275653,
+     "oracle_convergence": 1.9539925233402755e-13,
+     "mantra_laplace": 15.82973877920594,
+     "laplace_error": 0.001493337930286387
     },
     {
      "subject": "8",
-     "nll_exact": 12.664297898426614,
-     "oracle_convergence": 0.0,
-     "mantra_laplace": 12.665535482497145,
-     "laplace_error": 0.0012375840705303176
+     "nll_exact": 12.66429789842663,
+     "oracle_convergence": 3.730349362740526e-14,
+     "mantra_laplace": 12.66553594132689,
+     "laplace_error": 0.0012380429002600835
     },
     {
      "subject": "9",
-     "nll_exact": 13.895249164845065,
-     "oracle_convergence": 1.723066134218243e-13,
-     "mantra_laplace": 13.89690762723506,
-     "laplace_error": 0.0016584623899937867
+     "nll_exact": 13.895249164845033,
+     "oracle_convergence": 2.078337502098293e-13,
+     "mantra_laplace": 13.896907549779204,
+     "laplace_error": 0.001658384934170698
     }
    ]
   },
@@ -746,158 +746,158 @@
     14,
     20
    ],
-   "oracle_total": 265.5230671120743,
-   "oracle_convergence_total": 1.3244516594568267e-11,
-   "mantra_laplace_total": 265.5502740855887,
-   "mantra_total_error": 0.027206973514410038,
+   "oracle_total": 265.5230671120571,
+   "oracle_convergence_total": 3.0127011996228248e-12,
+   "mantra_laplace_total": 265.5502748420814,
+   "mantra_total_error": 0.027207730024315424,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.027305404197250027,
-    "agq_exact_hessian_n3": 0.018144500264952512,
-    "agq_exact_hessian_n5": 0.00016901820333714568,
-    "agq_exact_hessian_n9": 2.5478345833107596e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.02721209925914536
+    "laplace_exact_hessian_n1": 0.027305362672279898,
+    "agq_exact_hessian_n3": 0.01814450015120883,
+    "agq_exact_hessian_n5": 0.0001690181618414499,
+    "agq_exact_hessian_n9": 2.5480090926066623e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.02721205773445945
    },
-   "max_abs_subject_laplace_error": 0.0016589577341630246,
+   "max_abs_subject_laplace_error": 0.0016588799362509121,
    "subjects": [
     {
      "subject": "1",
-     "nll_exact": 14.310727492957618,
-     "oracle_convergence": 9.425349389857729e-12,
-     "mantra_laplace": 14.31233560644748,
-     "laplace_error": 0.0016081134898620064
+     "nll_exact": 14.310727492958591,
+     "oracle_convergence": 8.451905841866392e-12,
+     "mantra_laplace": 14.31233546348377,
+     "laplace_error": 0.0016079705251783594
     },
     {
      "subject": "10",
-     "nll_exact": 7.945943996758267,
-     "oracle_convergence": 8.881784197001252e-16,
-     "mantra_laplace": 7.946870776318177,
-     "laplace_error": 0.0009267795599106066
+     "nll_exact": 7.945943996758228,
+     "oracle_convergence": 7.638334409421077e-14,
+     "mantra_laplace": 7.9468705058818765,
+     "laplace_error": 0.0009265091236487777
     },
     {
      "subject": "11",
-     "nll_exact": 14.865711918281661,
-     "oracle_convergence": 2.5236701617359358e-11,
-     "mantra_laplace": 14.867296442116398,
-     "laplace_error": 0.0015845238347367285
+     "nll_exact": 14.865711918263314,
+     "oracle_convergence": 6.942002528376179e-12,
+     "mantra_laplace": 14.867296133449681,
+     "laplace_error": 0.0015842151863676435
     },
     {
      "subject": "12",
-     "nll_exact": 7.695269845198647,
-     "oracle_convergence": 8.881784197001252e-16,
-     "mantra_laplace": 7.696363490390872,
-     "laplace_error": 0.0010936451922249901
+     "nll_exact": 7.695269845198643,
+     "oracle_convergence": 3.019806626980426e-14,
+     "mantra_laplace": 7.69636369313628,
+     "laplace_error": 0.0010938479376365606
     },
     {
      "subject": "13",
-     "nll_exact": 16.450557838079895,
-     "oracle_convergence": 6.394884621840902e-14,
-     "mantra_laplace": 16.451998732829633,
-     "laplace_error": 0.0014408947497379643
+     "nll_exact": 16.450557838079906,
+     "oracle_convergence": 6.750155989720952e-14,
+     "mantra_laplace": 16.451998833500628,
+     "laplace_error": 0.0014409954207224018
     },
     {
      "subject": "14",
      "nll_exact": 14.23422046330295,
-     "oracle_convergence": 1.652011860642233e-13,
-     "mantra_laplace": 14.235630958895609,
-     "laplace_error": 0.0014104955926583784
+     "oracle_convergence": 1.2789769243681803e-13,
+     "mantra_laplace": 14.235631975301718,
+     "laplace_error": 0.0014115119987678781
     },
     {
      "subject": "15",
-     "nll_exact": 14.786625874945956,
-     "oracle_convergence": 9.769962616701378e-14,
-     "mantra_laplace": 14.788046555795997,
-     "laplace_error": 0.0014206808500407675
+     "nll_exact": 14.786625874945944,
+     "oracle_convergence": 1.4921397450962104e-13,
+     "mantra_laplace": 14.788046735889239,
+     "laplace_error": 0.001420860943294855
     },
     {
      "subject": "16",
-     "nll_exact": 14.440195713456774,
-     "oracle_convergence": 2.3092638912203256e-14,
-     "mantra_laplace": 14.441600261766766,
-     "laplace_error": 0.0014045483099920375
+     "nll_exact": 14.44019571345686,
+     "oracle_convergence": 1.5276668818842154e-13,
+     "mantra_laplace": 14.44160022627084,
+     "laplace_error": 0.0014045128139787977
     },
     {
      "subject": "17",
-     "nll_exact": 11.01657662443532,
-     "oracle_convergence": 4.618527782440651e-14,
-     "mantra_laplace": 11.017915536798068,
-     "laplace_error": 0.0013389123627476351
+     "nll_exact": 11.016576624435357,
+     "oracle_convergence": 7.105427357601002e-14,
+     "mantra_laplace": 11.01791579390477,
+     "laplace_error": 0.0013391694694124823
     },
     {
      "subject": "18",
-     "nll_exact": 16.71014838747439,
-     "oracle_convergence": 1.3429257705865894e-12,
-     "mantra_laplace": 16.71174646999842,
-     "laplace_error": 0.0015980825240298202
+     "nll_exact": 16.710148387474504,
+     "oracle_convergence": 5.648814749292796e-13,
+     "mantra_laplace": 16.71174663633413,
+     "laplace_error": 0.0015982488596257838
     },
     {
      "subject": "19",
-     "nll_exact": 13.628768598462186,
-     "oracle_convergence": 2.2026824808563106e-13,
-     "mantra_laplace": 13.630292850890594,
-     "laplace_error": 0.0015242524284087011
+     "nll_exact": 13.628768598462232,
+     "oracle_convergence": 2.6645352591003757e-14,
+     "mantra_laplace": 13.630292165738254,
+     "laplace_error": 0.0015235672760223196
     },
     {
      "subject": "2",
-     "nll_exact": 12.970863037124708,
-     "oracle_convergence": 9.769962616701378e-14,
-     "mantra_laplace": 12.972077643645235,
-     "laplace_error": 0.0012146065205271839
+     "nll_exact": 12.970863037124685,
+     "oracle_convergence": 6.217248937900877e-14,
+     "mantra_laplace": 12.972077509860242,
+     "laplace_error": 0.0012144727355565266
     },
     {
      "subject": "20",
-     "nll_exact": 16.934906842554074,
-     "oracle_convergence": 4.973799150320701e-14,
-     "mantra_laplace": 16.936283921090723,
-     "laplace_error": 0.0013770785366489235
+     "nll_exact": 16.93490684255405,
+     "oracle_convergence": 8.171241461241152e-14,
+     "mantra_laplace": 16.93628412745873,
+     "laplace_error": 0.00137728490468092
     },
     {
      "subject": "3",
-     "nll_exact": -0.059288054187611294,
-     "oracle_convergence": 1.9539925233402755e-14,
-     "mantra_laplace": -0.058236760742546245,
-     "laplace_error": 0.001051293445065049
+     "nll_exact": -0.05928805418756511,
+     "oracle_convergence": 4.796163466380676e-14,
+     "mantra_laplace": -0.05823691938835385,
+     "laplace_error": 0.0010511347992112618
     },
     {
      "subject": "4",
-     "nll_exact": 15.50892977664554,
-     "oracle_convergence": 2.3092638912203256e-14,
-     "mantra_laplace": 15.510099280908321,
-     "laplace_error": 0.0011695042627817287
+     "nll_exact": 15.508929776645543,
+     "oracle_convergence": 1.7763568394002505e-14,
+     "mantra_laplace": 15.510099524646673,
+     "laplace_error": 0.001169748001130344
     },
     {
      "subject": "5",
-     "nll_exact": 9.667241909140744,
-     "oracle_convergence": 9.592326932761353e-14,
-     "mantra_laplace": 9.668413723019405,
-     "laplace_error": 0.0011718138786616095
+     "nll_exact": 9.667241909140717,
+     "oracle_convergence": 4.796163466380676e-14,
+     "mantra_laplace": 9.668414067198967,
+     "laplace_error": 0.0011721580582495505
     },
     {
      "subject": "6",
-     "nll_exact": 18.577083701674503,
-     "oracle_convergence": 2.0605739337042905e-13,
-     "mantra_laplace": 18.57856497307574,
-     "laplace_error": 0.001481271401235773
+     "nll_exact": 18.577083701674617,
+     "oracle_convergence": 1.7763568394002505e-14,
+     "mantra_laplace": 18.57856486083557,
+     "laplace_error": 0.0014811591609529273
     },
     {
      "subject": "7",
-     "nll_exact": 16.6913969704384,
-     "oracle_convergence": 7.496225862269057e-13,
-     "mantra_laplace": 16.6928903197661,
-     "laplace_error": 0.0014933493276991783
+     "nll_exact": 16.691396970438305,
+     "oracle_convergence": 9.521272659185342e-13,
+     "mantra_laplace": 16.69288983421797,
+     "laplace_error": 0.0014928637796636224
     },
     {
      "subject": "8",
-     "nll_exact": 13.972264242523096,
-     "oracle_convergence": 3.197442310920451e-14,
-     "mantra_laplace": 13.97350241203634,
-     "laplace_error": 0.0012381695132432924
+     "nll_exact": 13.97226424252304,
+     "oracle_convergence": 1.9539925233402755e-14,
+     "mantra_laplace": 13.973502861617046,
+     "laplace_error": 0.0012386190940052444
     },
     {
      "subject": "9",
-     "nll_exact": 15.174921932807168,
-     "oracle_convergence": 1.509903313490213e-13,
-     "mantra_laplace": 15.17658089054133,
-     "laplace_error": 0.0016589577341630246
+     "nll_exact": 15.174921932807148,
+     "oracle_convergence": 1.936228954946273e-13,
+     "mantra_laplace": 15.1765808127434,
+     "laplace_error": 0.0016588799362509121
     }
    ]
   },
@@ -911,158 +911,158 @@
     14,
     20
    ],
-   "oracle_total": 324.30698088858617,
-   "oracle_convergence_total": 0.011548508260489143,
-   "mantra_laplace_total": 326.057454802581,
-   "mantra_total_error": 1.7504739139948242,
+   "oracle_total": 324.30698088884435,
+   "oracle_convergence_total": 0.011548508647251765,
+   "mantra_laplace_total": 326.05745475506654,
+   "mantra_total_error": 1.750473866222194,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 1.7505614801676188,
-    "agq_exact_hessian_n3": 1.2275380042985944,
-    "agq_exact_hessian_n5": 0.4719049632245742,
-    "agq_exact_hessian_n9": 0.11583017485907021,
-    "laplace_exact_hessian_n1_jitter_removed": 1.7504739908097235
+    "laplace_exact_hessian_n1": 1.750561507935231,
+    "agq_exact_hessian_n3": 1.2275380101368683,
+    "agq_exact_hessian_n5": 0.4719049674499729,
+    "agq_exact_hessian_n9": 0.11583017696079878,
+    "laplace_exact_hessian_n1_jitter_removed": 1.750474018577222
    },
-   "max_abs_subject_laplace_error": 0.11020880984483128,
+   "max_abs_subject_laplace_error": 0.11020881646435399,
    "subjects": [
     {
      "subject": "1",
-     "nll_exact": 19.740929115319744,
-     "oracle_convergence": 0.000770263133148319,
-     "mantra_laplace": 19.846790063710667,
-     "laplace_error": 0.10586094839092297
+     "nll_exact": 19.74092911530235,
+     "oracle_convergence": 0.0007702631085351186,
+     "mantra_laplace": 19.846790064538375,
+     "laplace_error": 0.10586094923602474
     },
     {
      "subject": "10",
-     "nll_exact": 7.789885024674184,
-     "oracle_convergence": 6.95628733797804e-05,
-     "mantra_laplace": 7.847306934833511,
-     "laplace_error": 0.057421910159326295
+     "nll_exact": 7.789885024678444,
+     "oracle_convergence": 6.956288625392659e-05,
+     "mantra_laplace": 7.84730692757788,
+     "laplace_error": 0.05742190289943583
     },
     {
      "subject": "11",
-     "nll_exact": 19.0619576600986,
-     "oracle_convergence": 0.0006985091657227827,
-     "mantra_laplace": 19.164151475687813,
-     "laplace_error": 0.1021938155892137
+     "nll_exact": 19.06195766012653,
+     "oracle_convergence": 0.0006985092085329825,
+     "mantra_laplace": 19.164151477885053,
+     "laplace_error": 0.10219381775852199
     },
     {
      "subject": "12",
-     "nll_exact": 11.842165941407593,
-     "oracle_convergence": 0.0002313701311820182,
-     "mantra_laplace": 11.911830027745165,
-     "laplace_error": 0.06966408633757126
+     "nll_exact": 11.842165941390224,
+     "oracle_convergence": 0.00023137009448070955,
+     "mantra_laplace": 11.911830029798018,
+     "laplace_error": 0.06966408840779437
     },
     {
      "subject": "13",
-     "nll_exact": 19.14622520304507,
-     "oracle_convergence": 0.0007775673987175935,
-     "mantra_laplace": 19.23931986170214,
-     "laplace_error": 0.09309465865706912
+     "nll_exact": 19.146225203086093,
+     "oracle_convergence": 0.0007775674580265957,
+     "mantra_laplace": 19.239319860868598,
+     "laplace_error": 0.0930946577825047
     },
     {
      "subject": "14",
-     "nll_exact": 13.714371650486667,
-     "oracle_convergence": 0.0003516012790747425,
-     "mantra_laplace": 13.804476415732672,
-     "laplace_error": 0.09010476524600541
+     "nll_exact": 13.714371650498293,
+     "oracle_convergence": 0.0003516013049420508,
+     "mantra_laplace": 13.804476391777222,
+     "laplace_error": 0.0901047412789282
     },
     {
      "subject": "15",
-     "nll_exact": 19.607361112081804,
-     "oracle_convergence": 0.0007282964957688876,
-     "mantra_laplace": 19.700050169734464,
-     "laplace_error": 0.09268905765265956
+     "nll_exact": 19.60736111208304,
+     "oracle_convergence": 0.0007282964980177553,
+     "mantra_laplace": 19.700050166631385,
+     "laplace_error": 0.09268905454834453
     },
     {
      "subject": "16",
-     "nll_exact": 13.787986550629714,
-     "oracle_convergence": 0.0003507232009205552,
-     "mantra_laplace": 13.877693459467444,
-     "laplace_error": 0.08970690883773003
+     "nll_exact": 13.787986550631206,
+     "oracle_convergence": 0.00035072320419793357,
+     "mantra_laplace": 13.877693450207904,
+     "laplace_error": 0.0897068995766972
     },
     {
      "subject": "17",
-     "nll_exact": 16.321098116988622,
-     "oracle_convergence": 0.0004928818554574832,
-     "mantra_laplace": 16.405903067658468,
-     "laplace_error": 0.08480495066984517
+     "nll_exact": 16.321098116957792,
+     "oracle_convergence": 0.0004928818056022521,
+     "mantra_laplace": 16.405903059446718,
+     "laplace_error": 0.08480494248892612
     },
     {
      "subject": "18",
-     "nll_exact": 22.039206144562563,
-     "oracle_convergence": 0.00137949572423679,
-     "mantra_laplace": 22.14605498796711,
-     "laplace_error": 0.10684884340454559
+     "nll_exact": 22.03920614458444,
+     "oracle_convergence": 0.0013794957494219773,
+     "mantra_laplace": 22.14605498282877,
+     "laplace_error": 0.10684883824432845
     },
     {
      "subject": "19",
-     "nll_exact": 17.4009339500266,
-     "oracle_convergence": 0.0005592283777957618,
-     "mantra_laplace": 17.49968916544653,
-     "laplace_error": 0.09875521541992782
+     "nll_exact": 17.400933950061024,
+     "oracle_convergence": 0.000559228437303716,
+     "mantra_laplace": 17.499689171259124,
+     "laplace_error": 0.09875522119810043
     },
     {
      "subject": "2",
-     "nll_exact": 14.283977682339575,
-     "oracle_convergence": 0.00027420439894143556,
-     "mantra_laplace": 14.360535352359793,
-     "laplace_error": 0.07655767002021818
+     "nll_exact": 14.283977682350745,
+     "oracle_convergence": 0.0002742044231602847,
+     "mantra_laplace": 14.360535357041933,
+     "laplace_error": 0.07655767469118757
     },
     {
      "subject": "20",
-     "nll_exact": 18.258094638883684,
-     "oracle_convergence": 0.0006173093956398645,
-     "mantra_laplace": 18.34676344903966,
-     "laplace_error": 0.08866881015597627
+     "nll_exact": 18.258094638907128,
+     "oracle_convergence": 0.0006173094329362527,
+     "mantra_laplace": 18.34676344082991,
+     "laplace_error": 0.08866880192278259
     },
     {
      "subject": "3",
-     "nll_exact": 7.943226070382304,
-     "oracle_convergence": 0.00011315899650199412,
-     "mantra_laplace": 8.0074763308027,
-     "laplace_error": 0.06425026042039583
+     "nll_exact": 7.9432260703783015,
+     "oracle_convergence": 0.00011315898493258203,
+     "mantra_laplace": 8.007476338288274,
+     "laplace_error": 0.06425026790997279
     },
     {
      "subject": "4",
-     "nll_exact": 13.545660417185323,
-     "oracle_convergence": 0.0002316759840077509,
-     "mantra_laplace": 13.619032702279839,
-     "laplace_error": 0.07337228509451599
+     "nll_exact": 13.545660417198732,
+     "oracle_convergence": 0.00023167601272966465,
+     "mantra_laplace": 13.619032704191156,
+     "laplace_error": 0.0733722869924236
     },
     {
      "subject": "5",
-     "nll_exact": 12.659247231138828,
-     "oracle_convergence": 0.00021120394519513752,
-     "mantra_laplace": 12.732879995575924,
-     "laplace_error": 0.07363276443709665
+     "nll_exact": 12.65924723113639,
+     "oracle_convergence": 0.00021120393950546656,
+     "mantra_laplace": 12.732879994853072,
+     "laplace_error": 0.07363276371668093
     },
     {
      "subject": "6",
-     "nll_exact": 19.43677799850648,
-     "oracle_convergence": 0.0008805227311299291,
-     "mantra_laplace": 19.532878365649776,
-     "laplace_error": 0.09610036714329695
+     "nll_exact": 19.43677799865515,
+     "oracle_convergence": 0.0008805229295347772,
+     "mantra_laplace": 19.5328783606587,
+     "laplace_error": 0.09610036200355054
     },
     {
      "subject": "7",
-     "nll_exact": 21.118678988757928,
-     "oracle_convergence": 0.0009541733204940783,
-     "mantra_laplace": 21.2174897948711,
-     "laplace_error": 0.09881080611317117
+     "nll_exact": 21.118678988789053,
+     "oracle_convergence": 0.0009541733628921634,
+     "mantra_laplace": 21.21748979519663,
+     "laplace_error": 0.09881080640757745
     },
     {
      "subject": "8",
-     "nll_exact": 14.881475669193682,
-     "oracle_convergence": 0.0003343068828627338,
-     "mantra_laplace": 14.959202649594218,
-     "laplace_error": 0.07772698040053605
+     "nll_exact": 14.881475669189522,
+     "oracle_convergence": 0.00033430687569868667,
+     "mantra_laplace": 14.959202641883536,
+     "laplace_error": 0.0777269726940144
     },
     {
      "subject": "9",
-     "nll_exact": 21.72772172287715,
-     "oracle_convergence": 0.0015224529703772305,
-     "mantra_laplace": 21.83793053272198,
-     "laplace_error": 0.11020880984483128
+     "nll_exact": 21.72772172283993,
+     "oracle_convergence": 0.0015224529304802559,
+     "mantra_laplace": 21.837930539304285,
+     "laplace_error": 0.11020881646435399
     }
    ]
   }

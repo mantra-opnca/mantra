@@ -202,29 +202,29 @@
    "arm": "ode_tight",
    "tool": "mantra",
    "quantity": "q_at_eta",
-   "max_abs_vs_analytical": 0.0018999830354005098,
-   "max_rel_vs_analytical": 1.0965338433657046e-07
+   "max_abs_vs_analytical": 5.7040837418753654e-05,
+   "max_rel_vs_analytical": 2.849134489215944e-09
   },
   {
    "arm": "ode_tight",
    "tool": "mantra",
    "quantity": "score",
-   "max_abs_vs_analytical": 0.025872085650917143,
-   "max_rel_vs_analytical": 1.481751931020625e-05
+   "max_abs_vs_analytical": 0.0008392092713620514,
+   "max_rel_vs_analytical": 3.369712356299635e-08
   },
   {
    "arm": "ode_tight",
    "tool": "mantra",
    "quantity": "hessian",
-   "max_abs_vs_analytical": 0.36392788076773286,
-   "max_rel_vs_analytical": 3.409404786788491e-06
+   "max_abs_vs_analytical": 0.01260505779646337,
+   "max_rel_vs_analytical": 7.517617732984088e-08
   },
   {
    "arm": "ode_tight",
    "tool": "mantra",
    "quantity": "laplace_subject",
-   "max_abs_vs_analytical": 2.615619045798212e-07,
-   "max_rel_vs_analytical": 1.6867009478005457e-07
+   "max_abs_vs_analytical": 1.0767840841197085e-08,
+   "max_rel_vs_analytical": 8.074046320416528e-09
   },
   {
    "arm": "ode_tight",
@@ -237,8 +237,8 @@
    "arm": "ode_tight",
    "tool": "ferx",
    "quantity": "score",
-   "max_abs_vs_analytical": 0.0002048814635813058,
-   "max_rel_vs_analytical": 0.0002048814635813058
+   "max_abs_vs_analytical": 4.116268054048476e-06,
+   "max_rel_vs_analytical": 4.116268054048476e-06
   },
   {
    "arm": "ode_tight",
@@ -258,50 +258,50 @@
    "arm": "ode_as_shipped",
    "tool": "mantra",
    "quantity": "q_at_eta",
-   "max_abs_vs_analytical": 0.0018999830354005098,
-   "max_rel_vs_analytical": 1.0965338433657046e-07
+   "max_abs_vs_analytical": 5.7040837418753654e-05,
+   "max_rel_vs_analytical": 2.849134489215944e-09
   },
   {
    "arm": "ode_as_shipped",
    "tool": "mantra",
    "quantity": "score",
-   "max_abs_vs_analytical": 0.025872085650917143,
-   "max_rel_vs_analytical": 1.481751931020625e-05
+   "max_abs_vs_analytical": 0.0008392092713620514,
+   "max_rel_vs_analytical": 3.369712356299635e-08
   },
   {
    "arm": "ode_as_shipped",
    "tool": "mantra",
    "quantity": "hessian",
-   "max_abs_vs_analytical": 0.36392788076773286,
-   "max_rel_vs_analytical": 3.409404786788491e-06
+   "max_abs_vs_analytical": 0.01260505779646337,
+   "max_rel_vs_analytical": 7.517617732984088e-08
   },
   {
    "arm": "ode_as_shipped",
    "tool": "mantra",
    "quantity": "laplace_subject",
-   "max_abs_vs_analytical": 2.615619045798212e-07,
-   "max_rel_vs_analytical": 1.6867009478005457e-07
+   "max_abs_vs_analytical": 1.0767840841197085e-08,
+   "max_rel_vs_analytical": 8.074046320416528e-09
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "q_at_eta",
    "max_abs_vs_analytical": 0.02863269664157997,
-   "max_rel_vs_analytical": 6.591048415227618e-05
+   "max_rel_vs_analytical": 6.591050921134212e-05
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "score",
    "max_abs_vs_analytical": 0.11762451510685423,
-   "max_rel_vs_analytical": 0.047456947335862115
+   "max_rel_vs_analytical": 0.047544159364778495
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "hessian",
-   "max_abs_vs_analytical": 124.92560324500744,
-   "max_rel_vs_analytical": 0.20654397460160132
+   "max_abs_vs_analytical": 124.46330240824199,
+   "max_rel_vs_analytical": 0.20577963606885144
   },
   {
    "arm": "ode_as_shipped",
