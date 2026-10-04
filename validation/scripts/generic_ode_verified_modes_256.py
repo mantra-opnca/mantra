@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Issue #256, after gate A: handing `rtr` the converged modes of an accepted point to its closure and metric blocks.
 
-Usage: generic_ode_verified_modes_256.py REPO_ROOT BEFORE_BIN AFTER_BIN [--repeats 3] [--tables-only]
+Usage: generic_ode_verified_modes_256.py REPO_ROOT BEFORE_BIN AFTER_BIN [--repeats 3] [--tables-only] [--name verified_modes_256]
+
+--name is the basename of the report and tables it writes and reads (default `verified_modes_256`); other bit-identical changes reuse this harness
+under their own name (`jet_rhs_256`, section 5.17), BEFORE_BIN and AFTER_BIN being the builds on either side of the change.
 
 BEFORE_BIN is a `mantra` built from the commit before the change (6b73be2e), AFTER_BIN from the tree with it. For every FeRx-comparison case that
 `rtr` can fit, at start points 0 and 2, `mantra fit --optimizer rtr --threads 1 --max-iterations 300 --no-uncertainty` runs with the exact Hessian and with
@@ -25,6 +28,7 @@ ap.add_argument("before", nargs="?")
 ap.add_argument("after", nargs="?")
 ap.add_argument("--repeats", type=int, default=3)
 ap.add_argument("--tables-only", action="store_true")
+ap.add_argument("--name", default="verified_modes_256")
 args = ap.parse_args()
 root = Path(args.root).resolve()
 rep = root / "validation/generic_ode_speed/reports"
@@ -63,7 +67,7 @@ def run(binary, model, events, extra, tmp):
 
 
 if args.tables_only:
-    rows = json.loads((rep / "verified_modes_256.json").read_text())["rows"]
+    rows = json.loads((rep / f"{args.name}.json").read_text())["rows"]
 else:
     assert args.before and args.after
     rows = []
@@ -96,7 +100,7 @@ else:
                                     "before_solves": b["solves"], "after_solves": a["solves"]})
                     rows.append(row)
                     print(json.dumps({k: v for k, v in row.items() if "solves" not in k}), flush=True)
-    (rep / "verified_modes_256.json").write_text(json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n")
+    (rep / f"{args.name}.json").write_text(json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n")
 
 fitted = [r for r in rows if "error" not in r]
 lines = ["| case | point | arm | before s | after s | change | trace bit-equal | model bit-equal | solves before (first / second / higher) | solves after |",
@@ -116,5 +120,5 @@ for arm in ARMS:
     if sub:
         b, a = sum(r["before_wall_s"] for r in sub), sum(r["after_wall_s"] for r in sub)
         lines.append(f"`generic_ode` cases, `{arm}` arm: {b:.1f} s to {a:.1f} s ({100 * (a / b - 1):+.0f}%) over {len(sub)} fits.")
-(rep / "verified_modes_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.name}_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))

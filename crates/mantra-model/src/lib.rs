@@ -26,7 +26,7 @@ pub use distributions::{
     DistributionFamily, LagSource, LagTerm, LagTransform, ParameterBinding, ParameterLink,
     TermCoefficient,
 };
-pub use fixed_jet::SecondOrderFixed;
+pub use fixed_jet::{FirstOrderFixed, SecondOrderFixed};
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
@@ -8598,9 +8598,80 @@ matrix_exponential_values family instead (see issue #37)"
             0..op_count,
             None,
             dimension,
-            fixed,
-            random,
-            state,
+            TapeLeaves::Maps {
+                fixed,
+                random,
+                state,
+            },
+            scratch,
+        )
+    }
+
+    /// The ids of a `generic_ode` tape's leaves in the order [`Self::ode_tape_forward_indexed`] reads
+    /// its slices: `(fixed and covariate leaves, random-effect leaves, state leaves)`. `None` for any
+    /// other component kind.
+    pub fn ode_tape_leaf_ids(&self) -> Option<(&[SemanticId], &[SemanticId], &[SemanticId])> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Some((
+                &kernel.tape.fixed_leaves,
+                &kernel.tape.random_leaves,
+                &kernel.tape.state_leaves,
+            )),
+            _ => None,
+        }
+    }
+
+    /// Whether a `generic_ode` tape contains a `sin`, `cos` or `tan` op. Those compute the sine and cosine of one argument in
+    /// one function, which a fused `sincos` can round differently from the stand-alone calls depending on how the optimizer
+    /// inlined the carrier (see `fixed_jet::sin_cos_apart`), so a caller that must reproduce another carrier's bits exactly keeps
+    /// such a tape on that carrier. `false` for any other component kind.
+    pub fn ode_tape_has_trigonometry(&self) -> bool {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel
+                .tape
+                .ops
+                .iter()
+                .any(|op| matches!(op, TapeOp::Sin(_) | TapeOp::Cos(_) | TapeOp::Tan(_))),
+            _ => false,
+        }
+    }
+
+    /// [`Self::ode_tape_forward`] with the leaves handed over as slices in [`Self::ode_tape_leaf_ids`]'s
+    /// order instead of id-keyed maps (issue #256): every op reads the same value it would from the
+    /// maps, so the result is bit-identical, and the per-leaf string comparison goes away. A slice
+    /// shorter than its leaf list is the same `unresolved ...` error a missing map entry gives.
+    pub fn ode_tape_forward_indexed<T: DualNumber>(
+        &self,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+    ) -> Result<()> {
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(MantraError::Unsupported(
+                "ode_tape_forward_indexed requires a generic_ode component".into(),
+            ));
+        };
+        let dimension = fixed
+            .first()
+            .or_else(|| random.first())
+            .or_else(|| state.first())
+            .map_or(0, |value| value.dimension());
+        let op_count = kernel.tape.ops.len();
+        if scratch.len() != op_count {
+            *scratch = vec![T::constant(0.0, dimension); op_count];
+        }
+        execute_tape_ops_in_range(
+            &kernel.tape.ops,
+            &kernel.tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            TapeLeaves::Slices {
+                fixed,
+                random,
+                state,
+            },
             scratch,
         )
     }
@@ -10599,9 +10670,9 @@ pub(crate) enum TapeOp {
     Constant(f64),
     /// Also emitted for `Expression::Covariate` (issue #60, Stage 1): both resolve from the same
     /// runtime `fixed` map — see `Expression::Covariate`'s doc comment.
-    Fixed(SemanticId),
-    RandomEffect(SemanticId),
-    State(SemanticId),
+    Fixed(SemanticId, usize),
+    RandomEffect(SemanticId, usize),
+    State(SemanticId, usize),
     Add(Vec<usize>),
     Subtract(usize, usize),
     Multiply(Vec<usize>),
@@ -10675,6 +10746,11 @@ pub(crate) struct GenericOdeTape {
     /// though they were ordinary, unconditional instructions. Empty for every tape without a
     /// `select`/`condition` — zero cost when unused.
     select_branch_starts: BTreeMap<usize, usize>,
+    /// The ids of the tape's `Fixed` / `RandomEffect` / `State` leaves, in the order their ops carry as
+    /// an index (issue #256): a caller that resolves them once per solve can hand the tape plain slices.
+    fixed_leaves: Vec<SemanticId>,
+    random_leaves: Vec<SemanticId>,
+    state_leaves: Vec<SemanticId>,
 }
 
 /// Lowers every `derivatives[i]` expression of a `GenericOde` component into one shared
@@ -10710,10 +10786,33 @@ fn build_generic_ode_tape(
         )?;
         output_slot.push(slot);
     }
+    // Lowering leaves each leaf op's index at 0 (a branch of a `select` is lowered into its own region, so the push
+    // order is not a reliable count). Number the distinct ids here, in op order: the index each op carries is its id's
+    // position in the leaf list the indexed entry reads its slices in.
+    let (mut fixed_leaves, mut random_leaves, mut state_leaves) =
+        (Vec::new(), Vec::new(), Vec::new());
+    for op in &mut ops {
+        let (id, index, leaves) = match op {
+            TapeOp::Fixed(id, index) => (&*id, index, &mut fixed_leaves),
+            TapeOp::RandomEffect(id, index) => (&*id, index, &mut random_leaves),
+            TapeOp::State(id, index) => (&*id, index, &mut state_leaves),
+            _ => continue,
+        };
+        *index = match leaves.iter().position(|known: &SemanticId| known == id) {
+            Some(position) => position,
+            None => {
+                leaves.push(id.clone());
+                leaves.len() - 1
+            }
+        };
+    }
     Ok(GenericOdeTape {
         ops,
         output_slot,
         select_branch_starts,
+        fixed_leaves,
+        random_leaves,
+        state_leaves,
     })
 }
 
@@ -10770,7 +10869,7 @@ parameters they reference"
             if let Some(&slot) = fixed_slot.get(id) {
                 slot
             } else {
-                let slot = push!(TapeOp::Fixed(id.clone()));
+                let slot = push!(TapeOp::Fixed(id.clone(), 0));
                 fixed_slot.insert(id.clone(), slot);
                 slot
             }
@@ -10783,7 +10882,7 @@ parameters they reference"
             if let Some(&slot) = fixed_slot.get(&synthetic) {
                 slot
             } else {
-                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
                 fixed_slot.insert(synthetic, slot);
                 slot
             }
@@ -10795,7 +10894,7 @@ parameters they reference"
             if let Some(&slot) = fixed_slot.get(&synthetic) {
                 slot
             } else {
-                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
                 fixed_slot.insert(synthetic, slot);
                 slot
             }
@@ -10805,7 +10904,7 @@ parameters they reference"
             if let Some(&slot) = fixed_slot.get(&synthetic) {
                 slot
             } else {
-                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
                 fixed_slot.insert(synthetic, slot);
                 slot
             }
@@ -10819,7 +10918,7 @@ parameters they reference"
             if let Some(&slot) = random_slot.get(id) {
                 slot
             } else {
-                let slot = push!(TapeOp::RandomEffect(id.clone()));
+                let slot = push!(TapeOp::RandomEffect(id.clone(), 0));
                 random_slot.insert(id.clone(), slot);
                 slot
             }
@@ -10828,7 +10927,7 @@ parameters they reference"
             if let Some(&slot) = state_slot.get(id) {
                 slot
             } else {
-                let slot = push!(TapeOp::State(id.clone()));
+                let slot = push!(TapeOp::State(id.clone(), 0));
                 state_slot.insert(id.clone(), slot);
                 slot
             }
@@ -11187,9 +11286,7 @@ fn execute_tape_op<T: DualNumber>(
     op: &TapeOp,
     scratch: &[T],
     dimension: usize,
-    fixed: &BTreeMap<SemanticId, T>,
-    random: &BTreeMap<SemanticId, T>,
-    state: &BTreeMap<SemanticId, T>,
+    leaves: TapeLeaves<'_, T>,
     recycled: T,
 ) -> Result<T> {
     // The slot's previous value, offered to the first copy this op makes so a steady-state tape
@@ -11210,14 +11307,14 @@ fn execute_tape_op<T: DualNumber>(
         // `Covariate` shares `Fixed`'s opcode and lookup: both are per-subject-constant values
         // resolved from the same `fixed` map at runtime (issue #60, Stage 1) — see
         // `Expression::Covariate`'s doc comment for why the distinction is grammar-level only.
-        TapeOp::Fixed(id) => fixed.get(id).map(&dup).ok_or_else(|| {
+        TapeOp::Fixed(id, index) => leaves.fixed(id, *index).map(&dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
-        TapeOp::RandomEffect(id) => random
-            .get(id)
+        TapeOp::RandomEffect(id, index) => leaves
+            .random(id, *index)
             .map(&dup)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
-        TapeOp::State(id) => state.get(id).map(&dup).ok_or_else(|| {
+        TapeOp::State(id, index) => leaves.state(id, *index).map(&dup).ok_or_else(|| {
             MantraError::Validation(format!("unresolved state reference {}", id.0))
         })?,
         TapeOp::Add(args) => match args.split_first() {
@@ -11365,6 +11462,54 @@ fn execute_tape_op<T: DualNumber>(
     }
 }
 
+/// Where a tape's leaf values come from: the id-keyed maps every caller used to build per call, or
+/// plain slices in the tape's own leaf order (issue #256; the slice form skips the per-leaf string
+/// compare). Both hand the same value to the same op, so the arithmetic is unchanged.
+enum TapeLeaves<'a, T> {
+    Maps {
+        fixed: &'a BTreeMap<SemanticId, T>,
+        random: &'a BTreeMap<SemanticId, T>,
+        state: &'a BTreeMap<SemanticId, T>,
+    },
+    Slices {
+        fixed: &'a [T],
+        random: &'a [T],
+        state: &'a [T],
+    },
+}
+
+// Only references inside, so copyable whatever `T` is (a derive would demand `T: Copy`).
+impl<T> Clone for TapeLeaves<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for TapeLeaves<'_, T> {}
+
+impl<'a, T> TapeLeaves<'a, T> {
+    #[inline]
+    fn fixed(&self, id: &SemanticId, index: usize) -> Option<&'a T> {
+        match self {
+            TapeLeaves::Maps { fixed, .. } => fixed.get(id),
+            TapeLeaves::Slices { fixed, .. } => fixed.get(index),
+        }
+    }
+    #[inline]
+    fn random(&self, id: &SemanticId, index: usize) -> Option<&'a T> {
+        match self {
+            TapeLeaves::Maps { random, .. } => random.get(id),
+            TapeLeaves::Slices { random, .. } => random.get(index),
+        }
+    }
+    #[inline]
+    fn state(&self, id: &SemanticId, index: usize) -> Option<&'a T> {
+        match self {
+            TapeLeaves::Maps { state, .. } => state.get(id),
+            TapeLeaves::Slices { state, .. } => state.get(index),
+        }
+    }
+}
+
 /// Executes `ops[range]` into `scratch`, in order, except for a `Select` op's reserved branch
 /// region: on reaching the *start* of such a region (`select_branch_starts`), the walk jumps
 /// straight to the owning `Select`'s own slot instead of running the region's ops as though they
@@ -11396,9 +11541,7 @@ fn execute_tape_ops_in_range<T: DualNumber>(
     range: std::ops::Range<usize>,
     owner: Option<usize>,
     dimension: usize,
-    fixed: &BTreeMap<SemanticId, T>,
-    random: &BTreeMap<SemanticId, T>,
-    state: &BTreeMap<SemanticId, T>,
+    leaves: TapeLeaves<'_, T>,
     scratch: &mut [T],
 ) -> Result<()> {
     let mut slot = range.start;
@@ -11432,24 +11575,14 @@ fn execute_tape_ops_in_range<T: DualNumber>(
                 chosen_range,
                 Some(select_slot),
                 dimension,
-                fixed,
-                random,
-                state,
+                leaves,
                 scratch,
             )?;
             scratch[select_slot] = scratch[value_slot].clone();
             slot = select_slot + 1;
         } else {
             let recycled = std::mem::replace(&mut scratch[slot], T::constant(0.0, 0));
-            let value = execute_tape_op(
-                &ops[slot],
-                &scratch[..slot],
-                dimension,
-                fixed,
-                random,
-                state,
-                recycled,
-            )?;
+            let value = execute_tape_op(&ops[slot], &scratch[..slot], dimension, leaves, recycled)?;
             scratch[slot] = value;
             slot += 1;
         }
@@ -30697,6 +30830,114 @@ but the order-{} entry is {}",
                 tree_walk.value
             );
         }
+    }
+
+    /// Issue #256: `ode_tape_forward_indexed` reads the leaves as slices in `ode_tape_leaf_ids`'s order and gives the map entry's
+    /// bits (value and tangent, with the covariate-condition tape of the test above), and a slice shorter than its leaf list is the
+    /// same `unresolved ...` error a missing map entry gives.
+    #[test]
+    fn indexed_tape_entry_matches_the_map_entry_and_reports_a_missing_leaf_the_same_way() {
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        // then: CL_i (unscaled) when SEX == "F"; otherwise (including "M"): 2 * CL_i.
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::CategoricalCondition {
+                        target: Box::new(CategoricalConditionTarget {
+                            covariate: SemanticId("SEX".into()),
+                            equal_to: Some("F".into()),
+                            not_equal_to: None,
+                        }),
+                        then: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        otherwise: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                },
+                                const_expr(2.0),
+                            ],
+                        }),
+                    },
+                    Expression::State {
+                        id: SemanticId("Central".into()),
+                    },
+                ],
+            }),
+        };
+        let plan = plan_model
+            .compile()
+            .expect("categorical_condition desugars and compiles inside generic_ode");
+
+        let (fixed_ids, random_ids, state_ids) =
+            plan.ode_tape_leaf_ids().expect("a generic_ode plan");
+        let value_of = |id: &SemanticId| match id.0.as_str() {
+            "CL" => 5.0,
+            "WT" => 70.0,
+            "Central" => 5.0,
+            _ => 1.0,
+        };
+        let build = |ids: &[SemanticId]| -> Vec<ForwardValue> {
+            ids.iter()
+                .enumerate()
+                .map(|(k, id)| ForwardValue {
+                    value: value_of(id),
+                    derivatives: vec![0.25 + k as f64, -1.5],
+                })
+                .collect()
+        };
+        let (fixed, random, state) = (build(fixed_ids), build(random_ids), build(state_ids));
+        let to_map =
+            |ids: &[SemanticId], values: &[ForwardValue]| -> BTreeMap<SemanticId, ForwardValue> {
+                ids.iter().cloned().zip(values.iter().cloned()).collect()
+            };
+        let mut by_map = Vec::new();
+        plan.ode_tape_forward(
+            &to_map(fixed_ids, &fixed),
+            &to_map(random_ids, &random),
+            &to_map(state_ids, &state),
+            &mut by_map,
+        )
+        .unwrap();
+        let mut by_index = Vec::new();
+        plan.ode_tape_forward_indexed(&fixed, &random, &state, &mut by_index)
+            .unwrap();
+        assert_eq!(by_map.len(), by_index.len());
+        for (a, b) in by_map.iter().zip(&by_index) {
+            assert_eq!(a.value.to_bits(), b.value.to_bits());
+            let bits = |v: &ForwardValue| {
+                v.derivatives
+                    .iter()
+                    .map(|d| d.to_bits())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(bits(a), bits(b));
+        }
+        let by_name = |result: Result<()>| result.unwrap_err().to_string();
+        let mut scratch = Vec::new();
+        assert_eq!(
+            by_name(plan.ode_tape_forward_indexed(
+                &fixed[..fixed.len() - 1],
+                &random,
+                &state,
+                &mut scratch
+            )),
+            by_name(plan.ode_tape_forward(
+                &to_map(&fixed_ids[..fixed_ids.len() - 1], &fixed[..fixed.len() - 1]),
+                &to_map(random_ids, &random),
+                &to_map(state_ids, &state),
+                &mut scratch,
+            )),
+            "a missing fixed leaf"
+        );
     }
 
     /// Issue #187, Stage 2: `select` on a time-invariant (or step-imputed) covariate is legal

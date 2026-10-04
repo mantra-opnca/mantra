@@ -17,8 +17,8 @@
 
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
-    special_unary_outer, sqrt_outer, DualNumber, FlatSquare, MantraError, Result, SecondOrderDual,
-    SpecialUnary,
+    special_unary_outer, sqrt_outer, DualNumber, FlatSquare, ForwardValue, MantraError, Result,
+    SecondOrderDual, SpecialUnary,
 };
 
 /// Value, gradient and Hessian over exactly `N` coordinates; see the module documentation.
@@ -369,6 +369,326 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 }
 
+/// `[sin x, cos x]` with each call kept apart. [`crate::sin_outer`] computes both in one function, and on a platform whose libm has a
+/// fused `sincos` the optimizer may merge the pair into it, which on some inputs returns a sine one unit in the last place from the
+/// stand-alone `sin` (macOS: `x = 0.6690603093755458`). Whether it merges depends on the inlining context, so a carrier that must
+/// reproduce [`ForwardValue`]'s bits takes the stand-alone calls (`black_box` hides that the arguments are equal).
+#[inline]
+fn sin_cos_apart(x: f64) -> (f64, f64) {
+    (x.sin(), std::hint::black_box(x).cos())
+}
+
+/// Value and gradient over exactly `N` coordinates, the first-order sibling of [`SecondOrderFixed`] (issue #256, jet right-hand-side
+/// micro-wins): [`ForwardValue`]'s arithmetic with the derivatives in `[f64; N]` on the stack instead of a `Vec<f64>`. The same
+/// contract as the second-order carrier: every operation evaluates the floating-point expressions of [`ForwardValue`]'s owned
+/// operations in the same order, so a tape walk over this carrier gives `ForwardValue`'s bits (`fixed_first_order_matches_forward_value_bit_for_bit`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FirstOrderFixed<const N: usize> {
+    pub value: f64,
+    pub derivatives: [f64; N],
+}
+
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize> FirstOrderFixed<N> {
+    /// Copies a dynamic value of width `N`. Panics on any other width (the caller selects `N` from the width).
+    pub fn from_forward(value: &ForwardValue) -> Self {
+        assert_eq!(
+            value.derivatives.len(),
+            N,
+            "FirstOrderFixed<{N}> width mismatch"
+        );
+        let mut derivatives = [0.0; N];
+        derivatives.copy_from_slice(&value.derivatives);
+        Self {
+            value: value.value,
+            derivatives,
+        }
+    }
+
+    /// The dynamic value with the same entries.
+    pub fn to_forward(&self) -> ForwardValue {
+        ForwardValue {
+            value: self.value,
+            derivatives: self.derivatives.to_vec(),
+        }
+    }
+
+    /// [`ForwardValue::compose1`]: `phi(self)` from `phi`'s value and first derivative, into a new value (the allocating
+    /// `DualNumber` methods use it, as `ForwardValue`'s do, so a transcendental's value comes out of the same
+    /// `sin_outer`/`cos_outer` call shape in both carriers).
+    fn compose1(&self, phi0: f64, phi1: f64) -> Self {
+        let mut derivatives = [0.0; N];
+        for i in 0..N {
+            derivatives[i] = phi1 * self.derivatives[i];
+        }
+        Self {
+            value: phi0,
+            derivatives,
+        }
+    }
+
+    /// [`ForwardValue::compose1_owned`]: `phi(self)` from `phi`'s value and first derivative.
+    fn compose1_owned(mut self, phi0: f64, phi1: f64) -> Self {
+        for d in self.derivatives.iter_mut() {
+            *d *= phi1;
+        }
+        self.value = phi0;
+        self
+    }
+}
+
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize> DualNumber for FirstOrderFixed<N> {
+    fn constant(value: f64, dimension: usize) -> Self {
+        // Width 0 is the tape walk's placeholder (see `SecondOrderFixed::constant`); any other width must be this one.
+        assert!(
+            dimension == N || dimension == 0,
+            "FirstOrderFixed<{N}> width mismatch (asked for {dimension})"
+        );
+        Self {
+            value,
+            derivatives: [0.0; N],
+        }
+    }
+
+    fn duplicate_into(&self, _buffer: Self) -> Self {
+        *self
+    }
+
+    fn gradient_vector(&self) -> Vec<f64> {
+        self.derivatives.to_vec()
+    }
+
+    fn value(&self) -> f64 {
+        self.value
+    }
+
+    fn dimension(&self) -> usize {
+        N
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        (*self).add_owned(other)
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        (*self).subtract_owned(other)
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        (*self).multiply_owned(other)
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        (*self).divide_owned(other)
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        (*self).scale_owned(factor)
+    }
+
+    fn exp(&self) -> Self {
+        (*self).exp_owned()
+    }
+
+    fn log(&self) -> Result<Self> {
+        (*self).log_owned()
+    }
+
+    fn sin(&self) -> Self {
+        let (s, c) = sin_cos_apart(self.value);
+        self.compose1(s, c)
+    }
+
+    fn cos(&self) -> Self {
+        let (s, c) = sin_cos_apart(self.value);
+        self.compose1(c, -s)
+    }
+
+    fn asin(&self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn atan(&self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn abs(&self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.value < other.value {
+            *self
+        } else if other.value < self.value {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if self.value > other.value {
+            *self
+        } else if other.value > self.value {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    // `ForwardValue`'s non-short-circuiting `&` fold, branchless.
+    fn is_finite(&self) -> bool {
+        let mut ok = self.value.is_finite();
+        for i in 0..N {
+            ok &= self.derivatives[i].is_finite();
+        }
+        ok
+    }
+
+    fn add_owned(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            self.derivatives[i] += other.derivatives[i];
+        }
+        self.value += other.value;
+        self
+    }
+
+    fn subtract_owned(mut self, other: &Self) -> Self {
+        for i in 0..N {
+            self.derivatives[i] -= other.derivatives[i];
+        }
+        self.value -= other.value;
+        self
+    }
+
+    fn multiply_owned(mut self, other: &Self) -> Self {
+        let self_value = self.value;
+        for i in 0..N {
+            self.derivatives[i] =
+                self.derivatives[i] * other.value + self_value * other.derivatives[i];
+        }
+        self.value = self_value * other.value;
+        self
+    }
+
+    fn divide_owned(mut self, other: &Self) -> Self {
+        let self_value = self.value;
+        for i in 0..N {
+            self.derivatives[i] = (self.derivatives[i] * other.value
+                - self_value * other.derivatives[i])
+                / other.value.powi(2);
+        }
+        self.value = self_value / other.value;
+        self
+    }
+
+    fn scale_owned(mut self, factor: f64) -> Self {
+        self.value *= factor;
+        for d in self.derivatives.iter_mut() {
+            *d *= factor;
+        }
+        self
+    }
+
+    fn exp_owned(mut self) -> Self {
+        let value = self.value.exp();
+        for d in self.derivatives.iter_mut() {
+            *d *= value;
+        }
+        self.value = value;
+        self
+    }
+
+    fn log_owned(mut self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        let value = self.value;
+        for d in self.derivatives.iter_mut() {
+            *d /= value;
+        }
+        self.value = value.ln();
+        Ok(self)
+    }
+
+    fn sin_owned(self) -> Self {
+        let (s, c) = sin_cos_apart(self.value);
+        self.compose1_owned(s, c)
+    }
+
+    fn cos_owned(self) -> Self {
+        let (s, c) = sin_cos_apart(self.value);
+        self.compose1_owned(c, -s)
+    }
+
+    fn asin_owned(self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn atan_owned(self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn sqrt_owned(self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn abs_owned(self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1_owned(outer[0], outer[1])
+    }
+
+    fn lgamma_owned(self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn digamma_owned(self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
+        Ok(self.compose1_owned(outer[0], outer[1]))
+    }
+
+    // A constant's derivatives are zero, so only the value moves (as in `ForwardValue`).
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.value += c;
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -558,5 +878,171 @@ mod tests {
     #[should_panic(expected = "width mismatch")]
     fn a_fixed_jet_refuses_another_width() {
         let _ = SecondOrderFixed::<3>::constant(1.0, 4);
+    }
+
+    fn forward_jet(stream: &mut Stream, n: usize, lo: f64, hi: f64) -> ForwardValue {
+        ForwardValue {
+            value: stream.next(lo, hi),
+            derivatives: (0..n).map(|_| stream.next(-2.0, 2.0)).collect(),
+        }
+    }
+
+    fn forward_bits(value: &ForwardValue) -> Vec<u64> {
+        let mut out = vec![value.value.to_bits()];
+        out.extend(value.derivatives.iter().map(|d| d.to_bits()));
+        out
+    }
+
+    fn agree_first<const N: usize>(label: &str, fixed: FirstOrderFixed<N>, dynamic: &ForwardValue) {
+        assert_eq!(
+            forward_bits(&fixed.to_forward()),
+            forward_bits(dynamic),
+            "{label} differs bitwise at N = {N}"
+        );
+    }
+
+    fn agree_first_result<const N: usize>(
+        label: &str,
+        fixed: Result<FirstOrderFixed<N>>,
+        dynamic: Result<ForwardValue>,
+    ) {
+        match (fixed, dynamic) {
+            (Ok(f), Ok(d)) => agree_first(label, f, &d),
+            (Err(f), Err(d)) => assert_eq!(f.to_string(), d.to_string(), "{label} error text"),
+            (f, d) => panic!("{label}: fixed {:?} vs dynamic {:?}", f.is_ok(), d.is_ok()),
+        }
+    }
+
+    fn every_first_order_operation_matches<const N: usize>() {
+        let mut stream = Stream(0x2545_f491_4f6c_dd1d ^ N as u64);
+        for _ in 0..200 {
+            let a = forward_jet(&mut stream, N, 0.2, 3.0);
+            let b = forward_jet(&mut stream, N, 0.2, 3.0);
+            let (fa, fb) = (
+                FirstOrderFixed::<N>::from_forward(&a),
+                FirstOrderFixed::<N>::from_forward(&b),
+            );
+            agree_first("round trip", fa, &a);
+            agree_first("add", fa.add(&fb), &a.add(&b));
+            agree_first("add_owned", fa.add_owned(&fb), &a.clone().add_owned(&b));
+            agree_first("subtract", fa.subtract(&fb), &a.subtract(&b));
+            agree_first(
+                "subtract_owned",
+                fa.subtract_owned(&fb),
+                &a.clone().subtract_owned(&b),
+            );
+            agree_first("multiply", fa.multiply(&fb), &a.multiply(&b));
+            agree_first(
+                "multiply_owned",
+                fa.multiply_owned(&fb),
+                &a.clone().multiply_owned(&b),
+            );
+            agree_first("divide", fa.divide(&fb), &a.divide(&b));
+            agree_first(
+                "divide_owned",
+                fa.divide_owned(&fb),
+                &a.clone().divide_owned(&b),
+            );
+            agree_first("scale", fa.scale(-1.7), &a.scale(-1.7));
+            agree_first(
+                "scale_owned",
+                fa.scale_owned(-1.7),
+                &a.clone().scale_owned(-1.7),
+            );
+            agree_first("exp", fa.exp(), &a.exp());
+            agree_first("exp_owned", fa.exp_owned(), &a.clone().exp_owned());
+            agree_first_result("log", fa.log(), a.log());
+            agree_first_result("log_owned", fa.log_owned(), a.clone().log_owned());
+            agree_first("sin", fa.sin(), &a.sin());
+            agree_first("cos_owned", fa.cos_owned(), &a.clone().cos_owned());
+            agree_first("sin_owned", fa.sin_owned(), &a.clone().sin_owned());
+            agree_first("cos", fa.cos(), &a.cos());
+            agree_first("atan", fa.atan(), &a.atan());
+            agree_first("abs", fa.abs(), &a.abs());
+            agree_first_result("asin", fa.asin(), a.asin());
+            agree_first_result("sqrt", fa.sqrt(), a.sqrt());
+            agree_first_result("lgamma", fa.lgamma(), a.lgamma());
+            agree_first_result(
+                "digamma_owned",
+                fa.digamma_owned(),
+                a.clone().digamma_owned(),
+            );
+            for op in [
+                SpecialUnary::Log1p,
+                SpecialUnary::Expm1,
+                SpecialUnary::Erf,
+                SpecialUnary::LogNdtr,
+                SpecialUnary::Trigamma,
+            ] {
+                agree_first_result("special_unary", fa.special_unary(op), a.special_unary(op));
+                agree_first_result(
+                    "special_unary_owned",
+                    fa.special_unary_owned(op),
+                    a.clone().special_unary_owned(op),
+                );
+            }
+            agree_first("min", fa.min(&fb), &a.min(&b));
+            agree_first("max", fa.max(&fb), &a.max(&b));
+            agree_first("min tie", fa.min(&fa), &a.min(&a));
+            agree_first("max tie", fa.max(&fa), &a.max(&a));
+            agree_first(
+                "add_scalar_owned",
+                fa.add_scalar_owned(0.75),
+                &a.clone().add_scalar_owned(0.75),
+            );
+            let outside = forward_jet(&mut stream, N, -3.0, -1.5);
+            let fo = FirstOrderFixed::<N>::from_forward(&outside);
+            agree_first_result("log outside", fo.log(), outside.log());
+            agree_first_result("sqrt outside", fo.sqrt(), outside.sqrt());
+            agree_first_result("asin outside", fo.asin(), outside.asin());
+            agree_first_result("lgamma outside", fo.lgamma(), outside.lgamma());
+            let chain_fixed = fa
+                .multiply(&fb)
+                .exp_owned()
+                .add_owned(&fb)
+                .divide_owned(&fa.add(&fb))
+                .sin_owned();
+            let chain_dynamic = a
+                .clone()
+                .multiply_owned(&b)
+                .exp_owned()
+                .add_owned(&b)
+                .divide_owned(&a.add(&b))
+                .sin_owned();
+            agree_first("chain", chain_fixed, &chain_dynamic);
+            agree_first("duplicate_into", fa.duplicate_into(fb), &a);
+            assert_eq!(
+                FirstOrderFixed::<N>::constant_into(2.5, N, fb).to_forward(),
+                ForwardValue::constant(2.5, N)
+            );
+        }
+    }
+
+    #[test]
+    fn fixed_first_order_matches_forward_value_bit_for_bit() {
+        every_first_order_operation_matches::<1>();
+        every_first_order_operation_matches::<2>();
+        every_first_order_operation_matches::<3>();
+        every_first_order_operation_matches::<6>();
+        every_first_order_operation_matches::<8>();
+        every_first_order_operation_matches::<10>();
+    }
+
+    #[test]
+    fn fixed_first_order_is_finite_flags_a_bad_value_or_derivative() {
+        let good = FirstOrderFixed::<3>::constant(1.0, 3);
+        assert!(good.is_finite());
+        let mut bad = good;
+        bad.value = f64::NAN;
+        assert!(!bad.is_finite());
+        let mut bad = good;
+        bad.derivatives[2] = f64::INFINITY;
+        assert!(!bad.is_finite());
+    }
+
+    #[test]
+    #[should_panic(expected = "width mismatch")]
+    fn a_fixed_first_order_value_refuses_another_width() {
+        let _ = FirstOrderFixed::<3>::constant(1.0, 4);
     }
 }

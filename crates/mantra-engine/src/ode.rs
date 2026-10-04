@@ -66,10 +66,10 @@ use diffsol::{
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
-    CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTolerances, GenericOdeTransitValues,
-    Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, SecondOrderFixed, Tensor2, Tensor3,
-    Tensor4,
+    CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan,
+    FirstOrderFixed, ForwardValue, GenericOdeSolverMethod, GenericOdeSolverPolicy,
+    GenericOdeTolerances, GenericOdeTransitValues, Grading, GradingPolicy, HigherOrderDual,
+    SecondOrderDual, SecondOrderFixed, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -2789,16 +2789,222 @@ struct SensColumnsCache {
 /// covariates (the tape then depends on `t`) or transit dosing (the forcing adds a per-direction term).
 struct FirstOrderSensColumns {
     plan: Rc<ExecutableModelPlan>,
-    compartments: Vec<SemanticId>,
     n: usize,
     d: usize,
     /// The segment solve's closure adds `0.0` to every output (its dose-compartment forcing term); `-0.0` normalizes there.
     add_zero: bool,
+    /// The width-`n + d` tape pass, over `FirstOrderFixed` when its width has an instantiation and the tape allows it.
+    pass: Box<dyn SensPass>,
+    cache: RefCell<SensColumnsCache>,
+}
+
+/// Reads a tangent out of either first-order carrier.
+trait Tangents {
+    fn tangent(&self, k: usize) -> f64;
+}
+
+impl Tangents for ForwardValue {
+    fn tangent(&self, k: usize) -> f64 {
+        self.derivatives[k]
+    }
+}
+
+impl<const W: usize> Tangents for FirstOrderFixed<W> {
+    fn tangent(&self, k: usize) -> f64 {
+        self.derivatives[k]
+    }
+}
+
+/// One tape pass of a [`FirstOrderSensColumns`], with the carrier chosen once per solve. Called once per distinct state, so the
+/// dynamic dispatch is not on the per-operation path.
+trait SensPass {
+    /// Evaluates the tape at `x` and, when every compartment's derivative came out, fills the Jacobian and the columns of `cache`
+    /// and marks it `Columns`. Leaves `cache.state` as the caller set it (`Failed`) otherwise.
+    fn run(
+        &self,
+        plan: &ExecutableModelPlan,
+        x: &V,
+        n: usize,
+        d: usize,
+        cache: &mut SensColumnsCache,
+    );
+
+    /// The `FirstOrderFixed` width this pass runs over, `None` for the `ForwardValue` maps (read by the tests).
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn fixed_width(&self) -> Option<usize>;
+}
+
+/// Copies the Jacobian (slots `0..n`) and the sensitivity columns (slots `n..n + d`) out of a finished tape pass.
+fn read_sens_pass<T: Tangents + DualNumber>(
+    plan: &ExecutableModelPlan,
+    scratch: &[T],
+    n: usize,
+    d: usize,
+    cache: &mut SensColumnsCache,
+) {
+    let mut complete = true;
+    let mut finite = true;
+    for i in 0..n {
+        match plan.ode_tape_compartment(scratch, i) {
+            Ok(value) => {
+                for k in 0..n {
+                    finite &= value.tangent(k).is_finite();
+                    cache.jacobian[k * n + i] = value.tangent(k);
+                }
+                for k in 0..d {
+                    cache.columns[k * n + i] = value.tangent(n + k);
+                }
+            }
+            Err(_) => complete = false,
+        }
+    }
+    if complete {
+        cache.state = SensColumnsState::Columns;
+        cache.jacobian_finite = finite;
+    }
+}
+
+/// The id-keyed maps every first-order caller used before, and still the carrier whenever the fixed one does not apply.
+struct DynamicSensPass {
+    compartments: Vec<SemanticId>,
     fixed: BTreeMap<SemanticId, ForwardValue>,
     random: BTreeMap<SemanticId, ForwardValue>,
     state: RefCell<BTreeMap<SemanticId, ForwardValue>>,
     scratch: RefCell<Vec<ForwardValue>>,
-    cache: RefCell<SensColumnsCache>,
+}
+
+impl SensPass for DynamicSensPass {
+    fn run(
+        &self,
+        plan: &ExecutableModelPlan,
+        x: &V,
+        n: usize,
+        d: usize,
+        cache: &mut SensColumnsCache,
+    ) {
+        let mut state = self.state.borrow_mut();
+        for (i, id) in self.compartments.iter().enumerate() {
+            set_state_leaf(&mut state, id, x[i], None);
+        }
+        let mut scratch = self.scratch.borrow_mut();
+        if plan
+            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
+            .is_ok()
+        {
+            read_sens_pass(plan, &scratch, n, d, cache);
+        }
+    }
+
+    fn fixed_width(&self) -> Option<usize> {
+        None
+    }
+}
+
+/// [`DynamicSensPass`] over `FirstOrderFixed<W>` with the leaves as slices in the tape's own order (issue #256): the same
+/// arithmetic, bit for bit, on the stack and without a string comparison per leaf.
+struct FixedSensPass<const W: usize> {
+    fixed: Vec<FirstOrderFixed<W>>,
+    random: Vec<FirstOrderFixed<W>>,
+    state: RefCell<Vec<FirstOrderFixed<W>>>,
+    /// The compartment each entry of `state` is the leaf of.
+    state_compartment: Vec<usize>,
+    scratch: RefCell<Vec<FirstOrderFixed<W>>>,
+}
+
+impl<const W: usize> FixedSensPass<W> {
+    /// `None` when the tape reads a leaf the maps do not hold (the dynamic pass then reports it per call, as it always has).
+    fn new(
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, ForwardValue>,
+        random: &BTreeMap<SemanticId, ForwardValue>,
+        state: &BTreeMap<SemanticId, ForwardValue>,
+    ) -> Option<Self> {
+        let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let slice = |map: &BTreeMap<SemanticId, ForwardValue>, ids: &[SemanticId]| {
+            ids.iter()
+                .map(|id| map.get(id).map(FirstOrderFixed::<W>::from_forward))
+                .collect::<Option<Vec<_>>>()
+        };
+        let state_compartment = state_ids
+            .iter()
+            .map(|id| compartments.iter().position(|c| c == id))
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            fixed: slice(fixed, fixed_ids)?,
+            random: slice(random, random_ids)?,
+            state: RefCell::new(slice(state, state_ids)?),
+            state_compartment,
+            scratch: RefCell::new(Vec::new()),
+        })
+    }
+}
+
+impl<const W: usize> SensPass for FixedSensPass<W> {
+    fn run(
+        &self,
+        plan: &ExecutableModelPlan,
+        x: &V,
+        n: usize,
+        d: usize,
+        cache: &mut SensColumnsCache,
+    ) {
+        let mut state = self.state.borrow_mut();
+        for (leaf, &compartment) in state.iter_mut().zip(&self.state_compartment) {
+            leaf.value = x[compartment];
+        }
+        let mut scratch = self.scratch.borrow_mut();
+        if plan
+            .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
+            .is_ok()
+        {
+            read_sens_pass(plan, &scratch, n, d, cache);
+        }
+    }
+
+    fn fixed_width(&self) -> Option<usize> {
+        Some(W)
+    }
+}
+
+/// The widest first-order pass instantiated over `FirstOrderFixed` (`n + d`; a wider one, a tape with a `sin`/`cos`/`tan` op and a
+/// tape reading a leaf the maps lack stay on `ForwardValue`).
+const FIRST_ORDER_FIXED_MAX: usize = 12;
+
+/// The pass for a `FirstOrderSensColumns` of width `n + d`: fixed-width when it applies, else the maps.
+fn sens_pass(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: BTreeMap<SemanticId, ForwardValue>,
+    random: BTreeMap<SemanticId, ForwardValue>,
+    state: BTreeMap<SemanticId, ForwardValue>,
+    width: usize,
+    allow_fixed: bool,
+) -> Box<dyn SensPass> {
+    macro_rules! fixed_width {
+        ($($w:literal),*) => {
+            match width {
+                $($w => FixedSensPass::<$w>::new(plan, compartments, &fixed, &random, &state)
+                    .map(|pass| Box::new(pass) as Box<dyn SensPass>),)*
+                _ => None,
+            }
+        };
+    }
+    let chosen =
+        if !allow_fixed || plan.ode_tape_has_trigonometry() || width > FIRST_ORDER_FIXED_MAX {
+            None
+        } else {
+            fixed_width!(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+        };
+    chosen.unwrap_or_else(|| {
+        Box::new(DynamicSensPass {
+            compartments: compartments.to_vec(),
+            fixed,
+            random,
+            state: RefCell::new(state),
+            scratch: RefCell::new(Vec::new()),
+        })
+    })
 }
 
 impl FirstOrderSensColumns {
@@ -2814,6 +3020,32 @@ impl FirstOrderSensColumns {
         chart_derivative: &BTreeMap<SemanticId, f64>,
         d: usize,
         add_zero: bool,
+    ) -> Self {
+        Self::build(
+            plan,
+            compartments,
+            fixed_values,
+            random_values,
+            coordinate_of,
+            chart_derivative,
+            d,
+            add_zero,
+            true,
+        )
+    }
+
+    /// [`Self::new`], with `allow_fixed = false` keeping the pass on `ForwardValue` (the reference the fixed pass is held to).
+    #[allow(clippy::too_many_arguments)]
+    fn build(
+        plan: &Rc<ExecutableModelPlan>,
+        compartments: &[SemanticId],
+        fixed_values: &BTreeMap<SemanticId, f64>,
+        random_values: &BTreeMap<SemanticId, f64>,
+        coordinate_of: &BTreeMap<SemanticId, usize>,
+        chart_derivative: &BTreeMap<SemanticId, f64>,
+        d: usize,
+        add_zero: bool,
+        allow_fixed: bool,
     ) -> Self {
         let unit = |idx: usize, j: usize| if idx == j { 1.0 } else { 0.0 };
         let n = compartments.len();
@@ -2869,14 +3101,10 @@ impl FirstOrderSensColumns {
         }
         Self {
             plan: plan.clone(),
-            compartments: compartments.to_vec(),
             n,
             d,
             add_zero,
-            fixed,
-            random,
-            state: RefCell::new(state),
-            scratch: RefCell::new(Vec::new()),
+            pass: sens_pass(plan, compartments, fixed, random, state, n + d, allow_fixed),
             cache: RefCell::new(SensColumnsCache {
                 state: SensColumnsState::Empty,
                 x: vec![0.0; n],
@@ -2919,37 +3147,7 @@ impl FirstOrderSensColumns {
         }
         cache.state = SensColumnsState::Failed;
         cache.jacobian_finite = false;
-        let mut state = self.state.borrow_mut();
-        for (i, id) in self.compartments.iter().enumerate() {
-            set_state_leaf(&mut state, id, x[i], None);
-        }
-        let mut scratch = self.scratch.borrow_mut();
-        if self
-            .plan
-            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
-            .is_ok()
-        {
-            let mut complete = true;
-            let mut finite = true;
-            for i in 0..self.n {
-                match self.plan.ode_tape_compartment(&scratch, i) {
-                    Ok(value) => {
-                        for k in 0..self.n {
-                            finite &= value.derivatives[k].is_finite();
-                            cache.jacobian[k * self.n + i] = value.derivatives[k];
-                        }
-                        for k in 0..self.d {
-                            cache.columns[k * self.n + i] = value.derivatives[self.n + k];
-                        }
-                    }
-                    Err(_) => complete = false,
-                }
-            }
-            if complete {
-                cache.state = SensColumnsState::Columns;
-                cache.jacobian_finite = finite;
-            }
-        }
+        self.pass.run(&self.plan, x, self.n, self.d, &mut cache);
         cache
     }
 
@@ -6433,23 +6631,24 @@ const FIXED_WIDTH_RHS_MAX: usize = 8;
 /// `validation/generic_ode_speed/reports/stage2_256_invariance.json`), including the NaN a failed
 /// tape evaluation packs.
 struct FixedWidthRhs<const N: usize> {
-    fixed: BTreeMap<SemanticId, SecondOrderFixed<N>>,
-    random: BTreeMap<SemanticId, SecondOrderFixed<N>>,
-    state: RefCell<BTreeMap<SemanticId, SecondOrderFixed<N>>>,
+    /// The tape's leaves as slices in its own order (`ExecutableModelPlan::ode_tape_leaf_ids`), so no id is compared per call.
+    fixed: Vec<SecondOrderFixed<N>>,
+    random: Vec<SecondOrderFixed<N>>,
+    state: RefCell<Vec<SecondOrderFixed<N>>>,
+    /// The compartment each entry of `state` is the leaf of.
+    state_compartment: Vec<usize>,
     scratch: RefCell<Vec<SecondOrderFixed<N>>>,
 }
 
 impl<const N: usize> FixedWidthRhs<N> {
+    /// `None` for a jet of another width, or when the tape reads a leaf the maps do not hold (the dynamic path then reports it per
+    /// call, as it always has).
     fn new(
+        plan: &ExecutableModelPlan,
         compartments: &[SemanticId],
         fixed: &BTreeMap<SemanticId, SecondOrderDual>,
         random: &BTreeMap<SemanticId, SecondOrderDual>,
     ) -> Option<Self> {
-        let convert = |map: &BTreeMap<SemanticId, SecondOrderDual>| {
-            map.iter()
-                .map(|(id, value)| (id.clone(), SecondOrderFixed::<N>::from_dynamic(value)))
-                .collect::<BTreeMap<_, _>>()
-        };
         if !fixed
             .values()
             .chain(random.values())
@@ -6457,15 +6656,24 @@ impl<const N: usize> FixedWidthRhs<N> {
         {
             return None;
         }
+        let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let slice = |map: &BTreeMap<SemanticId, SecondOrderDual>, ids: &[SemanticId]| {
+            ids.iter()
+                .map(|id| map.get(id).map(SecondOrderFixed::<N>::from_dynamic))
+                .collect::<Option<Vec<_>>>()
+        };
+        let state_compartment = state_ids
+            .iter()
+            .map(|id| compartments.iter().position(|c| c == id))
+            .collect::<Option<Vec<_>>>()?;
         Some(Self {
-            fixed: convert(fixed),
-            random: convert(random),
-            state: RefCell::new(
-                compartments
-                    .iter()
-                    .map(|id| (id.clone(), SecondOrderFixed::<N>::constant(0.0, N)))
-                    .collect(),
-            ),
+            fixed: slice(fixed, fixed_ids)?,
+            random: slice(random, random_ids)?,
+            state: RefCell::new(vec![
+                SecondOrderFixed::<N>::constant(0.0, N);
+                state_ids.len()
+            ]),
+            state_compartment,
             scratch: RefCell::new(Vec::new()),
         })
     }
@@ -6474,7 +6682,6 @@ impl<const N: usize> FixedWidthRhs<N> {
     fn evaluate(
         &self,
         plan: &ExecutableModelPlan,
-        compartments: &[SemanticId],
         dose_index: usize,
         infusion_rate: f64,
         chunk_len: usize,
@@ -6483,11 +6690,8 @@ impl<const N: usize> FixedWidthRhs<N> {
         y: &mut V,
     ) {
         let mut state = self.state.borrow_mut();
-        for (i, id) in compartments.iter().enumerate() {
-            let base = i * chunk_len;
-            let dual = state
-                .get_mut(id)
-                .expect("every compartment has a state leaf");
+        for (dual, &compartment) in state.iter_mut().zip(&self.state_compartment) {
+            let base = compartment * chunk_len;
             dual.value = x[base];
             for k in 0..N {
                 dual.gradient[k] = x[base + 1 + k];
@@ -6498,7 +6702,7 @@ impl<const N: usize> FixedWidthRhs<N> {
         }
         let mut scratch = self.scratch.borrow_mut();
         let ok = plan
-            .ode_tape_forward(&self.fixed, &self.random, &state, &mut scratch)
+            .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
             .is_ok();
         for i in 0..n {
             let base = i * chunk_len;
@@ -6560,14 +6764,14 @@ impl SecondOrderRhsEvaluator {
             .next()
             .map_or(0, |value| value.gradient.len());
         let fast = match width {
-            1 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W1),
-            2 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W2),
-            3 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W3),
-            4 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W4),
-            5 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W5),
-            6 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W6),
-            7 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W7),
-            8 => FixedWidthRhs::new(compartments, fixed, random).map(FastSecondOrderRhs::W8),
+            1 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W1),
+            2 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W2),
+            3 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W3),
+            4 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W4),
+            5 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W5),
+            6 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W6),
+            7 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W7),
+            8 => FixedWidthRhs::new(plan, compartments, fixed, random).map(FastSecondOrderRhs::W8),
             _ => None,
         };
         debug_assert!(width <= FIXED_WIDTH_RHS_MAX || fast.is_none());
@@ -6597,19 +6801,10 @@ impl SecondOrderRhsEvaluator {
         y: &mut V,
     ) {
         if fixed_override.is_none() {
-            let (plan, compartments) = (&*self.plan, self.compartments.as_slice());
+            let plan = &*self.plan;
             macro_rules! fast {
                 ($rhs:expr) => {
-                    return $rhs.evaluate(
-                        plan,
-                        compartments,
-                        dose_index,
-                        infusion_rate,
-                        chunk_len,
-                        n,
-                        x,
-                        y,
-                    )
+                    return $rhs.evaluate(plan, dose_index, infusion_rate, chunk_len, n, x, y)
                 };
             }
             match &self.fast {
@@ -14448,6 +14643,149 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let mut two = direction(0, 1.0);
         two.set_index(d - 1, 1.0);
         assert!(!columns.try_column(&x, &two, &mut y), "two nonzero entries");
+    }
+
+    /// Issue #256: the sensitivity columns' tape pass runs over `FirstOrderFixed` with indexed leaves when it can, and the Jacobian,
+    /// the columns and the finiteness flag it caches are the bits of the `ForwardValue` pass, for a one- and a two-compartment
+    /// system. A state the tape cannot evaluate (`NaN` here) leaves both passes `Failed`, so every column falls back to the width-1
+    /// path exactly as before.
+    #[test]
+    fn fixed_first_order_pass_caches_the_dynamic_pass_bits() {
+        let plans = [
+            Rc::new(one_compartment_generic_ode_model_real_cl(4.0, 20.0)),
+            Rc::new(stiff_linear_generic_ode_model(30.0, 0.7)),
+        ];
+        for plan in plans {
+            let eta = vec![0.0; plan.eta_ids.len()];
+            let (fixed_seed, random_seed) = plan.seed_fixed_and_random(&eta);
+            let d = fixed_seed.values().next().unwrap().derivatives.len();
+            let coordinate_of = plan.coordinate_index();
+            let fixed_values: BTreeMap<SemanticId, f64> = fixed_seed
+                .iter()
+                .map(|(id, v)| (id.clone(), v.value))
+                .collect();
+            let random_values: BTreeMap<SemanticId, f64> = random_seed
+                .iter()
+                .map(|(id, v)| (id.clone(), v.value))
+                .collect();
+            let chart: BTreeMap<SemanticId, f64> = plan
+                .model
+                .parameters
+                .iter()
+                .map(|p| (p.id.clone(), p.domain.coordinate_derivatives(p.value).0))
+                .collect();
+            let compartments: Vec<SemanticId> = plan
+                .kernel
+                .compartment_names()
+                .into_iter()
+                .map(SemanticId)
+                .collect();
+            let n = compartments.len();
+            let make = |allow_fixed: bool| {
+                FirstOrderSensColumns::build(
+                    &plan,
+                    &compartments,
+                    &fixed_values,
+                    &random_values,
+                    &coordinate_of,
+                    &chart,
+                    d,
+                    false,
+                    allow_fixed,
+                )
+            };
+            let (fixed_pass, dynamic_pass) = (make(true), make(false));
+            assert_eq!(
+                fixed_pass.pass.fixed_width(),
+                Some(n + d),
+                "n = {n}: the fixed pass applies"
+            );
+            assert_eq!(dynamic_pass.pass.fixed_width(), None);
+            let bits = |v: &[f64]| v.iter().map(|e| e.to_bits()).collect::<Vec<_>>();
+            for (a, b) in [(3.7, 0.4), (0.25, 1.9), (11.0, 0.0), (1e-3, 2.5)] {
+                let mut x = V::zeros(n, Default::default());
+                x.set_index(0, a);
+                if n > 1 {
+                    x.set_index(1, b);
+                }
+                let (f, g) = (fixed_pass.at_state(&x), dynamic_pass.at_state(&x));
+                assert!(
+                    matches!(f.state, SensColumnsState::Columns),
+                    "n = {n} at {a}, {b}"
+                );
+                assert!(matches!(g.state, SensColumnsState::Columns));
+                assert_eq!(
+                    bits(&f.jacobian),
+                    bits(&g.jacobian),
+                    "n = {n} jacobian at {a}, {b}"
+                );
+                assert_eq!(
+                    bits(&f.columns),
+                    bits(&g.columns),
+                    "n = {n} columns at {a}, {b}"
+                );
+                assert_eq!(f.jacobian_finite, g.jacobian_finite);
+            }
+            let mut bad = V::zeros(n, Default::default());
+            bad.set_index(0, f64::NAN);
+            assert!(matches!(
+                fixed_pass.at_state(&bad).state,
+                SensColumnsState::Failed
+            ));
+            assert!(matches!(
+                dynamic_pass.at_state(&bad).state,
+                SensColumnsState::Failed
+            ));
+        }
+    }
+
+    /// Issue #256: the fixed-width second-order right-hand side, now reading its leaves as slices in the tape's order, packs the
+    /// dynamic path's bits for a one- and a two-compartment system, at several states and with a dose-compartment infusion rate.
+    #[test]
+    fn fixed_width_second_order_rhs_packs_the_dynamic_paths_bits() {
+        for plan in [
+            Rc::new(one_compartment_generic_ode_model_real_cl(4.0, 20.0)),
+            Rc::new(stiff_linear_generic_ode_model(30.0, 0.7)),
+        ] {
+            let eta = vec![0.0; plan.eta_ids.len()];
+            let (fixed, random) = plan.seed_eta_second_order(&eta, None, None, None, &[]);
+            let dimension = eta.len();
+            let compartments: Vec<SemanticId> = plan
+                .kernel
+                .compartment_names()
+                .into_iter()
+                .map(SemanticId)
+                .collect();
+            let n = compartments.len();
+            let chunk_len = second_order_chunk_len(dimension);
+            let fast = SecondOrderRhsEvaluator::new(&plan, &compartments, &fixed, &random);
+            assert!(fast.fast.is_some(), "n = {n}: the fixed-width path applies");
+            let mut dynamic = SecondOrderRhsEvaluator::new(&plan, &compartments, &fixed, &random);
+            dynamic.fast = None;
+            for (state, infusion) in [(3.7, 0.0), (0.25, 1.5), (11.0, 0.0)] {
+                let mut x = V::zeros(n * chunk_len, Default::default());
+                for i in 0..n {
+                    let base = i * chunk_len;
+                    x.set_index(base, state * (1.0 + 0.3 * i as f64));
+                    for k in 0..chunk_len - 1 {
+                        x.set_index(
+                            base + 1 + k,
+                            0.01 * (k as f64 + 1.0) * (1.0 + 0.1 * i as f64),
+                        );
+                    }
+                }
+                let mut a = V::zeros(n * chunk_len, Default::default());
+                let mut b = V::zeros(n * chunk_len, Default::default());
+                fast.evaluate(None, 0, infusion, dimension, chunk_len, n, &x, &mut a);
+                dynamic.evaluate(None, 0, infusion, dimension, chunk_len, n, &x, &mut b);
+                let bits = |v: &V| {
+                    (0..n * chunk_len)
+                        .map(|i| v[i].to_bits())
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(bits(&a), bits(&b), "n = {n}, state {state}");
+            }
+        }
     }
 
     /// Gate C (issue #256): the value slot of every compartment chunk (offset 0) keeps `atol`, every
