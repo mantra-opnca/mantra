@@ -38,6 +38,10 @@ TIMEOUT = int(sys.argv[sys.argv.index("--timeout") + 1]) if "--timeout" in sys.a
 
 CASES = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv", "warfarin_ode_laplace", "mm_oral_ode"]
 MANTRA_OPTIMIZERS = ["rtr", "natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "joint-simultaneous"]
+# Opt-in speed policies (issue #256) get their own row beside the default arm, named `<optimizer>@<policy>`; the default `rtr` row is untouched.
+# Run only on the ODE cases: that is where they were measured, and on analytic kernels the predictor is what moved convergence.
+ARM_FLAGS = {"rtr@adaptive+predictor": ("rtr", ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"])}
+ODE_ONLY_ARMS = set(ARM_FLAGS)
 FERX_OPTIMIZERS = ["nlopt_lbfgs", "bfgs", "slsqp", "mma", "bobyqa", "trust_region"]
 ONE_THREAD = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 
@@ -69,8 +73,9 @@ def mantra_arm(case, template, mapping, optimizer, tmp, tag, max_iter=300):
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
     mpath.write_text(json.dumps(model))
-    cmd = [str(MANTRA), "fit", str(mpath), str(case / "mantra/events.json"), "--optimizer", optimizer, "--threads", "1",
-           "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty"]
+    base_optimizer, extra_flags = ARM_FLAGS.get(optimizer, (optimizer, []))
+    cmd = [str(MANTRA), "fit", str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
+           "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *extra_flags]
     if mapping.get("mantra_ode_solver"):
         cmd += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]
     t0 = time.perf_counter()
@@ -160,7 +165,7 @@ with tempfile.TemporaryDirectory() as tmp:
         is_ode = mapping["tolerance_class"].startswith("ode")
         # ODE cases: FeRx runs at tolerances matched to MANTRA's fixed 1e-8 (its own default is 1e-4/1e-6, far looser); one extra
         # arm keeps FeRx's default so the effect of the tolerance alone is visible.
-        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS] + [("ferx", o) for o in FERX_OPTIMIZERS] + ([("ferx", "nlopt_lbfgs@default-tol")] if is_ode else [])
+        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS + (sorted(ODE_ONLY_ARMS) if is_ode else [])] + [("ferx", o) for o in FERX_OPTIMIZERS] + ([("ferx", "nlopt_lbfgs@default-tol")] if is_ode else [])
         if "--tools" in args:
             arms = [a for a in arms if a[0] in args[args.index("--tools") + 1].split(",")]
         case_rows = []

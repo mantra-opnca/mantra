@@ -183,6 +183,20 @@ analysis. An opt-in geometry diagnostic reports the dual-metric magnitude and an
 published STOP approximation's omitted EBE-sensitivity correction, but never selects that
 approximation automatically. See `validation/adjoint_laplace/`.
 
+Two further `rtr` speed policies are opt-in and off by default (issue #256, measured in
+`validation/generic_ode_speed/README.md` 5.13 and 5.18). `rtr_curvature: adaptive` builds the
+trust-region model without the log-determinant curvature (the costliest term, a fourth-order jet per
+subject) until three consecutive accepted steps mispredict the gradient change by more than 10%, then
+switches to the exact Hessian; reported uncertainty always uses the exact Hessian. `eta_predictor:
+accepted_step` starts each trial's conditional-mode search from the implicit-function prediction
+`eta_hat + (d eta_hat / d theta) * step`. They compose, run under the verified-mode scope, and are
+rejected (not ignored) where nothing would read them: `rtr_curvature` outside `rtr`, with
+`implicit_adjoint` and with `population_mixture` plans, and `eta_predictor` under `joint_simultaneous`. On the `generic_ode` FeRx cases they cut fit wall time by about 12-13%
+(adaptive) and 6-7% (predictor) against `exact`; together they bring `rtr` to about 1.03x and 1.08x of
+FeRx's median there. Neither is a default because neither is bit-identical to `exact`/`off`: adaptive
+errored on one analytic start (`warfarin_ss_prehistory`), and the predictor changed the convergence flag
+on 2 of 41 analytic case/start pairs.
+
 **Initial state and reset events (issue #105).** A component's `initial_state` compiles into
 `ExecutableModelPlan::initial_state`, indexed against `CompiledComponent::compartment_names` — the
 single authority on compartment naming and order for every kernel. It is evaluated by

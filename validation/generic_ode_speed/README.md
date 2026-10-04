@@ -1663,4 +1663,28 @@ The width-1 pass is the fallback for a direction that is not a unit vector, whic
 
 **Verdict.** The recommended `generic_ode` configuration is now `--rtr-curvature adaptive --eta-predictor accepted-step`: 1.0-1.1x FeRx on both cases at the cost of two opt-in flags. Making either the default is a separate decision this section does not take (the analytic-kernel convergence pairs above, and `adaptive`'s own `warfarin_ss_prehistory` error under the default `rtr` path, are the evidence against doing it blindly).
 
-**Not done.** `just check-heavy` and `just validation` were not run (check-heavy is still owed from earlier #256 work). Uncertainty runs with the predictor were not measured (reported uncertainty always uses the exact Hessian and no predictor). Not run at multiple thread counts beyond the earlier 1 vs 4 check of the jet change.
+**Not done here, done in 5.19.** `just check-heavy`, `just validation`, the uncertainty check with the predictor and a 1 vs 4 thread check of the opt-in arm were closed out in 5.19.
+
+### 5.19 Close-out of issue #256 (issue #256)
+
+**Decision (the user's).** `--rtr-curvature adaptive` and `--eta-predictor accepted-step` are production and stay **opt-in**: the gap to FeRx is close enough with them, and their cost (not bit-identical to the defaults, a few analytic-kernel convergence changes, see 5.13 and 5.18) is a per-model choice, not a default. `docs/architecture.md` now documents both beside the gradient-backend policy. The FeRx comparison harness (`validation/scripts/bench_optimizers.py`) has an independent MANTRA row, `rtr@adaptive+predictor`, run on the ODE cases only; the default `rtr` row is unchanged. The remeasure (`just ferx-optimizer-benchmark`) is issue #23's, not part of this close-out.
+
+**Where the gap stands** (start point 0, one thread, medians of 3 from 5.18, against FeRx's 2.33 s and 3.52 s from a different session, so the ratios are indicative):
+
+| case | `rtr` default | + predictor | `adaptive` | `adaptive` + predictor |
+|---|---|---|---|---|
+| warfarin_ode_laplace | 5.18 s (2.2x) | 4.87 s (2.1x) | 2.74 s (1.18x) | 2.40 s (1.03x) |
+| mm_oral_ode | 7.37 s (2.1x) | 6.89 s (2.0x) | 4.24 s (1.20x) | 3.79 s (1.08x) |
+
+**Gates run for the close-out** (HEAD d18baee7 plus the docs and harness edits of this section; no crate changed):
+
+* `just schemas-check`: no drift.
+* `just check-heavy` (release): exit 0, 85 heavy tests passed, 0 failed.
+* `just validation`: exit 0, every verifier in the recipe passed. It also regenerated 271 tracked files, which were **not committed**: the committed reports date from 2026-09-19 to 09-29, so they carry drift from many issues and timing noise, not from #256 alone. What the drift contains: new provenance fields (`deriv_atol_factor`, the new runtime-policy fields), solver telemetry on the `generic_ode` reports (fewer error-test failures, fewer objective evaluations), full-mode reports regenerated in smoke mode (`optimizer_invariance`, `population_mixture`), and `trial_natural` and per-iteration values in the decision-optimizer reports. Two things are worth a look when those reports are next regenerated on purpose: per-subject `converged` flags that flip in `initial_state/reports/population_fit_no_reset.json` (a reset-blind control) and the naive-control `converged` flag in `population_mixture/reports/evidence.json`. Neither is a gated quantity.
+* Uncertainty with the opt-in policy (`generic_ode_uncertainty_pred_256.py`, `reports/uncertainty_pred_256{.json,_tables.md}`): `fit` hands its own policy to the uncertainty estimate, so a flag leaking into it would show as a difference from `mantra uncertainty` (default policy) on the same fit result. The maximum relative difference over the whole report is **0.0** on both `generic_ode` cases; both fits converge under both policies, with objectives -43.37273699 and -43.37273701 (warfarin) and -59.47881272 and -59.47881272 (`mm_oral_ode`).
+* Thread invariance of `rtr --rtr-curvature adaptive --eta-predictor accepted-step` at 1 and 4 threads on both cases: no differing non-timing value in the fit report (0 of every leaf).
+* Harness smoke (one fit, not a benchmark number): the new arm runs and converges on warfarin (30 iterations, 2.39 s against 5.17 s for the default `rtr` row in the same session).
+
+**Left unbuilt, with the measurement.** `compose_scalar_owned` (profile-share bound of at most 1-2% of wall, 5.17), the eta-zero metric first-order solve (a different linearization point, so nothing to reuse), gate B (5.16, measured negative), and making either flag a default (decided against above). `bindings/r` exposes neither field; that is an R-parity item for the binding repo, not a change here.
+
+**Hand-off to issue #23.** Remeasure the FeRx rows with the new arm, and add a parallel-efficiency comparison to it: speedup and efficiency of MANTRA and FeRx at 1, an intermediate and the physical-core thread count on the same cases, per-subject work imbalance, and MANTRA's bitwise thread invariance. The 1-thread numbers above are the baseline for the single-core part.
