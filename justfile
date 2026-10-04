@@ -607,6 +607,16 @@ ferx-multistart:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
     python3 validation/scripts/write_ferx_readme.py .
 
+# Efficiency breakdown (setup, cold/warm objective, MANTRA gradient and Hessian, process CPU and RSS, simulation throughput), MANTRA vs FeRx
+# (issue #23). A timing run: nothing else may be running. ~1 min. On-demand.
+ferx-efficiency:
+    cargo build --release -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_efficiency.py . --repeats 5
+    python3 validation/scripts/verify_ferx_stage2_reports.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
 # Tier 7 scaling (subjects, observations, dose records, threads), MANTRA vs FeRx (issue #23), with peak RSS. Timing run: nothing else may
 # be running. ~30-60 min. On-demand.
 ferx-scaling:

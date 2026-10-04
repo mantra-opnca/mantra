@@ -113,6 +113,24 @@ for tool in ("mantra", "ferx"):
             check(r["bitwise_identical_to_1_thread"] == (r["digest"] == t[1]["digest"]), f"scaling threads/{tool}/{th}: invariance flag")
 
 # ------------------------------------------------------------------------------------------------------------------------------------
+# Efficiency report: every case has both tools, finite positive timings, MANTRA's derivative timings present, FeRx's null with a reason.
+eff = json.loads((ferx / "reports/efficiency.json").read_text())["rows"]
+for case in {r["case"] for r in eff}:
+    for tool in ("mantra", "ferx"):
+        for measure in ("objective", "simulate_250_replicates"):
+            sel = [r for r in eff if (r["case"], r["tool"], r["measure"]) == (case, tool, measure)]
+            check(len(sel) == 1, f"efficiency {case}/{tool}/{measure}: expected exactly one row, found {len(sel)}")
+            if sel:
+                r = sel[0]
+                check(r["process_wall_seconds"] is not None and r["process_wall_seconds"] > 0 and r["peak_rss_bytes"] > 0, f"efficiency {case}/{tool}/{measure}: non-positive process wall or RSS")
+        obj = next(r for r in eff if (r["case"], r["tool"], r["measure"]) == (case, tool, "objective"))
+        check(obj["objective_cold_seconds"] > 0 and obj["objective_warm_seconds"] > 0 and obj["setup_seconds"] > 0, f"efficiency {case}/{tool}: a timing is not positive")
+        if tool == "mantra":
+            check(obj["gradient_seconds"] and obj["observed_hessian_seconds"], f"efficiency {case}/mantra: derivative timings missing")
+        else:
+            check(obj["gradient_seconds"] is None and "gradient_seconds" in obj["null_reasons"], f"efficiency {case}/ferx: gradient must be null with a reason")
+
+# ------------------------------------------------------------------------------------------------------------------------------------
 # Negative controls.
 flipped = copy.deepcopy(ms_rows)
 target = next(r for r in flipped if r["status"] == "ok" and r["converged"] and not r["boundary"])

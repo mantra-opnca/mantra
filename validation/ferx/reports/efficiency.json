@@ -1,0 +1,186 @@
+{
+ "schema": "mantra.ferx-efficiency/v1",
+ "protocol": {
+  "threads": 1,
+  "repeats": 5,
+  "point": "init_eta0 (natural-scale parameters of the case)",
+  "ode_tolerance": "1e-8 / 1e-10 on both sides",
+  "process_measure": "/usr/bin/time -l (macOS): wall, user + system CPU, maximum resident set size",
+  "host": "arm64 Darwin",
+  "mantra_objective": "evaluate_population: conditional modes + Laplace log-determinants of every subject in one call",
+  "ferx_objective": "find_ebe (cold start) for every subject, then agq_population_nll n = 1 with the exact anchor, summed"
+ },
+ "rows": [
+  {
+   "case": "warfarin_laplace",
+   "tool": "mantra",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.000650417,
+   "objective_cold_seconds": 0.0021465,
+   "objective_warm_seconds": 0.002004792,
+   "mode_solve_cold_seconds": null,
+   "mode_solve_warm_seconds": null,
+   "gradient_seconds": 0.003056458,
+   "observed_hessian_seconds": 0.009981791,
+   "process_wall_seconds": 0.01,
+   "process_cpu_seconds": 0.0,
+   "peak_rss_bytes": 6176768,
+   "null_reasons": {
+    "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
+   }
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "ferx",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.006709792,
+   "objective_cold_seconds": 0.003756541,
+   "objective_warm_seconds": 0.003548916,
+   "mode_solve_cold_seconds": 0.003617833,
+   "mode_solve_warm_seconds": 0.003495875,
+   "gradient_seconds": null,
+   "observed_hessian_seconds": null,
+   "process_wall_seconds": 0.02,
+   "process_cpu_seconds": 0.02,
+   "peak_rss_bytes": 8667136,
+   "null_reasons": {
+    "gradient_seconds": "FeRx exposes no public population gradient",
+    "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
+   }
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "mantra",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 0.03,
+   "process_cpu_seconds": 0.02,
+   "peak_rss_bytes": 34258944
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "ferx",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 0.03,
+   "process_cpu_seconds": 0.02,
+   "peak_rss_bytes": 56672256
+  },
+  {
+   "case": "two_cpt_iv",
+   "tool": "mantra",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.000747333,
+   "objective_cold_seconds": 0.013861833,
+   "objective_warm_seconds": 0.012077292,
+   "mode_solve_cold_seconds": null,
+   "mode_solve_warm_seconds": null,
+   "gradient_seconds": 0.030777583,
+   "observed_hessian_seconds": 0.132404584,
+   "process_wall_seconds": 0.05,
+   "process_cpu_seconds": 0.05,
+   "peak_rss_bytes": 6881280,
+   "null_reasons": {
+    "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
+   }
+  },
+  {
+   "case": "two_cpt_iv",
+   "tool": "ferx",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.006834416,
+   "objective_cold_seconds": 0.009182167,
+   "objective_warm_seconds": 0.008889875,
+   "mode_solve_cold_seconds": 0.009000167,
+   "mode_solve_warm_seconds": 0.008768333,
+   "gradient_seconds": null,
+   "observed_hessian_seconds": null,
+   "process_wall_seconds": 0.04,
+   "process_cpu_seconds": 0.04,
+   "peak_rss_bytes": 8830976,
+   "null_reasons": {
+    "gradient_seconds": "FeRx exposes no public population gradient",
+    "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
+   }
+  },
+  {
+   "case": "two_cpt_iv",
+   "tool": "mantra",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 0.08,
+   "process_cpu_seconds": 0.07,
+   "peak_rss_bytes": 45252608
+  },
+  {
+   "case": "two_cpt_iv",
+   "tool": "ferx",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 0.04,
+   "process_cpu_seconds": 0.03,
+   "peak_rss_bytes": 78299136
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "mantra",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.000962958,
+   "objective_cold_seconds": 0.240607625,
+   "objective_warm_seconds": 0.23923225,
+   "mode_solve_cold_seconds": null,
+   "mode_solve_warm_seconds": null,
+   "gradient_seconds": 0.236582167,
+   "observed_hessian_seconds": 0.4303395,
+   "process_wall_seconds": 0.96,
+   "process_cpu_seconds": 0.96,
+   "peak_rss_bytes": 7749632,
+   "null_reasons": {
+    "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "ferx",
+   "measure": "objective",
+   "repeats": 5,
+   "setup_seconds": 0.007574542,
+   "objective_cold_seconds": 0.189506583,
+   "objective_warm_seconds": 0.188617625,
+   "mode_solve_cold_seconds": 0.184753625,
+   "mode_solve_warm_seconds": 0.18387275,
+   "gradient_seconds": null,
+   "observed_hessian_seconds": null,
+   "process_wall_seconds": 0.76,
+   "process_cpu_seconds": 0.76,
+   "peak_rss_bytes": 10485760,
+   "null_reasons": {
+    "gradient_seconds": "FeRx exposes no public population gradient",
+    "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "mantra",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 1.7,
+   "process_cpu_seconds": 1.7,
+   "peak_rss_bytes": 58933248
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "ferx",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 1.2,
+   "process_cpu_seconds": 1.19,
+   "peak_rss_bytes": 93470720
+  }
+ ]
+}

@@ -213,3 +213,40 @@ if sc.exists():
     save(fig, "scaling")
 else:
     print("no scaling report; skipped")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# Efficiency breakdown: in-process objective (cold / warm), setup, and MANTRA's derivatives.
+# ---------------------------------------------------------------------------------------------------------------------------
+eff = ferx / "reports/efficiency.json"
+if eff.exists():
+    rows = [r for r in json.loads(eff.read_text())["rows"] if r["measure"] == "objective"]
+    cases = list(dict.fromkeys(r["case"] for r in rows))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.4))
+    width = 0.2
+    for ax, (title, series) in zip(axes[:2], (("objective call (all conditional modes + log-determinants), ms", [("objective_cold_seconds", "cold"), ("objective_warm_seconds", "warm")]),
+                                              ("setup (parse + compile), ms", [("setup_seconds", "setup")]))):
+        for t, tool in enumerate(("mantra", "ferx")):
+            for k, (key, label) in enumerate(series):
+                xs = [i + (t * len(series) + k - (2 * len(series) - 1) / 2) * width for i in range(len(cases))]
+                vals = [1000 * next(r[key] for r in rows if r["case"] == c and r["tool"] == tool) for c in cases]
+                ax.bar(xs, vals, width, color=COLOR[tool], alpha=1.0 if label != "warm" else 0.55, label=f"{tool} {label}")
+        ax.set_xticks(range(len(cases)))
+        ax.set_xticklabels(cases, fontsize=8)
+        ax.set_yscale("log")
+        ax.set_title(title, fontsize=9)
+        ax.grid(True, axis="y")
+        ax.legend(fontsize=7)
+    ax = axes[2]
+    for k, (key, label, colour) in enumerate((("objective_warm_seconds", "objective (warm)", ds.TEAL), ("gradient_seconds", "exact gradient", ds.PURPLE), ("observed_hessian_seconds", "observed Hessian", ds.BLUE))):
+        vals = [1000 * next(r[key] for r in rows if r["case"] == c and r["tool"] == "mantra") for c in cases]
+        ax.bar([i + (k - 1) * 0.25 for i in range(len(cases))], vals, 0.25, color=colour, label=label)
+    ax.set_xticks(range(len(cases)))
+    ax.set_xticklabels(cases, fontsize=8)
+    ax.set_yscale("log")
+    ax.set_title("MANTRA derivatives (FeRx exposes none), ms", fontsize=9)
+    ax.grid(True, axis="y")
+    ax.legend(fontsize=7)
+    fig.suptitle("Efficiency breakdown at the case's init_eta0 point (one thread)")
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    save(fig, "efficiency")

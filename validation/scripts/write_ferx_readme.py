@@ -218,6 +218,7 @@ if iov_diag_path.exists():
 cal_section = st2.calibration_section(ferx, md)
 ms_section = st2.multistart_section(ferx, md)
 scale_section = st2.scaling_section(ferx, md)
+eff_section = st2.efficiency_section(ferx, md)
 conclusions = st2.conclusions_section(ferx, md)
 finds = "\n".join(f"- **`{f['id']}`** ({'; '.join(t['case'] + ': ' + ', '.join(t['points']) for t in f['targets'])}): {f['summary']}" for f in known)
 
@@ -368,7 +369,7 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 
 {rej_tbl}
 
-{bench_section}{par_section}{cal_section}{ms_section}{scale_section}{conclusions}
+{bench_section}{par_section}{cal_section}{ms_section}{scale_section}{eff_section}{conclusions}
 ## Limitations
 
 - Occasion (IOV) cases compare the per-subject quantities over the stacked latent vector (eta, kappa per occasion), the total objective, and, at the `init_mode` point only (the derivatives do not depend on the eta

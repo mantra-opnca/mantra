@@ -899,6 +899,34 @@ One seed case (warfarin_laplace) is expanded along subjects, observations per su
 | 14 | mantra | 1.42 | 5.88 | 0.42 | bit-identical |
 | 14 | ferx | 0.43 | 7.89 | 0.56 | bit-identical |
 
+## Efficiency breakdown (objective, derivatives, setup, simulation)
+
+![Efficiency](assets/efficiency.png)
+
+At the case's `init_eta0` parameters, one thread, ODE tolerance 1e-8 / 1e-10 on both sides, median of 5 runs (arm64 Darwin). Setup is parse + compile. MANTRA's objective is evaluate_population: conditional modes + Laplace log-determinants of every subject in one call; FeRx's is find_ebe (cold start) for every subject, then agq_population_nll n = 1 with the exact anchor, summed (the mode-solve share is shown separately, MANTRA does not expose its mode solves apart from the log-determinants). The cold call is the first in the process; warm is the median of the next three. Gradient and observed Hessian are MANTRA's exact implicit-adjoint gradient and its observed Hessian; FeRx exposes neither (null in the report). Process wall, user + system CPU and peak resident set size are whole-process (`/usr/bin/time -l`, 10 ms resolution, so the analytic rows are coarse) for exactly the objective work above.
+
+| case | tool | setup ms | objective cold ms | objective warm ms | of which mode solves (warm) ms | gradient ms | observed Hessian ms | process wall s | process CPU s | peak RSS MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `warfarin_laplace` | mantra | 0.65 | 2.15 | 2.00 | - | 3.06 | 9.98 | 0.01 | 0.00 | 6 |
+| `warfarin_laplace` | ferx | 6.71 | 3.76 | 3.55 | 3.50 | - | - | 0.02 | 0.02 | 9 |
+| `two_cpt_iv` | mantra | 0.75 | 13.86 | 12.08 | - | 30.78 | 132.40 | 0.05 | 0.05 | 7 |
+| `two_cpt_iv` | ferx | 6.83 | 9.18 | 8.89 | 8.77 | - | - | 0.04 | 0.04 | 9 |
+| `mm_oral_ode` | mantra | 0.96 | 240.61 | 239.23 | - | 236.58 | 430.34 | 0.96 | 0.96 | 8 |
+| `mm_oral_ode` | ferx | 7.57 | 189.51 | 188.62 | 183.87 | - | - | 0.76 | 0.76 | 10 |
+
+**Simulation throughput**, 250 replicates of the case's design (`mantra simulate --with-variability` and FeRx `simulate_with_seed`), whole process:
+
+| case | tool | process wall s | process CPU s | peak RSS MB |
+|---|---|---|---|---|
+| `warfarin_laplace` | mantra | 0.03 | 0.02 | 34 |
+| `warfarin_laplace` | ferx | 0.03 | 0.02 | 57 |
+| `two_cpt_iv` | mantra | 0.08 | 0.07 | 45 |
+| `two_cpt_iv` | ferx | 0.04 | 0.03 | 78 |
+| `mm_oral_ode` | mantra | 1.70 | 1.70 | 59 |
+| `mm_oral_ode` | ferx | 1.20 | 1.19 | 93 |
+
+Not measured separately, with the reason: allocation counts and accepted/rejected ODE steps (MANTRA reports solver telemetry through `--solver-telemetry`; FeRx exposes no counter, so there is nothing to put beside it); MANTRA's conditional-mode solve apart from the log-determinant (one public call); objective-evaluation and iteration counts per fit are in the single-core optimizer section.
+
 ## Conclusions
 
 **Agrees.** At fixed parameters, 1426 gated cells over 27 cases (closed form, the three FeRx exact-Laplace anchors, the linear PK ladder, nonlinear and lag models, event semantics, occasions including a correlated two-kappa block, censoring and a two-endpoint model) compare predictions, `Q_i`, conditional scores and Hessians, modes, subject Laplace terms and total objectives, and 0 fail outside the 4 declared findings (Findings section above); the population gradient and observed Hessian are compared for the non-occasion cases and, at `init_mode`, the occasion ones.
@@ -909,7 +937,7 @@ One seed case (warfarin_laplace) is expanded along subjects, observations per su
 
 **Differs scientifically.** (1) FeRx's censored CDF is the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carry up to ~1e-3 nats of approximation error on a moderate-z record; MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). (3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion population gradient is noise-limited by the conditional-mode tolerance at the default log-determinant step on some coordinates, and its occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). (5) On the Michaelis-Menten ODE case FeRx's simulator departs from its own prediction at small concentrations (generator-consistency table), so the FeRx-generated cells of that scenario measure the simulator as much as the estimators. (6) MANTRA's default `rtr` is path-dependent on near-unidentified models (issue #61, #115 comments).
 
-**Resource use.** On one thread FeRx is faster and smaller as the cohort grows: at 1000 subjects 41.8 s / 76 MB for MANTRA `rtr` against 11.2 s / 20 MB for FeRx `nlopt_lbfgs`. The ranking reverses with dose-event density: at 256 explicit dose records per subject MANTRA takes 7.0 s against FeRx's 46.3 s (6.6x), at the price of 73 MB against 16 MB. On 300 subjects FeRx also scales better with threads (7.9x against MANTRA's 5.9x at 14 threads); both are bitwise reproducible across thread counts as measured. On the ODE cases the single-core and parallel sections above give the raw-wall ratios.
+**Resource use.** On one thread FeRx is faster and smaller as the cohort grows: at 1000 subjects 41.8 s / 76 MB for MANTRA `rtr` against 11.2 s / 20 MB for FeRx `nlopt_lbfgs`. The ranking reverses with dose-event density: at 256 explicit dose records per subject MANTRA takes 7.0 s against FeRx's 46.3 s (6.6x), at the price of 73 MB against 16 MB. On 300 subjects FeRx also scales better with threads (7.9x against MANTRA's 5.9x at 14 threads); both are bitwise reproducible across thread counts as measured. At the level of one objective call (efficiency section) MANTRA is faster on the analytic warfarin case, slower on `two_cpt_iv` and on the ODE case, and 10x cheaper to set up; neither tool shows a cold-start penalty. On the ODE cases the single-core and parallel sections above give the raw-wall ratios.
 
 **Comparison is impossible or partial.** FeRx exposes no public exact conditional Hessian, score or population gradient (its derivatives here are finite differences of its own objective, labelled in every row); MANTRA has no analytic observed Hessian for an occasion model (its occasion Hessian is a finite difference of its gradient, labelled); FeRx's omega SE is on another scale, so omega coverage is MANTRA-only; FeRx's `trust_region` optimizer refuses the Laplace objective; states, etas and endpoints were not scaled against FeRx (no matched generator); FeRx SAEM / importance sampling were not run (non-gating in the issue).
 

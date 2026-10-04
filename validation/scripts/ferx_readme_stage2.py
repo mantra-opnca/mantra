@@ -223,6 +223,7 @@ def conclusions_section(ferx: Path, md) -> str:
                    f"The ranking reverses with dose-event density: at 256 explicit dose records per subject MANTRA takes {d256[0]['wall_seconds']:.1f} s against FeRx's {d256[1]['wall_seconds']:.1f} s "
                    f"({d256[1]['wall_seconds'] / d256[0]['wall_seconds']:.1f}x), at the price of {d256[0]['peak_rss_bytes'] / 1e6:.0f} MB against {d256[1]['peak_rss_bytes'] / 1e6:.0f} MB. "
                    f"On 300 subjects FeRx also scales better with threads ({thr[14]['ferx']['speedup']:.1f}x against MANTRA's {thr[14]['mantra']['speedup']:.1f}x at 14 threads); both are bitwise reproducible across thread counts as measured. "
+                   "At the level of one objective call (efficiency section) MANTRA is faster on the analytic warfarin case, slower on `two_cpt_iv` and on the ODE case, and 10x cheaper to set up; neither tool shows a cold-start penalty. "
                    "On the ODE cases the single-core and parallel sections above give the raw-wall ratios.")
     out.append("**Comparison is impossible or partial.** FeRx exposes no public exact conditional Hessian, score or population gradient (its derivatives here are finite differences of its own objective, labelled in every row); "
                "MANTRA has no analytic observed Hessian for an occasion model (its occasion Hessian is a finite difference of its gradient, labelled); FeRx's omega SE is on another scale, so omega coverage is MANTRA-only; "
@@ -230,3 +231,31 @@ def conclusions_section(ferx: Path, md) -> str:
                "(non-gating in the issue).")
     out.append("**Findings still open.** " + "; ".join(f"`{f['id']}`" for f in known) + ". Conclusions do not depend on MANTRA outperforming FeRx or matching its feature surface.")
     return "\n## Conclusions\n\n" + "\n\n".join(out) + "\n"
+
+
+def efficiency_section(ferx: Path, md) -> str:
+    path = ferx / "reports/efficiency.json"
+    if not path.exists():
+        return ""
+    doc = json.loads(path.read_text())
+    p = doc["protocol"]
+    rows = doc["rows"]
+
+    def ms(x):
+        return "-" if x is None else f"{1000 * x:.2f}"
+
+    obj = [r for r in rows if r["measure"] == "objective"]
+    table = md(["case", "tool", "setup ms", "objective cold ms", "objective warm ms", "of which mode solves (warm) ms", "gradient ms", "observed Hessian ms", "process wall s", "process CPU s", "peak RSS MB"],
+               [[f"`{r['case']}`", r["tool"], ms(r["setup_seconds"]), ms(r["objective_cold_seconds"]), ms(r["objective_warm_seconds"]), ms(r["mode_solve_warm_seconds"]), ms(r["gradient_seconds"]),
+                 ms(r["observed_hessian_seconds"]), f"{r['process_wall_seconds']:.2f}", f"{r['process_cpu_seconds']:.2f}", f"{r['peak_rss_bytes'] / 1e6:.0f}"] for r in obj])
+    sim = [r for r in rows if r["measure"] == "simulate_250_replicates"]
+    sim_table = md(["case", "tool", "process wall s", "process CPU s", "peak RSS MB"],
+                   [[f"`{r['case']}`", r["tool"], f"{r['process_wall_seconds']:.2f}", f"{r['process_cpu_seconds']:.2f}", f"{r['peak_rss_bytes'] / 1e6:.0f}"] for r in sim])
+    return ("\n## Efficiency breakdown (objective, derivatives, setup, simulation)\n\n![Efficiency](assets/efficiency.png)\n\n"
+            f"At the case's `init_eta0` parameters, one thread, ODE tolerance {p['ode_tolerance']}, median of {p['repeats']} runs ({p['host']}). Setup is parse + compile. MANTRA's objective is "
+            f"{p['mantra_objective']}; FeRx's is {p['ferx_objective']} (the mode-solve share is shown separately, MANTRA does not expose its mode solves apart from the log-determinants). The cold call is the first "
+            "in the process; warm is the median of the next three. Gradient and observed Hessian are MANTRA's exact implicit-adjoint gradient and its observed Hessian; FeRx exposes neither (null in the report). "
+            "Process wall, user + system CPU and peak resident set size are whole-process (`/usr/bin/time -l`, 10 ms resolution, so the analytic rows are coarse) for exactly the objective work above.\n\n" + table + "\n\n"
+            "**Simulation throughput**, 250 replicates of the case's design (`mantra simulate --with-variability` and FeRx `simulate_with_seed`), whole process:\n\n" + sim_table + "\n\n"
+            "Not measured separately, with the reason: allocation counts and accepted/rejected ODE steps (MANTRA reports solver telemetry through `--solver-telemetry`; FeRx exposes no counter, so there is nothing to put beside it); "
+            "MANTRA's conditional-mode solve apart from the log-determinant (one public call); objective-evaluation and iteration counts per fit are in the single-core optimizer section.\n")

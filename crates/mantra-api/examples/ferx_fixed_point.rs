@@ -44,6 +44,7 @@ fn main() {
         args.len() >= 2,
         "usage: ferx_fixed_point MODEL EVENTS [zero|mode]"
     );
+    let started = std::time::Instant::now();
     let eta_at = args.get(2).map_or("zero", String::as_str);
     assert!(
         matches!(eta_at, "zero" | "mode"),
@@ -61,6 +62,7 @@ fn main() {
         .expect("load events")
         .document;
     let population = compile_event_document(&document).expect("compile events");
+    let setup_seconds = started.elapsed().as_secs_f64();
 
     let mut policy = RuntimePolicy::default();
     // MANTRA_ODE_SOLVER=bdf|tsit45|esdirk34|rodas4|rodas4_jet applies one stepper at every derivative order;
@@ -291,6 +293,48 @@ fn main() {
         );
         return;
     }
+    // `FERX_TIMING=1`: in-process cost of the pieces the issue #23 efficiency section separates. Setup is model load + compile + event
+    // compile; the first population objective call is the cold one (it builds the lazily created per-thread slot plans, caches, ...), the next
+    // three are warm; the gradient is the exact implicit-adjoint one and the Hessian the observed one (both after the objective is warm).
+    // `FERX_TIMING=objective` times only the objective calls (the same work as FeRx's `ferx_timing`, so the process-level wall, CPU and RSS compare);
+    // any other value also times the gradient and the observed Hessian. Both modes print the timing and exit.
+    let timing_mode = std::env::var("FERX_TIMING").ok();
+    let timing = if let Some(mode) = timing_mode.as_deref() {
+        let clock = |f: &mut dyn FnMut()| {
+            let t = std::time::Instant::now();
+            f();
+            t.elapsed().as_secs_f64()
+        };
+        let mut objective = || {
+            evaluate_population(&plan, &population, &policy).expect("timed objective");
+        };
+        let cold = clock(&mut objective);
+        let warm: Vec<f64> = (0..3).map(|_| clock(&mut objective)).collect();
+        let derivatives = mode != "objective";
+        let gradient = derivatives.then(|| {
+            clock(&mut || {
+                let _ =
+                    population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy);
+            })
+        });
+        let hessian = derivatives.then(|| {
+            clock(&mut || {
+                let _ = population_observed_hessian(&plan, &population, &policy, 1e-4);
+            })
+        });
+        json!({"setup_seconds": setup_seconds, "objective_cold_seconds": cold, "objective_warm_seconds": warm,
+               "gradient_seconds": gradient, "observed_hessian_seconds": hessian,
+               "note": "objective = conditional modes of every subject + Laplace log-determinants, one thread per RAYON_NUM_THREADS"})
+    } else {
+        serde_json::Value::Null
+    };
+    if timing_mode.is_some() {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"tool": "mantra", "timing": timing})).unwrap()
+        );
+        return;
+    }
     let evaluation = evaluate_population(&plan, &population, &policy).expect("evaluate population");
     let mut subjects = Vec::new();
     for (subject, evaluated) in population.subjects.iter().zip(&evaluation.subjects) {
@@ -343,6 +387,7 @@ fn main() {
             "subjects": subjects,
             "population_gradient": unavailable(gradient),
             "observed_negative_hessian": unavailable(observed),
+            "timing": timing,
         }))
         .unwrap()
     );
