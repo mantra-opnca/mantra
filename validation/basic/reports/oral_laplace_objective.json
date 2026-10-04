@@ -1,7 +1,7 @@
 {
   "objective_name": "LaplaceContinuous",
   "status": "converged",
-  "objective": 2.38497805097318,
+  "objective": 2.3849780281513824,
   "total_subjects": 2,
   "evaluated_subjects": 2,
   "failed_subjects": 0,
@@ -9,22 +9,22 @@
     {
       "subject": "subject-1",
       "eta": [
-        0.07520693702748413,
-        0.08416359663512482,
-        -0.08731086383249162
+        0.07520693688478049,
+        0.08416359691372077,
+        -0.08731086343366816
       ],
-      "conditional_nll": -3.240211353043539,
-      "laplace_nll": 1.1590552000777214,
-      "hessian_log_determinant": 14.312164305470557,
+      "conditional_nll": -3.240211374004767,
+      "laplace_nll": 1.1590551772559237,
+      "hessian_log_determinant": 14.312164301749418,
       "iterations": 5,
       "converged": true,
-      "gradient_norm": 9.833425956134523e-6,
+      "gradient_norm": 9.833484902535267e-6,
       "predictions": [
         {
           "subject": "subject-1",
           "time": 0.5,
           "source_row": 1,
-          "prediction": 1.8424874012846655,
+          "prediction": 1.8424874013606363,
           "record_state": "observed",
           "observation": 1.86,
           "lloq": null,
@@ -34,7 +34,7 @@
           "subject": "subject-1",
           "time": 1.0,
           "source_row": 2,
-          "prediction": 2.7318365933386453,
+          "prediction": 2.731836593287814,
           "record_state": "observed",
           "observation": 2.75,
           "lloq": null,
@@ -44,7 +44,7 @@
           "subject": "subject-1",
           "time": 2.0,
           "source_row": 3,
-          "prediction": 3.1502798467452657,
+          "prediction": 3.1502798464748127,
           "record_state": "observed",
           "observation": 3.14,
           "lloq": null,
@@ -54,7 +54,7 @@
           "subject": "subject-1",
           "time": 4.0,
           "source_row": 4,
-          "prediction": 2.4685318797572817,
+          "prediction": 2.468531879592927,
           "record_state": "observed",
           "observation": 2.48,
           "lloq": null,
@@ -64,7 +64,7 @@
           "subject": "subject-1",
           "time": 8.0,
           "source_row": 5,
-          "prediction": 1.1474702943654207,
+          "prediction": 1.1474702946089426,
           "record_state": "observed",
           "observation": 1.17,
           "lloq": null,
@@ -74,7 +74,7 @@
           "subject": "subject-1",
           "time": 24.0,
           "source_row": 6,
-          "prediction": 0.04816278448920935,
+          "prediction": 0.048162784563634285,
           "record_state": "censored",
           "observation": null,
           "lloq": 0.1,
@@ -158,5 +158,9 @@
         }
       ]
     }
-  ]
+  ],
+  "source": {
+    "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3"
+  }
 }

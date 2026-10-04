@@ -37,12 +37,13 @@ then the FD error grows again — by `1e-8` the Hessian estimate is off by a fac
 exact result has no step parameter at all and sits at the U-curve's floor, which is the strongest
 evidence an FD comparison alone can give.
 
-The censored/BLQ branch's derivative uses the true standard-normal identity `Phi' = phi`, not the
-derivative of `normal_cdf`'s own Abramowitz-Stegun rational approximation (differentiating an
-approximation's literal formula would just be a second, uglier approximation). This makes the
-FD-vs-exact floor in the censored branch closer to the approximation's own error (documented
-~7.5e-8 in `Phi`) rather than machine epsilon; `crates/mantra-engine/src/likelihood_derivatives.rs`'s
-tests use tolerances that account for this rather than being tripped by it.
+The censored/BLQ branch scores `-ln Phi(z)` with the tail-stable `ln Phi` of the `log_ndtr` leaf
+and differentiates it through the inverse Mills ratio `lambda = phi/Phi` (`nll' = -lambda`,
+`nll'' = lambda (z + lambda)`), to fourth order in the dual-number path. Until issue #249 it used an
+Abramowitz-Stegun 7.1.26 CDF whose relative error grew in the lower tail (1.6e-3 at z = -5, 3% at
+-12, saturation below about -38); the unit tests now compare value, score, Hessian and the third
+and fourth derivatives against 60-digit mpmath constants out to z = -40 (and -100 for the value),
+so the censored FD-vs-exact comparison sits at the same floor as the observed branch.
 
 ## Algebraic decomposition, not just numeric proximity
 
@@ -154,9 +155,8 @@ full `laplace_nll` gradient/Hessian.
   product rule, and Faà di Bruno composition via a first-derivative recursion (`dh/dx =
   phi'(f)*df/dx`, applied recursively). `exp`, `log`, `sqrt`, and the standard normal CDF (`Phi`,
   using the exact `Phi' = phi` identity via the closed-form Hermite-polynomial density-derivative
-  formula, not the derivative of `normal_cdf`'s rational approximation — the same convention
-  `mantra_engine::likelihood_derivatives::censored_from_z` already uses) are each just a five-element
-  derivative-sequence closed form fed into the shared composition mechanism.
+  formula) and `ln Phi` (the `LogNdtr` leaf the censored likelihood is built on, issue #249) are each
+  just a five-element derivative-sequence closed form fed into the shared composition mechanism.
 - `mantra_engine::conditional_nll_joint_higher_order_derivatives` — the third/fourth-order extension
   of `conditional_nll_joint_gradient_hessian`, reusing the *same* generic event-propagation kernel
   (`propagate`/`simulate_subject_forward`) instantiated at `HigherOrderDual` instead of

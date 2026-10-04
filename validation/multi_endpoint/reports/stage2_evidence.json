@@ -413,114 +413,117 @@
     ],
     "values": [
       [
-        233.41421215935952,
-        1.1115570711601936
+        233.41421216681306,
+        1.1115570677985158
       ],
       [
-        1.1115570711601936,
-        173.0871168311873
+        1.1115570677985158,
+        173.0871168521693
       ]
     ],
-    "normalized_off_diagonal": 0.00553013516078272,
+    "normalized_off_diagonal": 0.00553013514363447,
     "observation_model": "per_endpoint: DV_Parent=continuous_additive_normal, DV_Metabolite=continuous_additive_normal"
   },
   "fit": {
     "optimizer": "riemannian_trust_region_product_manifold",
     "converged": true,
-    "objective": 104.66615429600525,
-    "iterations": 42,
+    "objective": 104.66615096050909,
+    "iterations": 37,
     "boundary_diagnostics": [
-      "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 33 of 33 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+      "1 of 12 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+      "12 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (subject-01, subject-02, subject-03, subject-04, subject-05, subject-06, subject-07, subject-08, subject-09, subject-10, subject-11, subject-12); step directions computed from those evaluations may be inexact even where the final point above converged",
+      "the Omega metric block was replaced by the empirical outer-product-of-scores information in 26 of 29 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation",
+      "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 29 of 29 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
     ],
     "rates": [
       {
         "rate": "k_a (KA)",
         "truth": 2.5,
-        "start": 3.25,
-        "estimate": 2.517703475972675,
-        "estimate_over_truth": 1.00708139038907,
-        "start_over_truth": 1.3,
+        "start": 3.0436697141658615,
+        "estimate": 2.5177034772777835,
+        "estimate_over_truth": 1.0070813909111134,
+        "start_over_truth": 1.2174678856663446,
         "weakly_informed": false
       },
       {
         "rate": "k_el_p (CL_RENAL/V_PARENT)",
         "truth": 0.04,
-        "start": 0.024000000000000004,
-        "estimate": 6.7511770468694735e-09,
-        "estimate_over_truth": 1.6877942617173685e-07,
-        "start_over_truth": 0.6000000000000001,
+        "start": 0.02726926479521999,
+        "estimate": 0.09331875753015481,
+        "estimate_over_truth": 2.3329689382538703,
+        "start_over_truth": 0.6817316198804997,
         "weakly_informed": true
       },
       {
         "rate": "k_dist_p (Q_TISSUE/V_PARENT)",
         "truth": 0.1,
-        "start": 0.064,
-        "estimate": 0.09386083558534994,
-        "estimate_over_truth": 0.9386083558534993,
-        "start_over_truth": 0.64,
-        "weakly_informed": false
+        "start": 0.07155417527999328,
+        "estimate": 0.0005420777045929621,
+        "estimate_over_truth": 0.00542077704592962,
+        "start_over_truth": 0.7155417527999327,
+        "weakly_informed": true
       },
       {
         "rate": "k_redist_p (Q_TISSUE/V_TISSUE)",
         "truth": 0.05,
-        "start": 0.03333333333333333,
-        "estimate": 1.2997352593937015e-13,
-        "estimate_over_truth": 2.599470518787403e-12,
-        "start_over_truth": 0.6666666666666666,
+        "start": 0.03688939732334406,
+        "estimate": 6.821377667511464e-09,
+        "estimate_over_truth": 1.3642755335022928e-07,
+        "start_over_truth": 0.7377879464668811,
         "weakly_informed": true
       },
       {
         "rate": "k_hep (CL_HEPATIC/V_PARENT)",
         "truth": 1.5,
-        "start": 0.96,
-        "estimate": 1.5539774542701732,
-        "estimate_over_truth": 1.0359849695134489,
-        "start_over_truth": 0.64,
+        "start": 1.0733126291998991,
+        "estimate": 1.5539774622031157,
+        "estimate_over_truth": 1.035984974802077,
+        "start_over_truth": 0.7155417527999327,
         "weakly_informed": false
       },
       {
         "rate": "k_biliary (K_BILIARY)",
         "truth": 0.5,
-        "start": 0.65,
-        "estimate": 0.5317242636574904,
-        "estimate_over_truth": 1.0634485273149807,
-        "start_over_truth": 1.3,
+        "start": 0.6087339428331723,
+        "estimate": 0.5317242635380759,
+        "estimate_over_truth": 1.0634485270761518,
+        "start_over_truth": 1.2174678856663446,
         "weakly_informed": false
       },
       {
         "rate": "k_gallbladder (K_GALLBLADDER)",
         "truth": 0.4,
-        "start": 0.30000000000000004,
-        "estimate": 0.30444672729515404,
-        "estimate_over_truth": 0.761116818237885,
-        "start_over_truth": 0.7500000000000001,
+        "start": 0.3223709795470626,
+        "estimate": 0.30444671442589283,
+        "estimate_over_truth": 0.761116786064732,
+        "start_over_truth": 0.8059274488676565,
         "weakly_informed": false
       },
       {
         "rate": "k_ehc (K_EHC)",
         "truth": 0.6,
-        "start": 0.75,
-        "estimate": 0.8486035355919277,
-        "estimate_over_truth": 1.4143392259865462,
-        "start_over_truth": 1.25,
+        "start": 0.7093062067523819,
+        "estimate": 0.8486036083168881,
+        "estimate_over_truth": 1.4143393471948136,
+        "start_over_truth": 1.1821770112539698,
         "weakly_informed": false
       },
       {
         "rate": "k_met (K_MET)",
         "truth": 0.3,
-        "start": 0.24,
-        "estimate": 0.29280114042575717,
-        "estimate_over_truth": 0.9760038014191906,
-        "start_over_truth": 0.8,
+        "start": 0.2537691032257354,
+        "estimate": 0.29280113885648135,
+        "estimate_over_truth": 0.9760037961882712,
+        "start_over_truth": 0.8458970107524515,
         "weakly_informed": false
       },
       {
         "rate": "k_el_m (CL_MET/V_MET)",
         "truth": 0.2,
-        "start": 0.2823529411764706,
-        "estimate": 0.19258525755140457,
-        "estimate_over_truth": 0.9629262877570228,
-        "start_over_truth": 1.4117647058823528,
+        "start": 0.25903099627254794,
+        "estimate": 0.19258525858993975,
+        "estimate_over_truth": 0.9629262929496987,
+        "start_over_truth": 1.2951549813627397,
         "weakly_informed": false
       }
     ],
@@ -529,106 +532,106 @@
         "parameter": "SIGMA_ADD",
         "endpoint": "DV_Parent",
         "truth": 0.5,
-        "start": 0.8,
-        "estimate": 0.5312073449809147,
-        "estimate_over_truth": 1.0624146899618294
+        "start": 0.7113117640155692,
+        "estimate": 0.5312073011004388,
+        "estimate_over_truth": 1.0624146022008776
       },
       {
         "parameter": "SIGMA_MET",
         "endpoint": "DV_Metabolite",
         "truth": 0.3,
-        "start": 0.195,
-        "estimate": 0.2701196585860256,
-        "estimate_over_truth": 0.9003988619534187
+        "start": 0.21717322078826046,
+        "estimate": 0.270119681322084,
+        "estimate_over_truth": 0.9003989377402801
       }
     ],
     "parameters": [
       {
         "parameter": "KA",
         "truth": 2.5,
-        "estimate": 2.517703475972675,
-        "estimate_over_truth": 1.00708139038907
+        "estimate": 2.5177034772777835,
+        "estimate_over_truth": 1.0070813909111134
       },
       {
         "parameter": "CL_RENAL",
         "truth": 0.8,
-        "estimate": 1.654404631477325e-07,
-        "estimate_over_truth": 2.068005789346656e-07
+        "estimate": 1.8839406816760234,
+        "estimate_over_truth": 2.354925852095029
       },
       {
         "parameter": "V_PARENT",
         "truth": 20.0,
-        "estimate": 24.505425053909285,
-        "estimate_over_truth": 1.2252712526954643
+        "estimate": 20.188231514626104,
+        "estimate_over_truth": 1.0094115757313051
       },
       {
         "parameter": "Q_TISSUE",
         "truth": 2.0,
-        "estimate": 2.3000996719340945,
-        "estimate_over_truth": 1.1500498359670472
+        "estimate": 0.010943590199239815,
+        "estimate_over_truth": 0.005471795099619908
       },
       {
         "parameter": "V_TISSUE",
         "truth": 40.0,
-        "estimate": 17696678268211.645,
-        "estimate_over_truth": 442416956705.29114
+        "estimate": 1604307.9173524478,
+        "estimate_over_truth": 40107.69793381119
       },
       {
         "parameter": "CL_HEPATIC",
         "truth": 30.0,
-        "estimate": 38.08087804108247,
-        "estimate_over_truth": 1.2693626013694157
+        "estimate": 31.372056775467637,
+        "estimate_over_truth": 1.0457352258489212
       },
       {
         "parameter": "K_BILIARY",
         "truth": 0.5,
-        "estimate": 0.5317242636574904,
-        "estimate_over_truth": 1.0634485273149807
+        "estimate": 0.5317242635380759,
+        "estimate_over_truth": 1.0634485270761518
       },
       {
         "parameter": "K_GALLBLADDER",
         "truth": 0.4,
-        "estimate": 0.30444672729515404,
-        "estimate_over_truth": 0.761116818237885
+        "estimate": 0.30444671442589283,
+        "estimate_over_truth": 0.761116786064732
       },
       {
         "parameter": "K_EHC",
         "truth": 0.6,
-        "estimate": 0.8486035355919277,
-        "estimate_over_truth": 1.4143392259865462
+        "estimate": 0.8486036083168881,
+        "estimate_over_truth": 1.4143393471948136
       },
       {
         "parameter": "K_MET",
         "truth": 0.3,
-        "estimate": 0.29280114042575717,
-        "estimate_over_truth": 0.9760038014191906
+        "estimate": 0.29280113885648135,
+        "estimate_over_truth": 0.9760037961882712
       },
       {
         "parameter": "CL_MET",
         "truth": 4.0,
-        "estimate": 3.964209507295498,
-        "estimate_over_truth": 0.9910523768238745
+        "estimate": 3.9544089321759266,
+        "estimate_over_truth": 0.9886022330439816
       },
       {
         "parameter": "V_MET",
         "truth": 20.0,
-        "estimate": 20.584179483402966,
-        "estimate_over_truth": 1.0292089741701482
+        "estimate": 20.533289832924403,
+        "estimate_over_truth": 1.0266644916462202
       }
     ],
     "omega": {
       "truth": 0.04,
-      "estimate": 0.026064771904859046
+      "estimate": 3.283124176833288e-14
     },
     "sigma_standard_deviation": {
-      "SIGMA_ADD": 0.03470677107819868,
-      "SIGMA_MET": 0.019624796187669078
+      "SIGMA_ADD": 0.03470677333937048,
+      "SIGMA_MET": 0.01962479946659494
     }
   },
   "eta_curvature": {
-    "parent": 50.977173733710494,
+    "parent": 50.977173353624316,
     "metabolite": 309.5788592048592,
-    "metabolite_share": 0.8586151136669627,
+    "metabolite_share": 0.8586151145720863,
     "subjects_with_negative_parent_curvature": [
       "subject-04"
     ]

@@ -393,6 +393,21 @@ pub(crate) fn ln_ndtr(x: f64) -> f64 {
     }
 }
 
+/// `(ln Phi(x), lambda(x))` with `lambda = phi(x) / Phi(x)` the inverse Mills ratio, both stable in
+/// either tail. In the far lower tail (`u = -x/sqrt(2) >= 1`) `lambda = sqrt(2/pi) / erfcx(u)` is
+/// computed without exponentiating a large quantity, so the rounding error of `ln Phi` cannot leak
+/// into `lambda` (and through its recurrence into every higher derivative of `ln Phi`).
+pub(crate) fn ln_ndtr_with_mills(x: f64) -> (f64, f64) {
+    let value = ln_ndtr(x);
+    let u = -x / std::f64::consts::SQRT_2;
+    let lambda = if u >= 1.0 {
+        (2.0 / std::f64::consts::PI).sqrt() / erfcx_continued_fraction(u)
+    } else {
+        (-0.5 * x * x - 0.5 * (2.0 * std::f64::consts::PI).ln() - value).exp()
+    };
+    (value, lambda)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

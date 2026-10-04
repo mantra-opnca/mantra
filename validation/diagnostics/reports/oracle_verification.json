@@ -1,33 +1,33 @@
 {
   "epsilon_shrinkage": {
     "abs_diff": 0.0,
-    "production_percent": 90.16004435371462,
-    "reference_percent": 90.16004435371462
+    "production_percent": 90.16004439043665,
+    "reference_percent": 90.16004439043665
   },
   "eta_shrinkage_comparisons": [
     {
       "max_abs_diff": 0.0,
       "name": "ETA_CL",
-      "production_sd_shrinkage_percent": 86.39927984329402,
-      "production_var_shrinkage_percent": 98.15020411218973,
-      "reference_sd_shrinkage_percent": 86.39927984329402,
-      "reference_var_shrinkage_percent": 98.15020411218973
+      "production_sd_shrinkage_percent": 86.3992798769296,
+      "production_var_shrinkage_percent": 98.15020412133907,
+      "reference_sd_shrinkage_percent": 86.3992798769296,
+      "reference_var_shrinkage_percent": 98.15020412133907
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_V",
-      "production_sd_shrinkage_percent": 91.11951197618099,
-      "production_var_shrinkage_percent": 99.21136932458808,
-      "reference_sd_shrinkage_percent": 91.11951197618099,
-      "reference_var_shrinkage_percent": 99.21136932458808
+      "production_sd_shrinkage_percent": 91.1195119105153,
+      "production_var_shrinkage_percent": 99.2113693129252,
+      "reference_sd_shrinkage_percent": 91.1195119105153,
+      "reference_var_shrinkage_percent": 99.2113693129252
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_KA",
-      "production_sd_shrinkage_percent": 81.16071634397716,
-      "production_var_shrinkage_percent": 96.4508139132791,
-      "reference_sd_shrinkage_percent": 81.16071634397716,
-      "reference_var_shrinkage_percent": 96.4508139132791
+      "production_sd_shrinkage_percent": 81.16071641447985,
+      "production_var_shrinkage_percent": 96.4508139398435,
+      "reference_sd_shrinkage_percent": 81.16071641447985,
+      "reference_var_shrinkage_percent": 96.4508139398435
     }
   ],
   "fixture": "one_compartment_oral",
@@ -35,12 +35,12 @@
   "schema_version": "mantra.oracle-verification-report/v1alpha1",
   "subjects": [
     {
-      "information_distance": 2.321049072363471,
-      "mahalanobis_abs_diff": 1.0774714453987144e-13,
-      "mean_leverage": 0.5054689624861033,
+      "information_distance": 2.3210490722533885,
+      "mahalanobis_abs_diff": 1.0791367799356522e-13,
+      "mean_leverage": 0.5054689624938464,
       "observations": 5,
-      "production_mahalanobis_norm_sq": 0.14983187842938567,
-      "reference_jacobi_mahalanobis_norm_sq": 0.14983187842949341,
+      "production_mahalanobis_norm_sq": 0.14983187841712445,
+      "reference_jacobi_mahalanobis_norm_sq": 0.14983187841723236,
       "subject": "subject-1"
     },
     {

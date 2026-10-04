@@ -47,7 +47,7 @@
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",
-    "laplace_gradient_backend": "full_implicit_closure",
+    "laplace_gradient_backend": "auto",
     "eta_predictor": "off",
     "capture_subject_failures": false,
     "retry_captured_subjects": true,
@@ -56,8 +56,13 @@
     "generic_ode_solver": {
       "value_only": "bdf",
       "first_order": "bdf",
-      "second_order": "bdf",
-      "higher_order": "bdf"
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
     },
     "occasion_latent_treatment": "production"
   },
@@ -46480,8 +46485,8 @@
               "value": 18.63462846846789
             }
           ],
-          "population_objective": 113.54083559261946,
-          "objective_change": -1.5631940186722204e-13,
+          "population_objective": 113.54083413008227,
+          "objective_change": -8.526512829121202e-14,
           "predictions": [
             {
               "subject": "subject-01",
@@ -48497,8 +48502,8 @@
               "value": 21.465413205143836
             }
           ],
-          "population_objective": 113.54083559261946,
-          "objective_change": -1.5631940186722204e-13,
+          "population_objective": 113.54083413008227,
+          "objective_change": -8.526512829121202e-14,
           "predictions": [
             {
               "subject": "subject-01",
@@ -50525,8 +50530,8 @@
               "value": 14.043770026531194
             }
           ],
-          "population_objective": 113.54083559261946,
-          "objective_change": -1.5631940186722204e-13,
+          "population_objective": 113.54083413008227,
+          "objective_change": -8.526512829121202e-14,
           "predictions": [
             {
               "subject": "subject-01",
@@ -52542,8 +52547,8 @@
               "value": 28.48238038961962
             }
           ],
-          "population_objective": 113.54083559261946,
-          "objective_change": -1.5631940186722204e-13,
+          "population_objective": 113.54083413008227,
+          "objective_change": -8.526512829121202e-14,
           "predictions": [
             {
               "subject": "subject-01",

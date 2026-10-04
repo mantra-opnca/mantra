@@ -15,8 +15,6 @@ use std::f64::consts::PI;
 use mantra_model::ResidualError;
 use mantra_types::{MantraError, Result};
 
-use super::normal_cdf;
-
 /// `(V(pred), dV/dpred, d²V/dpred²)`, matching `ResidualError::variance` exactly (including its
 /// internal `Proportional` floor) so the value component always agrees with production.
 fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64, f64) {
@@ -72,21 +70,18 @@ fn gaussian_nll_derivatives(r: f64, v: f64, v_prime: f64, v_double_prime: f64) -
 }
 
 /// `(nll, d(nll)/d(pred), d²(nll)/d(pred)²)` for the censored/BLQ branch `nll = -ln(Phi(z))`,
-/// given `z(pred)` and its first/second derivatives. Uses the *exact* standard-normal density
-/// `phi(z)` in the numerator of the inverse Mills ratio, but the same `normal_cdf(z).max(1e-300)`
-/// production already uses as `Phi`'s denominator — `normal_cdf` approximates the true CDF, so
-/// differentiating its literal rational-approximation formula would only be a second, uglier
-/// unchecked approximation; the scientifically meaningful derivative is of the true CDF
-/// (`Phi' = phi` exactly). The approximation's own error (~7.5e-8) sets the floor for any
-/// FD-oracle validation tolerance here, not a bug in this derivative.
+/// given `z(pred)` and its first/second derivatives. The value is the tail-stable `ln Phi(z)` and
+/// the inverse Mills ratio `lambda = phi(z)/Phi(z)` comes from the same routine, so the value and
+/// both derivatives stay mutually consistent and finite in the far lower tail (issue #249; the
+/// earlier Abramowitz-Stegun CDF had a 1.6e-3 relative error at z = -5, 3% at -12, and saturated
+/// below z of about -38 with a zero derivative).
 fn censored_from_z(z: f64, z_prime: f64, z_double_prime: f64) -> (f64, f64, f64) {
-    let phi = (-0.5 * z * z).exp() / (2.0 * PI).sqrt();
-    let capital_phi = normal_cdf(z).max(1e-300);
-    let lambda = phi / capital_phi;
-    let nll = -capital_phi.ln();
-    let d1 = -lambda * z_prime;
-    let d2 = lambda * (z + lambda) * z_prime * z_prime - lambda * z_double_prime;
-    (nll, d1, d2)
+    let (nll, link1, link2) = censored_link_derivatives(z);
+    (
+        nll,
+        link1 * z_prime,
+        link2 * z_prime * z_prime + link1 * z_double_prime,
+    )
 }
 
 /// `(nll_contribution, d(nll)/d(pred), d²(nll)/d(pred)²)` for an observed (continuous) record.
@@ -317,14 +312,11 @@ fn gaussian_style_nll_sensitivities(
 
 /// `(nll, nll'(z), nll''(z))` for the censored link `nll = -ln(Phi(z))`, factored out of
 /// `censored_from_z` so both the scalar (`pred`-only) and joint chain-rule paths share the exact
-/// same closed form (see the module doc on `censored_from_z` for why `Phi' = phi` is used exactly
-/// rather than differentiating `normal_cdf`'s rational approximation).
+/// same closed form: `nll' = -lambda`, `nll'' = lambda (z + lambda)` with `lambda = phi(z)/Phi(z)`
+/// the inverse Mills ratio from `log_standard_normal_cdf_with_mills` (issue #249).
 fn censored_link_derivatives(z: f64) -> (f64, f64, f64) {
-    let phi = (-0.5 * z * z).exp() / (2.0 * PI).sqrt();
-    let capital_phi = normal_cdf(z).max(1e-300);
-    let lambda = phi / capital_phi;
-    let nll = -capital_phi.ln();
-    (nll, -lambda, lambda * (z + lambda))
+    let (ln_capital_phi, lambda) = mantra_model::log_standard_normal_cdf_with_mills(z);
+    (-ln_capital_phi, -lambda, lambda * (z + lambda))
 }
 
 /// Generic closed-form `(nll, gradient, hessian)` for the censored branch `nll = -ln(Phi(w/sqrt(v)))`
@@ -601,12 +593,8 @@ mod tests {
 
     #[test]
     fn censored_derivatives_match_scalar_finite_differences() {
-        // Kept close to the LLOQ (|z| roughly 1) so `normal_cdf`'s rational approximation is at
-        // its most accurate (~1e-8 near the bulk); the deep-tail case is exercised separately by
-        // `censored_second_derivative_convexity_identity_holds`, which only checks a sign
-        // invariant (not FD agreement) precisely because the approximation's *relative* error in
-        // Phi grows in the tail even though its absolute error stays tiny — see this module's
-        // doc comment on `censored_from_z`.
+        // Moderate z; the deep tail is checked against 60-digit oracle constants by
+        // `censored_derivatives_are_accurate_in_the_far_lower_tail`.
         for residual in residual_variants() {
             let lloq = 2.5;
             let prediction = 3.0;
@@ -614,10 +602,69 @@ mod tests {
             let value = |p: f64| censored_nll_derivatives(lloq, p, &residual).unwrap().0;
             let fd1 = scalar_fd(value, prediction, 1e-4);
             let fd2 = scalar_fd2(value, prediction, 1e-3);
-            // Looser than the observed-branch tolerances: `normal_cdf`'s rational-approximation
-            // floor (~1e-8) leaks into the censored branch's FD comparison even at moderate `z`.
-            assert!((d1 - fd1).abs() < 1e-5, "{residual:?}: d1={d1}, fd1={fd1}");
-            assert!((d2 - fd2).abs() < 1e-3, "{residual:?}: d2={d2}, fd2={fd2}");
+            assert!((d1 - fd1).abs() < 1e-6, "{residual:?}: d1={d1}, fd1={fd1}");
+            assert!((d2 - fd2).abs() < 1e-4, "{residual:?}: d2={d2}, fd2={fd2}");
+        }
+    }
+
+    /// `(z, -ln Phi(z), lambda, nll''(z))`: 60-digit mpmath values of `-ln Phi` and its derivatives
+    /// in `z` (issue #249). The pre-fix Abramowitz-Stegun `normal_cdf` was off by 1.6e-3 relative
+    /// at z = -5, 3% at -12, and saturated at 690.8 nats below z of about -38.
+    const CENSORED_TAIL_ORACLE: [(f64, f64, f64, f64); 5] = [
+        (
+            -5.0,
+            15.064_998_393_988_726,
+            5.186_503_967_125_842,
+            0.967_303_565_382_887_8,
+        ),
+        (
+            -12.0,
+            75.410_673_001_568_8,
+            12.082_214_175_254_284,
+            0.993_329_273_664_154_1,
+        ),
+        (
+            -37.0,
+            689.030_585_576_890_6,
+            37.026_987_686_126_99,
+            0.999_272_721_901_122_5,
+        ),
+        (
+            -40.0,
+            804.608_442_013_753_8,
+            40.024_968_847_207_26,
+            0.999_377_331_621_408_6,
+        ),
+        (
+            2.0,
+            0.023_012_909_328_963_49,
+            0.055_247_862_678_989_96,
+            0.113_548_051_688_576_45,
+        ),
+    ];
+
+    #[test]
+    fn censored_derivatives_are_accurate_in_the_far_lower_tail() {
+        // lloq = 0, sigma = 1, so z = -prediction and z' = -1, z'' = 0: d1 = lambda, d2 = nll''(z).
+        let residual = ResidualError::Additive { sigma_add: 1.0 };
+        for (z, nll, lambda, d2) in CENSORED_TAIL_ORACLE {
+            let (value, g, h) = censored_nll_derivatives(0.0, -z, &residual).unwrap();
+            for (name, got, want) in [("nll", value, nll), ("d1", g, lambda), ("d2", h, d2)] {
+                assert!(
+                    (got - want).abs() <= 1e-12 * want.abs(),
+                    "z={z} {name}: got {got}, oracle {want}"
+                );
+            }
+            let (value, grad, hess) = censored_nll_joint_derivatives(0.0, -z, &residual).unwrap();
+            assert!((value - nll).abs() <= 1e-12 * nll.abs(), "z={z} joint nll");
+            assert!(
+                (grad[0] - lambda).abs() <= 1e-12 * lambda.abs(),
+                "z={z} joint d1"
+            );
+            assert!(
+                (hess[0][0] - d2).abs() <= 1e-12 * d2.abs(),
+                "z={z} joint d2"
+            );
         }
     }
 

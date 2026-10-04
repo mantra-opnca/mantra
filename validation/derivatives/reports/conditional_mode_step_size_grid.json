@@ -1,45 +1,45 @@
 {
   "description": "Step-size error grid: exact conditional-mode gradient/Hessian (conditional_nll_gradient_hessian, step-independent) vs. the independent central-difference oracle (mantra_reference::finite_difference_gradient_hessian) at each step, for fixtures/one_compartment_oral.model.json's first subject at its converged conditional mode.",
   "eta": [
-    0.07520693702748413,
-    0.08416359663512482,
-    -0.08731086383249162
+    0.07520693688478049,
+    0.08416359691372077,
+    -0.08731086343366816
   ],
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "rows": [
     {
-      "gradient_max_abs_error": 0.016753200031233262,
-      "hessian_max_abs_error": 0.0822391613624287,
+      "gradient_max_abs_error": 0.016751303179239008,
+      "hessian_max_abs_error": 0.082261896276842,
       "step": 0.01
     },
     {
-      "gradient_max_abs_error": 0.00016941695182859373,
-      "hessian_max_abs_error": 0.0007989629029694356,
+      "gradient_max_abs_error": 0.00016750958346878342,
+      "hessian_max_abs_error": 0.0008225688583998192,
       "step": 0.001
     },
     {
-      "gradient_max_abs_error": 3.5825669376654545e-6,
-      "hessian_max_abs_error": 0.000026232120660552027,
+      "gradient_max_abs_error": 1.6750979916491104e-6,
+      "hessian_max_abs_error": 8.246693145252948e-6,
       "step": 0.0001
     },
     {
-      "gradient_max_abs_error": 1.9242645533656955e-6,
-      "hessian_max_abs_error": 0.000028852247027089106,
+      "gradient_max_abs_error": 1.6782284673055863e-8,
+      "hessian_max_abs_error": 0.000020507246986767314,
       "step": 0.00001
     },
     {
-      "gradient_max_abs_error": 1.9084105685740482e-6,
-      "hessian_max_abs_error": 0.0012950043503394681,
+      "gradient_max_abs_error": 7.062552764836028e-10,
+      "hessian_max_abs_error": 0.0017391324891207205,
       "step": 1e-6
     },
     {
-      "gradient_max_abs_error": 1.9088546577838983e-6,
-      "hessian_max_abs_error": 0.07654556008048985,
+      "gradient_max_abs_error": 3.7242738892828697e-9,
+      "hessian_max_abs_error": 0.16536354291866928,
       "step": 1e-7
     },
     {
-      "gradient_max_abs_error": 1.8910910893898958e-6,
-      "hessian_max_abs_error": 5.204527933295964,
+      "gradient_max_abs_error": 1.838958074706909e-8,
+      "hessian_max_abs_error": 14.086312576687675,
       "step": 1e-8
     }
   ]

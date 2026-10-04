@@ -49,7 +49,7 @@
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",
-    "laplace_gradient_backend": "full_implicit_closure",
+    "laplace_gradient_backend": "auto",
     "eta_predictor": "off",
     "capture_subject_failures": false,
     "retry_captured_subjects": true,
@@ -58,8 +58,13 @@
     "generic_ode_solver": {
       "value_only": "bdf",
       "first_order": "bdf",
-      "second_order": "bdf",
-      "higher_order": "bdf"
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
     },
     "occasion_latent_treatment": "production"
   },
@@ -871,8 +876,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.461195496099517,
-          "objective_change": 0.07621744512633688,
+          "population_objective": 2.4611954461676078,
+          "objective_change": 0.07621741801622539,
           "predictions": [
             {
               "subject": "subject-1",
@@ -995,8 +1000,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.4003778261512623,
-          "objective_change": 0.015399775178082109,
+          "population_objective": 2.40037783709233,
+          "objective_change": 0.015399808940947501,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1130,8 +1135,8 @@
               "value": 1.0218437996865954
             }
           ],
-          "population_objective": 2.5910365868606022,
-          "objective_change": 0.20605853588742207,
+          "population_objective": 2.5910365212947943,
+          "objective_change": 0.20605849314341196,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1254,8 +1259,8 @@
               "value": 1.4092173387377358
             }
           ],
-          "population_objective": 2.4832028326510667,
-          "objective_change": 0.09822478167788651,
+          "population_objective": 2.4832028736038794,
+          "objective_change": 0.09822484545249699,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1389,8 +1394,8 @@
               "value": 1.1964965761313386
             }
           ],
-          "population_objective": 2.5523569580889793,
-          "objective_change": 0.16737890711579917,
+          "population_objective": 2.552356948342142,
+          "objective_change": 0.16737892019075984,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1513,8 +1518,8 @@
               "value": 1.203513682133539
             }
           ],
-          "population_objective": 2.425069501123648,
-          "objective_change": 0.04009145015046789,
+          "population_objective": 2.4250694669369133,
+          "objective_change": 0.0400914387855309,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1648,8 +1653,8 @@
               "value": 1.1983545030256746
             }
           ],
-          "population_objective": 2.437721090717314,
-          "objective_change": 0.052743039744133746,
+          "population_objective": 2.4377210738190365,
+          "objective_change": 0.05274304566765409,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1772,8 +1777,8 @@
               "value": 1.2016477564562111
             }
           ],
-          "population_objective": 2.3779329498380304,
-          "objective_change": -0.007045101135149778,
+          "population_objective": 2.3779329214713294,
+          "objective_change": -0.007045106680052982,
           "predictions": [
             {
               "subject": "subject-1",
@@ -2193,8 +2198,8 @@
                   "value": 1.1063915434256228
                 }
               ],
-              "population_objective": 2.454509375635046,
-              "objective_change": 0.06953132466186585,
+              "population_objective": 2.454509327297687,
+              "objective_change": 0.06953129914630463,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2424,8 +2429,8 @@
                   "value": 1.299611852790117
                 }
               ],
-              "population_objective": 2.3959601336571774,
-              "objective_change": 0.010982082683997252,
+              "population_objective": 2.3959601408627806,
+              "objective_change": 0.010982112711398262,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2662,8 +2667,8 @@
                   "value": 1.1988454384178
                 }
               ],
-              "population_objective": 2.405904699425345,
-              "objective_change": 0.02092664845216463,
+              "population_objective": 2.405904679429227,
+              "objective_change": 0.020926651277844766,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2893,8 +2898,8 @@
                   "value": 1.200510783138015
                 }
               ],
-              "population_objective": 2.375883978761671,
-              "objective_change": -0.009094072211509374,
+              "population_objective": 2.3758839530420492,
+              "objective_change": -0.009094075109333133,
               "predictions": [
                 {
                   "subject": "subject-1",

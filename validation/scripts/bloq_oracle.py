@@ -3,8 +3,10 @@
 
 Q_i(eta) for the warfarin censored cases is recomputed with 60-digit mpmath: quantified rows contribute
 ln(2 pi v)/2 + (y - f)^2/(2 v), left-censored rows contribute -ln Phi((LLOQ - f)/sqrt(v)), v = (PROP_ERR f)^2, plus the
-Gaussian prior. Both tools' q_at_eta are scored against it. A second table replicates MANTRA's production
-`normal_cdf` (Abramowitz & Stegun 7.1.26 as written in crates/mantra-engine/src/lib.rs) against mpmath as a function of z.
+Gaussian prior. Both tools' q_at_eta are scored against it. A second table replicates FeRx's `normal_cdf`
+(`0.5 (1 + erf(z/sqrt 2))` with the Abramowitz & Stegun 7.1.26 erf of src/stats/special.rs, the CDF its `log_normal_cdf` uses for
+z > -5) against mpmath as a function of z. MANTRA's own censored contribution has been tail-stable since issue #249; its error is the
+`mantra` column of the first table.
 Writes reports/bloq_oracle.json.
 """
 import csv
@@ -40,12 +42,13 @@ def q_oracle(events, sid, th, sig, om, eta):
 
 
 def as_7126(z):
-    """MANTRA's production normal_cdf (A&S 7.1.26), transcribed from crates/mantra-engine/src/lib.rs."""
-    x = abs(z)
-    t = 1.0 / (1.0 + 0.2316419 * x)
-    poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
-    upper = math.exp(-0.5 * x * x) * poly / math.sqrt(2 * math.pi)
-    return 1.0 - upper if z >= 0 else upper
+    """FeRx's normal_cdf: 0.5 (1 + erf(z / sqrt 2)), erf = A&S 7.1.26, transcribed from ferx-core src/stats/special.rs."""
+    a1, a2, a3, a4, a5, p = 0.254829592, -0.284496736, 1.421413741, -1.453152027, 1.061405429, 0.3275911
+    x = z / math.sqrt(2.0)
+    ax = abs(x)
+    t = 1.0 / (1.0 + p * ax)
+    erf_abs = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * math.exp(-ax * ax)
+    return 0.5 * (1.0 + math.copysign(erf_abs, x))
 
 
 out = {"q_error_vs_oracle": [], "normal_cdf_replica": []}

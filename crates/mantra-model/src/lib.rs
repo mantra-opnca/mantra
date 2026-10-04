@@ -27,6 +27,14 @@ pub use distributions::{
     TermCoefficient,
 };
 pub use fixed_jet::{FirstOrderFixed, SecondOrderFixed};
+
+/// `(ln Phi(z), phi(z)/Phi(z))` of the standard normal, stable in both tails (issue #249): the
+/// value and inverse Mills ratio the built-in censored (BLQ) contribution `-ln Phi(z)` and its
+/// first and second derivatives are built from. The same routine backs the `log_ndtr` expression
+/// leaf, so a censored record and a `distribution` `normal` CDF record agree to rounding.
+pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
+    special_functions::ln_ndtr_with_mills(z)
+}
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
@@ -9174,15 +9182,7 @@ pub(crate) fn special_unary_outer(op: SpecialUnary, x0: f64) -> Result<[f64; 5]>
             // r = phi(x)/Phi(x) = exp(-x^2/2 - ln sqrt(2 pi) - ln Phi(x)) is the inverse Mills
             // ratio; phi' = -x phi gives r' = -r (x + r), and the remaining derivatives follow
             // by differentiating that recurrence.
-            let u = -x0 / std::f64::consts::SQRT_2;
-            let r = if u >= 1.0 {
-                // Far lower tail: `r = sqrt(2/pi) / erfcx(u)` with no exponential of a large
-                // quantity, so the rounding error of `ln Phi` cannot leak into `r` (and, through
-                // the recurrence below, into every higher derivative).
-                (2.0 / std::f64::consts::PI).sqrt() / special_functions::erfcx_continued_fraction(u)
-            } else {
-                (-0.5 * x0 * x0 - 0.5 * (2.0 * std::f64::consts::PI).ln() - value).exp()
-            };
+            let (_, r) = special_functions::ln_ndtr_with_mills(x0);
             let f2 = -r * (x0 + r);
             let f3 = -r - x0 * f2 - 2.0 * r * f2;
             let f4 = -2.0 * f2 - x0 * f3 - 2.0 * f2 * f2 - 2.0 * r * f3;

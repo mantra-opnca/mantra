@@ -33,9 +33,9 @@
     },
     {
       "metabolite": 26.862061850383995,
-      "multi_data": 36.586330842802035,
-      "parent": 9.724268992418104,
-      "parent_share": 0.26578967522596575,
+      "multi_data": 36.58633046271586,
+      "parent": 9.724268612331926,
+      "parent_share": 0.2657896675984395,
       "subject": "subject-03"
     },
     {
@@ -132,72 +132,72 @@
     {
       "coordinate": "log KA",
       "metabolite": -4.464107280876329,
-      "multi": -115.99473869050453,
-      "parent": -111.5306314096299,
+      "multi": -115.99473757906904,
+      "parent": -111.53063029819441,
       "sum_minus_multi": -1.7053025658242404e-12
     },
     {
       "coordinate": "log CL_RENAL",
       "metabolite": 6.873453625443883,
-      "multi": -9.688472107418367,
-      "parent": -16.56192573286139,
-      "sum_minus_multi": 8.597567102697212e-13
+      "multi": -9.688470151357432,
+      "parent": -16.56192377680045,
+      "sum_minus_multi": 8.633094239485217e-13
     },
     {
       "coordinate": "log V_PARENT",
       "metabolite": -0.37430926429301614,
-      "multi": 536.592136081033,
-      "parent": 536.9664453453295,
+      "multi": 536.5921158165535,
+      "parent": 536.96642508085,
       "sum_minus_multi": 3.410605131648481e-12
     },
     {
       "coordinate": "log Q_TISSUE",
       "metabolite": -13.695621928130237,
-      "multi": -39.23211963615683,
-      "parent": -25.536497708026396,
+      "multi": -39.232121468161345,
+      "parent": -25.53649954003091,
       "sum_minus_multi": 1.9895196601282805e-13
     },
     {
       "coordinate": "log V_TISSUE",
       "metabolite": 11.675643412311631,
-      "multi": 5.513927158542267,
-      "parent": -6.16171625376862,
-      "sum_minus_multi": 7.442935157087049e-13
+      "multi": 5.513929230199964,
+      "parent": -6.1617141821109245,
+      "sum_minus_multi": 7.425171588693047e-13
     },
     {
       "coordinate": "log CL_HEPATIC",
       "metabolite": -4.479165845332204,
-      "multi": -493.18547149600005,
-      "parent": -488.70630565067296,
-      "sum_minus_multi": -5.115907697472721e-12
+      "multi": -493.18545342723456,
+      "parent": -488.70628758190753,
+      "sum_minus_multi": -5.172751116333529e-12
     },
     {
       "coordinate": "log K_BILIARY",
       "metabolite": -146.69675632153897,
-      "multi": -88.88542805222849,
-      "parent": 57.8113282693121,
+      "multi": -88.88544755994465,
+      "parent": 57.81130876159594,
       "sum_minus_multi": 1.6200374375330284e-12
     },
     {
       "coordinate": "log K_GALLBLADDER",
       "metabolite": -10.467844243687747,
-      "multi": 12.570551412026148,
-      "parent": 23.03839565571494,
-      "sum_minus_multi": 1.0444978215673473e-12
+      "multi": 12.570555057170743,
+      "parent": 23.03839930085953,
+      "sum_minus_multi": 1.0409451078885468e-12
     },
     {
       "coordinate": "log K_EHC",
       "metabolite": -1.5756162566618706,
-      "multi": 15.20560757984526,
-      "parent": 16.78122383650837,
-      "sum_minus_multi": 1.2398970739013748e-12
+      "multi": 15.205610146039575,
+      "parent": 16.78122640270269,
+      "sum_minus_multi": 1.2434497875801753e-12
     },
     {
       "coordinate": "log K_MET",
       "metabolite": 189.64364688932756,
-      "multi": 144.9108982519434,
-      "parent": -44.732748637390216,
-      "sum_minus_multi": -6.0538241086760536e-12
+      "multi": 144.9109197174255,
+      "parent": -44.73272717190811,
+      "sum_minus_multi": -6.0254023992456496e-12
     },
     {
       "coordinate": "log CL_MET",
@@ -216,9 +216,9 @@
     {
       "coordinate": "log SIGMA_ADD",
       "metabolite": 0.0,
-      "multi": -21.378730852866802,
-      "parent": -21.378730852866898,
-      "sum_minus_multi": -9.592326932761353e-14
+      "multi": -21.378717837287894,
+      "parent": -21.378717837287994,
+      "sum_minus_multi": -9.947598300641403e-14
     },
     {
       "coordinate": "log SIGMA_MET",
@@ -230,9 +230,9 @@
     {
       "coordinate": "ETA_CL_RENAL",
       "metabolite": 6.873453625443883,
-      "multi": -9.688472107418367,
-      "parent": -16.56192573286139,
-      "sum_minus_multi": 8.597567102697212e-13
+      "multi": -9.688470151357432,
+      "parent": -16.56192377680045,
+      "sum_minus_multi": 8.633094239485217e-13
     }
   ],
   "nll_by_subject": [
@@ -256,9 +256,9 @@
     },
     {
       "data_nll_metabolite": -0.8997353175324971,
-      "data_nll_multi": 13.225723260063532,
-      "data_nll_parent": 14.12545857759611,
-      "factorization_residual": -7.993605777301127e-14,
+      "data_nll_multi": 13.225721185830631,
+      "data_nll_parent": 14.12545650336321,
+      "factorization_residual": -8.171241461241152e-14,
       "records_metabolite": 8,
       "records_parent": 10,
       "subject": "subject-03"
@@ -2293,5 +2293,5 @@
   ],
   "schema": "mantra.multi-endpoint-evidence/v1",
   "subjects": 12,
-  "worst_factorization_residual": 7.993605777301127e-14
+  "worst_factorization_residual": 8.171241461241152e-14
 }

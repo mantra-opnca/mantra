@@ -4899,8 +4899,11 @@ pub(crate) fn evaluate_ode_window_integral(
     Ok(())
 }
 
+/// Abramowitz-Stegun 7.1.26 standard-normal CDF (absolute error up to 7.5e-8, no tail branch).
+/// Only the PIT-style `pde` diagnostic uses it; every likelihood contribution, including the
+/// censored `-ln Phi(z)`, goes through the tail-stable `log_standard_normal_cdf_with_mills`
+/// (issue #249).
 fn normal_cdf(z: f64) -> f64 {
-    // Abramowitz-Stegun 7.1.26, used in log-space at the call boundary.
     let x = z.abs();
     let t = 1.0 / (1.0 + 0.231_641_9 * x);
     let poly = t
@@ -5031,8 +5034,8 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                     0.0,
                 ),
             };
-            let probability = normal_cdf(z).max(1e-300);
-            nll += -probability.ln() + jacobian;
+            let (ln_probability, _) = mantra_model::log_standard_normal_cdf_with_mills(z);
+            nll += -ln_probability + jacobian;
         }
     }
     Ok(nll)
@@ -11388,9 +11391,43 @@ mod tests {
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
             let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();
-            assert!((below_lloq + UPPER_AT_ONE.ln()).abs() < 1e-6);
-            assert!((above_lloq + LOWER_AT_ONE.ln()).abs() < 1e-6);
+            assert!((below_lloq + UPPER_AT_ONE.ln()).abs() < 1e-12);
+            assert!((above_lloq + LOWER_AT_ONE.ln()).abs() < 1e-12);
             assert!(above_lloq > below_lloq);
+        }
+    }
+
+    #[test]
+    fn blq_likelihood_is_accurate_in_the_far_lower_tail() {
+        // lloq = 0, sigma = 1: z = -prediction. `-ln Phi(z)` from 60-digit mpmath (issue #249);
+        // the earlier Abramowitz-Stegun CDF gave 15.0 (z = -5) and saturated at 690.8 below -38.
+        let residual = ResidualError::Additive { sigma_add: 1.0 };
+        for (z, want) in [
+            (-5.0, 15.064_998_393_988_726),
+            (-12.0, 75.410_673_001_568_8),
+            (-37.0, 689.030_585_576_890_6),
+            (-40.0, 804.608_442_013_753_8),
+            (-100.0, 5_005.524_208_694_205),
+        ] {
+            let row = Prediction {
+                subject: SubjectId("s1".into()),
+                time: 1.0,
+                source_row: 0,
+                endpoint: 0,
+                prediction: -z,
+                record_state: PredictionRecordState::Censored,
+                observation: None,
+                lloq: Some(0.0),
+                uloq: None,
+                exclusion_reason: None,
+                lag: None,
+                summary: None,
+            };
+            let got = observation_nll(&[row], &residual).unwrap();
+            assert!(
+                (got - want).abs() <= 1e-12 * want,
+                "z={z}: got {got}, oracle {want}"
+            );
         }
     }
 

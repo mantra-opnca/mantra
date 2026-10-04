@@ -24,10 +24,8 @@
 //! exactly as they are (already validated, already in production) — this is new, additive
 //! machinery for the orders they don't cover.
 
-use mantra_model::{DualNumber, HigherOrderDual, ResidualError};
+use mantra_model::{DualNumber, HigherOrderDual, ResidualError, SpecialUnary};
 use mantra_types::{MantraError, Result};
-
-use super::normal_cdf;
 
 /// `nll = 0.5*(ln(2*pi*v) + r*r/v)`, the Gaussian-family link shared by the additive-family and
 /// log-normal observed branches — the dual-arithmetic mirror of
@@ -43,13 +41,12 @@ fn gaussian_dual(r: HigherOrderDual, v: HigherOrderDual) -> Result<HigherOrderDu
 }
 
 /// `nll = -ln(Phi(z))`, the censored/BLQ link shared by every residual kernel — the
-/// dual-arithmetic mirror of `likelihood_derivatives::censored_link_derivatives`'s formula, using
-/// `HigherOrderDual::standard_normal_cdf`'s exact `Phi' = phi` derivative identity (see that
-/// method's doc) rather than differentiating `normal_cdf`'s rational approximation.
+/// dual-arithmetic mirror of `likelihood_derivatives::censored_link_derivatives`, built on the
+/// grammar's tail-stable `LogNdtr` special function (value and derivatives to fourth order, with
+/// the inverse Mills ratio in the far lower tail; issue #249).
 fn censored_link_dual(z: HigherOrderDual) -> Result<HigherOrderDual> {
-    let capital_phi_value = normal_cdf(z.value).max(1e-300);
-    let capital_phi = z.standard_normal_cdf_owned(capital_phi_value);
-    Ok(capital_phi.log_owned()?.scale_owned(-1.0))
+    Ok(z.special_unary_owned(SpecialUnary::LogNdtr)?
+        .scale_owned(-1.0))
 }
 
 /// Matches `d.value` up to a floor, leaving every derivative tensor untouched — the dual-number
@@ -304,6 +301,68 @@ mod tests {
                         hessian[i][j]
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn censored_dual_matches_oracle_derivatives_to_fourth_order_in_the_far_lower_tail() {
+        // lloq = 0, sigma = 1 (constant), so z = -prediction and d^k nll / d pred^k = (-1)^k nll^(k)(z).
+        // (z, nll, d1, d2, d3, d4) from 60-digit mpmath (issue #249).
+        let oracle: [(f64, f64, f64, f64, f64, f64); 4] = [
+            (
+                -5.0,
+                15.064_998_393_988_726,
+                5.186_503_967_125_842,
+                0.967_303_565_382_887_8,
+                0.010_825_764_506_356_7,
+                -0.005_087_836_973_887_446,
+            ),
+            (
+                -12.0,
+                75.410_673_001_568_8,
+                12.082_214_175_254_284,
+                0.993_329_273_664_154_1,
+                0.001_068_602_696_036_754,
+                -0.000_253_514_560_896_849_86,
+            ),
+            (
+                -40.0,
+                804.608_442_013_753_8,
+                40.024_968_847_207_26,
+                0.999_377_331_621_408_6,
+                3.101_744_039_648_625e-5,
+                -2.314_770_043_891_891_7e-6,
+            ),
+            (
+                2.0,
+                0.023_012_909_328_963_49,
+                0.055_247_862_678_989_96,
+                0.113_548_051_688_576_45,
+                0.184_394_815_032_477_6,
+                0.187_854_685_611_609_7,
+            ),
+        ];
+        let residual = ResidualError::Additive { sigma_add: 1.0 };
+        for (z, nll, d1, d2, d3, d4) in oracle {
+            let pred = seeded(1, 0, -z);
+            let sigma = HigherOrderDual::constant(1.0, 1);
+            let dual = censored_nll_dual(0.0, &pred, &residual, &[sigma]).unwrap();
+            for (name, got, want) in [
+                ("nll", dual.value, nll),
+                ("d1", dual.d1[0], d1),
+                ("d2", dual.d2[0][0], d2),
+                ("d3", dual.d3[[0, 0, 0]], d3),
+                ("d4", dual.d4[[0, 0, 0, 0]], d4),
+            ] {
+                // The `LogNdtr` leaf's third and fourth derivatives come from a recurrence whose
+                // terms cancel in the tail (at z = -40 they are 3e-5 and 2e-6 from terms of order
+                // 1 to 80), so they are good to about 1e-9 absolute there; the value, d1 and d2
+                // are held to the 1e-9 relative bound.
+                assert!(
+                    (got - want).abs() <= 1e-9 * want.abs() + 1e-9,
+                    "z={z} {name}: got {got}, oracle {want}"
+                );
             }
         }
     }

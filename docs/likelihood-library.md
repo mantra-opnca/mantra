@@ -15,7 +15,10 @@ scale parameter (`sigma_add`, `sigma_prop`) must declare a domain inside `[0, in
 (`positive`/`nonnegative`/`greater_than` with `lower >= 0`/`bounded` with `lower >= 0`); the
 compiler rejects a declaration outside that set. All six implement only left (BLQ) censoring and
 reject right/interval-censored records explicitly, by name (the `distribution` family `normal`
-has all three, if a model needs them). All six declare `ExpectedInformationSupport::ClosedForm`,
+has all three, if a model needs them). A left-censored record contributes `-ln Phi(z)`, scored with
+the same tail-stable `ln Phi` as the `log_ndtr` expression leaf (relative error under 1e-12 down to
+`z = -100`; no clamp, no saturation) and its derivatives to fourth order from the inverse Mills
+ratio (issue #249). All six declare `ExpectedInformationSupport::ClosedForm`,
 so they work with the default `Rtr` optimizer out of the box.
 
 | kind | wire fields | `V(pred)` | notes |

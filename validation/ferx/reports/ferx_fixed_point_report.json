@@ -2454,7 +2454,7 @@
    "case": "oral_with_lagtime",
    "point": "init_eta0",
    "tool": "mantra",
-   "reason": "evaluate population: Numerical(\"subject 2 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
+   "reason": "evaluate population: Numerical(\"subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
   },
   {
    "case": "oral_with_lagtime",
@@ -2472,7 +2472,7 @@
    "case": "ss_oral_q24_prehistory_upstream_init",
    "point": "init_mode",
    "tool": "mantra",
-   "reason": "evaluate population: Numerical(\"subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
+   "reason": "evaluate population: Numerical(\"subject 2 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
   },
   {
    "case": "ss_oral_q24_prehistory_upstream_init",
@@ -2484,7 +2484,7 @@
    "case": "ss_oral_q24_prehistory_upstream_init",
    "point": "perturbed_mode",
    "tool": "mantra",
-   "reason": "evaluate population: Numerical(\"subject 3 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
+   "reason": "evaluate population: Numerical(\"subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)\")"
   }
  ],
  "schema": "mantra.ferx-fixed-point-report/v1",
@@ -2563,57 +2563,6 @@
   },
   {
    "case": "warfarin_bloq_f25",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 90,
-   "max_abs": 9911.960666720996,
-   "max_rel": 5.0465334440209535,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f25",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.04175726329299323,
-   "max_rel": 6.214384128025025e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f25",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 30,
-   "max_abs": 20.525592109244677,
-   "max_rel": 0.29723071230597675,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f25",
    "point": "perturbed_eta0",
    "objective_id": "laplace_exact_hessian_n1",
    "quantity": "hessian",
@@ -2622,25 +2571,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 18.60270976361062,
-   "max_rel": 9.351659924817586,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f25",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0027805507563698484,
-   "max_rel": 1.3702198032217739e-05,
+   "max_abs": 0.03820908067791606,
+   "max_rel": 0.002363031903840361,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2656,59 +2588,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 0.2202388763018348,
-   "max_rel": 0.0010596449118829051,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f40",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 90,
-   "max_abs": 8507.574423192651,
-   "max_rel": 3.0072354577773837,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f40",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.03816576918126202,
-   "max_rel": 0.00010689317349541303,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f40",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 30,
-   "max_abs": 18.15976443578279,
-   "max_rel": 0.0394364278839021,
+   "max_abs": 0.0016760491539571376,
+   "max_rel": 8.055445043206067e-06,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2724,25 +2605,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 26.967674466267,
-   "max_rel": 2.179763438311074,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_bloq_f40",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0037479349762037373,
-   "max_rel": 4.938480360660062e-05,
+   "max_abs": 0.01676423179651465,
+   "max_rel": 0.0012594916702436051,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2758,8 +2622,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 0.3130754653951868,
-   "max_rel": 0.06123663039282331,
+   "max_abs": 0.0008398450379445421,
+   "max_rel": 0.00015476827263819905,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2775,127 +2639,8 @@
     "mantra"
    ],
    "n": 250,
-   "max_abs": 1.4999863136907834,
-   "max_rel": 0.11071138616622221,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.016717748730073367,
-   "max_rel": 0.00013099589052557368,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.014949001433052445,
-   "max_rel": 0.0005034912346758833,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.0012269001454359996,
-   "max_rel": 0.0012269001454359996,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.009243248013561356,
-   "max_rel": 7.875323641205521e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.01682985467209619,
-   "max_rel": 3.298619723758376e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.016721207187060827,
-   "max_rel": 3.277325021928978e-05,
+   "max_abs": 0.08274916383913933,
+   "max_rel": 0.004337963918976261,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2911,8 +2656,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.008488470620306998,
-   "max_rel": 6.823455235622984e-05,
+   "max_abs": 0.001001127790971168,
+   "max_rel": 1.2118263691882225e-05,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2928,552 +2673,8 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.10140651799622447,
-   "max_rel": 0.004208154851459291,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 250,
-   "max_abs": 1.3957264213897815,
-   "max_rel": 0.02752356357310325,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.016717748730073367,
-   "max_rel": 0.00013099589052557368,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.014949001433052445,
-   "max_rel": 0.0005034912346758833,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.0012269001454359996,
-   "max_rel": 0.0012269001454359996,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.009243248013561356,
-   "max_rel": 7.875323641205521e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.01682985467209619,
-   "max_rel": 3.298619723758376e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.016721207187060827,
-   "max_rel": 3.277325021928978e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0092985840402946,
-   "max_rel": 7.922470392964569e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.11375843775253817,
-   "max_rel": 0.11375843775253817,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 250,
-   "max_abs": 21.920697398247285,
-   "max_rel": 0.05642064401455917,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.06331296111980578,
-   "max_rel": 0.00026732388077842505,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0773278003410951,
-   "max_rel": 0.002456057858408602,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.0033969393772560474,
-   "max_rel": 0.0033969393772560474,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_gradient_norm",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0028248255053481114,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.024649060949258228,
-   "max_rel": 0.00010921532261805134,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.06363766369236146,
-   "max_rel": 8.309852729542856e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.06331373315538258,
-   "max_rel": 8.267553642795909e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.021849359043926597,
-   "max_rel": 3.1325054183201704e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_eta0",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.6947679380045884,
-   "max_rel": 0.07326875676957958,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 250,
-   "max_abs": 15.328384808420196,
-   "max_rel": 0.14270277658719369,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "laplace_subject",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.06331296111980578,
-   "max_rel": 0.00026732388077842505,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "log_det_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0773278003410951,
-   "max_rel": 0.002456057858408602,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_converged",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.0033969393772560474,
-   "max_rel": 0.0033969393772560474,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_gradient_norm",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.0028248255053481114,
-   "max_rel": 0,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "mode_q",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.024649060949258228,
-   "max_rel": 0.00010921532261805134,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.06363766369236146,
-   "max_rel": 8.309852729542856e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "objective_total_jitter_removed",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 1,
-   "max_abs": 0.06331373315538258,
-   "max_rel": 8.267553642795909e-05,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "q_at_eta",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 10,
-   "max_abs": 0.025498934854880417,
-   "max_rel": 0.00011298095299960079,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_bloq",
-   "point": "perturbed_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "score",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 50,
-   "max_abs": 0.628061662674884,
-   "max_rel": 0.628061662674884,
+   "max_abs": 0.013535248704300784,
+   "max_rel": 0.0010414708923962776,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -18642,8 +17843,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.450267754332657e-06,
-   "max_rel": 3.8940600604277824e-07,
+   "max_abs": 1.3331186941023532e-06,
+   "max_rel": 3.57950735904657e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18659,8 +17860,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.8872226778275945e-06,
-   "max_rel": 1.0753689961487424e-07,
+   "max_abs": 2.847776617187492e-06,
+   "max_rel": 1.0606769963048717e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18727,8 +17928,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.656415862948961e-09,
-   "max_rel": 9.586940893610679e-10,
+   "max_abs": 9.076961404730355e-08,
+   "max_rel": 1.307314559268505e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18744,8 +17945,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.565697077727691e-05,
-   "max_rel": 8.122265642952777e-07,
+   "max_abs": 2.554738638949061e-05,
+   "max_rel": 8.087574321225797e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18761,8 +17962,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 7.673257584883686e-09,
-   "max_rel": 2.4291346391689004e-10,
+   "max_abs": 1.0191113020141529e-07,
+   "max_rel": 3.2262158919047808e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18778,8 +17979,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 7.774316713948792e-05,
-   "max_rel": 1.4903311026222277e-05,
+   "max_abs": 6.261124866568935e-05,
+   "max_rel": 1.1748636369546261e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18795,8 +17996,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0556416860652007e-06,
-   "max_rel": 5.161732299255969e-08,
+   "max_abs": 1.0707208133453605e-06,
+   "max_rel": 5.235464152607937e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18846,8 +18047,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.034013566642897786,
-   "max_rel": 7.589163580439471e-06,
+   "max_abs": 0.033502203621537774,
+   "max_rel": 7.475449872149562e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18863,8 +18064,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.450267754332657e-06,
-   "max_rel": 3.8940600604277824e-07,
+   "max_abs": 1.3331186941023532e-06,
+   "max_rel": 3.57950735904657e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18880,8 +18081,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.8872226778275945e-06,
-   "max_rel": 1.0753689961487424e-07,
+   "max_abs": 2.847776617187492e-06,
+   "max_rel": 1.0606769963048717e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18948,8 +18149,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.656415862948961e-09,
-   "max_rel": 9.586940893610679e-10,
+   "max_abs": 9.076961404730355e-08,
+   "max_rel": 1.307314559268505e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18965,8 +18166,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.565697077727691e-05,
-   "max_rel": 8.122265642952777e-07,
+   "max_abs": 2.554738638949061e-05,
+   "max_rel": 8.087574321225797e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18982,8 +18183,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 7.673257584883686e-09,
-   "max_rel": 2.4291346391689004e-10,
+   "max_abs": 1.0191113020141529e-07,
+   "max_rel": 3.2262158919047808e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -18999,8 +18200,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 7.774316713948792e-05,
-   "max_rel": 1.4903311026222277e-05,
+   "max_abs": 6.261124866568935e-05,
+   "max_rel": 1.1748636369546261e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19016,8 +18217,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0556416860652007e-06,
-   "max_rel": 5.161732299255969e-08,
+   "max_abs": 1.0707208133453605e-06,
+   "max_rel": 5.235464152607937e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19033,8 +18234,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.65641941566264e-09,
-   "max_rel": 9.586946010426807e-10,
+   "max_abs": 9.076961760001723e-08,
+   "max_rel": 1.307314610436667e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19050,8 +18251,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 2.091692922803243e-05,
-   "max_rel": 2.091692922803243e-05,
+   "max_abs": 2.0903383336008474e-05,
+   "max_rel": 2.0903383336008474e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19084,8 +18285,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.6036692578325074e-06,
-   "max_rel": 1.666156006503268e-07,
+   "max_abs": 1.4891921402693242e-06,
+   "max_rel": 1.5472182856392964e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19101,8 +18302,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 3.19349853583617e-06,
-   "max_rel": 1.4890914223516278e-07,
+   "max_abs": 3.1515826144357106e-06,
+   "max_rel": 1.469546510246803e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19135,8 +18336,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 5.649722273348701e-09,
-   "max_rel": 5.649722273348701e-09,
+   "max_abs": 5.842419298351942e-09,
+   "max_rel": 5.842419298351942e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19169,8 +18370,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.919989248288516e-09,
-   "max_rel": 4.17167518915226e-09,
+   "max_abs": 8.659916694853109e-08,
+   "max_rel": 7.191461826039358e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19186,8 +18387,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.508407318657646e-05,
-   "max_rel": 2.77965501284348e-07,
+   "max_abs": 2.511289029882846e-05,
+   "max_rel": 2.7828483400285115e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19203,8 +18404,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 1.870968446837651e-08,
-   "max_rel": 2.0732864170191228e-10,
+   "max_abs": 1.010742778362328e-08,
+   "max_rel": 1.1200398797157279e-10,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19220,8 +18421,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 9.252232618450762e-05,
-   "max_rel": 2.450272965637268e-05,
+   "max_abs": 0.00015282534177174512,
+   "max_rel": 5.8781717048039805e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19237,8 +18438,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.2164837331124545e-06,
-   "max_rel": 1.383258524449386e-07,
+   "max_abs": 6.27252567397818e-06,
+   "max_rel": 1.129093780902944e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19288,8 +18489,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.006455156469655776,
-   "max_rel": 7.891496137295802e-06,
+   "max_abs": 0.006369612006892567,
+   "max_rel": 7.788992169069747e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19305,8 +18506,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.6036692578325074e-06,
-   "max_rel": 1.666156006503268e-07,
+   "max_abs": 1.4891921402693242e-06,
+   "max_rel": 1.5472182856392964e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19322,8 +18523,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 3.19349853583617e-06,
-   "max_rel": 1.4890914223516278e-07,
+   "max_abs": 3.1515826144357106e-06,
+   "max_rel": 1.469546510246803e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19356,8 +18557,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 5.649722273348701e-09,
-   "max_rel": 5.649722273348701e-09,
+   "max_abs": 5.842419298351942e-09,
+   "max_rel": 5.842419298351942e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19390,8 +18591,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.919989248288516e-09,
-   "max_rel": 4.17167518915226e-09,
+   "max_abs": 8.659916694853109e-08,
+   "max_rel": 7.191461826039358e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19407,8 +18608,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.508407318657646e-05,
-   "max_rel": 2.77965501284348e-07,
+   "max_abs": 2.511289029882846e-05,
+   "max_rel": 2.7828483400285115e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19424,8 +18625,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 1.870968446837651e-08,
-   "max_rel": 2.0732864170191228e-10,
+   "max_abs": 1.010742778362328e-08,
+   "max_rel": 1.1200398797157279e-10,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19441,8 +18642,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 9.252232618450762e-05,
-   "max_rel": 2.450272965637268e-05,
+   "max_abs": 0.00015282534177174512,
+   "max_rel": 5.8781717048039805e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19458,8 +18659,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.2164837331124545e-06,
-   "max_rel": 1.383258524449386e-07,
+   "max_abs": 6.27252567397818e-06,
+   "max_rel": 1.129093780902944e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19475,8 +18676,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 6.919992801002195e-09,
-   "max_rel": 4.1716773308849965e-09,
+   "max_abs": 8.659916872488793e-08,
+   "max_rel": 7.191465556388721e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19492,8 +18693,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 9.047072819275503e-06,
-   "max_rel": 9.047072819275503e-06,
+   "max_abs": 7.505724673019896e-06,
+   "max_rel": 7.505724673019896e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19509,12 +18710,12 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 9911.960666720996,
-   "max_rel": 5.0465334440209535,
+   "max_abs": 0.00011632233679392812,
+   "max_rel": 5.933396052922625e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f25",
@@ -19526,8 +18727,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.557457818383682e-07,
-   "max_rel": 7.354350908879749e-08,
+   "max_abs": 5.261880744455993e-07,
+   "max_rel": 6.935264122267118e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19543,8 +18744,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.1079944641778638e-06,
-   "max_rel": 4.5458483548655865e-08,
+   "max_abs": 1.1006759876863725e-06,
+   "max_rel": 4.515822315118169e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19577,8 +18778,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 5.250730961137151e-10,
-   "max_rel": 4.1214023274216404e-10,
+   "max_abs": 4.597607294876127e-10,
+   "max_rel": 4.597607294876127e-10,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19594,7 +18795,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.2064985650213878e-06,
+   "max_abs": 1.8891348170812728e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -19611,8 +18812,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.643682854383769e-09,
-   "max_rel": 1.3303098579598315e-09,
+   "max_abs": 3.333458131749012e-08,
+   "max_rel": 1.3104094484846923e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19628,8 +18829,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.725139247417019e-05,
-   "max_rel": 4.832284571442416e-07,
+   "max_abs": 2.7171658473434945e-05,
+   "max_rel": 4.818145933661635e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19645,8 +18846,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 8.379615223930159e-09,
-   "max_rel": 1.4858941758518235e-10,
+   "max_abs": 7.135438551131301e-08,
+   "max_rel": 1.265273677484126e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19662,8 +18863,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0002481639465088392,
-   "max_rel": 0.00016981682581533597,
+   "max_abs": 0.000536632201956877,
+   "max_rel": 0.00014679161551252318,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19679,8 +18880,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5969623091981475e-06,
-   "max_rel": 2.909753492988507e-07,
+   "max_abs": 3.405564427794161e-06,
+   "max_rel": 1.0349696814621254e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19696,12 +18897,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.04175726329299323,
-   "max_rel": 6.214384128025025e-05,
+   "max_abs": 7.173593985498883e-08,
+   "max_rel": 1.0675196343469684e-10,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f25",
@@ -19713,12 +18914,12 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 20.525592109244677,
-   "max_rel": 0.29723071230597675,
+   "max_abs": 1.465040753600988e-06,
+   "max_rel": 3.009695805313529e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f25",
@@ -19730,8 +18931,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.0028415347137524805,
-   "max_rel": 1.3315034225838996e-06,
+   "max_abs": 0.0028184135853734915,
+   "max_rel": 1.3204490766852599e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19747,8 +18948,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.557457818383682e-07,
-   "max_rel": 7.354350908879749e-08,
+   "max_abs": 5.261880744455993e-07,
+   "max_rel": 6.935264122267118e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19764,8 +18965,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.1079944641778638e-06,
-   "max_rel": 4.5458483548655865e-08,
+   "max_abs": 1.1006759876863725e-06,
+   "max_rel": 4.515822315118169e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19798,8 +18999,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 5.250730961137151e-10,
-   "max_rel": 4.1214023274216404e-10,
+   "max_abs": 4.597607294876127e-10,
+   "max_rel": 4.597607294876127e-10,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19815,7 +19016,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.2064985650213878e-06,
+   "max_abs": 1.8891348170812728e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -19832,8 +19033,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.643682854383769e-09,
-   "max_rel": 1.3303098579598315e-09,
+   "max_abs": 3.333458131749012e-08,
+   "max_rel": 1.3104094484846923e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19849,8 +19050,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.725139247417019e-05,
-   "max_rel": 4.832284571442416e-07,
+   "max_abs": 2.7171658473434945e-05,
+   "max_rel": 4.818145933661635e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19866,8 +19067,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 8.379615223930159e-09,
-   "max_rel": 1.4858941758518235e-10,
+   "max_abs": 7.135438551131301e-08,
+   "max_rel": 1.265273677484126e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19883,8 +19084,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0002481639465088392,
-   "max_rel": 0.00016981682581533597,
+   "max_abs": 0.000536632201956877,
+   "max_rel": 0.00014679161551252318,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19900,8 +19101,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5969623091981475e-06,
-   "max_rel": 2.909753492988507e-07,
+   "max_abs": 3.405564427794161e-06,
+   "max_rel": 1.0349696814621254e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19917,8 +19118,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.643698841595324e-09,
-   "max_rel": 1.3303136264113342e-09,
+   "max_abs": 3.3334561777564886e-08,
+   "max_rel": 1.3104094484846923e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19934,8 +19135,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 2.752158484502192e-05,
-   "max_rel": 2.752158484502192e-05,
+   "max_abs": 2.8279364173450488e-05,
+   "max_rel": 2.8279364173450488e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19951,8 +19152,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 18.60270976361062,
-   "max_rel": 9.351659924817586,
+   "max_abs": 0.03820908067791606,
+   "max_rel": 0.002363031903840361,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -19968,8 +19169,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4672125008274861e-06,
-   "max_rel": 1.3597748061539767e-07,
+   "max_abs": 1.3230055682100783e-06,
+   "max_rel": 1.22612754667909e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -19985,8 +19186,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.9412463646849574e-06,
-   "max_rel": 1.5315727906169778e-07,
+   "max_abs": 2.91181214606695e-06,
+   "max_rel": 1.5162457367345308e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20053,8 +19254,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.479215665043057e-09,
-   "max_rel": 2.0750111877130003e-09,
+   "max_abs": 1.329005026029506e-07,
+   "max_rel": 3.368933335254278e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20070,8 +19271,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.630034410344706e-05,
-   "max_rel": 2.618033634746262e-07,
+   "max_abs": 2.6560237586181756e-05,
+   "max_rel": 2.643904401169256e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20087,8 +19288,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.528065116777725e-09,
-   "max_rel": 5.5028407057589575e-11,
+   "max_abs": 2.654215478514743e-07,
+   "max_rel": 2.6421043721941764e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20104,8 +19305,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.00037705240055174727,
-   "max_rel": 3.79009045764489e-05,
+   "max_abs": 0.00010225332053437342,
+   "max_rel": 2.6488522237522183e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20121,8 +19322,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.388260009591249e-06,
-   "max_rel": 6.307626227498055e-07,
+   "max_abs": 4.712442434495756e-06,
+   "max_rel": 6.77360170452942e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20138,12 +19339,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0027805507563698484,
-   "max_rel": 1.3702198032217739e-05,
+   "max_abs": 8.62816559674684e-05,
+   "max_rel": 4.251793047552739e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f25",
@@ -20155,8 +19356,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 0.2202388763018348,
-   "max_rel": 0.0010596449118829051,
+   "max_abs": 0.0016760491539571376,
+   "max_rel": 8.055445043206067e-06,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -20172,8 +19373,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.0015326666313058013,
-   "max_rel": 2.9520720359036206e-06,
+   "max_abs": 0.0015144148827630488,
+   "max_rel": 2.9166631820658276e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20189,8 +19390,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4672125008274861e-06,
-   "max_rel": 1.3597748061539767e-07,
+   "max_abs": 1.3230055682100783e-06,
+   "max_rel": 1.22612754667909e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20206,8 +19407,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.9412463646849574e-06,
-   "max_rel": 1.5315727906169778e-07,
+   "max_abs": 2.91181214606695e-06,
+   "max_rel": 1.5162457367345308e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20274,8 +19475,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.479215665043057e-09,
-   "max_rel": 2.0750111877130003e-09,
+   "max_abs": 1.329005026029506e-07,
+   "max_rel": 3.368933335254278e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20291,8 +19492,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 2.630034410344706e-05,
-   "max_rel": 2.618033634746262e-07,
+   "max_abs": 2.6560237586181756e-05,
+   "max_rel": 2.643904401169256e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20308,8 +19509,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.528065116777725e-09,
-   "max_rel": 5.5028407057589575e-11,
+   "max_abs": 2.654215478514743e-07,
+   "max_rel": 2.6421043721941764e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20325,8 +19526,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.00037705240055174727,
-   "max_rel": 3.79009045764489e-05,
+   "max_abs": 0.00010225332053437342,
+   "max_rel": 2.6488522237522183e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20342,8 +19543,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.388260009591249e-06,
-   "max_rel": 6.307626227498055e-07,
+   "max_abs": 4.712442434495756e-06,
+   "max_rel": 6.77360170452942e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20359,8 +19560,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.479215665043057e-09,
-   "max_rel": 2.0750111877130003e-09,
+   "max_abs": 1.3290050793202113e-07,
+   "max_rel": 3.36893347034243e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20376,8 +19577,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 8.481354446598878e-06,
-   "max_rel": 8.481354446598878e-06,
+   "max_abs": 8.179215276448419e-06,
+   "max_rel": 8.179215276448419e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20393,12 +19594,12 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 8507.574423192651,
-   "max_rel": 3.0072354577773837,
+   "max_abs": 0.0002828422548191156,
+   "max_rel": 3.390301128064974e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f40",
@@ -20410,8 +19611,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4721213986490511e-05,
-   "max_rel": 1.5905608718410056e-06,
+   "max_abs": 1.4530867668227643e-05,
+   "max_rel": 1.569994777119925e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20427,8 +19628,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.9437145016686372e-05,
-   "max_rel": 1.241281589616213e-06,
+   "max_abs": 2.932015688728029e-05,
+   "max_rel": 1.2363485232237449e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20461,8 +19662,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 1.775633973188917e-09,
-   "max_rel": 1.775633973188917e-09,
+   "max_abs": 2.5953301729941813e-09,
+   "max_rel": 2.4898477803115643e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20478,7 +19679,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4591324795124063e-06,
+   "max_abs": 1.4591336325125328e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -20495,8 +19696,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.6414754827897013e-09,
-   "max_rel": 2.6414754827897013e-09,
+   "max_abs": 1.2921077763294875e-07,
+   "max_rel": 1.2921077763294875e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20512,8 +19713,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.39350527553961e-05,
-   "max_rel": 4.845840825500458e-07,
+   "max_abs": 3.3791483687650725e-05,
+   "max_rel": 4.825339511107953e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20529,8 +19730,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.7749502957449295e-09,
-   "max_rel": 8.246484869220319e-11,
+   "max_abs": 1.4934401804111985e-07,
+   "max_rel": 2.132595294313148e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20546,8 +19747,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.00024769379936628866,
-   "max_rel": 3.998023061551569e-05,
+   "max_abs": 0.00020552098229131843,
+   "max_rel": 5.8531272276940895e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20563,8 +19764,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.488260217286097e-06,
-   "max_rel": 5.7348817334515086e-08,
+   "max_abs": 1.3313997158093116e-06,
+   "max_rel": 8.443991356508871e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20580,12 +19781,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.03816576918126202,
-   "max_rel": 0.00010689317349541303,
+   "max_abs": 1.3530075193557423e-07,
+   "max_rel": 3.789044807660876e-10,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f40",
@@ -20597,12 +19798,12 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 18.15976443578279,
-   "max_rel": 0.0394364278839021,
+   "max_abs": 3.5601774470706005e-06,
+   "max_rel": 3.793966972233986e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f40",
@@ -20614,8 +19815,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.08949596528145776,
-   "max_rel": 2.7415632310217895e-05,
+   "max_abs": 0.089117240444466,
+   "max_rel": 2.7300136347646325e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20631,8 +19832,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4721213986490511e-05,
-   "max_rel": 1.5905608718410056e-06,
+   "max_abs": 1.4530867668227643e-05,
+   "max_rel": 1.569994777119925e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20648,8 +19849,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.9437145016686372e-05,
-   "max_rel": 1.241281589616213e-06,
+   "max_abs": 2.932015688728029e-05,
+   "max_rel": 1.2363485232237449e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20682,8 +19883,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 1.775633973188917e-09,
-   "max_rel": 1.775633973188917e-09,
+   "max_abs": 2.5953301729941813e-09,
+   "max_rel": 2.4898477803115643e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20699,7 +19900,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.4591324795124063e-06,
+   "max_abs": 1.4591336325125328e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -20716,8 +19917,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.6414754827897013e-09,
-   "max_rel": 2.6414754827897013e-09,
+   "max_abs": 1.2921077763294875e-07,
+   "max_rel": 1.2921077763294875e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20733,8 +19934,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.39350527553961e-05,
-   "max_rel": 4.845840825500458e-07,
+   "max_abs": 3.3791483687650725e-05,
+   "max_rel": 4.825339511107953e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20750,8 +19951,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.7749502957449295e-09,
-   "max_rel": 8.246484869220319e-11,
+   "max_abs": 1.4934401804111985e-07,
+   "max_rel": 2.132595294313148e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20767,8 +19968,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.00024769379936628866,
-   "max_rel": 3.998023061551569e-05,
+   "max_abs": 0.00020552098229131843,
+   "max_rel": 5.8531272276940895e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20784,8 +19985,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.488260217286097e-06,
-   "max_rel": 5.7348817334515086e-08,
+   "max_abs": 1.3313997158093116e-06,
+   "max_rel": 8.443991356508871e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20801,8 +20002,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.6414932463580953e-09,
-   "max_rel": 2.6414932463580953e-09,
+   "max_abs": 1.292107261186004e-07,
+   "max_rel": 1.292107261186004e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20818,8 +20019,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 2.135251159288215e-05,
-   "max_rel": 2.135251159288215e-05,
+   "max_abs": 2.6261041054875904e-05,
+   "max_rel": 2.6261041054875904e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20835,8 +20036,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 26.967674466267,
-   "max_rel": 2.179763438311074,
+   "max_abs": 0.01676423179651465,
+   "max_rel": 0.0012594916702436051,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -20852,8 +20053,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.003269743397709e-06,
-   "max_rel": 4.435534247042505e-07,
+   "max_abs": 4.901545938906793e-06,
+   "max_rel": 4.3453533762045444e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20869,8 +20070,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0018332137207153e-05,
-   "max_rel": 5.455726963163275e-07,
+   "max_abs": 9.957418097172877e-06,
+   "max_rel": 5.422554755864616e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20903,8 +20104,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 1.875302924059241e-08,
-   "max_rel": 1.875302924059241e-08,
+   "max_abs": 1.8753028463436294e-08,
+   "max_rel": 1.8753028463436294e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20920,7 +20121,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.851918909820508e-06,
+   "max_abs": 4.851918561829911e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -20937,8 +20138,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.89632520586747e-09,
-   "max_rel": 1.2144090132166582e-09,
+   "max_abs": 7.716311056782388e-08,
+   "max_rel": 1.970085070156368e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20954,8 +20155,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.081348701527986e-05,
-   "max_rel": 3.057845915934978e-07,
+   "max_abs": 3.114119246561131e-05,
+   "max_rel": 3.090366515830276e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20971,8 +20172,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.552989534862718e-08,
-   "max_rel": 5.510634470545142e-10,
+   "max_abs": 2.721755549828231e-07,
+   "max_rel": 2.7009955462536497e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -20988,8 +20189,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0006036001788913836,
-   "max_rel": 9.295926543626207e-05,
+   "max_abs": 0.0003671517826546733,
+   "max_rel": 8.32912637161834e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21005,8 +20206,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 8.386916711344838e-06,
-   "max_rel": 1.8489605529159377e-07,
+   "max_abs": 6.4960386367829415e-06,
+   "max_rel": 1.8258636889516062e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21022,12 +20223,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0037479349762037373,
-   "max_rel": 4.938480360660062e-05,
+   "max_abs": 4.8638270342848955e-05,
+   "max_rel": 6.408527274688185e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_bloq_f40",
@@ -21039,8 +20240,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 0.3130754653951868,
-   "max_rel": 0.06123663039282331,
+   "max_abs": 0.0008398450379445421,
+   "max_rel": 0.00015476827263819905,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -21056,8 +20257,8 @@
     "mantra"
    ],
    "n": 90,
-   "max_abs": 0.004927991940121501,
-   "max_rel": 9.417446413627448e-06,
+   "max_abs": 0.004899888424233723,
+   "max_rel": 9.364592289155462e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21073,8 +20274,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.003269743397709e-06,
-   "max_rel": 4.435534247042505e-07,
+   "max_abs": 4.901545938906793e-06,
+   "max_rel": 4.3453533762045444e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21090,8 +20291,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 1.0018332137207153e-05,
-   "max_rel": 5.455726963163275e-07,
+   "max_abs": 9.957418097172877e-06,
+   "max_rel": 5.422554755864616e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21124,8 +20325,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 1.875302924059241e-08,
-   "max_rel": 1.875302924059241e-08,
+   "max_abs": 1.8753028463436294e-08,
+   "max_rel": 1.8753028463436294e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21141,7 +20342,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 4.851918909820508e-06,
+   "max_abs": 4.851918561829911e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -21158,8 +20359,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.89632520586747e-09,
-   "max_rel": 1.2144090132166582e-09,
+   "max_abs": 7.716311056782388e-08,
+   "max_rel": 1.970085070156368e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21175,8 +20376,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 3.081348701527986e-05,
-   "max_rel": 3.057845915934978e-07,
+   "max_abs": 3.114119246561131e-05,
+   "max_rel": 3.090366515830276e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21192,8 +20393,8 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 5.552989534862718e-08,
-   "max_rel": 5.510634470545142e-10,
+   "max_abs": 2.721755549828231e-07,
+   "max_rel": 2.7009955462536497e-09,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21209,8 +20410,8 @@
     "mantra"
    ],
    "n": 9,
-   "max_abs": 0.0006036001788913836,
-   "max_rel": 9.295926543626207e-05,
+   "max_abs": 0.0003671517826546733,
+   "max_rel": 8.32912637161834e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21226,8 +20427,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 8.386916711344838e-06,
-   "max_rel": 1.8489605529159377e-07,
+   "max_abs": 6.4960386367829415e-06,
+   "max_rel": 1.8258636889516062e-07,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21243,8 +20444,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 5.896321653153791e-09,
-   "max_rel": 1.21440828149862e-09,
+   "max_abs": 7.716307326433025e-08,
+   "max_rel": 1.97008547132379e-08,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21260,8 +20461,8 @@
     "mantra"
    ],
    "n": 30,
-   "max_abs": 1.9084273404910577e-05,
-   "max_rel": 1.9084273404910577e-05,
+   "max_abs": 1.814730317672692e-05,
+   "max_rel": 1.814730317672692e-05,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -22025,8 +21226,8 @@
     "mantra"
    ],
    "n": 250,
-   "max_abs": 1.4999863136907834,
-   "max_rel": 0.11071138616622221,
+   "max_abs": 0.08274916383913933,
+   "max_rel": 0.004337963918976261,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -22042,12 +21243,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.016717748730073367,
-   "max_rel": 0.00013099589052557368,
+   "max_abs": 9.13486628917326e-06,
+   "max_rel": 7.156904414926458e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22059,12 +21260,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.014949001433052445,
-   "max_rel": 0.0005034912346758833,
+   "max_abs": 4.374115700755965e-06,
+   "max_rel": 1.4724869440183568e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22080,8 +21281,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22093,12 +21294,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.0012269001454359996,
-   "max_rel": 0.0012269001454359996,
+   "max_abs": 9.258353819707743e-07,
+   "max_rel": 9.258353819707743e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22110,7 +21311,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5881236268748874e-05,
+   "max_abs": 1.961666769494874e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -22127,12 +21328,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.009243248013561356,
-   "max_rel": 7.875323641205521e-05,
+   "max_abs": 6.9478084299134935e-06,
+   "max_rel": 5.919124359662865e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22144,12 +21345,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.01682985467209619,
-   "max_rel": 3.298619723758376e-05,
+   "max_abs": 0.00012134004680319777,
+   "max_rel": 2.378164114930443e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22161,12 +21362,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.016721207187060827,
-   "max_rel": 3.277325021928978e-05,
+   "max_abs": 1.2692561767835286e-05,
+   "max_rel": 2.487636663908761e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22178,8 +21379,8 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.008488470620306998,
-   "max_rel": 6.823455235622984e-05,
+   "max_abs": 0.001001127790971168,
+   "max_rel": 1.2118263691882225e-05,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -22195,8 +21396,8 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.10140651799622447,
-   "max_rel": 0.004208154851459291,
+   "max_abs": 0.013535248704300784,
+   "max_rel": 0.0010414708923962776,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -22212,12 +21413,12 @@
     "mantra"
    ],
    "n": 250,
-   "max_abs": 1.3957264213897815,
-   "max_rel": 0.02752356357310325,
+   "max_abs": 0.0012469490715147913,
+   "max_rel": 4.398943633036928e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22229,12 +21430,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.016717748730073367,
-   "max_rel": 0.00013099589052557368,
+   "max_abs": 9.13486628917326e-06,
+   "max_rel": 7.156904414926458e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22246,12 +21447,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.014949001433052445,
-   "max_rel": 0.0005034912346758833,
+   "max_abs": 4.374115700755965e-06,
+   "max_rel": 1.4724869440183568e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22267,8 +21468,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22280,12 +21481,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.0012269001454359996,
-   "max_rel": 0.0012269001454359996,
+   "max_abs": 9.258353819707743e-07,
+   "max_rel": 9.258353819707743e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22297,7 +21498,7 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 2.5881236268748874e-05,
+   "max_abs": 1.961666769494874e-06,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
@@ -22314,12 +21515,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.009243248013561356,
-   "max_rel": 7.875323641205521e-05,
+   "max_abs": 6.9478084299134935e-06,
+   "max_rel": 5.919124359662865e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22331,12 +21532,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.01682985467209619,
-   "max_rel": 3.298619723758376e-05,
+   "max_abs": 0.00012134004680319777,
+   "max_rel": 2.378164114930443e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22348,12 +21549,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.016721207187060827,
-   "max_rel": 3.277325021928978e-05,
+   "max_abs": 1.2692561767835286e-05,
+   "max_rel": 2.487636663908761e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22365,12 +21566,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0092985840402946,
-   "max_rel": 7.922470392964569e-05,
+   "max_abs": 6.947769378484736e-06,
+   "max_rel": 5.9190910901411776e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22382,12 +21583,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.11375843775253817,
-   "max_rel": 0.11375843775253817,
+   "max_abs": 1.4046975285435114e-05,
+   "max_rel": 1.4046975285435114e-05,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22399,12 +21600,12 @@
     "mantra"
    ],
    "n": 250,
-   "max_abs": 21.920697398247285,
-   "max_rel": 0.05642064401455917,
+   "max_abs": 0.0017482416133134393,
+   "max_rel": 7.974247945005504e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22416,12 +21617,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.06331296111980578,
-   "max_rel": 0.00026732388077842505,
+   "max_abs": 6.722431393768602e-07,
+   "max_rel": 1.3928493745343023e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22433,12 +21634,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0773278003410951,
-   "max_rel": 0.002456057858408602,
+   "max_abs": 1.4691096517083224e-06,
+   "max_rel": 4.646261039758264e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22454,8 +21655,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22467,12 +21668,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.0033969393772560474,
-   "max_rel": 0.0033969393772560474,
+   "max_abs": 1.6195074462044268e-08,
+   "max_rel": 1.6195074462044268e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22484,12 +21685,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0028248255053481114,
+   "max_abs": 5.29786635687067e-07,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22501,12 +21702,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.024649060949258228,
-   "max_rel": 0.00010921532261805134,
+   "max_abs": 4.7098038180592994e-07,
+   "max_rel": 2.117186429249056e-09,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22518,12 +21719,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.06363766369236146,
-   "max_rel": 8.309852729542856e-05,
+   "max_abs": 0.00032500198517482204,
+   "max_rel": 4.243548891960221e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22535,12 +21736,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.06331373315538258,
-   "max_rel": 8.267553642795909e-05,
+   "max_abs": 1.0714481959439581e-06,
+   "max_rel": 1.3989892407103358e-09,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22552,12 +21753,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.021849359043926597,
-   "max_rel": 3.1325054183201704e-05,
+   "max_abs": 6.963790610825527e-07,
+   "max_rel": 9.983555348946932e-10,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22569,12 +21770,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.6947679380045884,
-   "max_rel": 0.07326875676957958,
+   "max_abs": 1.4407425283025077e-05,
+   "max_rel": 8.239806759753546e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22586,12 +21787,12 @@
     "mantra"
    ],
    "n": 250,
-   "max_abs": 15.328384808420196,
-   "max_rel": 0.14270277658719369,
+   "max_abs": 0.0012142299769948295,
+   "max_rel": 3.035037999112005e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22603,12 +21804,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.06331296111980578,
-   "max_rel": 0.00026732388077842505,
+   "max_abs": 6.722431393768602e-07,
+   "max_rel": 1.3928493745343023e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22620,12 +21821,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0773278003410951,
-   "max_rel": 0.002456057858408602,
+   "max_abs": 1.4691096517083224e-06,
+   "max_rel": 4.646261039758264e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22641,8 +21842,8 @@
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22654,12 +21855,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.0033969393772560474,
-   "max_rel": 0.0033969393772560474,
+   "max_abs": 1.6195074462044268e-08,
+   "max_rel": 1.6195074462044268e-08,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22671,12 +21872,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.0028248255053481114,
+   "max_abs": 5.29786635687067e-07,
    "max_rel": 0,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22688,12 +21889,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.024649060949258228,
-   "max_rel": 0.00010921532261805134,
+   "max_abs": 4.7098038180592994e-07,
+   "max_rel": 2.117186429249056e-09,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22705,12 +21906,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.06363766369236146,
-   "max_rel": 8.309852729542856e-05,
+   "max_abs": 0.00032500198517482204,
+   "max_rel": 4.243548891960221e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22722,12 +21923,12 @@
     "mantra"
    ],
    "n": 1,
-   "max_abs": 0.06331373315538258,
-   "max_rel": 8.267553642795909e-05,
+   "max_abs": 1.0714481959439581e-06,
+   "max_rel": 1.3989892407103358e-09,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22739,12 +21940,12 @@
     "mantra"
    ],
    "n": 10,
-   "max_abs": 0.025498934854880417,
-   "max_rel": 0.00011298095299960079,
+   "max_abs": 4.7098049549276766e-07,
+   "max_rel": 2.1171875308999656e-09,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_bloq",
@@ -22756,12 +21957,12 @@
     "mantra"
    ],
    "n": 50,
-   "max_abs": 0.628061662674884,
-   "max_rel": 0.628061662674884,
+   "max_abs": 1.7577349178604906e-05,
+   "max_rel": 1.7577349178604906e-05,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_uneven",

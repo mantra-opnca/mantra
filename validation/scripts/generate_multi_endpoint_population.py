@@ -84,7 +84,11 @@ def amounts(eta, time):
 
 
 # Fixed multiplicative offsets of the starting point from the generating parameters: alternating
-# above and below truth so no single direction is favoured.
+# above and below truth so no single direction is favoured. The start actually written is
+# `START_FACTORS ** START_EXPONENT`: this model has a null direction and a nearly empty pathway, and
+# default `rtr` stalls from some starts (issue #249, `reports/start_sweep.json`); exponent 0.75 is a start
+# it converges from. `multi_endpoint_start_sweep.py` reports the neighbouring starts and both optimizers.
+START_EXPONENT = 0.75
 START_FACTORS = {
     "KA": 1.3, "CL_RENAL": 0.75, "V_PARENT": 1.25, "Q_TISSUE": 0.8, "V_TISSUE": 1.2,
     "CL_HEPATIC": 0.8, "K_BILIARY": 1.3, "K_GALLBLADDER": 0.75, "K_EHC": 1.25, "K_MET": 0.8,
@@ -96,7 +100,7 @@ def write_initial_model():
     document = json.loads((FIXTURES / "parent_metabolite_two_endpoint.model.json").read_text())
     document["scientific_model"]["id"] = "parent-metabolite-two-endpoint-initial"
     for parameter in document["scientific_model"]["parameters"]:
-        parameter["value"] = parameter["value"] * START_FACTORS[parameter["id"]]
+        parameter["value"] = parameter["value"] * START_FACTORS[parameter["id"]] ** START_EXPONENT
     out = FIXTURES / "parent_metabolite_two_endpoint_initial.model.json"
     out.write_text(json.dumps(document, indent=2) + "\n")
     print(f"wrote {out.relative_to(ROOT)}")

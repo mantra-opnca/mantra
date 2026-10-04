@@ -3,18 +3,18 @@
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "rows": [
     {
-      "gradient_max_abs_error": 5.896533227467415e-6,
-      "hessian_max_abs_error": 0.000013581871164847215,
+      "gradient_max_abs_error": 5.960845760655253e-6,
+      "hessian_max_abs_error": 0.000014001442879330028,
       "step": 0.001
     },
     {
-      "gradient_max_abs_error": 8.172174690068701e-6,
-      "hessian_max_abs_error": 3.7500258116551777e-6,
+      "gradient_max_abs_error": 7.924630957667489e-6,
+      "hessian_max_abs_error": 2.8663122400018892e-6,
       "step": 0.0001
     },
     {
-      "gradient_max_abs_error": 8.195439572755703e-6,
-      "hessian_max_abs_error": 6.856838763780182e-6,
+      "gradient_max_abs_error": 7.947799484098184e-6,
+      "hessian_max_abs_error": 0.00002462287627491566,
       "step": 0.00001
     }
   ],

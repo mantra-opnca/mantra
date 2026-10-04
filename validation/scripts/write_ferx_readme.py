@@ -91,7 +91,7 @@ rej_tbl = md(["upstream fixture", "tier", "why it is not ported"], [[f"`{r['upst
 bq = json.loads((ferx / "reports/bloq_oracle.json").read_text())
 bloq_tbl = md(["case", "point", "censored fraction", "MANTRA Q error vs oracle", "FeRx Q error vs oracle"],
               [[f"`{r['case']}`", r["point"], f"{r['censored_fraction']:.0%}", f"{r['mantra']:.1e}", f"{r['ferx']:.1e}"] for r in bq["q_error_vs_oracle"]])
-cdf_tbl = md(["z", "Phi exact", "relative error of Phi (A&S 7.1.26)", "error in -ln Phi (nats)"],
+cdf_tbl = md(["z", "Phi exact", "relative error of FeRx Phi (erf, A&S 7.1.26)", "error in -ln Phi (nats)"],
              [[r["z"], f"{r['phi_exact']:.2e}", f"{r['relative_error_phi']:.1e}", f"{r['nll_error_nats']:.1e}"] for r in bq["normal_cdf_replica"]])
 agq = json.loads((ferx / "reports/agq_audit.json").read_text())["results"]
 agq_tbl = md(["case", "point", "q", "oracle floor", "MANTRA n=1", "FeRx n=1 (jitter removed)", "FeRx n=3", "FeRx n=5", "FeRx n=9", "MANTRA worst subject"],
@@ -292,11 +292,15 @@ resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
   variance at 1e-12. The shipped `oral_with_lagtime` is an information arm; the gated arm uses additive error.
 - FeRx's shipped ODE tolerances put `Q_i` about 3e-2 from the exact twin (MANTRA about 4e-4).
 
-### Censoring (Tier 6): the shared normal CDF and MANTRA's missing tail
+### Censoring (Tier 6): MANTRA's tail-stable `ln Phi` and FeRx's erf-polynomial CDF
 
 {bloq_tbl}
 
-Replica of MANTRA's production `normal_cdf` (Abramowitz-Stegun 7.1.26, `crates/mantra-engine/src/lib.rs`) against a 60-digit oracle:
+MANTRA's built-in censored contribution (`-ln Phi(z)`) uses the tail-stable `ln Phi` of the `log_ndtr` leaf since issue #249; before that it was an
+Abramowitz-Stegun 7.1.26 polynomial with no tail branch (a MANTRA finding, now fixed). Its Q error against the oracle is at rounding level in every row above.
+FeRx's `log_normal_cdf` takes ln of `0.5 (1 + erf(z/sqrt 2))` with the same A&S 7.1.26 erf for z > -5 and only switches to a Mills asymptotic below that,
+so the remaining disagreement is FeRx's approximation error. A replica of that `normal_cdf` against a 60-digit oracle (the censored tolerances admit it where z is
+moderate; the points where it exceeds them are the known finding `ferx-censored-normal-cdf-erf-polynomial`):
 
 {cdf_tbl}
 
@@ -312,7 +316,7 @@ Replica of MANTRA's production `normal_cdf` (Abramowitz-Stegun 7.1.26, `crates/m
 
 ### FeRx proposal jitter, evidence
 
-Cases whose total objective is a documented known finding (FeRx's wrong basin, MANTRA's censored tail) are excluded: their gap is not the jitter.
+Cases whose total objective is a documented known finding (FeRx's wrong basin, FeRx's censored CDF) are excluded: their gap is not the jitter.
 
 {jit_tbl}
 

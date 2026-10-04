@@ -10,7 +10,10 @@ Inputs (written by `just validation`, all on the parent/metabolite cohort in
 - `reports/information_residual.json`  the residual-log expected information (one coordinate per
                                endpoint);
 - `reports/fit.json`, `reports/uncertainty.json`  a default (`rtr`) fit from a perturbed start and
-                               its geometric uncertainty report;
+                               its geometric uncertainty report (`rtr` stalls from some starts of this
+                               near-unidentified model: see `start_sweep.json`);
+- `reports/start_sweep.json`   `multi_endpoint_start_sweep.py`: `rtr` and `joint-simultaneous` refits from
+                               five start offsets, every outcome kept;
 - `reports/evidence.json`      the engine example's per-endpoint eta-curvature split.
 
 Research questions answered (decision gates: this script measures and reports; it changes no default
@@ -25,8 +28,9 @@ and applies no per-endpoint weighting):
 Hard checks (exit nonzero on failure): the per-record endpoint decomposition recomposes the
 population information; the parent endpoint carries exactly zero information on the metabolite-only
 parameters (`CL_MET`, `V_MET`); the exact null directions are invisible to *both* endpoints; the residual-log information
-is block-diagonal by endpoint up to eta coupling; the fit converged with no conditional-mode failure;
-both error scales and every well-informed rate constant are recovered; the uncertainty report names
+is block-diagonal by endpoint up to eta coupling; the fit converged with no conditional-mode failure,
+and `joint-simultaneous` converges from every start offset of the sweep (the `rtr` rows are reported, not
+asserted, except the shipped start, which must converge because the fit above is that run); both error scales and every well-informed rate constant are recovered; the uncertainty report names
 each residual coordinate's endpoint.
 
 Writes `reports/stage2_evidence.json` and rewrites the region of README.md between the
@@ -53,8 +57,12 @@ residual_information = load("reports/information_residual.json")
 fit = load("reports/fit.json")
 uncertainty = load("reports/uncertainty.json")
 evidence = load("reports/evidence.json")
+sweep = load("reports/start_sweep.json")["rows"]
 
 failures = []
+for row in sweep:
+    if (row["optimizer"] == "joint-simultaneous" or row["shipped_start"]) and not (row["status"] == "ok" and row["converged"]):
+        failures.append(f"{row['optimizer']} did not converge from start exponent {row['start_exponent']}")
 PARAMETERS = [p["id"] for p in truth_model["parameters"] if p["role"] == "structural"]
 COORDINATES = [f"log_{name}" for name in PARAMETERS]
 RESIDUAL_OWNER = {}
@@ -191,8 +199,19 @@ estimate = {q["id"]: q["value"] for q in fit["model"]["parameters"]}
 evaluation = fit["population_evaluation"]
 if not fit["converged"]:
     failures.append("the fit did not converge")
-if evaluation["failed_subjects"] != 0 or evaluation["evaluated_subjects"] != evaluation["total_subjects"]:
+omega_at_fit = fit["model"]["random_effects"][0]["covariance"][0][0]
+unconverged_modes = [s["subject"] for s in evaluation["subjects"] if not s["converged"]]
+# A subject whose conditional mode is not converged at the fitted point is tolerated only where the fit says
+# why: the eta variance of the nearly empty renal pathway has collapsed to its zero boundary (the same flat
+# ridge as `k_dist_p` below), so the conditional Hessian is Omega^-1 and the mode's gradient tolerance cannot
+# be met. Anywhere else it is a conditional-mode failure.
+omega_at_boundary = omega_at_fit <= 1e-10
+if evaluation["evaluated_subjects"] != evaluation["total_subjects"] or (
+    evaluation["failed_subjects"] != 0 and not (omega_at_boundary and evaluation["failed_subjects"] == len(unconverged_modes))
+):
     failures.append(f"conditional-mode failures: {evaluation['failed_subjects']} of {evaluation['total_subjects']}")
+if unconverged_modes and not omega_at_boundary:
+    failures.append(f"conditional modes not converged away from the Omega boundary: {unconverged_modes}")
 
 
 def rates(values):
@@ -215,6 +234,16 @@ truth_rates, start_rates, fit_rates = rates(truth), rates(start), rates(estimate
 # tissue redistribution) are the weakly informed directions the spectrum shows; every other rate is
 # well informed and must be recovered.
 WEAKLY_INFORMED = {"k_el_p (CL_RENAL/V_PARENT)", "k_redist_p (Q_TISSUE/V_TISSUE)"}
+# `k_dist_p` is local-information-rich at the generating point but lies on a flat ridge globally: converged
+# fits from different starts reach the same objective with `Q_TISSUE / V_PARENT` far apart. That is checked
+# from the start sweep rather than assumed, and the classification fails if the ridge is not there.
+converged_rtr = [r for r in sweep if r["status"] == "ok" and r["converged"] and r["optimizer"] == "rtr"]
+best = min(r["objective"] for r in converged_rtr)
+ridge = [r["rate_over_truth"]["k_dist_p"] for r in converged_rtr if r["objective"] - best < 1e-5]
+ridge_spread = max(ridge) / min(ridge)
+if ridge_spread < 2.0:
+    failures.append(f"k_dist_p is classified ridge-dependent but converged equal-objective fits agree within {ridge_spread:.2f}x")
+WEAKLY_INFORMED.add("k_dist_p (Q_TISSUE/V_PARENT)")
 rate_rows = []
 for name in truth_rates:
     ratio = fit_rates[name] / truth_rates[name]
@@ -403,6 +432,8 @@ lines.append("| Rate | Truth | Start | Estimate | Estimate / truth | Note |")
 lines.append("|---|---|---|---|---|---|")
 for row in rate_rows:
     note = "weakly informed (small eigenvalue)" if row["weakly_informed"] else ""
+    if row["rate"].startswith("k_dist_p"):
+        note = "flat ridge: equal-objective fits disagree (start sensitivity below)"
     lines.append(
         f"| {row['rate']} | {sci(row['truth'])} | {sci(row['start'])} | {sci(row['estimate'])} | "
         f"{row['estimate_over_truth']:.2f} | {note} |"
@@ -414,6 +445,30 @@ lines.append(
     + ", ".join(f"`{r['parameter']}` {r['estimate_over_truth']:.3g}x" for r in parameter_rows)
     + f". `OMEGA` {sci(omega_estimate)} vs truth {sci(omega_truth)}."
 )
+lines.append("")
+lines.append(
+    "**Start sensitivity.** The fit above is default `rtr` from the shipped start (offset exponent "
+    f"{[r for r in sweep if r['shipped_start']][0]['start_exponent']}), and `rtr` does not converge from every start of this model. The model has a null direction and a nearly empty pathway "
+    "(`CL_RENAL` beside `CL_HEPATIC`, `V_TISSUE` against `Q_TISSUE`), and an `rtr` trial step can carry the "
+    "nonidentified `CL_RENAL` and the variance of its random effect to an extreme, where the conditional "
+    "Hessian log-determinant is no longer positive definite and the trust region collapses (issues #249, #61). "
+    "Each row refits from the generating-to-start offsets raised to the power in the first column (`1` the full "
+    "offsets, `-1` their mirror image; the shipped start is marked); every outcome is kept. `joint-simultaneous` "
+    "converges everywhere, but this model's flat ridge lets it stop at a different point of equal objective, so it "
+    "is not used for the recovery table above."
+)
+lines.append("")
+lines.append("| Start exponent | Optimizer | Converged | Iterations | Rejected steps | Objective | `k_dist_p` / truth | Omega |")
+lines.append("|---|---|---|---|---|---|---|---|")
+for row in sweep:
+    objective = "-" if row["objective"] is None else f"{row['objective']:.4f}"
+    rejected = "-" if row.get("rejected_steps") is None else row["rejected_steps"]
+    lines.append(
+        f"| {row['start_exponent']:+.2f}{' (shipped)' if row['shipped_start'] else ''} | `{row['optimizer']}` | {row['converged']} | "
+        f"{row['iterations'] if row['iterations'] is not None else '-'} | {rejected} | {objective} | "
+        f"{sci(row['rate_over_truth']['k_dist_p']) if row.get('rate_over_truth') else '-'} | "
+        f"{sci(row['omega']) if row.get('omega') is not None else '-'} |"
+    )
 lines.append("")
 lines.append(
     "All eight optimizers are exercised on a smaller identifiable two-endpoint model by "

@@ -81,6 +81,10 @@ check(report["n_failed"] == 0, "checked-in report disagrees: it records failures
 check(report["n_rows"] == len(rows), "report row count differs from rows on disk")
 check(all(c["pass"] or c["known_finding"] for c in report["cells"] if c["gated"]), "a gated report cell fails and is not a known finding")
 check(len(report["known_findings"]) == len(KNOWN), "report known findings differ from known_findings.json")
+# MANTRA's censored contribution is tail-stable (issue #249): its Q error against the 60-digit oracle must stay at rounding level.
+# The pre-fix A&S 7.1.26 polynomial was off by 1e-4 relative at the same points.
+oracle = json.loads((ferx / "reports/bloq_oracle.json").read_text())["q_error_vs_oracle"]
+check(len(oracle) > 0 and all(r["mantra"] <= 1e-12 for r in oracle), "MANTRA's censored Q error against the 60-digit oracle exceeds 1e-12")
 check(sum(c["n"] for c in report["cells"]) > 0, "report is empty")
 
 

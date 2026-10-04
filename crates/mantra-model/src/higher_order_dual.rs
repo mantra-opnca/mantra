@@ -770,14 +770,11 @@ impl HigherOrderDual {
         )
     }
 
-    /// The standard normal CDF `Phi(self)`, order-0 value from `mantra_engine::normal_cdf`'s own
-    /// rational approximation (kept bit-identical to what production already uses for the
-    /// *value*), but derivatives *exactly* `phi`'s (via `Phi' = phi`, `Phi'' = phi'`, ...) rather
-    /// than the derivative of the approximation's literal formula — the same "exact identity, not
-    /// a second uglier approximation" choice `mantra_engine::likelihood_derivatives::censored_from_z`
-    /// already documents, extended two more orders via `standard_normal_density_derivatives`'s
-    /// closed-form Hermite identity. `normal_cdf_value` is passed in by the caller (mantra-engine
-    /// owns `normal_cdf`; this crate doesn't depend on it) rather than duplicated here.
+    /// The standard normal CDF `Phi(self)` with the caller-supplied order-0 value, and derivatives
+    /// *exactly* `phi`'s (via `Phi' = phi`, `Phi'' = phi'`, ... through
+    /// `standard_normal_density_derivatives`'s closed-form Hermite identity). The censored
+    /// likelihood no longer uses this: `-ln Phi` composed on a `Phi` value is not tail-stable, so
+    /// it takes the `LogNdtr` special function instead (issue #249).
     pub fn standard_normal_cdf(&self, normal_cdf_value: f64) -> Self {
         self.clone().standard_normal_cdf_owned(normal_cdf_value)
     }

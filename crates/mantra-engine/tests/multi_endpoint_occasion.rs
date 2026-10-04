@@ -202,8 +202,8 @@ fn observed(row: usize, time: f64, endpoint: &str, value: f64) -> EventRecord {
 /// excluded row so every record state is on some endpoint's path. `first_scale`/`second_scale`
 /// set each endpoint's plausible magnitude (concentration for the analytical plan, amounts for
 /// the chain); `lloq` sits near the censored row's prediction so the censored likelihood is
-/// evaluated where the normal CDF is moderate (its engine approximation is ~1e-7 absolute, which
-/// a tail probability of ~1e-3 would turn into a visible relative error against finite differences).
+/// evaluated where the normal CDF is moderate (the engine's censored term is tail-stable since
+/// issue #249, but this fixture predates that and its finite-difference tolerances are unchanged).
 /// Only comparisons across the same data matter.
 fn records(
     first: &str,

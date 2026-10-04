@@ -27,74 +27,6 @@
       "summary": "On the SS warfarin case at the upstream initial parameters, FeRx's cold-start conditional-mode search (with its documented default inner_restarts = 1) reports converged for subject 2 at Q = 564.49 while MANTRA's mode has Q = 489.04 (a lower, therefore better, stationary point; the objective surface itself agrees at that eta to 1e-12). The FeRx mode, its Laplace term, the total objective and the log-determinant at that mode therefore differ by up to 75 nats. FeRx at the other 9 subjects and at the perturbed point matches. FD stencils are warm-started at MANTRA's mode, so the population gradient is not affected. An earlier two_cpt_iv instance (subject 15, eta_Q = -2.6, Q = +929) was a perturbed-parameter variant of the same defect."
     },
     {
-      "id": "mantra-builtin-censored-normal-cdf-tail",
-      "targets": [
-        {
-          "case": "warfarin_bloq_f25",
-          "points": [
-            "init_eta0",
-            "perturbed_eta0"
-          ]
-        },
-        {
-          "case": "warfarin_bloq_f40",
-          "points": [
-            "init_eta0",
-            "perturbed_eta0"
-          ]
-        },
-        {
-          "case": "warfarin_iov_bloq",
-          "points": [
-            "init_eta0",
-            "init_mode"
-          ],
-          "quantities": [
-            "hessian",
-            "laplace_subject",
-            "log_det_hessian",
-            "mode_converged",
-            "mode_eta",
-            "mode_q",
-            "objective_total",
-            "objective_total_jitter_removed",
-            "q_at_eta",
-            "score"
-          ]
-        },
-        {
-          "case": "warfarin_iov_bloq",
-          "points": [
-            "perturbed_eta0",
-            "perturbed_mode"
-          ],
-          "quantities": [
-            "hessian",
-            "laplace_subject",
-            "log_det_hessian",
-            "mode_converged",
-            "mode_eta",
-            "mode_gradient_norm",
-            "mode_q",
-            "objective_total",
-            "objective_total_jitter_removed",
-            "q_at_eta",
-            "score"
-          ]
-        }
-      ],
-      "quantities": [
-        "q_at_eta",
-        "score",
-        "hessian"
-      ],
-      "pair": [
-        "ferx",
-        "mantra"
-      ],
-      "summary": "MANTRA's built-in Gaussian left-censored (BLQ) contribution scores -ln Phi with `normal_cdf` in crates/mantra-engine/src/lib.rs, the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 7.5e-8) with no tail branch and a 1e-300 clamp. Phi's relative error is therefore ~3e-6 at z = -2, 5e-5 at -3, 1.6e-3 at -5, 3% at -12, 16% at -37, and the term saturates at 690.8 nats (derivative 0) below z ~ -38. At eta = 0 on the re-censored warfarin cases, where predictions are far above the LLOQ, Q is off by up to 1.1e-4 relative (0.04 nats; FeRx, whose tail branch is a Mills asymptotic, is within 4e-10 of a 60-digit oracle), the score by up to 21 and the Hessian by up to 1e4 absolute. FeRx shares the same polynomial for z > -5, so mid-range agreement is at the ~1e-7 floor both inherit. MANTRA's accurate LogNdtr leaf (documented to 1e-13) is not on this path. Filed as #249. On the IOV + censoring case the same defect has a second consequence: subject 10 has a censored record at z = -7.6 under the init parameters, and MANTRA's conditional-mode search then reports converged = false (the value and the analytic derivative of the approximated Phi are inconsistent), shifting that subject's mode, Laplace term and the total objective by up to 6e-2 nats."
-    },
-    {
       "id": "mantra-default-higher-order-bdf-population-gradient",
       "targets": [
         {
@@ -115,6 +47,52 @@
         "mantra"
       ],
       "summary": "With MANTRA's shipped generic_ode policy (bdf, auto = tsit45 with a bdf fallback at second order; issue #251) the conditional mode, Q, score, Hessian and the objective match the tsit45-everywhere arm exactly, but the population gradient differs from FeRx by up to 2.3e-2 absolute (4.8e-3 relative). The gradient needs the third/fourth-order solve as well as the second-order one: swapping both to tsit45 reproduces the tsit45-everywhere gradient to the last digit, either one alone leaves the 4.7e-3 error, and value-only and first-order are irrelevant (validation/generic_ode_stepper_default/README.md). The default keeps bdf at higher order by decision: auto there costs about 60% more fit wall time (80 to 129 s on mm_oral_ode, 62 to 103 s on warfarin) with no change in the fitted optimum. --generic-ode-solver-higher-order auto closes the gap. The gated tsit45 arm (mm_oral_ode) passes."
+    },
+    {
+      "id": "ferx-censored-normal-cdf-erf-polynomial",
+      "targets": [
+        {
+          "case": "warfarin_bloq_f25",
+          "points": [
+            "perturbed_eta0"
+          ],
+          "quantities": [
+            "hessian",
+            "score"
+          ]
+        },
+        {
+          "case": "warfarin_bloq_f40",
+          "points": [
+            "perturbed_eta0"
+          ],
+          "quantities": [
+            "hessian",
+            "score"
+          ]
+        },
+        {
+          "case": "warfarin_iov_bloq",
+          "points": [
+            "init_eta0"
+          ],
+          "quantities": [
+            "hessian",
+            "q_at_eta",
+            "score"
+          ]
+        }
+      ],
+      "quantities": [
+        "q_at_eta",
+        "score",
+        "hessian"
+      ],
+      "pair": [
+        "ferx",
+        "mantra"
+      ],
+      "summary": "FeRx scores a left-censored record with `log_normal_cdf` (src/stats/special.rs), which for z > -5 takes ln of `0.5 (1 + erf(z/sqrt 2))` with `erf` the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 1.5e-7 in erf, ~7.5e-8 in Phi), and only below z = -5 switches to a Mills asymptotic. Phi's relative error is therefore ~1e-3 at z = -3 and tens of percent approaching z = -5, so a censored record whose prediction sits several SDs above the LLOQ carries an error of up to ~1e-3 nats in FeRx's Q and a larger one in its finite-difference score and Hessian. MANTRA's built-in censored contribution has used the tail-stable `ln Phi` since issue #249 (error vs a 60-digit oracle <= 5e-15 in Q, reports/bloq_oracle.json, gated by verify_ferx_report.py); the cells listed here are the points where FeRx's approximation error exceeds the declared censored tolerance (which admits it where z is moderate). Before #249 the same cells were a MANTRA finding (its own A&S 7.1.26 CDF with no tail branch; Q off by up to 1.1e-4 relative at eta = 0, and a conditional-mode search that reported converged = false on `warfarin_iov_bloq`); that defect is fixed and its entry removed."
     }
   ]
 }
