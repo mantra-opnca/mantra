@@ -1,0 +1,146 @@
+{
+ "issue": 256,
+ "repeats": 3,
+ "rows": [
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "rtr (exact, default)",
+   "wall_s": [
+    6.54,
+    5.83,
+    5.81
+   ],
+   "median_s": 5.83,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273699009128,
+   "solves": {
+    "value": 1926,
+    "first": 880,
+    "second": 2581,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "rtr --rtr-curvature adaptive",
+   "wall_s": [
+    3.43,
+    3.42,
+    3.42
+   ],
+   "median_s": 3.42,
+   "iterations": 30,
+   "converged": true,
+   "objective": -43.37273700532458,
+   "solves": {
+    "value": 2263,
+    "first": 880,
+    "second": 2677,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "lbfgs (auto = adjoint)",
+   "wall_s": [
+    3.27,
+    3.28,
+    3.28
+   ],
+   "median_s": 3.28,
+   "iterations": 39,
+   "converged": true,
+   "objective": -43.37273699217593,
+   "solves": {
+    "value": 3673,
+    "first": 10,
+    "second": 2925,
+    "higher": 390
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "arm": "FeRx nlopt_lbfgs",
+   "wall_s": [
+    2.36,
+    2.33,
+    2.32
+   ],
+   "median_s": 2.33,
+   "iterations": 48,
+   "converged": true,
+   "objective": -288.9118932317233
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "rtr (exact, default)",
+   "wall_s": [
+    8.44,
+    8.49,
+    8.46
+   ],
+   "median_s": 8.46,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.4788127158491,
+   "solves": {
+    "value": 3794,
+    "first": 1340,
+    "second": 4233,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "rtr --rtr-curvature adaptive",
+   "wall_s": [
+    5.34,
+    5.31,
+    5.35
+   ],
+   "median_s": 5.34,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.47881271712927,
+   "solves": {
+    "value": 3830,
+    "first": 1340,
+    "second": 4248,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "lbfgs (auto = adjoint)",
+   "wall_s": [
+    9.03,
+    9.06,
+    9.13
+   ],
+   "median_s": 9.06,
+   "iterations": 42,
+   "converged": true,
+   "objective": -59.478749612901126,
+   "solves": {
+    "value": 8323,
+    "first": 20,
+    "second": 6606,
+    "higher": 840
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "arm": "FeRx nlopt_lbfgs",
+   "wall_s": [
+    3.52,
+    3.52,
+    3.5
+   ],
+   "median_s": 3.52,
+   "iterations": 34,
+   "converged": true,
+   "objective": -455.2885469415306
+  }
+ ]
+}

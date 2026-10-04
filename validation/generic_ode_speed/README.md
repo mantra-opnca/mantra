@@ -1492,3 +1492,49 @@ absorption model is the analogue of `dose_rate_mixed`, where `excluded` fails), 
   `gradient_change_mismatch_measures_the_unexplained_share_of_the_gradient_change`, `the_cheap_curvature_monitor_needs_three_consecutive_mispredictions`, `rtr_adaptive_curvature_reaches_the_exact_optimum_and_reports_its_phase`, `rtr_adaptive_curvature_is_rejected_where_nothing_would_read_it`, and the policy serialization test.
   The fit-level test cannot show the cheap Hessian was used (on that fixture the first steps are trust-region-boundary steps that do not depend on the Hessian, and the fit switches at iteration 2); the closure test does.
 * The gradient is not bit-identical across the two jets: the Gradient-graded and Hessian-graded jets have different widths, so the adaptive stepper's shared error norm picks different steps and the gradients agree to the solver tolerance (4e-10 relative in the closure test). Only `exact` is bit-identical to HEAD.
+
+### 5.14 Where the gap to FeRx is now (issue #256, after gate A)
+
+Measurement only. `generic_ode_gap_now_256.py` (one thread, each arm alone and alternating, median of 3, process wall for both tools, `reports/gap_now_256.json`):
+
+| case | arm | median wall (s) | x FeRx | iterations | solves by order |
+|---|---|---|---|---|---|
+| warfarin_ode_laplace | `rtr` (exact, default) | 5.83 | 2.50 | 28 | value 1,926, first 880, second 2,581, higher 290 |
+| | `rtr --rtr-curvature adaptive` | 3.42 | 1.47 | 30 | value 2,263, first 880, second 2,677, higher 290 |
+| | `lbfgs` (`auto` = adjoint) | 3.28 | 1.41 | 39 | value 3,673, first 10, second 2,925, higher 390 |
+| | FeRx `nlopt_lbfgs` | 2.33 | 1.00 | 48 | |
+| mm_oral_ode | `rtr` (exact, default) | 8.46 | 2.40 | 21 | value 3,794, first 1,340, second 4,233, higher 440 |
+| | `rtr --rtr-curvature adaptive` | 5.34 | 1.52 | 21 | value 3,830, first 1,340, second 4,248, higher 440 |
+| | `lbfgs` (`auto` = adjoint) | 9.06 | 2.57 | 42 | value 8,323, first 20, second 6,606, higher 840 |
+| | FeRx `nlopt_lbfgs` | 3.52 | 1.00 | 34 | |
+
+All MANTRA arms converge. At the start of the #256 research the default `rtr` path was about 27x (warfarin) and 23x (`mm_oral_ode`) FeRx's time (section 4's table, 61.9 and 80.1 s before #254); it is now 2.5x and 2.4x, 1.5x with `adaptive`. The `lbfgs` arm is 1.4x on warfarin and 2.6x on `mm_oral_ode`
+(its 6,606 second-order and 840 higher-order solves are the cost there). FeRx does not do the exact computation (section 4: no third-order sensitivity, a finite-difference log-determinant gradient with about 1e-4 relative noise, a quasi-Newton outer optimizer), so the remaining gap is partly a different, cheaper problem rather than a slower implementation of the same one.
+
+**Where the time goes in the `adaptive` arm** (`reports/profile_*_post256_adaptive_rtr.json`, sampled over the first 4 s of the fit, 512 and 818 samples, so good to several points): solve time by order, warfarin / `mm_oral_ode`: second 52% / 45%, higher 21% / 21%, first 17% / 23%, value 11% / 10%.
+Self time by family: tape execution 38% / 30%, other 30% / 39%, jet products 10% / 11%, solver and linear algebra 15% / 10%, allocation 7% / 11%. (`lbfgs` + adjoint for comparison, `_post256_gateA_lbfgs.json`: second 47% / 61%, higher 39% / 17%, value 13% / 22%.)
+
+**Which stage makes the solves** (`rtr_stage_solves_bench`, `reports/rtr_stage_solves_*.json`; each stage entered at every subject's converged mode, solves per subject):
+
+| stage | first | second | higher |
+|---|---|---|---|
+| warm population evaluation | | 1 | |
+| Laplace closure (gradient and Hessian) | | 2 | 1 |
+| metric: fixed-effect eta-zero | 1 | | |
+| metric: Omega | 1 | 1 | |
+| metric: residual | 1 | 1 | |
+
+The 880 / 1,340 first-order solves of the `rtr` fits are therefore the three metric blocks (one per subject each: 88 per subject over the 28 iterations of the exact warfarin fit, about three per accepted point; the one solve over three per point was not traced), which settles the attribution left open in 5.13. Entered at a converged mode, a warm evaluation costs one second-order solve per subject,
+which is what finding out that the mode is converged costs; the closure, the Omega metric and the residual metric each make one more (the closure's second is the joint pass it needs), so about **three of the four second-order solves per subject at each accepted point re-check a mode the
+trial evaluation just converged**. That is an inference from the counts, not yet confirmed by changing the code. The Omega and residual metrics also linearize at the same point (each subject's conditional mode) and each pay a first-order solve.
+
+**Upper bounds, not measurements.** On the `adaptive` arm the fits make about 8.9 second-order solves per subject per outer iteration (2,677 over 30 iterations and 10 subjects on warfarin). Removing the three re-checks takes a third of them: second-order is 45-52% of solve time, so about 15-18% of solve time.
+Sharing one first-order solve between the Omega and residual metrics takes a third of the first-order solves (17-23% of solve time): 6-8%, more if the residual block needs only predictions. Together roughly 20-25% of solve time, which would move `adaptive` from 1.5x toward 1.2x and the default `rtr` from 2.5x toward 2.0x of FeRx.
+Both are bit-identical in principle (the same modes, the same solves, fewer repeats), which a fit trace comparison would check.
+
+**Candidates, by expected gain and risk:**
+
+1. **Hand the converged modes to the closure and the metric blocks** (the re-checks above) and share the Omega/residual first-order solve. Bit-identical in principle; roughly 15-25% of solve time. The API change is an optional modes argument on the closure and the three metric functions.
+2. **Gate B, a finite-difference third-order term** (the higher-order solves are 21% of the `adaptive` arm and 17-39% of `lbfgs`): changes the objective's gradient by FeRx's documented ~1e-4 noise; the user's decision.
+3. **The jet right-hand sides** (tape execution is 30-38% of self time): slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier. Bit-identical, each a few percent at most.
+4. **The `lbfgs` + adjoint arm on `mm_oral_ode`** (2.6x, 6,606 second-order solves): the number of second-order solves per outer iteration there is the lever, not the curvature model.

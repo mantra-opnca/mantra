@@ -1,0 +1,38 @@
+{
+  "stages": [
+    {
+      "solves_by_order": {
+        "second": 10
+      },
+      "stage": "evaluate_population (warm)"
+    },
+    {
+      "solves_by_order": {
+        "higher": 10,
+        "second": 20
+      },
+      "stage": "laplace closure (gradient and Hessian)"
+    },
+    {
+      "solves_by_order": {
+        "first": 10
+      },
+      "stage": "metric: fixed-effect eta-zero"
+    },
+    {
+      "solves_by_order": {
+        "first": 10,
+        "second": 10
+      },
+      "stage": "metric: Omega"
+    },
+    {
+      "solves_by_order": {
+        "first": 10,
+        "second": 10
+      },
+      "stage": "metric: residual"
+    }
+  ],
+  "subjects": 10
+}
