@@ -1020,8 +1020,7 @@ fn fit_rtr_with_hessian_action(
     // `initial` are not quite the modes the closure's model has; the start point therefore opens no scope (an evaluation of the
     // rebuilt model did not reproduce the closure's own cold search bit for bit either). Every later point's model is itself the chart rebuild,
     // so there the evaluated and the closure model agree bit for bit.
-    let verify_modes =
-        policy.eta_predictor == EtaPredictorMode::Off && initial.population_mixture.is_none();
+    let verify_modes = initial.population_mixture.is_none();
 
     // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
     // iteration's trust-region candidate below — see the identical pattern/rationale in
@@ -1030,7 +1029,7 @@ fn fit_rtr_with_hessian_action(
         let (grad, hess, sensitivities) = full_gradient_and_hessian_with_sensitivities(
             &model,
             &active_population,
-            policy,
+            &curvature_policy,
             &coordinates,
             Some(&cache),
             Some(&mixture_cache),
@@ -1262,7 +1261,7 @@ fn fit_rtr_with_hessian_action(
                                     full_gradient_and_hessian_with_sensitivities(
                                         &model,
                                         &active_population,
-                                        policy,
+                                        &curvature_policy,
                                         &coordinates,
                                         Some(&cache),
                                         Some(&mixture_cache),

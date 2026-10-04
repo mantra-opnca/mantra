@@ -21894,8 +21894,9 @@ pub enum RtrCurvature {
     /// cases at about -39% wall time and the same optimum; on analytic kernels the cheap phase can
     /// change the path, and one start of one measured case (`warfarin_ss_prehistory`) that
     /// converges under `Exact` errors under this setting. Requires `laplace_gradient_backend`
-    /// other than `implicit-adjoint`, `eta_predictor = off` and a plan without
-    /// `population_mixture`; those combinations are rejected, not silently ignored.
+    /// other than `implicit-adjoint` and a plan without `population_mixture`; those combinations
+    /// are rejected, not silently ignored. It composes with `eta_predictor`: the sensitivity
+    /// closure then assembles the same cheap Hessian.
     Adaptive,
 }
 

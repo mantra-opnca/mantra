@@ -3,6 +3,7 @@
 
 Usage: generic_ode_verified_modes_256.py REPO_ROOT BEFORE_BIN AFTER_BIN [--repeats 3] [--tables-only] [--name verified_modes_256]
 
+--extra and --arms select what runs (the `exact` and `adaptive` arms are the only ones defined; `--extra` is appended to each).
 --name is the basename of the report and tables it writes and reads (default `verified_modes_256`); other bit-identical changes reuse this harness
 under their own name (`jet_rhs_256`, section 5.17), BEFORE_BIN and AFTER_BIN being the builds on either side of the change.
 
@@ -29,12 +30,15 @@ ap.add_argument("after", nargs="?")
 ap.add_argument("--repeats", type=int, default=3)
 ap.add_argument("--tables-only", action="store_true")
 ap.add_argument("--name", default="verified_modes_256")
+ap.add_argument("--extra", default="", help="flags appended to every arm, space separated (e.g. `--eta-predictor accepted-step`)")
+ap.add_argument("--arms", default="exact,adaptive", help="comma-separated arms to run")
 args = ap.parse_args()
 root = Path(args.root).resolve()
 rep = root / "validation/generic_ode_speed/reports"
 ODE_CASES = {"warfarin_ode_laplace", "mm_oral_ode"}
 POINTS = [0, 2]
 ARMS = {"exact": [], "adaptive": ["--rtr-curvature", "adaptive"]}
+ARMS = {k: v + args.extra.split() for k, v in ARMS.items() if k in args.arms.split(",")}
 ONE_THREAD = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 
 

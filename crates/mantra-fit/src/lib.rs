@@ -2052,8 +2052,6 @@ pub(crate) fn validate_rtr_curvature_policy(
         "only OptimizerKind::Rtr builds a trust-region Hessian from the closure"
     } else if policy.laplace_gradient_backend == LaplaceGradientBackend::ImplicitAdjoint {
         "the implicit-adjoint backend applies the Hessian matrix-free and has no dense closure Hessian to approximate"
-    } else if policy.eta_predictor != EtaPredictorMode::Off {
-        "eta_predictor runs the sensitivity closure, which always assembles the exact Hessian"
     } else if initial.population_mixture.is_some() {
         "the population_mixture closure assembles its own Hessian"
     } else {
@@ -4394,6 +4392,45 @@ mod tests {
             .any(|d| d.contains("rtr_curvature")));
     }
 
+    /// Issue #256: the IFT predictor (issue #138) now composes with `rtr_curvature = adaptive`: the sensitivity closure assembles
+    /// the same cheap Hessian, the fit reaches the optimum the adaptive fit without the predictor reaches, and it still
+    /// reports its curvature phase. (The predictor only moves where a trial's mode search starts, so the objectives agree to
+    /// the search tolerance, not bit for bit.)
+    #[test]
+    fn rtr_adaptive_curvature_composes_with_the_eta_predictor() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 100,
+            ..FitConfig::default()
+        };
+        let adaptive_policy = RuntimePolicy {
+            rtr_curvature: mantra_model::RtrCurvature::Adaptive,
+            ..RuntimePolicy::default()
+        };
+        let predictor_policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            ..adaptive_policy.clone()
+        };
+        let plain = fit_rtr(&initial, &population, &adaptive_policy, &config).unwrap();
+        let predicted = fit_rtr(&initial, &population, &predictor_policy, &config).unwrap();
+        assert!(plain.converged && predicted.converged);
+        assert!(
+            (plain.objective - predicted.objective).abs() < 1e-5,
+            "adaptive {} vs adaptive with predictor {}",
+            plain.objective,
+            predicted.objective
+        );
+        assert!(
+            predicted
+                .boundary_diagnostics
+                .iter()
+                .any(|d| d.starts_with("rtr_curvature = adaptive")),
+            "{:?}",
+            predicted.boundary_diagnostics
+        );
+    }
+
     /// Issue #256 gate A: a setting nothing would read is rejected, never silently run as `Exact`.
     #[test]
     fn rtr_adaptive_curvature_is_rejected_where_nothing_would_read_it() {
@@ -4418,11 +4455,6 @@ mod tests {
             ..adaptive.clone()
         };
         assert!(rejected(OptimizerKind::Rtr, &adjoint).contains("matrix-free"));
-        let predictor = RuntimePolicy {
-            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
-            ..adaptive.clone()
-        };
-        assert!(rejected(OptimizerKind::Rtr, &predictor).contains("eta_predictor"));
         // The default policy still fits.
         assert!(fit_with_optimizer(
             OptimizerKind::Rtr,

@@ -513,8 +513,9 @@ enum Command {
         /// consecutive accepted steps mispredict the gradient change by more than 10%; measured at about
         /// -39% wall time on the `generic_ode` benchmark cases, and one start of one analytic case that
         /// converges under `exact` errors under it (`validation/generic_ode_speed/README.md`, 5.13).
-        /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint`, with `eta_predictor`
-        /// and with `population_mixture`. Reported uncertainty always uses the exact Hessian.
+        /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint` and with
+        /// `population_mixture`; it composes with `eta_predictor`. Reported uncertainty always uses the
+        /// exact Hessian.
         #[arg(long, default_value = "exact", value_parser = ["exact", "adaptive"])]
         rtr_curvature: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
