@@ -593,6 +593,15 @@ ferx-optimizer-benchmark:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_optimizers.py .
     python3 validation/scripts/write_ferx_readme.py .
 
+# Parallel-efficiency comparison, MANTRA vs FeRx (issue #23): speedup/efficiency at 1..14 threads on the two ODE cases, per-subject
+# imbalance ceiling, and thread invariance of the final result. ~15 min; needs a quiet machine. On-demand, like ferx-optimizer-benchmark.
+ferx-parallel-benchmark:
+    cargo build --release -p mantra-cli
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_parallel_efficiency.py . --repeats 3
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_parallel_efficiency.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
 # only (issue #4's diffsol/pharmsol spike is a one-time decision record, not
 # a continuously-regenerated gate — see validation/solver-spike/README.md).

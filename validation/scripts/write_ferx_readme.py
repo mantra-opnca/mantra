@@ -126,6 +126,17 @@ if bench_path.exists():
                 cells.append("none within 1e-3 nats before the timeout")
         fastest.append(cells)
     fastest_tbl = md(["case", "MANTRA fastest converged arm within 1e-3 nats of best", "FeRx fastest converged arm within 1e-3 nats of best"], fastest)
+    gap_rows = []
+    for case in dict.fromkeys(r["case"] for r in bench["rows"] if r["case"].endswith("_ode_laplace") or r["case"].endswith("_ode")):
+        def wall(tool, opt):
+            m = [r for r in bench["rows"] if r["case"] == case and r["tool"] == tool and r["optimizer"] == opt and not r["failed"]]
+            return m[0]["wall_seconds"] if m else None
+        fx = wall("ferx", "nlopt_lbfgs")
+        for opt in ("rtr", "rtr@adaptive+predictor", "lbfgs"):
+            w = wall("mantra", opt)
+            if w and fx:
+                gap_rows.append([case, f"`{opt}`", f"{w:.2f}", f"{fx:.2f}", f"{w / fx:.2f}x"])
+    gap_tbl = md(["case", "MANTRA arm", "MANTRA raw wall s", "FeRx `nlopt_lbfgs` wall s", "MANTRA / FeRx"], gap_rows) if gap_rows else ""
     bench_section = ("\n## Optimizer comparison (single core)\n\n![Optimizer benchmark](assets/optimizer_benchmark.png)\n\n"
                      f"Protocol: {bench['protocol']['threads']} thread, median of up to {bench['protocol']['repeats']} runs (1 for the ODE case), start values from the case's declared initial point; "
                      "MANTRA runs `mantra fit --optimizer O --threads 1 --max-iterations 300 --no-uncertainty`, FeRx runs `fit` with `method = laplace`, `n_agq = 1`, the named optimizer, "
@@ -134,13 +145,54 @@ if bench_path.exists():
                      "fixed cost of a one-iteration run (startup, evaluation and report writing), FeRx's is its raw process time. Failed arms are rows, not omissions. Runs are capped at "
                      f"{bench['protocol'].get('timeout_seconds', 900)} s (the ODE cases used 180 s, because several MANTRA optimizers are known to be slow on ODEs and only the fast arms are of interest); a timeout is a recorded failure.\n\n"
                      "**Fastest converged arm per tool**\n\n" + fastest_tbl + "\n\n"
+                     "**ODE cases: raw process wall against FeRx's `nlopt_lbfgs`** (same one thread; the tables below report MANTRA net of its fixed one-iteration cost, this one does not)\n\n" + gap_tbl + "\n\n"
                      "Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. "
                      "MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). "
                      "`joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. "
-                     "On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows that this tolerance alone is worth a factor of about 2-3, not the 40-100x between the tools. "
-                     "MANTRA's `rtr` on Michaelis-Menten took about 188 s in an uncapped run, just past the 180 s cap, so it appears as a timeout there. "
+                     "On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows what that tolerance alone is worth (see the ODE gap table below). "
+                     "MANTRA's `euclidean` is the only arm that reaches the cap on the ODE cases (Michaelis-Menten). "
                      "FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. "
                      "Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.\n\n" + "\n\n".join(parts) + "\n")
+par_path = ferx / "reports/parallel_efficiency.json"
+par_section = ""
+if par_path.exists():
+    par = json.loads(par_path.read_text())
+    ptables = []
+    for case in dict.fromkeys(r["case"] for r in par["rows"]):
+        trs = []
+        for r in (x for x in par["rows"] if x["case"] == case):
+            if r["failed"]:
+                trs.append([r["tool"], f"`{r['optimizer']}`", r["threads"], "failed", "-", "-", "-", "-"])
+                continue
+            trs.append([r["tool"], f"`{r['optimizer']}`", r["threads"], f"{r['wall_seconds']:.2f}", f"{r.get('speedup', float('nan')):.2f}",
+                        f"{r.get('efficiency', float('nan')):.2f}",
+                        f"{r['karp_flatt_serial_fraction']:.3f}" if r.get("karp_flatt_serial_fraction") is not None else "-",
+                        f"{r['lpt_speedup_ceiling']:.2f}" if r.get("lpt_speedup_ceiling") is not None else "-"])
+        ptables.append(f"**`{case}`** ({par['protocol']['subjects'][case]} subjects)\n\n" +
+                       md(["tool", "optimizer", "threads", "wall s", "speedup", "efficiency", "Karp-Flatt serial fraction", "imbalance ceiling"], trs))
+    inv_rows = [[x["case"], x["tool"], f"`{x['optimizer']}`",
+                 "not comparable (an arm failed)" if not x["comparable"] else ("bit-identical" if x["bitwise_identical"] else
+                 f"differs (max |diff| {x['max_abs_difference']:.1e})" if "max_abs_difference" in x else f"differs ({x['distinct_fit_documents']} distinct fit documents)")]
+                for x in par["invariance"]]
+    heavy = []
+    for case in dict.fromkeys(r["case"] for r in par["per_subject"]):
+        for tool in ("mantra", "ferx"):
+            ps = [r["wall_seconds"] for r in par["per_subject"] if r["case"] == case and r["tool"] == tool and r["wall_seconds"]]
+            if ps:
+                heavy.append([case, tool, len(ps), f"{max(ps) / sum(ps):.3f}", f"{max(ps) / min(ps):.1f}x", f"{sum(ps):.2f}"])
+    par_section = ("\n## Parallel efficiency (MANTRA vs FeRx)\n\n![Parallel efficiency](assets/parallel_efficiency.png)\n\n"
+                   f"Protocol: threads {par['protocol']['threads']}, median of {par['protocol']['repeats']} interleaved repeats, process wall clock, start values from the case's initial point, "
+                   "the same arms and tolerances as the single-core comparison (FeRx at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`). "
+                   f"Host: {par['protocol']['host']}. Speedup is each arm's own one-thread wall over its wall at T threads; efficiency is speedup / T. "
+                   "The Karp-Flatt column is the serial fraction the observed speedup implies, `(1/S - 1/T) / (1 - 1/T)`. "
+                   "The imbalance ceiling schedules each subject's measured one-iteration cost (1 thread) onto T workers longest-first and reports `sum(cost) / makespan`: "
+                   "the speedup a perfect per-subject scheduler could reach on one parallel phase. The cohorts are small, so the ceiling, not Amdahl's law alone, bounds the speedup. "
+                   "A one-iteration cost is a proxy for the whole fit.\n\n" + "\n\n".join(ptables) + "\n\n"
+                   "**Per-subject imbalance (one iteration, 1 thread)**\n\n" +
+                   md(["case", "tool", "subjects", "heaviest subject share of total", "heaviest / lightest", "sum of per-subject wall s"], heavy) + "\n\n"
+                   "**Thread invariance of the final result.** MANTRA's fit document (timing fields removed) is compared bit for bit across the thread counts above; FeRx's objective and "
+                   "parameters are compared as observed.\n\n" + md(["case", "tool", "optimizer", "across threads " + str(par["protocol"]["threads"])], inv_rows) + "\n\n"
+                   "R parity: `bindings/r` exposes neither `rtr_curvature` nor `eta_predictor`, so the `rtr@adaptive+predictor` rows are reachable only through the CLI and the Rust API.\n")
 finds = "\n".join(f"- **`{f['id']}`** ({'; '.join(t['case'] + ': ' + ', '.join(t['points']) for t in f['targets'])}): {f['summary']}" for f in known)
 
 readme = f"""# FeRx cross-validation of `LaplaceContinuous` (issue #23)
@@ -284,7 +336,7 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, M
 
 {rej_tbl}
 
-{bench_section}
+{bench_section}{par_section}
 ## Limitations
 
 - Occasion (IOV) cases compare the per-subject quantities over the stacked latent vector (eta, kappa per occasion) and the total objective; the
