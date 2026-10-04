@@ -1,0 +1,15 @@
+{
+  "bitwise_identical_compartment_derivatives": true,
+  "compartments": 2,
+  "dynamic_ns_per_evaluation": 564.762085,
+  "evaluations_per_repeat": 200000,
+  "fixed_ns_per_evaluation": 352.381045,
+  "indexed_dynamic_ns_per_evaluation": 540.240625,
+  "indexed_fixed_ns_per_evaluation": 336.51229,
+  "issue": 256,
+  "model": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+  "repeats": 5,
+  "speedup": 1.6027027929382525,
+  "stage": "gate D, stage 2a",
+  "width": 3
+}

@@ -1,0 +1,288 @@
+{
+ "issue": 256,
+ "stage": "jet right-hand-side micro-wins",
+ "repeats": 3,
+ "all_bitwise_identical": true,
+ "rows": [
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "lbfgs",
+   "iterations": 39,
+   "final_objective": "-43.37273699217593",
+   "identical": {
+    "final_objective": true,
+    "objective_trace": true,
+    "model": true,
+    "telemetry_counts": true
+   },
+   "bitwise_identical": true,
+   "baseline_wall_s": [
+    3.26,
+    3.25,
+    3.23
+   ],
+   "new_wall_s": [
+    3.14,
+    3.09,
+    3.12
+   ],
+   "baseline_median_s": 3.25,
+   "new_median_s": 3.12,
+   "change_percent": -3.9,
+   "solve_counts": {
+    "value": [
+     3673,
+     1299909,
+     1529827,
+     111831
+    ],
+    "first": [
+     10,
+     4314,
+     33484,
+     386
+    ],
+    "second": [
+     2925,
+     461212,
+     1440,
+     145
+    ],
+    "higher": [
+     390,
+     143441,
+     204045,
+     13651
+    ],
+    "directional": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "adjoint": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "conditional_mode_directional": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "rtr",
+   "iterations": 28,
+   "final_objective": "-43.37273699009128",
+   "identical": {
+    "final_objective": true,
+    "objective_trace": true,
+    "model": true,
+    "telemetry_counts": true
+   },
+   "bitwise_identical": true,
+   "baseline_wall_s": [
+    5.21,
+    5.27,
+    5.24
+   ],
+   "new_wall_s": [
+    5.15,
+    5.29,
+    5.15
+   ],
+   "baseline_median_s": 5.24,
+   "new_median_s": 5.15,
+   "change_percent": -1.8,
+   "solve_counts": {
+    "value": [
+     1926,
+     685651,
+     807662,
+     59316
+    ],
+    "first": [
+     600,
+     261989,
+     2037675,
+     23564
+    ],
+    "second": [
+     1741,
+     272956,
+     0,
+     0
+    ],
+    "higher": [
+     290,
+     115327,
+     176192,
+     10893
+    ],
+    "directional": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "adjoint": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "conditional_mode_directional": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "lbfgs",
+   "iterations": 42,
+   "final_objective": "-59.478749612901126",
+   "identical": {
+    "final_objective": true,
+    "objective_trace": true,
+    "model": true,
+    "telemetry_counts": true
+   },
+   "bitwise_identical": true,
+   "baseline_wall_s": [
+    9.11,
+    9.13,
+    9.19
+   ],
+   "new_wall_s": [
+    8.65,
+    8.64,
+    8.66
+   ],
+   "baseline_median_s": 9.13,
+   "new_median_s": 8.65,
+   "change_percent": -5.3,
+   "solve_counts": {
+    "value": [
+     8323,
+     3950573,
+     4857533,
+     316907
+    ],
+    "first": [
+     20,
+     11776,
+     94280,
+     870
+    ],
+    "second": [
+     6606,
+     1963241,
+     51138,
+     5389
+    ],
+    "higher": [
+     840,
+     399379,
+     541847,
+     34970
+    ],
+    "directional": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "adjoint": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "conditional_mode_directional": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "rtr",
+   "iterations": 21,
+   "final_objective": "-59.4788127158491",
+   "identical": {
+    "final_objective": true,
+    "objective_trace": true,
+    "model": true,
+    "telemetry_counts": true
+   },
+   "bitwise_identical": true,
+   "baseline_wall_s": [
+    7.79,
+    7.8,
+    7.8
+   ],
+   "new_wall_s": [
+    7.58,
+    7.51,
+    7.51
+   ],
+   "baseline_median_s": 7.8,
+   "new_median_s": 7.51,
+   "change_percent": -3.8,
+   "solve_counts": {
+    "value": [
+     3794,
+     1758524,
+     2157323,
+     138460
+    ],
+    "first": [
+     920,
+     546146,
+     4377970,
+     40604
+    ],
+    "second": [
+     2973,
+     526336,
+     0,
+     0
+    ],
+    "higher": [
+     440,
+     241412,
+     343329,
+     23446
+    ],
+    "directional": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "adjoint": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "conditional_mode_directional": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

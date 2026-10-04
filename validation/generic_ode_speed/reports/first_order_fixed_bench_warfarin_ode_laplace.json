@@ -1,0 +1,26 @@
+{
+  "compartments": 2,
+  "evaluations_per_repeat": 200000,
+  "issue": 256,
+  "model": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+  "repeats": 5,
+  "stage": "jet right-hand-side micro-wins, first-order tape pass",
+  "widths": [
+    {
+      "bitwise_identical_carriers": true,
+      "fixed_indexed_ns": 55.220625,
+      "fixed_map_ns": 98.72083,
+      "forward_value_indexed_ns": 264.041045,
+      "forward_value_map_ns": 287.2175,
+      "width": 1
+    },
+    {
+      "bitwise_identical_carriers": true,
+      "fixed_indexed_ns": 224.61875,
+      "fixed_map_ns": 251.841875,
+      "forward_value_indexed_ns": 298.91146,
+      "forward_value_map_ns": 323.688335,
+      "width": 8
+    }
+  ]
+}

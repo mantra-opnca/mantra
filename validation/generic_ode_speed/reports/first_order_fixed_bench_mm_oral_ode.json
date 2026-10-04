@@ -1,0 +1,26 @@
+{
+  "compartments": 2,
+  "evaluations_per_repeat": 200000,
+  "issue": 256,
+  "model": "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+  "repeats": 5,
+  "stage": "jet right-hand-side micro-wins, first-order tape pass",
+  "widths": [
+    {
+      "bitwise_identical_carriers": true,
+      "fixed_indexed_ns": 50.278335,
+      "fixed_map_ns": 96.09354,
+      "forward_value_indexed_ns": 236.968125,
+      "forward_value_map_ns": 254.629375,
+      "width": 1
+    },
+    {
+      "bitwise_identical_carriers": true,
+      "fixed_indexed_ns": 208.31417,
+      "fixed_map_ns": 230.994375,
+      "forward_value_indexed_ns": 280.59104,
+      "forward_value_map_ns": 293.08417,
+      "width": 8
+    }
+  ]
+}

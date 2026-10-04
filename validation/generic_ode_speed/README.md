@@ -1536,7 +1536,7 @@ Both are bit-identical in principle (the same modes, the same solves, fewer repe
 
 1. **Hand the converged modes to the closure and the metric blocks** (the re-checks above) and share the Omega/residual first-order solve. Bit-identical in principle; roughly 15-25% of solve time. The API change is an optional modes argument on the closure and the three metric functions.
 2. **Gate B, a finite-difference third-order term** (the higher-order solves are 21% of the `adaptive` arm and 17-39% of `lbfgs`): changes the objective's gradient by FeRx's documented ~1e-4 noise; the user's decision. Measured in 5.16: not built.
-3. **The jet right-hand sides** (tape execution is 30-38% of self time): slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier. Bit-identical, each a few percent at most.
+3. **The jet right-hand sides** (tape execution is 30-38% of self time): slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier. Bit-identical, each a few percent at most. Landed in 5.17 (two of three; -3% exact, -5% `adaptive`).
 4. **The `lbfgs` + adjoint arm on `mm_oral_ode`** (2.6x, 6,606 second-order solves): the number of second-order solves per outer iteration there is the lever, not the curvature model.
 
 ### 5.15 The converged modes handed to the closure and the metric blocks (issue #256)
@@ -1597,3 +1597,41 @@ Why a second-order solve is so much cheaper than a third-order one is not measur
 get a cheaper way to be perturbed in the fixed-effect seeds, the exact-versus-difference gap is not what stands in the way.
 
 **Not done.** No fit was run with a finite-difference gradient; `lbfgs` + adjoint (partial `dH/dtheta`, `dH/deta`, 5-23% of solve time) was not measured; the bench ran at the benchmark start point only, not at fitted optima; the engine entry that avoids plan rebuilds was not built; `just check-heavy` and `just validation` were not run.
+
+### 5.17 The jet right-hand sides: indexed leaves and a stack first-order carrier (issue #256)
+
+Candidate 3 of 5.14, two of its three items landed (commit `0211d8f3`), **bit-identical**; the third was not built.
+
+* **Indexed leaves.** A tape's `Fixed` / `RandomEffect` / `State` ops used to look their value up in an id-keyed `BTreeMap` per op per call (a string comparison each). Each op now also carries its leaf's index, `ExecutableModelPlan::ode_tape_leaf_ids` lists the ids in that order, and `ode_tape_forward_indexed` takes the leaves as slices. The map entry stays (about 20 cold call sites use it) and reads the same value for the same op, so nothing about the arithmetic changes. Used by the fixed-width second-order right-hand side (`FixedWidthRhs`) and by the first-order sensitivity pass below. A leaf the caller does not supply is the same `unresolved ...` error. (The leaf numbering is done after lowering, not during it: a first version counted at push time and was wrong for a `select`'s branches, which `indexed_tape_entry_matches_the_map_entry_and_reports_a_missing_leaf_the_same_way` caught.)
+* **A stack first-order carrier.** `FirstOrderFixed<W>` mirrors `ForwardValue`'s operations with the derivatives in `[f64; W]`. It runs `FirstOrderSensColumns`' one tape pass per distinct state (width `n + d` = 8 on both cases, the pass stage 3 made the hot first-order tape work). Widths 2 to 12 are instantiated; a wider pass, or a tape with a `sin` / `cos` / `tan` op, stays on `ForwardValue`. The reason for the trigonometry exception is a finding worth keeping: `sin_outer` returns `[sin x, cos x, ...]` from one function, and when the optimizer inlines it into a carrier the result can differ from the stand-alone `sin` by one unit in the last place (macOS libm, `x = 0.6690603093755458`). `FirstOrderFixed` therefore computes its own sine and cosine as separate calls, and the guard keeps a trigonometric tape on the carrier whose bits every other path is held to. The `ForwardValue`, `SecondOrderDual` and `SecondOrderFixed` paths are unchanged.
+
+`generic_ode_jet_rhs_256.py` rebuilds `reports/jet_rhs_256_tables.md` and `jet_rhs_256.png` from the committed reports (`first_order_fixed_bench_<case>.json`, `fixed_jet_tape_bench_indexed_<case>.json`, `jet_rhs_AC_256.json`, `jet_rhs_256_invariance.json`).
+
+![jet right-hand sides: one tape pass and whole fits](jet_rhs_256.png)
+
+**One tape pass** (best of 5, one thread, ns; `first_order_fixed_bench`, `fixed_jet_tape_bench`):
+
+| case | pass | before | after | |
+|---|---|---|---|---|
+| warfarin_ode_laplace | first order, width 8 (the hot one) | 324 | 225 | 1.44x |
+| mm_oral_ode | first order, width 8 | 293 | 208 | 1.41x |
+| warfarin_ode_laplace | first order, width 1 (the `J s` fallback) | 287 | 55 | 5.2x |
+| mm_oral_ode | first order, width 1 | 255 | 50 | 5.1x |
+| warfarin_ode_laplace | second order, width 3 (already stack-resident; indexed leaves only) | 352 | 337 | 1.05x |
+| mm_oral_ode | second order, width 2 | 218 | 207 | 1.05x |
+
+The width-1 pass is the fallback for a direction that is not a unit vector, which stage 4 made rare, so its 5x is not what moves the fits.
+
+**Fits** (`generic_ode_verified_modes_256.py --name jet_rhs_AC_256`: before is `0211d8f3^`, after is `0211d8f3`; every case `rtr` can fit, start points 0 and 2, exact and `adaptive`; median of 3 on the two `generic_ode` cases):
+
+* **Bit-identical: the whole objective trace and the fitted model on 81 of 81 combinations, and solver counts per order equal** (in the table below, and `jet_rhs_256_invariance.json` for `lbfgs` and `rtr` from the start point: objective and gradient traces, fitted model and telemetry counts all identical).
+* Wall: exact arm 28.5 s to 27.5 s (-3%), `adaptive` arm 16.2 s to 15.3 s (-5%) over 4 fits each; per case -3% to -6% (warfarin) and -4% to -6% (`mm_oral_ode`). `lbfgs` from the start point: -3.9% and -5.3%.
+* A fit with `--threads 1` and `--threads 4` (warfarin, `rtr`) gives the same objective trace bit for bit.
+
+(Full tables in `reports/jet_rhs_256_tables.md`.)
+
+**Not built: `compose_scalar_owned`.** It is 5% (`rtr`) to 12% (`adaptive`, `mm_oral_ode`) of the *jet product* time in the post-256 profiles, and the product kernel is 10-36% of self time, so the whole function is at most about 1-2% of wall before any improvement of it. Saving even a third of it would be about half a percent, so it was left alone; it was not benchmarked separately (this is a bound from the profile shares, not a measurement).
+
+**Against the bar.** The plan's bar was at least 3% of wall on the `adaptive` arm of both cases or on default `rtr`: met on `adaptive` (-3% to -6% per fit) and, narrowly, on default `rtr` (exact arm -3% to -4% per fit in the table above; -1.8% and -3.8% in the single start-point runs of `jet_rhs_256_invariance.json`). The gap to FeRx's medians (2.33 s, 3.52 s; a different session, so indicative) moves from about 2.3x / 2.2x to about 2.2x / 2.1x for the exact arm and from 1.2x / 1.3x to about 1.1x / 1.2x for `adaptive`.
+
+**Not done.** `just check-heavy` and `just validation` were not run (the owed `check-heavy` from earlier #256 work is still owed). Slot numbering of leaves inside a `select` branch is covered by one unit test on the categorical-condition model, not by a fit.
