@@ -574,6 +574,7 @@ ferx-fixed-point:
     cargo build --release -p mantra-api --example ferx_fixed_point
     cd validation/ferx/harness && cargo build --release
     python3 validation/scripts/run_ferx_fixed_point.py . $(ls validation/ferx/cases)
+    python3 validation/scripts/iov_gradient_diagnostic.py .
     python3 validation/scripts/mm_ode_oracle.py .
     python3 validation/scripts/agq_audit.py .
     python3 validation/scripts/bloq_oracle.py .
@@ -582,6 +583,38 @@ ferx-fixed-point:
     python3 validation/scripts/verify_ferx_report.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
+# Simulation-estimation calibration, MANTRA vs FeRx (issue #23): 5 scenarios x 250 replicates x 2 data generators x 2 fitters
+# (5000 fits; ~1 h with 12 single-thread workers). Rows are immutable and resumable; the summary is recomputed from them and verified
+# independently. On-demand, like ferx-fixed-point. Needs the FeRx harness build (nightly, native nlopt).
+ferx-calibration:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/ferx_simulate_ode_check.py .
+    python3 validation/scripts/run_ferx_calibration.py . --replicates 250 --workers 12
+    python3 validation/scripts/summarize_ferx_calibration.py .
+    python3 validation/scripts/verify_ferx_calibration.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
+# Shared multi-start grid, MANTRA vs FeRx (issue #23): 20 shared starts per case, every run kept and classified. On-demand.
+ferx-multistart:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_multistart.py . --starts 20 --workers 12
+    python3 validation/scripts/verify_ferx_stage2_reports.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
+    python3 validation/scripts/write_ferx_readme.py .
+
+# Tier 7 scaling (subjects, observations, dose records, threads), MANTRA vs FeRx (issue #23), with peak RSS. Timing run: nothing else may
+# be running. ~30-60 min. On-demand.
+ferx-scaling:
+    cargo build --release -p mantra-cli -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/bench_ferx_scaling.py . --repeats 3
+    python3 validation/scripts/verify_ferx_stage2_reports.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_ferx_calibration_scaling.py .
     python3 validation/scripts/write_ferx_readme.py .
 
 # Single-core optimizer comparison, MANTRA vs FeRx (issue #23): wall time, iterations, final objective re-scored by

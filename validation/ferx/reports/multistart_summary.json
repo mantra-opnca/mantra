@@ -1,0 +1,140 @@
+{
+ "schema": "mantra.ferx-multistart/v1",
+ "starts": 20,
+ "seed": 20261004,
+ "grid": "fixed effects and residual SDs x log-uniform [1/3, 3]; Omega and Omega_iov diagonals x log-uniform [1/5, 5]; off-diagonals 0",
+ "thresholds_nats": {
+  "best": 0.01,
+  "worse_mode": 0.1
+ },
+ "cells": [
+  {
+   "case": "mm_oral_ode",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs",
+   "n": 20,
+   "outcomes": {
+    "best": 20
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 8.875192999999996
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs+native_n_starts_20",
+   "n": 1,
+   "outcomes": {
+    "best": 1
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 105.77548429200002
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "mantra",
+   "optimizer": "lbfgs",
+   "n": 20,
+   "outcomes": {
+    "not_converged": 4,
+    "failed": 8,
+    "worse_mode": 4,
+    "best": 4
+   },
+   "best_fraction": 0.2,
+   "median_wall_seconds": 26.268829874999994
+  },
+  {
+   "case": "mm_oral_ode",
+   "tool": "mantra",
+   "optimizer": "rtr",
+   "n": 20,
+   "outcomes": {
+    "best": 15,
+    "failed": 5
+   },
+   "best_fraction": 0.75,
+   "median_wall_seconds": 16.843354707999993
+  },
+  {
+   "case": "warfarin_iov",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs",
+   "n": 20,
+   "outcomes": {
+    "best": 14,
+    "near_best": 2,
+    "worse_mode": 4
+   },
+   "best_fraction": 0.7,
+   "median_wall_seconds": 5.8417918329999985
+  },
+  {
+   "case": "warfarin_iov",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs+native_n_starts_20",
+   "n": 1,
+   "outcomes": {
+    "best": 1
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 99.4866345
+  },
+  {
+   "case": "warfarin_iov",
+   "tool": "mantra",
+   "optimizer": "fit-occasion",
+   "n": 20,
+   "outcomes": {
+    "best": 20
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 4.7073554999999985
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs",
+   "n": 20,
+   "outcomes": {
+    "best": 20
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 0.28785529100000007
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "ferx",
+   "optimizer": "nlopt_lbfgs+native_n_starts_20",
+   "n": 1,
+   "outcomes": {
+    "best": 1
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 4.623292375
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "mantra",
+   "optimizer": "lbfgs",
+   "n": 20,
+   "outcomes": {
+    "not_converged": 1,
+    "best": 19
+   },
+   "best_fraction": 0.95,
+   "median_wall_seconds": 0.799631583
+  },
+  {
+   "case": "warfarin_laplace",
+   "tool": "mantra",
+   "optimizer": "rtr",
+   "n": 20,
+   "outcomes": {
+    "best": 20
+   },
+   "best_fraction": 1.0,
+   "median_wall_seconds": 0.569645291
+  }
+ ]
+}

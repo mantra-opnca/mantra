@@ -1,0 +1,17 @@
+{
+ "scenario": "warfarin_bloq_f25",
+ "case": "warfarin_bloq_f25",
+ "replicates": 250,
+ "seed": 20261004,
+ "workers": 12,
+ "fitters": {
+  "mantra": "fit rtr ",
+  "ferx": "nlopt_lbfgs"
+ },
+ "truth_point": "init_eta0",
+ "start_point": "perturbed_eta0",
+ "lloq": 3.7865,
+ "standard_errors": true,
+ "wrong_mode_threshold_nats": 0.1,
+ "host": "arm64 Darwin"
+}
