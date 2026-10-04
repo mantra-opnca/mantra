@@ -775,7 +775,7 @@ the end. Same optimum where the fit converges; much slower everywhere.
 * **Gate A, a cheaper curvature model for `rtr`** (measured in section 5.13: -39% wall on the `generic_ode` cases, not safe as a default without a guard): `rtr` spends 24-30% of its solve time in 880 / 1,340 first-order
   solves and 32-40% in 290 / 440 higher-order solves, against 10 / 20 first-order solves for `lbfgs`; removing the
   higher-order work entirely would save at most that 32-40% at a fixed iteration count, which cannot be predicted.
-* **Gate B, a finite-difference third-order term:** bounded above by the higher-order shares of 5.4, and it would trade the exact
+* **Gate B, a finite-difference third-order term** (measured in section 5.16: accurate to the solver-noise floor, but it only reaches 0.51-0.65x of the jet's cost, so it is not built): bounded above by the higher-order shares of 5.4, and it would trade the exact
   `d log|H|/dx` for FeRx's documented ~1e-4 relative noise. At the `lbfgs` + adjoint arm that is at most 23% / 5% of solve time.
 * **Gate C, the derivative-slot tolerance** of 5.2: -24% to -31% of default-path wall time inside the objective gate on
   both cases. **Decided: landed as a relative `deriv_atol_factor`, default 100** (section 5.12: 1e3 failed the oracle error table, so the default is 1e2; the `lbfgs` caveat is recorded there).
@@ -1535,7 +1535,7 @@ Both are bit-identical in principle (the same modes, the same solves, fewer repe
 **Candidates, by expected gain and risk:**
 
 1. **Hand the converged modes to the closure and the metric blocks** (the re-checks above) and share the Omega/residual first-order solve. Bit-identical in principle; roughly 15-25% of solve time. The API change is an optional modes argument on the closure and the three metric functions.
-2. **Gate B, a finite-difference third-order term** (the higher-order solves are 21% of the `adaptive` arm and 17-39% of `lbfgs`): changes the objective's gradient by FeRx's documented ~1e-4 noise; the user's decision.
+2. **Gate B, a finite-difference third-order term** (the higher-order solves are 21% of the `adaptive` arm and 17-39% of `lbfgs`): changes the objective's gradient by FeRx's documented ~1e-4 noise; the user's decision. Measured in 5.16: not built.
 3. **The jet right-hand sides** (tape execution is 30-38% of self time): slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier. Bit-identical, each a few percent at most.
 4. **The `lbfgs` + adjoint arm on `mm_oral_ode`** (2.6x, 6,606 second-order solves): the number of second-order solves per outer iteration there is the lever, not the curvature model.
 
@@ -1561,3 +1561,39 @@ Tests: `verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_reall
 
 **What is left** (5.14's list, minus candidate 1): the higher-order solves (gate B, a finite-difference third-order term: the user's call), the jet right-hand sides (tape execution is 30-38% of self time; slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier, each a few percent), and the remaining per-iteration solves nothing re-uses:
 the trial evaluation's mode search, the joint passes, and the fixed-effect eta-zero metric's first-order solve (a different linearization point, so not shareable).
+
+### 5.16 Gate B: a finite-difference third-order term, measured (issue #256)
+
+**What is replaced.** In the exact closure (`laplace_closure_without_omega_reads`) the log-determinant gradient is `0.5 tr(H^-1 dH/dtheta_c)` with
+`dH/dtheta_c = d3[eta,eta,theta_c] + sum_m d3[eta,eta,eta_m] x_mc`, where `x = d eta_hat / d theta` comes from the second-order pass. That is the derivative of the eta-Hessian `H`
+along the direction `(e_c, x_c)`, so it can be had from eta-only second-order solves at `(eta_hat +- h x_c, theta_c +- h)` instead of the Gradient-graded third-order jet (the jet is only used in `rtr`'s adaptive pre-switch phase; the exact phase needs the fourth-order jet regardless,
+and the `lbfgs` + adjoint arm has its own consumer, not measured here). `fd_third_order_bench` (`crates/mantra-api/examples`) does it at every subject's converged mode at the benchmark start point (one thread, best of 5), for every free fixed and residual coordinate, with plan rebuilds
+(`with_fixed_coordinates` / `with_residual_log_coordinates` then `with_covariates`) counted in the time. Reports: `reports/fd_third_order_<case>.json`; tables `reports/fd_third_order_256_tables.md`; plot `fd_third_order_256.png`;
+script `validation/scripts/generic_ode_fd_third_order_256.py` (no arguments beyond the root rebuilds both from the reports).
+
+![fd third order](fd_third_order_256.png)
+
+**Accuracy is not the obstacle.** The central difference matches the exact jet's log-determinant gradient to about **7e-9 to 9e-9 (warfarin) and 1.3e-8 (`mm_oral_ode`) of the closure gradient norm** for every step from 1e-4 down to 1e-7 (worst single subject and coordinate: up to 1.8e-7 and 8.3e-6 absolute);
+below that it is the floor set by the jet's own solver-tolerance difference from the second-order solves, not finite-difference noise (the error is flat in `h`). The forward difference reaches the same floor at `h = 1e-7` (2.4e-8 and 1.3e-8 of the closure gradient norm) and on warfarin loses an order of magnitude at 1e-6.
+This is three to four orders of magnitude below the ~1e-4 relative noise that FeRx's documented finite difference carries (section 4); the noise-versus-optimizer question the plan raised (gradient noise against `rtr`'s convergence test) does not arise at this accuracy, though no fit was run with it.
+
+**Cost is.** One eta-only second-order solve costs 0.41 ms per subject (warfarin) and 0.30 ms (`mm_oral_ode`) against 3.09 and 2.94 ms for the Gradient-graded jet, so a central difference over the free coordinates (4 and 5, hence 8 and 10 solves) costs about as much as the jet before any plan rebuild:
+
+| case | jet ms/subject | central FD | central, solves only | forward FD | forward, solves only |
+|---|---|---|---|---|---|
+| warfarin_ode_laplace | 3.09 | 1.31x | 1.09x | 0.65x | 0.54x |
+| mm_oral_ode | 2.94 | 1.32x | 1.01x | 0.65x | 0.51x |
+
+Plan rebuilds are 17% (warfarin) and 23% (`mm_oral_ode`) of the central difference (86 us per rebuild on warfarin: 0.85 of a solve; 1.5 solves on `mm_oral_ode`). The plan's go bar was a finite-difference time of at most 0.5x the jet on both cases; the central difference misses it by more than 2x, and the best variant, a forward difference at `h = 1e-7` with the rebuilds engineered away
+(an engine entry that shifts the fixed-effect seeds instead of recompiling the plan, not built), would sit at 0.51-0.54x, at the bar and on the edge of its accuracy floor.
+
+**The exact directional alternative is worse.** A jet over `[t; eps_1..eps_q]` seeded with the direction `(e_c, x_c)` (`experiments/gate_b_directional_jet.patch`, applies to a6087aa2: `seed_joint_third_order_narrow_direction`, an engine wrapper, and `directional_jet_price_bench`) carries `dH/dtheta_c` in its `(eps_k, eps_l, t)` slots at `q + 1` variables instead of `p + r + q`,
+and agrees with the full jet's contracted slots to 1.4e-7 relative (solver tolerance; checked at the prediction level at every subject's mode). It needs one solve per free coordinate, and it costs **2.74x (warfarin) and 2.99x (`mm_oral_ode`) the one shared jet** at the same prediction level (2.07 and 1.73 ms per direction against 3.03 and 2.89 ms
+for the full jet). A third-order jet's cost is therefore dominated by the solve itself and not by its derivative-slot count: cutting the variables from 7-8 to 4 saves a third to two fifths of a jet, which does not pay for four or five solves. An exact approach cannot beat the shared jet by narrowing it.
+Why a second-order solve is so much cheaper than a third-order one is not measured; the second-order path uses the `Auto` stepper (tsit45 with a `bdf` fallback, #251) while the higher-order path stays on `bdf`, which may be most of it.
+
+**Verdict (no production change).** What a finite-difference third-order term can save is the jet's share of an `rtr` fit's wall time times at most about 0.46-0.49 (forward difference, rebuilds avoided), and that share is the higher-order solves' 21% of the `adaptive` arm only before its switch and not at all in the exact arm (upper bound, not measured as a fit):
+**about 5-10% of the `adaptive` arm and nothing on the default `rtr` path**, for a gradient that is no longer the exact one, a new engine entry and an explicit-rejection matrix. That is below the bar the plan set (at least 5% wall for a landing, a time at most 0.5x the jet), so nothing was built beyond the measurement. The accuracy result is the useful one: should the higher-order path ever get cheaper per solve, or the second-order path
+get a cheaper way to be perturbed in the fixed-effect seeds, the exact-versus-difference gap is not what stands in the way.
+
+**Not done.** No fit was run with a finite-difference gradient; `lbfgs` + adjoint (partial `dH/dtheta`, `dH/deta`, 5-23% of solve time) was not measured; the bench ran at the benchmark start point only, not at fitted optima; the engine entry that avoids plan rebuilds was not built; `just check-heavy` and `just validation` were not run.

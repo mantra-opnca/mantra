@@ -1,0 +1,260 @@
+diff --git a/crates/mantra-api/examples/directional_jet_price_bench.rs b/crates/mantra-api/examples/directional_jet_price_bench.rs
+new file mode 100644
+index 00000000..03546d97
+--- /dev/null
++++ b/crates/mantra-api/examples/directional_jet_price_bench.rs
+@@ -0,0 +1,141 @@
++//! Issue #256, gate B: what an exact directional third-order jet would cost (pricing experiment, applies with its patch only).
++//!
++//! Usage: directional_jet_price_bench MODEL EVENTS [--repeats 3] [--output report.json]
++//!
++//! `dH/dtheta_c` is the third derivative contracted with the direction `v_c = (e_c, x_c)`. A jet over `[t; eps_1..eps_q]` seeded with that direction
++//! (`seed_joint_third_order_narrow_direction`) carries it in its `(eps_k, eps_l, t)` slots, at `q + 1` variables instead of `p + r + q`, but needs one
++//! solve per free coordinate. This times the sum of those solves against the one Gradient-graded `[fixed; eta]` jet the closure uses, at the
++//! prediction level (the ODE solve and jet algebra, no likelihood), and checks the narrow slots against the full jet's contracted slots.
++
++use std::fs;
++use std::time::Instant;
++
++use mantra_data::{compile_event_document, load_event_document};
++use mantra_engine::covariates::resolve_subject_covariates;
++use mantra_engine::{
++    narrow_direction_third_order_jet_for_pricing, simulate_subject_with_joint_third_order_sensitivities,
++};
++use mantra_information::subject_laplace_implicit_function_theorem_closure;
++use mantra_model::{load_model_package, GradingPolicy, RuntimePolicy};
++use serde_json::json;
++
++fn best_of<F: FnMut()>(repeats: usize, mut f: F) -> f64 {
++    let mut best = f64::INFINITY;
++    for _ in 0..repeats {
++        let start = Instant::now();
++        f();
++        best = best.min(start.elapsed().as_secs_f64() * 1e3);
++    }
++    best
++}
++
++fn main() {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    assert!(args.len() >= 2, "usage: directional_jet_price_bench MODEL EVENTS [--repeats N] [--output FILE]");
++    let flag = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
++    let repeats: usize = flag("--repeats").map_or(3, |v| v.parse().expect("--repeats"));
++    let plan = load_model_package(&fs::read(&args[0]).expect("read model"))
++        .expect("load model package")
++        .package
++        .compile()
++        .expect("compile model package");
++    let document = load_event_document(&fs::read(&args[1]).expect("read events")).expect("load events").document;
++    let population = compile_event_document(&document).expect("compile events");
++    let policy = RuntimePolicy::default();
++    let p_full = plan.fixed_parameter_ids.len();
++    let mut positions = plan.free_fixed_indices();
++    positions.extend(plan.free_residual_indices().into_iter().map(|i| p_full + i));
++    let free_len = positions.len();
++
++    let (mut total_full, mut total_narrow, mut worst) = (0.0, 0.0, 0.0_f64);
++    let mut rows = Vec::new();
++    for subject in &population.subjects {
++        let closure = subject_laplace_implicit_function_theorem_closure(&plan, subject, &policy).expect("closure");
++        let eta = closure.eta_hat.clone();
++        let q = eta.len();
++        let subject_plan = plan
++            .with_covariates(&resolve_subject_covariates(subject))
++            .expect("bind subject covariates");
++        let full = || {
++            simulate_subject_with_joint_third_order_sensitivities(
++                &subject_plan,
++                subject,
++                &eta,
++                GradingPolicy::Gradient,
++                policy.generic_ode_solver,
++            )
++            .expect("full jet")
++        };
++        let narrow = |c: usize| {
++            let mut v = vec![0.0; p_full];
++            if positions[c] < p_full {
++                v[positions[c]] = 1.0;
++            }
++            let x: Vec<f64> = (0..q).map(|m| closure.eta_theta_sensitivity[m][c]).collect();
++            narrow_direction_third_order_jet_for_pricing(&subject_plan, subject, &eta, &v, &x, policy.generic_ode_solver)
++                .expect("narrow jet")
++        };
++        // Correctness of what is being priced: the narrow (eps_k, eps_l, t) slot against the full jet contracted with (v, x).
++        let reference = full();
++        let mut subject_worst = 0.0_f64;
++        let mut scale = 0.0_f64;
++        for c in 0..free_len {
++            let narrowed = narrow(c);
++            assert_eq!(narrowed.len(), reference.len());
++            for (record, (_, dual)) in narrowed.iter().enumerate() {
++                let full_dual = &reference[record].dual;
++                for k in 0..q {
++                    for l in 0..q {
++                        let mut expected: f64 = (0..q)
++                            .map(|m| full_dual.d3[[p_full + k, p_full + l, p_full + m]] * closure.eta_theta_sensitivity[m][c])
++                            .sum();
++                        if positions[c] < p_full {
++                            expected += full_dual.d3[[p_full + k, p_full + l, positions[c]]];
++                        }
++                        let got = dual.d3[[1 + k, 1 + l, 0]];
++                        subject_worst = subject_worst.max((got - expected).abs());
++                        scale = scale.max(expected.abs());
++                    }
++                }
++            }
++        }
++        let relative = subject_worst / scale.max(1e-300);
++        worst = worst.max(relative);
++        let full_ms = best_of(repeats, || {
++            full();
++        });
++        let per_direction: Vec<f64> = (0..free_len)
++            .map(|c| {
++                best_of(repeats, || {
++                    narrow(c);
++                })
++            })
++            .collect();
++        let narrow_ms: f64 = per_direction.iter().sum();
++        total_full += full_ms;
++        total_narrow += narrow_ms;
++        rows.push(json!({
++            "subject": subject.subject.0,
++            "q": q,
++            "full_gradient_graded_jet_ms": full_ms,
++            "narrow_directions_ms": per_direction,
++            "narrow_total_ms": narrow_ms,
++            "slot_error_relative": relative,
++        }));
++    }
++    let report = json!({
++        "subjects": rows.len(),
++        "repeats": repeats,
++        "free_theta_len": free_len,
++        "total_full_gradient_graded_jet_ms": total_full,
++        "total_narrow_directional_ms": total_narrow,
++        "narrow_over_full": total_narrow / total_full,
++        "worst_slot_error_relative": worst,
++        "rows": rows,
++    });
++    let text = serde_json::to_string_pretty(&report).unwrap();
++    match flag("--output") {
++        Some(path) => fs::write(path, text).expect("write report"),
++        None => println!("{text}"),
++    }
++}
+diff --git a/crates/mantra-engine/src/lib.rs b/crates/mantra-engine/src/lib.rs
+index b1e7f9b0..3257c3f1 100644
+--- a/crates/mantra-engine/src/lib.rs
++++ b/crates/mantra-engine/src/lib.rs
+@@ -4027,6 +4027,26 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
+     )
+ }
+ 
++/// Issue #256 gate B pricing experiment (generic_ode only): one narrow directional third-order jet, variables `[t; eps]`.
++pub fn narrow_direction_third_order_jet_for_pricing(
++    model: &ExecutableModelPlan,
++    subject: &SubjectEvents,
++    eta: &[f64],
++    fixed_direction: &[f64],
++    eta_tangent: &[f64],
++    generic_ode_solver: GenericOdeSolverPolicy,
++) -> Result<Vec<(Prediction, HigherOrderDual)>> {
++    let (fixed, random) =
++        model.seed_joint_third_order_narrow_direction(eta, fixed_direction, eta_tangent);
++    ode::simulate_subject_ode_forward_higher_order(
++        model,
++        subject,
++        &fixed,
++        &random,
++        generic_ode_solver,
++    )
++}
++
+ /// Third-order-only sibling used by the implicit-adjoint Laplace gradient. It deliberately omits
+ /// fourth-order storage and ODE augmentation because a gradient of the Laplace log-determinant
+ /// needs third derivatives, while fourth derivatives are required only by its Hessian.
+diff --git a/crates/mantra-model/src/seeding.rs b/crates/mantra-model/src/seeding.rs
+index 9445d8af..c31922c4 100644
+--- a/crates/mantra-model/src/seeding.rs
++++ b/crates/mantra-model/src/seeding.rs
+@@ -675,4 +675,77 @@ impl ExecutableModelPlan {
+             .collect();
+         (fixed, random)
+     }
++
++    /// Issue #256 gate B pricing experiment: the narrow directional third-order seeds. Variables are `[t; eps_1..eps_q]`
++    /// (dimension `q + 1`, `theta_count = 1`, `GradingPolicy::Gradient`): every fixed effect moves along `fixed_direction` in `t`, and
++    /// every eta moves along `eta_tangent` in `t`, so the `(eps_k, eps_l, t)` slot of any quantity built from them is its third
++    /// derivative contracted with the direction `(fixed_direction, eta_tangent)`.
++    pub fn seed_joint_third_order_narrow_direction(
++        &self,
++        eta: &[f64],
++        fixed_direction: &[f64],
++        eta_tangent: &[f64],
++    ) -> (
++        BTreeMap<SemanticId, HigherOrderDual>,
++        BTreeMap<SemanticId, HigherOrderDual>,
++    ) {
++        let p = self.fixed_parameter_ids.len();
++        let q = self.eta_ids.len();
++        let dimension = q + 1;
++        let policy = GradingPolicy::Gradient;
++        let mut fixed: BTreeMap<SemanticId, HigherOrderDual> = self
++            .model
++            .parameters
++            .iter()
++            .map(|parameter| {
++                let dual = match self
++                    .fixed_parameter_ids
++                    .iter()
++                    .position(|id| *id == parameter.id)
++                {
++                    Some(index) if fixed_direction[index] != 0.0 => {
++                        let (d1, d2, d3, d4) =
++                            parameter.domain.coordinate_derivatives(parameter.value);
++                        let s = self.chart_scale.as_ref().map_or(1.0, |scale| scale[index]);
++                        let v = fixed_direction[index];
++                        HigherOrderDual::seeded_coordinate_through_order(
++                            parameter.value,
++                            dimension,
++                            3,
++                            1,
++                            policy,
++                            0,
++                            [s * d1 * v, s * s * d2 * v * v, s * s * s * d3 * v * v * v, s * s * s * s * d4 * v * v * v * v],
++                            None,
++                        )
++                    }
++                    _ => HigherOrderDual::constant_through_order_graded(
++                        parameter.value,
++                        dimension,
++                        3,
++                        1,
++                        policy,
++                    ),
++                };
++                (parameter.id.clone(), dual)
++            })
++            .collect();
++        let _ = p;
++        self.extend_fixed_with_covariates(&mut fixed);
++        let random: BTreeMap<_, _> = self
++            .eta_ids
++            .iter()
++            .cloned()
++            .enumerate()
++            .map(|(index, id)| {
++                let mut dual = HigherOrderDual::constant_through_order_graded(
++                    eta[index], dimension, 3, 1, policy,
++                );
++                dual.d1[1 + index] = 1.0;
++                dual.d1[0] = eta_tangent[index];
++                (id, dual)
++            })
++            .collect();
++        (fixed, random)
++    }
+ }
