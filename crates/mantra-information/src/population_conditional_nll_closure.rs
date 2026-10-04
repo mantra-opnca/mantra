@@ -36,7 +36,10 @@ use mantra_engine::{
     eta_prior_omega_natural_hessian, evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, RuntimePolicy};
+use mantra_model::{
+    cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, LogDetHessianModel,
+    RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -1590,13 +1593,27 @@ fn laplace_closure_without_omega_reads(
         }
     }
 
-    let higher = conditional_nll_joint_higher_order_derivatives(
-        model,
-        subject,
-        &eta_hat,
-        GradingPolicy::Hessian,
-        policy.generic_ode_solver,
-    )?;
+    // Issue #256 gate A: `rtr`'s adaptive phase asks for the Hessian without `0.5 d2 log|H_i|`. Its gradient
+    // is unchanged and reads only `d3` slots with at most one theta index, so the narrow Gradient-graded
+    // third-order jet is enough and the `d4` jet and `d2_eta_hat` (theta-degree 2 slots) are not built.
+    let exact_logdet_hessian = policy.logdet_hessian == LogDetHessianModel::Exact;
+    let higher = if exact_logdet_hessian {
+        conditional_nll_joint_higher_order_derivatives(
+            model,
+            subject,
+            &eta_hat,
+            GradingPolicy::Hessian,
+            policy.generic_ode_solver,
+        )?
+    } else {
+        mantra_engine::conditional_nll_joint_third_order_derivatives(
+            model,
+            subject,
+            &eta_hat,
+            GradingPolicy::Gradient,
+            policy.generic_ode_solver,
+        )?
+    };
     let is_omega = |c: usize| c >= free_len;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
@@ -1643,155 +1660,161 @@ fn laplace_closure_without_omega_reads(
         .map(|(g, lg)| g + 0.5 * lg)
         .collect();
 
-    // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
-    // identity once more (see this function's own doc comment for the term-by-term derivation).
-    let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
-    for a in 0..theta_dim {
-        for b in 0..=a {
-            let mut rhs = vec![0.0; q];
-            for k in 0..q {
-                // T1: direct 1-eta + 2-theta term.
-                let t1 = if !is_omega(a) && !is_omega(b) {
-                    higher.d3[[eta_pos(k), free_positions[a], free_positions[b]]]
-                } else if is_omega(a) && is_omega(b) {
-                    let co_a = a - free_len;
-                    let co_b = b - free_len;
-                    let mut value = 0.0;
-                    for l in 0..q {
-                        value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
-                    }
-                    value
-                } else {
-                    0.0
-                };
-                // T2: 2-eta + theta_a term, contracted over n with S[n][b].
-                let t2: f64 = (0..q)
-                    .map(|nn| {
-                        let raw = if !is_omega(a) {
-                            higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
-                        } else {
-                            let co_a = a - free_len;
-                            precomputed.d1_omega_inv[co_a][k][nn]
-                        };
-                        raw * base.eta_theta_sensitivity[nn][b]
-                    })
-                    .sum();
-                // T3: 2-eta + theta_b term, contracted over m with S[m][a].
-                let t3: f64 = (0..q)
-                    .map(|mm| {
-                        let raw = if !is_omega(b) {
-                            higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
-                        } else {
-                            let co_b = b - free_len;
-                            precomputed.d1_omega_inv[co_b][k][mm]
-                        };
-                        raw * base.eta_theta_sensitivity[mm][a]
-                    })
-                    .sum();
-                // T4: 3-eta term (always data-only: the eta-prior's 3rd eta-derivative is zero).
-                let t4: f64 = (0..q)
-                    .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
-                    .map(|(mm, nn)| {
-                        higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
-                            * base.eta_theta_sensitivity[mm][a]
-                            * base.eta_theta_sensitivity[nn][b]
-                    })
-                    .sum();
-                rhs[k] = t1 + t2 + t3 + t4;
-            }
-            let solved = solve_cholesky(h_lower, &rhs)?;
-            for (k, value) in solved.into_iter().enumerate() {
-                d2_eta_hat[a][b][k] = -value;
-            }
-            if a != b {
-                d2_eta_hat[b][a] = d2_eta_hat[a][b].clone();
-            }
-        }
-    }
-
-    // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
-    // rather than solving 2 * theta_dim^2 times inside the nested loop.
-    let mut x = Vec::with_capacity(theta_dim);
-    for c in 0..theta_dim {
-        let mut x_c = vec![vec![0.0; q]; q];
-        for col in 0..q {
-            let rhs: Vec<f64> = (0..q).map(|row| d_h_dtheta[c][row][col]).collect();
-            let solved = solve_cholesky(h_lower, &rhs)?;
-            for (row, value) in solved.into_iter().enumerate() {
-                x_c[row][col] = value;
-            }
-        }
-        x.push(x_c);
-    }
-
-    // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
     let mut total_hessian = base.hessian.clone();
-    for a in 0..theta_dim {
-        for b in 0..=a {
-            let mut d2_g = vec![vec![0.0; q]; q];
-            for k in 0..q {
-                for l in 0..q {
-                    let direct2 = if !is_omega(a) && !is_omega(b) {
-                        higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
+    if exact_logdet_hessian {
+        // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
+        // identity once more (see this function's own doc comment for the term-by-term derivation).
+        let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
+        for a in 0..theta_dim {
+            for b in 0..=a {
+                let mut rhs = vec![0.0; q];
+                for k in 0..q {
+                    // T1: direct 1-eta + 2-theta term.
+                    let t1 = if !is_omega(a) && !is_omega(b) {
+                        higher.d3[[eta_pos(k), free_positions[a], free_positions[b]]]
                     } else if is_omega(a) && is_omega(b) {
                         let co_a = a - free_len;
                         let co_b = b - free_len;
-                        precomputed.d2_omega_inv[co_a][co_b][k][l]
+                        let mut value = 0.0;
+                        for l in 0..q {
+                            value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
+                        }
+                        value
                     } else {
                         0.0
                     };
-                    let term2: f64 = if !is_omega(a) {
-                        (0..q)
-                            .map(|nn| {
-                                higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
-                                    * base.eta_theta_sensitivity[nn][b]
-                            })
-                            .sum()
-                    } else {
-                        0.0
-                    };
-                    let term3: f64 = if !is_omega(b) {
-                        (0..q)
-                            .map(|mm| {
-                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
-                                    * base.eta_theta_sensitivity[mm][a]
-                            })
-                            .sum()
-                    } else {
-                        0.0
-                    };
-                    let term4: f64 = (0..q)
+                    // T2: 2-eta + theta_a term, contracted over n with S[n][b].
+                    let t2: f64 = (0..q)
+                        .map(|nn| {
+                            let raw = if !is_omega(a) {
+                                higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
+                            } else {
+                                let co_a = a - free_len;
+                                precomputed.d1_omega_inv[co_a][k][nn]
+                            };
+                            raw * base.eta_theta_sensitivity[nn][b]
+                        })
+                        .sum();
+                    // T3: 2-eta + theta_b term, contracted over m with S[m][a].
+                    let t3: f64 = (0..q)
+                        .map(|mm| {
+                            let raw = if !is_omega(b) {
+                                higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
+                            } else {
+                                let co_b = b - free_len;
+                                precomputed.d1_omega_inv[co_b][k][mm]
+                            };
+                            raw * base.eta_theta_sensitivity[mm][a]
+                        })
+                        .sum();
+                    // T4: 3-eta term (always data-only: the eta-prior's 3rd eta-derivative is zero).
+                    let t4: f64 = (0..q)
                         .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
                         .map(|(mm, nn)| {
-                            higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
+                            higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
                                 * base.eta_theta_sensitivity[mm][a]
                                 * base.eta_theta_sensitivity[nn][b]
                         })
                         .sum();
-                    let term5: f64 = (0..q)
-                        .map(|mm| {
-                            higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * d2_eta_hat[a][b][mm]
-                        })
-                        .sum();
-                    d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
+                    rhs[k] = t1 + t2 + t3 + t4;
+                }
+                let solved = solve_cholesky(h_lower, &rhs)?;
+                for (k, value) in solved.into_iter().enumerate() {
+                    d2_eta_hat[a][b][k] = -value;
+                }
+                if a != b {
+                    d2_eta_hat[b][a] = d2_eta_hat[a][b].clone();
                 }
             }
-            let mut trace_xbxa = 0.0;
-            for k in 0..q {
-                for l in 0..q {
-                    trace_xbxa += x[b][k][l] * x[a][l][k];
+        }
+
+        // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
+        // rather than solving 2 * theta_dim^2 times inside the nested loop.
+        let mut x = Vec::with_capacity(theta_dim);
+        for c in 0..theta_dim {
+            let mut x_c = vec![vec![0.0; q]; q];
+            for col in 0..q {
+                let rhs: Vec<f64> = (0..q).map(|row| d_h_dtheta[c][row][col]).collect();
+                let solved = solve_cholesky(h_lower, &rhs)?;
+                for (row, value) in solved.into_iter().enumerate() {
+                    x_c[row][col] = value;
                 }
             }
-            let mut trace_h_inv_d2g = 0.0;
-            for k in 0..q {
-                for l in 0..q {
-                    trace_h_inv_d2g += h_inverse[k][l] * d2_g[k][l];
+            x.push(x_c);
+        }
+
+        // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
+        for a in 0..theta_dim {
+            for b in 0..=a {
+                let mut d2_g = vec![vec![0.0; q]; q];
+                for k in 0..q {
+                    for l in 0..q {
+                        let direct2 = if !is_omega(a) && !is_omega(b) {
+                            higher.d4
+                                [[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
+                        } else if is_omega(a) && is_omega(b) {
+                            let co_a = a - free_len;
+                            let co_b = b - free_len;
+                            precomputed.d2_omega_inv[co_a][co_b][k][l]
+                        } else {
+                            0.0
+                        };
+                        let term2: f64 = if !is_omega(a) {
+                            (0..q)
+                                .map(|nn| {
+                                    higher.d4
+                                        [[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
+                                        * base.eta_theta_sensitivity[nn][b]
+                                })
+                                .sum()
+                        } else {
+                            0.0
+                        };
+                        let term3: f64 = if !is_omega(b) {
+                            (0..q)
+                                .map(|mm| {
+                                    higher.d4
+                                        [[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
+                                        * base.eta_theta_sensitivity[mm][a]
+                                })
+                                .sum()
+                        } else {
+                            0.0
+                        };
+                        let term4: f64 = (0..q)
+                            .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
+                            .map(|(mm, nn)| {
+                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
+                                    * base.eta_theta_sensitivity[mm][a]
+                                    * base.eta_theta_sensitivity[nn][b]
+                            })
+                            .sum();
+                        let term5: f64 = (0..q)
+                            .map(|mm| {
+                                higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]]
+                                    * d2_eta_hat[a][b][mm]
+                            })
+                            .sum();
+                        d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
+                    }
                 }
-            }
-            let logdet_hessian_ab = -trace_xbxa + trace_h_inv_d2g;
-            total_hessian[a][b] += 0.5 * logdet_hessian_ab;
-            if a != b {
-                total_hessian[b][a] += 0.5 * logdet_hessian_ab;
+                let mut trace_xbxa = 0.0;
+                for k in 0..q {
+                    for l in 0..q {
+                        trace_xbxa += x[b][k][l] * x[a][l][k];
+                    }
+                }
+                let mut trace_h_inv_d2g = 0.0;
+                for k in 0..q {
+                    for l in 0..q {
+                        trace_h_inv_d2g += h_inverse[k][l] * d2_g[k][l];
+                    }
+                }
+                let logdet_hessian_ab = -trace_xbxa + trace_h_inv_d2g;
+                total_hessian[a][b] += 0.5 * logdet_hessian_ab;
+                if a != b {
+                    total_hessian[b][a] += 0.5 * logdet_hessian_ab;
+                }
             }
         }
     }
@@ -2847,6 +2870,71 @@ mod tests {
         RuntimePolicy {
             eta_max_iterations: 1,
             ..converged_policy()
+        }
+    }
+
+    /// Issue #256 gate A: `LogDetHessianModel::Excluded` drops exactly `0.5 d2 log|H_i|`. The gradient
+    /// (which reads only the narrow Gradient-graded jet) is unchanged, and the Hessian is the profiled
+    /// conditional-NLL Hessian the closure starts from, so it differs from the exact one by the
+    /// log-determinant curvature and by nothing else.
+    #[test]
+    fn excluded_logdet_hessian_keeps_the_gradient_and_drops_exactly_the_logdet_curvature() {
+        for (model, population) in [generic_ode_fixture(), generic_ode_correlated_etas_fixture()] {
+            let exact = converged_policy();
+            let cheap = RuntimePolicy {
+                logdet_hessian: LogDetHessianModel::Excluded,
+                ..converged_policy()
+            };
+            let precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+            for subject in &population.subjects {
+                let full = subject_laplace_implicit_function_theorem_closure_with_precomputed(
+                    &model,
+                    subject,
+                    &exact,
+                    &precomputed,
+                )
+                .unwrap();
+                let excluded = subject_laplace_implicit_function_theorem_closure_with_precomputed(
+                    &model,
+                    subject,
+                    &cheap,
+                    &precomputed,
+                )
+                .unwrap();
+                let base = subject_implicit_function_theorem_closure_with_precomputed(
+                    &model,
+                    subject,
+                    &exact,
+                    &precomputed,
+                )
+                .unwrap();
+                // The two jets have different widths, so the adaptive stepper's shared error norm picks different
+                // steps and the gradients agree to the solver tolerance (rtol 1e-8), not bit for bit.
+                for (a, b) in full.gradient.iter().zip(&excluded.gradient) {
+                    assert!(
+                        (a - b).abs() <= 1e-7 * a.abs().max(1.0),
+                        "gradient changed: exact {a}, excluded {b}"
+                    );
+                }
+                let mut largest_dropped = 0.0f64;
+                for i in 0..base.hessian.len() {
+                    for j in 0..base.hessian.len() {
+                        let profiled = 0.5 * (base.hessian[i][j] + base.hessian[j][i]);
+                        assert!(
+                            (excluded.hessian[i][j] - profiled).abs()
+                                <= 1e-10 * profiled.abs().max(1.0),
+                            "excluded Hessian [{i}][{j}] is not the profiled Hessian: {} vs {profiled}",
+                            excluded.hessian[i][j]
+                        );
+                        largest_dropped = largest_dropped
+                            .max((full.hessian[i][j] - excluded.hessian[i][j]).abs());
+                    }
+                }
+                assert!(
+                    largest_dropped > 1e-6,
+                    "the log-determinant curvature must be non-negligible here ({largest_dropped}) or this test cannot tell the models apart"
+                );
+            }
         }
     }
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Gate A of issue #256: a cheaper curvature model for `rtr`, measured on every FeRx-comparison case.
 
-Usage: generic_ode_rtr_curvature_256.py REPO_ROOT BASELINE_BIN EXPERIMENT_BIN [--repeats 3] [--tag rtr_curvature_256] [--tables-only]
+Usage: generic_ode_rtr_curvature_256.py REPO_ROOT BASELINE_BIN EXPERIMENT_BIN [LANDED_BIN] [--repeats 3] [--tag rtr_curvature_256] [--tables-only]
 
 BASELINE_BIN is a `mantra` built from HEAD. EXPERIMENT_BIN is the same tree with
-`validation/generic_ode_speed/experiments/gate_a_curvature.patch` applied (`git apply`, then `cargo build --release -p mantra-cli`). The
+`validation/generic_ode_speed/experiments/gate_a_curvature.patch` applied to commit 95f6d895 (`git apply`, then `cargo build --release -p mantra-cli`). The
 patch adds, selected by environment variables and off by default,
 
 * `MANTRA_LOGDET_HESSIAN=excluded`: the closure drops the Hessian of `0.5 log|H_i|` (the `d4` jet and `d2_eta_hat`) and builds the
@@ -12,6 +12,10 @@ patch adds, selected by environment variables and off by default,
 * `MANTRA_RTR_ADAPTIVE=1` (with `excluded`): after three consecutive accepted steps whose exact gradient change the Hessian used
   predicts to worse than 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`), the closure switches to the exact Hessian for the rest of the fit.
 * `MANTRA_RTR_SR1=1`: a symmetric-rank-one correction learned from the gradient differences (a negative result, kept for the record).
+
+LANDED_BIN (optional) is the `mantra` with the landed `rtr_curvature` policy field (`--rtr-curvature adaptive`, commit following 95f6d895); it
+adds `landed_exact` (flag absent: must equal the baseline bit for bit) and `landed_adaptive` rows, which are the same algorithm as the patch's
+`adaptive` re-implemented behind the policy field without the global switch.
 
 Variants run per case and start point (`rtr`, one thread, 300 iterations, no uncertainty): `baseline` (HEAD), `exact` (the experiment
 binary with the switches off: its objective trace must equal the baseline's bit for bit), `excluded`, `adaptive`, and `excluded_sr1`.
@@ -36,6 +40,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("root")
 ap.add_argument("baseline", nargs="?")
 ap.add_argument("experiment", nargs="?")
+ap.add_argument("landed", nargs="?")
 ap.add_argument("--repeats", type=int, default=3)
 ap.add_argument("--tag", default="rtr_curvature_256")
 ap.add_argument("--tables-only", action="store_true", help="rebuild the tables and plot from the existing report; runs no fits")
@@ -56,6 +61,9 @@ VARIANTS = {
     "adaptive": {"MANTRA_LOGDET_HESSIAN": "excluded", "MANTRA_RTR_ADAPTIVE": "1", "MANTRA_RTR_ADAPTIVE_VERBOSE": "1"},
     "excluded_sr1": {"MANTRA_LOGDET_HESSIAN": "excluded", "MANTRA_RTR_SR1": "1"},
 }
+LANDED_VARIANTS = {"landed_exact": [], "landed_adaptive": ["--rtr-curvature", "adaptive"]}
+if args.landed:
+    VARIANTS.update({v: {} for v in LANDED_VARIANTS})
 rep = root / "validation/generic_ode_speed/reports"
 
 
@@ -86,12 +94,12 @@ def prepare(case_dir, point, tmp):
 
 
 def run(variant, model, events, tmp):
-    binary = args.baseline if variant == "baseline" else args.experiment
+    binary = args.baseline if variant == "baseline" else args.landed if variant in LANDED_VARIANTS else args.experiment
     out, tel = tmp / "fit.json", tmp / "tel.json"
     env = dict(os.environ)
     env.update(VARIANTS[variant])
     cmd = [binary, "fit", str(model), str(events), "--optimizer", "rtr", "--threads", "1", "--max-iterations", "300",
-           "--no-uncertainty", "--solver-telemetry", str(tel), "--output", str(out)]
+           "--no-uncertainty", "--solver-telemetry", str(tel), "--output", str(out), *LANDED_VARIANTS.get(variant, [])]
     t0 = time.perf_counter()
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=300)
@@ -104,6 +112,8 @@ def run(variant, model, events, tmp):
     fit = json.loads(out.read_text())
     tele = json.loads(tel.read_text())
     switch = re.search(r"ADAPTIVE switch to exact at iter=(\d+)", res.stderr)
+    if switch is None:
+        switch = next((m for d in fit.get("boundary_diagnostics", []) if (m := re.search(r"from iteration (\d+) on", d))), None)
     return wall, {"objective": fit["objective"], "iterations": len(fit["iterations"]), "converged": bool(fit.get("converged")),
                   "trace": [it["objective"] for it in fit["iterations"]], "params": dict(leaves(fit["model"])),
                   "solves": {o["order"]: o["solves"] for o in tele["by_order"]},
@@ -152,6 +162,8 @@ else:
                 ok = {v for v, r in results.items() if "error" not in r}
                 if {"baseline", "exact"} <= ok:
                     row["exact_matches_baseline_bits"] = results["baseline"]["trace"] == results["exact"]["trace"]
+                if {"baseline", "landed_exact"} <= ok:
+                    row["landed_exact_matches_baseline_bits"] = results["baseline"]["trace"] == results["landed_exact"]["trace"]
                 if "exact" in ok:
                     for v in ok - {"baseline", "exact"}:
                         row["variants"][v]["objective_shift_vs_exact"] = results[v]["objective"] - results["exact"]["objective"]
@@ -163,6 +175,8 @@ else:
                     for v, r in row["variants"].items())
                 print(f"{case_dir.name} p{point}: {summary}  exact==baseline bits: {bits}", flush=True)
 
+if any("landed_adaptive" in r["variants"] for r in rows):
+    VARIANTS.update({v: {} for v in LANDED_VARIANTS})
 supported = [r for r in rows if "error" not in r["variants"].get("baseline", {"error": 1}) and "error" not in r["variants"].get("exact", {"error": 1})]
 unsupported = [r for r in rows if r not in supported]
 report = {"issue": 256, "stage": "gate A (cheaper rtr curvature)", "repeats": args.repeats, "points_run": POINTS,
@@ -177,15 +191,28 @@ def cell(r):
     return f"{r['wall_s']:.2f} s, {r['iterations']} it, {'yes' if r['converged'] else 'NO'}"
 
 
-lines = ["| case | point | baseline (HEAD) | exact | excluded | adaptive (switch at) | adaptive objective shift vs exact | excluded + SR1 |",
-         "|---|---|---|---|---|---|---|---|"]
+has_landed = any("landed_adaptive" in r["variants"] for r in rows)
+
+
+def switch_cell(r):
+    if "error" in r:
+        return cell(r)
+    return f"{cell(r)} ({r['switched_at']})" if r.get("switched_at") is not None else f"{cell(r)} (never)"
+
+
+head = ["case", "point", "baseline (HEAD)", "exact", "excluded", "adaptive (switch at)", "adaptive objective shift vs exact", "excluded + SR1"]
+if has_landed:
+    head += ["landed exact", "landed adaptive (switch at)", "landed adaptive objective shift vs exact"]
+lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
 for r in supported:
     v = r["variants"]
     ad = v["adaptive"]
-    sw = f" ({ad['switched_at']})" if ad.get("switched_at") is not None else " (never)"
-    lines.append(f"| {r['case']} | {r['point']} | {cell(v['baseline'])} | {cell(v['exact'])} | {cell(v['excluded'])} | "
-                 f"{cell(ad)}{sw if 'error' not in ad else ''} | "
-                 f"{ad.get('objective_shift_vs_exact', float('nan')):+.1e} | {cell(v['excluded_sr1'])} |")
+    cells = [r["case"], str(r["point"]), cell(v["baseline"]), cell(v["exact"]), cell(v["excluded"]), switch_cell(ad),
+             f"{ad.get('objective_shift_vs_exact', float('nan')):+.1e}", cell(v["excluded_sr1"])]
+    if has_landed:
+        la = v["landed_adaptive"]
+        cells += [cell(v["landed_exact"]), switch_cell(la), f"{la.get('objective_shift_vs_exact', float('nan')):+.1e}"]
+    lines.append("| " + " | ".join(cells) + " |")
 if unsupported:
     lines += ["", "Not fitted by `rtr` (same error for every variant):", "", "| case | point | reason |", "|---|---|---|"]
     for r in unsupported:
@@ -201,11 +228,15 @@ def totals(variant, subset):
 lines += ["", "Totals over the fitted case/start pairs (converged / fits, wall s, iterations):", "",
           "| subset | variant | converged | wall s | iterations |", "|---|---|---|---|---|"]
 for name, subset in (("generic_ode cases", [r for r in supported if r["ode"]]), ("all fitted", supported)):
-    for variant in VARIANTS:
+    for variant in (v for v in VARIANTS if v in (subset[0]["variants"] if subset else {})):
         c, n, w, it = totals(variant, subset)
         lines.append(f"| {name} | {variant} | {c} / {n} | {w:.1f} | {it} |")
 bits = [r.get("exact_matches_baseline_bits") for r in supported]
-lines += ["", f"`exact` objective trace equals HEAD's bit for bit on {sum(1 for b in bits if b)} of {len(bits)} fitted pairs.", ""]
+lines += ["", f"`exact` objective trace equals HEAD's bit for bit on {sum(1 for b in bits if b)} of {len(bits)} fitted pairs."]
+if has_landed:
+    lbits = [r.get("landed_exact_matches_baseline_bits") for r in supported]
+    lines += [f"The landed build with the flag absent (`landed_exact`) equals HEAD's on {sum(1 for b in lbits if b)} of {len(lbits)}."]
+lines += [""]
 (rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))
 

@@ -507,6 +507,16 @@ enum Command {
         /// warm-start for a predictor to accelerate (issue #21).
         #[arg(long, default_value = "off", value_parser = ["off", "accepted-step", "accepted-step-and-line-search"])]
         eta_predictor: String,
+        /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
+        /// the historical exact Hessian. `adaptive` starts without the Hessian of `0.5 log det H_i` (the
+        /// costliest term: a fourth-order jet per subject) and switches to the exact one once three
+        /// consecutive accepted steps mispredict the gradient change by more than 10%; measured at about
+        /// -39% wall time on the `generic_ode` benchmark cases, and one start of one analytic case that
+        /// converges under `exact` errors under it (`validation/generic_ode_speed/README.md`, 5.13).
+        /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint`, with `eta_predictor`
+        /// and with `population_mixture`. Reported uncertainty always uses the exact Hessian.
+        #[arg(long, default_value = "exact", value_parser = ["exact", "adaptive"])]
+        rtr_curvature: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
         unidentifiable_eta_policy: String,
         #[arg(long, default_value_t = 0.01)]
@@ -3164,6 +3174,7 @@ fn run(cli: Cli) -> Result<()> {
             laplace_gradient_backend,
             fixed_effect_metric,
             eta_predictor,
+            rtr_curvature,
             unidentifiable_eta_policy,
             identifiability_threshold,
             threads,
@@ -3218,6 +3229,10 @@ fn run(cli: Cli) -> Result<()> {
                 eta_optimizer: eta_mode,
                 laplace_gradient_backend: gradient_backend,
                 eta_predictor: predictor_mode,
+                rtr_curvature: match rtr_curvature.as_str() {
+                    "adaptive" => model::RtrCurvature::Adaptive,
+                    _ => model::RtrCurvature::Exact,
+                },
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
                     &unidentifiable_eta_policy,
                 )?,

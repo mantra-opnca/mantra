@@ -1404,6 +1404,21 @@
       ],
       "type": "object"
     },
+    "RtrCurvature": {
+      "description": "Which curvature the population `rtr` fitter's trust-region model uses (issue #256, gate A;\n`validation/generic_ode_speed/README.md` section 5.13). Only `OptimizerKind::Rtr` with the dense\n`FullImplicitClosure` backend reads it; any other optimizer rejects a non-default value, and\nreported uncertainty always uses the exact Hessian whatever this says.",
+      "oneOf": [
+        {
+          "const": "exact",
+          "description": "The exact Hessian of the Laplace objective every iteration, including the exact Hessian of\n`0.5 log det H_i`, which needs a Hessian-graded fourth-order jet per subject. The default\nand the historical behavior, bit for bit.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive",
+          "description": "Start from the Hessian without the `0.5 log det H_i` curvature (its gradient stays exact,\nand only the narrow third-order jet is solved), and fall back to `Exact` for the rest of the\nfit once three consecutive accepted steps each mispredict the exact gradient change by more\nthan 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`). Measured on the `generic_ode` benchmark\ncases at about -39% wall time and the same optimum; on analytic kernels the cheap phase can\nchange the path, and one start of one measured case (`warfarin_ss_prehistory`) that\nconverges under `Exact` errors under this setting. Requires `laplace_gradient_backend`\nother than `implicit-adjoint`, `eta_predictor = off` and a plan without\n`population_mixture`; those combinations are rejected, not silently ignored.",
+          "type": "string"
+        }
+      ]
+    },
     "RuntimePolicy": {
       "additionalProperties": false,
       "properties": {
@@ -1470,6 +1485,10 @@
         "retry_captured_subjects": {
           "default": true,
           "type": "boolean"
+        },
+        "rtr_curvature": {
+          "$ref": "#/$defs/RtrCurvature",
+          "description": "The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`]."
         },
         "unidentifiable_eta_policy": {
           "$ref": "#/$defs/UnidentifiableEtaPolicy",

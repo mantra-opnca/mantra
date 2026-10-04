@@ -64,7 +64,9 @@ use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
 };
 use mantra_manifolds::MatrixFreeOperator;
-use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{
+    EtaPredictorMode, ExecutableModelPlan, LogDetHessianModel, RtrCurvature, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
@@ -945,6 +947,7 @@ fn fit_rtr_with_hessian_action(
     mask_cross_block_curvature: bool,
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
+    crate::validate_rtr_curvature_policy(OptimizerKind::Rtr, initial, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
     // Issue #175: per-class cross-outer-iteration mode cache for a `population_mixture` plan —
@@ -996,6 +999,18 @@ fn fit_rtr_with_hessian_action(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
+    // Issue #256 gate A: `RtrCurvature::Adaptive` builds the trust-region Hessian from the closure without the
+    // `0.5 log det H_i` curvature until it keeps mispredicting the gradient change, then switches to the exact one
+    // for the rest of the fit. The switch lives on this private policy copy, so mode searches, the objective and
+    // everything after the fit see the caller's policy.
+    let adaptive_curvature = policy.rtr_curvature == RtrCurvature::Adaptive;
+    let mut curvature_policy = policy.clone();
+    if adaptive_curvature {
+        curvature_policy.logdet_hessian = LogDetHessianModel::Excluded;
+    }
+    let mut curvature_monitor = CheapCurvatureMonitor::default();
+    let mut curvature_switched_at: Option<usize> = None;
+
     // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
     // iteration's trust-region candidate below — see the identical pattern/rationale in
     // `run_descent`/`bfgs.rs`.
@@ -1020,7 +1035,7 @@ fn fit_rtr_with_hessian_action(
         full_gradient_and_hessian_action(
             &model,
             &active_population,
-            policy,
+            &curvature_policy,
             &coordinates,
             Some(&cache),
             Some(&mixture_cache),
@@ -1194,6 +1209,11 @@ fn fit_rtr_with_hessian_action(
                     // Step acceptance test
                     if computed_rho > 1e-4 {
                         step_accepted = true;
+                        let step_taken: Vec<f64> = candidate_x
+                            .iter()
+                            .zip(&x_k)
+                            .map(|(new, old)| new - old)
+                            .collect();
                         model = cand_model;
                         coordinates = candidate_coords;
                         x_k = candidate_x;
@@ -1244,17 +1264,54 @@ fn fit_rtr_with_hessian_action(
                                 full_gradient_and_hessian_action(
                                     &model,
                                     &active_population,
-                                    policy,
+                                    &curvature_policy,
                                     &coordinates,
                                     Some(&cache),
                                     Some(&mixture_cache),
                                 )?
                             };
-                        let next_hessian_action = if mask_cross_block_curvature {
+                        let mut next_grad = next_grad;
+                        let mut next_hessian_action = if mask_cross_block_curvature {
                             mask_cross_blocks(next_hessian_action, &coordinates)?
                         } else {
                             next_hessian_action
                         };
+                        // The cheap curvature is judged by the gradient change it predicted for the step just taken.
+                        if adaptive_curvature && curvature_switched_at.is_none() {
+                            let mut switch_to_exact = false;
+                            if let (
+                                RtrHessianAction::Dense(h_old),
+                                RtrHessianAction::Dense(h_new),
+                            ) = (&hessian_action, &next_hessian_action)
+                            {
+                                let mismatch = gradient_change_mismatch(
+                                    h_old,
+                                    h_new,
+                                    &step_taken,
+                                    &grad_coords,
+                                    &next_grad,
+                                );
+                                switch_to_exact = curvature_monitor.observe(mismatch);
+                            }
+                            if switch_to_exact {
+                                curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
+                                curvature_switched_at = Some(iteration);
+                                let (exact_grad, exact_action) = full_gradient_and_hessian_action(
+                                    &model,
+                                    &active_population,
+                                    &curvature_policy,
+                                    &coordinates,
+                                    Some(&cache),
+                                    Some(&mixture_cache),
+                                )?;
+                                next_grad = exact_grad;
+                                next_hessian_action = if mask_cross_block_curvature {
+                                    mask_cross_blocks(exact_action, &coordinates)?
+                                } else {
+                                    exact_action
+                                };
+                            }
+                        }
                         let (next_g, next_lower) = assemble_metric(
                             &model,
                             &active_population,
@@ -1351,7 +1408,7 @@ fn fit_rtr_with_hessian_action(
         }
     }
 
-    finalize_result(
+    let mut result = finalize_result(
         (
             "riemannian_trust_region_product_manifold",
             "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
@@ -1365,7 +1422,68 @@ fn fit_rtr_with_hessian_action(
         &permanently_excluded,
         Some(&cache),
         Some(&mixture_cache),
-    )
+    )?;
+    if adaptive_curvature {
+        result.boundary_diagnostics.push(match curvature_switched_at {
+            Some(iteration) => format!(
+                "rtr_curvature = adaptive: the Hessian without the log-determinant curvature mispredicted the gradient \
+                 change by more than {:.0}% on {CHEAP_CURVATURE_PATIENCE} consecutive accepted steps, so the exact \
+                 Hessian was used from iteration {iteration} on",
+                100.0 * CHEAP_CURVATURE_MISMATCH_CEILING
+            ),
+            None => "rtr_curvature = adaptive: the Hessian without the log-determinant curvature was used for the \
+                     whole fit (it never mispredicted the gradient change on three consecutive accepted steps)"
+                .into(),
+        });
+    }
+    Ok(result)
+}
+
+/// An accepted step is a "misprediction" of the cheap curvature when the Hessian it used explains less than
+/// 90% of the exact gradient change along the step.
+const CHEAP_CURVATURE_MISMATCH_CEILING: f64 = 0.1;
+/// Consecutive mispredicted accepted steps after which `RtrCurvature::Adaptive` switches to the exact Hessian.
+const CHEAP_CURVATURE_PATIENCE: usize = 3;
+
+/// Counts consecutive accepted steps whose gradient change the cheap curvature mispredicted.
+#[derive(Debug, Default)]
+struct CheapCurvatureMonitor {
+    run: usize,
+}
+
+impl CheapCurvatureMonitor {
+    /// Records one accepted step's mismatch; `true` when the exact Hessian should take over.
+    fn observe(&mut self, mismatch: f64) -> bool {
+        self.run = if mismatch > CHEAP_CURVATURE_MISMATCH_CEILING {
+            self.run + 1
+        } else {
+            0
+        };
+        self.run >= CHEAP_CURVATURE_PATIENCE
+    }
+}
+
+/// `||y - 0.5 (H_old + H_new) s|| / ||y||`, with `y = g_new - g_old` the exact gradient change along the accepted
+/// step `s`. The averaged Hessian cancels the first-order variation of the true Hessian along the step, so for an
+/// exact Hessian this is second order in `||s||`; what stays large is a curvature term the model leaves out.
+fn gradient_change_mismatch(
+    h_old: &[Vec<f64>],
+    h_new: &[Vec<f64>],
+    step: &[f64],
+    g_old: &[f64],
+    g_new: &[f64],
+) -> f64 {
+    let n = step.len();
+    let (mut residual, mut change) = (0.0f64, 0.0f64);
+    for i in 0..n {
+        let predicted: f64 = (0..n)
+            .map(|j| 0.5 * (h_old[i][j] + h_new[i][j]) * step[j])
+            .sum();
+        let y = g_new[i] - g_old[i];
+        residual += (y - predicted) * (y - predicted);
+        change += y * y;
+    }
+    (residual / change.max(f64::MIN_POSITIVE)).sqrt()
 }
 
 #[cfg(test)]
@@ -1577,6 +1695,58 @@ pub(crate) mod tests {
     /// interior-solution, boundary and negative-curvature exits alike. Fails under: a seed with
     /// the wrong sign (p_0 is `-r_0`), an accumulation that misses the final boundary leg, or one
     /// that drops an interior iteration's step.
+    /// Issue #256 gate A: for a quadratic `g(x) = H x` the exact Hessian explains the whole gradient change
+    /// (mismatch 0), a Hessian that is half as stiff explains half of it (mismatch 0.5), and a null step is a
+    /// zero mismatch, not NaN.
+    /// Issue #256 gate A: the switch needs three *consecutive* mispredicted steps; one good step resets the count,
+    /// a mismatch exactly at the ceiling is not a misprediction, and NaN (a degenerate step) is not one either.
+    #[test]
+    fn the_cheap_curvature_monitor_needs_three_consecutive_mispredictions() {
+        let mut monitor = CheapCurvatureMonitor::default();
+        assert!(!monitor.observe(0.5));
+        assert!(!monitor.observe(0.5));
+        assert!(!monitor.observe(0.02), "a good step resets the run");
+        assert!(!monitor.observe(0.5));
+        assert!(!monitor.observe(0.5));
+        assert!(
+            monitor.observe(0.5),
+            "the third consecutive misprediction switches"
+        );
+        let mut at_ceiling = CheapCurvatureMonitor::default();
+        for _ in 0..5 {
+            assert!(!at_ceiling.observe(CHEAP_CURVATURE_MISMATCH_CEILING));
+        }
+        let mut degenerate = CheapCurvatureMonitor::default();
+        for _ in 0..5 {
+            assert!(!degenerate.observe(f64::NAN));
+        }
+    }
+
+    #[test]
+    fn gradient_change_mismatch_measures_the_unexplained_share_of_the_gradient_change() {
+        let h = vec![vec![2.0, 0.5], vec![0.5, 1.0]];
+        let half: Vec<Vec<f64>> = h
+            .iter()
+            .map(|row| row.iter().map(|v| 0.5 * v).collect())
+            .collect();
+        let step = [0.3, -0.2];
+        let apply = |m: &[Vec<f64>], v: &[f64]| -> Vec<f64> {
+            m.iter()
+                .map(|row| row.iter().zip(v).map(|(a, b)| a * b).sum())
+                .collect()
+        };
+        let g_old = [1.0, -1.0];
+        let y = apply(&h, &step);
+        let g_new: Vec<f64> = g_old.iter().zip(&y).map(|(a, b)| a + b).collect();
+        assert!(gradient_change_mismatch(&h, &h, &step, &g_old, &g_new) < 1e-14);
+        let m = gradient_change_mismatch(&half, &half, &step, &g_old, &g_new);
+        assert!((m - 0.5).abs() < 1e-14, "{m}");
+        assert_eq!(
+            gradient_change_mismatch(&h, &h, &[0.0, 0.0], &g_old, &g_old),
+            0.0
+        );
+    }
+
     #[test]
     fn tracked_tcg_reuses_the_seed_and_returns_the_hessian_product_of_the_step() {
         let g_metric = vec![

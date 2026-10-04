@@ -21742,6 +21742,50 @@ pub enum EtaPredictorMode {
     AcceptedStepAndLineSearch,
 }
 
+/// Which curvature the population `rtr` fitter's trust-region model uses (issue #256, gate A;
+/// `validation/generic_ode_speed/README.md` section 5.13). Only `OptimizerKind::Rtr` with the dense
+/// `FullImplicitClosure` backend reads it; any other optimizer rejects a non-default value, and
+/// reported uncertainty always uses the exact Hessian whatever this says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RtrCurvature {
+    /// The exact Hessian of the Laplace objective every iteration, including the exact Hessian of
+    /// `0.5 log det H_i`, which needs a Hessian-graded fourth-order jet per subject. The default
+    /// and the historical behavior, bit for bit.
+    #[default]
+    Exact,
+    /// Start from the Hessian without the `0.5 log det H_i` curvature (its gradient stays exact,
+    /// and only the narrow third-order jet is solved), and fall back to `Exact` for the rest of the
+    /// fit once three consecutive accepted steps each mispredict the exact gradient change by more
+    /// than 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`). Measured on the `generic_ode` benchmark
+    /// cases at about -39% wall time and the same optimum; on analytic kernels the cheap phase can
+    /// change the path, and one start of one measured case (`warfarin_ss_prehistory`) that
+    /// converges under `Exact` errors under this setting. Requires `laplace_gradient_backend`
+    /// other than `implicit-adjoint`, `eta_predictor = off` and a plan without
+    /// `population_mixture`; those combinations are rejected, not silently ignored.
+    Adaptive,
+}
+
+impl RtrCurvature {
+    pub fn is_default(&self) -> bool {
+        *self == Self::Exact
+    }
+}
+
+/// Which log-determinant curvature a single Laplace closure evaluation assembles. Internal to the
+/// fitters: `rtr`'s `Adaptive` phase sets `Excluded` on a private copy of the policy for the
+/// Hessian it builds, and nothing reads it from a serialized policy (`serde(skip)`), so every other
+/// consumer of the closure (uncertainty, the other optimizers) keeps `Exact`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LogDetHessianModel {
+    /// The exact Hessian of `0.5 log det H_i` (Hessian-graded fourth-order jet).
+    #[default]
+    Exact,
+    /// Omit it: the Hessian is the profiled conditional-NLL Hessian alone, the gradient is still
+    /// exact, and only the Gradient-graded third-order jet is solved.
+    Excluded,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UnidentifiableEtaPolicy {
@@ -22002,6 +22046,13 @@ pub struct RuntimePolicy {
     /// apply to `mantra fit-occasion`.
     #[serde(default)]
     pub occasion_latent_treatment: OccasionLatentTreatmentMode,
+    /// The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`].
+    #[serde(default, skip_serializing_if = "RtrCurvature::is_default")]
+    pub rtr_curvature: RtrCurvature,
+    /// Set by `rtr`'s adaptive phase on a private copy of the policy; never part of a serialized
+    /// policy. See [`LogDetHessianModel`].
+    #[serde(skip)]
+    pub logdet_hessian: LogDetHessianModel,
 }
 
 impl Default for RuntimePolicy {
@@ -22027,6 +22078,8 @@ impl Default for RuntimePolicy {
             identifiability_threshold: default_identifiability_threshold(),
             generic_ode_solver: GenericOdeSolverPolicy::default(),
             occasion_latent_treatment: OccasionLatentTreatmentMode::default(),
+            rtr_curvature: RtrCurvature::default(),
+            logdet_hessian: LogDetHessianModel::default(),
         }
     }
 }
@@ -27909,6 +27962,8 @@ got {a1}"
             identifiability_threshold: 1e-6,
             generic_ode_solver: GenericOdeSolverPolicy::default(),
             occasion_latent_treatment: OccasionLatentTreatmentMode::JointLaplace,
+            rtr_curvature: RtrCurvature::Adaptive,
+            logdet_hessian: LogDetHessianModel::Excluded,
         };
         assert_ne!(
             serde_json::to_string(&default_policy).unwrap(),
@@ -27933,6 +27988,33 @@ got {a1}"
             mutated_package.package_hash().unwrap(),
             package.package_hash().unwrap()
         );
+    }
+
+    #[test]
+    fn rtr_curvature_is_omitted_when_exact_and_the_internal_logdet_switch_is_never_serialized() {
+        let default_json = serde_json::to_string(&RuntimePolicy::default()).unwrap();
+        assert!(
+            !default_json.contains("rtr_curvature") && !default_json.contains("logdet_hessian"),
+            "a default policy must serialize exactly as before the field existed: {default_json}"
+        );
+        let adaptive = RuntimePolicy {
+            rtr_curvature: RtrCurvature::Adaptive,
+            logdet_hessian: LogDetHessianModel::Excluded,
+            ..RuntimePolicy::default()
+        };
+        let json = serde_json::to_string(&adaptive).unwrap();
+        assert!(json.contains("\"rtr_curvature\":\"adaptive\""), "{json}");
+        assert!(!json.contains("logdet_hessian"), "{json}");
+        let back: RuntimePolicy = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.rtr_curvature, RtrCurvature::Adaptive);
+        assert_eq!(
+            back.logdet_hessian,
+            LogDetHessianModel::Exact,
+            "the internal switch must not survive a round trip"
+        );
+        // An old policy document without either key still loads as the default.
+        let old: RuntimePolicy = serde_json::from_str(&default_json).unwrap();
+        assert_eq!(old.rtr_curvature, RtrCurvature::Exact);
     }
 
     #[test]

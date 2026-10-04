@@ -425,6 +425,7 @@ pub fn fit_with_optimizer(
     };
     let policy = &resolved_policy;
     validate_eta_predictor_policy(optimizer, policy)?;
+    validate_rtr_curvature_policy(optimizer, initial, policy)?;
     let run_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
@@ -2035,6 +2036,32 @@ pub(crate) fn validate_eta_predictor_policy(
         ));
     }
     validate_eta_predictor_backend(policy)
+}
+
+/// Issue #256 gate A: `RtrCurvature::Adaptive` is read only by the dense `FullImplicitClosure` Hessian of
+/// `OptimizerKind::Rtr`, so any other combination is rejected rather than silently running the exact Hessian.
+pub(crate) fn validate_rtr_curvature_policy(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if policy.rtr_curvature == mantra_model::RtrCurvature::Exact {
+        return Ok(());
+    }
+    let reason = if optimizer != OptimizerKind::Rtr {
+        "only OptimizerKind::Rtr builds a trust-region Hessian from the closure"
+    } else if policy.laplace_gradient_backend == LaplaceGradientBackend::ImplicitAdjoint {
+        "the implicit-adjoint backend applies the Hessian matrix-free and has no dense closure Hessian to approximate"
+    } else if policy.eta_predictor != EtaPredictorMode::Off {
+        "eta_predictor runs the sensitivity closure, which always assembles the exact Hessian"
+    } else if initial.population_mixture.is_some() {
+        "the population_mixture closure assembles its own Hessian"
+    } else {
+        return Ok(());
+    };
+    Err(MantraError::Validation(format!(
+        "rtr_curvature = adaptive is not supported here: {reason} (issue #256)"
+    )))
 }
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -4325,6 +4352,86 @@ mod tests {
             &config
         )
         .is_err());
+    }
+
+    /// Issue #256 gate A: `RtrCurvature::Adaptive` must reach the optimum `Exact` reaches and say in
+    /// `boundary_diagnostics` which curvature it ended on; `Exact` reports nothing of the kind. (That the
+    /// cheap Hessian differs from the exact one is the closure test's job in `mantra-information`; on this
+    /// fixture the early steps are trust-region-boundary steps that do not depend on the Hessian at all, so the
+    /// two fits share their first iterations bit for bit and switch at iteration 2.)
+    #[test]
+    fn rtr_adaptive_curvature_reaches_the_exact_optimum_and_reports_its_phase() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 100,
+            ..FitConfig::default()
+        };
+        let exact = fit_rtr(&initial, &population, &RuntimePolicy::default(), &config).unwrap();
+        let adaptive_policy = RuntimePolicy {
+            rtr_curvature: mantra_model::RtrCurvature::Adaptive,
+            ..RuntimePolicy::default()
+        };
+        let adaptive = fit_rtr(&initial, &population, &adaptive_policy, &config).unwrap();
+        assert!(exact.converged && adaptive.converged);
+        assert!(
+            (exact.objective - adaptive.objective).abs() < 1e-5,
+            "exact {} vs adaptive {}",
+            exact.objective,
+            adaptive.objective
+        );
+        assert!(
+            adaptive
+                .boundary_diagnostics
+                .iter()
+                .any(|d| d.starts_with("rtr_curvature = adaptive")),
+            "{:?}",
+            adaptive.boundary_diagnostics
+        );
+        assert!(!exact
+            .boundary_diagnostics
+            .iter()
+            .any(|d| d.contains("rtr_curvature")));
+    }
+
+    /// Issue #256 gate A: a setting nothing would read is rejected, never silently run as `Exact`.
+    #[test]
+    fn rtr_adaptive_curvature_is_rejected_where_nothing_would_read_it() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+        let adaptive = RuntimePolicy {
+            rtr_curvature: mantra_model::RtrCurvature::Adaptive,
+            ..RuntimePolicy::default()
+        };
+        let rejected = |optimizer: OptimizerKind, policy: &RuntimePolicy| -> String {
+            fit_with_optimizer(optimizer, &initial, &population, policy, &config)
+                .expect_err("must be rejected")
+                .to_string()
+        };
+        assert!(rejected(OptimizerKind::Lbfgs, &adaptive).contains("only OptimizerKind::Rtr"));
+        let adjoint = RuntimePolicy {
+            laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+            ..adaptive.clone()
+        };
+        assert!(rejected(OptimizerKind::Rtr, &adjoint).contains("matrix-free"));
+        let predictor = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            ..adaptive.clone()
+        };
+        assert!(rejected(OptimizerKind::Rtr, &predictor).contains("eta_predictor"));
+        // The default policy still fits.
+        assert!(fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &config
+        )
+        .is_ok());
     }
 
     #[test]

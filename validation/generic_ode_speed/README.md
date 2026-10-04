@@ -1419,7 +1419,7 @@ rtol 1e-11 / atol 1e-13), now with the landed factor beside 1 and 1e4 (`reports/
 
 ### 5.13 Gate A: a cheaper curvature model for `rtr` (issue #256)
 
-Measurement and an experiment, **no production change**: the closure variants live in `experiments/gate_a_curvature.patch` (selected by environment variables, off by default); landing any of them is the user's decision.
+Measurement and an experiment first: the closure variants live in `experiments/gate_a_curvature.patch` (selected by environment variables, off by default; it applies to commit 95f6d895, the tree `EXPERIMENT_BIN` was built from, and not to later commits). The user then chose to land `adaptive` as an opt-in policy field (end of this section).
 
 **What the default `rtr` Hessian costs.** `full_gradient_and_hessian` assembles, per subject at the conditional mode, the second-order IFT Hessian of the conditional NLL plus the exact Hessian of `0.5 log|H_i|`.
 The log-determinant Hessian is what needs the `GradingPolicy::Hessian` fourth-order jet (`d3` and `d4`, width 310 on warfarin) and `d2_eta_hat`. The log-determinant *gradient* needs `d3` slots with at most one theta index, which the narrow
@@ -1434,7 +1434,7 @@ At HEAD the default `rtr` fit is 5.8 s (warfarin, 28 iterations, 290 higher-orde
 `d4` term can save per iteration; whether the iteration count survives is what the fits below measure. The 880 / 1,340 first-order solves of 5.6 do **not** come from the mode search or the closure: a cold-start search plus one closure per subject made zero first-order solves in the bench.
 They are made elsewhere in the outer iteration; the Fisher metric (`assemble_metric`) is the remaining caller by elimination, which was read in the code but not traced with a call count. It is a separate lever, untouched here.
 
-**Variants** (the log-determinant *gradient* is exact in all of them):
+**Variants** (the log-determinant *gradient* is the same formula in all of them, agreeing across the two jets to the solver tolerance, not bit for bit):
 
 * `excluded`: drop `0.5 d2 log|H_i|`, build the Gradient-graded jet only. The Newton model is then the profiled conditional-NLL Hessian.
 * `adaptive`: start from `excluded`; after three consecutive accepted steps whose exact gradient change the Hessian predicts to worse than 10% (`||y - 0.5 (H_k + H_k+1) s|| / ||y||`, free since both Hessians and gradients are in hand), recompute the exact Hessian at that point and use it for the rest of the fit.
@@ -1451,23 +1451,25 @@ The two `generic_ode` cases are timed 3 times alternating, the rest once, so the
 
 | subset | variant | converged | wall s | iterations |
 |---|---|---|---|---|
-| generic_ode (4 fits) | HEAD | 4 / 4 | 31.7 | 113 |
-| | exact (switches off) | 4 / 4 | 31.6 | 113 |
-| | excluded | 4 / 4 | 19.2 | 114 |
-| | adaptive | 4 / 4 | 19.3 | 114 |
-| | excluded + SR1 | 4 / 4 | 32.2 | 253 |
-| all fitted (41 fits) | HEAD | 39 / 41 | 134.2 | 1,517 |
-| | exact | 39 / 41 | 133.6 | 1,517 |
-| | excluded | 35 / 41 | 96.9 | 2,410 |
+| generic_ode (4 fits) | HEAD | 4 / 4 | 31.9 | 113 |
+| | exact (switches off) | 4 / 4 | 31.8 | 113 |
+| | excluded | 4 / 4 | 19.5 | 114 |
+| | adaptive | 4 / 4 | 19.5 | 114 |
+| | excluded + SR1 | 4 / 4 | 32.0 | 253 |
+| | landed `--rtr-curvature adaptive` | 4 / 4 | 19.4 | 114 |
+| all fitted (41 fits) | HEAD | 39 / 41 | 134.6 | 1,517 |
+| | exact | 39 / 41 | 133.7 | 1,517 |
+| | excluded | 35 / 41 | 96.6 | 2,410 |
 | | adaptive | 38 / 40 | 97.1 | 1,398 |
-| | excluded + SR1 | 34 / 41 | 114.6 | 3,118 |
+| | excluded + SR1 | 34 / 41 | 113.5 | 3,118 |
+| | landed `--rtr-curvature adaptive` | 38 / 40 | 97.0 | 1,398 |
 
 **Findings.**
 
 * **The switches-off build is HEAD:** the `exact` objective trace equals HEAD's bit for bit on all 41 fitted pairs.
-* **On the two `generic_ode` cases `excluded` is a clean win:** -39% wall (31.6 to 19.2 s; warfarin 5.97 to 3.55 s and 8.62 to 5.00 s, `mm_oral_ode` 8.45 to 5.34 s and 8.54 to 5.36 s), +1 iteration in 113, same optimum (final objective within 1.5e-8, largest relative parameter deviation 2.2e-5, the size solver noise already makes: 5.2). It never triggers the `adaptive` switch there, so `adaptive` is the same fit.
+* **On the two `generic_ode` cases `excluded` is a clean win:** -39% wall (31.8 to 19.5 s; warfarin 5.85 to 3.47 s and 8.47 to 4.85 s, `mm_oral_ode` 8.77 to 5.57 s and 8.74 to 5.56 s), +1 iteration in 113, same optimum (final objective within 1.5e-8, largest relative parameter deviation 2.2e-5, the size solver noise already makes: 5.2). It never triggers the `adaptive` switch there, so `adaptive` is the same fit.
 * **`excluded` is not safe in general:** on analytic kernels it fails to converge where `exact` does (`dose_rate_mixed` 0 of 2 starts, 300 iterations of a linear tail; `oral_with_lagtime_additive` 1 of 2; `warfarin_ss_prehistory` 0 of 2 against 1 of 2) and costs up to 12x the iterations on several others (2-5x on `oral_with_lagtime_additive`, `pkpd_two_endpoint`, `warfarin_addl`). 4 of the 39 pairs `exact` converges are lost: 35 of 39. That is the same linear tail `LogDetCurvature::Excluded` showed in the IOV fitter.
-* **`adaptive` recovers all but one:** it converges on 38 of the 39 pairs `exact` converges, with iteration counts within a few of `exact`'s (the sub-second cases' wall times are noise-level; `warfarin_ss_prehistory` is below). Across the fitted pairs where it converges the objective is within 7.4e-7 of `exact`'s (gate C's bound was 3e-6; largest relative parameter deviation 2.2e-5). It keeps `excluded`'s wall win only where it never switches (24 of 41 fits did not); on `two_cpt_oral_cov` it switches at iteration 7 and 4 and saves 25% and 16% where `excluded` saves 73% and 78% (4.08 s and 5.33 s against 15.3 s and 24.5 s, at 25 and 41 iterations against 15 and 25), so the trigger is conservative.
+* **`adaptive` recovers all but one:** it converges on 38 of the 39 pairs `exact` converges, with iteration counts within a few of `exact`'s (the sub-second cases' wall times are noise-level; `warfarin_ss_prehistory` is below). Across the fitted pairs where it converges the objective is within 7.4e-7 of `exact`'s (gate C's bound was 3e-6; largest relative parameter deviation 2.2e-5). It keeps `excluded`'s wall win only where it never switches (24 of 41 fits did not); on `two_cpt_oral_cov` it switches at iteration 7 and 4 and saves 24% and 18% where `excluded` saves 73% and 78% (4.09 s and 5.29 s against 15.3 s and 24.4 s, at 25 and 41 iterations against 15 and 25), so the trigger is conservative.
 * **`adaptive` is not equivalent to `exact`: `warfarin_ss_prehistory`.** Start 2 converges under `exact` (56 iterations) and **errors** under `adaptive` (a matrix not numerically positive definite); start 0 fails under both but ends at a different, worse objective (197.0 against 193.5). The cheap phase's accepted steps change the path, and this is a case `exact` itself converges on only one start of two. It is the one disclosed loss.
 * **SR1 does not repair it:** 253 against 113 iterations on the `generic_ode` cases and 3,118 against 1,517 overall, 34 of 41 converged. Dropped.
 * `oral_with_lagtime` start 2 does not converge under any variant (it does not at HEAD); start 0 errors for every variant (subject 10's log-determinant matrix is not positive definite at the start).
@@ -1476,4 +1478,17 @@ The two `generic_ode` cases are timed 3 times alternating, the rest once, so the
 **What this does and does not establish.** `excluded` / `adaptive` save about 40% of `rtr` wall on the two `generic_ode` benchmark cases at a fixed optimum. Neither is shown safe as a default: `adaptive` loses one convergence out of 39 on the analytic kernels,
 the `generic_ode` evidence is two models at two starts each, and the experiment is a global switch (`static` plus environment variables, permanent once flipped for the process) that a landing would replace by a per-fit policy field. Not tested: other `generic_ode` models (a lag or rate-limited
 absorption model is the analogue of `dose_rate_mixed`, where `excluded` fails), `lbfgs` and `fisher`/`natural-gradient` (they do not use this Hessian), uncertainty runs (the patch changes the closure every caller shares, and the harness passes `--no-uncertainty`, so the reported Hessian would need its own exact path), and a larger sample of starts.
-**Decision for the user:** land nothing, land `adaptive` as an opt-in policy field (exact stays the default), or land it as the default for `generic_ode` only after the untested cases above are run.
+**Decision (the user's): `adaptive` lands as an opt-in policy field; `exact` stays the default** (below). Making it the default for `generic_ode` would need the untested cases above first.
+
+#### Landed: `RuntimePolicy::rtr_curvature` (issue #256)
+
+* `RuntimePolicy::rtr_curvature: RtrCurvature { Exact (default), Adaptive }`, CLI `mantra fit --rtr-curvature exact|adaptive`. Omitted from a serialized policy when `Exact`, so every existing policy document and hash is unchanged.
+  The switch is per fit and local to `rtr`'s loop: it sets the internal, never-serialized `RuntimePolicy::logdet_hessian = LogDetHessianModel::Excluded` on a private copy of the policy for the Hessian it builds, then `Exact` after the switch. Mode searches,
+  the objective, the final evaluation and reported uncertainty see the caller's policy, so reported uncertainty always uses the exact Hessian (the patch's global static is gone).
+* Rejected, not ignored: any optimizer other than `rtr`, the `implicit-adjoint` backend, `eta_predictor` and `population_mixture` (nothing there would read it).
+* A fit with `adaptive` says which curvature it ended on in `boundary_diagnostics` (`rtr_curvature = adaptive: ... used from iteration N on`, or that the cheap Hessian was used throughout).
+* Evidence, same harness with the landed binary (`LANDED_BIN`): the flag absent equals HEAD's objective trace bit for bit on **41 of 41** fitted pairs, and `--rtr-curvature adaptive` reproduces the patch's `adaptive` on every one of the 41 (same iteration count, convergence and switch iteration), including the one disclosed loss.
+* Tests: `excluded_logdet_hessian_keeps_the_gradient_and_drops_exactly_the_logdet_curvature` (the gradient agrees to the solver tolerance, the Hessian is exactly the profiled conditional-NLL Hessian, and the dropped term is non-negligible on both fixtures, so the test can tell the models apart),
+  `gradient_change_mismatch_measures_the_unexplained_share_of_the_gradient_change`, `the_cheap_curvature_monitor_needs_three_consecutive_mispredictions`, `rtr_adaptive_curvature_reaches_the_exact_optimum_and_reports_its_phase`, `rtr_adaptive_curvature_is_rejected_where_nothing_would_read_it`, and the policy serialization test.
+  The fit-level test cannot show the cheap Hessian was used (on that fixture the first steps are trust-region-boundary steps that do not depend on the Hessian, and the fit switches at iteration 2); the closure test does.
+* The gradient is not bit-identical across the two jets: the Gradient-graded and Hessian-graded jets have different widths, so the adaptive stepper's shared error norm picks different steps and the gradients agree to the solver tolerance (4e-10 relative in the closure test). Only `exact` is bit-identical to HEAD.
