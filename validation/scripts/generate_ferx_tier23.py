@@ -302,7 +302,7 @@ def build_cases():
     iov_indiv = [{"id": "CL_i", "unit": U("L/h"), "expression": mul(fx("TVCL"), {"op": "exp", "arg": {"op": "add", "args": [
         {"op": "random_effect", "id": "ETA_CL"}, {"op": "random_effect", "id": "KAPPA_CL"}]}})},
         lognormal("V1", "TVV", "ETA_V", "L"), lognormal("KA", "TVKA", "ETA_KA", "1/h")]
-    iov = dict(tier=5, admin="extravascular", infusion=False, omega_iov=[0.01], pert_omega_iov=[0.02], **{**warf, "sigma": 0.2, "pert_sigma": 0.12},
+    iov = dict(tier=5, admin="extravascular", infusion=False, omega_iov=[0.01], pert_omega_iov=[0.02], population_derivative_points=["init_mode"], **{**warf, "sigma": 0.2, "pert_sigma": 0.12},
                **{**oral, "indiv": iov_indiv})
     cases.append(dict(name="warfarin_iov", fixture="warfarin_iov", data="warfarin_iov",
                       note="IOV on CL: kappa ~ N(0, 0.01) per occasion; the OCC column (one value per dose) becomes a dose-triggered occasion block with independent draws; two occasions per subject", **iov))
@@ -432,7 +432,7 @@ for c in build_cases():
         rname = "ADD_ERR" if c.get("additive") else "PROP_ERR"
         params.append({"name": rname, "form": "sd", "mantra": rname, "ferx": {"sigma": 0}})
     mapping = {
-        "case": c["name"], "tier": c["tier"], "gated": c.get("gated", True), "mantra_ode_solver": c.get("mantra_solver"), "fd_chart_scale": c.get("fd_chart_scale", 0.5), "fd_chart_hessian_scale": c.get("fd_chart_hessian_scale", c.get("fd_chart_scale", 0.5)), "ferx_fd_scale": c.get("ferx_fd_scale"), "tolerance_class": c.get("tolerance_class", "ode_nonlinear" if ode else "default"),
+        "case": c["name"], "tier": c["tier"], "gated": c.get("gated", True), "mantra_ode_solver": c.get("mantra_solver"), "fd_chart_scale": c.get("fd_chart_scale", 0.5), "fd_chart_hessian_scale": c.get("fd_chart_hessian_scale", c.get("fd_chart_scale", 0.5)), "ferx_fd_scale": c.get("ferx_fd_scale"), **({"population_derivative_points": c["population_derivative_points"]} if c.get("population_derivative_points") else {}), "tolerance_class": c.get("tolerance_class", "ode_nonlinear" if ode else "default"),
         "mantra_modification": (f"generic_ode stepper {c['mantra_solver']} at every derivative order (MANTRA_ODE_SOLVER); bdf at every order is 100-200x less accurate on this system (the shipped default now uses tsit45 at second order and is gated in mm_oral_ode_default_solver), see reports/mm_ode_oracle.json" if c.get("mantra_solver") else "none (shipped default RuntimePolicy: bdf, auto at second order)"),
         "ferx_modification": ("ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files" if ode
                               else "residual model changed from proportional(PROP_ERR) to additive(ADD_ERR) because pre-lag predictions are exactly 0 and a proportional sd is then 0 (MANTRA refuses, FeRx floors the variance at 1e-12: see oral_with_lagtime); the comparison point uses TVLAGTIME=0.55 because at the upstream 0.5 and eta=0 the individual lag equals the observation time 0.5, where the prediction (t-lag)+ has a kink and no second derivative; verbatim file hash is under upstream.files" if c.get("additive")

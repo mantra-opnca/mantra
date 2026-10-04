@@ -46,7 +46,7 @@ def run_mantra(case, template, point, tmp):
     path = Path(tmp) / f"{point['id']}.model.json"
     path.write_text(json.dumps(mantra_model(template, point)))
     solver = json.loads((case / "mapping.json").read_text()).get("mantra_ode_solver")
-    env = {**os.environ, "MANTRA_ODE_SOLVER": solver} if solver else None
+    env = {**os.environ, "FERX_POPULATION_DERIVATIVES": "1", **({"MANTRA_ODE_SOLVER": solver} if solver else {})}
     return sh([MANTRA_BIN, path, case / "mantra/events.json", point["eta"]], env=env)
 
 
@@ -184,7 +184,10 @@ def rows_for_point(case, template, mapping, point, tmp):
     # Population gradient and fixed-effect observed Hessian of the declared objective, by central
     # differences of FeRx's own objective (it exposes neither), mapped into MANTRA's chart.
     pg = mt["population_gradient"]
-    if "gradient" in pg:
+    # The population derivatives do not depend on the comparison point's eta (the modes are found inside), so a case may
+    # name the points that carry them: an occasion case's FeRx finite differences cost hundreds of objective evaluations.
+    carries = MAPPING.get("population_derivative_points")
+    if "gradient" in pg and (carries is None or point["id"] in carries):
         g = pg["gradient"]["gradient"]
         for name, mval in zip(g["parameters"], g["values"]):
             fval = ferx_chart_derivative(case, mapping, point, name, tmp, n_obs_total, h=1e-2 * mapping.get("fd_chart_scale", 0.5))
@@ -214,10 +217,12 @@ def perturbed(point, name, delta):
     if pm is not None and "sigma" in pm["ferx"]:
         assert name.startswith("log_"), f"residual parameters are on the log chart, got {name}"
         fp["sigma"][pm["ferx"]["sigma"]] *= math.exp(delta)
-    elif name.startswith("omega_log_cholesky_"):
+    elif name.startswith(("omega_log_cholesky_", "pi_log_cholesky_")):
+        # `pi_*` is the occasion (kappa) covariance, FeRx's `omega_iov`; `omega_*` the subject-level Omega.
+        target = "omega_iov" if name.startswith("pi_") else "omega"
         _, _, _, i, j = name.split("_")
         i, j = int(i), int(j)
-        om = fp["omega"]
+        om = fp[target]
         n = len(om)
         L = [[0.0] * n for _ in range(n)]
         for a in range(n):
@@ -228,7 +233,7 @@ def perturbed(point, name, delta):
             L[i][i] *= math.exp(delta)
         else:
             L[i][j] += delta
-        fp["omega"] = [[sum(L[a][k] * L[b][k] for k in range(n)) for b in range(n)] for a in range(n)]
+        fp[target] = [[sum(L[a][k] * L[b][k] for k in range(n)) for b in range(n)] for a in range(n)]
     else:
         theta = pm["ferx"]["theta"]
         log_chart = name.startswith("log_")

@@ -1,0 +1,35 @@
+# Derived from warfarin_iov for issue #23: a second, correlated kappa (KAPPA_V on V) makes the occasion covariance a dense 2x2 block_kappa.
+# Warfarin 1-compartment model with Inter-Occasion Variability (IOV)
+#
+# Demonstrates the `kappa` keyword (Option A: diagonal IOV omega).
+# Each occasion (identified by the OCC column) gets its own kappa for CL,
+# drawn from Omega_IOV.  The individual CL is:
+#   CL = TVCL * exp(ETA_CL + KAPPA_CL)
+#
+# Dataset must contain an OCC column (integer occasion index per row).
+
+[parameters]
+  theta TVCL(0.2, 0.001, 10.0)
+  theta TVV(10.0, 0.1, 500.0)
+  theta TVKA(1.5, 0.01, 50.0)
+  omega ETA_CL ~ 0.09
+  omega ETA_V  ~ 0.04
+  omega ETA_KA ~ 0.30
+  block_kappa (KAPPA_CL, KAPPA_V) = [0.01, 0.004, 0.006]
+  sigma PROP_ERR ~ 0.2 (sd)
+
+[individual_parameters]
+  CL = TVCL * exp(ETA_CL + KAPPA_CL)
+  V  = TVV  * exp(ETA_V + KAPPA_V)
+  KA = TVKA * exp(ETA_KA)
+
+[structural_model]
+  pk one_cpt_oral(cl=CL, v=V, ka=KA)
+
+[error_model]
+  DV ~ proportional(PROP_ERR)
+
+[fit_options]
+  method     = foce
+  iov_column = OCC
+  covariance = false

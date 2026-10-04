@@ -8,11 +8,11 @@
 //! `individual_nll` (FeRx exposes no public exact conditional Hessian), so every such row says
 //! `h_source = "fd_of_individual_nll"`.
 
+use ferx_core::api::prepare_run;
 use ferx_core::estimation::agq::agq_population_nll;
 use ferx_core::estimation::inner_optimizer::find_ebe;
 use ferx_core::stats::likelihood::{individual_nll, individual_nll_iov, iov_occasion_groups};
 use ferx_core::types::{HessianAnchor, OmegaMatrix};
-use ferx_core::api::prepare_run;
 use nalgebra::{DMatrix, DVector};
 use serde::Deserialize;
 use serde_json::json;
@@ -40,12 +40,18 @@ struct Point {
     ebe_start: Option<serde_json::Value>,
 }
 
-fn fd_gradient_hessian(f: &dyn Fn(&[f64]) -> f64, x: &[f64]) -> (f64, Vec<f64>, Vec<Vec<f64>>, Vec<f64>) {
+fn fd_gradient_hessian(
+    f: &dyn Fn(&[f64]) -> f64,
+    x: &[f64],
+) -> (f64, Vec<f64>, Vec<Vec<f64>>, Vec<f64>) {
     let q = x.len();
     let f0 = f(x);
     // FERX_FD_SCALE scales the base step so the precision sweep in the README is reproducible; the
     // 0.5 default is the sweep's optimum (truncation vs round-off), see ferx_precision_sweeps.json.
-    let scale: f64 = std::env::var("FERX_FD_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
+    let scale: f64 = std::env::var("FERX_FD_SCALE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.5);
     let steps: Vec<f64> = x.iter().map(|v| scale * 1e-3 * (1.0 + v.abs())).collect();
     let at = |d: &[(usize, f64)]| {
         let mut y = x.to_vec();
@@ -79,7 +85,9 @@ fn fd_gradient_hessian(f: &dyn Fn(&[f64]) -> f64, x: &[f64]) -> (f64, Vec<f64>, 
 }
 
 fn logdet(h: &DMatrix<f64>) -> Option<f64> {
-    h.clone().cholesky().map(|c| 2.0 * c.l().diagonal().iter().map(|d| d.ln()).sum::<f64>())
+    h.clone()
+        .cholesky()
+        .map(|c| 2.0 * c.l().diagonal().iter().map(|d| d.ln()).sum::<f64>())
 }
 
 fn main() {
@@ -107,48 +115,104 @@ fn main() {
         let mask = DMatrix::from_fn(q, q, |i, j| i == j || o[i][j] != 0.0);
         let names = params.omega.eta_names.clone();
         let _ = mask;
-        params.omega = OmegaMatrix::from_matrix_with_mask(m, names, diagonal, params.omega.free_mask.clone());
+        params.omega =
+            OmegaMatrix::from_matrix_with_mask(m, names, diagonal, params.omega.free_mask.clone());
     }
 
     if let Some(o) = &point.omega_iov {
         let q = o.len();
         let m = DMatrix::from_fn(q, q, |i, j| o[i][j]);
-        let cur = params.omega_iov.clone().expect("model declares no kappa parameters");
-        params.omega_iov = Some(OmegaMatrix::from_matrix_with_mask(m, cur.eta_names.clone(), true, cur.free_mask.clone()));
+        let cur = params
+            .omega_iov
+            .clone()
+            .expect("model declares no kappa parameters");
+        params.omega_iov = Some(OmegaMatrix::from_matrix_with_mask(
+            m,
+            cur.eta_names.clone(),
+            cur.diagonal,
+            cur.free_mask.clone(),
+        ));
     }
     let n_kappa = params.omega_iov.as_ref().map_or(0, |o| o.matrix.nrows());
 
     // Inner-solve tolerance; an ODE case may need a looser value than the analytical default.
-    let ebe_tol: f64 = std::env::var("FERX_EBE_TOL").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-10);
+    let ebe_tol: f64 = std::env::var("FERX_EBE_TOL")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1e-10);
     // FeRx's own default for fits is `inner_restarts = 1` (types.rs FitOptions); restarts apply only to a cold start.
-    let restarts: usize = std::env::var("FERX_EBE_RESTARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    let restarts: usize = std::env::var("FERX_EBE_RESTARTS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
     let mut subjects = Vec::new();
     let mut eta_hats: Vec<DVector<f64>> = Vec::new();
     let mut ebe_kappas: Vec<Vec<DVector<f64>>> = Vec::new();
     let mut jitter_correction = 0.0_f64;
     for (si, s) in run.population.subjects.iter().enumerate() {
         let q_eta_dim = params.omega.matrix.nrows();
-        let n_occ = if n_kappa > 0 { iov_occasion_groups(s).len() } else { 0 };
+        let n_occ = if n_kappa > 0 {
+            iov_occasion_groups(s).len()
+        } else {
+            0
+        };
         // Stacked latent [eta; kappa of occasion 0; kappa of occasion 1; ...], FeRx's `stack_mode` order.
         let q = q_eta_dim + n_occ * n_kappa;
         let start: Option<Vec<f64>> = match &point.ebe_start {
-            Some(serde_json::Value::Object(map)) => Some(serde_json::from_value(map[&s.id].clone()).unwrap()),
+            Some(serde_json::Value::Object(map)) => {
+                Some(serde_json::from_value(map[&s.id].clone()).unwrap())
+            }
             _ => None,
         };
-        let ebe = find_ebe(model, s, &params, 200, ebe_tol, start.as_deref(), None, restarts);
-        let ebe_stacked: Vec<f64> = ebe.eta.iter().cloned().chain(ebe.kappas.iter().flat_map(|k| k.iter().cloned())).collect();
+        let ebe = find_ebe(
+            model,
+            s,
+            &params,
+            200,
+            ebe_tol,
+            start.as_deref(),
+            None,
+            restarts,
+        );
+        let ebe_stacked: Vec<f64> = ebe
+            .eta
+            .iter()
+            .cloned()
+            .chain(ebe.kappas.iter().flat_map(|k| k.iter().cloned()))
+            .collect();
         let eta: Vec<f64> = match &point.eta {
             Some(serde_json::Value::String(m)) if m == "mode" => ebe_stacked.clone(),
-            Some(serde_json::Value::Array(rows)) => serde_json::from_value(rows[si].clone()).unwrap(),
-            Some(serde_json::Value::Object(map)) => serde_json::from_value(map[&s.id].clone()).unwrap(),
+            Some(serde_json::Value::Array(rows)) => {
+                serde_json::from_value(rows[si].clone()).unwrap()
+            }
+            Some(serde_json::Value::Object(map)) => {
+                serde_json::from_value(map[&s.id].clone()).unwrap()
+            }
             _ => vec![0.0; q],
         };
         let f = |e: &[f64]| {
             if n_kappa == 0 {
-                individual_nll(model, s, &params.theta, e, &params.omega, &params.sigma.values)
+                individual_nll(
+                    model,
+                    s,
+                    &params.theta,
+                    e,
+                    &params.omega,
+                    &params.sigma.values,
+                )
             } else {
-                let kappas: Vec<Vec<f64>> = e[q_eta_dim..].chunks(n_kappa).map(|c| c.to_vec()).collect();
-                individual_nll_iov(model, s, &params.theta, &e[..q_eta_dim], &kappas, &params.omega, params.omega_iov.as_ref(), &params.sigma.values)
+                let kappas: Vec<Vec<f64>> =
+                    e[q_eta_dim..].chunks(n_kappa).map(|c| c.to_vec()).collect();
+                individual_nll_iov(
+                    model,
+                    s,
+                    &params.theta,
+                    &e[..q_eta_dim],
+                    &kappas,
+                    &params.omega,
+                    params.omega_iov.as_ref(),
+                    &params.sigma.values,
+                )
             }
         };
         let (q_eta, g, h, steps) = fd_gradient_hessian(&f, &eta);
@@ -180,7 +244,15 @@ fn main() {
         }
     }
     let kappas: Vec<Vec<DVector<f64>>> = ebe_kappas;
-    let laplace_n1 = agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, 1, HessianAnchor::Exact);
+    let laplace_n1 = agq_population_nll(
+        model,
+        &run.population,
+        &params,
+        &eta_hats,
+        &kappas,
+        1,
+        HessianAnchor::Exact,
+    );
     let mut objectives = vec![json!({
         "objective_id": "laplace_exact_hessian_n1",
         "value": laplace_n1,

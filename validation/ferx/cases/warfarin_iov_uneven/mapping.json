@@ -106,5 +106,8 @@
     "transformed": [],
     "unsupported": [],
     "rejected": []
-  }
+  },
+  "population_derivative_points": [
+    "init_mode"
+  ]
 }

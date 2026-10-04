@@ -8,9 +8,12 @@
 //! implicit-adjoint gradient and the observed negative Hessian of that objective.
 //!
 //! A model with an occasion-level block takes the occasion-aware path: the latent vector is
-//! `[eta; kappa per occasion]`, `eta` in the output is that latent vector, and the population
-//! gradient and observed Hessian are reported unavailable (`mantra-information` has no occasion
-//! counterpart wired here).
+//! `[eta; kappa per occasion]` and `eta` in the output is that latent vector. The population gradient is the
+//! occasion closure's (`population_occasion_laplace_nll_closure`: exact conditional term plus the declared
+//! central-finite-difference log-determinant candidate, labelled `gradient_source`), and the Hessian of the
+//! objective is a central finite difference of that gradient along each chart coordinate
+//! (`hessian_source = central_fd_of_occasion_gradient`): `mantra-information` has no analytic observed Hessian for
+//! an occasion model, so the label says what it is.
 //!
 //! Run with: `cargo run --release -p mantra-api --example ferx_fixed_point -- MODEL EVENTS [zero|mode]`
 
@@ -26,7 +29,9 @@ use mantra_engine::occasion_execution::{
 use mantra_engine::occasions::build_subject_schedule;
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_population};
 use mantra_information::{
+    occasion_model_at_theta, occasion_theta_coordinates,
     population_laplace_nll_implicit_adjoint_gradient, population_observed_hessian,
+    population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
 };
 use mantra_model::{
     load_model_package, GenericOdeSolverMethod, GenericOdeSolverPolicy, RuntimePolicy,
@@ -99,6 +104,10 @@ fn main() {
         if let Ok(name) = std::env::var(variable) {
             *target = parse_method(&name);
         }
+    }
+    // MANTRA_ETA_TOLERANCE overrides the conditional-mode gradient tolerance (a diagnostic for the occasion population gradient).
+    if let Ok(text) = std::env::var("MANTRA_ETA_TOLERANCE") {
+        policy.eta_tolerance = text.parse().expect("MANTRA_ETA_TOLERANCE must be a number");
     }
     // MANTRA_ODE_RTOL / MANTRA_ODE_ATOL / MANTRA_ODE_DERIV_ATOL_FACTOR override the generic_ode integrator tolerances (issues #251, #256).
     for (variable, target) in [
@@ -181,8 +190,92 @@ fn main() {
                 },
             }));
         }
-        let reason = json!({"value": null, "unavailable_reason":
-            "occasion-level model: the example reports per-subject quantities only"});
+        // Population gradient and Hessian of the occasion-aware objective in the occasion closure's chart
+        // (`[fixed; residual; omega_log_cholesky; pi_log_cholesky]`).
+        // Opt-in (`FERX_POPULATION_DERIVATIVES=1`): the finite-difference Hessian is ~2 x (coordinates) occasion closures, which a
+        // plain re-score of the objective does not need.
+        let logdet_step: f64 = std::env::var("MANTRA_LOGDET_FD_STEP")
+            .ok()
+            .map_or(1e-4, |v| {
+                v.parse().expect("MANTRA_LOGDET_FD_STEP must be a number")
+            });
+        let settings = OccasionClosureSettings {
+            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: logdet_step },
+        };
+        let closure = if std::env::var("FERX_POPULATION_DERIVATIVES").is_ok() {
+            population_occasion_laplace_nll_closure(&plan, &population, &policy, &settings, None)
+        } else {
+            Err(mantra_types::MantraError::Unsupported(
+                "occasion population derivatives are computed only when FERX_POPULATION_DERIVATIVES is set".into(),
+            ))
+        };
+        let (population_gradient, observed_hessian) = match closure {
+            Ok(c) => {
+                let names = c.gradient.gradient.parameters.clone();
+                let chart = c.gradient.gradient.chart.clone();
+                let theta0 = occasion_theta_coordinates(&plan).expect("occasion theta coordinates");
+                let n = theta0.len();
+                assert_eq!(
+                    n,
+                    names.len(),
+                    "chart coordinates and gradient parameters must align"
+                );
+                let step = 1e-3;
+                let gradient_at = |j: usize, delta: f64| -> Vec<f64> {
+                    let mut theta = theta0.clone();
+                    theta[j] += delta;
+                    let shifted =
+                        occasion_model_at_theta(&plan, &theta).expect("shift occasion model");
+                    population_occasion_laplace_nll_closure(
+                        &shifted,
+                        &population,
+                        &policy,
+                        &settings,
+                        None,
+                    )
+                    .expect("occasion closure at shifted theta")
+                    .gradient
+                    .gradient
+                    .values
+                };
+                // `columns[j][i] = d gradient_i / d theta_j`; the Hessian is its symmetrized transpose-average.
+                let columns: Vec<Vec<f64>> = (0..n)
+                    .map(|j| {
+                        let (plus, minus) = (gradient_at(j, step), gradient_at(j, -step));
+                        plus.iter()
+                            .zip(&minus)
+                            .map(|(p, m)| (p - m) / (2.0 * step))
+                            .collect()
+                    })
+                    .collect();
+                let hessian: Vec<Vec<f64>> = (0..n)
+                    .map(|i| {
+                        (0..n)
+                            .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
+                            .collect()
+                    })
+                    .collect();
+                (
+                    json!({
+                        "evaluated_subjects": c.subjects.len(),
+                        "unconverged_subjects": c.unconverged_subjects,
+                        "gradient_source": "occasion closure: exact conditional term + central finite-difference log-determinant (step 1e-4)",
+                        "gradient": c.gradient,
+                    }),
+                    json!({
+                        "chart": chart, "parameters": names, "values": hessian,
+                        "kind": "population_observed_hessian",
+                        "hessian_source": "central_fd_of_occasion_gradient",
+                        "fd_step": step,
+                        "expectation": "none - observed Hessian of the occasion-aware joint-Laplace objective at the realized data",
+                    }),
+                )
+            }
+            Err(e) => {
+                let reason = json!({"value": null, "unavailable_reason": e.to_string()});
+                (reason.clone(), reason)
+            }
+        };
         println!(
             "{}",
             serde_json::to_string_pretty(&json!({
@@ -191,8 +284,8 @@ fn main() {
                 "objective_name": "occasion_aware_joint_laplace",
                 "objective": objective,
                 "subjects": subjects,
-                "population_gradient": reason,
-                "observed_negative_hessian": reason,
+                "population_gradient": population_gradient,
+                "observed_negative_hessian": observed_hessian,
             }))
             .unwrap()
         );
