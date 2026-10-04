@@ -16,11 +16,14 @@ use mantra_types::{Diagnostic, MantraError, Result, Status, SubjectId};
 
 use crate::classify::{analyze_matrix, MatrixAnalysis, StochasticInput};
 use crate::linalg::projected_trace;
+use crate::probe::run_probe;
 use crate::report::*;
 use crate::request::{
-    AssessmentMode, CensoringTreatment, EvaluationPointSpec, IdentifiabilityRequest, OperatorSpec,
-    TimeWindow,
+    AssessmentMode, CensoringTreatment, EvaluationPointSpec, HessianBlock, IdentifiabilityRequest,
+    OperatorSpec, TimeWindow,
 };
+use crate::subspace::principal_angles;
+use mantra_explore::ScrambledSobol;
 
 /// Step handed to the information dispatcher; every operator used here is exact so it is ignored.
 const UNUSED_STEP: f64 = 1e-6;
@@ -70,10 +73,15 @@ pub fn assess(
         request.evaluation_points.clone()
     };
 
-    let mut points = Vec::with_capacity(specs.len());
+    let mut planned: Vec<(String, Result<ExecutableModelPlan>)> = Vec::new();
+    for spec in &specs {
+        planned.extend(point_plans(plan, spec, request.mode)?);
+    }
+    let mut points = Vec::with_capacity(planned.len());
     let mut declaration: Option<OperatorDeclaration> = None;
-    for (index, spec) in specs.iter().enumerate() {
-        let (source, point_plan) = point_plan(plan, spec, request.mode)?;
+    let mut point_plans_ok: Vec<Option<ExecutableModelPlan>> = Vec::new();
+    for (index, (source, point_plan)) in planned.into_iter().enumerate() {
+        point_plans_ok.push(point_plan.as_ref().ok().cloned());
         let outcome = assess_point(
             index,
             &source,
@@ -85,6 +93,44 @@ pub fn assess(
         );
         points.push(outcome);
     }
+
+    let robustness = robustness_of(&points, request)?;
+    let mut report_diagnostics: Vec<Diagnostic> = Vec::new();
+    let mut probe_failed = false;
+    let ambiguity_probe = match (&request.ambiguity_probe, point_plans_ok.first()) {
+        (Some(spec), Some(Some(anchor_plan))) => {
+            match run_probe(anchor_plan, population, spec, policy) {
+                Ok(probe) => Some(probe),
+                Err(error) => {
+                    probe_failed = true;
+                    report_diagnostics.push(Diagnostic {
+                        code: "ambiguity_probe_not_run".into(),
+                        status: if matches!(error, MantraError::Unsupported(_)) {
+                            Status::Unsupported
+                        } else {
+                            Status::Failed
+                        },
+                        message: format!(
+                            "the requested alternative-solution probe could not run: {error}"
+                        ),
+                        context: Default::default(),
+                    });
+                    None
+                }
+            }
+        }
+        (Some(_), _) => {
+            probe_failed = true;
+            report_diagnostics.push(Diagnostic {
+                code: "ambiguity_probe_not_run".into(),
+                status: Status::Failed,
+                message: "the anchor point is not valid, so the probe has no reference".into(),
+                context: Default::default(),
+            });
+            None
+        }
+        (None, _) => None,
+    };
 
     let declaration = match declaration {
         Some(declaration) => declaration,
@@ -102,7 +148,13 @@ pub fn assess(
             .filter(|p| p.state == IdentifiabilityState::Indeterminate)
             .count(),
     };
-    let state = overall_state(&points);
+    let separated = ambiguity_probe.as_ref().is_some_and(|probe| {
+        probe
+            .candidates
+            .iter()
+            .any(|c| c.kind == CandidateKind::SeparatedAlternative)
+    });
+    let state = overall_state(&points, robustness.as_ref(), separated, probe_failed);
     let status = match state {
         IdentifiabilityState::LocallyIdentifiedAtTestedPoints => Status::Ok,
         IdentifiabilityState::LocallyUnidentifiableUnderDesign => Status::NotIdentifiable,
@@ -118,7 +170,17 @@ pub fn assess(
             }
         }
     };
-    let limitations = limitations(&declaration, request, &points);
+    let random_effect_flags = points
+        .iter()
+        .find(|p| p.spectrum.is_some())
+        .and_then(|anchor| {
+            point_plans_ok
+                .first()
+                .and_then(|plan| plan.as_ref())
+                .map(|plan| random_effect_flags(plan, anchor, &declaration, request))
+        })
+        .unwrap_or_default();
+    let limitations = limitations(&declaration, request, &points, ambiguity_probe.as_ref());
     Ok(IdentifiabilityReport {
         schema_version: IDENTIFIABILITY_REPORT_SCHEMA.into(),
         mode: request.mode,
@@ -129,16 +191,40 @@ pub fn assess(
         thresholds: request.thresholds,
         denominators,
         points,
-        diagnostics: Vec::new(),
+        robustness,
+        post_fit: None,
+        random_effect_flags,
+        ambiguity_probe,
+        diagnostics: report_diagnostics,
         limitations,
     })
+}
+
+/// One point's assessment of the request's operator at `plan`, with no report around it (used by
+/// the post-fit comparison of the expected design at the start and fitted points).
+pub(crate) fn assess_expected_design(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &IdentifiabilityRequest,
+    policy: &RuntimePolicy,
+) -> PointAssessment {
+    let mut declaration = None;
+    assess_point(
+        0,
+        "expected_design",
+        Ok(plan.clone()),
+        population,
+        request,
+        policy,
+        &mut declaration,
+    )
 }
 
 fn require_pre_fit_operator(request: &IdentifiabilityRequest) -> Result<()> {
     if request.mode == AssessmentMode::PreFitDesign
         && matches!(
             request.operator,
-            OperatorSpec::LaplaceObservedHessian
+            OperatorSpec::LaplaceObservedHessian { .. }
                 | OperatorSpec::ConditionalGaussNewton
                 | OperatorSpec::ScoreOuterProduct
         )
@@ -152,18 +238,18 @@ fn require_pre_fit_operator(request: &IdentifiabilityRequest) -> Result<()> {
     Ok(())
 }
 
-fn point_plan(
+fn point_plans(
     plan: &ExecutableModelPlan,
     spec: &EvaluationPointSpec,
     mode: AssessmentMode,
-) -> Result<(String, Result<ExecutableModelPlan>)> {
+) -> Result<Vec<(String, Result<ExecutableModelPlan>)>> {
     match spec {
         EvaluationPointSpec::Anchor => {
             let source = match mode {
                 AssessmentMode::PreFitDesign => "package_values",
                 AssessmentMode::PostFit => "fitted_values",
             };
-            Ok((source.into(), Ok(plan.clone())))
+            Ok(vec![(source.into(), Ok(plan.clone()))])
         }
         EvaluationPointSpec::Explicit {
             label, coordinates, ..
@@ -184,10 +270,29 @@ fn point_plan(
                     })?;
                 values[position] = item.value;
             }
-            Ok((
+            Ok(vec![(
                 format!("explicit:{label}"),
                 plan.with_free_fixed_coordinates(&values),
-            ))
+            )])
+        }
+        EvaluationPointSpec::SobolEnsemble(ensemble) => {
+            let anchor = plan.free_fixed_coordinates();
+            let sobol = ScrambledSobol::new(anchor.len(), ensemble.seed, 0, true)
+                .map_err(MantraError::Validation)?;
+            Ok((0..ensemble.count)
+                .map(|k| {
+                    let u = sobol.point(k as u64);
+                    let values: Vec<f64> = anchor
+                        .iter()
+                        .zip(&u)
+                        .map(|(c, u)| c + ensemble.chart_radius * (2.0 * u - 1.0))
+                        .collect();
+                    (
+                        format!("ensemble:{}:{k}", ensemble.seed),
+                        plan.with_free_fixed_coordinates(&values),
+                    )
+                })
+                .collect())
         }
     }
 }
@@ -483,11 +588,33 @@ fn evaluate_operator(
                 }),
             })
         }
-        OperatorSpec::LaplaceObservedHessian
-        | OperatorSpec::ConditionalGaussNewton
-        | OperatorSpec::ScoreOuterProduct => Err(MantraError::Unsupported(
-            "post-fit operators are evaluated through `assess_fitted`".into(),
-        )),
+        OperatorSpec::ConditionalGaussNewton => dispatch(InformationKind::ConditionalGaussNewton),
+        OperatorSpec::ScoreOuterProduct => dispatch(InformationKind::SubjectScoreOuterProduct),
+        OperatorSpec::LaplaceObservedHessian { block } => {
+            let mut evaluated = dispatch(InformationKind::PopulationLaplaceNllObservedHessian)?;
+            if *block == HessianBlock::FixedEffectBlock {
+                let p = plan.free_fixed_parameter_ids().len();
+                let info = &mut evaluated.information;
+                if info.parameters.len() < p {
+                    return Err(MantraError::Numerical(
+                        "the observed Hessian has fewer coordinates than free fixed effects".into(),
+                    ));
+                }
+                info.parameters.truncate(p);
+                info.values = info
+                    .values
+                    .iter()
+                    .take(p)
+                    .map(|row| row[..p].to_vec())
+                    .collect();
+                info.expectation.push_str(
+                    "; restricted to the fixed-effect principal block, which treats the \
+                     residual and covariance coordinates as known (it is not the marginal \
+                     Schur-complement information)",
+                );
+            }
+            Ok(evaluated)
+        }
     }
 }
 
@@ -592,7 +719,6 @@ fn attribute_contributions(
         ));
         return;
     }
-    let trace_total: f64 = (0..n).map(|i| evaluated.information.values[i][i]).sum();
     for class in [
         DirectionClass::Null,
         DirectionClass::Weak,
@@ -608,59 +734,76 @@ fn attribute_contributions(
         if basis.is_empty() {
             continue;
         }
-        let total = projected_trace(&evaluated.information.values, &basis);
-        let share = |value: f64| -> Option<f64> {
-            (total > (1e-12 * trace_total).max(f64::MIN_POSITIVE)).then_some(value / total)
-        };
-        let mut by_endpoint: BTreeMap<String, (f64, usize)> = BTreeMap::new();
-        let mut by_state: BTreeMap<String, (f64, usize)> = BTreeMap::new();
-        let mut by_subject: BTreeMap<String, (f64, usize)> = BTreeMap::new();
-        let mut by_window: BTreeMap<String, (f64, usize)> = BTreeMap::new();
-        for record in &evaluated.records {
-            let projected = projected_trace(&record.values, &basis);
-            let add = |map: &mut BTreeMap<String, (f64, usize)>, key: String| {
-                let entry = map.entry(key).or_insert((0.0, 0));
-                entry.0 += projected;
-                entry.1 += 1;
-            };
-            add(
-                &mut by_endpoint,
-                record.endpoint.clone().unwrap_or_else(|| {
-                    if is_observation_state(&record.record_state) {
-                        SINGLE_ENDPOINT.into()
-                    } else {
-                        NO_ENDPOINT.into()
-                    }
-                }),
-            );
-            add(&mut by_state, record.record_state.clone());
-            add(&mut by_subject, record.subject.0.clone());
-            if !request.time_windows.is_empty() {
-                add(
-                    &mut by_window,
-                    window_label(&request.time_windows, record.time),
-                );
-            }
-        }
-        let rows = |map: BTreeMap<String, (f64, usize)>| -> Vec<ContributionRow> {
-            map.into_iter()
-                .map(|(key, (projected, records))| ContributionRow {
-                    key,
-                    projected_information: projected,
-                    fraction: share(projected),
-                    records,
-                })
-                .collect()
-        };
-        point.contributions.push(SubspaceContributions {
+        point.contributions.push(rollup(
+            &evaluated.records,
+            &evaluated.information.values,
             class,
-            dimension: basis.len(),
-            total_projected_information: total,
-            by_endpoint: rows(by_endpoint),
-            by_record_state: rows(by_state),
-            by_subject: rows(by_subject),
-            by_time_window: rows(by_window),
-        });
+            &basis,
+            &request.time_windows,
+        ));
+    }
+}
+
+/// Information that `records` carry on the subspace spanned by the orthonormal `basis`
+/// (`trace(P M)` per key), against the whole matrix `total` the records are meant to sum to.
+pub(crate) fn rollup(
+    records: &[RecordInformationContribution],
+    total_matrix: &[Vec<f64>],
+    class: DirectionClass,
+    basis: &[&Vec<f64>],
+    windows: &[TimeWindow],
+) -> SubspaceContributions {
+    let n = total_matrix.len();
+    let trace_total: f64 = (0..n).map(|i| total_matrix[i][i]).sum();
+    let total = projected_trace(total_matrix, basis);
+    let share = |value: f64| -> Option<f64> {
+        (total > (1e-12 * trace_total).max(f64::MIN_POSITIVE)).then_some(value / total)
+    };
+    let mut by_endpoint: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    let mut by_state: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    let mut by_subject: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    let mut by_window: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    for record in records {
+        let projected = projected_trace(&record.values, basis);
+        let add = |map: &mut BTreeMap<String, (f64, usize)>, key: String| {
+            let entry = map.entry(key).or_insert((0.0, 0));
+            entry.0 += projected;
+            entry.1 += 1;
+        };
+        add(
+            &mut by_endpoint,
+            record.endpoint.clone().unwrap_or_else(|| {
+                if is_observation_state(&record.record_state) {
+                    SINGLE_ENDPOINT.into()
+                } else {
+                    NO_ENDPOINT.into()
+                }
+            }),
+        );
+        add(&mut by_state, record.record_state.clone());
+        add(&mut by_subject, record.subject.0.clone());
+        if !windows.is_empty() {
+            add(&mut by_window, window_label(windows, record.time));
+        }
+    }
+    let rows = |map: BTreeMap<String, (f64, usize)>| -> Vec<ContributionRow> {
+        map.into_iter()
+            .map(|(key, (projected, records))| ContributionRow {
+                key,
+                projected_information: projected,
+                fraction: share(projected),
+                records,
+            })
+            .collect()
+    };
+    SubspaceContributions {
+        class,
+        dimension: basis.len(),
+        total_projected_information: total,
+        by_endpoint: rows(by_endpoint),
+        by_record_state: rows(by_state),
+        by_subject: rows(by_subject),
+        by_time_window: rows(by_window),
     }
 }
 
@@ -685,22 +828,108 @@ fn serde_name(kind: InformationKind) -> String {
         .unwrap_or_else(|| format!("{kind:?}"))
 }
 
-fn overall_state(points: &[PointAssessment]) -> IdentifiabilityState {
+fn overall_state(
+    points: &[PointAssessment],
+    robustness: Option<&RobustnessAssessment>,
+    separated_alternative: bool,
+    probe_failed: bool,
+) -> IdentifiabilityState {
     use IdentifiabilityState::*;
-    // A resolved null at any tested point is a positive finding and is not hidden by another
-    // point's failure; otherwise a failed or indeterminate point caps the claim.
-    if points
+    let assessed: Vec<&PointAssessment> = points.iter().filter(|p| p.spectrum.is_some()).collect();
+    let null_everywhere = !assessed.is_empty()
+        && assessed
+            .iter()
+            .all(|p| p.state == LocallyUnidentifiableUnderDesign);
+    let null_somewhere = assessed
         .iter()
-        .any(|p| p.state == LocallyUnidentifiableUnderDesign)
-    {
+        .any(|p| p.state == LocallyUnidentifiableUnderDesign);
+    if null_everywhere {
+        // A resolved null subspace at every tested point is a finding no other point can undo.
         LocallyUnidentifiableUnderDesign
-    } else if points.iter().any(|p| p.state == Indeterminate) {
+    } else if points.len() == 1 && null_somewhere {
+        LocallyUnidentifiableUnderDesign
+    } else if points.iter().any(|p| p.state == Indeterminate) || probe_failed {
         Indeterminate
-    } else if points.iter().any(|p| p.state == WeaklyInformedUnderDesign) {
-        WeaklyInformedUnderDesign
+    } else if null_somewhere
+        || points.iter().any(|p| p.state == WeaklyInformedUnderDesign)
+        || robustness.is_some_and(|r| {
+            r.subspaces
+                .iter()
+                .any(|s| matches!(s.verdict, RobustnessVerdict::Unstable))
+        })
+    {
+        // Null at some points only, or a class that rotates between points: unstable over the
+        // declared audit, which is weak evidence by definition, not a resolved null.
+        if separated_alternative {
+            CandidateGlobalAmbiguity
+        } else {
+            WeaklyInformedUnderDesign
+        }
+    } else if separated_alternative {
+        CandidateGlobalAmbiguity
     } else {
         LocallyIdentifiedAtTestedPoints
     }
+}
+
+fn robustness_of(
+    points: &[PointAssessment],
+    request: &IdentifiabilityRequest,
+) -> Result<Option<RobustnessAssessment>> {
+    let assessed: Vec<&PointAssessment> = points.iter().filter(|p| p.spectrum.is_some()).collect();
+    if assessed.len() < 2 {
+        return Ok(None);
+    }
+    let tolerance = request.robustness.angle_tolerance;
+    let basis_of = |point: &PointAssessment, class: DirectionClass| -> Vec<Vec<f64>> {
+        point
+            .subspaces
+            .iter()
+            .find(|s| s.class == class)
+            .map(|s| s.basis.clone())
+            .unwrap_or_default()
+    };
+    let mut subspaces = Vec::new();
+    for class in [DirectionClass::Null, DirectionClass::Weak] {
+        let anchor_basis = basis_of(assessed[0], class);
+        let mut dimensions = Vec::new();
+        let mut angles = Vec::new();
+        for point in &assessed {
+            let basis = basis_of(point, class);
+            dimensions.push(basis.len());
+            if anchor_basis.is_empty() || basis.is_empty() {
+                angles.push(None);
+            } else {
+                let all = principal_angles(&anchor_basis, &basis)?;
+                angles.push(all.iter().copied().fold(None, |acc: Option<f64>, a| {
+                    Some(acc.map_or(a, |m| m.max(a)))
+                }));
+            }
+        }
+        let present = dimensions.iter().filter(|d| **d > 0).count();
+        let verdict = if present == 0 {
+            RobustnessVerdict::Absent
+        } else if present < dimensions.len() {
+            RobustnessVerdict::PointSpecific
+        } else if dimensions.iter().all(|d| *d == dimensions[0])
+            && angles.iter().flatten().all(|a| *a <= tolerance)
+        {
+            RobustnessVerdict::Persistent
+        } else {
+            RobustnessVerdict::Unstable
+        };
+        subspaces.push(SubspaceRobustness {
+            class,
+            verdict,
+            dimension_by_point: dimensions,
+            max_principal_angle_by_point: angles,
+            angle_tolerance: tolerance,
+        });
+    }
+    Ok(Some(RobustnessAssessment {
+        points_compared: assessed.len(),
+        subspaces,
+    }))
 }
 
 fn placeholder_declaration(
@@ -717,7 +946,7 @@ fn placeholder_declaration(
         OperatorSpec::ResidualExpectedInformation => {
             InformationKind::ResidualExpectedInformationLogPositive
         }
-        OperatorSpec::LaplaceObservedHessian => {
+        OperatorSpec::LaplaceObservedHessian { .. } => {
             InformationKind::PopulationLaplaceNllObservedHessian
         }
         OperatorSpec::ConditionalGaussNewton => InformationKind::ConditionalGaussNewton,
@@ -744,6 +973,7 @@ fn limitations(
     declaration: &OperatorDeclaration,
     request: &IdentifiabilityRequest,
     points: &[PointAssessment],
+    probe: Option<&AmbiguityProbeReport>,
 ) -> Vec<String> {
     let mut notes = vec![
         format!(
@@ -784,6 +1014,33 @@ fn limitations(
             declaration.random_effect_treatment
         ));
     }
+    match (&request.ambiguity_probe, probe) {
+        (None, _) => notes.push(
+            "The bounded alternative-solution probe was not requested, so separated alternatives \
+             (for example a flip-flop pair) have not been searched for; a locally full-rank result \
+             does not address them."
+                .into(),
+        ),
+        (Some(_), Some(report)) => notes.push(format!(
+            "The alternative-solution probe searched a bounded chart box from {} start(s) and \
+             compared eta-zero predictions at the supplied design only; it found {} candidate(s). \
+             It cannot show that no other alternative exists.",
+            report.starts_run,
+            report.candidates.len()
+        )),
+        (Some(_), None) => notes.push(
+            "The alternative-solution probe was requested but could not run; see the report \
+             diagnostics. No statement about separated alternatives is made."
+                .into(),
+        ),
+    }
+    if points.len() < 2 {
+        notes.push(
+            "Only one evaluation point was assessed, so no point-robustness audit exists: a rank \
+             result at one point can be a special-point artifact."
+                .into(),
+        );
+    }
     if declaration.stochastic.is_some() {
         notes.push(
             "The Monte Carlo operator is an estimate: its eigenvalue uncertainty is a conservative \
@@ -799,4 +1056,66 @@ fn limitations(
         );
     }
     notes
+}
+
+/// Random effects that act on a fixed effect lying (mostly) in the null or weak subspace.
+fn random_effect_flags(
+    plan: &ExecutableModelPlan,
+    point: &PointAssessment,
+    declaration: &OperatorDeclaration,
+    request: &IdentifiabilityRequest,
+) -> Vec<RandomEffectFlag> {
+    let labels = plan.free_fixed_coordinate_labels();
+    let ids = plan.free_fixed_parameter_ids();
+    let deficient = |label: &str| -> Option<f64> {
+        point
+            .membership
+            .iter()
+            .find(|m| m.parameter == label)
+            .map(|m| m.null + m.weak)
+    };
+    let targets = crate::structure::random_effect_targets(plan);
+    let mut flags = Vec::new();
+    for (eta_index, eta) in plan.eta_ids.iter().enumerate() {
+        let Some(fixed_ids) = targets.get(&eta.0) else {
+            continue;
+        };
+        let mut fixed_effects = Vec::new();
+        for (id, label) in ids.iter().zip(&labels) {
+            if fixed_ids.contains(&id.0) {
+                if let Some(mass) = deficient(label) {
+                    fixed_effects.push(FixedEffectMembership {
+                        parameter: label.clone(),
+                        deficient_membership: mass,
+                    });
+                }
+            }
+        }
+        if !fixed_effects
+            .iter()
+            .any(|f| f.deficient_membership >= request.deficient_membership_threshold)
+        {
+            continue;
+        }
+        let variance_label = format!("omega_log_cholesky_{eta_index}_{eta_index}");
+        let variance_mass = declaration
+            .parameters
+            .contains(&variance_label)
+            .then(|| deficient(&variance_label))
+            .flatten();
+        flags.push(RandomEffectFlag {
+            random_effect: eta.0.clone(),
+            fixed_effects,
+            variance_coordinate: variance_mass.map(|_| variance_label),
+            variance_deficient_membership: variance_mass,
+            message: format!(
+                "random effect {} acts on a fixed effect that is null or weakly informed under \
+                 this operator, so its variance is not identified separately from that location: \
+                 a fitted variance can drift (to zero or very large) without the data objecting. \
+                 This is a structural flag from the individual-parameter expressions, not a proof.",
+                eta.0
+            ),
+        });
+    }
+    flags
 }

@@ -36,6 +36,10 @@ pub fn request(operator: OperatorSpec) -> IdentifiabilityRequest {
         censoring: CensoringTreatment::Reject,
         loading_display_threshold: 0.05,
         time_windows: Vec::new(),
+        robustness: RobustnessSpec::default(),
+        deficient_membership_threshold: 0.5,
+        post_fit: PostFitSpec::default(),
+        ambiguity_probe: None,
     }
 }
 

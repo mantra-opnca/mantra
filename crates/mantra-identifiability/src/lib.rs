@@ -8,8 +8,12 @@
 mod assess;
 mod classify;
 mod linalg;
+mod post_fit;
+mod probe;
 mod report;
 mod request;
+mod structure;
+mod subspace;
 
 pub use assess::assess;
 pub use classify::{
@@ -17,5 +21,8 @@ pub use classify::{
     MatrixAnalysis, StochasticInput,
 };
 pub use linalg::{projected_trace, reduced_row_echelon};
+pub use post_fit::assess_post_fit;
+pub use probe::run_probe;
 pub use report::*;
 pub use request::*;
+pub use subspace::principal_angles;

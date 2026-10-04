@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-information = { path = "../mantra-information" }
@@ -19,5 +21,4 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-mantra-engine = { path = "../mantra-engine" }
 mantra-reference = { path = "../mantra-reference" }

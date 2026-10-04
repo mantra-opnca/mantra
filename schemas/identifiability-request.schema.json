@@ -1,5 +1,69 @@
 {
   "$defs": {
+    "AmbiguityProbeSpec": {
+      "additionalProperties": false,
+      "description": "Bounded search for `phi' != phi_0` whose observable predictions at the supplied design are\nwithin `discrepancy_tolerance` residual standard deviations (RMS, at the reference prediction)\nof the reference's.",
+      "properties": {
+        "barrier_ratio": {
+          "description": "A segment from the anchor to a candidate whose discrepancy never exceeds this ratio times\n`discrepancy_tolerance` is connected (a continuous null valley, not a discrete alternative).",
+          "format": "double",
+          "type": "number"
+        },
+        "chart_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "cluster_radius": {
+          "description": "Candidates closer than this (max-norm, chart) are one cluster.",
+          "format": "double",
+          "type": "number"
+        },
+        "discrepancy_tolerance": {
+          "description": "Largest accepted RMS standardized prediction discrepancy for an alternative.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_separation": {
+          "description": "Smallest max-norm chart distance from the anchor for a point to count as separated.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "starts": {
+          "description": "Sobol' starts inside the box `anchor +/- chart_radius` that are not within\n`min_separation` of the anchor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verification_points": {
+          "default": 40,
+          "description": "Dense verification points per subject between the first and last observation.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "starts",
+        "seed",
+        "chart_radius",
+        "discrepancy_tolerance",
+        "min_separation",
+        "cluster_radius",
+        "barrier_ratio"
+      ],
+      "type": "object"
+    },
     "AssessmentMode": {
       "enum": [
         "pre_fit_design",
@@ -37,6 +101,30 @@
       "required": [
         "coordinate",
         "value"
+      ],
+      "type": "object"
+    },
+    "DirectionalProbeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "directions": {
+          "description": "How many of the weakest (null first) directions to probe.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "steps": {
+          "description": "Signed chart steps along each unit direction.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "directions",
+        "steps"
       ],
       "type": "object"
     },
@@ -80,6 +168,53 @@
             "coordinates"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A scrambled-Sobol' ensemble inside a chart box around the anchor (seeded, reproducible and\nindependent of the thread count). Does not add the anchor itself.",
+          "properties": {
+            "chart_radius": {
+              "description": "Half-width of the box around the anchor, in chart coordinates (a log-chart radius of `r`\nis a multiplicative factor of `e^r`). The chart is the model's own declared domain chart,\nso every ensemble point is inside the declared parameter domains by construction.",
+              "format": "double",
+              "type": "number"
+            },
+            "count": {
+              "description": "Points beyond the anchor.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "sobol_ensemble",
+              "type": "string"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "count",
+            "seed",
+            "chart_radius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HessianBlock": {
+      "oneOf": [
+        {
+          "const": "full_theta",
+          "description": "Every free coordinate of the objective, each named by its own chart.",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_block",
+          "description": "The principal submatrix on the fixed-effect coordinates.",
+          "type": "string"
         }
       ]
     },
@@ -175,15 +310,19 @@
         },
         {
           "additionalProperties": false,
-          "description": "Post-fit: the exact full Laplace observed Hessian (`PopulationLaplaceNllObservedHessian`),\nrestricted to the fixed-effect block.",
+          "description": "Post-fit: the exact full Laplace observed Hessian (`PopulationLaplaceNllObservedHessian`)\nof the population objective with respect to every free coordinate (fixed effects, residual\nand covariance parameters), or its fixed-effect principal block. The block is *not* the\nmarginal (Schur-complement) information for the fixed effects: it treats the other\ncoordinates as known, and the report says so.",
           "properties": {
+            "block": {
+              "$ref": "#/$defs/HessianBlock"
+            },
             "kind": {
               "const": "laplace_observed_hessian",
               "type": "string"
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "block"
           ],
           "type": "object"
         },
@@ -216,6 +355,54 @@
           "type": "object"
         }
       ]
+    },
+    "PostFitSpec": {
+      "additionalProperties": false,
+      "description": "Post-fit analysis options (issue #61, stage 3). The thresholds are declared choices, never\nscientific constants.",
+      "properties": {
+        "boundary_ratio_factor": {
+          "default": 100.0,
+          "description": "A fixed-effect coordinate counts as having run to a boundary when its natural-scale value\nmoved by at least this factor (either direction) from the package's starting value on a\nlog-like chart, or sits within `bounded_margin` of a finite bound of a bounded domain.",
+          "format": "double",
+          "type": "number"
+        },
+        "bounded_margin": {
+          "default": 0.01,
+          "description": "Fraction of a bounded interval's width counted as \"at the bound\".",
+          "format": "double",
+          "type": "number"
+        },
+        "directional_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DirectionalProbeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Objective along the leading null/weak directions of the fixed-effect block, at the fitted\nvalues of every other parameter. Absent means no directional probe."
+        },
+        "displacement_alignment_threshold": {
+          "default": 0.5,
+          "description": "A boundary run is flagged only when the displacement's squared fraction inside the\nnull/weak subspace reaches this value: bound contact alone is not proof.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "RobustnessSpec": {
+      "additionalProperties": false,
+      "description": "A subspace is *persistent* when its dimension is the same at every assessed point and every\npoint's subspace lies within `angle_tolerance` radians (largest principal angle) of the\nanchor's. The tolerance is a declared choice, not a constant.",
+      "properties": {
+        "angle_tolerance": {
+          "default": 0.2,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Threshold": {
       "additionalProperties": false,
@@ -280,10 +467,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "ambiguity_probe": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AmbiguityProbeSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The bounded search for separated, observationally equivalent parameter points. Absent means\nthe probe is not run, and the report says so: a local rank result alone cannot exclude it."
+    },
     "censoring": {
       "$ref": "#/$defs/CensoringTreatment",
       "default": "reject",
       "description": "How a censored record is treated by an operator that cannot score its tail. The default\nrefuses: a censored design record is never silently scored as an exact observation."
+    },
+    "deficient_membership_threshold": {
+      "default": 0.5,
+      "description": "A fixed-effect coordinate counts as deficient when at least this much of its axis lies in\nthe null or weak subspace (squared membership); a random effect acting on a deficient\nfixed effect is flagged as having an unidentified variance.",
+      "format": "double",
+      "type": "number"
     },
     "evaluation_points": {
       "default": [],
@@ -306,6 +510,22 @@
     "operator": {
       "$ref": "#/$defs/OperatorSpec",
       "description": "The named information operator. Never defaulted: a matrix called \"the FIM\" without its\nexpectation, chart and random-effect treatment is not a result."
+    },
+    "post_fit": {
+      "$ref": "#/$defs/PostFitSpec",
+      "default": {
+        "boundary_ratio_factor": 100.0,
+        "bounded_margin": 0.01,
+        "displacement_alignment_threshold": 0.5
+      },
+      "description": "Post-fit options; ignored unless `mode` is `post_fit`."
+    },
+    "robustness": {
+      "$ref": "#/$defs/RobustnessSpec",
+      "default": {
+        "angle_tolerance": 0.2
+      },
+      "description": "How null/weak subspaces are compared across evaluation points."
     },
     "schema_version": {
       "const": "mantra.identifiability-request/v1alpha1"

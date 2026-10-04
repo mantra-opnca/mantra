@@ -1,11 +1,167 @@
 {
   "$defs": {
+    "AlternativeCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "at_search_box_boundary": {
+          "type": "boolean"
+        },
+        "coordinate_labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "dense_max_discrepancy": {
+          "description": "Largest standardized discrepancy over the dense verification grid (independent of the\nsearch objective, which only sees design records).",
+          "format": "double",
+          "type": "number"
+        },
+        "design_discrepancy": {
+          "description": "RMS standardized prediction discrepancy at the design records.",
+          "format": "double",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/CandidateKind"
+        },
+        "natural_values": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "segment_barrier": {
+          "description": "Largest RMS discrepancy along the straight chart segment from the anchor.",
+          "format": "double",
+          "type": "number"
+        },
+        "separation": {
+          "description": "Max-norm chart distance from the anchor.",
+          "format": "double",
+          "type": "number"
+        },
+        "starts_converging_here": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "coordinate_labels",
+        "coordinates",
+        "natural_values",
+        "separation",
+        "design_discrepancy",
+        "dense_max_discrepancy",
+        "segment_barrier",
+        "starts_converging_here",
+        "at_search_box_boundary"
+      ],
+      "type": "object"
+    },
+    "AmbiguityProbeReport": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/AlternativeCandidate"
+          },
+          "type": "array"
+        },
+        "converged_elsewhere_not_equivalent": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged_to_reference": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discrepancy_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interpretation": {
+          "type": "string"
+        },
+        "not_converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "starts_requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "starts_run": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "starts_too_close": {
+          "description": "Starts rejected for being inside `min_separation` of the anchor (not run).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference",
+        "starts_requested",
+        "starts_too_close",
+        "starts_run",
+        "converged_to_reference",
+        "converged_elsewhere_not_equivalent",
+        "not_converged",
+        "failed",
+        "candidates",
+        "discrepancy_tolerance",
+        "interpretation"
+      ],
+      "type": "object"
+    },
     "AssessmentMode": {
       "enum": [
         "pre_fit_design",
         "post_fit"
       ],
       "type": "string"
+    },
+    "CandidateKind": {
+      "oneOf": [
+        {
+          "const": "separated_alternative",
+          "description": "Verified alternative whose straight chart segment from the anchor leaves the equivalence\nregion: a discrete, separated alternative (a flip-flop-like permutation).",
+          "type": "string"
+        },
+        {
+          "const": "connected_continuum",
+          "description": "Equivalent, but the segment from the anchor stays inside the equivalence region: a\ncontinuous null valley (already a local rank deficiency), not a discrete alternative.",
+          "type": "string"
+        }
+      ]
     },
     "Combination": {
       "additionalProperties": false,
@@ -55,6 +211,62 @@
       ],
       "type": "object"
     },
+    "CoordinateDisplacement": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary_running": {
+          "description": "Whether the estimate ran to a boundary of its domain by the request's declared rule.",
+          "type": "boolean"
+        },
+        "chart_displacement": {
+          "description": "`fitted - start` in the model's own chart coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "deficient_component": {
+          "description": "The coordinate's component of the displacement's projection onto the null/weak subspace\n(the fixed-effect part of the deficient subspace of the fitted-point operator).",
+          "format": "double",
+          "type": "number"
+        },
+        "fitted_chart": {
+          "format": "double",
+          "type": "number"
+        },
+        "fitted_natural": {
+          "format": "double",
+          "type": "number"
+        },
+        "flag": {
+          "description": "Set only when the coordinate ran to a boundary *and* the displacement's squared fraction in\nthe deficient subspace reaches the declared threshold.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_chart": {
+          "format": "double",
+          "type": "number"
+        },
+        "start_natural": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "start_chart",
+        "fitted_chart",
+        "chart_displacement",
+        "start_natural",
+        "fitted_natural",
+        "boundary_running",
+        "deficient_component"
+      ],
+      "type": "object"
+    },
     "Denominators": {
       "additionalProperties": false,
       "properties": {
@@ -84,6 +296,60 @@
         "points_assessed",
         "points_failed",
         "points_indeterminate"
+      ],
+      "type": "object"
+    },
+    "DesignComparisonPoint": {
+      "additionalProperties": false,
+      "description": "The expected-design (eta-zero) result at one point, for comparison with the fitted-point\nrealized-data result. Disagreement is not an implementation error: they are different operators\nat different points.",
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "null_combinations": {
+          "items": {
+            "$ref": "#/$defs/Combination"
+          },
+          "type": "array"
+        },
+        "null_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "numerical_rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "point": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/IdentifiabilityState"
+        },
+        "weak_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "point",
+        "state",
+        "null_combinations"
       ],
       "type": "object"
     },
@@ -170,6 +436,75 @@
         }
       ]
     },
+    "DirectionalProbePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective_change": {
+          "description": "Population objective minus its value at the fitted point.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "step",
+        "status"
+      ],
+      "type": "object"
+    },
+    "DirectionalProbeReport": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "direction_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "fixed_effect_direction": {
+          "description": "The unit chart direction actually stepped along: the fixed-effect components of the\noperator's eigenvector, renormalized. Residual and covariance parameters stay at their\nfitted values (a slice, not a profile).",
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/DirectionalProbePoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "direction_index",
+        "class",
+        "eigenvalue",
+        "fixed_effect_direction",
+        "points"
+      ],
+      "type": "object"
+    },
     "EndpointSupport": {
       "additionalProperties": false,
       "properties": {
@@ -184,6 +519,24 @@
       "required": [
         "endpoint",
         "expected_information_support"
+      ],
+      "type": "object"
+    },
+    "FixedEffectMembership": {
+      "additionalProperties": false,
+      "properties": {
+        "deficient_membership": {
+          "description": "Squared share of this coordinate's axis inside the null or weak subspace.",
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "deficient_membership"
       ],
       "type": "object"
     },
@@ -579,6 +932,118 @@
       ],
       "type": "object"
     },
+    "PostFitAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "attribution_note": {
+          "type": "string"
+        },
+        "comparison_note": {
+          "type": "string"
+        },
+        "directional_probes": {
+          "items": {
+            "$ref": "#/$defs/DirectionalProbeReport"
+          },
+          "type": "array"
+        },
+        "displacement": {
+          "items": {
+            "$ref": "#/$defs/CoordinateDisplacement"
+          },
+          "type": "array"
+        },
+        "displacement_alignment": {
+          "description": "Squared fraction of the fixed-effect displacement inside the fixed-effect projection of the\nfitted-point operator's null and weak subspaces.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "endpoint_attribution": {
+          "description": "Endpoint/record-state/subject attribution of the *expected* information at the fitted\npoint, projected onto the fixed-effect part of the fitted operator's null and weak\nsubspaces. The observed Hessian has no additive per-record decomposition of its own.",
+          "items": {
+            "$ref": "#/$defs/SubspaceContributions"
+          },
+          "type": "array"
+        },
+        "expected_design_at_fitted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignComparisonPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_design_at_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DesignComparisonPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "comparison_note",
+        "displacement",
+        "endpoint_attribution",
+        "attribution_note",
+        "directional_probes",
+        "limitations"
+      ],
+      "type": "object"
+    },
+    "RandomEffectFlag": {
+      "additionalProperties": false,
+      "description": "A random effect acting on a fixed effect that is itself null or weakly informed: the effect's\nvariance is then not identified on its own, because the population location it varies around\nis not pinned down (issue #61, from the #249 ridge). A structural flag from the model's own\nindividual-parameter expressions, never inferred from names.",
+      "properties": {
+        "fixed_effects": {
+          "description": "The fixed-effect coordinates this random effect acts on, with their deficient membership.",
+          "items": {
+            "$ref": "#/$defs/FixedEffectMembership"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        },
+        "random_effect": {
+          "type": "string"
+        },
+        "variance_coordinate": {
+          "description": "The effect's own variance coordinate and its deficient membership, when the assessed\noperator includes covariance coordinates.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variance_deficient_membership": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "random_effect",
+        "fixed_effects",
+        "message"
+      ],
+      "type": "object"
+    },
     "ResolvedThresholds": {
       "additionalProperties": false,
       "properties": {
@@ -605,6 +1070,57 @@
         "requested"
       ],
       "type": "object"
+    },
+    "RobustnessAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "points_compared": {
+          "description": "Points compared (assessed, with a spectrum); the first is the anchor.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subspaces": {
+          "items": {
+            "$ref": "#/$defs/SubspaceRobustness"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points_compared",
+        "subspaces"
+      ],
+      "type": "object"
+    },
+    "RobustnessVerdict": {
+      "oneOf": [
+        {
+          "const": "persistent",
+          "description": "Same dimension at every assessed point and every subspace within the angle tolerance of\nthe anchor's.",
+          "type": "string"
+        },
+        {
+          "const": "point_specific",
+          "description": "Present at some assessed points and absent at others: possibly a special-point artifact.",
+          "type": "string"
+        },
+        {
+          "const": "unstable",
+          "description": "Present at every point but the subspace rotates beyond the angle tolerance, or its\ndimension changes between points that all have some.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "Absent at every assessed point.",
+          "type": "string"
+        },
+        {
+          "const": "not_audited",
+          "description": "Fewer than two points were assessed.",
+          "type": "string"
+        }
+      ]
     },
     "SpectrumAssessment": {
       "additionalProperties": false,
@@ -816,6 +1332,49 @@
       ],
       "type": "object"
     },
+    "SubspaceRobustness": {
+      "additionalProperties": false,
+      "properties": {
+        "angle_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "dimension_by_point": {
+          "description": "Subspace dimension at each assessed point, in `points` order.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "max_principal_angle_by_point": {
+          "description": "Largest principal angle (radians) between each point's subspace and the anchor's over the\nsmaller of the two dimensions; absent where either subspace is empty.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "verdict": {
+          "$ref": "#/$defs/RobustnessVerdict"
+        }
+      },
+      "required": [
+        "class",
+        "verdict",
+        "dimension_by_point",
+        "max_principal_angle_by_point",
+        "angle_tolerance"
+      ],
+      "type": "object"
+    },
     "Threshold": {
       "additionalProperties": false,
       "description": "A threshold is resolved as `max(absolute, relative * lambda_max)`.",
@@ -857,6 +1416,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "ambiguity_probe": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AmbiguityProbeReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Absent when the bounded alternative-solution probe was not requested."
+    },
     "denominators": {
       "$ref": "#/$defs/Denominators"
     },
@@ -888,6 +1458,35 @@
         "$ref": "#/$defs/PointAssessment"
       },
       "type": "array"
+    },
+    "post_fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PostFitAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Present in `post_fit` mode when the start point is known."
+    },
+    "random_effect_flags": {
+      "default": [],
+      "description": "Random effects whose fixed-effect parameters are null or weakly informed at the anchor.",
+      "items": {
+        "$ref": "#/$defs/RandomEffectFlag"
+      },
+      "type": "array"
+    },
+    "robustness": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RobustnessAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "schema_version": {
       "const": "mantra.identifiability-report/v1alpha1"

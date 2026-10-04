@@ -253,6 +253,201 @@ pub struct PointAssessment {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RobustnessVerdict {
+    /// Same dimension at every assessed point and every subspace within the angle tolerance of
+    /// the anchor's.
+    Persistent,
+    /// Present at some assessed points and absent at others: possibly a special-point artifact.
+    PointSpecific,
+    /// Present at every point but the subspace rotates beyond the angle tolerance, or its
+    /// dimension changes between points that all have some.
+    Unstable,
+    /// Absent at every assessed point.
+    Absent,
+    /// Fewer than two points were assessed.
+    NotAudited,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubspaceRobustness {
+    pub class: DirectionClass,
+    pub verdict: RobustnessVerdict,
+    /// Subspace dimension at each assessed point, in `points` order.
+    pub dimension_by_point: Vec<usize>,
+    /// Largest principal angle (radians) between each point's subspace and the anchor's over the
+    /// smaller of the two dimensions; absent where either subspace is empty.
+    pub max_principal_angle_by_point: Vec<Option<f64>>,
+    pub angle_tolerance: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RobustnessAssessment {
+    /// Points compared (assessed, with a spectrum); the first is the anchor.
+    pub points_compared: usize,
+    pub subspaces: Vec<SubspaceRobustness>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateKind {
+    /// Verified alternative whose straight chart segment from the anchor leaves the equivalence
+    /// region: a discrete, separated alternative (a flip-flop-like permutation).
+    SeparatedAlternative,
+    /// Equivalent, but the segment from the anchor stays inside the equivalence region: a
+    /// continuous null valley (already a local rank deficiency), not a discrete alternative.
+    ConnectedContinuum,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AlternativeCandidate {
+    pub kind: CandidateKind,
+    pub coordinate_labels: Vec<String>,
+    pub coordinates: Vec<f64>,
+    pub natural_values: Vec<NamedValue>,
+    /// Max-norm chart distance from the anchor.
+    pub separation: f64,
+    /// RMS standardized prediction discrepancy at the design records.
+    pub design_discrepancy: f64,
+    /// Largest standardized discrepancy over the dense verification grid (independent of the
+    /// search objective, which only sees design records).
+    pub dense_max_discrepancy: f64,
+    /// Largest RMS discrepancy along the straight chart segment from the anchor.
+    pub segment_barrier: f64,
+    pub starts_converging_here: usize,
+    pub at_search_box_boundary: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AmbiguityProbeReport {
+    pub reference: Vec<NamedValue>,
+    pub starts_requested: usize,
+    /// Starts rejected for being inside `min_separation` of the anchor (not run).
+    pub starts_too_close: usize,
+    pub starts_run: usize,
+    pub converged_to_reference: usize,
+    pub converged_elsewhere_not_equivalent: usize,
+    pub not_converged: usize,
+    pub failed: usize,
+    pub candidates: Vec<AlternativeCandidate>,
+    pub discrepancy_tolerance: f64,
+    pub interpretation: String,
+}
+
+/// The expected-design (eta-zero) result at one point, for comparison with the fitted-point
+/// realized-data result. Disagreement is not an implementation error: they are different operators
+/// at different points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesignComparisonPoint {
+    pub point: String,
+    pub state: IdentifiabilityState,
+    pub numerical_rank: Option<usize>,
+    pub null_dimension: Option<usize>,
+    pub weak_dimension: Option<usize>,
+    pub null_combinations: Vec<Combination>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CoordinateDisplacement {
+    pub coordinate: String,
+    pub start_chart: f64,
+    pub fitted_chart: f64,
+    /// `fitted - start` in the model's own chart coordinate.
+    pub chart_displacement: f64,
+    pub start_natural: f64,
+    pub fitted_natural: f64,
+    /// Whether the estimate ran to a boundary of its domain by the request's declared rule.
+    pub boundary_running: bool,
+    /// The coordinate's component of the displacement's projection onto the null/weak subspace
+    /// (the fixed-effect part of the deficient subspace of the fitted-point operator).
+    pub deficient_component: f64,
+    /// Set only when the coordinate ran to a boundary *and* the displacement's squared fraction in
+    /// the deficient subspace reaches the declared threshold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FixedEffectMembership {
+    pub parameter: String,
+    /// Squared share of this coordinate's axis inside the null or weak subspace.
+    pub deficient_membership: f64,
+}
+
+/// A random effect acting on a fixed effect that is itself null or weakly informed: the effect's
+/// variance is then not identified on its own, because the population location it varies around
+/// is not pinned down (issue #61, from the #249 ridge). A structural flag from the model's own
+/// individual-parameter expressions, never inferred from names.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RandomEffectFlag {
+    pub random_effect: String,
+    /// The fixed-effect coordinates this random effect acts on, with their deficient membership.
+    pub fixed_effects: Vec<FixedEffectMembership>,
+    /// The effect's own variance coordinate and its deficient membership, when the assessed
+    /// operator includes covariance coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance_coordinate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance_deficient_membership: Option<f64>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DirectionalProbePoint {
+    pub step: f64,
+    pub status: Status,
+    /// Population objective minus its value at the fitted point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_change: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DirectionalProbeReport {
+    pub direction_index: usize,
+    pub class: DirectionClass,
+    pub eigenvalue: f64,
+    /// The unit chart direction actually stepped along: the fixed-effect components of the
+    /// operator's eigenvector, renormalized. Residual and covariance parameters stay at their
+    /// fitted values (a slice, not a profile).
+    pub fixed_effect_direction: Vec<ParameterLoading>,
+    pub points: Vec<DirectionalProbePoint>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PostFitAssessment {
+    pub expected_design_at_start: Option<DesignComparisonPoint>,
+    pub expected_design_at_fitted: Option<DesignComparisonPoint>,
+    pub comparison_note: String,
+    pub displacement: Vec<CoordinateDisplacement>,
+    /// Squared fraction of the fixed-effect displacement inside the fixed-effect projection of the
+    /// fitted-point operator's null and weak subspaces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displacement_alignment: Option<f64>,
+    /// Endpoint/record-state/subject attribution of the *expected* information at the fitted
+    /// point, projected onto the fixed-effect part of the fitted operator's null and weak
+    /// subspaces. The observed Hessian has no additive per-record decomposition of its own.
+    pub endpoint_attribution: Vec<SubspaceContributions>,
+    pub attribution_note: String,
+    pub directional_probes: Vec<DirectionalProbeReport>,
+    pub limitations: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Denominators {
@@ -275,6 +470,17 @@ pub struct IdentifiabilityReport {
     pub thresholds: ThresholdSpec,
     pub denominators: Denominators,
     pub points: Vec<PointAssessment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub robustness: Option<RobustnessAssessment>,
+    /// Present in `post_fit` mode when the start point is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_fit: Option<PostFitAssessment>,
+    /// Random effects whose fixed-effect parameters are null or weakly informed at the anchor.
+    #[serde(default)]
+    pub random_effect_flags: Vec<RandomEffectFlag>,
+    /// Absent when the bounded alternative-solution probe was not requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambiguity_probe: Option<AmbiguityProbeReport>,
     #[serde(default)]
     pub diagnostics: Vec<Diagnostic>,
     /// Generated from the selected operator and the paths actually exercised.

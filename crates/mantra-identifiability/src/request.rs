@@ -36,6 +36,25 @@ pub struct IdentifiabilityRequest {
     /// Optional time windows for the record-contribution rollup, `[start, end)` in event time.
     #[serde(default)]
     pub time_windows: Vec<TimeWindow>,
+    /// How null/weak subspaces are compared across evaluation points.
+    #[serde(default)]
+    pub robustness: RobustnessSpec,
+    /// A fixed-effect coordinate counts as deficient when at least this much of its axis lies in
+    /// the null or weak subspace (squared membership); a random effect acting on a deficient
+    /// fixed effect is flagged as having an unidentified variance.
+    #[serde(default = "default_entanglement_threshold")]
+    pub deficient_membership_threshold: f64,
+    /// Post-fit options; ignored unless `mode` is `post_fit`.
+    #[serde(default)]
+    pub post_fit: PostFitSpec,
+    /// The bounded search for separated, observationally equivalent parameter points. Absent means
+    /// the probe is not run, and the report says so: a local rank result alone cannot exclude it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambiguity_probe: Option<AmbiguityProbeSpec>,
+}
+
+fn default_entanglement_threshold() -> f64 {
+    0.5
 }
 
 fn default_loading_display_threshold() -> f64 {
@@ -75,13 +94,25 @@ pub enum OperatorSpec {
     OmegaExpectedInformation,
     /// Residual-parameter expected information in the log-positive chart, a separately named block.
     ResidualExpectedInformation,
-    /// Post-fit: the exact full Laplace observed Hessian (`PopulationLaplaceNllObservedHessian`),
-    /// restricted to the fixed-effect block.
-    LaplaceObservedHessian,
+    /// Post-fit: the exact full Laplace observed Hessian (`PopulationLaplaceNllObservedHessian`)
+    /// of the population objective with respect to every free coordinate (fixed effects, residual
+    /// and covariance parameters), or its fixed-effect principal block. The block is *not* the
+    /// marginal (Schur-complement) information for the fixed effects: it treats the other
+    /// coordinates as known, and the report says so.
+    LaplaceObservedHessian { block: HessianBlock },
     /// Post-fit: the conditional Gauss-Newton matrix at the per-subject conditional modes.
     ConditionalGaussNewton,
     /// Post-fit: the subject score outer product (`SubjectScoreOuterProduct`).
     ScoreOuterProduct,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HessianBlock {
+    /// Every free coordinate of the objective, each named by its own chart.
+    FullTheta,
+    /// The principal submatrix on the fixed-effect coordinates.
+    FixedEffectBlock,
 }
 
 /// A threshold is resolved as `max(absolute, relative * lambda_max)`.
@@ -128,6 +159,22 @@ pub enum EvaluationPointSpec {
         label: String,
         coordinates: Vec<CoordinateValue>,
     },
+    /// A scrambled-Sobol' ensemble inside a chart box around the anchor (seeded, reproducible and
+    /// independent of the thread count). Does not add the anchor itself.
+    SobolEnsemble(EnsembleSpec),
+}
+
+/// A seeded ensemble of evaluation points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EnsembleSpec {
+    /// Points beyond the anchor.
+    pub count: usize,
+    pub seed: u64,
+    /// Half-width of the box around the anchor, in chart coordinates (a log-chart radius of `r`
+    /// is a multiplicative factor of `e^r`). The chart is the model's own declared domain chart,
+    /// so every ensemble point is inside the declared parameter domains by construction.
+    pub chart_radius: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -149,6 +196,98 @@ pub enum CensoringTreatment {
     /// Opt in to the operator's stated design approximation: censored records contribute their
     /// observed-record information and the report says so.
     TreatAsObservedDesignApproximation,
+}
+
+/// Post-fit analysis options (issue #61, stage 3). The thresholds are declared choices, never
+/// scientific constants.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PostFitSpec {
+    /// A fixed-effect coordinate counts as having run to a boundary when its natural-scale value
+    /// moved by at least this factor (either direction) from the package's starting value on a
+    /// log-like chart, or sits within `bounded_margin` of a finite bound of a bounded domain.
+    pub boundary_ratio_factor: f64,
+    /// Fraction of a bounded interval's width counted as "at the bound".
+    pub bounded_margin: f64,
+    /// A boundary run is flagged only when the displacement's squared fraction inside the
+    /// null/weak subspace reaches this value: bound contact alone is not proof.
+    pub displacement_alignment_threshold: f64,
+    /// Objective along the leading null/weak directions of the fixed-effect block, at the fitted
+    /// values of every other parameter. Absent means no directional probe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub directional_probe: Option<DirectionalProbeSpec>,
+}
+
+impl Default for PostFitSpec {
+    fn default() -> Self {
+        Self {
+            boundary_ratio_factor: 100.0,
+            bounded_margin: 0.01,
+            displacement_alignment_threshold: 0.5,
+            directional_probe: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DirectionalProbeSpec {
+    /// How many of the weakest (null first) directions to probe.
+    pub directions: usize,
+    /// Signed chart steps along each unit direction.
+    pub steps: Vec<f64>,
+}
+
+/// A subspace is *persistent* when its dimension is the same at every assessed point and every
+/// point's subspace lies within `angle_tolerance` radians (largest principal angle) of the
+/// anchor's. The tolerance is a declared choice, not a constant.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct RobustnessSpec {
+    pub angle_tolerance: f64,
+}
+
+impl Default for RobustnessSpec {
+    fn default() -> Self {
+        Self {
+            angle_tolerance: 0.2,
+        }
+    }
+}
+
+/// Bounded search for `phi' != phi_0` whose observable predictions at the supplied design are
+/// within `discrepancy_tolerance` residual standard deviations (RMS, at the reference prediction)
+/// of the reference's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AmbiguityProbeSpec {
+    /// Sobol' starts inside the box `anchor +/- chart_radius` that are not within
+    /// `min_separation` of the anchor.
+    pub starts: usize,
+    pub seed: u64,
+    pub chart_radius: f64,
+    /// Largest accepted RMS standardized prediction discrepancy for an alternative.
+    pub discrepancy_tolerance: f64,
+    /// Smallest max-norm chart distance from the anchor for a point to count as separated.
+    pub min_separation: f64,
+    /// Candidates closer than this (max-norm, chart) are one cluster.
+    pub cluster_radius: f64,
+    /// A segment from the anchor to a candidate whose discrepancy never exceeds this ratio times
+    /// `discrepancy_tolerance` is connected (a continuous null valley, not a discrete alternative).
+    pub barrier_ratio: f64,
+    #[serde(default = "default_probe_iterations")]
+    pub max_iterations: usize,
+    /// Dense verification points per subject between the first and last observation.
+    #[serde(default = "default_verification_points")]
+    pub verification_points: usize,
+}
+
+fn default_probe_iterations() -> usize {
+    200
+}
+
+fn default_verification_points() -> usize {
+    40
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -222,8 +361,65 @@ impl IdentifiabilityRequest {
                 ));
             }
         }
+        if !self.robustness.angle_tolerance.is_finite()
+            || !(0.0..=std::f64::consts::FRAC_PI_2).contains(&self.robustness.angle_tolerance)
+        {
+            return Err(MantraError::Validation(
+                "robustness.angle_tolerance must lie in [0, pi/2]".into(),
+            ));
+        }
+        if let Some(probe) = &self.ambiguity_probe {
+            probe.validate()?;
+        }
+        if !self.deficient_membership_threshold.is_finite()
+            || !(0.0..=1.0).contains(&self.deficient_membership_threshold)
+        {
+            return Err(MantraError::Validation(
+                "deficient_membership_threshold must lie in [0, 1]".into(),
+            ));
+        }
+        let post = &self.post_fit;
+        if !post.boundary_ratio_factor.is_finite() || post.boundary_ratio_factor <= 1.0 {
+            return Err(MantraError::Validation(
+                "post_fit.boundary_ratio_factor must be finite and greater than 1".into(),
+            ));
+        }
+        for (name, value) in [
+            ("bounded_margin", post.bounded_margin),
+            (
+                "displacement_alignment_threshold",
+                post.displacement_alignment_threshold,
+            ),
+        ] {
+            if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+                return Err(MantraError::Validation(format!(
+                    "post_fit.{name} must lie in [0, 1]"
+                )));
+            }
+        }
+        if let Some(probe) = &post.directional_probe {
+            if probe.directions == 0
+                || probe.steps.is_empty()
+                || probe.steps.iter().any(|s| !s.is_finite() || *s == 0.0)
+            {
+                return Err(MantraError::Validation(
+                    "post_fit.directional_probe needs directions >= 1 and finite non-zero steps"
+                        .into(),
+                ));
+            }
+        }
         let mut labels = std::collections::BTreeSet::new();
         for point in &self.evaluation_points {
+            if let EvaluationPointSpec::SobolEnsemble(ensemble) = point {
+                if ensemble.count == 0
+                    || !ensemble.chart_radius.is_finite()
+                    || ensemble.chart_radius <= 0.0
+                {
+                    return Err(MantraError::Validation(
+                        "an ensemble needs count >= 1 and a positive finite chart_radius".into(),
+                    ));
+                }
+            }
             if let EvaluationPointSpec::Explicit {
                 label, coordinates, ..
             } = point
@@ -249,6 +445,36 @@ impl IdentifiabilityRequest {
                     }
                 }
             }
+        }
+        Ok(())
+    }
+}
+
+impl AmbiguityProbeSpec {
+    fn validate(&self) -> Result<()> {
+        let positive = [
+            ("chart_radius", self.chart_radius),
+            ("discrepancy_tolerance", self.discrepancy_tolerance),
+            ("min_separation", self.min_separation),
+            ("cluster_radius", self.cluster_radius),
+            ("barrier_ratio", self.barrier_ratio),
+        ];
+        for (name, value) in positive {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(MantraError::Validation(format!(
+                    "ambiguity_probe.{name} must be finite and positive"
+                )));
+            }
+        }
+        if self.min_separation >= self.chart_radius {
+            return Err(MantraError::Validation(
+                "ambiguity_probe.min_separation must be smaller than chart_radius".into(),
+            ));
+        }
+        if self.starts == 0 || self.max_iterations == 0 || self.verification_points == 0 {
+            return Err(MantraError::Validation(
+                "ambiguity_probe needs starts, max_iterations and verification_points >= 1".into(),
+            ));
         }
         Ok(())
     }

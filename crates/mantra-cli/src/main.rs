@@ -3034,12 +3034,15 @@ fn run(cli: Cli) -> Result<()> {
             let (package, population) = load(&source, &events)?;
             let request_document: identifiability::IdentifiabilityRequest = read_json(&request)?;
             request_document.validate().map_err(anyhow::Error::msg)?;
+            // Failed subjects stay in the report's denominators instead of aborting the operator.
             let policy = model::RuntimePolicy {
                 num_threads: threads,
+                capture_subject_failures: true,
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
             let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let start_plan = compile_checked(&package, &population)?;
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
@@ -3055,9 +3058,7 @@ fn run(cli: Cli) -> Result<()> {
                     "--fit-report was given but the request is mode pre_fit_design; set mode = \
                      post_fit so the report records the right provenance"
                 ),
-                (identifiability::AssessmentMode::PreFitDesign, None) => {
-                    (compile_checked(&package, &population)?, None)
-                }
+                (identifiability::AssessmentMode::PreFitDesign, None) => (start_plan.clone(), None),
             };
             let lineage = identifiability::Lineage {
                 model_hash: source_model_hash,
@@ -3068,9 +3069,15 @@ fn run(cli: Cli) -> Result<()> {
                 fitted_model_hash,
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
             };
-            let report =
-                identifiability::assess(&plan, &population, &request_document, &policy, lineage)
-                    .map_err(anyhow::Error::msg)?;
+            let report = identifiability::assess_post_fit(
+                &plan,
+                &start_plan,
+                &population,
+                &request_document,
+                &policy,
+                lineage,
+            )
+            .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
         }
         Command::Uncertainty {

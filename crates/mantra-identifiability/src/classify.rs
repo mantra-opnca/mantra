@@ -33,8 +33,8 @@ pub struct MatrixAnalysis {
     pub eigensystem: EigenSystem,
     pub classes: Vec<DirectionClass>,
     pub diagnostics: Vec<Diagnostic>,
-    /// The operator is positive semi-definite by construction yet has a materially negative
-    /// eigenvalue, so nothing about it can be classified.
+    /// The operator has a materially negative eigenvalue (a numerical failure for a PSD operator,
+    /// non-minimal curvature for an observed Hessian), so it is not classified cleanly.
     pub indefinite: bool,
 }
 
@@ -57,7 +57,11 @@ pub fn classify_eigenvalue(
 ) -> DirectionClass {
     let low = eigenvalue - uncertainty;
     let high = eigenvalue + uncertainty;
-    if high <= thresholds.null_cutoff {
+    if high < -thresholds.null_cutoff {
+        // Materially negative curvature: not "no information" but a direction along which an
+        // observed operator says the point is not a minimum. It is never rounded into the null.
+        DirectionClass::Indeterminate
+    } else if high <= thresholds.null_cutoff {
         DirectionClass::Null
     } else if low > thresholds.weak_cutoff {
         DirectionClass::Informed
@@ -127,8 +131,11 @@ pub fn analyze_matrix(
     let smallest = eigensystem.values.last().copied().unwrap_or(0.0);
     let psd_tolerance = thresholds.null_cutoff.max(1e-12 * lambda_max);
     let mut diagnostics = Vec::new();
-    let indefinite = psd_by_construction && smallest < -psd_tolerance;
-    if indefinite {
+    // Materially negative curvature leaves nothing to classify cleanly: for a PSD-by-construction
+    // operator it is a numerical failure, for an observed Hessian it says the point is not a
+    // local minimum along those directions.
+    let indefinite = smallest < -psd_tolerance;
+    if indefinite && psd_by_construction {
         diagnostics.push(Diagnostic {
             code: "information_not_positive_semidefinite".into(),
             status: Status::Failed,
@@ -145,7 +152,7 @@ pub fn analyze_matrix(
         .iter()
         .enumerate()
         .map(|(k, &lambda)| {
-            if indefinite {
+            if indefinite && psd_by_construction {
                 DirectionClass::Indeterminate
             } else {
                 // A negative eigenvalue of an operator not required to be PSD still counts as
@@ -156,6 +163,29 @@ pub fn analyze_matrix(
         })
         .collect();
 
+    if !psd_by_construction {
+        let negative: Vec<usize> = eigensystem
+            .values
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| **l < -thresholds.null_cutoff)
+            .map(|(k, _)| k)
+            .collect();
+        if !negative.is_empty() {
+            diagnostics.push(Diagnostic {
+                code: "negative_curvature_direction".into(),
+                status: Status::Warning,
+                message: format!(
+                    "{} eigenvalue(s) of the observed operator are materially negative (indices \
+                     {negative:?}, smallest {smallest:.3e}); the point is not a local minimum of \
+                     the objective along those directions, so they are left unclassified rather \
+                     than called null",
+                    negative.len()
+                ),
+                context: Default::default(),
+            });
+        }
+    }
     boundary_diagnostics(&eigensystem.values, &classes, &thresholds, &mut diagnostics);
 
     let directions: Vec<DirectionAssessment> = eigensystem
