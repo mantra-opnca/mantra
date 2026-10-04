@@ -86,7 +86,9 @@ fn naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_t
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStartWithPredictor,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
     let naive_result =
         fit_trust_region_occasion_experimental(&naive_start, &population, &policy, &naive_config)
@@ -290,7 +292,9 @@ fn naive_controls_misattribute_the_group_and_period_variance() {
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStartWithPredictor,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
     let naive_group_result = fit_trust_region_occasion_experimental(
         &naive_group_start,

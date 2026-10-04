@@ -294,7 +294,9 @@ pub fn fit_from(weights: Weights, start_cl: f64, start_theta: f64) -> FitSummary
                 ..FitConfig::default()
             },
             inner: OccasionInnerTreatment::WarmStartWithPredictor,
-            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+            logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                step: 1e-4,
+            },
         },
     )
     .unwrap_or_else(|e| panic!("the occasion fit failed: {e}"));

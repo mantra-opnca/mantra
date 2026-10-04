@@ -34,13 +34,14 @@
 //! composed policy's cost get a named rejection from the fit layer, never a silently piecewise
 //! gradient. The `LogdetGradientCandidate::OccasionBlockDirectionalContraction` candidate has no
 //! period-tier awareness at all and rejects a period-block model explicitly (issue #81 Stage 2a
-//! phase 4 scoped it out; only the default `CentralFiniteDifference` candidate supports Rho).
+//! phase 4 scoped it out; only the two finite-difference candidates support Rho).
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::occasion_execution::{
     conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse,
     conditional_nll_occasion_aware_joint_gradient_hessian_and_period,
-    evaluate_subject_occasion_aware_laplace_detailed_and_period, OccasionAwareLaplaceDetailed,
+    evaluate_subject_occasion_aware_laplace_detailed_and_period,
+    occasion_aware_latent_hessian_logdet, OccasionAwareLaplaceDetailed,
 };
 use mantra_engine::occasion_population::OccasionSubjectModeCache;
 use mantra_engine::occasions::{
@@ -77,7 +78,20 @@ pub enum LogdetGradientCandidate {
     /// Central finite difference of `log det H_xx,i(x_hat_i(theta), theta)` along each theta
     /// coordinate, re-solving the subject's mode at every perturbed point from the unperturbed
     /// mode: `2 theta_dim` warm-started mode solves per subject, no derivative order above two.
+    ///
+    /// **Noise-limited (issue #257).** Each re-solve stops at `policy.eta_tolerance`, and unlike
+    /// the objective, `log det H_xx` is first-order sensitive to the mode, so the mode error is
+    /// divided by `step`: 5e-3 on `warfarin_iov`'s KA variance at the defaults. Kept as the
+    /// comparison arm; [`Self::LinearizedModeCentralFiniteDifference`] is the default.
     CentralFiniteDifference { step: f64 },
+    /// Central finite difference of `log det H_xx,i` along the *total* direction
+    /// `(e_c, d x_hat/d theta_c)` of each theta coordinate, with the latent point moved along the
+    /// implicit-function-theorem sensitivity the closure already computed and **no mode re-solve**
+    /// (issue #257). That is the exact total derivative of `log det H_xx(x_hat(theta), theta)` up
+    /// to the O(step^2) truncation of a central difference, so the conditional-mode tolerance
+    /// enters only as a fixed bias of the base point rather than divided by `step`. One latent
+    /// Hessian per perturbed point instead of a warm-started Newton solve. The default.
+    LinearizedModeCentralFiniteDifference { step: f64 },
     /// Issue #52 Stage 4 Gate A round 2, **not the default and not validated as a wholesale
     /// replacement for `CentralFiniteDifference`** (see
     /// `validation/occasion_logdet_backend_spike/README.md`'s round 2 before using this in
@@ -104,7 +118,9 @@ pub struct OccasionClosureSettings {
 impl Default for OccasionClosureSettings {
     fn default() -> Self {
         Self {
-            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+            logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                step: 1e-4,
+            },
         }
     }
 }
@@ -475,6 +491,32 @@ period-level block"
             }
             logdet_gradient
         }
+        LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => {
+            let theta = occasion_theta_coordinates(model)?;
+            let mut logdet_gradient = vec![0.0; theta_dim];
+            for c in 0..theta_dim {
+                // Total derivative along (e_c, S_c): the perturbed model's latent point is the
+                // base mode moved along the IFT sensitivity, never re-solved.
+                let logdet_at = |sign: f64| -> Result<f64> {
+                    let mut point = theta.clone();
+                    point[c] += sign * step;
+                    let perturbed = occasion_model_at_theta(model, &point)?;
+                    let latent: Vec<f64> = (0..n_x)
+                        .map(|kx| mode[kx] + sign * step * latent_theta_sensitivity[kx][c])
+                        .collect();
+                    occasion_aware_latent_hessian_logdet(
+                        &perturbed,
+                        subject,
+                        schedule,
+                        period_schedule,
+                        &latent,
+                        policy.generic_ode_solver,
+                    )
+                };
+                logdet_gradient[c] = 0.5 * (logdet_at(1.0)? - logdet_at(-1.0)?) / (2.0 * step);
+            }
+            logdet_gradient
+        }
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
             // Fixed/residual coordinates: the fast, occasion-block-approximate contraction whose
@@ -726,6 +768,12 @@ fn assemble_occasion_population_closure(
             "the Laplace log-determinant term's gradient is a central finite difference (step {step:e}) \
              of log det H_xx along each theta coordinate with the mode re-solved at every perturbed \
              point (declared candidate: central_finite_difference)"
+        ),
+        LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => format!(
+            "the Laplace log-determinant term's gradient is a central finite difference (step {step:e}) \
+             of log det H_xx along the total direction (e_c, d x_hat / d theta_c) of each theta \
+             coordinate, the latent point moved along the implicit-function-theorem sensitivity \
+             with no mode re-solve (declared candidate: linearized_mode_central_finite_difference)"
         ),
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => format!(
             "the Laplace log-determinant term's gradient uses an occasion-block-approximate \
@@ -1078,7 +1126,7 @@ mod tests {
 
     /// `fixture()`'s model with `SIGMA_ADD` bound to the occasion-level `KAPPA_CL` (issue #81 axis
     /// 3 phase 8c): confirms `population_occasion_laplace_nll_closure`'s default
-    /// `CentralFiniteDifference` candidate needs no code changes of its own to support an
+    /// log-determinant candidates need no code changes of their own to support an
     /// Occasion-level residual-effect binding, since it routes entirely through phase 8b's two
     /// extended carriers — mirroring phase 4a's identical finding for the eta-only closure.
     fn residual_bound_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
@@ -1332,6 +1380,89 @@ mod tests {
                 closure.gradient.gradient.parameters[c]
             );
         }
+    }
+
+    fn logdet_gradients(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        eta_tolerance: f64,
+        candidate: LogdetGradientCandidate,
+    ) -> Vec<Vec<f64>> {
+        let policy = RuntimePolicy {
+            eta_tolerance,
+            ..policy()
+        };
+        population_occasion_laplace_nll_closure(
+            model,
+            population,
+            &policy,
+            &OccasionClosureSettings {
+                logdet_gradient: candidate,
+            },
+            None,
+        )
+        .unwrap()
+        .subjects
+        .into_iter()
+        .map(|subject| subject.logdet_gradient)
+        .collect()
+    }
+
+    fn max_gap(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
+        a.iter()
+            .zip(b)
+            .flat_map(|(x, y)| x.iter().zip(y).map(|(p, q)| (p - q).abs()))
+            .fold(0.0, f64::max)
+    }
+
+    /// Issue #257: the re-solved-mode finite difference divides the conditional-mode error by the
+    /// step, the linearized-mode difference does not. At a loose mode tolerance (1e-4) the linearized
+    /// candidate still reproduces the tight-tolerance re-solved reference, and its own gradient
+    /// barely moves when the tolerance is tightened -- where the re-solved candidate's does.
+    fn assert_linearized_mode_logdet_gradient_is_tolerance_insensitive(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+    ) {
+        let resolve = LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 };
+        let linearized =
+            LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step: 1e-4 };
+        let loose = 1e-4;
+        let reference = logdet_gradients(model, population, 1e-13, resolve);
+        let resolve_loose = logdet_gradients(model, population, loose, resolve);
+        let linearized_loose = logdet_gradients(model, population, loose, linearized);
+        let linearized_tight = logdet_gradients(model, population, 1e-13, linearized);
+        let resolve_noise = max_gap(&resolve_loose, &reference);
+        let linearized_error = max_gap(&linearized_loose, &reference);
+        let linearized_drift = max_gap(&linearized_loose, &linearized_tight);
+        eprintln!(
+            "resolve noise {resolve_noise:e}, linearized error {linearized_error:e}, linearized drift {linearized_drift:e}"
+        );
+        assert!(
+            linearized_error < 1e-4,
+            "linearized candidate at a loose tolerance is {linearized_error:e} from the tight reference"
+        );
+        assert!(
+            linearized_drift < 1e-4,
+            "linearized candidate moved {linearized_drift:e} with the mode tolerance"
+        );
+        // The control: the defect this candidate removes must be visible on the same data, or the
+        // assertions above would pass for any gradient.
+        assert!(
+            resolve_noise > 100.0 * linearized_error,
+            "re-solved noise {resolve_noise:e} is not separated from linearized error {linearized_error:e}"
+        );
+    }
+
+    #[test]
+    fn linearized_mode_logdet_gradient_is_insensitive_to_the_mode_tolerance() {
+        let (model, population) = fixture();
+        assert_linearized_mode_logdet_gradient_is_tolerance_insensitive(&model, &population);
+    }
+
+    #[test]
+    fn linearized_mode_logdet_gradient_is_insensitive_to_the_mode_tolerance_with_a_period_block() {
+        let (model, population) = period_fixture();
+        assert_linearized_mode_logdet_gradient_is_tolerance_insensitive(&model, &population);
     }
 
     /// Issue #81 Stage 2a phase 4: `OccasionBlockDirectionalContraction` has no period-tier

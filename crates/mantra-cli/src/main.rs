@@ -3481,9 +3481,10 @@ fn run(cli: Cli) -> Result<()> {
                     ..fit::FitConfig::default()
                 },
                 inner,
-                logdet_gradient: information::LogdetGradientCandidate::CentralFiniteDifference {
-                    step: logdet_finite_difference_step,
-                },
+                logdet_gradient:
+                    information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                        step: logdet_finite_difference_step,
+                    },
             };
             let mut result = fit::occasion_fit::fit_trust_region_occasion_experimental(
                 &plan,

@@ -2726,40 +2726,6 @@
    "known_finding": true
   },
   {
-   "case": "warfarin_iov",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "observed_negative_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 121,
-   "max_abs": 0.1643892153100346,
-   "max_rel": 0.020965607317270842,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "population_gradient",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 11,
-   "max_abs": 0.005365879231360893,
-   "max_rel": 0.0008555682011804544,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
    "case": "warfarin_iov_bloq",
    "point": "init_eta0",
    "objective_id": "laplace_exact_hessian_n1",
@@ -2820,8 +2786,8 @@
     "mantra"
    ],
    "n": 121,
-   "max_abs": 0.04084381409811666,
-   "max_rel": 0.01465000976108577,
+   "max_abs": 0.04084382297990086,
+   "max_rel": 0.014649927604581947,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -2837,42 +2803,8 @@
     "mantra"
    ],
    "n": 11,
-   "max_abs": 0.00034692529060437183,
-   "max_rel": 0.00034692529060437183,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_uneven",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "observed_negative_hessian",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 121,
-   "max_abs": 0.16453828753326682,
-   "max_rel": 0.022637230479703174,
-   "unmatched": 0,
-   "gated": true,
-   "pass": false,
-   "known_finding": true
-  },
-  {
-   "case": "warfarin_iov_uneven",
-   "point": "init_mode",
-   "objective_id": "laplace_exact_hessian_n1",
-   "quantity": "population_gradient",
-   "pair": [
-    "ferx",
-    "mantra"
-   ],
-   "n": 11,
-   "max_abs": 0.005365779278116101,
-   "max_rel": 0.0008664924444981837,
+   "max_abs": 0.00034692435801703114,
+   "max_rel": 0.00034692435801703114,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -21016,12 +20948,12 @@
     "mantra"
    ],
    "n": 121,
-   "max_abs": 0.1643892153100346,
-   "max_rel": 0.020965607317270842,
+   "max_abs": 0.0018541102971596501,
+   "max_rel": 0.00021056356320281293,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov",
@@ -21033,12 +20965,12 @@
     "mantra"
    ],
    "n": 11,
-   "max_abs": 0.005365879231360893,
-   "max_rel": 0.0008555682011804544,
+   "max_abs": 5.9980088451538904e-06,
+   "max_rel": 1.2974215700393357e-06,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov",
@@ -21798,8 +21730,8 @@
     "mantra"
    ],
    "n": 169,
-   "max_abs": 0.070676258299045,
-   "max_rel": 0.00032076155562419794,
+   "max_abs": 0.07063983410216679,
+   "max_rel": 0.0003207661963515129,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -21815,8 +21747,8 @@
     "mantra"
    ],
    "n": 13,
-   "max_abs": 0.0004016157214721261,
-   "max_rel": 3.633414498241727e-06,
+   "max_abs": 0.0004033554498334979,
+   "max_rel": 3.6491537505826882e-06,
    "unmatched": 0,
    "gated": true,
    "pass": true,
@@ -22580,8 +22512,8 @@
     "mantra"
    ],
    "n": 121,
-   "max_abs": 0.04084381409811666,
-   "max_rel": 0.01465000976108577,
+   "max_abs": 0.04084382297990086,
+   "max_rel": 0.014649927604581947,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -22597,8 +22529,8 @@
     "mantra"
    ],
    "n": 11,
-   "max_abs": 0.00034692529060437183,
-   "max_rel": 0.00034692529060437183,
+   "max_abs": 0.00034692435801703114,
+   "max_rel": 0.00034692435801703114,
    "unmatched": 0,
    "gated": true,
    "pass": false,
@@ -23362,12 +23294,12 @@
     "mantra"
    ],
    "n": 121,
-   "max_abs": 0.16453828753326682,
-   "max_rel": 0.022637230479703174,
+   "max_abs": 0.0022611960019958133,
+   "max_rel": 0.0001504997352297366,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_uneven",
@@ -23379,12 +23311,12 @@
     "mantra"
    ],
    "n": 11,
-   "max_abs": 0.005365779278116101,
-   "max_rel": 0.0008664924444981837,
+   "max_abs": 4.755244717102869e-06,
+   "max_rel": 9.23178719866536e-07,
    "unmatched": 0,
    "gated": true,
-   "pass": false,
-   "known_finding": true
+   "pass": true,
+   "known_finding": false
   },
   {
    "case": "warfarin_iov_uneven",

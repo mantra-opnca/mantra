@@ -88,7 +88,9 @@ fn a_chain_with_iov_fits_through_the_occasion_fitter_with_the_monte_carlo_metric
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStart,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
     let fit = fit_trust_region_occasion_experimental(&initial, &population, &policy, &config)
         .expect("the occasion fitter runs on a chain");

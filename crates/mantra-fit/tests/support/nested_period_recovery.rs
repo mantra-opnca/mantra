@@ -297,7 +297,9 @@ fn occasion_fit_config() -> OccasionFitConfig {
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStart,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     }
 }
 

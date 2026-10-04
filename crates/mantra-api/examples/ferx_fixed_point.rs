@@ -201,9 +201,18 @@ fn main() {
             .map_or(1e-4, |v| {
                 v.parse().expect("MANTRA_LOGDET_FD_STEP must be a number")
             });
-        let settings = OccasionClosureSettings {
-            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: logdet_step },
+        // MANTRA_LOGDET_CANDIDATE=resolve selects the re-solved-mode finite difference (the noise-limited
+        // comparison arm of issue #257); the default is the linearized-mode difference.
+        let logdet_gradient = match std::env::var("MANTRA_LOGDET_CANDIDATE").as_deref() {
+            Ok("resolve") => LogdetGradientCandidate::CentralFiniteDifference { step: logdet_step },
+            Ok("linearized") | Err(_) => {
+                LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step: logdet_step }
+            }
+            Ok(other) => {
+                panic!("MANTRA_LOGDET_CANDIDATE must be resolve or linearized, got {other}")
+            }
         };
+        let settings = OccasionClosureSettings { logdet_gradient };
         let closure = if std::env::var("FERX_POPULATION_DERIVATIVES").is_ok() {
             population_occasion_laplace_nll_closure(&plan, &population, &policy, &settings, None)
         } else {

@@ -204,15 +204,17 @@ if iov_diag_path.exists():
     diag = json.loads(iov_diag_path.read_text())
     iov_section = ("\n### Occasion (IOV) population gradient and Hessian\n\n"
                    "MANTRA's `ferx_fixed_point` example reports, for an occasion model, the population gradient of `population_occasion_laplace_nll_closure` (exact conditional term plus a central finite "
-                   "difference of the Laplace log-determinant, step 1e-4, modes re-solved) and the observed Hessian as a central finite difference of that gradient (`hessian_source = central_fd_of_occasion_gradient`). "
+                   "difference of the Laplace log-determinant, step 1e-4, taken along the implicit-function-theorem mode path with no mode re-solve; the pre-#257 default re-solved the modes) and the observed Hessian as a central finite difference of that gradient (`hessian_source = central_fd_of_occasion_gradient`). "
                    "FeRx's counterpart is its chart finite difference of the objective. They are compared at the `init_mode` point of each IOV case in the chart `[log fixed; log residual; omega_log_cholesky; pi_log_cholesky]`. "
                    "To say which side a disagreement belongs to, `iov_gradient_diagnostic.py` uses a reference that involves neither gradient, a fourth-order finite difference of MANTRA's own objective along each coordinate, "
-                   "and recomputes MANTRA's gradient with the log-determinant step and the conditional-mode tolerance varied:\n\n" +
+                   "and recomputes MANTRA's gradient with the log-determinant candidate, step and conditional-mode tolerance varied:\n\n" +
                    md(["case", "MANTRA gradient setting", "max abs error vs MANTRA objective FD", "worst coordinate", "max abs gap to FeRx chart FD"],
                       [[f"`{c['case']}`", x["setting"], f"{x['max_abs_error_vs_objective_fd']:.2e}", f"`{x['worst_coordinate']}`", f"{x['max_abs_difference_to_ferx_chart_fd']:.2e}"]
                        for c in diag["cases"] for x in c["settings"]]) + "\n\n"
-                   "On `warfarin_iov` and `warfarin_iov_uneven` the default gradient is off by 5.4e-3 on one Omega coordinate; the error grows as the log-determinant step shrinks (1/step) and disappears with a larger step or a tighter "
-                   "mode tolerance, so it is mode-solve noise divided by the step (known finding `mantra-occasion-gradient-logdet-finite-difference-noise`). On `warfarin_iov_bloq` MANTRA's gradient agrees with its own objective's "
+                   "On `warfarin_iov` and `warfarin_iov_uneven` the pre-#257 re-solved-mode default was off by 5.4e-3 on one Omega coordinate: the error grows as the log-determinant step shrinks (1/step) and disappears with a larger step or a tighter "
+                   "mode tolerance, so it was mode-solve noise divided by the step. The default now differences `log det H_xx` along `(e_c, dx_hat/dtheta_c)` with no re-solve, which leaves the mode tolerance only as a fixed bias of the base point: "
+                   "it agrees with MANTRA's objective finite difference to 2.3e-6 or better at every step tried (1e-5 to 1e-3, default mode tolerance) on all three cases (issue #257, fixed). "
+                   "On `warfarin_iov_bloq` MANTRA's gradient agrees with its own objective's "
                    "finite difference to rounding at every setting while FeRx's chart difference is 3.5e-4 away: that gap is FeRx's censored CDF (known finding `ferx-censored-normal-cdf-erf-polynomial`).\n")
 
 cal_section = st2.calibration_section(ferx, md)

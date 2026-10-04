@@ -1,12 +1,12 @@
 {
   "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
-  "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+  "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
   "model": {
     "id": "nested-period-recovery-naive",
     "parameters": [
       {
         "id": "CL",
-        "value": 3.306272069510905,
+        "value": 3.305741017194235,
         "unit": {
           "symbol": "L/h"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "V",
-        "value": 20.92410725040171,
+        "value": 20.924120300381016,
         "unit": {
           "symbol": "L"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 0.24621893161554173,
+        "value": 0.24622184508959621,
         "unit": {
           "symbol": "mg/L"
         },
@@ -40,7 +40,7 @@
         ],
         "covariance": [
           [
-            0.02920833710733883
+            0.029191788245627712
           ]
         ]
       },
@@ -51,7 +51,7 @@
         ],
         "covariance": [
           [
-            0.06871223180092097
+            0.06870789755886451
           ]
         ],
         "level": {
@@ -133,29 +133,29 @@
       }
     ]
   },
-  "objective": 18.37853785246473,
+  "objective": 18.378536278387127,
   "converged": true,
   "iterations": [
     {
       "iteration": 0,
-      "objective": 22.51309394275207,
-      "gradient_norm": 1.626259602897605,
-      "step": 1.0000000000000004,
+      "objective": 22.513093938335775,
+      "gradient_norm": 1.6262595968427063,
+      "step": 0.9999999999999997,
       "trust_region_radius": 1.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 1,
-      "objective": 19.91601573444484,
-      "gradient_norm": 1.2157489464693452,
+      "objective": 19.91601572197726,
+      "gradient_norm": 1.2157592854179464,
       "step": 1.9999999999999998,
       "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 2,
-      "objective": 19.91601573444484,
-      "gradient_norm": 1.2157489464693452,
+      "objective": 19.91601572197726,
+      "gradient_norm": 1.2157592854179464,
       "step": 0.0,
       "trust_region_radius": 4.0,
       "rejection_reason": "poor-model-agreement",
@@ -163,438 +163,115 @@
     },
     {
       "iteration": 3,
-      "objective": 18.91366713689692,
-      "gradient_norm": 0.75727969695289,
+      "objective": 18.913653783658727,
+      "gradient_norm": 0.757252316896072,
       "step": 1.0,
       "trust_region_radius": 1.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 4,
-      "objective": 18.873063467248542,
-      "gradient_norm": 1.0331545324937348,
+      "objective": 18.70521488152243,
+      "gradient_norm": 0.6726554943304958,
       "step": 1.9999999999999998,
       "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 5,
-      "objective": 18.517166925086766,
-      "gradient_norm": 0.4165108247801481,
-      "step": 0.49999999999999994,
-      "trust_region_radius": 0.5,
+      "objective": 18.40027456120775,
+      "gradient_norm": 0.15277801328747617,
+      "step": 1.48321820571683,
+      "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 6,
-      "objective": 18.42522082261674,
-      "gradient_norm": 0.20593833837796796,
-      "step": 1.0000000000000002,
-      "trust_region_radius": 1.0,
+      "objective": 18.383094773786596,
+      "gradient_norm": 0.08976664103153537,
+      "step": 0.4596629224548718,
+      "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 7,
-      "objective": 18.42522082261674,
-      "gradient_norm": 0.20593833837796796,
-      "step": 0.0,
-      "trust_region_radius": 1.0,
-      "rejection_reason": "poor-model-agreement",
+      "objective": 18.378703204060827,
+      "gradient_norm": 0.018361665476375556,
+      "step": 0.12265989388787746,
+      "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 8,
-      "objective": 18.39586664173157,
-      "gradient_norm": 0.10773618590027796,
-      "step": 0.25,
-      "trust_region_radius": 0.25,
+      "objective": 18.378703204060827,
+      "gradient_norm": 0.018361665476375556,
+      "step": 0.0,
+      "trust_region_radius": 2.0,
+      "rejection_reason": "poor-model-agreement",
       "used_curvature_fallback": false
     },
     {
       "iteration": 9,
-      "objective": 18.39586664173157,
-      "gradient_norm": 0.10773618590027796,
+      "objective": 18.378703204060827,
+      "gradient_norm": 0.018361665476375556,
       "step": 0.0,
-      "trust_region_radius": 0.25,
+      "trust_region_radius": 0.5,
       "rejection_reason": "poor-model-agreement",
       "used_curvature_fallback": false
     },
     {
       "iteration": 10,
-      "objective": 18.391132415305208,
-      "gradient_norm": 0.05713661718458042,
-      "step": 0.06249999999999999,
-      "trust_region_radius": 0.0625,
+      "objective": 18.378703204060827,
+      "gradient_norm": 0.018361665476375556,
+      "step": 0.0,
+      "trust_region_radius": 0.125,
+      "rejection_reason": "poor-model-agreement",
       "used_curvature_fallback": false
     },
     {
       "iteration": 11,
-      "objective": 18.386747401678797,
-      "gradient_norm": 0.03971628734800493,
-      "step": 0.125,
-      "trust_region_radius": 0.125,
+      "objective": 18.378703204060827,
+      "gradient_norm": 0.018361665476375556,
+      "step": 0.0,
+      "trust_region_radius": 0.03125,
+      "rejection_reason": "poor-model-agreement",
       "used_curvature_fallback": false
     },
     {
       "iteration": 12,
-      "objective": 18.38407290895705,
-      "gradient_norm": 0.05194246804934388,
-      "step": 0.125,
-      "trust_region_radius": 0.125,
+      "objective": 18.378596077853928,
+      "gradient_norm": 0.009523312503381723,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
       "used_curvature_fallback": false
     },
     {
       "iteration": 13,
-      "objective": 18.38407290895705,
-      "gradient_norm": 0.05194246804934388,
-      "step": 0.0,
-      "trust_region_radius": 0.25,
-      "rejection_reason": "poor-model-agreement",
+      "objective": 18.37853629321316,
+      "gradient_norm": 0.00014099540855018214,
+      "step": 0.014166704306519425,
+      "trust_region_radius": 0.015625,
       "used_curvature_fallback": false
     },
     {
       "iteration": 14,
-      "objective": 18.383089640074335,
-      "gradient_norm": 0.04371600853783471,
-      "step": 0.0625,
-      "trust_region_radius": 0.0625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 15,
-      "objective": 18.381866362979387,
-      "gradient_norm": 0.031749844380941104,
-      "step": 0.0625,
-      "trust_region_radius": 0.0625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 16,
-      "objective": 18.381866362979387,
-      "gradient_norm": 0.031749844380941104,
-      "step": 0.0,
-      "trust_region_radius": 0.125,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 17,
-      "objective": 18.381330364602068,
-      "gradient_norm": 0.022247936611757422,
-      "step": 0.031249999999999993,
+      "objective": 18.378536278387127,
+      "gradient_norm": 7.157261435553779e-7,
+      "step": 0.0002573895805141421,
       "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 18,
-      "objective": 18.38089522325152,
-      "gradient_norm": 0.022304762505286964,
-      "step": 0.031249999999999997,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 19,
-      "objective": 18.380333777463125,
-      "gradient_norm": 0.03407242057775775,
-      "step": 0.0625,
-      "trust_region_radius": 0.0625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 20,
-      "objective": 18.38019326432753,
-      "gradient_norm": 0.04143629723174837,
-      "step": 0.0625,
-      "trust_region_radius": 0.0625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 21,
-      "objective": 18.379709394986243,
-      "gradient_norm": 0.02175192720822188,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 22,
-      "objective": 18.379505624390617,
-      "gradient_norm": 0.0220368457546663,
-      "step": 0.031249999999999993,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 23,
-      "objective": 18.379217464470667,
-      "gradient_norm": 0.015005361443223305,
-      "step": 0.03125,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 24,
-      "objective": 18.379217464470667,
-      "gradient_norm": 0.015005361443223305,
-      "step": 0.0,
-      "trust_region_radius": 0.0625,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 25,
-      "objective": 18.37909839878599,
-      "gradient_norm": 0.010584501202270386,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 26,
-      "objective": 18.379012786703377,
-      "gradient_norm": 0.011367349565969652,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 27,
-      "objective": 18.37889052344142,
-      "gradient_norm": 0.01568152431769563,
-      "step": 0.03125,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 28,
-      "objective": 18.37889052344142,
-      "gradient_norm": 0.01568152431769563,
-      "step": 0.0,
-      "trust_region_radius": 0.03125,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 29,
-      "objective": 18.378807350250497,
-      "gradient_norm": 0.007024267586762479,
-      "step": 0.0078125,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 30,
-      "objective": 18.378751475848635,
-      "gradient_norm": 0.009143950194044204,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 31,
-      "objective": 18.378711310712067,
-      "gradient_norm": 0.009893408378159798,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 32,
-      "objective": 18.378687251330547,
-      "gradient_norm": 0.010877005714630766,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 33,
-      "objective": 18.378659219178047,
-      "gradient_norm": 0.01021227010913087,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 34,
-      "objective": 18.378643278426562,
-      "gradient_norm": 0.010602244800857641,
-      "step": 0.015625,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 35,
-      "objective": 18.3786123400419,
-      "gradient_norm": 0.0054430056638000495,
-      "step": 0.00390625,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 36,
-      "objective": 18.37860169211403,
-      "gradient_norm": 0.0058389914990856755,
-      "step": 0.0078125,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 37,
-      "objective": 18.378583943622452,
-      "gradient_norm": 0.004110438670292829,
-      "step": 0.0078125,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 38,
-      "objective": 18.378581738011825,
-      "gradient_norm": 0.006341862297841683,
-      "step": 0.0078125,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 39,
-      "objective": 18.378571997245285,
-      "gradient_norm": 0.0037275898581654665,
-      "step": 0.0019531249999999998,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 40,
-      "objective": 18.378565871636653,
-      "gradient_norm": 0.0026951556507080606,
-      "step": 0.00390625,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 41,
-      "objective": 18.378556975058004,
-      "gradient_norm": 0.003516589866210858,
-      "step": 0.007812499999999999,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 42,
-      "objective": 18.378556975058004,
-      "gradient_norm": 0.003516589866210858,
-      "step": 0.0,
-      "trust_region_radius": 0.0078125,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 43,
-      "objective": 18.37855247945094,
-      "gradient_norm": 0.0015592323586196151,
-      "step": 0.001953125,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 44,
-      "objective": 18.378548314787547,
-      "gradient_norm": 0.0017471300314590747,
-      "step": 0.00390625,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 45,
-      "objective": 18.378546682707007,
-      "gradient_norm": 0.0027230992142736176,
-      "step": 0.0039062499999999996,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 46,
-      "objective": 18.378544529132988,
-      "gradient_norm": 0.002454955858569249,
-      "step": 0.0039062499999999996,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 47,
-      "objective": 18.37854377765574,
-      "gradient_norm": 0.0028172894392760263,
-      "step": 0.0039062499999999996,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 48,
-      "objective": 18.37854169643363,
-      "gradient_norm": 0.0014944073690586687,
-      "step": 0.0009765625,
-      "trust_region_radius": 0.0009765625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 49,
-      "objective": 18.378540874581194,
-      "gradient_norm": 0.0014487041988787747,
-      "step": 0.001953125,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 50,
-      "objective": 18.37853971992775,
-      "gradient_norm": 0.0011086164706534977,
-      "step": 0.0019531249999999998,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 51,
-      "objective": 18.378539292831714,
-      "gradient_norm": 0.0014375563496008745,
-      "step": 0.001953125,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 52,
-      "objective": 18.37853864717341,
-      "gradient_norm": 0.001205255905846687,
-      "step": 0.001953125,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 53,
-      "objective": 18.378538360814694,
-      "gradient_norm": 0.0013732207019033545,
-      "step": 0.001953125,
-      "trust_region_radius": 0.001953125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 54,
-      "objective": 18.37853785246473,
-      "gradient_norm": 0.0007380167467154881,
-      "step": 0.00048828124999999995,
-      "trust_region_radius": 0.00048828125,
       "used_curvature_fallback": false
     }
   ],
   "boundary_diagnostics": [],
   "counters": {
-    "objective_evaluations": 56,
-    "closure_evaluations": 48,
-    "inner_newton_iterations": 1241
+    "objective_evaluations": 16,
+    "closure_evaluations": 11,
+    "inner_newton_iterations": 424
   },
   "non_converged_subjects": 0,
   "total_subjects": 8,
   "occasion_population_evaluation": {
-    "objective": 18.37853785246473,
+    "objective": 18.378536278387127,
     "total_subjects": 8,
     "evaluated_subjects": 8,
     "failed_subjects": 0,
@@ -610,14 +287,14 @@
         "subject": "subject-000",
         "group_count": 2,
         "mode": [
-          0.01827137497164453,
-          0.1091762614763911,
-          -0.06619286716436595
+          0.018334402601543277,
+          0.10925972879620297,
+          -0.06610655620244875
         ],
         "posterior_variance": [
-          0.01670869373694339,
-          0.02334752869825289,
-          0.02356241717157076
+          0.016702877572024717,
+          0.02334267939526904,
+          0.023557717251345242
         ],
         "kappa_coordinate_provenance": [
           {
@@ -630,8 +307,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -3.026831478917263,
-        "laplace_nll": 0.8409568015018896,
+        "conditional_nll": -3.0270299900131774,
+        "laplace_nll": 0.8409410250632599,
+        "hessian_log_determinant": 13.24957322938091,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -641,14 +319,14 @@
         "subject": "subject-001",
         "group_count": 2,
         "mode": [
-          -0.20201462862602,
-          0.042954266384954004,
-          -0.5181912700037595
+          -0.20188641910124017,
+          0.04298191629217859,
+          -0.5181563492894277
         ],
         "posterior_variance": [
-          0.01638430606037012,
-          0.02102905541566256,
-          0.022467603906275703
+          0.016378690902839735,
+          0.02102401334018541,
+          0.022462902091854805
         ],
         "kappa_coordinate_provenance": [
           {
@@ -661,8 +339,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.7363714431508389,
-        "laplace_nll": 4.9458671657283855,
+        "conditional_nll": 0.7354462063132894,
+        "laplace_nll": 4.945103658266625,
+        "hessian_log_determinant": 13.932946103134707,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -672,14 +351,14 @@
         "subject": "subject-002",
         "group_count": 2,
         "mode": [
-          0.11749960188099585,
-          0.13245378539909666,
-          0.14396275657713653
+          0.1175320019757986,
+          0.13256371785063276,
+          0.1440680778104274
         ],
         "posterior_variance": [
-          0.016882895553159152,
-          0.023838536075210325,
-          0.025139642103800444
+          0.01687696918230038,
+          0.023833624002718417,
+          0.02513507993749867
         ],
         "kappa_coordinate_provenance": [
           {
@@ -692,8 +371,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.018148444129089,
-        "laplace_nll": 1.7093191415852016,
+        "conditional_nll": -2.017672539292659,
+        "laplace_nll": 1.709986693431063,
+        "hessian_log_determinant": 12.96894966467548,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -703,14 +383,14 @@
         "subject": "subject-003",
         "group_count": 2,
         "mode": [
-          0.05493169879349531,
-          -0.20016663649794683,
-          0.3293931947083478
+          0.05498423084081937,
+          -0.20006303533447428,
+          0.32947788653383525
         ],
         "posterior_variance": [
-          0.016618021810026667,
-          0.02249705606416066,
-          0.025734151142000804
+          0.01661226567701797,
+          0.02249186464238633,
+          0.025729620014786438
         ],
         "kappa_coordinate_provenance": [
           {
@@ -723,8 +403,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.2865147382948228,
-        "laplace_nll": 2.61621279804366,
+        "conditional_nll": -1.28643373701079,
+        "laplace_nll": 2.616472563562614,
+        "hessian_log_determinant": 13.319443800374843,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -734,14 +415,14 @@
         "subject": "subject-004",
         "group_count": 2,
         "mode": [
-          -0.09913930915808597,
-          -0.14808738643368888,
-          -0.08513690788209297
+          -0.09904087607593638,
+          -0.14802897157437644,
+          -0.08508077528935774
         ],
         "posterior_variance": [
-          0.016408728871281097,
-          0.021097659283079807,
-          0.022500126957072854
+          0.016403097735844367,
+          0.021092638285612298,
+          0.02249542602018462
         ],
         "kappa_coordinate_provenance": [
           {
@@ -754,8 +435,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.1222912409191226,
-        "laplace_nll": 2.0641304040579453,
+        "conditional_nll": -2.123055243793287,
+        "laplace_nll": 2.0635303259514965,
+        "hessian_log_determinant": 13.886802338717603,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -765,14 +447,14 @@
         "subject": "subject-005",
         "group_count": 2,
         "mode": [
-          0.12975896879011398,
-          0.2521371757260164,
-          0.05311940235352254
+          0.12978619394277935,
+          0.252244594993606,
+          0.05322955035539028
         ],
         "posterior_variance": [
-          0.017055072823468787,
-          0.025122786185257873,
-          0.025516481591859003
+          0.017049031163453025,
+          0.025117984682307762,
+          0.025511893795028176
         ],
         "kappa_coordinate_provenance": [
           {
@@ -785,8 +467,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.8003449384023692,
-        "laplace_nll": 2.810038180676021,
+        "conditional_nll": -0.7997958506066702,
+        "laplace_nll": 2.8107867276777347,
+        "hessian_log_determinant": 12.734796355796846,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -796,14 +479,14 @@
         "subject": "subject-006",
         "group_count": 2,
         "mode": [
-          -0.10248558604361492,
-          0.10317641723258988,
-          -0.3442725473258309
+          -0.10238647276114357,
+          0.10322918515730646,
+          -0.344213369846308
         ],
         "posterior_variance": [
-          0.016517919625645798,
-          0.022213041926224062,
-          0.022611265958546664
+          0.016512224545695266,
+          0.022208151604213324,
+          0.022606531043337798
         ],
         "kappa_coordinate_provenance": [
           {
@@ -816,8 +499,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.9942243191686122,
-        "laplace_nll": 2.0551614909149793,
+        "conditional_nll": -1.9949344700272014,
+        "laplace_nll": 2.0546205014044436,
+        "hessian_log_determinant": 13.612741142091327,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -827,14 +511,14 @@
         "subject": "subject-007",
         "group_count": 2,
         "mode": [
-          0.06228049250302798,
-          0.0887806512437558,
-          0.05773345701856617
+          0.06232989183240588,
+          0.08887561625823553,
+          0.057828512253097035
         ],
         "posterior_variance": [
-          0.016799173705122947,
-          0.024096764872065267,
-          0.02443568533462896
+          0.016793297932854896,
+          0.02409187934352161,
+          0.02443099895857607
         ],
         "kappa_coordinate_provenance": [
           {
@@ -847,8 +531,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.433334221140136,
-        "laplace_nll": 1.3368518699566505,
+        "conditional_nll": -2.433281789324186,
+        "laplace_nll": 1.337094783029889,
+        "hessian_log_determinant": 13.054384343936185,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -856,7 +541,7 @@
     ]
   },
   "diagnostics": {
-    "schema_version": "mantra.diagnostics-report/v1alpha1",
+    "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "nested-period-recovery-naive",
     "model_hash": "nested-period-recovery-naive",
     "eta_shrinkage": [],
@@ -888,9 +573,9 @@
         {
           "candidate": "posterior_variance",
           "name": "KAPPA_CL",
-          "population_variance": 0.06871223180092097,
+          "population_variance": 0.06870789755886451,
           "estimated_count": 16,
-          "mean_individual_shrinkage_percent": 65.8712691274569,
+          "mean_individual_shrinkage_percent": 65.87610215337362,
           "pinned_count": 0,
           "pinned_mean_shrinkage_percent": null,
           "marginalized_count": 0
@@ -898,29 +583,29 @@
         {
           "candidate": "pooled",
           "name": "KAPPA_CL",
-          "population_variance": 0.06871223180092097,
-          "population_sd": 0.2621301810187468,
+          "population_variance": 0.06870789755886451,
+          "population_sd": 0.2621219135418947,
           "estimated_count": 16,
-          "empirical_mean": -0.003072515449206757,
-          "empirical_sd": 0.21745652691390102,
-          "sd_shrinkage_percent": 17.042545017603615,
-          "var_shrinkage_percent": 31.18060662843678,
+          "empirical_mean": -0.002993141952217539,
+          "empirical_sd": 0.21747056083537003,
+          "sd_shrinkage_percent": 17.03457452418913,
+          "var_shrinkage_percent": 31.167381756176727,
           "pinned_count": 0,
           "marginalized_count": 0
         },
         {
           "candidate": "per_index",
           "name": "KAPPA_CL",
-          "population_variance": 0.06871223180092097,
-          "population_sd": 0.2621301810187468,
+          "population_variance": 0.06870789755886451,
+          "population_sd": 0.2621219135418947,
           "buckets": [
             {
               "index": 0,
               "estimated_count": 8,
-              "empirical_mean": 0.04755306681639601,
-              "empirical_sd": 0.1499120055742209,
-              "sd_shrinkage_percent": 42.810093446088295,
-              "var_shrinkage_percent": 67.29314588354846,
+              "empirical_mean": 0.04763284405491395,
+              "empirical_sd": 0.14991780612946046,
+              "sd_shrinkage_percent": 42.80607672067095,
+              "var_shrinkage_percent": 67.28855139918223,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -928,10 +613,10 @@
             {
               "index": 1,
               "estimated_count": 8,
-              "empirical_mean": -0.05369809771480954,
-              "empirical_sd": 0.27018185866960703,
-              "sd_shrinkage_percent": -3.071633193693324,
-              "var_shrinkage_percent": -6.2376156921526205,
+              "empirical_mean": -0.053619127959349026,
+              "empirical_sd": 0.2702026712728677,
+              "sd_shrinkage_percent": -3.0828241797042466,
+              "var_shrinkage_percent": -6.260686408638172,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -941,17 +626,17 @@
         {
           "candidate": "stratified",
           "name": "KAPPA_CL",
-          "population_variance": 0.06871223180092097,
-          "population_sd": 0.2621301810187468,
+          "population_variance": 0.06870789755886451,
+          "population_sd": 0.2621219135418947,
           "cells": [
             {
               "provenance": "estimated",
               "informativeness": "directly_observed",
               "estimated_count": 16,
-              "empirical_mean": -0.003072515449206757,
-              "empirical_sd": 0.21745652691390102,
-              "sd_shrinkage_percent": 17.042545017603615,
-              "var_shrinkage_percent": 31.18060662843678
+              "empirical_mean": -0.002993141952217539,
+              "empirical_sd": 0.21747056083537003,
+              "sd_shrinkage_percent": 17.03457452418913,
+              "var_shrinkage_percent": 31.167381756176727
             }
           ]
         }
@@ -969,16 +654,16 @@
           "shash": {
             "eta_id": "KAPPA_CL",
             "subject_count": 16,
-            "sample_mean": -0.003072515449206757,
-            "sample_sd": 0.21745652691390102,
-            "sample_skewness": -0.7596905627812254,
-            "sample_excess_kurtosis": -0.10363096462553356,
+            "sample_mean": -0.002993141952217539,
+            "sample_sd": 0.21747056083537003,
+            "sample_skewness": -0.7597314655569449,
+            "sample_excess_kurtosis": -0.10353140922880177,
             "shash_epsilon": 0.0,
             "shash_delta": 1.0,
-            "gaussian_nll": -2.2253928328537427,
-            "shash_nll": -2.2253928328537427,
-            "score_statistic": 2.771903176315682,
-            "score_p_value": 0.25008570792885354,
+            "gaussian_nll": -2.224360279352677,
+            "shash_nll": -2.224360279352677,
+            "score_statistic": 2.772001191547535,
+            "score_p_value": 0.250073452124847,
             "score_rejects_gaussian": false,
             "deviance": 0.0,
             "p_value": 1.0,

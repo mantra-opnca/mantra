@@ -205,8 +205,7 @@ def conclusions_section(ferx: Path, md) -> str:
         out.append(f"**Robustness to the start.** Shared grid, best terminal objective per case: {bits}. The other outcomes (not converged, failed, worse mode) are in the multi-start table.")
     out.append("**Differs scientifically.** (1) FeRx's censored CDF is the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carry up to ~1e-3 nats of approximation error on a moderate-z record; "
                "MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). "
-               "(3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion population gradient is noise-limited by the "
-               "conditional-mode tolerance at the default log-determinant step on some coordinates, and its occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). "
+               "(3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). "
                "(5) On the Michaelis-Menten ODE case FeRx's simulator departs from its own prediction at small concentrations (generator-consistency table), so the FeRx-generated cells of that scenario measure the "
                "simulator as much as the estimators. (6) MANTRA's default `rtr` is path-dependent on near-unidentified models (issue #61, #115 comments).")
     sc_path = ferx / "reports/scaling.json"

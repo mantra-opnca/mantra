@@ -2,13 +2,15 @@
 """Why MANTRA's occasion population gradient differs from FeRx's finite-difference gradient (issue #23). Usage: iov_gradient_diagnostic.py REPO_ROOT
 
 `ferx_fixed_point` reports, for an occasion model, the population gradient of `population_occasion_laplace_nll_closure`: the exact
-conditional term plus a central finite difference of the Laplace log-determinant (step 1e-4, modes re-solved). On the occasion
+conditional term plus a central finite difference of the Laplace log-determinant. Until issue #257 the default re-solved the
+conditional mode at every perturbed point (step 1e-4); the default now differences along the implicit-function-theorem mode path with
+no re-solve (`MANTRA_LOGDET_CANDIDATE=resolve` restores the old arm for comparison). With the old default, on the occasion
 fixture `warfarin_iov` at the `init_mode` comparison point one Omega coordinate (`omega_log_cholesky_2_2`) is off by ~5e-3 while the
 other ten agree to ~1e-6, in `warfarin_iov_uneven` by the same amount, and in `warfarin_iov_bloq` all coordinates are off by ~3e-4.
 
 This script separates the causes with a reference that involves neither tool's gradient: a fourth-order central finite difference of
-MANTRA's *own objective* along each chart coordinate. It then recomputes MANTRA's gradient with the log-determinant finite-difference
-step and the conditional-mode tolerance varied (`MANTRA_LOGDET_FD_STEP`, `MANTRA_ETA_TOLERANCE`) and reports the worst coordinate error
+MANTRA's *own objective* along each chart coordinate. It then recomputes MANTRA's gradient with the log-determinant candidate, finite-difference
+step and the conditional-mode tolerance varied (`MANTRA_LOGDET_CANDIDATE`, `MANTRA_LOGDET_FD_STEP`, `MANTRA_ETA_TOLERANCE`) and reports the worst coordinate error
 against that reference for each setting, plus the worst gap to FeRx's chart finite difference (from the fixed-point rows).
 Writes validation/ferx/reports/iov_gradient_diagnostic.json.
 """
@@ -28,11 +30,16 @@ import run_ferx_fixed_point as rf  # noqa: E402  (model writing, chart perturbat
 
 ferx = root / "validation/ferx"
 CASES = ["warfarin_iov", "warfarin_iov_uneven", "warfarin_iov_bloq"]
-SETTINGS = [("default (step 1e-4, default mode tolerance)", {}),
-            ("step 1e-5", {"MANTRA_LOGDET_FD_STEP": "1e-5"}),
-            ("step 1e-3", {"MANTRA_LOGDET_FD_STEP": "1e-3"}),
-            ("mode tolerance 1e-12", {"MANTRA_ETA_TOLERANCE": "1e-12"}),
-            ("step 1e-3, mode tolerance 1e-12", {"MANTRA_LOGDET_FD_STEP": "1e-3", "MANTRA_ETA_TOLERANCE": "1e-12"})]
+RESOLVE = {"MANTRA_LOGDET_CANDIDATE": "resolve"}
+SETTINGS = [("linearized mode, default (step 1e-4, default mode tolerance)", {}),
+            ("linearized mode, step 1e-5", {"MANTRA_LOGDET_FD_STEP": "1e-5"}),
+            ("linearized mode, step 1e-3", {"MANTRA_LOGDET_FD_STEP": "1e-3"}),
+            ("linearized mode, mode tolerance 1e-12", {"MANTRA_ETA_TOLERANCE": "1e-12"}),
+            ("re-solved modes (pre-#257 default), step 1e-4", {**RESOLVE}),
+            ("re-solved modes, step 1e-5", {**RESOLVE, "MANTRA_LOGDET_FD_STEP": "1e-5"}),
+            ("re-solved modes, step 1e-3", {**RESOLVE, "MANTRA_LOGDET_FD_STEP": "1e-3"}),
+            ("re-solved modes, mode tolerance 1e-12", {**RESOLVE, "MANTRA_ETA_TOLERANCE": "1e-12"}),
+            ("re-solved modes, step 1e-3, mode tolerance 1e-12", {**RESOLVE, "MANTRA_LOGDET_FD_STEP": "1e-3", "MANTRA_ETA_TOLERANCE": "1e-12"})]
 
 
 def chol(om):

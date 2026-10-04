@@ -181,7 +181,9 @@ fn fit_naive_summary(
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStartWithPredictor,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
     let result = fit_trust_region_occasion_experimental(&start, population, policy, &config)
         .expect("the naive occasion-only fit runs to completion");
@@ -335,7 +337,9 @@ fn fit_naive_occasion_period_summary(
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStartWithPredictor,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
     let result = fit_trust_region_occasion_experimental(&start, population, policy, &config)
         .expect("the naive occasion+period-only fit runs to completion");

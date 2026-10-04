@@ -820,6 +820,12 @@ pub fn fit_trust_region_occasion_experimental(
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
             format!("central finite difference (step {step:e}) with re-solved modes")
         }
+        LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => {
+            format!(
+                "central finite difference (step {step:e}) along the implicit-function-theorem \
+                 mode path, no mode re-solve"
+            )
+        }
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
             format!(
                 "occasion-block directional contraction (approximate, not validated as a \
@@ -1279,7 +1285,9 @@ pub(crate) mod tests {
                 ..FitConfig::default()
             },
             inner,
-            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+            logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                step: 1e-4,
+            },
         }
     }
 

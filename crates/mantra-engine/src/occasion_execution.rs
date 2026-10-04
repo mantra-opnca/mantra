@@ -3065,7 +3065,7 @@ residual parameters (p + s = {})",
     // occasion-kappa-only approximation of a period-block model's third-order contraction. Issue
     // #81 Stage 2a phase 4 scoped this candidate (`LogdetGradientCandidate::
     // OccasionBlockDirectionalContraction`, non-default and not validated as a production
-    // replacement) out; only the default `CentralFiniteDifference` candidate supports a period
+    // replacement) out; only the two finite-difference candidates support a period
     // block.
     if model.period_dimension() > 0 {
         return Err(MantraError::Unsupported(
@@ -3438,6 +3438,33 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
         hessian_damping,
         termination: outcome.termination,
     })
+}
+
+/// `log det H_xx` of the occasion-aware latent Hessian (prior included) at a *given* latent
+/// point, with no mode search (issue #257). The factorization and damping convention are exactly
+/// those of [`evaluate_subject_occasion_aware_laplace_detailed_and_period`], so at a converged mode
+/// the two agree bit for bit. The population closure evaluates it off the mode, along the
+/// implicit-function-theorem path, to differentiate the Laplace log-determinant without the
+/// mode-solve noise a re-solved finite difference carries.
+pub fn occasion_aware_latent_hessian_logdet(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<f64> {
+    let carrier = conditional_nll_occasion_aware_gradient_hessian_and_period(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+    )?;
+    let mut damping = 0.0;
+    let lower = mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut damping)?;
+    Ok(crate::logdet_from_cholesky(&lower))
 }
 
 /// `conditional_nll + 0.5*logdet(H) - 0.5*n*ln(2*pi)`: the Laplace approximation of the marginal

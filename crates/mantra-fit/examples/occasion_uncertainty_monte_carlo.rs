@@ -426,7 +426,9 @@ fn main() {
             ..FitConfig::default()
         },
         inner: OccasionInnerTreatment::WarmStartWithPredictor,
-        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        logdet_gradient: LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+            step: 1e-4,
+        },
     };
 
     // ---- analytic covariance at truth, on the shared design ----

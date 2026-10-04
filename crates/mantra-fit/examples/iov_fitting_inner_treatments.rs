@@ -336,7 +336,7 @@ fn main() {
             for (candidate_label, candidate) in [
                 (
                     "fd_logdet",
-                    LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+                    LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step: 1e-4 },
                 ),
                 ("logdet_excluded", LogdetGradientCandidate::Excluded),
             ] {
