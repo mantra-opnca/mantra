@@ -1,0 +1,1465 @@
+{
+ "issue": 256,
+ "repeats": 3,
+ "points_run": [
+  0,
+  2
+ ],
+ "rows": [
+  {
+   "case": "dose_rate_mixed",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.125,
+   "after_wall_s": 0.121,
+   "iterations": 26,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "dose_rate_mixed",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.13,
+   "after_wall_s": 0.131,
+   "iterations": 26,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "dose_rate_mixed",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.111,
+   "after_wall_s": 0.105,
+   "iterations": 43,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "dose_rate_mixed",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.112,
+   "after_wall_s": 0.104,
+   "iterations": 43,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 8.473,
+   "after_wall_s": 7.745,
+   "iterations": 21,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3794,
+    "first": 1340,
+    "second": 4233,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3794,
+    "first": 920,
+    "second": 2973,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 5.357,
+   "after_wall_s": 4.609,
+   "iterations": 21,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3830,
+    "first": 1340,
+    "second": 4248,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3830,
+    "first": 920,
+    "second": 2988,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 8.476,
+   "after_wall_s": 7.716,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3822,
+    "first": 1340,
+    "second": 4323,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3822,
+    "first": 920,
+    "second": 3063,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 5.357,
+   "after_wall_s": 4.602,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3837,
+    "first": 1340,
+    "second": 4333,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3837,
+    "first": 920,
+    "second": 3073,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode_default_solver",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 8.533,
+   "after_wall_s": 7.766,
+   "iterations": 21,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3794,
+    "first": 1340,
+    "second": 4233,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3794,
+    "first": 920,
+    "second": 2973,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode_default_solver",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 5.362,
+   "after_wall_s": 4.576,
+   "iterations": 21,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3830,
+    "first": 1340,
+    "second": 4248,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3830,
+    "first": 920,
+    "second": 2988,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode_default_solver",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 8.455,
+   "after_wall_s": 7.733,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3822,
+    "first": 1340,
+    "second": 4323,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3822,
+    "first": 920,
+    "second": 3063,
+    "higher": 440
+   }
+  },
+  {
+   "case": "mm_oral_ode_default_solver",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 5.344,
+   "after_wall_s": 4.578,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3837,
+    "first": 1340,
+    "second": 4333,
+    "higher": 440
+   },
+   "after_solves": {
+    "value": 3837,
+    "first": 920,
+    "second": 3073,
+    "higher": 440
+   }
+  },
+  {
+   "case": "one_cpt_infusion",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.184,
+   "after_wall_s": 0.182,
+   "iterations": 24,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_infusion",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.182,
+   "after_wall_s": 0.173,
+   "iterations": 24,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_infusion",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 1.723,
+   "after_wall_s": 1.66,
+   "iterations": 200,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_infusion",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 1.136,
+   "after_wall_s": 1.097,
+   "iterations": 152,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.1,
+   "after_wall_s": 0.091,
+   "iterations": 20,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.075,
+   "after_wall_s": 0.069,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.107,
+   "after_wall_s": 0.102,
+   "iterations": 22,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "one_cpt_iv_bolus",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.075,
+   "after_wall_s": 0.07,
+   "iterations": 20,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: numerical failure: subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this f"
+  },
+  {
+   "case": "oral_with_lagtime",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: numerical failure: subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this f"
+  },
+  {
+   "case": "oral_with_lagtime",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 4.855,
+   "after_wall_s": 4.515,
+   "iterations": 300,
+   "converged": false,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 4.69,
+   "after_wall_s": 4.272,
+   "iterations": 300,
+   "converged": false,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime_additive",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.194,
+   "after_wall_s": 0.185,
+   "iterations": 9,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime_additive",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.172,
+   "after_wall_s": 0.162,
+   "iterations": 11,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime_additive",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.251,
+   "after_wall_s": 0.234,
+   "iterations": 12,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "oral_with_lagtime_additive",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.222,
+   "after_wall_s": 0.202,
+   "iterations": 13,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "pkpd_two_endpoint",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.185,
+   "after_wall_s": 0.167,
+   "iterations": 4,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 577,
+    "first": 192,
+    "second": 632,
+    "higher": 60
+   },
+   "after_solves": {
+    "value": 577,
+    "first": 144,
+    "second": 488,
+    "higher": 60
+   }
+  },
+  {
+   "case": "pkpd_two_endpoint",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.233,
+   "after_wall_s": 0.208,
+   "iterations": 6,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 649,
+    "first": 264,
+    "second": 830,
+    "higher": 96
+   },
+   "after_solves": {
+    "value": 649,
+    "first": 192,
+    "second": 602,
+    "higher": 96
+   }
+  },
+  {
+   "case": "pkpd_two_endpoint",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.341,
+   "after_wall_s": 0.302,
+   "iterations": 9,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 785,
+    "first": 372,
+    "second": 1075,
+    "higher": 120
+   },
+   "after_solves": {
+    "value": 785,
+    "first": 264,
+    "second": 751,
+    "higher": 120
+   }
+  },
+  {
+   "case": "pkpd_two_endpoint",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.366,
+   "after_wall_s": 0.321,
+   "iterations": 11,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 874,
+    "first": 444,
+    "second": 1267,
+    "higher": 156
+   },
+   "after_solves": {
+    "value": 874,
+    "first": 312,
+    "second": 859,
+    "higher": 156
+   }
+  },
+  {
+   "case": "reset_iv_washout",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.029,
+   "after_wall_s": 0.028,
+   "iterations": 8,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "reset_iv_washout",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.029,
+   "after_wall_s": 0.026,
+   "iterations": 9,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "reset_iv_washout",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.071,
+   "after_wall_s": 0.071,
+   "iterations": 15,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "reset_iv_washout",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.072,
+   "after_wall_s": 0.069,
+   "iterations": 15,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "ss_oral_q24_prehistory",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory_upstream_init",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory_upstream_init",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory_upstream_init",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "ss_oral_q24_prehistory_upstream_init",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 6 free log-Cholesky coordinates (eta dimension 3) but the population has only 4 subjects; population Omega/residual estimatio"
+  },
+  {
+   "case": "three_cpt_iv",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 21 free log-Cholesky coordinates (eta dimension 6) but the population has only 15 subjects; population Omega/residual estimat"
+  },
+  {
+   "case": "three_cpt_iv",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 21 free log-Cholesky coordinates (eta dimension 6) but the population has only 15 subjects; population Omega/residual estimat"
+  },
+  {
+   "case": "three_cpt_iv",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: validation error: Omega has 21 free log-Cholesky coordinates (eta dimension 6) but the population has only 15 subjects; population Omega/residual estimat"
+  },
+  {
+   "case": "three_cpt_iv",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: validation error: Omega has 21 free log-Cholesky coordinates (eta dimension 6) but the population has only 15 subjects; population Omega/residual estimat"
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.028,
+   "after_wall_s": 0.026,
+   "iterations": 5,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 144,
+    "first": 152,
+    "second": 328,
+    "higher": 48
+   },
+   "after_solves": {
+    "value": 144,
+    "first": 112,
+    "second": 208,
+    "higher": 48
+   }
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.028,
+   "after_wall_s": 0.024,
+   "iterations": 5,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 144,
+    "first": 152,
+    "second": 328,
+    "higher": 48
+   },
+   "after_solves": {
+    "value": 144,
+    "first": 112,
+    "second": 208,
+    "higher": 48
+   }
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.048,
+   "after_wall_s": 0.042,
+   "iterations": 10,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 223,
+    "first": 272,
+    "second": 568,
+    "higher": 88
+   },
+   "after_solves": {
+    "value": 223,
+    "first": 192,
+    "second": 328,
+    "higher": 88
+   }
+  },
+  {
+   "case": "tier0_random_slope",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.041,
+   "after_wall_s": 0.037,
+   "iterations": 9,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 214,
+    "first": 248,
+    "second": 520,
+    "higher": 80
+   },
+   "after_solves": {
+    "value": 214,
+    "first": 176,
+    "second": 304,
+    "higher": 80
+   }
+  },
+  {
+   "case": "two_cpt_iv",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 2.962,
+   "after_wall_s": 2.81,
+   "iterations": 20,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_iv",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.9,
+   "after_wall_s": 0.803,
+   "iterations": 21,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_iv",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 3.574,
+   "after_wall_s": 3.398,
+   "iterations": 25,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_iv",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 1.132,
+   "after_wall_s": 1.013,
+   "iterations": 25,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_oral_cov",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 15.159,
+   "after_wall_s": 14.87,
+   "iterations": 15,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_oral_cov",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 11.459,
+   "after_wall_s": 11.017,
+   "iterations": 17,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_oral_cov",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 24.19,
+   "after_wall_s": 23.47,
+   "iterations": 25,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "two_cpt_oral_cov",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 19.95,
+   "after_wall_s": 19.328,
+   "iterations": 25,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_addl",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.241,
+   "after_wall_s": 0.198,
+   "iterations": 13,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_addl",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.181,
+   "after_wall_s": 0.169,
+   "iterations": 23,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_addl",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.18,
+   "after_wall_s": 0.172,
+   "iterations": 10,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_addl",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.132,
+   "after_wall_s": 0.121,
+   "iterations": 12,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.358,
+   "after_wall_s": 0.341,
+   "iterations": 28,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.211,
+   "after_wall_s": 0.195,
+   "iterations": 24,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.625,
+   "after_wall_s": 0.591,
+   "iterations": 41,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_block_omega_laplace",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.334,
+   "after_wall_s": 0.313,
+   "iterations": 39,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.468,
+   "after_wall_s": 0.447,
+   "iterations": 31,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.224,
+   "after_wall_s": 0.207,
+   "iterations": 26,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.632,
+   "after_wall_s": 0.598,
+   "iterations": 40,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.356,
+   "after_wall_s": 0.333,
+   "iterations": 36,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.405,
+   "after_wall_s": 0.383,
+   "iterations": 27,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.27,
+   "after_wall_s": 0.257,
+   "iterations": 29,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.495,
+   "after_wall_s": 0.462,
+   "iterations": 40,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f25",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.311,
+   "after_wall_s": 0.288,
+   "iterations": 43,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.335,
+   "after_wall_s": 0.316,
+   "iterations": 25,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.278,
+   "after_wall_s": 0.263,
+   "iterations": 34,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.555,
+   "after_wall_s": 0.527,
+   "iterations": 41,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_bloq_f40",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.525,
+   "after_wall_s": 0.491,
+   "iterations": 40,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_iov",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_bloq",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_bloq",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_bloq",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_bloq",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_uneven",
+   "point": 0,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_uneven",
+   "point": 0,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_uneven",
+   "point": 2,
+   "arm": "exact",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_iov_uneven",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: unsupported feature: fit_with_optimizer does not support occasion-level random effects; use the occasion-aware evaluators in mantra_engine::occasion_exec"
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 0.38,
+   "after_wall_s": 0.36,
+   "iterations": 28,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 0.211,
+   "after_wall_s": 0.195,
+   "iterations": 30,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 0.586,
+   "after_wall_s": 0.561,
+   "iterations": 42,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_laplace",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 0.303,
+   "after_wall_s": 0.276,
+   "iterations": 41,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 5.789,
+   "after_wall_s": 5.267,
+   "iterations": 28,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 1926,
+    "first": 880,
+    "second": 2581,
+    "higher": 290
+   },
+   "after_solves": {
+    "value": 1926,
+    "first": 600,
+    "second": 1741,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 3.412,
+   "after_wall_s": 2.864,
+   "iterations": 30,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 2263,
+    "first": 880,
+    "second": 2677,
+    "higher": 290
+   },
+   "after_solves": {
+    "value": 2263,
+    "first": 600,
+    "second": 1837,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 8.324,
+   "after_wall_s": 7.586,
+   "iterations": 42,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3079,
+    "first": 1240,
+    "second": 3840,
+    "higher": 410
+   },
+   "after_solves": {
+    "value": 3079,
+    "first": 840,
+    "second": 2640,
+    "higher": 410
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 4.785,
+   "after_wall_s": 4.002,
+   "iterations": 41,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3013,
+    "first": 1240,
+    "second": 3787,
+    "higher": 410
+   },
+   "after_solves": {
+    "value": 3013,
+    "first": 840,
+    "second": 2587,
+    "higher": 410
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 5.762,
+   "after_wall_s": 5.259,
+   "iterations": 28,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 1926,
+    "first": 880,
+    "second": 2581,
+    "higher": 290
+   },
+   "after_solves": {
+    "value": 1926,
+    "first": 600,
+    "second": 1741,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 3.399,
+   "after_wall_s": 2.879,
+   "iterations": 30,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 2263,
+    "first": 880,
+    "second": 2677,
+    "higher": 290
+   },
+   "after_solves": {
+    "value": 2263,
+    "first": 600,
+    "second": 1837,
+    "higher": 290
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 8.309,
+   "after_wall_s": 7.57,
+   "iterations": 42,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3079,
+    "first": 1240,
+    "second": 3840,
+    "higher": 410
+   },
+   "after_solves": {
+    "value": 3079,
+    "first": 840,
+    "second": 2640,
+    "higher": 410
+   }
+  },
+  {
+   "case": "warfarin_ode_laplace_as_shipped",
+   "point": 2,
+   "arm": "adaptive",
+   "before_wall_s": 4.766,
+   "after_wall_s": 4.011,
+   "iterations": 41,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {
+    "value": 3013,
+    "first": 1240,
+    "second": 3787,
+    "higher": 410
+   },
+   "after_solves": {
+    "value": 3013,
+    "first": 840,
+    "second": 2587,
+    "higher": 410
+   }
+  },
+  {
+   "case": "warfarin_ss_prehistory",
+   "point": 0,
+   "arm": "exact",
+   "before_wall_s": 4.88,
+   "after_wall_s": 4.613,
+   "iterations": 77,
+   "converged": false,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_ss_prehistory",
+   "point": 0,
+   "arm": "adaptive",
+   "before_wall_s": 12.676,
+   "after_wall_s": 12.568,
+   "iterations": 39,
+   "converged": false,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_ss_prehistory",
+   "point": 2,
+   "arm": "exact",
+   "before_wall_s": 4.451,
+   "after_wall_s": 4.058,
+   "iterations": 56,
+   "converged": true,
+   "trace_bit_equal": true,
+   "model_bit_equal": true,
+   "before_solves": {},
+   "after_solves": {}
+  },
+  {
+   "case": "warfarin_ss_prehistory",
+   "point": 2,
+   "arm": "adaptive",
+   "error": "Error: numerical failure: matrix is not numerically positive definite"
+  }
+ ]
+}

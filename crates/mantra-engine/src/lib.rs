@@ -8526,6 +8526,32 @@ struct PredictorState {
 pub struct SubjectModeCache {
     eta_hat: std::collections::BTreeMap<SubjectId, Vec<f64>>,
     predictor: Option<PredictorState>,
+    /// Issue #256: conditional modes the caller vouches are converged *for the model every call in the current scope
+    /// uses* (see [`Self::set_verified_modes`]); empty outside such a scope.
+    verified: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    scoped_memo: ScopedMemo,
+}
+
+/// Per-subject results computed once inside a verified-mode scope and shared by the later consumers of the same model point
+/// (issue #256). Type-erased because the values live in crates above this one; empty after a clone, so a cloned cache never
+/// shares results with its source.
+#[derive(Default)]
+struct ScopedMemo(
+    std::sync::Mutex<
+        std::collections::BTreeMap<SubjectId, std::sync::Arc<dyn std::any::Any + Send + Sync>>,
+    >,
+);
+
+impl Clone for ScopedMemo {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl std::fmt::Debug for ScopedMemo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ScopedMemo")
+    }
 }
 
 impl SubjectModeCache {
@@ -8542,6 +8568,71 @@ impl SubjectModeCache {
     /// point in an optimizer's outer loop.
     pub fn record(&mut self, subject: SubjectId, eta: Vec<f64>) {
         self.eta_hat.insert(subject, eta);
+    }
+
+    /// Opens a verified-mode scope (issue #256): every subject of `evaluation` whose conditional-mode search ended on its
+    /// gradient criterion (`converged` and not `stopped_at_noise_floor`) is recorded as a mode a later consumer may use
+    /// as is, instead of re-running a search whose first solve would only find that the mode is already converged.
+    ///
+    /// **Scoped contract.** `evaluation` must be the evaluation of the model every cache-taking call inside the scope uses
+    /// (the same parameters and policy; `rtr`'s closure rebuilds its model from chart coordinates, which can change the last bit
+    /// of a parameter, so the mode is converged for a model one ulp away, far inside the search tolerance), and the scope
+    /// must end with [`Self::clear_verified_modes`] before any call with a different model: the cache cannot check this. `rtr` opens one per accepted point around its closure and
+    /// metric assembly, nothing else does. Starting a scope drops the previous scope's shared results.
+    pub fn set_verified_modes(&mut self, evaluation: &PopulationEvaluation) {
+        self.clear_verified_modes();
+        for subject_eval in &evaluation.subjects {
+            if subject_eval.converged
+                && !subject_eval.stopped_at_noise_floor
+                && subject_eval.eta.iter().all(|v| v.is_finite())
+            {
+                self.verified
+                    .insert(subject_eval.subject.clone(), subject_eval.eta.clone());
+            }
+        }
+    }
+
+    /// Ends the verified-mode scope and drops everything computed inside it.
+    pub fn clear_verified_modes(&mut self) {
+        self.verified.clear();
+        self.scoped_memo
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+    }
+
+    /// The subject's mode if a verified-mode scope is open and covers it.
+    pub fn verified_mode(&self, subject: &SubjectId) -> Option<&[f64]> {
+        self.verified.get(subject).map(Vec::as_slice)
+    }
+
+    /// `compute()`'s value for `subject`, computed once per verified-mode scope and shared afterwards; outside a scope (or for a
+    /// subject the scope does not cover) it just computes. Two different value types stored under one subject would collide:
+    /// callers use one type per scope.
+    pub fn scoped_shared<T: std::any::Any + Send + Sync>(
+        &self,
+        subject: &SubjectId,
+        compute: impl FnOnce() -> Result<T>,
+    ) -> Result<std::sync::Arc<T>> {
+        if !self.verified.contains_key(subject) {
+            return Ok(std::sync::Arc::new(compute()?));
+        }
+        {
+            let memo = self.scoped_memo.0.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(shared) = memo.get(subject) {
+                if let Ok(value) = std::sync::Arc::clone(shared).downcast::<T>() {
+                    return Ok(value);
+                }
+            }
+        }
+        let value = std::sync::Arc::new(compute()?);
+        self.scoped_memo
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(subject.clone(), value.clone());
+        Ok(value)
     }
 
     /// Record every subject's `eta_hat` from an accepted [`PopulationEvaluation`]. Call only
@@ -11923,6 +12014,104 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #256: a verified-mode scope covers exactly the subjects whose search ended on its gradient criterion, shares a value
+    /// computed inside it once, and forgets everything when it ends (a stale mode or shared value outliving its model would be a
+    /// silent wrong answer).
+    #[test]
+    fn verified_mode_scope_covers_converged_subjects_shares_once_and_clears() {
+        let mut records = Vec::new();
+        for id in 1..=3 {
+            let s = format!("ID{id:03}");
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3,
+                0.0,
+                None,
+                EventKind::BolusDose { amount: 100.0 },
+            ));
+            for (k, (time, value)) in [(1.0, 4.5), (4.0, 1.5)].into_iter().enumerate() {
+                records.push(record_for_subject(
+                    &s,
+                    (id - 1) * 3 + 1 + k,
+                    time,
+                    None,
+                    EventKind::Observation {
+                        value: value + id as f64 * 0.1,
+                    },
+                ));
+            }
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let policy = RuntimePolicy::default();
+        let mut evaluation = evaluate_population(&plan, &population, &policy).unwrap();
+        assert!(evaluation.subjects.iter().all(|s| s.converged));
+        // One subject ended at the noise floor, one did not converge: neither may be vouched for.
+        evaluation.subjects[1].stopped_at_noise_floor = true;
+        evaluation.subjects[2].converged = false;
+
+        let mut cache = SubjectModeCache::new();
+        let ids: Vec<SubjectId> = evaluation
+            .subjects
+            .iter()
+            .map(|s| s.subject.clone())
+            .collect();
+        assert!(ids.iter().all(|id| cache.verified_mode(id).is_none()));
+        cache.set_verified_modes(&evaluation);
+        assert_eq!(
+            cache.verified_mode(&ids[0]),
+            Some(evaluation.subjects[0].eta.as_slice())
+        );
+        assert!(
+            cache.verified_mode(&ids[1]).is_none(),
+            "noise-floor stop is not vouched for"
+        );
+        assert!(
+            cache.verified_mode(&ids[2]).is_none(),
+            "an unconverged mode is not vouched for"
+        );
+
+        let calls = std::cell::Cell::new(0);
+        let compute = || -> Result<u32> {
+            calls.set(calls.get() + 1);
+            Ok(7)
+        };
+        assert_eq!(*cache.scoped_shared(&ids[0], compute).unwrap(), 7);
+        assert_eq!(*cache.scoped_shared(&ids[0], compute).unwrap(), 7);
+        assert_eq!(
+            calls.get(),
+            1,
+            "a covered subject's value is computed once per scope"
+        );
+        assert_eq!(*cache.scoped_shared(&ids[1], compute).unwrap(), 7);
+        assert_eq!(*cache.scoped_shared(&ids[1], compute).unwrap(), 7);
+        assert_eq!(
+            calls.get(),
+            3,
+            "an uncovered subject's value is never shared"
+        );
+
+        cache.clear_verified_modes();
+        assert!(cache.verified_mode(&ids[0]).is_none());
+        assert_eq!(*cache.scoped_shared(&ids[0], compute).unwrap(), 7);
+        assert_eq!(calls.get(), 4, "a cleared scope shares nothing");
+
+        // A new scope drops the previous scope's shared values, and a cloned cache starts empty.
+        cache.set_verified_modes(&evaluation);
+        assert_eq!(*cache.scoped_shared(&ids[0], compute).unwrap(), 7);
+        let after_first = calls.get();
+        cache.set_verified_modes(&evaluation);
+        assert_eq!(*cache.scoped_shared(&ids[0], compute).unwrap(), 7);
+        assert_eq!(calls.get(), after_first + 1, "a new scope recomputes");
+        let cloned = cache.clone();
+        assert_eq!(*cloned.scoped_shared(&ids[0], compute).unwrap(), 7);
+        assert_eq!(
+            calls.get(),
+            after_first + 2,
+            "a clone does not share the source's values"
+        );
     }
 
     /// Issue #138's IFT predictor-corrector: unit-level algebra check on

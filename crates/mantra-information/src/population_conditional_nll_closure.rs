@@ -1036,10 +1036,19 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         } else {
             model
         };
-    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-    let eta_hat = evaluation.eta;
-    let converged = evaluation.converged;
+    // Issue #256: inside `rtr`'s verified-mode scope the mode is already converged for this model, so re-running the search would
+    // spend a second-order solve to find that out. A `population_mixture` plan's per-class models never take this path.
+    let verified = cache
+        .filter(|_| model.population_mixture.is_none())
+        .and_then(|c| c.verified_mode(&subject.subject));
+    let (eta_hat, converged) = match verified {
+        Some(eta) => (eta.to_vec(), true),
+        None => {
+            let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+            let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+            (evaluation.eta, evaluation.converged)
+        }
+    };
     let q = eta_hat.len();
 
     let SubjectJointBlocks {
@@ -2935,6 +2944,89 @@ mod tests {
                     "the log-determinant curvature must be non-negligible here ({largest_dropped}) or this test cannot tell the models apart"
                 );
             }
+        }
+    }
+
+    /// Issue #256: inside a verified-mode scope the closure and the Omega and residual metrics take the converged modes as
+    /// given. For a mode the trial evaluation converged, that must not change a single bit of what they return; and the
+    /// scope must really be consulted (a deliberately shifted mode changes the result), or the equality proves nothing.
+    /// (The solves it saves are counted by `rtr_stage_solves_bench`; telemetry is process-wide, so a parallel test run
+    /// cannot count them here.)
+    #[test]
+    fn verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_really_consulted() {
+        use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
+        for (model, population) in [generic_ode_fixture(), generic_ode_correlated_etas_fixture()] {
+            let policy = converged_policy();
+            let mut cache = SubjectModeCache::new();
+            let evaluation =
+                evaluate_population_with_cache(&model, &population, &policy, Some(&cache)).unwrap();
+            assert!(
+                evaluation.subjects.iter().all(|s| s.converged),
+                "the fixture's modes must be converged for this comparison"
+            );
+            cache.record_from_population(&evaluation);
+            let run = |cache: &SubjectModeCache| -> Vec<Vec<u64>> {
+                let (gradient, hessian, _, _) =
+                    population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                        &model,
+                        &population,
+                        &policy,
+                        Some(cache),
+                    )
+                    .unwrap();
+                let omega = crate::expected_information_omega_log_cholesky_metric_cached(
+                    &model,
+                    &population,
+                    &policy,
+                    1e-6,
+                    Some(cache),
+                )
+                .unwrap();
+                let residual = crate::expected_information_residual_log_positive_metric_cached(
+                    &model,
+                    &population,
+                    &policy,
+                    1e-6,
+                    Some(cache),
+                )
+                .unwrap();
+                let bits = |m: &[Vec<f64>]| -> Vec<u64> {
+                    m.iter().flatten().map(|v| v.to_bits()).collect()
+                };
+                vec![
+                    bits(std::slice::from_ref(&gradient.gradient.values)),
+                    bits(&hessian.information.values),
+                    bits(&omega.values),
+                    bits(&residual.values),
+                ]
+            };
+            let without = run(&cache);
+            cache.set_verified_modes(&evaluation);
+            let with = run(&cache);
+            cache.clear_verified_modes();
+            for (name, (a, b)) in ["gradient", "Hessian", "Omega metric", "residual metric"]
+                .iter()
+                .zip(without.iter().zip(&with))
+            {
+                assert_eq!(a, b, "{name} bits changed");
+            }
+            // Consulted: a mode shifted away from the converged one must change the result.
+            let mut shifted = evaluation.clone();
+            for subject in &mut shifted.subjects {
+                subject.eta[0] += 1e-3;
+            }
+            cache.set_verified_modes(&shifted);
+            let moved = run(&cache);
+            cache.clear_verified_modes();
+            assert_ne!(
+                without[0], moved[0],
+                "a shifted verified mode must change the closure gradient, so the scope is really read"
+            );
+            // Outside a scope nothing is verified.
+            assert!(population
+                .subjects
+                .iter()
+                .all(|s| cache.verified_mode(&s.subject).is_none()));
         }
     }
 

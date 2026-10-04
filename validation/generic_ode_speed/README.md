@@ -1538,3 +1538,26 @@ Both are bit-identical in principle (the same modes, the same solves, fewer repe
 2. **Gate B, a finite-difference third-order term** (the higher-order solves are 21% of the `adaptive` arm and 17-39% of `lbfgs`): changes the objective's gradient by FeRx's documented ~1e-4 noise; the user's decision.
 3. **The jet right-hand sides** (tape execution is 30-38% of self time): slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier. Bit-identical, each a few percent at most.
 4. **The `lbfgs` + adjoint arm on `mm_oral_ode`** (2.6x, 6,606 second-order solves): the number of second-order solves per outer iteration there is the lever, not the curvature model.
+
+### 5.15 The converged modes handed to the closure and the metric blocks (issue #256)
+
+Candidate 1 of 5.14, landed. `SubjectModeCache::set_verified_modes` opens a scope around `rtr`'s closure and metric assembly at each accepted point: every subject whose search ended on its gradient criterion (`converged`, not `stopped_at_noise_floor`) is recorded
+as a mode those calls may take as given. Inside the scope the Laplace closure skips the second-order solve that only re-checked the mode, the Omega and residual metric blocks do the same, and the two blocks share one linearization (one first-order solve per subject instead of two).
+Outside a scope nothing changes; `rtr` opens one only for a plan without `population_mixture` (its per-class modes differ under one subject id) and with `eta_predictor` off, and never at the start point (see below). The cache's contract (the scope must be the model the evaluation was run on, and must be closed before any other model) is documented on the method and cannot be checked by the cache.
+
+`generic_ode_verified_modes_256.py` (before: the 6b73be2e build, after: this tree; every case `rtr` can fit, start points 0 and 2, exact and `adaptive` arms; `reports/verified_modes_256.json`, `_tables.md`):
+
+* **Bit-identical: the whole objective trace and the fitted model are equal bit for bit on 81 of 81 fitted case / start / arm combinations.**
+* Wall time on the two `generic_ode` cases (median of 3): exact arm 31.1 s to 28.3 s (-9%), `adaptive` arm 18.9 s to 16.1 s (-15%) over 4 fits each. Warfarin start 0: 5.79 to 5.27 s exact, 3.41 to 2.86 s `adaptive`; `mm_oral_ode` start 0: 8.47 to 7.75 s and 5.36 to 4.61 s.
+* Solves: on warfarin start 0 first-order 880 to 600, second-order 2,581 to 1,741 (840 fewer: three per subject per accepted point, 28 points x 10 subjects), higher-order unchanged (290). `mm_oral_ode`: 1,340 to 920 and 4,233 to 2,973 (440 higher-order unchanged).
+* **This is smaller than 5.14's estimate** (15-25% of solve time from the solve counts). The removed second-order solves are the narrow eta-only ones; the wide joint passes and the higher-order solves are what the time is in, so a third of the second-order solves was not a third of their time.
+
+Against FeRx's medians from `gap_now_256.json` (2.33 s and 3.52 s; measured in a different session, so the ratios are indicative): the exact arm is about 2.3x (warfarin) and 2.2x (`mm_oral_ode`), the `adaptive` arm about 1.2x and 1.3x.
+
+**A start-point scope was tried and removed.** The closure rebuilds its model from chart coordinates, so at the start it runs on 10.000000000000002 where the file says 10 (and two Omega cells differ in the last bit); the modes of `initial` are then one ulp from the modes the closure's model has. Using them
+saved another 0.5 s but moved the whole trajectory (4 of 41 pairs bit-equal to before; 37 with the same iteration count, some hard cases ended elsewhere: `warfarin_ss_prehistory` start 2 moved its optimum's parameters by 3.6e-4 relative, `one_cpt_infusion` start 2 took 176 instead of 200 iterations at the same optimum to 1e-9),
+which is the iterate's sensitivity to a one-ulp change in its start, not an error. Evaluating the rebuilt model once instead did not reproduce the closure's own cold search bit for bit either. Every later point's model is itself the chart rebuild, so there the evaluated and the closure model agree and the scope is exact.
+Tests: `verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_really_consulted` (gradient, Hessian, Omega and residual metric bits equal with and without the scope on both fixtures, and a deliberately shifted mode changes the result, so the scope is really read) and `verified_mode_scope_covers_converged_subjects_shares_once_and_clears` (noise-floor and unconverged subjects are not covered, a covered subject's shared value is computed once, a cleared or restarted scope and a clone share nothing).
+
+**What is left** (5.14's list, minus candidate 1): the higher-order solves (gate B, a finite-difference third-order term: the user's call), the jet right-hand sides (tape execution is 30-38% of self time; slot-indexed leaves, `compose_scalar_owned`, a stack-resident first-order carrier, each a few percent), and the remaining per-iteration solves nothing re-uses:
+the trial evaluation's mode search, the joint passes, and the fixed-effect eta-zero metric's first-order solve (a different linearization point, so not shareable).

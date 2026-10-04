@@ -1011,6 +1011,18 @@ fn fit_rtr_with_hessian_action(
     let mut curvature_monitor = CheapCurvatureMonitor::default();
     let mut curvature_switched_at: Option<usize> = None;
 
+    // Issue #256: at each accepted point the closure and the metric blocks need that point's conditional modes, which the trial
+    // evaluation just converged. Inside this scope they take the modes as given instead of re-running a search whose first
+    // solve would only find that out (and the Omega and residual metrics share their linearization). The scope covers
+    // exactly the calls made for one `model`, and a plan whose per-class modes differ (`population_mixture`) or whose
+    // sensitivity closure seeds from predicted modes does not open one. At the start point the closure rebuilds its model from
+    // chart coordinates, which can differ from the file's `initial` in the last bit (10 vs 10.000000000000002), so the modes of
+    // `initial` are not quite the modes the closure's model has; the start point therefore opens no scope (an evaluation of the
+    // rebuilt model did not reproduce the closure's own cold search bit for bit either). Every later point's model is itself the chart rebuild,
+    // so there the evaluated and the closure model agree bit for bit.
+    let verify_modes =
+        policy.eta_predictor == EtaPredictorMode::Off && initial.population_mixture.is_none();
+
     // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
     // iteration's trust-region candidate below — see the identical pattern/rationale in
     // `run_descent`/`bfgs.rs`.
@@ -1220,6 +1232,9 @@ fn fit_rtr_with_hessian_action(
                         current_obj = cand_obj;
                         current_eval = cand_eval;
                         cache.record_from_population(&current_eval);
+                        if verify_modes {
+                            cache.set_verified_modes(&current_eval);
+                        }
 
                         if !policy.retry_captured_subjects {
                             for failure in &current_eval.failures {
@@ -1320,6 +1335,7 @@ fn fit_rtr_with_hessian_action(
                             Some(&cache),
                             Some(&current_eval),
                         )?;
+                        cache.clear_verified_modes();
                         let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
                         let next_grad_norm =
                             riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)

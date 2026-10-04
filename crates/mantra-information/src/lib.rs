@@ -1292,7 +1292,7 @@ fn subject_linearization_at_conditional_mode(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
-) -> Result<SubjectLinearization> {
+) -> Result<std::sync::Arc<SubjectLinearization>> {
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither.
@@ -1304,9 +1304,25 @@ fn subject_linearization_at_conditional_mode(
         } else {
             model
         };
+    // Issue #256: inside `rtr`'s verified-mode scope the mode is already converged for this model, and the Omega and residual
+    // blocks linearize at the same point, so the first-order solve is made once and shared. (A `population_mixture` plan's
+    // per-class models share one subject id with different modes, so it never takes this path.)
+    let verified = cache
+        .filter(|_| model.population_mixture.is_none())
+        .and_then(|c| c.verified_mode(&subject.subject).map(|eta| (c, eta)));
+    if let Some((cache, eta_hat)) = verified {
+        return cache.scoped_shared(&subject.subject, || {
+            subject_linearization(model, subject, eta_hat, policy.generic_ode_solver)
+        });
+    }
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let eta_hat = evaluate_subject_seeded(model, subject, policy, seed)?.eta;
-    subject_linearization(model, subject, &eta_hat, policy.generic_ode_solver)
+    Ok(std::sync::Arc::new(subject_linearization(
+        model,
+        subject,
+        &eta_hat,
+        policy.generic_ode_solver,
+    )?))
 }
 
 /// Given a subject's linearized marginal covariance `covariance` and a list of its derivatives

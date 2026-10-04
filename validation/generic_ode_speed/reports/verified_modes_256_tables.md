@@ -1,0 +1,89 @@
+| case | point | arm | before s | after s | change | trace bit-equal | model bit-equal | solves before (first / second / higher) | solves after |
+|---|---|---|---|---|---|---|---|---|---|
+| dose_rate_mixed | 0 | exact | 0.12 | 0.12 | -3% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| dose_rate_mixed | 0 | adaptive | 0.13 | 0.13 | +1% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| dose_rate_mixed | 2 | exact | 0.11 | 0.10 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| dose_rate_mixed | 2 | adaptive | 0.11 | 0.10 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| mm_oral_ode | 0 | exact | 8.47 | 7.75 | -9% | True | True | 1340 / 4233 / 440 | 920 / 2973 / 440 |
+| mm_oral_ode | 0 | adaptive | 5.36 | 4.61 | -14% | True | True | 1340 / 4248 / 440 | 920 / 2988 / 440 |
+| mm_oral_ode | 2 | exact | 8.48 | 7.72 | -9% | True | True | 1340 / 4323 / 440 | 920 / 3063 / 440 |
+| mm_oral_ode | 2 | adaptive | 5.36 | 4.60 | -14% | True | True | 1340 / 4333 / 440 | 920 / 3073 / 440 |
+| mm_oral_ode_default_solver | 0 | exact | 8.53 | 7.77 | -9% | True | True | 1340 / 4233 / 440 | 920 / 2973 / 440 |
+| mm_oral_ode_default_solver | 0 | adaptive | 5.36 | 4.58 | -15% | True | True | 1340 / 4248 / 440 | 920 / 2988 / 440 |
+| mm_oral_ode_default_solver | 2 | exact | 8.46 | 7.73 | -9% | True | True | 1340 / 4323 / 440 | 920 / 3063 / 440 |
+| mm_oral_ode_default_solver | 2 | adaptive | 5.34 | 4.58 | -14% | True | True | 1340 / 4333 / 440 | 920 / 3073 / 440 |
+| one_cpt_infusion | 0 | exact | 0.18 | 0.18 | -1% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_infusion | 0 | adaptive | 0.18 | 0.17 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_infusion | 2 | exact | 1.72 | 1.66 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_infusion | 2 | adaptive | 1.14 | 1.10 | -3% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_iv_bolus | 0 | exact | 0.10 | 0.09 | -9% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_iv_bolus | 0 | adaptive | 0.07 | 0.07 | -8% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_iv_bolus | 2 | exact | 0.11 | 0.10 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| one_cpt_iv_bolus | 2 | adaptive | 0.07 | 0.07 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime | 2 | exact | 4.86 | 4.51 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime | 2 | adaptive | 4.69 | 4.27 | -9% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime_additive | 0 | exact | 0.19 | 0.18 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime_additive | 0 | adaptive | 0.17 | 0.16 | -6% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime_additive | 2 | exact | 0.25 | 0.23 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| oral_with_lagtime_additive | 2 | adaptive | 0.22 | 0.20 | -9% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| pkpd_two_endpoint | 0 | exact | 0.18 | 0.17 | -10% | True | True | 192 / 632 / 60 | 144 / 488 / 60 |
+| pkpd_two_endpoint | 0 | adaptive | 0.23 | 0.21 | -11% | True | True | 264 / 830 / 96 | 192 / 602 / 96 |
+| pkpd_two_endpoint | 2 | exact | 0.34 | 0.30 | -11% | True | True | 372 / 1075 / 120 | 264 / 751 / 120 |
+| pkpd_two_endpoint | 2 | adaptive | 0.37 | 0.32 | -12% | True | True | 444 / 1267 / 156 | 312 / 859 / 156 |
+| reset_iv_washout | 0 | exact | 0.03 | 0.03 | -3% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| reset_iv_washout | 0 | adaptive | 0.03 | 0.03 | -10% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| reset_iv_washout | 2 | exact | 0.07 | 0.07 | +0% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| reset_iv_washout | 2 | adaptive | 0.07 | 0.07 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| tier0_random_slope | 0 | exact | 0.03 | 0.03 | -7% | True | True | 152 / 328 / 48 | 112 / 208 / 48 |
+| tier0_random_slope | 0 | adaptive | 0.03 | 0.02 | -14% | True | True | 152 / 328 / 48 | 112 / 208 / 48 |
+| tier0_random_slope | 2 | exact | 0.05 | 0.04 | -12% | True | True | 272 / 568 / 88 | 192 / 328 / 88 |
+| tier0_random_slope | 2 | adaptive | 0.04 | 0.04 | -10% | True | True | 248 / 520 / 80 | 176 / 304 / 80 |
+| two_cpt_iv | 0 | exact | 2.96 | 2.81 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_iv | 0 | adaptive | 0.90 | 0.80 | -11% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_iv | 2 | exact | 3.57 | 3.40 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_iv | 2 | adaptive | 1.13 | 1.01 | -11% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_oral_cov | 0 | exact | 15.16 | 14.87 | -2% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_oral_cov | 0 | adaptive | 11.46 | 11.02 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_oral_cov | 2 | exact | 24.19 | 23.47 | -3% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| two_cpt_oral_cov | 2 | adaptive | 19.95 | 19.33 | -3% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_addl | 0 | exact | 0.24 | 0.20 | -18% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_addl | 0 | adaptive | 0.18 | 0.17 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_addl | 2 | exact | 0.18 | 0.17 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_addl | 2 | adaptive | 0.13 | 0.12 | -8% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_block_omega_laplace | 0 | exact | 0.36 | 0.34 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_block_omega_laplace | 0 | adaptive | 0.21 | 0.20 | -8% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_block_omega_laplace | 2 | exact | 0.62 | 0.59 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_block_omega_laplace | 2 | adaptive | 0.33 | 0.31 | -6% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq | 0 | exact | 0.47 | 0.45 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq | 0 | adaptive | 0.22 | 0.21 | -8% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq | 2 | exact | 0.63 | 0.60 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq | 2 | adaptive | 0.36 | 0.33 | -6% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f25 | 0 | exact | 0.41 | 0.38 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f25 | 0 | adaptive | 0.27 | 0.26 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f25 | 2 | exact | 0.49 | 0.46 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f25 | 2 | adaptive | 0.31 | 0.29 | -7% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f40 | 0 | exact | 0.34 | 0.32 | -6% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f40 | 0 | adaptive | 0.28 | 0.26 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f40 | 2 | exact | 0.56 | 0.53 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_bloq_f40 | 2 | adaptive | 0.53 | 0.49 | -6% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_laplace | 0 | exact | 0.38 | 0.36 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_laplace | 0 | adaptive | 0.21 | 0.20 | -8% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_laplace | 2 | exact | 0.59 | 0.56 | -4% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_laplace | 2 | adaptive | 0.30 | 0.28 | -9% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_ode_laplace | 0 | exact | 5.79 | 5.27 | -9% | True | True | 880 / 2581 / 290 | 600 / 1741 / 290 |
+| warfarin_ode_laplace | 0 | adaptive | 3.41 | 2.86 | -16% | True | True | 880 / 2677 / 290 | 600 / 1837 / 290 |
+| warfarin_ode_laplace | 2 | exact | 8.32 | 7.59 | -9% | True | True | 1240 / 3840 / 410 | 840 / 2640 / 410 |
+| warfarin_ode_laplace | 2 | adaptive | 4.79 | 4.00 | -16% | True | True | 1240 / 3787 / 410 | 840 / 2587 / 410 |
+| warfarin_ode_laplace_as_shipped | 0 | exact | 5.76 | 5.26 | -9% | True | True | 880 / 2581 / 290 | 600 / 1741 / 290 |
+| warfarin_ode_laplace_as_shipped | 0 | adaptive | 3.40 | 2.88 | -15% | True | True | 880 / 2677 / 290 | 600 / 1837 / 290 |
+| warfarin_ode_laplace_as_shipped | 2 | exact | 8.31 | 7.57 | -9% | True | True | 1240 / 3840 / 410 | 840 / 2640 / 410 |
+| warfarin_ode_laplace_as_shipped | 2 | adaptive | 4.77 | 4.01 | -16% | True | True | 1240 / 3787 / 410 | 840 / 2587 / 410 |
+| warfarin_ss_prehistory | 0 | exact | 4.88 | 4.61 | -5% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_ss_prehistory | 0 | adaptive | 12.68 | 12.57 | -1% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+| warfarin_ss_prehistory | 2 | exact | 4.45 | 4.06 | -9% | True | True | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Not fitted by `rtr` (same error on both binaries): oral_with_lagtime, ss_oral_q24_prehistory, ss_oral_q24_prehistory_upstream_init, three_cpt_iv, warfarin_iov, warfarin_iov_bloq, warfarin_iov_uneven, warfarin_ss_prehistory.
+
+Bit-identical objective trace and fitted model on 81 of 81 fitted case / start / arm combinations.
+`generic_ode` cases, `exact` arm: 31.1 s to 28.3 s (-9%) over 4 fits.
+`generic_ode` cases, `adaptive` arm: 18.9 s to 16.1 s (-15%) over 4 fits.

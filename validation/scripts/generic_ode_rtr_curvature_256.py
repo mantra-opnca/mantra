@@ -164,6 +164,13 @@ else:
                     row["exact_matches_baseline_bits"] = results["baseline"]["trace"] == results["exact"]["trace"]
                 if {"baseline", "landed_exact"} <= ok:
                     row["landed_exact_matches_baseline_bits"] = results["baseline"]["trace"] == results["landed_exact"]["trace"]
+                if {"baseline", "landed_exact"} <= ok:
+                    a, b = results["baseline"], results["landed_exact"]
+                    common = min(len(a["trace"]), len(b["trace"]))
+                    row["landed_exact_vs_baseline"] = {
+                        "iterations": [a["iterations"], b["iterations"]], "converged": [a["converged"], b["converged"]],
+                        "objective_shift": b["objective"] - a["objective"], "param_dev": param_dev(a, b),
+                        "max_trace_diff": max((abs(x - y) for x, y in zip(a["trace"][:common], b["trace"][:common])), default=0.0)}
                 if "exact" in ok:
                     for v in ok - {"baseline", "exact"}:
                         row["variants"][v]["objective_shift_vs_exact"] = results[v]["objective"] - results["exact"]["objective"]
@@ -236,6 +243,11 @@ lines += ["", f"`exact` objective trace equals HEAD's bit for bit on {sum(1 for 
 if has_landed:
     lbits = [r.get("landed_exact_matches_baseline_bits") for r in supported]
     lines += [f"The landed build with the flag absent (`landed_exact`) equals HEAD's on {sum(1 for b in lbits if b)} of {len(lbits)}."]
+    cmp = [r["landed_exact_vs_baseline"] for r in supported if "landed_exact_vs_baseline" in r]
+    if cmp:
+        lines += ["", f"`landed_exact` against HEAD over {len(cmp)} fitted pairs: same iteration count on {sum(1 for c in cmp if c['iterations'][0] == c['iterations'][1])}, "
+                  f"same converged flag on {sum(1 for c in cmp if c['converged'][0] == c['converged'][1])}, largest |objective shift| {max(abs(c['objective_shift']) for c in cmp):.1e}, "
+                  f"largest per-iteration objective difference {max(c['max_trace_diff'] for c in cmp):.1e}, largest relative parameter deviation {max(c['param_dev'] for c in cmp):.1e}."]
 lines += [""]
 (rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
 print("\n".join(lines))
