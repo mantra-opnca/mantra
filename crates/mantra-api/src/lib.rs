@@ -4,6 +4,7 @@ pub use mantra_engine as engine;
 pub use mantra_explore as explore;
 pub use mantra_fit as fit;
 pub use mantra_geometry as geometry;
+pub use mantra_identifiability as identifiability;
 pub use mantra_information as information;
 pub use mantra_interop as interop;
 pub use mantra_interop::bundle;

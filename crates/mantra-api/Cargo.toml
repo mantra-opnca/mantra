@@ -14,6 +14,7 @@ mantra-engine = { path = "../mantra-engine" }
 mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-geometry = { path = "../mantra-geometry" }
+mantra-identifiability = { path = "../mantra-identifiability" }
 mantra-information = { path = "../mantra-information" }
 mantra-interop = { path = "../mantra-interop" }
 mantra-manifolds = { path = "../mantra-manifolds" }

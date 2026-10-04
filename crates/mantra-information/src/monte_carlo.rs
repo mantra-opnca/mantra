@@ -166,6 +166,21 @@ pub fn monte_carlo_expected_fim(
     policy: &RuntimePolicy,
     config: &MonteCarloInformationConfig,
 ) -> Result<MonteCarloInformationResult> {
+    monte_carlo_expected_fim_with_scores(model, population, policy, config)
+        .map(|(result, _)| result)
+}
+
+/// [`monte_carlo_expected_fim`] together with the per-replicate fixed-effect scores it averaged
+/// (`scores[s]` is the length-`p` exact Laplace score of replicate `s`). Callers that need the
+/// sampling uncertainty of a *derived* quantity such as an eigenvalue (issue #61) cannot recover
+/// it from the entry-wise standard errors alone, because those drop the entry covariances.
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_expected_fim_with_scores(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &MonteCarloInformationConfig,
+) -> Result<(MonteCarloInformationResult, Vec<Vec<f64>>)> {
     if config.samples == 0 {
         return Err(MantraError::Validation(
             "Monte Carlo expected FIM requires at least 1 sample".into(),
@@ -189,6 +204,7 @@ pub fn monte_carlo_expected_fim(
 
     let mut sum_outer = zero_matrix(p);
     let mut sum_sq_outer = zero_matrix(p);
+    let mut replicate_scores: Vec<Vec<f64>> = Vec::with_capacity(config.samples);
 
     for replicate in 0..config.samples {
         let replicate_records: Vec<SimulatedRecord> = sim_report
@@ -206,6 +222,7 @@ pub fn monte_carlo_expected_fim(
         )?;
 
         let score = &closure.0.gradient.values[..p];
+        replicate_scores.push(score.to_vec());
         for i in 0..p {
             for j in 0..p {
                 let entry = score[i] * score[j];
@@ -251,12 +268,15 @@ pub fn monte_carlo_expected_fim(
         values: mean_matrix,
     };
 
-    Ok(MonteCarloInformationResult {
-        information,
-        monte_carlo_standard_error: se_matrix,
-        samples: config.samples,
-        seed: config.seed,
-    })
+    Ok((
+        MonteCarloInformationResult {
+            information,
+            monte_carlo_standard_error: se_matrix,
+            samples: config.samples,
+            seed: config.seed,
+        },
+        replicate_scores,
+    ))
 }
 
 /// The Monte Carlo expected information over every `theta` coordinate, subject by subject.

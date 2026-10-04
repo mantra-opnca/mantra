@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "AssessmentMode": {
+      "enum": [
+        "pre_fit_design",
+        "post_fit"
+      ],
+      "type": "string"
+    },
+    "CensoringTreatment": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "A design that contains censored records is `indeterminate` for an operator that scores\nthem as exact observations.",
+          "type": "string"
+        },
+        {
+          "const": "treat_as_observed_design_approximation",
+          "description": "Opt in to the operator's stated design approximation: censored records contribute their\nobserved-record information and the report says so.",
+          "type": "string"
+        }
+      ]
+    },
+    "CoordinateValue": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "description": "A chart-coordinate label such as `log_CL`, in the report's `coordinate_labels` order.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value in that chart coordinate, not the natural scale.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value"
+      ],
+      "type": "object"
+    },
+    "EvaluationPointSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The package's own values (the fitted values in `post_fit` mode).",
+          "properties": {
+            "kind": {
+              "const": "anchor",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The anchor with the listed chart coordinates replaced. Every override names a coordinate of\nthe model's own free fixed-effect chart; nothing else is changed.",
+          "properties": {
+            "coordinates": {
+              "items": {
+                "$ref": "#/$defs/CoordinateValue"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "coordinates"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OperatorSpec": {
+      "description": "The operator is named, not inferred. Each kind maps to exactly one `InformationKind` (or the\nMonte Carlo evaluator) and the report echoes that operator's own metadata.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed-effect expected FIM at the zero random effect of an eta-only plan\n(`IndividualExpectedFimAtEtaZero`).",
+          "properties": {
+            "kind": {
+              "const": "eta_zero_expected_fim",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fixed-effect expected FIM at the zero latent vector of an occasion/group-aware plan\n(`FixedEffectExpectedFimAtLatentZero`).",
+          "properties": {
+            "kind": {
+              "const": "latent_zero_expected_fim",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stochastic confirmation (`MonteCarloExpectedFim`): the expected score outer product over\n`samples` simulated replicates of the design. `samples` must be at least the number of\nfixed-effect coordinates, since the estimate has rank at most `samples`. A direction is\nclassified only when its eigenvalue `+/- interval_half_width_se` standard errors (the\nfirst-order delta-method standard error of that eigenvalue) lies wholly on one side of\nevery cutoff; otherwise it is `indeterminate`.",
+          "properties": {
+            "interval_half_width_se": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "monte_carlo_expected_fim",
+              "type": "string"
+            },
+            "samples": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "samples",
+            "seed",
+            "interval_half_width_se"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Omega expected information in the log-Cholesky chart, a separately named block.",
+          "properties": {
+            "kind": {
+              "const": "omega_expected_information",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Residual-parameter expected information in the log-positive chart, a separately named block.",
+          "properties": {
+            "kind": {
+              "const": "residual_expected_information",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Post-fit: the exact full Laplace observed Hessian (`PopulationLaplaceNllObservedHessian`),\nrestricted to the fixed-effect block.",
+          "properties": {
+            "kind": {
+              "const": "laplace_observed_hessian",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Post-fit: the conditional Gauss-Newton matrix at the per-subject conditional modes.",
+          "properties": {
+            "kind": {
+              "const": "conditional_gauss_newton",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Post-fit: the subject score outer product (`SubjectScoreOuterProduct`).",
+          "properties": {
+            "kind": {
+              "const": "score_outer_product",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "description": "A threshold is resolved as `max(absolute, relative * lambda_max)`.",
+      "properties": {
+        "absolute": {
+          "format": "double",
+          "type": "number"
+        },
+        "relative": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "absolute",
+        "relative"
+      ],
+      "type": "object"
+    },
+    "ThresholdSpec": {
+      "additionalProperties": false,
+      "description": "Direction cutoffs, `lambda <= null` is null, `null < lambda <= weak` is weak, above is informed.\nThe defaults are calibration choices (see `validation/identifiability_design`), not scientific\nconstants, and the resolved absolute cutoffs are always echoed in the report.",
+      "properties": {
+        "null": {
+          "$ref": "#/$defs/Threshold"
+        },
+        "weak": {
+          "$ref": "#/$defs/Threshold"
+        }
+      },
+      "required": [
+        "null",
+        "weak"
+      ],
+      "type": "object"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.identifiability-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "censoring": {
+      "$ref": "#/$defs/CensoringTreatment",
+      "default": "reject",
+      "description": "How a censored record is treated by an operator that cannot score its tail. The default\nrefuses: a censored design record is never silently scored as an exact observation."
+    },
+    "evaluation_points": {
+      "default": [],
+      "description": "Where the operator is evaluated. Empty means the anchor point only.",
+      "items": {
+        "$ref": "#/$defs/EvaluationPointSpec"
+      },
+      "type": "array"
+    },
+    "loading_display_threshold": {
+      "default": 0.05,
+      "description": "Loadings with squared magnitude below this are omitted from the per-direction display\n(the complete subspace basis and membership are always reported).",
+      "format": "double",
+      "type": "number"
+    },
+    "mode": {
+      "$ref": "#/$defs/AssessmentMode",
+      "description": "`pre_fit_design` examines the model and event design before any fit (the primary use);\n`post_fit` anchors at a fitted point and needs the CLI's `--fit-report`."
+    },
+    "operator": {
+      "$ref": "#/$defs/OperatorSpec",
+      "description": "The named information operator. Never defaulted: a matrix called \"the FIM\" without its\nexpectation, chart and random-effect treatment is not a result."
+    },
+    "schema_version": {
+      "const": "mantra.identifiability-request/v1alpha1"
+    },
+    "thresholds": {
+      "$ref": "#/$defs/ThresholdSpec",
+      "default": {
+        "null": {
+          "absolute": 0.0,
+          "relative": 1e-10
+        },
+        "weak": {
+          "absolute": 0.0,
+          "relative": 0.0001
+        }
+      }
+    },
+    "time_windows": {
+      "default": [],
+      "description": "Optional time windows for the record-contribution rollup, `[start, end)` in event time.",
+      "items": {
+        "$ref": "#/$defs/TimeWindow"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "operator"
+  ],
+  "title": "MANTRA identifiability request",
+  "type": "object"
+}

@@ -1245,6 +1245,7 @@ dependencies = [
  "mantra-explore",
  "mantra-fit",
  "mantra-geometry",
+ "mantra-identifiability",
  "mantra-information",
  "mantra-interop",
  "mantra-manifolds",
@@ -1363,6 +1364,23 @@ dependencies = [
  "mantra-engine",
  "mantra-information",
  "mantra-manifolds",
+ "mantra-model",
+ "mantra-reference",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-identifiability"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-fit",
+ "mantra-geometry",
+ "mantra-information",
  "mantra-model",
  "mantra-reference",
  "mantra-types",

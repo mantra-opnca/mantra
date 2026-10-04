@@ -1,0 +1,55 @@
+//! Shared helpers for the identifiability integration tests.
+#![allow(dead_code)]
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_identifiability::*;
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+
+pub fn lineage() -> Lineage {
+    Lineage {
+        model_hash: "model".into(),
+        event_fingerprint: "events".into(),
+        request_hash: "request".into(),
+        fitted_model_hash: None,
+        engine_version: "test".into(),
+    }
+}
+
+pub fn load(model: &str, events: &str) -> (ModelPackage, SegmentedPopulation) {
+    let package: ModelPackage = serde_json::from_str(model).unwrap();
+    let loaded = load_event_document(events.as_bytes()).unwrap();
+    let population = compile_event_document(&loaded.document).unwrap();
+    (package, population)
+}
+
+pub fn plan_of(package: &ModelPackage) -> ExecutableModelPlan {
+    package.compile().unwrap()
+}
+
+pub fn request(operator: OperatorSpec) -> IdentifiabilityRequest {
+    IdentifiabilityRequest {
+        schema_version: IDENTIFIABILITY_REQUEST_SCHEMA.into(),
+        mode: AssessmentMode::PreFitDesign,
+        operator,
+        thresholds: ThresholdSpec::default(),
+        evaluation_points: Vec::new(),
+        censoring: CensoringTreatment::Reject,
+        loading_display_threshold: 0.05,
+        time_windows: Vec::new(),
+    }
+}
+
+pub fn run(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    request: &IdentifiabilityRequest,
+) -> IdentifiabilityReport {
+    assess(
+        &plan_of(package),
+        population,
+        request,
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .unwrap()
+}

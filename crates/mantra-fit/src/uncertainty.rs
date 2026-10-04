@@ -861,7 +861,7 @@ pub(crate) fn d_ofv_qualification(
 /// population uncertainty provider needs it: series-backed covariates bound, occasion rules
 /// checked against the event declarations, and the fit's held parameters re-applied. Returns the
 /// source and fitted model hashes with the plan.
-pub(crate) fn compile_fitted_plan(
+pub fn compile_fitted_plan(
     package: &ModelPackage,
     fit: &FitResult,
     population: &SegmentedPopulation,

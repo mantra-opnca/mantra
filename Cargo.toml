@@ -9,6 +9,7 @@ members = [
   "crates/mantra-explore",
   "crates/mantra-information",
   "crates/mantra-geometry",
+  "crates/mantra-identifiability",
   "crates/mantra-manifolds",
   "crates/mantra-fit",
   "crates/mantra-api",

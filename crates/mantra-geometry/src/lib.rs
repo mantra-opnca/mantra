@@ -268,15 +268,21 @@ pub struct EbeSensitivityGeometry {
     pub interpretation: String,
 }
 
+/// Eigendecomposition of a symmetrized information matrix (issue #61 reuses it from
+/// `mantra-identifiability` rather than re-implementing the solver).
+///
+/// `values` are in descending order and `vectors[k]` is the unit eigenvector of `values[k]`.
+/// `symmetry_error` is the max asymmetry relative to the matrix scale before symmetrizing.
 #[derive(Debug)]
-struct EigenSystem {
-    values: Vec<f64>,
-    vectors: Vec<Vec<f64>>,
-    symmetry_error: f64,
+pub struct EigenSystem {
+    pub values: Vec<f64>,
+    pub vectors: Vec<Vec<f64>>,
+    pub symmetry_error: f64,
 }
 
+/// Jacobi eigensolver for a square, finite matrix; the input is symmetrized first.
 #[allow(clippy::needless_range_loop)]
-fn symmetric_eigen(matrix: &[Vec<f64>]) -> Result<EigenSystem> {
+pub fn symmetric_eigen(matrix: &[Vec<f64>]) -> Result<EigenSystem> {
     let n = matrix.len();
     if n == 0 || matrix.iter().any(|row| row.len() != n) {
         return Err(MantraError::Validation(
@@ -392,7 +398,8 @@ fn symmetric_eigen(matrix: &[Vec<f64>]) -> Result<EigenSystem> {
     })
 }
 
-fn quadratic(matrix: &[Vec<f64>], vector: &[f64]) -> f64 {
+/// `v^T M v` for a square matrix `M`.
+pub fn quadratic(matrix: &[Vec<f64>], vector: &[f64]) -> f64 {
     matrix
         .iter()
         .zip(vector)

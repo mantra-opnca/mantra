@@ -77,7 +77,7 @@ pub use sir::{
     SirStopping, SirTypeInflation, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{
-    estimate_parameter_uncertainty, fitted_output_trace, DofvQualification,
+    compile_fitted_plan, estimate_parameter_uncertainty, fitted_output_trace, DofvQualification,
     DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification, FitQualification,
     MatrixSummary, MetricOperator, MetricRegularizationPolicy, ParameterChart, ParameterSummary,
     ParameterUncertaintyReport, ParameterUncertaintyRequest, QuantileValue, ScaleSummary,

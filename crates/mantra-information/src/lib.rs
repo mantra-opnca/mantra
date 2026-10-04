@@ -122,7 +122,7 @@ pub use laplace_hessian_vector::{
 
 pub mod monte_carlo;
 pub use monte_carlo::{
-    construct_replicate_population, monte_carlo_expected_fim,
+    construct_replicate_population, monte_carlo_expected_fim, monte_carlo_expected_fim_with_scores,
     monte_carlo_group_chain_score_information, monte_carlo_group_occasion_score_information,
     monte_carlo_group_score_information, monte_carlo_metric_blocks,
     monte_carlo_occasion_score_information, monte_carlo_score_information,
@@ -456,7 +456,9 @@ fn parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     model.fixed_coordinate_labels()
 }
 
-fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
+/// The record-state label and whether the record carries information, shared with the
+/// identifiability assessment's design record counts (issue #61).
+pub fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
     match event {
         EventKind::Dose { .. } => ("dose", false),
         EventKind::Observation { .. } => ("observed", true),

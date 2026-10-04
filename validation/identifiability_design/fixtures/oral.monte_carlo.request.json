@@ -1,0 +1,10 @@
+{
+  "schema_version": "mantra.identifiability-request/v1alpha1",
+  "mode": "pre_fit_design",
+  "operator": {
+    "kind": "monte_carlo_expected_fim",
+    "samples": 60,
+    "seed": 20261004,
+    "interval_half_width_se": 2.0
+  }
+}

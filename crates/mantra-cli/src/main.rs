@@ -1,7 +1,10 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
-use mantra_api::{bundle, data, design, engine, explore, fit, geometry, information, model, types};
+use mantra_api::{
+    bundle, data, design, engine, explore, fit, geometry, identifiability, information, model,
+    types,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -422,6 +425,22 @@ enum Command {
         events: PathBuf,
         #[arg(long)]
         request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Local identifiability assessment of a model and event design (issue #61): classifies the
+    /// directions of a *named* information operator as null, weak or informed from a versioned
+    /// `mantra.identifiability-request/v1alpha1`, and never states an unqualified "identifiable".
+    /// `mode = post_fit` anchors at the fitted point of `--fit-report`.
+    Identifiability {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        fit_report: Option<PathBuf>,
+        #[arg(long)]
+        threads: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -913,6 +932,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<data::DataBindingReport>(
                 data::DATA_BINDING_REPORT_SCHEMA,
                 "MANTRA CSV data-binding report",
+            )?,
+        ),
+        (
+            "identifiability-request.schema.json",
+            contract_schema::<identifiability::IdentifiabilityRequest>(
+                identifiability::IDENTIFIABILITY_REQUEST_SCHEMA,
+                "MANTRA identifiability request",
+            )?,
+        ),
+        (
+            "identifiability-report.schema.json",
+            contract_schema::<identifiability::IdentifiabilityReport>(
+                identifiability::IDENTIFIABILITY_REPORT_SCHEMA,
+                "MANTRA identifiability report",
             )?,
         ),
         (
@@ -2989,6 +3022,56 @@ fn run(cli: Cli) -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
+        }
+        Command::Identifiability {
+            model: source,
+            events,
+            request,
+            fit_report,
+            threads,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let request_document: identifiability::IdentifiabilityRequest = read_json(&request)?;
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let source_model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
+                (identifiability::AssessmentMode::PostFit, Some(path)) => {
+                    let fitted: fit::FitResult = read_json(path)?;
+                    let (_, fitted_hash, plan) =
+                        fit::compile_fitted_plan(&package, &fitted, &population)
+                            .map_err(anyhow::Error::msg)?;
+                    (plan, Some(fitted_hash))
+                }
+                (identifiability::AssessmentMode::PostFit, None) => {
+                    anyhow::bail!("request mode = post_fit requires --fit-report")
+                }
+                (identifiability::AssessmentMode::PreFitDesign, Some(_)) => anyhow::bail!(
+                    "--fit-report was given but the request is mode pre_fit_design; set mode = \
+                     post_fit so the report records the right provenance"
+                ),
+                (identifiability::AssessmentMode::PreFitDesign, None) => {
+                    (compile_checked(&package, &population)?, None)
+                }
+            };
+            let lineage = identifiability::Lineage {
+                model_hash: source_model_hash,
+                event_fingerprint: data::semantic_fingerprint(&load_events(&events)?.document)
+                    .map_err(anyhow::Error::msg)?,
+                request_hash: data::canonical_hash(&request_document)
+                    .map_err(anyhow::Error::msg)?,
+                fitted_model_hash,
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let report =
+                identifiability::assess(&plan, &population, &request_document, &policy, lineage)
+                    .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
         }
         Command::Uncertainty {
             model: source,

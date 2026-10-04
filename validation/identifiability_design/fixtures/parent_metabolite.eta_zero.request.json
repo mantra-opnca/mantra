@@ -1,0 +1,8 @@
+{
+  "schema_version": "mantra.identifiability-request/v1alpha1",
+  "mode": "pre_fit_design",
+  "operator": {
+    "kind": "eta_zero_expected_fim"
+  },
+  "censoring": "treat_as_observed_design_approximation"
+}

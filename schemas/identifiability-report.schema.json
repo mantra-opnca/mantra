@@ -1,0 +1,920 @@
+{
+  "$defs": {
+    "AssessmentMode": {
+      "enum": [
+        "pre_fit_design",
+        "post_fit"
+      ],
+      "type": "string"
+    },
+    "Combination": {
+      "additionalProperties": false,
+      "description": "A chart-linear combination, normalized so its leading coefficient is one (a reduced row echelon\nrow of a subspace basis). Diagnostic labelling only, never an automatic model edit.",
+      "properties": {
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "type": "object"
+    },
+    "ContributionRow": {
+      "additionalProperties": false,
+      "properties": {
+        "fraction": {
+          "description": "Share of the subspace's total projected information, absent when that total is negligible.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "projected_information": {
+          "description": "`trace(P_class * M_key)`: this key's information projected onto the class subspace.",
+          "format": "double",
+          "type": "number"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "projected_information",
+        "records"
+      ],
+      "type": "object"
+    },
+    "Denominators": {
+      "additionalProperties": false,
+      "properties": {
+        "points_assessed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_indeterminate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points_requested",
+        "points_assessed",
+        "points_failed",
+        "points_indeterminate"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DirectionAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loadings": {
+          "description": "Chart-coordinate loadings of the unit eigenvector whose squared magnitude reaches the\nrequest's display threshold. Eigenvector signs and orderings are not meaningful for\nrepeated eigenvalues; the subspace basis is the stable object.",
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        },
+        "uncertainty": {
+          "description": "Conservative Monte Carlo uncertainty of the eigenvalue; absent for an exact operator.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "index",
+        "eigenvalue",
+        "class",
+        "loadings"
+      ],
+      "type": "object"
+    },
+    "DirectionClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "null",
+            "weak",
+            "informed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The eigenvalue's uncertainty interval overlaps a classification boundary.",
+          "type": "string"
+        }
+      ]
+    },
+    "EndpointSupport": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "expected_information_support": {
+          "description": "`ExpectedInformationSupport` of the endpoint's likelihood, by name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "expected_information_support"
+      ],
+      "type": "object"
+    },
+    "IdentifiabilityState": {
+      "oneOf": [
+        {
+          "const": "locally_unidentifiable_under_design",
+          "description": "A resolved null subspace of the declared operator at a tested point.",
+          "type": "string"
+        },
+        {
+          "const": "weakly_informed_under_design",
+          "description": "Above the null cutoff but below the weak cutoff, or classification unstable over points.",
+          "type": "string"
+        },
+        {
+          "const": "locally_identified_at_tested_points",
+          "description": "Full numerical rank at every tested point under this operator and chart. Not global\nuniqueness and not finite-sample precision.",
+          "type": "string"
+        },
+        {
+          "const": "candidate_global_ambiguity",
+          "description": "A bounded search found materially separated, observationally equivalent parameter points.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "Numerical failure, incomplete contributions, unsupported treatment or Monte Carlo\nuncertainty overlapping a threshold prevent a stronger claim.",
+          "type": "string"
+        }
+      ]
+    },
+    "InformationKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "individual_expected_fim_at_eta_zero",
+            "conditional_gauss_newton",
+            "population_observed_hessian",
+            "subject_score_outer_product",
+            "omega_expected_information_log_cholesky",
+            "residual_expected_information_log_positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "population_conditional_nll_observed_hessian",
+          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
+          "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
+        },
+        {
+          "const": "monte_carlo_expected_fim",
+          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
+          "type": "string"
+        },
+        {
+          "const": "population_mixture_laplace_nll_observed_hessian",
+          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "description": "Counts of the design the operator saw, kept with every state so nothing is merged or dropped.",
+      "properties": {
+        "engine_version": {
+          "type": "string"
+        },
+        "event_fingerprint": {
+          "type": "string"
+        },
+        "fitted_model_hash": {
+          "description": "The fitted package's hash, in `post_fit` mode.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_hash": {
+          "type": "string"
+        },
+        "request_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_hash",
+        "event_fingerprint",
+        "request_hash",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "NamedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "OperatorDeclaration": {
+      "additionalProperties": false,
+      "description": "The complete operator declaration, copied from the operator's own metadata.",
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "endpoint_support": {
+          "items": {
+            "$ref": "#/$defs/EndpointSupport"
+          },
+          "type": "array"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "factorization_status": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positive_semidefinite_by_construction": {
+          "description": "Whether the operator is positive semi-definite by construction (observed Hessians are not).",
+          "type": "boolean"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "format": "double",
+          "type": "number"
+        },
+        "stochastic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StochasticDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "parameters",
+        "chart",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "regularization",
+        "factorization_status",
+        "endpoint_support",
+        "positive_semidefinite_by_construction"
+      ],
+      "type": "object"
+    },
+    "ParameterLoading": {
+      "additionalProperties": false,
+      "properties": {
+        "loading": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "loading"
+      ],
+      "type": "object"
+    },
+    "ParameterMembership": {
+      "additionalProperties": false,
+      "description": "How much of one coordinate axis lies in each class's subspace, `||P_class e_i||^2`. The\nfractions sum to one. A coordinate is only said to be isolated when its axis lies (numerically)\nwholly inside the null subspace; a large loading in a mixed null direction is not that.",
+      "properties": {
+        "indeterminate": {
+          "format": "double",
+          "type": "number"
+        },
+        "informed": {
+          "format": "double",
+          "type": "number"
+        },
+        "isolated_null_coordinate": {
+          "description": "`true` only when the coordinate axis is numerically wholly inside the null subspace.",
+          "type": "boolean"
+        },
+        "null": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "weak": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "null",
+        "weak",
+        "informed",
+        "indeterminate",
+        "isolated_null_coordinate"
+      ],
+      "type": "object"
+    },
+    "PointAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "contributions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SubspaceContributions"
+          },
+          "type": "array"
+        },
+        "contributions_unavailable": {
+          "description": "Why no additive subject/record/endpoint decomposition is reported, when none is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coordinate_labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "decomposition_closure_error": {
+          "description": "Max relative gap between the operator and the sum of its record contributions.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "diagnostics": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "error": {
+          "description": "Why the point could not be classified, when it could not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimable_combinations": {
+          "default": [],
+          "description": "Combinations the operator does inform (the orthogonal complement of the null subspace,\nrow-reduced), clearly a diagnostic rather than a reparameterization.",
+          "items": {
+            "$ref": "#/$defs/Combination"
+          },
+          "type": "array"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "membership": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ParameterMembership"
+          },
+          "type": "array"
+        },
+        "natural_values": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "null_combinations": {
+          "default": [],
+          "description": "Combinations the declared operator cannot inform (the null subspace, row-reduced).",
+          "items": {
+            "$ref": "#/$defs/Combination"
+          },
+          "type": "array"
+        },
+        "record_counts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Records of the design by state, so missing/excluded/censored records stay visible.",
+          "type": "object"
+        },
+        "source": {
+          "type": "string"
+        },
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpectrumAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/IdentifiabilityState"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "subspaces": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SubspaceAssessment"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "source",
+        "coordinate_labels",
+        "coordinates",
+        "natural_values",
+        "status",
+        "state"
+      ],
+      "type": "object"
+    },
+    "ResolvedThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "lambda_max": {
+          "format": "double",
+          "type": "number"
+        },
+        "null_cutoff": {
+          "format": "double",
+          "type": "number"
+        },
+        "requested": {
+          "$ref": "#/$defs/ThresholdSpec"
+        },
+        "weak_cutoff": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lambda_max",
+        "null_cutoff",
+        "weak_cutoff",
+        "requested"
+      ],
+      "type": "object"
+    },
+    "SpectrumAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "directions": {
+          "items": {
+            "$ref": "#/$defs/DirectionAssessment"
+          },
+          "type": "array"
+        },
+        "eigenvalues": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "entropy_effective_rank": {
+          "format": "double",
+          "type": "number"
+        },
+        "indeterminate_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "informed_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "null_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "Count of directions that are not null.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "psd_tolerance": {
+          "description": "Smallest eigenvalue below which a positive semi-definite operator is called indefinite.",
+          "format": "double",
+          "type": "number"
+        },
+        "regularization": {
+          "format": "double",
+          "type": "number"
+        },
+        "resolved_condition_number": {
+          "description": "Ratio of the largest to the smallest non-null eigenvalue (chart- and scale-dependent).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "smallest_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "symmetry_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "thresholds": {
+          "$ref": "#/$defs/ResolvedThresholds"
+        },
+        "weak_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "eigenvalues",
+        "thresholds",
+        "numerical_rank",
+        "entropy_effective_rank",
+        "null_dimension",
+        "weak_dimension",
+        "informed_dimension",
+        "indeterminate_dimension",
+        "smallest_eigenvalue",
+        "symmetry_error",
+        "psd_tolerance",
+        "regularization",
+        "directions"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ],
+      "type": "string"
+    },
+    "StochasticDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "samples": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uncertainty_rule": {
+          "description": "How each eigenvalue's uncertainty is formed from the entry-wise Monte Carlo standard errors.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "samples",
+        "seed",
+        "uncertainty_rule"
+      ],
+      "type": "object"
+    },
+    "SubspaceAssessment": {
+      "additionalProperties": false,
+      "description": "One class's resolved subspace, as an orthonormal basis in the declared chart.",
+      "properties": {
+        "basis": {
+          "description": "Orthonormal basis vectors, in the operator's `parameters` order.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "class",
+        "dimension",
+        "basis"
+      ],
+      "type": "object"
+    },
+    "SubspaceContributions": {
+      "additionalProperties": false,
+      "properties": {
+        "by_endpoint": {
+          "items": {
+            "$ref": "#/$defs/ContributionRow"
+          },
+          "type": "array"
+        },
+        "by_record_state": {
+          "items": {
+            "$ref": "#/$defs/ContributionRow"
+          },
+          "type": "array"
+        },
+        "by_subject": {
+          "items": {
+            "$ref": "#/$defs/ContributionRow"
+          },
+          "type": "array"
+        },
+        "by_time_window": {
+          "items": {
+            "$ref": "#/$defs/ContributionRow"
+          },
+          "type": "array"
+        },
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_projected_information": {
+          "description": "`trace(P_class * G)` for the whole operator.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "class",
+        "dimension",
+        "total_projected_information",
+        "by_endpoint",
+        "by_record_state",
+        "by_subject",
+        "by_time_window"
+      ],
+      "type": "object"
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "description": "A threshold is resolved as `max(absolute, relative * lambda_max)`.",
+      "properties": {
+        "absolute": {
+          "format": "double",
+          "type": "number"
+        },
+        "relative": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "absolute",
+        "relative"
+      ],
+      "type": "object"
+    },
+    "ThresholdSpec": {
+      "additionalProperties": false,
+      "description": "Direction cutoffs, `lambda <= null` is null, `null < lambda <= weak` is weak, above is informed.\nThe defaults are calibration choices (see `validation/identifiability_design`), not scientific\nconstants, and the resolved absolute cutoffs are always echoed in the report.",
+      "properties": {
+        "null": {
+          "$ref": "#/$defs/Threshold"
+        },
+        "weak": {
+          "$ref": "#/$defs/Threshold"
+        }
+      },
+      "required": [
+        "null",
+        "weak"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.identifiability-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "denominators": {
+      "$ref": "#/$defs/Denominators"
+    },
+    "diagnostics": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "limitations": {
+      "description": "Generated from the selected operator and the paths actually exercised.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "lineage": {
+      "$ref": "#/$defs/Lineage"
+    },
+    "mode": {
+      "$ref": "#/$defs/AssessmentMode"
+    },
+    "operator": {
+      "$ref": "#/$defs/OperatorDeclaration"
+    },
+    "points": {
+      "items": {
+        "$ref": "#/$defs/PointAssessment"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.identifiability-report/v1alpha1"
+    },
+    "state": {
+      "$ref": "#/$defs/IdentifiabilityState",
+      "description": "The most informative state across tested points; see `points` for each point's own state."
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    },
+    "thresholds": {
+      "$ref": "#/$defs/ThresholdSpec"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "state",
+    "status",
+    "lineage",
+    "operator",
+    "thresholds",
+    "denominators",
+    "points",
+    "limitations"
+  ],
+  "title": "MANTRA identifiability report",
+  "type": "object"
+}
