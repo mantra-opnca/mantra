@@ -1,0 +1,263 @@
+{
+  "schema_version": "mantra.identifiability-report/v1alpha1",
+  "mode": "pre_fit_design",
+  "state": "locally_identified_at_tested_points",
+  "status": "ok",
+  "lineage": {
+    "model_hash": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
+    "event_fingerprint": "ff2f096b2cb061d96dd006274ed6e652810e026ea5c35fdb246cb407c4c9cf1b",
+    "request_hash": "bc1e5473b67e9e890b644713dbbe8f90cfebb39c7de6a41512dbb6fefe75c5df",
+    "engine_version": "0.1.0"
+  },
+  "operator": {
+    "kind": "monte_carlo_expected_fim",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka"
+    ],
+    "chart": "log-positive",
+    "expectation": "Monte Carlo expectation over 60 stochastic population data realizations: E_{Y ~ p(Y|theta)} [ score score^T ]",
+    "random_effect_treatment": "marginalized via Laplace approximation per replicate; conditional mode differentiated via implicit function theorem",
+    "observation_model": "continuous_additive_normal",
+    "censoring_treatment": "BLQ/M3 records simulated below LLOQ and evaluated via declared likelihood tail integral",
+    "missing_treatment": "excluded from likelihood with explicit zero contribution",
+    "regularization": 0.0,
+    "factorization_status": "spd_cholesky",
+    "endpoint_support": [
+      {
+        "endpoint": "DV",
+        "expected_information_support": "closed_form"
+      }
+    ],
+    "stochastic": {
+      "samples": 60,
+      "seed": 20261004,
+      "uncertainty_rule": "per-direction half-width = 2 x the first-order delta-method standard error of the eigenvalue, sd_s[(v . score_s)^2] / sqrt(S) over the 60 replicate scores (eigenvector estimation error is second order and ignored); a class is assigned only when the whole interval lies on one side of every cutoff, otherwise indeterminate"
+    },
+    "positive_semidefinite_by_construction": true
+  },
+  "thresholds": {
+    "null": {
+      "absolute": 0.0,
+      "relative": 1e-10
+    },
+    "weak": {
+      "absolute": 0.0,
+      "relative": 0.0001
+    }
+  },
+  "denominators": {
+    "points_requested": 1,
+    "points_assessed": 1,
+    "points_failed": 0,
+    "points_indeterminate": 0
+  },
+  "points": [
+    {
+      "index": 0,
+      "source": "package_values",
+      "coordinate_labels": [
+        "log_CL",
+        "log_V",
+        "log_Ka"
+      ],
+      "coordinates": [
+        1.3862943611198906,
+        2.995732273553991,
+        0.1823215567939546
+      ],
+      "natural_values": [
+        {
+          "name": "CL",
+          "value": 4.0
+        },
+        {
+          "name": "V",
+          "value": 20.0
+        },
+        {
+          "name": "Ka",
+          "value": 1.2
+        }
+      ],
+      "status": "ok",
+      "state": "locally_identified_at_tested_points",
+      "spectrum": {
+        "eigenvalues": [
+          2201.9364326853324,
+          346.2804417318673,
+          15.306642572372196
+        ],
+        "thresholds": {
+          "lambda_max": 2201.9364326853324,
+          "null_cutoff": 2.2019364326853326e-7,
+          "weak_cutoff": 0.22019364326853325,
+          "requested": {
+            "null": {
+              "absolute": 0.0,
+              "relative": 1e-10
+            },
+            "weak": {
+              "absolute": 0.0,
+              "relative": 0.0001
+            }
+          }
+        },
+        "numerical_rank": 3,
+        "entropy_effective_rank": 1.5397046012154565,
+        "null_dimension": 0,
+        "weak_dimension": 0,
+        "informed_dimension": 3,
+        "indeterminate_dimension": 0,
+        "smallest_eigenvalue": 15.306642572372196,
+        "symmetry_error": 0.0,
+        "psd_tolerance": 2.2019364326853326e-7,
+        "regularization": 0.0,
+        "resolved_condition_number": 143.85495854327513,
+        "directions": [
+          {
+            "index": 0,
+            "eigenvalue": 2201.9364326853324,
+            "uncertainty": 800.1505813386987,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_V",
+                "loading": 0.9656954334231428
+              },
+              {
+                "parameter": "log_Ka",
+                "loading": -0.2596006468665042
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "eigenvalue": 346.2804417318673,
+            "uncertainty": 123.61284811457139,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL",
+                "loading": 0.9815845055637135
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "eigenvalue": 15.306642572372196,
+            "uncertainty": 6.302389882651126,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_V",
+                "loading": 0.25366641199437595
+              },
+              {
+                "parameter": "log_Ka",
+                "loading": 0.9482622669920175
+              }
+            ]
+          }
+        ]
+      },
+      "subspaces": [
+        {
+          "class": "informed",
+          "dimension": 3,
+          "basis": [
+            [
+              -0.006311419189124793,
+              0.9656954334231428,
+              -0.2596006468665042
+            ],
+            [
+              0.9815845055637135,
+              0.055548909004478106,
+              0.1827735679622529
+            ],
+            [
+              -0.19092413264189317,
+              0.25366641199437595,
+              0.9482622669920175
+            ]
+          ]
+        }
+      ],
+      "membership": [
+        {
+          "parameter": "log_CL",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 0.9999999999999999,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 0.9999999999999999,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_Ka",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 1.0,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        }
+      ],
+      "null_combinations": [],
+      "estimable_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_Ka",
+              "loading": 1.0
+            }
+          ]
+        }
+      ],
+      "record_counts": {
+        "dose": 24,
+        "observed": 72
+      },
+      "contributions": [],
+      "contributions_unavailable": "monte_carlo_expected_fim has no additive per-record decomposition (it is a Monte Carlo score outer product, an average of squares rather than a sum over records); only the operator-level subspaces are reported",
+      "diagnostics": []
+    }
+  ],
+  "random_effect_flags": [],
+  "diagnostics": [],
+  "limitations": [
+    "Every statement is local to the tested point(s) and to the operator monte_carlo_expected_fim in the chart `log-positive`; rank is chart-invariant under a smooth non-singular reparameterization, while eigenvalues, condition numbers, loadings and the weak cutoff are chart- and scale-dependent.",
+    "A full-rank result at a point does not establish global uniqueness: two separated parameter points (for example a flip-flop pair) can each be locally regular. Only a bounded alternative-solution probe can flag that, and it is numerical evidence, not a proof that all alternatives were found.",
+    "This is not a structural identifiability theorem and does not use a continuous noise-free input/output analysis; it is not a finite-sample precision claim.",
+    "The null and weak cutoffs are declared calibration choices, not scientific constants, and their resolved absolute values are in each point's spectrum.",
+    "Pre-fit mode examines the design only: realized observation values are never used, missing and excluded records contribute zero information but are counted.",
+    "The bounded alternative-solution probe was not requested, so separated alternatives (for example a flip-flop pair) have not been searched for; a locally full-rank result does not address them.",
+    "Only one evaluation point was assessed, so no point-robustness audit exists: a rank result at one point can be a special-point artifact.",
+    "The Monte Carlo operator is an estimate: its eigenvalue uncertainty is a conservative bound, and an eigenvalue whose interval overlaps a cutoff is indeterminate.",
+    "Where no additive per-record decomposition exists the report says so instead of attributing; operator-level subspaces are still reported."
+  ]
+}

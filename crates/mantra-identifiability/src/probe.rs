@@ -330,12 +330,15 @@ pub fn run_probe(
                 continue;
             }
         };
-        if !result.converged {
+        let rms = result.value.max(0.0).sqrt();
+        // A start that stalls inside the equivalence region (the objective is ~1e-20 there, below
+        // what a gradient tolerance can resolve) has met the criterion the probe is looking for;
+        // only a stall outside it is a non-converged start.
+        if !result.converged && rms > spec.discrepancy_tolerance {
             report.not_converged += 1;
             continue;
         }
         let distance = max_distance(&result.x, &anchor);
-        let rms = result.value.max(0.0).sqrt();
         if distance < COLLAPSE_FRACTION * spec.min_separation {
             report.converged_to_reference += 1;
             continue;

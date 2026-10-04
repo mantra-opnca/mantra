@@ -310,6 +310,16 @@ resolves against typed dose tags, subject ids and declared covariates, materiali
 candidate event document per choice, and scores it with `compute_derived_metrics`. Decisions never
 enter the model package or its hash; see [`decision-analysis.md`](decision-analysis.md).
 
+## Identifiability assessment (issue #61)
+
+`mantra-identifiability` holds `mantra.identifiability-request/v1alpha1` and `-report/v1alpha1`
+(`mantra identifiability`). It classifies the eigen-directions of a *named* information operator from
+`mantra-information` as null, weak or informed, using the shared `mantra-geometry` eigensolver, and adds a
+seeded point audit (principal angles between subspaces), a bounded alternative-solution probe (reusing
+`mantra-explore`'s Sobol' and minimizer) and a post-fit mode that consumes a `FitResult` through
+`mantra_fit::compile_fitted_plan`. It is a separate artifact: it never enters the model package or its hash and
+never states an unqualified "identifiable"; see [`identifiability.md`](identifiability.md).
+
 ## Sampling design (issue #45)
 
 The same crate holds a separate artifact for experimental design: `mantra.experimental-design-request/v1alpha1`

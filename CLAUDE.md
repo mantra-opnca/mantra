@@ -164,6 +164,9 @@ crates/
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives
   mantra-information   declared dense/Monte Carlo/matrix-free information operators
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports
+  mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
+                       *named* information operator, point audit, bounded alternative-solution
+                       probe; never an unqualified "identifiable"
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
                        and experimental design (#45, `sampling`): D-optimal observation times over the

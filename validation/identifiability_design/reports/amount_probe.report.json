@@ -1,0 +1,1070 @@
+{
+  "schema_version": "mantra.identifiability-report/v1alpha1",
+  "mode": "pre_fit_design",
+  "state": "locally_unidentifiable_under_design",
+  "status": "not_identifiable",
+  "lineage": {
+    "model_hash": "ac7ac45f324b81b0450673bccfb0176c3d92c37ccbc5f600c5f6281a8bccbf6d",
+    "event_fingerprint": "dd212dbafae0d974ce0475a757ea2ccc23f65b13dcb1bb2ff140421f5a9a1648",
+    "request_hash": "b384623f685f87c797dc46f96c90de4c60a55b5d05db53dfc222ea66f56addcd",
+    "engine_version": "0.1.0"
+  },
+  "operator": {
+    "kind": "individual_expected_fim_at_eta_zero",
+    "parameters": [
+      "log_CL",
+      "log_V"
+    ],
+    "chart": "log-positive",
+    "expectation": "continuous observation model at eta=0",
+    "random_effect_treatment": "conditional point eta=0; no marginalization",
+    "observation_model": "continuous_additive_normal",
+    "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+    "missing_treatment": "excluded with explicit zero contribution",
+    "regularization": 0.0,
+    "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
+    "endpoint_support": [
+      {
+        "endpoint": "DV",
+        "expected_information_support": "closed_form"
+      }
+    ],
+    "positive_semidefinite_by_construction": true
+  },
+  "thresholds": {
+    "null": {
+      "absolute": 0.0,
+      "relative": 1e-10
+    },
+    "weak": {
+      "absolute": 0.0,
+      "relative": 0.0001
+    }
+  },
+  "denominators": {
+    "points_requested": 1,
+    "points_assessed": 1,
+    "points_failed": 0,
+    "points_indeterminate": 0
+  },
+  "points": [
+    {
+      "index": 0,
+      "source": "package_values",
+      "coordinate_labels": [
+        "log_CL",
+        "log_V"
+      ],
+      "coordinates": [
+        1.3862943611198906,
+        2.995732273553991
+      ],
+      "natural_values": [
+        {
+          "name": "CL",
+          "value": 4.0
+        },
+        {
+          "name": "V",
+          "value": 20.0
+        }
+      ],
+      "status": "not_identifiable",
+      "state": "locally_unidentifiable_under_design",
+      "spectrum": {
+        "eigenvalues": [
+          14298.884152031107,
+          0.0
+        ],
+        "thresholds": {
+          "lambda_max": 14298.884152031107,
+          "null_cutoff": 1.4298884152031107e-6,
+          "weak_cutoff": 1.4298884152031108,
+          "requested": {
+            "null": {
+              "absolute": 0.0,
+              "relative": 1e-10
+            },
+            "weak": {
+              "absolute": 0.0,
+              "relative": 0.0001
+            }
+          }
+        },
+        "numerical_rank": 1,
+        "entropy_effective_rank": 1.0,
+        "null_dimension": 1,
+        "weak_dimension": 0,
+        "informed_dimension": 1,
+        "indeterminate_dimension": 0,
+        "smallest_eigenvalue": 0.0,
+        "symmetry_error": 0.0,
+        "psd_tolerance": 1.4298884152031107e-6,
+        "regularization": 0.0,
+        "resolved_condition_number": 1.0,
+        "directions": [
+          {
+            "index": 0,
+            "eigenvalue": 14298.884152031107,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL",
+                "loading": -0.7071067811865475
+              },
+              {
+                "parameter": "log_V",
+                "loading": 0.7071067811865476
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "eigenvalue": 0.0,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "log_CL",
+                "loading": 0.7071067811865476
+              },
+              {
+                "parameter": "log_V",
+                "loading": 0.7071067811865475
+              }
+            ]
+          }
+        ]
+      },
+      "subspaces": [
+        {
+          "class": "null",
+          "dimension": 1,
+          "basis": [
+            [
+              0.7071067811865476,
+              0.7071067811865475
+            ]
+          ]
+        },
+        {
+          "class": "informed",
+          "dimension": 1,
+          "basis": [
+            [
+              -0.7071067811865475,
+              0.7071067811865476
+            ]
+          ]
+        }
+      ],
+      "membership": [
+        {
+          "parameter": "log_CL",
+          "null": 0.5000000000000001,
+          "weak": -0.0,
+          "informed": 0.4999999999999999,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V",
+          "null": 0.4999999999999999,
+          "weak": -0.0,
+          "informed": 0.5000000000000001,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        }
+      ],
+      "null_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V",
+              "loading": 0.9999999999999999
+            }
+          ]
+        }
+      ],
+      "estimable_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V",
+              "loading": -1.0000000000000002
+            }
+          ]
+        }
+      ],
+      "record_counts": {
+        "dose": 8,
+        "observed": 48
+      },
+      "contributions": [
+        {
+          "class": "null",
+          "dimension": 1,
+          "total_projected_information": 1.0097419586828951e-28,
+          "by_endpoint": [
+            {
+              "key": "(non-observation record)",
+              "projected_information": 0.0,
+              "records": 8
+            },
+            {
+              "key": "(the single declared endpoint)",
+              "projected_information": 7.415292509077511e-29,
+              "records": 48
+            }
+          ],
+          "by_record_state": [
+            {
+              "key": "dose",
+              "projected_information": 0.0,
+              "records": 8
+            },
+            {
+              "key": "observed",
+              "projected_information": 7.415292509077511e-29,
+              "records": 48
+            }
+          ],
+          "by_subject": [
+            {
+              "key": "subject-1",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-2",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-3",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-4",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-5",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-6",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-7",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            },
+            {
+              "key": "subject-8",
+              "projected_information": 9.269115636346889e-30,
+              "records": 7
+            }
+          ],
+          "by_time_window": []
+        },
+        {
+          "class": "informed",
+          "dimension": 1,
+          "total_projected_information": 14298.884152031103,
+          "by_endpoint": [
+            {
+              "key": "(non-observation record)",
+              "projected_information": 0.0,
+              "fraction": 0.0,
+              "records": 8
+            },
+            {
+              "key": "(the single declared endpoint)",
+              "projected_information": 14298.884152031107,
+              "fraction": 1.0000000000000002,
+              "records": 48
+            }
+          ],
+          "by_record_state": [
+            {
+              "key": "dose",
+              "projected_information": 0.0,
+              "fraction": 0.0,
+              "records": 8
+            },
+            {
+              "key": "observed",
+              "projected_information": 14298.884152031107,
+              "fraction": 1.0000000000000002,
+              "records": 48
+            }
+          ],
+          "by_subject": [
+            {
+              "key": "subject-1",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-2",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-3",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-4",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-5",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-6",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-7",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            },
+            {
+              "key": "subject-8",
+              "projected_information": 1787.3605190038882,
+              "fraction": 0.12500000000000003,
+              "records": 7
+            }
+          ],
+          "by_time_window": []
+        }
+      ],
+      "decomposition_closure_error": 0.0,
+      "diagnostics": []
+    }
+  ],
+  "random_effect_flags": [
+    {
+      "random_effect": "ETA_CL",
+      "fixed_effects": [
+        {
+          "parameter": "log_CL",
+          "deficient_membership": 0.5000000000000001
+        },
+        {
+          "parameter": "log_V",
+          "deficient_membership": 0.4999999999999999
+        }
+      ],
+      "message": "random effect ETA_CL acts on a fixed effect that is null or weakly informed under this operator, so its variance is not identified separately from that location: a fitted variance can drift (to zero or very large) without the data objecting. This is a structural flag from the individual-parameter expressions, not a proof."
+    }
+  ],
+  "ambiguity_probe": {
+    "reference": [
+      {
+        "name": "log_CL",
+        "value": 1.3862943611198906
+      },
+      {
+        "name": "log_V",
+        "value": 2.995732273553991
+      }
+    ],
+    "starts_requested": 48,
+    "starts_too_close": 2,
+    "starts_run": 46,
+    "converged_to_reference": 4,
+    "converged_elsewhere_not_equivalent": 1,
+    "not_converged": 0,
+    "failed": 0,
+    "candidates": [
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          1.6389096502665546,
+          3.248347562700635
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 5.149551637811663
+          },
+          {
+            "name": "V",
+            "value": 25.747758189057798
+          }
+        ],
+        "separation": 0.252615289146664,
+        "design_discrepancy": 2.37282271462226e-13,
+        "dense_max_discrepancy": 3.801403636316536e-13,
+        "segment_barrier": 2.344057072540969e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          1.7579534678331952,
+          3.3673913802672955
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 5.800554218106191
+          },
+          {
+            "name": "V",
+            "value": 29.002771090530953
+          }
+        ],
+        "separation": 0.3716591067133046,
+        "design_discrepancy": 0.0,
+        "dense_max_discrepancy": 0.0,
+        "segment_barrier": 2.2932668186396043e-15,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.9811398978315286,
+          2.5905778102656165
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 2.667495181533069
+          },
+          {
+            "name": "V",
+            "value": 13.33747590766518
+          }
+        ],
+        "separation": 0.40515446328837434,
+        "design_discrepancy": 1.535599656423212e-13,
+        "dense_max_discrepancy": 2.5934809855243657e-13,
+        "segment_barrier": 1.4446864293773847e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          1.8906219052518767,
+          3.5000598176859596
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 6.623486581529174
+          },
+          {
+            "name": "V",
+            "value": 33.11743290764529
+          }
+        ],
+        "separation": 0.5043275441319861,
+        "design_discrepancy": 2.1882207602345467e-13,
+        "dense_max_discrepancy": 3.197442310920451e-13,
+        "segment_barrier": 2.058033689837482e-13,
+        "starts_converging_here": 3,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.810409918795606,
+          2.419847831229695
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 2.2488296352986437
+          },
+          {
+            "name": "V",
+            "value": 11.244148176493093
+          }
+        ],
+        "separation": 0.5758844423242957,
+        "design_discrepancy": 1.2898071435904998e-13,
+        "dense_max_discrepancy": 2.2026824808563106e-13,
+        "segment_barrier": 1.2849100516593767e-13,
+        "starts_converging_here": 5,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.7045787658454488,
+          2.3140166782795375
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 2.022994351103744
+          },
+          {
+            "name": "V",
+            "value": 10.114971755518601
+          }
+        ],
+        "separation": 0.6817155952744534,
+        "design_discrepancy": 1.3395701536200868e-13,
+        "dense_max_discrepancy": 2.2737367544323206e-13,
+        "segment_barrier": 1.2898071435904998e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          2.0759803467184326,
+          3.6854182591525046
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 7.972358304552599
+          },
+          {
+            "name": "V",
+            "value": 39.86179152276187
+          }
+        ],
+        "separation": 0.689685985598542,
+        "design_discrepancy": 3.376149579517527e-13,
+        "dense_max_discrepancy": 5.258016244624741e-13,
+        "segment_barrier": 3.322017341296293e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          2.1109886433194323,
+          3.7204265557535026
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 8.256399885578407
+          },
+          {
+            "name": "V",
+            "value": 41.281999427890796
+          }
+        ],
+        "separation": 0.7246942821995417,
+        "design_discrepancy": 3.6312433628035723e-13,
+        "dense_max_discrepancy": 5.648814749292796e-13,
+        "segment_barrier": 3.5244907295003954e-13,
+        "starts_converging_here": 4,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.5281596030498198,
+          2.1375975154839235
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 1.695808474208585
+          },
+          {
+            "name": "V",
+            "value": 8.479042371042954
+          }
+        ],
+        "separation": 0.8581347580700708,
+        "design_discrepancy": 4.7424416812328736e-14,
+        "dense_max_discrepancy": 4.973799150320701e-14,
+        "segment_barrier": 4.8645170687667916e-14,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          2.3169432201987576,
+          3.926381132632825
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 10.144617002243056
+          },
+          {
+            "name": "V",
+            "value": 50.7230850112136
+          }
+        ],
+        "separation": 0.9306488590788671,
+        "design_discrepancy": 3.998933948726618e-13,
+        "dense_max_discrepancy": 6.217248937900877e-13,
+        "segment_barrier": 3.820031617761468e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.24488497930600076,
+          1.8543228917400933
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 1.2774743687657613
+          },
+          {
+            "name": "V",
+            "value": 6.387371843828756
+          }
+        ],
+        "separation": 1.1414093818138975,
+        "design_discrepancy": 9.277833859980999e-14,
+        "dense_max_discrepancy": 1.6697754290362354e-13,
+        "segment_barrier": 9.185957843096216e-14,
+        "starts_converging_here": 3,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          2.553911871946499,
+          4.163349784380564
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 12.857301652471932
+          },
+          {
+            "name": "V",
+            "value": 64.28650826235742
+          }
+        ],
+        "separation": 1.1676175108266083,
+        "design_discrepancy": 4.260179060930833e-13,
+        "dense_max_discrepancy": 6.501466032204917e-13,
+        "segment_barrier": 4.025438226236528e-13,
+        "starts_converging_here": 3,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          0.09334338451726985,
+          1.702781296951363
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 1.0978386513461382
+          },
+          {
+            "name": "V",
+            "value": 5.489193256730651
+          }
+        ],
+        "separation": 1.292950976602628,
+        "design_discrepancy": 8.474544047399891e-14,
+        "dense_max_discrepancy": 1.5631940186722204e-13,
+        "segment_barrier": 8.008148805432011e-14,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          -0.1119102082768184,
+          1.4975277041572763
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 0.8941245388790866
+          },
+          {
+            "name": "V",
+            "value": 4.4706226943954075
+          }
+        ],
+        "separation": 1.4982045693967145,
+        "design_discrepancy": 6.996742594501323e-14,
+        "dense_max_discrepancy": 1.1013412404281553e-13,
+        "segment_barrier": 6.988845856575902e-14,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          2.975001631714188,
+          4.584439544148241
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 19.58965521428826
+          },
+          {
+            "name": "V",
+            "value": 97.94827607143667
+          }
+        ],
+        "separation": 1.5887072705942973,
+        "design_discrepancy": 5.769844048499298e-13,
+        "dense_max_discrepancy": 8.881784197001252e-13,
+        "segment_barrier": 5.565943293281334e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          -0.23436999270785766,
+          1.375067919726238
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 0.7910690719543269
+          },
+          {
+            "name": "V",
+            "value": 3.955345359771616
+          }
+        ],
+        "separation": 1.6206643538277528,
+        "design_discrepancy": 5.755397301861456e-14,
+        "dense_max_discrepancy": 9.237055564881302e-14,
+        "segment_barrier": 5.743820838476605e-14,
+        "starts_converging_here": 2,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          3.120706684634388,
+          4.7301445970684375
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 22.662389147862964
+          },
+          {
+            "name": "V",
+            "value": 113.31194573930904
+          }
+        ],
+        "separation": 1.7344123235144975,
+        "design_discrepancy": 6.201941794740827e-13,
+        "dense_max_discrepancy": 9.450218385609332e-13,
+        "segment_barrier": 6.074885282977345e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          3.232867262303757,
+          4.842305174737803
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 25.352244392306524
+          },
+          {
+            "name": "V",
+            "value": 126.76122196152576
+          }
+        ],
+        "separation": 1.8465729011838665,
+        "design_discrepancy": 6.565853836400869e-13,
+        "dense_max_discrepancy": 1.0089706847793423e-12,
+        "segment_barrier": 6.333802278678413e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          -0.5880170118713125,
+          1.0214209005627843
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 0.5554275997547959
+          },
+          {
+            "name": "V",
+            "value": 2.77713799877397
+          }
+        ],
+        "separation": 1.9743113729912065,
+        "design_discrepancy": 4.343039596397693e-14,
+        "dense_max_discrepancy": 7.815970093361102e-14,
+        "segment_barrier": 4.350903455720132e-14,
+        "starts_converging_here": 3,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          3.38520278617707,
+          4.994640698611169
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 29.52397916401311
+          },
+          {
+            "name": "V",
+            "value": 147.61989582006538
+          }
+        ],
+        "separation": 1.9989084250571796,
+        "design_discrepancy": 1.1200971079978962e-14,
+        "dense_max_discrepancy": 3.375077994860476e-14,
+        "segment_barrier": 1.5264658197275704e-14,
+        "starts_converging_here": 2,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          -0.6951257645469099,
+          0.914312147887187
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 0.49901168606000607
+          },
+          {
+            "name": "V",
+            "value": 2.4950584303000216
+          }
+        ],
+        "separation": 2.0814201256668037,
+        "design_discrepancy": 4.343039596397693e-14,
+        "dense_max_discrepancy": 7.815970093361102e-14,
+        "segment_barrier": 3.9007450690269354e-14,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          -0.8654530181358836,
+          0.7439848942982132
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 0.4208608518365588
+          },
+          {
+            "name": "V",
+            "value": 2.1043042591827867
+          }
+        ],
+        "separation": 2.251747379255778,
+        "design_discrepancy": 4.343039596397693e-14,
+        "dense_max_discrepancy": 7.815970093361102e-14,
+        "segment_barrier": 4.350903455720132e-14,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          3.6381659778512097,
+          5.247603890285246
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 38.02203947757013
+          },
+          {
+            "name": "V",
+            "value": 190.11019738783853
+          }
+        ],
+        "separation": 2.251871616731319,
+        "design_discrepancy": 7.742386211682536e-13,
+        "dense_max_discrepancy": 1.2008172234345693e-12,
+        "segment_barrier": 7.489530182723599e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      },
+      {
+        "kind": "connected_continuum",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V"
+        ],
+        "coordinates": [
+          4.052358121823856,
+          5.66179603425788
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 57.53296695317969
+          },
+          {
+            "name": "V",
+            "value": 287.6648347658765
+          }
+        ],
+        "separation": 2.666063760703965,
+        "design_discrepancy": 9.260701694375357e-13,
+        "dense_max_discrepancy": 1.4175327578413999e-12,
+        "segment_barrier": 8.944163955010033e-13,
+        "starts_converging_here": 1,
+        "at_search_box_boundary": false
+      }
+    ],
+    "discrepancy_tolerance": 0.01,
+    "interpretation": "46 of 48 requested starts were run (2 too close to the reference); 4 converged back to the reference, 1 converged to a non-equivalent point, 0 did not converge, 0 failed. 0 separated alternative(s) and 24 connected continuum candidate(s) were found within an RMS discrepancy of 0.01 residual SD. A found alternative is numerical evidence; the absence of one is not evidence that none exists outside the search box (+/- 3 in chart units) or among the starts that were run."
+  },
+  "diagnostics": [],
+  "limitations": [
+    "Every statement is local to the tested point(s) and to the operator individual_expected_fim_at_eta_zero in the chart `log-positive`; rank is chart-invariant under a smooth non-singular reparameterization, while eigenvalues, condition numbers, loadings and the weak cutoff are chart- and scale-dependent.",
+    "A full-rank result at a point does not establish global uniqueness: two separated parameter points (for example a flip-flop pair) can each be locally regular. Only a bounded alternative-solution probe can flag that, and it is numerical evidence, not a proof that all alternatives were found.",
+    "This is not a structural identifiability theorem and does not use a continuous noise-free input/output analysis; it is not a finite-sample precision claim.",
+    "The null and weak cutoffs are declared calibration choices, not scientific constants, and their resolved absolute values are in each point's spectrum.",
+    "Pre-fit mode examines the design only: realized observation values are never used, missing and excluded records contribute zero information but are counted.",
+    "Random-effect treatment: conditional point eta=0; no marginalization. A direction that is null for an individual at the zero latent vector is not thereby unidentifiable at the population level, where the declared random-effect distribution also constrains it; this screen does not claim either.",
+    "The alternative-solution probe searched a bounded chart box from 46 start(s) and compared eta-zero predictions at the supplied design only; it found 24 candidate(s). It cannot show that no other alternative exists.",
+    "Only one evaluation point was assessed, so no point-robustness audit exists: a rank result at one point can be a special-point artifact."
+  ]
+}

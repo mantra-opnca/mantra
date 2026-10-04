@@ -140,6 +140,13 @@ decision-sensitivity:
 design-sampling:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_sampling_evidence.py .
 
+# Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
+# fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
+# complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
+# Carlo path; regenerates validation/identifiability_design/README.md. About 20 s with the release build.
+identifiability-design:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/identifiability_design_evidence.py .
+
 # Parameter-space surface exploration (issue #65, stages 1-5): `mantra explore` slice vs nuisance profile
 # of log CL on the simple population fixture, cross-checked against the #199 held-parameter fit, and
 # scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md radial.md, projections.md, confounded.md, failures.md, two_axis.md, profile_oracle.md, evaluands.md, followups.md and local_sensitivity.md (parametric sensitivity curves and metric bars; eFAST comparator row in sensitivity.md). Under a minute; needs the release binary.
@@ -323,6 +330,7 @@ validation:
     just decision-sensitivity
     just decision-optimize
     just design-sampling
+    just identifiability-design
     just explore
     just decision-uncertainty
     just decision-fresh-draws

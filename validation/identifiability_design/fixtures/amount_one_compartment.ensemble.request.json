@@ -1,0 +1,18 @@
+{
+  "schema_version": "mantra.identifiability-request/v1alpha1",
+  "mode": "pre_fit_design",
+  "operator": {
+    "kind": "eta_zero_expected_fim"
+  },
+  "evaluation_points": [
+    {
+      "kind": "anchor"
+    },
+    {
+      "kind": "sobol_ensemble",
+      "count": 8,
+      "seed": 20261004,
+      "chart_radius": 0.5
+    }
+  ]
+}

@@ -243,7 +243,8 @@ All eight optimizers are exercised on a smaller identifiable two-endpoint model 
   it and are scale-invariant, and all eight optimizers converged or improved on the two-endpoint models
   without any weighting. Revisit only if an optimizer fails on a markedly more lopsided model; a metric
   scaling for the Euclidean optimizers would be an optimizer-only change that leaves the optimum alone.
-- **Identifiability flagging: tracked in #61.** The exact null directions of an amount readout (`CL`/`V`
-  scale invariances) appear here only as zero eigenvalues and fit-at-a-bound behaviour. Flagging them in the
-  post-hoc diagnostic report (uniquely, ambiguously or not identified, with per-endpoint attribution) is a
-  scope note on #61, not part of #46.
+- **Identifiability flagging: `mantra identifiability` (#61).** The exact null directions of an amount readout
+  (`CL`/`V` scale invariances) are reported as null *combinations*, with per-endpoint attribution, pre-fit at the
+  generating values and post-fit at this fit (null combinations, `Q_TISSUE`/`V_TISSUE` boundary runs flagged
+  because they align with the deficient subspace); see
+  [`../identifiability_design/README.md`](../identifiability_design/README.md).

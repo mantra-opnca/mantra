@@ -96,6 +96,7 @@ events = {
 print("wrote", out)
 
 REQUEST = "mantra.identifiability-request/v1alpha1"
+ORAL = root / "validation/design_sampling/fixtures"
 
 
 def request(operator, **extra):
@@ -104,18 +105,71 @@ def request(operator, **extra):
     return body
 
 
+def oral_events(times, name):
+    """The design_sampling oral cohort with its observation times replaced (values are a
+    placeholder: pre-fit mode never reads them)."""
+    doc = json.loads((ORAL / "oral.events.json").read_text())
+    doses = [r for r in doc["records"] if r["kind"] == "dose"]
+    records, row = [], 0
+    for dose in doses:
+        records.append({**dose, "source_row": row})
+        row += 1
+        for t in times:
+            records.append({"subject": dose["subject"], "time": t, "order": None, "source_row": row,
+                            "kind": "observation", "value": 1.0})
+            row += 1
+    doc["records"] = records
+    (out / name).write_text(json.dumps(doc, indent=2) + "\n")
+
+
+oral_events([1.0, 2.0, 6.0, 12.0, 24.0], "oral_rich.events.json")
+oral_events([18.0, 24.0, 36.0, 48.0], "oral_late.events.json")
+oral_events([0.25, 0.5], "oral_early_two.events.json")
+oral_events([2.0], "oral_single_time.events.json")
+
+base = json.loads((ORAL / "oral.model.json").read_text())
+
+
+def variant(name, edit):
+    model = json.loads(json.dumps(base))
+    edit(model["scientific_model"])
+    (out / name).write_text(json.dumps(model, indent=2) + "\n")
+
+
+def special(sm):
+    next(p for p in sm["parameters"] if p["id"] == "Ka")["value"] = 0.2  # Ka = CL / V
+
+
+def proportional(sm):
+    sm["parameters"] = [p for p in sm["parameters"] if p["id"] != "SIGMA_ADD"] + [
+        {"id": "SIGMA_PROP", "value": 0.2, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}]
+    sm["endpoints"][0]["likelihood"] = {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}
+
+
+variant("oral_special_point.model.json", special)
+variant("oral_proportional.model.json", proportional)
+
+PROBE = {"starts": 48, "seed": 20261004, "chart_radius": 3.0, "discrepancy_tolerance": 0.01,
+         "min_separation": 0.5, "cluster_radius": 0.1, "barrier_ratio": 5.0, "max_iterations": 300,
+         "verification_points": 40}
+EXPECTED = {"kind": "eta_zero_expected_fim"}
 requests = {
-    "oral.eta_zero.request.json": request({"kind": "eta_zero_expected_fim"}),
-    "amount_one_compartment.eta_zero.request.json": request({"kind": "eta_zero_expected_fim"}),
-    "parent_metabolite.eta_zero.request.json": request(
-        {"kind": "eta_zero_expected_fim"},
-        censoring="treat_as_observed_design_approximation",
-    ),
+    "oral.eta_zero.request.json": request(EXPECTED),
+    "amount_one_compartment.eta_zero.request.json": request(EXPECTED),
+    "parent_metabolite.eta_zero.request.json": request(EXPECTED, censoring="treat_as_observed_design_approximation"),
     "oral.monte_carlo.request.json": request(
-        {"kind": "monte_carlo_expected_fim", "samples": 60, "seed": 20261004,
-         "interval_half_width_se": 2.0}
-    ),
+        {"kind": "monte_carlo_expected_fim", "samples": 60, "seed": 20261004, "interval_half_width_se": 2.0}),
+    "oral.flip_flop_probe.request.json": request(EXPECTED, ambiguity_probe=PROBE),
+    "amount_one_compartment.probe.request.json": request(EXPECTED, ambiguity_probe=PROBE),
+    "oral.ensemble.request.json": request(EXPECTED, evaluation_points=[
+        {"kind": "anchor"}, {"kind": "sobol_ensemble", "count": 8, "seed": 20261004, "chart_radius": 0.5}]),
+    "amount_one_compartment.ensemble.request.json": request(EXPECTED, evaluation_points=[
+        {"kind": "anchor"}, {"kind": "sobol_ensemble", "count": 8, "seed": 20261004, "chart_radius": 0.5}]),
+    "parent_metabolite.post_fit.request.json": request(
+        {"kind": "laplace_observed_hessian", "block": "full_theta"}, mode="post_fit",
+        censoring="treat_as_observed_design_approximation",
+        post_fit={"directional_probe": {"directions": 3, "steps": [-2.0, -1.0, 1.0, 2.0]}}),
 }
 for name, body in requests.items():
     (out / name).write_text(json.dumps(body, indent=2) + "\n")
-print("wrote requests", sorted(requests))
+print("wrote fixtures and requests:", len(requests))

@@ -1,0 +1,95 @@
+{
+  "issue": 61,
+  "generated_by": "validation/scripts/identifiability_design_evidence.py",
+  "criteria": [
+    {
+      "criterion": "Analytical full-rank fixture with independent oracle",
+      "status": "done",
+      "evidence": [
+        "reports/oracle.json",
+        "crates/mantra-identifiability/tests/oral_oracle.rs"
+      ]
+    },
+    {
+      "criterion": "Exact continuous null (amount readout depends on CL/V)",
+      "status": "done",
+      "evidence": [
+        "reports/amount.report.json",
+        "crates/mantra-identifiability/tests/exact_null.rs"
+      ]
+    },
+    {
+      "criterion": "Flip-flop: full rank locally, probe finds both, candidate_global_ambiguity",
+      "status": "done",
+      "evidence": [
+        "reports/oral_flip_flop.report.json",
+        "crates/mantra-identifiability/tests/flip_flop.rs"
+      ]
+    },
+    {
+      "criterion": "Design ablations (time removal, endpoint removal, route)",
+      "status": "done",
+      "evidence": [
+        "reports/oral_late_only.report.json",
+        "crates/mantra-identifiability/tests/design_ablations.rs",
+        "crates/mantra-identifiability/tests/multi_endpoint.rs"
+      ],
+      "note": "an extravascular-only model rejects an intravenous dose explicitly (a failed point), so route change is covered as an explicit error, not a coerced design"
+    },
+    {
+      "criterion": "Population fixture: individual vs population information",
+      "status": "done",
+      "evidence": [
+        "crates/mantra-identifiability/tests/design_ablations.rs"
+      ]
+    },
+    {
+      "criterion": "Event semantics: observed/censored/aggregate/missing/excluded/dose distinct",
+      "status": "done",
+      "evidence": [
+        "crates/mantra-identifiability/tests/event_states.rs"
+      ],
+      "note": "aggregate records are scored only by an aggregate likelihood; the closed-form operator reports its Fisher-weight support per endpoint"
+    },
+    {
+      "criterion": "Robustness: chart-invariant rank, subspace-level comparison",
+      "status": "done",
+      "evidence": [
+        "crates/mantra-identifiability/src/classify.rs",
+        "crates/mantra-identifiability/src/subspace.rs",
+        "crates/mantra-identifiability/tests/robustness.rs"
+      ]
+    },
+    {
+      "criterion": "Stochastic path: uncertainty, seed, failures, threshold overlap",
+      "status": "done",
+      "evidence": [
+        "reports/oral_monte_carlo.report.json",
+        "crates/mantra-identifiability/tests/monte_carlo.rs"
+      ]
+    },
+    {
+      "criterion": "Mutation-sensitive evidence",
+      "status": "done",
+      "evidence": [
+        "crates/mantra-identifiability/tests/mutation_guards.rs",
+        "README.md"
+      ]
+    },
+    {
+      "criterion": "Production and reference paths share contracts, not algorithms",
+      "status": "done",
+      "evidence": [
+        "validation/scripts/identifiability_design_oracle.py"
+      ]
+    },
+    {
+      "criterion": "Post-fit regression on #46",
+      "status": "done",
+      "evidence": [
+        "reports/pm_post_fit.report.json",
+        "crates/mantra-identifiability/tests/post_fit.rs"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1515 @@
+{
+  "schema_version": "mantra.identifiability-report/v1alpha1",
+  "mode": "post_fit",
+  "state": "locally_unidentifiable_under_design",
+  "status": "not_identifiable",
+  "lineage": {
+    "model_hash": "21919236cbfedb1b401368ab6d7939a58ab77c6739b24e92bb6ac62b1730667a",
+    "event_fingerprint": "a8f612f6fad22d96d3e6d552082a548ce8c6cfdebe8958fa0f3fd86d96c1f29b",
+    "request_hash": "2bc093dd0c05b10eec028ef2431d042133586c32e2a791a00f238fbd70f03bd9",
+    "fitted_model_hash": "67a61223185369e05b523f02b0989cc359e8b40c981a1edb77d930e49ec95897",
+    "engine_version": "0.1.0"
+  },
+  "operator": {
+    "kind": "population_laplace_nll_observed_hessian",
+    "parameters": [
+      "log_KA",
+      "log_CL_RENAL",
+      "log_V_PARENT",
+      "log_Q_TISSUE",
+      "log_V_TISSUE",
+      "log_CL_HEPATIC",
+      "log_K_BILIARY",
+      "log_K_GALLBLADDER",
+      "log_K_EHC",
+      "log_K_MET",
+      "log_CL_MET",
+      "log_V_MET",
+      "log_SIGMA_ADD",
+      "log_SIGMA_MET",
+      "omega_log_cholesky_0_0"
+    ],
+    "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+    "expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+    "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+    "observation_model": "per_endpoint: DV_Parent=continuous_additive_normal, DV_Metabolite=continuous_additive_normal",
+    "censoring_treatment": "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator",
+    "missing_treatment": "excluded from the likelihood; not separately decomposed by record for this operator",
+    "regularization": 0.0,
+    "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
+    "endpoint_support": [
+      {
+        "endpoint": "DV_Parent",
+        "expected_information_support": "closed_form"
+      },
+      {
+        "endpoint": "DV_Metabolite",
+        "expected_information_support": "closed_form"
+      }
+    ],
+    "positive_semidefinite_by_construction": false
+  },
+  "thresholds": {
+    "null": {
+      "absolute": 0.0,
+      "relative": 1e-10
+    },
+    "weak": {
+      "absolute": 0.0,
+      "relative": 0.0001
+    }
+  },
+  "denominators": {
+    "points_requested": 1,
+    "points_assessed": 1,
+    "points_failed": 0,
+    "points_indeterminate": 0
+  },
+  "points": [
+    {
+      "index": 0,
+      "source": "fitted_values",
+      "coordinate_labels": [
+        "log_KA",
+        "log_CL_RENAL",
+        "log_V_PARENT",
+        "log_Q_TISSUE",
+        "log_V_TISSUE",
+        "log_CL_HEPATIC",
+        "log_K_BILIARY",
+        "log_K_GALLBLADDER",
+        "log_K_EHC",
+        "log_K_MET",
+        "log_CL_MET",
+        "log_V_MET"
+      ],
+      "coordinates": [
+        0.9233471674795724,
+        0.6333656903485322,
+        3.005099836344997,
+        -4.515001364047933,
+        14.288203017409236,
+        3.445917585098484,
+        -0.6316302256253651,
+        -1.1892592008205938,
+        -0.1641630941408314,
+        -1.2282616073653818,
+        1.3748311418022974,
+        3.0220474633427115
+      ],
+      "natural_values": [
+        {
+          "name": "KA",
+          "value": 2.5177034772777835
+        },
+        {
+          "name": "CL_RENAL",
+          "value": 1.8839406816760234
+        },
+        {
+          "name": "V_PARENT",
+          "value": 20.188231514626104
+        },
+        {
+          "name": "Q_TISSUE",
+          "value": 0.010943590199239815
+        },
+        {
+          "name": "V_TISSUE",
+          "value": 1604307.9173524478
+        },
+        {
+          "name": "CL_HEPATIC",
+          "value": 31.372056775467637
+        },
+        {
+          "name": "K_BILIARY",
+          "value": 0.5317242635380759
+        },
+        {
+          "name": "K_GALLBLADDER",
+          "value": 0.30444671442589283
+        },
+        {
+          "name": "K_EHC",
+          "value": 0.8486036083168881
+        },
+        {
+          "name": "K_MET",
+          "value": 0.29280113885648135
+        },
+        {
+          "name": "CL_MET",
+          "value": 3.9544089321759266
+        },
+        {
+          "name": "V_MET",
+          "value": 20.533289832924403
+        }
+      ],
+      "status": "not_identifiable",
+      "state": "locally_unidentifiable_under_design",
+      "spectrum": {
+        "eigenvalues": [
+          421177.25109194516,
+          158739.99812044375,
+          64326.63844904626,
+          18302.4075151748,
+          3014.455019260052,
+          2574.875452691489,
+          234.89652075814382,
+          190.16564733951117,
+          52.837060609756186,
+          42.129180231161115,
+          4.126459378563594e-9,
+          1.491148682397295e-11,
+          0.0,
+          -1.1373434153244307e-9,
+          -1.6895063006669679e-9
+        ],
+        "thresholds": {
+          "lambda_max": 421177.25109194516,
+          "null_cutoff": 0.00004211772510919452,
+          "weak_cutoff": 42.11772510919452,
+          "requested": {
+            "null": {
+              "absolute": 0.0,
+              "relative": 1e-10
+            },
+            "weak": {
+              "absolute": 0.0,
+              "relative": 0.0001
+            }
+          }
+        },
+        "numerical_rank": 10,
+        "entropy_effective_rank": 2.741461247610862,
+        "null_dimension": 5,
+        "weak_dimension": 0,
+        "informed_dimension": 10,
+        "indeterminate_dimension": 0,
+        "smallest_eigenvalue": -1.6895063006669679e-9,
+        "symmetry_error": 0.0,
+        "psd_tolerance": 0.00004211772510919452,
+        "regularization": 0.0,
+        "resolved_condition_number": 9997.280953034513,
+        "directions": [
+          {
+            "index": 0,
+            "eigenvalue": 421177.25109194516,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_K_BILIARY",
+                "loading": -0.32609876008582345
+              },
+              {
+                "parameter": "log_K_MET",
+                "loading": 0.4241117810686083
+              },
+              {
+                "parameter": "log_CL_MET",
+                "loading": -0.5743726371646836
+              },
+              {
+                "parameter": "log_V_MET",
+                "loading": 0.5743726371646837
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "eigenvalue": 158739.99812044375,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_V_PARENT",
+                "loading": 0.7032265528567317
+              },
+              {
+                "parameter": "log_CL_HEPATIC",
+                "loading": -0.6469019082875839
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "eigenvalue": 64326.63844904626,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_K_BILIARY",
+                "loading": -0.372712298521652
+              },
+              {
+                "parameter": "log_K_MET",
+                "loading": 0.7265402937701269
+              },
+              {
+                "parameter": "log_CL_MET",
+                "loading": 0.34014973332584075
+              },
+              {
+                "parameter": "log_V_MET",
+                "loading": -0.34014973332584075
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "eigenvalue": 18302.4075151748,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_KA",
+                "loading": 0.9621912803908167
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "eigenvalue": 3014.455019260052,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_K_BILIARY",
+                "loading": 0.8218564457773987
+              },
+              {
+                "parameter": "log_K_MET",
+                "loading": 0.5066343522959984
+              }
+            ]
+          },
+          {
+            "index": 5,
+            "eigenvalue": 2574.875452691489,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_K_GALLBLADDER",
+                "loading": 0.8882017515703449
+              },
+              {
+                "parameter": "log_K_EHC",
+                "loading": 0.4279414605442418
+              }
+            ]
+          },
+          {
+            "index": 6,
+            "eigenvalue": 234.89652075814382,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_SIGMA_ADD",
+                "loading": 0.999638616359665
+              }
+            ]
+          },
+          {
+            "index": 7,
+            "eigenvalue": 190.16564733951117,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_SIGMA_MET",
+                "loading": 0.9993362609634929
+              }
+            ]
+          },
+          {
+            "index": 8,
+            "eigenvalue": 52.837060609756186,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL_RENAL",
+                "loading": -0.544922302187683
+              },
+              {
+                "parameter": "log_V_PARENT",
+                "loading": 0.24608162069205644
+              },
+              {
+                "parameter": "log_CL_HEPATIC",
+                "loading": 0.30200607046125466
+              },
+              {
+                "parameter": "log_K_GALLBLADDER",
+                "loading": -0.29058540617396184
+              },
+              {
+                "parameter": "log_K_EHC",
+                "loading": 0.6737192725642724
+              }
+            ]
+          },
+          {
+            "index": 9,
+            "eigenvalue": 42.129180231161115,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL_RENAL",
+                "loading": 0.5773576628179634
+              },
+              {
+                "parameter": "log_V_PARENT",
+                "loading": -0.26456878860384553
+              },
+              {
+                "parameter": "log_CL_HEPATIC",
+                "loading": -0.3161426768546118
+              },
+              {
+                "parameter": "log_K_GALLBLADDER",
+                "loading": -0.32548139157396505
+              },
+              {
+                "parameter": "log_K_EHC",
+                "loading": 0.59291298157195
+              }
+            ]
+          },
+          {
+            "index": 10,
+            "eigenvalue": 4.126459378563594e-9,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "log_Q_TISSUE",
+                "loading": -0.6782693672407153
+              },
+              {
+                "parameter": "log_V_TISSUE",
+                "loading": 0.7348063394608308
+              }
+            ]
+          },
+          {
+            "index": 11,
+            "eigenvalue": 1.491148682397295e-11,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "omega_log_cholesky_0_0",
+                "loading": 1.0
+              }
+            ]
+          },
+          {
+            "index": 12,
+            "eigenvalue": 0.0,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "log_CL_MET",
+                "loading": 0.7071067811865476
+              },
+              {
+                "parameter": "log_V_MET",
+                "loading": 0.7071067811865475
+              }
+            ]
+          },
+          {
+            "index": 13,
+            "eigenvalue": -1.1373434153244307e-9,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "log_CL_RENAL",
+                "loading": 0.5795796227334806
+              },
+              {
+                "parameter": "log_V_PARENT",
+                "loading": 0.5762323580299953
+              },
+              {
+                "parameter": "log_CL_HEPATIC",
+                "loading": 0.5762323580564361
+              }
+            ]
+          },
+          {
+            "index": 14,
+            "eigenvalue": -1.6895063006669679e-9,
+            "class": "null",
+            "loadings": [
+              {
+                "parameter": "log_Q_TISSUE",
+                "loading": 0.7347981066915757
+              },
+              {
+                "parameter": "log_V_TISSUE",
+                "loading": 0.6782769666501836
+              }
+            ]
+          }
+        ]
+      },
+      "subspaces": [
+        {
+          "class": "null",
+          "dimension": 5,
+          "basis": [
+            [
+              -1.2431811287640084e-12,
+              0.0026165588443205455,
+              -0.0013157832538988959,
+              -0.6782693672407153,
+              0.7348063394608308,
+              -0.0013157831494473556,
+              6.000374607359832e-11,
+              -4.5320592498077e-10,
+              5.870856201222757e-10,
+              -1.0379305734695103e-10,
+              -4.671343987037878e-13,
+              4.671343803200355e-13,
+              -1.771269419049937e-11,
+              -8.558748180765532e-12,
+              -0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.7071067811865476,
+              0.7071067811865475,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              -4.52078416767842e-13,
+              0.5795796227334806,
+              0.5762323580299953,
+              1.6287615079574748e-7,
+              5.882437803027264e-31,
+              0.5762323580564361,
+              2.115897500575024e-11,
+              -1.2761207503693607e-10,
+              1.6402825414987142e-10,
+              -2.500570710607292e-11,
+              -2.615681406087721e-12,
+              2.6156744942755035e-12,
+              -4.927450362033661e-12,
+              -2.293264516930649e-12,
+              -0.0
+            ],
+            [
+              6.879376535277996e-13,
+              -0.0028346305774129676,
+              0.0014254444736532994,
+              0.7347981066915757,
+              0.6782769666501836,
+              0.001425444437092949,
+              -2.8361471728594547e-11,
+              1.7459366288094735e-10,
+              -2.2461648138353723e-10,
+              3.4760077777345544e-11,
+              3.2415475069188446e-12,
+              -3.2415474870029422e-12,
+              6.614916671339966e-12,
+              3.1951991036203662e-12,
+              0.0
+            ]
+          ]
+        },
+        {
+          "class": "informed",
+          "dimension": 10,
+          "basis": [
+            [
+              0.02732381439076171,
+              -0.06355160936178557,
+              -0.09311774834425057,
+              -0.0003691637942557898,
+              -2.1008765399647632e-11,
+              0.15703852152130082,
+              -0.32609876008582345,
+              0.11533012316220212,
+              0.050619749666709186,
+              0.4241117810686083,
+              -0.5743726371646836,
+              0.5743726371646837,
+              0.000010679232740065697,
+              -0.00001541945888417472,
+              -0.0
+            ],
+            [
+              0.013641813775555787,
+              -0.05599935093065677,
+              0.7032265528567317,
+              -0.00032529362311560603,
+              -1.5375857146794563e-11,
+              -0.6469019082875839,
+              0.024771614184253776,
+              0.06204320098217297,
+              0.02567869239602548,
+              -0.1099596264757189,
+              -0.18228370429160792,
+              0.18228370429160792,
+              5.722328348511454e-6,
+              0.000010903923313070659,
+              0.0
+            ],
+            [
+              0.22269563112057097,
+              0.007885400394250432,
+              0.15403510093179523,
+              0.00004580526702229395,
+              4.89650134524792e-11,
+              -0.1619663066420327,
+              -0.372712298521652,
+              -0.04573790557409249,
+              0.01066068037226362,
+              0.7265402937701269,
+              0.34014973332584075,
+              -0.34014973332584075,
+              0.00011468138087819446,
+              -0.00014166051584780986,
+              0.0
+            ],
+            [
+              0.9621912803908167,
+              -0.0193511374306474,
+              -0.03032004687343063,
+              -0.00011240843506231899,
+              -2.499063204062729e-11,
+              0.04978359276400948,
+              0.21923688087247625,
+              -0.029314759213260908,
+              -0.03934723088464064,
+              -0.09990547220601385,
+              -0.07057676793385444,
+              0.07057676793385445,
+              0.0002524914266877731,
+              -0.00022877968920864583,
+              -0.0
+            ],
+            [
+              -0.14846805839954483,
+              -0.1561791549358291,
+              0.08688735183609358,
+              -0.000907226132938178,
+              -1.1954326679183208e-10,
+              0.07019902935221792,
+              0.8218564457773987,
+              -0.01810736928758314,
+              -0.06961250117093641,
+              0.5066343522959984,
+              -0.043479311713675334,
+              0.043479311713675355,
+              -0.0016366984941771645,
+              0.001851242305926272,
+              0.0
+            ],
+            [
+              0.0389666472120405,
+              0.04194391789502897,
+              -0.044730463972329194,
+              0.00024364708186672864,
+              1.0601175522769753e-10,
+              0.0025428988894217967,
+              0.08151178409931549,
+              0.8882017515703449,
+              0.4279414605442418,
+              0.005348918028545822,
+              0.08944537615170255,
+              -0.08944537615170256,
+              0.0014953973323488844,
+              -0.0016595756408284462,
+              0.0
+            ],
+            [
+              -0.0007842249453310356,
+              0.0020215817360981184,
+              -0.0007964306578274157,
+              0.000011743092196928852,
+              1.944288421300259e-11,
+              -0.0012368941897246734,
+              4.04328397504245e-6,
+              0.010067193817782066,
+              -0.024628329825532144,
+              0.0009160002883385124,
+              0.00003679643486930308,
+              -0.00003679643486930286,
+              0.999638616359665,
+              -0.0026506097285791293,
+              0.0
+            ],
+            [
+              0.0008926238294306412,
+              -0.004868805945912506,
+              0.0020543994099510078,
+              -0.000028282297132673092,
+              -1.250725841461257e-11,
+              0.0028426888455451746,
+              -0.00013403419492545072,
+              -0.013736867929750726,
+              0.03296332011709741,
+              -0.0013505314990119581,
+              0.00011213382416847314,
+              -0.00011213382416847335,
+              0.0036172055543223216,
+              0.9993362609634929,
+              -0.0
+            ],
+            [
+              0.009966383094462456,
+              -0.544922302187683,
+              0.24608162069205644,
+              -0.0031653882162738403,
+              -7.495122912905979e-10,
+              0.30200607046125466,
+              -0.05271613736801361,
+              -0.29058540617396184,
+              0.6737192725642724,
+              -0.07441715853229035,
+              0.03972736000340731,
+              -0.03972736000340731,
+              0.021189385147025792,
+              -0.030439251446473317,
+              -0.0
+            ],
+            [
+              -0.00003695691856720326,
+              0.5773576628179634,
+              -0.26456878860384553,
+              0.0033538023489672534,
+              2.9190522793736856e-10,
+              -0.3161426768546118,
+              0.14558674686859852,
+              -0.32548139157396505,
+              0.59291298157195,
+              0.08915504208682933,
+              -0.0686775119654142,
+              0.0686775119654142,
+              0.015986569923863745,
+              -0.01967764490642997,
+              -0.0
+            ]
+          ]
+        }
+      ],
+      "membership": [
+        {
+          "parameter": "log_KA",
+          "null": 2.2231324289636076e-24,
+          "weak": -0.0,
+          "informed": 0.9999999999999999,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_CL_RENAL",
+          "null": 0.3359274205985799,
+          "weak": -0.0,
+          "informed": 0.6640725794014202,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V_PARENT",
+          "null": 0.33204749361832736,
+          "weak": -0.0,
+          "informed": 0.667952506381673,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_Q_TISSUE",
+          "null": 0.9999775921346712,
+          "weak": -0.0,
+          "informed": 0.000022407865327986285,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V_TISSUE",
+          "null": 1.0,
+          "weak": -0.0,
+          "informed": 6.767407684729472e-19,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": true
+        },
+        {
+          "parameter": "log_CL_HEPATIC",
+          "null": 0.3320474936484204,
+          "weak": -0.0,
+          "informed": 0.6679525063515797,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_K_BILIARY",
+          "null": 4.852524844770697e-21,
+          "weak": -0.0,
+          "informed": 1.0000000000000002,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_K_GALLBLADDER",
+          "null": 2.5216339925109383e-19,
+          "weak": -0.0,
+          "informed": 1.0,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_K_EHC",
+          "null": 4.220273572229327e-19,
+          "weak": -0.0,
+          "informed": 1.0000000000000007,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_K_MET",
+          "null": 1.2606547148389282e-20,
+          "weak": -0.0,
+          "informed": 0.9999999999999999,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_CL_MET",
+          "null": 0.5000000000000001,
+          "weak": -0.0,
+          "informed": 0.49999999999999983,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V_MET",
+          "null": 0.4999999999999999,
+          "weak": -0.0,
+          "informed": 0.49999999999999994,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_SIGMA_ADD",
+          "null": 3.817764251252272e-22,
+          "weak": -0.0,
+          "informed": 1.0000000000000004,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_SIGMA_MET",
+          "null": 8.872052987814686e-23,
+          "weak": -0.0,
+          "informed": 0.9999999999999989,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "omega_log_cholesky_0_0",
+          "null": 1.0,
+          "weak": -0.0,
+          "informed": 0.0,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": true
+        }
+      ],
+      "null_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_RENAL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": -172.15019834844622
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V_PARENT",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": 173.15019850025286
+            },
+            {
+              "parameter": "log_CL_HEPATIC",
+              "loading": 0.9999999831114569
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V_TISSUE",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_MET",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V_MET",
+              "loading": 0.9999999999999999
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "omega_log_cholesky_0_0",
+              "loading": 1.0
+            }
+          ]
+        }
+      ],
+      "estimable_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_KA",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_RENAL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": 0.005808880806756245
+            },
+            {
+              "parameter": "log_CL_HEPATIC",
+              "loading": -1.0058088817408002
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V_PARENT",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_CL_HEPATIC",
+              "loading": -0.9999999999541137
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_K_BILIARY",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_K_GALLBLADDER",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_K_EHC",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_K_MET",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_MET",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V_MET",
+              "loading": -1.0000000000000002
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_SIGMA_ADD",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_SIGMA_MET",
+              "loading": 1.0
+            }
+          ]
+        }
+      ],
+      "record_counts": {
+        "censored": 1,
+        "dose": 12,
+        "excluded": 1,
+        "missing": 1,
+        "observed": 213
+      },
+      "contributions": [],
+      "contributions_unavailable": "population_laplace_nll_observed_hessian has no additive per-record decomposition (it is not a sum of independent record contributions); only the operator-level subspaces are reported",
+      "diagnostics": [
+        {
+          "code": "censoring_treated_as_observed",
+          "status": "warning",
+          "message": "1 censored record(s) contribute their observed-record information (the operator's stated design approximation)",
+          "context": {}
+        },
+        {
+          "code": "eigenvalue_near_threshold",
+          "status": "warning",
+          "message": "eigenvalue 9 (4.213e1) lies within 10% of the weak cutoff 4.212e1; its class is sensitive to the threshold",
+          "context": {}
+        }
+      ]
+    }
+  ],
+  "post_fit": {
+    "expected_design_at_start": {
+      "point": "package_values (pre-fit)",
+      "state": "locally_unidentifiable_under_design",
+      "numerical_rank": 10,
+      "null_dimension": 2,
+      "weak_dimension": 3,
+      "null_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_RENAL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V_PARENT",
+              "loading": 1.0000000000645217
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": 1.000000000076608
+            },
+            {
+              "parameter": "log_V_TISSUE",
+              "loading": 1.00000000012964
+            },
+            {
+              "parameter": "log_CL_HEPATIC",
+              "loading": 1.0000000000653493
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_MET",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V_MET",
+              "loading": 0.9999999999999999
+            }
+          ]
+        }
+      ]
+    },
+    "expected_design_at_fitted": {
+      "point": "fitted_values",
+      "state": "locally_unidentifiable_under_design",
+      "numerical_rank": 8,
+      "null_dimension": 4,
+      "weak_dimension": 1,
+      "null_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_RENAL",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": -172.15020245323393
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V_PARENT",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_Q_TISSUE",
+              "loading": 173.1502026103104
+            },
+            {
+              "parameter": "log_CL_HEPATIC",
+              "loading": 0.9999999815647498
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V_TISSUE",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_CL_MET",
+              "loading": 1.0
+            },
+            {
+              "parameter": "log_V_MET",
+              "loading": 0.9999999999999999
+            }
+          ]
+        }
+      ]
+    },
+    "comparison_note": "Both rows use the eta-zero expected FIM of the same design; the fitted-point realized-data operator above is a different object and need not agree with either.",
+    "displacement": [
+      {
+        "coordinate": "log_KA",
+        "start_chart": 1.1130639302247733,
+        "fitted_chart": 0.9233471674795724,
+        "chart_displacement": -0.189716762745201,
+        "start_natural": 3.0436697141658615,
+        "fitted_natural": 2.5177034772777835,
+        "boundary_running": false,
+        "deficient_component": -1.1774600565211325e-11
+      },
+      {
+        "coordinate": "log_CL_RENAL",
+        "start_chart": -0.4389051056530453,
+        "fitted_chart": 0.6333656903485322,
+        "chart_displacement": 1.0722707960015776,
+        "start_natural": 0.6447419590941252,
+        "fitted_natural": 1.8839406816760234,
+        "boundary_running": false,
+        "deficient_component": 0.397713523951246
+      },
+      {
+        "coordinate": "log_V_PARENT",
+        "start_chart": 3.1630899370396484,
+        "fitted_chart": 3.005099836344997,
+        "chart_displacement": -0.15799010069465114,
+        "start_natural": 23.643540225079395,
+        "fitted_natural": 20.188231514626104,
+        "boundary_running": false,
+        "deficient_component": 0.36628173036136547
+      },
+      {
+        "coordinate": "log_Q_TISSUE",
+        "start_chart": 0.5257895170742881,
+        "fitted_chart": -4.515001364047933,
+        "chart_displacement": -5.040790881122221,
+        "start_natural": 1.6917940215049028,
+        "fitted_natural": 0.010943590199239815,
+        "boundary_running": true,
+        "deficient_component": -5.044709304069196,
+        "flag": "ran to a boundary, and the fixed-effect displacement lies 99% inside the fitted point's null/weak subspace: the boundary run is consistent with the operator's resolved deficiency"
+      },
+      {
+        "coordinate": "log_V_TISSUE",
+        "start_chart": 3.8256206217094024,
+        "fitted_chart": 14.288203017409236,
+        "chart_displacement": 10.462582395699833,
+        "start_natural": 45.86125402580961,
+        "fitted_natural": 1604307.9173524478,
+        "boundary_running": true,
+        "deficient_component": 10.462582395147624,
+        "flag": "ran to a boundary, and the fixed-effect displacement lies 99% inside the fitted point's null/weak subspace: the boundary run is consistent with the operator's resolved deficiency"
+      },
+      {
+        "coordinate": "log_CL_HEPATIC",
+        "start_chart": 3.233839718176498,
+        "fitted_chart": 3.445917585098484,
+        "chart_displacement": 0.21207786692198605,
+        "start_natural": 25.37691032257354,
+        "fitted_natural": 31.372056775467637,
+        "boundary_running": false,
+        "deficient_component": 0.36628173141512405
+      },
+      {
+        "coordinate": "log_K_BILIARY",
+        "start_chart": -0.496373982209327,
+        "fitted_chart": -0.6316302256253651,
+        "chart_displacement": -0.1352562434160381,
+        "start_natural": 0.6087339428331723,
+        "fitted_natural": 0.5317242635380759,
+        "boundary_running": false,
+        "deficient_component": 5.842997589813644e-10
+      },
+      {
+        "coordinate": "log_K_GALLBLADDER",
+        "start_chart": -1.1320522862129907,
+        "fitted_chart": -1.1892592008205938,
+        "chart_displacement": -0.05720691460760308,
+        "start_natural": 0.3223709795470626,
+        "fitted_natural": 0.30444671442589283,
+        "boundary_running": false,
+        "deficient_component": -4.526471863704666e-9
+      },
+      {
+        "coordinate": "log_K_EHC",
+        "start_chart": -0.34346796028033333,
+        "fitted_chart": -0.1641630941408314,
+        "chart_displacement": 0.17930486613950192,
+        "start_natural": 0.7093062067523819,
+        "fitted_natural": 0.8486036083168881,
+        "boundary_running": false,
+        "deficient_component": 5.8680463180926054e-9
+      },
+      {
+        "coordinate": "log_K_MET",
+        "start_chart": -1.3713304678115932,
+        "fitted_chart": -1.2282616073653818,
+        "chart_displacement": 0.14306886044621137,
+        "start_natural": 0.2537691032257354,
+        "fitted_natural": 0.29280113885648135,
+        "boundary_running": false,
+        "deficient_component": -1.0516084317326444e-9
+      },
+      {
+        "coordinate": "log_CL_MET",
+        "start_chart": 1.5230355287153565,
+        "fitted_chart": 1.3748311418022974,
+        "chart_displacement": -0.14820438691305915,
+        "start_natural": 4.586125402580961,
+        "fitted_natural": 3.9544089321759266,
+        "boundary_running": false,
+        "deficient_component": 3.58711667435702e-12
+      },
+      {
+        "coordinate": "log_V_MET",
+        "start_chart": 2.87384307643066,
+        "fitted_chart": 3.0220474633427115,
+        "chart_displacement": 0.1482043869120515,
+        "start_natural": 17.704929018438854,
+        "fitted_natural": 20.533289832924403,
+        "boundary_running": false,
+        "deficient_component": -4.59478238818453e-12
+      }
+    ],
+    "displacement_alignment": 0.9933372728591545,
+    "endpoint_attribution": [
+      {
+        "class": "null",
+        "dimension": 4,
+        "total_projected_information": -1.4307229434740447e-11,
+        "by_endpoint": [
+          {
+            "key": "(non-observation record)",
+            "projected_information": 0.0,
+            "records": 12
+          },
+          {
+            "key": "DV_Metabolite",
+            "projected_information": -7.295485840714292e-14,
+            "records": 96
+          },
+          {
+            "key": "DV_Parent",
+            "projected_information": -7.781927159840553e-13,
+            "records": 120
+          }
+        ],
+        "by_record_state": [
+          {
+            "key": "censored",
+            "projected_information": 4.596672245547933e-16,
+            "records": 1
+          },
+          {
+            "key": "dose",
+            "projected_information": 0.0,
+            "records": 12
+          },
+          {
+            "key": "excluded",
+            "projected_information": 0.0,
+            "records": 1
+          },
+          {
+            "key": "missing",
+            "projected_information": 0.0,
+            "records": 1
+          },
+          {
+            "key": "observed",
+            "projected_information": -8.516072416157525e-13,
+            "records": 213
+          }
+        ],
+        "by_subject": [
+          {
+            "key": "subject-01",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-02",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-03",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-04",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-05",
+            "projected_information": -7.245517282414928e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-06",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-07",
+            "projected_information": -7.47931548621738e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-08",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-09",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-10",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-11",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          },
+          {
+            "key": "subject-12",
+            "projected_information": -7.038992467048743e-14,
+            "records": 19
+          }
+        ],
+        "by_time_window": []
+      }
+    ],
+    "attribution_note": "The observed Laplace Hessian has no additive per-record decomposition. Attribution uses the eta-zero expected information of the same design at the fitted point (an additive Gauss-Newton sum over records), projected onto the fixed-effect shadow of the fitted-point operator's null and weak subspaces. It says which endpoints carry information on those directions at the expected-design level, not what the observed Hessian itself attributes.",
+    "directional_probes": [
+      {
+        "direction_index": 14,
+        "class": "null",
+        "eigenvalue": -1.6895063006669679e-9,
+        "fixed_effect_direction": [
+          {
+            "parameter": "log_CL_RENAL",
+            "loading": -0.002834630577412968
+          },
+          {
+            "parameter": "log_V_PARENT",
+            "loading": 0.0014254444736532996
+          },
+          {
+            "parameter": "log_Q_TISSUE",
+            "loading": 0.7347981066915759
+          },
+          {
+            "parameter": "log_V_TISSUE",
+            "loading": 0.6782769666501837
+          },
+          {
+            "parameter": "log_CL_HEPATIC",
+            "loading": 0.0014254444370929492
+          }
+        ],
+        "points": [
+          {
+            "step": -2.0,
+            "status": "ok",
+            "objective_change": 0.019348718022314415
+          },
+          {
+            "step": -1.0,
+            "status": "ok",
+            "objective_change": 0.0018107877925643834
+          },
+          {
+            "step": 1.0,
+            "status": "ok",
+            "objective_change": 0.00479580187736417
+          },
+          {
+            "step": 2.0,
+            "status": "ok",
+            "objective_change": 0.13716321417476252
+          }
+        ]
+      },
+      {
+        "direction_index": 13,
+        "class": "null",
+        "eigenvalue": -1.1373434153244307e-9,
+        "fixed_effect_direction": [
+          {
+            "parameter": "log_CL_RENAL",
+            "loading": 0.5795796227334807
+          },
+          {
+            "parameter": "log_V_PARENT",
+            "loading": 0.5762323580299954
+          },
+          {
+            "parameter": "log_CL_HEPATIC",
+            "loading": 0.5762323580564362
+          }
+        ],
+        "points": [
+          {
+            "step": -2.0,
+            "status": "ok",
+            "objective_change": 0.04043210501741612
+          },
+          {
+            "step": -1.0,
+            "status": "ok",
+            "objective_change": 0.001627715637667393
+          },
+          {
+            "step": 1.0,
+            "status": "ok",
+            "objective_change": 0.0007576298170306472
+          },
+          {
+            "step": 2.0,
+            "status": "ok",
+            "objective_change": 0.00871397014495301
+          }
+        ]
+      },
+      {
+        "direction_index": 12,
+        "class": "null",
+        "eigenvalue": 0.0,
+        "fixed_effect_direction": [
+          {
+            "parameter": "log_CL_MET",
+            "loading": 0.7071067811865476
+          },
+          {
+            "parameter": "log_V_MET",
+            "loading": 0.7071067811865475
+          }
+        ],
+        "points": [
+          {
+            "step": -2.0,
+            "status": "ok",
+            "objective_change": 0.0
+          },
+          {
+            "step": -1.0,
+            "status": "ok",
+            "objective_change": 0.0
+          },
+          {
+            "step": 1.0,
+            "status": "ok",
+            "objective_change": 0.0
+          },
+          {
+            "step": 2.0,
+            "status": "ok",
+            "objective_change": 0.0
+          }
+        ]
+      }
+    ],
+    "limitations": [
+      "A local Hessian at one fitted point cannot exclude a separated alternative solution (for example a flip-flop pair): only the bounded alternative-solution probe, or a profile, can support such a claim, and neither proves that none exists.",
+      "The fitted-point operator is a realized-data quantity at one estimate; the pre-fit expected-design result is a different operator at a different point, so their disagreement is information, not an implementation error.",
+      "Bound contact is reported with the alignment of the displacement to the null/weak subspace; contact alone is not evidence of non-identifiability.",
+      "The directional objective probe is a slice along the fixed-effect components of a weak direction at the fitted values of every other parameter, not a profile that re-optimizes the others; use `mantra explore` for a profile."
+    ]
+  },
+  "random_effect_flags": [],
+  "diagnostics": [],
+  "limitations": [
+    "Every statement is local to the tested point(s) and to the operator population_laplace_nll_observed_hessian in the chart `log-positive (fixed effects, residual parameters); log-cholesky (Omega)`; rank is chart-invariant under a smooth non-singular reparameterization, while eigenvalues, condition numbers, loadings and the weak cutoff are chart- and scale-dependent.",
+    "A full-rank result at a point does not establish global uniqueness: two separated parameter points (for example a flip-flop pair) can each be locally regular. Only a bounded alternative-solution probe can flag that, and it is numerical evidence, not a proof that all alternatives were found.",
+    "This is not a structural identifiability theorem and does not use a continuous noise-free input/output analysis; it is not a finite-sample precision claim.",
+    "The null and weak cutoffs are declared calibration choices, not scientific constants, and their resolved absolute values are in each point's spectrum.",
+    "The bounded alternative-solution probe was not requested, so separated alternatives (for example a flip-flop pair) have not been searched for; a locally full-rank result does not address them.",
+    "Only one evaluation point was assessed, so no point-robustness audit exists: a rank result at one point can be a special-point artifact.",
+    "Where no additive per-record decomposition exists the report says so instead of attributing; operator-level subspaces are still reported."
+  ]
+}
