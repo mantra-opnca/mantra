@@ -200,6 +200,9 @@ pub fn minimize(
     })
 }
 
+/// A residual vector of the objective `sum_r residuals(x)_r^2`; an error is an infeasible point.
+pub type ResidualFn<'a> = dyn Fn(&[f64]) -> Result<Vec<f64>, String> + 'a;
+
 /// Largest Levenberg-Marquardt damping tried before a step is declared exhausted.
 const MAX_DAMPING: f64 = 1e12;
 /// A residual sum of squares at or below this is a zero-residual solution: the gradient there is
@@ -216,7 +219,7 @@ const ZERO_RESIDUAL: f64 = 1e-26;
 /// quasi-Newton line search does. As in [`minimize`], an objective error at a trial point is an
 /// infinitely bad step, and an error at the start point is returned.
 pub fn least_squares(
-    residuals: &dyn Fn(&[f64]) -> Result<Vec<f64>, String>,
+    residuals: &ResidualFn<'_>,
     x0: &[f64],
     bounds: &[(f64, f64)],
     settings: &MinimizeSettings,
