@@ -289,8 +289,9 @@ fn sub_matrix(
 fn occasion_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(occasion_fixed_information_at_zero_decomposition(model, population)?.0)
+    Ok(occasion_fixed_information_at_zero_decomposition(model, population, policy)?.0)
 }
 
 /// [`occasion_fixed_information_at_zero`], additionally capturing per-subject/per-record
@@ -302,6 +303,7 @@ fn occasion_fixed_information_at_zero(
 pub(crate) fn occasion_fixed_information_at_zero_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -320,6 +322,10 @@ pub(crate) fn occasion_fixed_information_at_zero_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
+        // Bind this subject's declared covariates, if the model reads any (a no-clone no-op
+        // otherwise): the occasion/group-aware sensitivity pass does not (issue #61).
+        let bound_plan = crate::subject_bound_plan(model, subject)?;
+        let model = &*bound_plan;
         let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
         let m = period_schedule
             .as_ref()
@@ -331,7 +337,7 @@ pub(crate) fn occasion_fixed_information_at_zero_decomposition(
             &schedule,
             period_schedule.as_ref(),
             &latent_zero,
-            RuntimePolicy::default().generic_ode_solver,
+            policy.generic_ode_solver,
         )?;
         let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
             .iter()
@@ -426,6 +432,10 @@ fixed-effect metric instead"
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
+        // Bind this subject's declared covariates, if the model reads any (a no-clone no-op
+        // otherwise): the occasion/group-aware sensitivity pass does not (issue #61).
+        let bound_plan = crate::subject_bound_plan(model, subject)?;
+        let model = &*bound_plan;
         let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
         let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
@@ -719,7 +729,7 @@ pub fn occasion_expected_information_blocks_cached(
     let pi_start = m_omega;
     let rho_start = m_omega + m_pi;
     let residual_start = m_omega + m_pi + m_rho;
-    let fixed = occasion_fixed_information_at_zero(model, population)?;
+    let fixed = occasion_fixed_information_at_zero(model, population, policy)?;
     let omega = sub_matrix(&values, 0, m_omega, 0, m_omega);
     let pi = sub_matrix(&values, pi_start, rho_start, pi_start, rho_start);
     let rho = sub_matrix(
@@ -1482,9 +1492,16 @@ test cannot distinguish the fix from the bug it targets"
         let population = period_synthetic_cohort(&truth, 8, 2);
         let policy = policy();
 
-        let at_zero = occasion_fixed_information_at_zero(&truth, &population).unwrap();
+        let at_zero =
+            occasion_fixed_information_at_zero(&truth, &population, &RuntimePolicy::default())
+                .unwrap();
         let (at_zero_decomposed, subjects, records) =
-            occasion_fixed_information_at_zero_decomposition(&truth, &population).unwrap();
+            occasion_fixed_information_at_zero_decomposition(
+                &truth,
+                &population,
+                &RuntimePolicy::default(),
+            )
+            .unwrap();
         assert_eq!(at_zero, at_zero_decomposed);
         assert_eq!(subjects.len(), population.subjects.len());
         assert!(!records.is_empty());

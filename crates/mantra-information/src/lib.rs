@@ -2013,6 +2013,52 @@ pub fn expected_information_residual_log_positive_metric_cached(
     )
 }
 
+/// The principal submatrix of `matrix` on `free`.
+fn principal_submatrix(matrix: &[Vec<f64>], free: &[usize]) -> Vec<Vec<f64>> {
+    free.iter()
+        .map(|&i| free.iter().map(|&j| matrix[i][j]).collect())
+        .collect()
+}
+
+/// Restricts a full-width fixed-effect decomposition to the plan's free fixed coordinates (a no-op
+/// when nothing is held).
+fn restrict_to_free_fixed(
+    model: &ExecutableModelPlan,
+    values: Vec<Vec<f64>>,
+    mut subjects: Vec<SubjectInformationContribution>,
+    mut records: Vec<RecordInformationContribution>,
+) -> (
+    Vec<Vec<f64>>,
+    Vec<SubjectInformationContribution>,
+    Vec<RecordInformationContribution>,
+) {
+    if model.held_fixed_parameter_ids.is_empty() {
+        return (values, subjects, records);
+    }
+    let free = model.free_fixed_indices();
+    for subject in &mut subjects {
+        subject.values = principal_submatrix(&subject.values, &free);
+    }
+    for record in &mut records {
+        record.values = principal_submatrix(&record.values, &free);
+    }
+    (principal_submatrix(&values, &free), subjects, records)
+}
+
+/// The plan with `subject`'s declared covariates bound, borrowing `model` when it reads none
+/// (the same no-clone fast path `bind_subject_covariates` takes).
+pub(crate) fn subject_bound_plan<'a>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<std::borrow::Cow<'a, ExecutableModelPlan>> {
+    Ok(
+        match mantra_engine::covariates::bind_subject_covariates(model, subject)? {
+            Some(bound) => std::borrow::Cow::Owned(bound),
+            None => std::borrow::Cow::Borrowed(model),
+        },
+    )
+}
+
 /// Dispatches [`InformationKind::FixedEffectExpectedFimAtLatentZero`]/
 /// [`InformationKind::FixedEffectConditionalGaussNewtonLatentModes`] on the compiled plan's own
 /// occasion/group shape (issue #81 axis 1 item C, phase C-xiv): occasion/period-only, a single
@@ -2047,7 +2093,7 @@ fn fixed_effect_expected_fim_decomposition(
                 )?
             } else {
                 occasion_information::occasion_fixed_information_at_zero_decomposition(
-                    model, population,
+                    model, population, policy,
                 )?
             }
         }
@@ -2064,7 +2110,7 @@ fn fixed_effect_expected_fim_decomposition(
                     )?
                 } else {
                     group_information::group_fixed_information_at_zero_decomposition(
-                        model, population,
+                        model, population, policy,
                     )?
                 }
             } else if at_conditional_modes {
@@ -2073,7 +2119,7 @@ fn fixed_effect_expected_fim_decomposition(
                 )?
             } else {
                 group_chain_information::group_chain_fixed_information_at_zero_decomposition(
-                    model, population,
+                    model, population, policy,
                 )?
             }
         }
@@ -2084,11 +2130,16 @@ fn fixed_effect_expected_fim_decomposition(
                 )?
             } else {
                 group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
-                    model, population,
+                    model, population, policy,
                 )?
             }
         }
     };
+    // The per-family blocks are sized by every declared fixed parameter, held or not (their
+    // fitter callers index them that way). The screen is over the *free* coordinates: each
+    // block is a pure per-record Gauss-Newton outer product, so restricting values, subject and
+    // record attributions to the free indices is exact (issue #61).
+    let (values, subjects, records) = restrict_to_free_fixed(model, values, subjects, records);
     let kind = if at_conditional_modes {
         InformationKind::FixedEffectConditionalGaussNewtonLatentModes
     } else {
@@ -2107,8 +2158,8 @@ fn fixed_effect_expected_fim_decomposition(
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind,
-            parameters: parameter_names(model),
-            chart: model.fixed_chart_description(),
+            parameters: model.free_fixed_coordinate_labels(),
+            chart: model.free_fixed_chart_description(),
             expectation: "continuous observation model, occasion/group-aware".into(),
             random_effect_treatment: random_effect_treatment.into(),
             observation_model: observation_model_label(model),
@@ -3824,6 +3875,7 @@ mod tests {
             let direct = occasion_information::occasion_fixed_information_at_zero_decomposition(
                 &model,
                 &population,
+                &RuntimePolicy::default(),
             )
             .unwrap()
             .0;
@@ -3872,6 +3924,7 @@ mod tests {
                 group_chain_information::group_chain_fixed_information_at_zero_decomposition(
                     &model,
                     &population,
+                    &RuntimePolicy::default(),
                 )
                 .unwrap()
                 .0;
@@ -3893,6 +3946,7 @@ mod tests {
                 group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
                     &model,
                     &population,
+                    &RuntimePolicy::default(),
                 )
                 .unwrap()
                 .0;

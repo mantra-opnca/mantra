@@ -211,8 +211,9 @@ fn group_linearization_at_conditional_mode(
 pub fn group_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(group_fixed_information_at_zero_decomposition(model, population)?.0)
+    Ok(group_fixed_information_at_zero_decomposition(model, population, policy)?.0)
 }
 
 /// [`group_fixed_information_at_zero`], additionally capturing per-subject/per-record attribution
@@ -226,6 +227,7 @@ pub fn group_fixed_information_at_zero(
 pub(crate) fn group_fixed_information_at_zero_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -241,12 +243,16 @@ pub(crate) fn group_fixed_information_at_zero_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
+        // Bind this subject's declared covariates, if the model reads any (a no-clone no-op
+        // otherwise): the occasion/group-aware sensitivity pass does not (issue #61).
+        let bound_plan = crate::subject_bound_plan(model, subject)?;
+        let model = &*bound_plan;
         let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
             model,
             subject,
             &zero_eta,
             &zero_group,
-            RuntimePolicy::default().generic_ode_solver,
+            policy.generic_ode_solver,
         )?;
         let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
             .iter()
@@ -648,7 +654,7 @@ pub fn group_expected_information_blocks_cached(
 
     let sigma_group_start = m_omega;
     let residual_start = m_omega + m_sigma_group;
-    let fixed = group_fixed_information_at_zero(model, population)?;
+    let fixed = group_fixed_information_at_zero(model, population, policy)?;
     let omega = sub_matrix(&values, 0, m_omega, 0, m_omega);
     let sigma_group = sub_matrix(
         &values,
@@ -1226,7 +1232,9 @@ mod tests {
     fn fixed_information_at_conditional_modes_differs_from_at_zero_for_informative_data() {
         let (model, population) = fixture(0.04, 4);
         let policy = policy();
-        let at_zero = group_fixed_information_at_zero(&model, &population).unwrap();
+        let at_zero =
+            group_fixed_information_at_zero(&model, &population, &RuntimePolicy::default())
+                .unwrap();
         let at_modes =
             group_fixed_information_at_conditional_modes(&model, &population, &policy, None)
                 .unwrap();
@@ -1268,9 +1276,16 @@ mod tests {
         let (model, population) = fixture(0.04, 4);
         let policy = policy();
 
-        let at_zero = group_fixed_information_at_zero(&model, &population).unwrap();
+        let at_zero =
+            group_fixed_information_at_zero(&model, &population, &RuntimePolicy::default())
+                .unwrap();
         let (at_zero_decomposed, subjects, records) =
-            group_fixed_information_at_zero_decomposition(&model, &population).unwrap();
+            group_fixed_information_at_zero_decomposition(
+                &model,
+                &population,
+                &RuntimePolicy::default(),
+            )
+            .unwrap();
         assert_eq!(at_zero, at_zero_decomposed);
         assert_eq!(subjects.len(), population.subjects.len());
         assert!(!records.is_empty());
