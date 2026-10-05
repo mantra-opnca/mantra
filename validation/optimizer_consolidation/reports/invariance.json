@@ -1,17 +1,13 @@
 {
  "issue": 231,
- "baseline": "a6bbc88d741975c4adfde27da45c3672a756c2ef",
- "head": "a6bbc88d741975c4adfde27da45c3672a756c2ef",
+ "baseline": "ef2009c4804abf190906db727112541a3c175345",
+ "head": "ef2009c4804abf190906db727112541a3c175345",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 255,
- "identical": 254,
- "expected_differences": [
-  "uncertainty/group-chain/connection-aware"
- ],
- "expected_patterns": [
-  "uncertainty/group-chain/connection-aware"
- ],
+ "identical": 255,
+ "expected_differences": [],
+ "expected_patterns": [],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
@@ -1009,7 +1005,7 @@
    "new": "b09d3b0049778aa17802364cd324ec603f811795938276d48267c310b3cb5a55"
   },
   "uncertainty/group-chain/connection-aware": {
-   "baseline": "d2bcd2d191eb717190a097dfd97910f68f4c8dd5409f70891f0e280cba0b82b0",
+   "baseline": "a2e44d908fb59e9f761447b446f20444e5113f35c4f21a9eaedd6f5da1c66d42",
    "new": "a2e44d908fb59e9f761447b446f20444e5113f35c4f21a9eaedd6f5da1c66d42"
   },
   "uncertainty/group-occasion/affine": {

@@ -1,0 +1,280 @@
+//! What a finished fit reports about boundaries, damping and failed subjects.
+
+use super::support::*;
+use crate::*;
+use mantra_model::RuntimePolicy;
+use mantra_types::MantraError;
+
+#[test]
+fn omega_uncertainty_is_reported_on_the_natural_variance_covariance_scale() {
+    let model = perturbed_initial_model();
+    let population = truth_population();
+    let uncertainty = omega_uncertainty(&model, &population, &RuntimePolicy::default()).unwrap();
+    assert_eq!(uncertainty.len(), 3);
+    assert_eq!(uncertainty[0].parameter, "omega_variance[ETA_CL]");
+    assert_eq!(uncertainty[1].parameter, "omega_covariance[ETA_V,ETA_CL]");
+    assert_eq!(uncertainty[2].parameter, "omega_variance[ETA_V]");
+    assert!((uncertainty[0].estimate - model.omega[0][0]).abs() < 1e-14);
+    assert!((uncertainty[1].estimate - model.omega[1][0]).abs() < 1e-14);
+    assert!((uncertainty[2].estimate - model.omega[1][1]).abs() < 1e-14);
+    assert!(uncertainty.iter().all(|item| item.standard_error > 0.0));
+    assert_eq!(uncertainty[1].relative_standard_error_percent, None);
+    assert!(uncertainty.iter().all(|item| {
+        item.provenance.objective == "LaplaceContinuous"
+            && item.provenance.information_kind == "population observed Hessian"
+            && item.provenance.source_chart.contains("log-Cholesky")
+            && item.provenance.random_effect_treatment.contains("profiled")
+            && item.provenance.approximation.contains("cross-coordinate")
+            && item.provenance.report_scale.contains("natural Omega")
+            && item.provenance.transformation.contains("Omega = L L^T")
+    }));
+}
+
+#[test]
+fn boundary_diagnostics_flag_near_singular_omega_and_collapsed_residual() {
+    let model = iv_model(TRUTH_CL, TRUTH_V, [[0.05, 0.0499], [0.0499, 0.05]], 1e-8);
+    let diagnostics = boundary_diagnostics(&model, &converged_population_evaluation()).unwrap();
+    assert!(diagnostics
+        .iter()
+        .any(|line| line.contains("near-boundary IIV correlation")));
+    assert!(diagnostics
+        .iter()
+        .any(|line| line.contains("collapsed toward zero")));
+}
+
+#[test]
+fn boundary_diagnostics_are_silent_for_a_well_conditioned_omega() {
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let diagnostics = boundary_diagnostics(&model, &converged_population_evaluation()).unwrap();
+    assert!(
+        diagnostics.is_empty(),
+        "expected no boundary diagnostics, got {diagnostics:?}"
+    );
+}
+
+#[test]
+fn boundary_diagnostics_flag_unconverged_conditional_modes() {
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let mut evaluation = converged_population_evaluation();
+    evaluation.failed_subjects = 2;
+    let diagnostics = boundary_diagnostics(&model, &evaluation).unwrap();
+    assert!(diagnostics
+        .iter()
+        .any(|line| line.contains("did not converge at the fitted point")));
+}
+
+/// Issue #154: an unconverged conditional-mode solve inside an *intermediate* outer-iteration
+/// gradient/Hessian evaluation (as opposed to the final reported point, which
+/// `boundary_diagnostics_flag_unconverged_conditional_modes` above already covers) must also
+/// surface in `FitResult.boundary_diagnostics`, not be silently absorbed into the step
+/// direction with no trace. `eta_max_iterations: 1` forces genuine non-convergence throughout
+/// the run.
+#[test]
+fn fit_result_flags_unconverged_closure_subjects_seen_during_optimization() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        eta_max_iterations: 1,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        result.boundary_diagnostics.iter().any(|line| line.contains(
+            "unconverged conditional-mode solve during an \
+                 intermediate gradient/Hessian evaluation"
+        )),
+        "expected an intermediate-evaluation unconverged-closure diagnostic, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+#[test]
+fn fit_result_omits_unconverged_closure_diagnostic_on_a_normal_run() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("intermediate gradient/Hessian evaluation")),
+        "did not expect an intermediate-evaluation unconverged-closure diagnostic, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+/// Issue #143's damped Cholesky fallback (`crates/mantra-model`'s `cholesky_with_damping_floor`,
+/// exercised directly by `mantra-model`'s own unit tests) must not spuriously report damping
+/// on a normal, well-conditioned run — mirrors the unconverged-closure control test above.
+#[test]
+fn fit_result_omits_damped_closure_diagnostic_on_a_normal_run() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("required damping to keep the joint eta-Hessian")),
+        "did not expect a damped-closure diagnostic on a well-conditioned run, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+/// Issue #155's damped Cholesky fallback for `variance_component_information_contribution`
+/// (exercised via `omega_expected_information_metric`/`residual_expected_information_metric`,
+/// which `fit_fisher`'s and `assemble_metric`'s per-outer-iteration metric assembly both call)
+/// must not spuriously report damping on a normal, well-conditioned run — mirrors the
+/// closure-level control test above.
+#[test]
+fn fit_result_omits_damped_metric_diagnostic_on_a_normal_run() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("expected-information metric")),
+        "did not expect a damped-metric diagnostic on a well-conditioned run, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+#[test]
+fn fit_result_flags_failed_closure_subjects_seen_during_optimization() {
+    use mantra_model::UnidentifiableEtaPolicy;
+
+    let population = low_fisher_info_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        capture_subject_failures: true,
+        retry_captured_subjects: false,
+        unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+        identifiability_threshold: 20.0,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 5,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("failed evaluation entirely")),
+        "expected a failed-closure-subject diagnostic, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+#[test]
+fn fit_result_omits_failed_closure_diagnostic_on_a_normal_run() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        !result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("failed evaluation entirely")),
+        "did not expect a failed-closure diagnostic on a well-conditioned run, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+/// Consumption-gap half of issue #157: `PopulationLaplaceAdjointGradient.failed_subjects` was
+/// already computed (issue #154's own scaffolding) but never read by the `ImplicitAdjoint`
+/// backend branch of `full_gradient` until now.
+#[test]
+fn fit_result_flags_failed_closure_subjects_via_implicit_adjoint_backend() {
+    use mantra_model::{LaplaceGradientBackend, UnidentifiableEtaPolicy};
+
+    let population = low_fisher_info_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        capture_subject_failures: true,
+        retry_captured_subjects: false,
+        unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+        identifiability_threshold: 20.0,
+        laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 5,
+        ..FitConfig::default()
+    };
+    let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+    assert!(
+        result
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("failed evaluation entirely")),
+        "expected a failed-closure-subject diagnostic via the ImplicitAdjoint backend, got {:?}",
+        result.boundary_diagnostics
+    );
+}
+
+/// Issue #200: `rejection_detail` is additive on the wire (an older trace without it still
+/// loads, and an iteration without a failure does not serialize the key) and bounded.
+#[test]
+fn rejection_detail_is_optional_on_the_wire_and_truncated() {
+    let old: FitIteration = serde_json::from_str(
+        r#"{"iteration":0,"objective":1.0,"gradient_norm":2.0,"step":0.0,
+            "rejection_reason":"candidate-evaluation-error"}"#,
+    )
+    .unwrap();
+    assert_eq!(old.rejection_detail, None);
+    assert!(!serde_json::to_string(&old)
+        .unwrap()
+        .contains("rejection_detail"));
+
+    let long = MantraError::Numerical("x".repeat(1000));
+    let detail = rejection_detail(&long);
+    assert_eq!(detail.chars().count(), REJECTION_DETAIL_MAX_CHARS + 3);
+    assert!(detail.ends_with("..."));
+    let multibyte = MantraError::Numerical("é".repeat(1000));
+    assert!(rejection_detail(&multibyte).ends_with("..."));
+    assert_eq!(
+        rejection_detail(&MantraError::Numerical("short".into())),
+        "numerical failure: short"
+    );
+}

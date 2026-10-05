@@ -1,0 +1,163 @@
+//! What a population fit returns: the fitted model, the trace, and the diagnostics.
+
+use crate::*;
+use mantra_engine::{PopulationDiagnostics, PopulationEvaluation};
+use mantra_model::{LaplaceGradientBackend, ScientificModel};
+use mantra_types::MantraError;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FitIteration {
+    pub iteration: usize,
+    pub objective: f64,
+    pub gradient_norm: f64,
+    pub step: f64,
+    /// Present only for optimizers that maintain an adaptive trust-region radius distinct from
+    /// the accepted step length (`OptimizerKind::Rtr`); `None` for line-search-based optimizers
+    /// where `step` already fully characterizes the move attempted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trust_region_radius: Option<f64>,
+    /// Why this iteration did not accept a step (`step == 0.0`), or `None` when a step was
+    /// accepted. Added for issue #115: distinguishes "genuinely stuck" from "already converged"
+    /// from "a subject failed to evaluate at the candidate point" from "the candidate model
+    /// itself failed to construct/evaluate" — cases previously indistinguishable in the trace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection_reason: Option<IterationRejectionReason>,
+    /// `Some(true)`/`Some(false)` for `OptimizerKind::Rtr` iterations that attempted a step:
+    /// whether this iteration used the curvature-disagreement Cauchy-point fallback (issue #144)
+    /// instead of the full Steihaug-Toint tCG subproblem, because the Rayleigh quotient of
+    /// `G^{-1} H_euc` along the steepest-descent direction signaled that G and H_euc disagree
+    /// sharply. `None` for other optimizers and for iterations where no step was attempted (e.g.
+    /// already converged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_curvature_fallback: Option<bool>,
+    /// The (truncated) error behind a candidate that failed to build or evaluate: which stage
+    /// failed and why. Issue #200: [`IterationRejectionReason::CandidateEvaluationError`] alone
+    /// could not tell a coordinate overflow from a non-finite subject evaluation. `None` for an
+    /// iteration that accepted a step or whose candidate evaluated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection_detail: Option<String>,
+    /// Evaluations performed since the previous trace entry (or since the fit started, for the
+    /// first): objective/trial/gradient/metric counts from `mantra_engine::eval_counts`. Issue
+    /// #42: bookkeeping only, deterministic and independent of the rayon thread count.
+    #[serde(
+        default,
+        skip_serializing_if = "mantra_engine::eval_counts::EvalCounts::is_zero"
+    )]
+    pub evaluations: mantra_engine::eval_counts::EvalCounts,
+}
+
+/// Longest `FitIteration::rejection_detail` kept, in characters.
+pub(crate) const REJECTION_DETAIL_MAX_CHARS: usize = 300;
+
+pub(crate) fn rejection_detail(error: &MantraError) -> String {
+    let message = error.to_string();
+    match message.char_indices().nth(REJECTION_DETAIL_MAX_CHARS) {
+        Some((end, _)) => format!("{}...", &message[..end]),
+        None => message,
+    }
+}
+
+/// Why an `OptimizerKind::Rtr` iteration did not accept a step. See [`FitIteration::rejection_reason`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum IterationRejectionReason {
+    /// The trust-region agreement ratio `rho` was too low (`<= 1e-4`) to accept the step.
+    PoorModelAgreement,
+    /// A subject that evaluated successfully at the current iterate failed to evaluate at the
+    /// candidate point, so the step was rejected regardless of the agreement ratio.
+    SubjectEvaluationDropout,
+    /// `fit_joint_simultaneous_experimental`'s per-subject safeguard (issue #21 round 5): the
+    /// aggregate agreement ratio looked fine, but the candidate left one subject's own eta gradient
+    /// norm above its ceiling and no smaller than it already was, so the step was rejected
+    /// regardless of the aggregate ratio.
+    SubjectStepDisagreement,
+    /// The candidate model itself failed to construct or evaluate.
+    CandidateEvaluationError,
+    /// The gradient norm was already below tolerance when this (synthetic, trailing) iteration
+    /// was recorded.
+    AlreadyConverged,
+    /// The trust-region radius collapsed to its floor with no accepted step and no radius resets
+    /// remaining — a genuine terminal stall, distinct from ordinary convergence.
+    TrustRegionCollapsed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FitResult {
+    pub optimizer: String,
+    pub metric: String,
+    pub model: ScientificModel,
+    pub objective: f64,
+    pub converged: bool,
+    pub iterations: Vec<FitIteration>,
+    /// Populated by an uncertainty orchestration layer. The CLI `fit` command adds the default
+    /// geometric covariance/SE/RSE report; optional draws and dOFV assessment remain explicit.
+    #[serde(default)]
+    pub uncertainty: Option<uncertainty::ParameterUncertaintyReport>,
+    pub boundary_diagnostics: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<PopulationDiagnostics>,
+    pub population_evaluation: PopulationEvaluation,
+    /// Which parameters/random-effect groups this fit held at their declared value (issue #199),
+    /// reconstructed from `initial`'s own held annotations
+    /// (`ExecutableModelPlan::held_parameter_request`) — `None` for an ordinary fit with nothing
+    /// held. Reported explicitly, not folded into `boundary_diagnostics`'s free text, and reused
+    /// as-is by `mantra uncertainty` (via `estimate_parameter_uncertainty`) to re-apply the same
+    /// holding to the fitted model before building its own metric field — `fit.model` itself
+    /// (`ScientificModel`) never carries a held annotation; only the sidecar request does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// The concrete gradient backend `fit_with_optimizer` ran with after resolving
+    /// `LaplaceGradientBackend::Auto` (issue #253); `None` when the optimizer was entered
+    /// directly rather than through `fit_with_optimizer`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laplace_gradient_backend: Option<LaplaceGradientBackend>,
+    /// The outer line search stopped because no further step could be told apart from
+    /// `generic_ode` solver error (issue #254); `converged` is then `true` and
+    /// `boundary_diagnostics` says so. Always `false` off `generic_ode`, whose objective has no
+    /// numerical floor, and omitted from the serialized result then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped_at_noise_floor: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct LegacyParameterUncertainty {
+    pub parameter: String,
+    pub estimate: f64,
+    pub standard_error: f64,
+    pub relative_standard_error_percent: Option<f64>,
+    pub provenance: LegacyUncertaintyProvenance,
+}
+
+/// Declares the statistical target, coordinate system, random-effect handling, and numerical
+/// approximation behind a reported standard error. These fields are deliberately structured:
+/// an uncertainty value without this context is not a scientifically portable quantity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct LegacyUncertaintyProvenance {
+    pub information_kind: String,
+    pub objective: String,
+    pub source_chart: String,
+    pub random_effect_treatment: String,
+    pub approximation: String,
+    pub report_scale: String,
+    pub transformation: String,
+}
+
+#[allow(dead_code)]
+pub(crate) fn observed_uncertainty_provenance(
+    source_chart: &str,
+    approximation: &str,
+    report_scale: &str,
+    transformation: &str,
+) -> LegacyUncertaintyProvenance {
+    LegacyUncertaintyProvenance {
+        information_kind: "population observed Hessian".into(),
+        objective: "LaplaceContinuous".into(),
+        source_chart: source_chart.into(),
+        random_effect_treatment:
+            "conditional eta modes profiled per subject; Laplace log-determinant included".into(),
+        approximation: approximation.into(),
+        report_scale: report_scale.into(),
+        transformation: transformation.into(),
+    }
+}

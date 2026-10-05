@@ -1,0 +1,247 @@
+//! Held parameters stay at their declared values while the rest of the fit proceeds.
+
+use super::support::*;
+use crate::*;
+use mantra_model::load_model_package;
+use mantra_model::RuntimePolicy;
+use mantra_types::MantraError;
+
+/// Issues #199/#210: every `OptimizerKind`, including `JointSimultaneous`, must reach a
+/// held-nonzero Omega declaration end to end through the exact population closure: the held
+/// cell stays byte-identical to its declared value at the fitted result, and the free
+/// parameters (CL, V, which start perturbed) still converge materially closer to the
+/// generative truth. A plausible wrong implementation that silently misaligned the closure's
+/// reduced theta-space output (rather than genuinely restricting to it) would either panic on
+/// a dimension mismatch or move the held cell away from its declared value; neither happens
+/// here. Note `JointSimultaneous`'s production config fixes `LogDetCurvature::Secant`, so this
+/// loop only exercises `subject_half_logdet_and_gradient_at`'s free-coordinate path — the
+/// `LogDetCurvature::Exact` (Hessian/jet) path is covered separately in
+/// `joint_simultaneous::tests`.
+#[test]
+fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_optimizer() {
+    let initial = perturbed_initial_model_with_held_eta_cl();
+    let held_variance = initial.model.random_effects[0].covariance[0][0];
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 40,
+        ..FitConfig::default()
+    };
+    let perturbed_cl = initial
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "CL")
+        .unwrap()
+        .value;
+    let perturbed_v = initial
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "V")
+        .unwrap()
+        .value;
+
+    for optimizer in OptimizerKind::ALL {
+        let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+            .unwrap_or_else(|error| {
+                panic!("optimizer {optimizer:?} must accept a held-nonzero declaration: {error}")
+            });
+
+        let omega = &result.model.random_effects[0].covariance;
+        assert_eq!(
+            omega[0][0], held_variance,
+            "optimizer {optimizer:?} must leave the held ETA_CL variance byte-identical"
+        );
+        assert_eq!(
+            omega[0][1], 0.0,
+            "optimizer {optimizer:?} must leave the held cross-covariance byte-identical"
+        );
+        assert_eq!(
+            omega[1][0], 0.0,
+            "optimizer {optimizer:?} must leave the held cross-covariance byte-identical"
+        );
+
+        let fitted_cl = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        let fitted_v = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+        assert!(
+            (fitted_cl - TRUTH_CL).abs() < (perturbed_cl - TRUTH_CL).abs(),
+            "optimizer {optimizer:?}: fitted CL {fitted_cl} must move closer to truth {TRUTH_CL} than the perturbed start {perturbed_cl}"
+        );
+        assert!(
+            (fitted_v - TRUTH_V).abs() < (perturbed_v - TRUTH_V).abs(),
+            "optimizer {optimizer:?}: fitted V {fitted_v} must move closer to truth {TRUTH_V} than the perturbed start {perturbed_v}"
+        );
+    }
+}
+
+/// Issue #210 narrowed `JointSimultaneous`'s held-parameter guard from "reject any held
+/// declaration" to "reject only a held-zero Omega group" — the same population-fitting-wide
+/// boundary every optimizer shares (the deterministic-boundary engine support is
+/// one-compartment-kernel-only). This must still fail, with the held-zero message, not the
+/// old blanket `reject_any_held` "issue #199" message.
+#[test]
+fn joint_simultaneous_still_rejects_a_held_zero_omega_group() {
+    let mut initial = perturbed_initial_model();
+    initial.model.random_effects[0].covariance[0][0] = 0.0;
+    let block_id = initial.model.random_effects[0].id.clone();
+    let eta_cl_id = initial.model.random_effects[0].effects[0].clone();
+    let request = mantra_model::held::HeldParameterRequest::new(vec![
+        mantra_model::held::HeldTarget::RandomEffectGroup {
+            block: block_id,
+            effects: vec![eta_cl_id],
+        },
+    ]);
+    let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+    let initial = initial.with_held_parameters(&held).unwrap();
+
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig::default();
+    let error = fit_with_optimizer(
+        OptimizerKind::JointSimultaneous,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, MantraError::Unsupported(message) if message.contains("held-zero (deterministic) Omega group")),
+        "JointSimultaneous must reject a held-zero Omega group cleanly: {error}"
+    );
+}
+
+/// Issue #199's own headline example: hold a *structural* parameter (CL) at its declared
+/// value while V and the residual/Omega blocks fit around it — the primary motivating use
+/// case ("fix KA while fitting CL/V/IIV covariance/residual error"), as opposed to the
+/// previous test's Omega-group case. Uses the default `Rtr` optimizer.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn holding_a_structural_parameter_converges_the_remaining_free_parameters() {
+    let initial = perturbed_initial_model();
+    let cl_id = initial
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "CL")
+        .unwrap()
+        .id
+        .clone();
+    let held_cl_value = initial
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "CL")
+        .unwrap()
+        .value;
+    let request = mantra_model::held::HeldParameterRequest::new(vec![
+        mantra_model::held::HeldTarget::Parameter { id: cl_id },
+    ]);
+    let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+    let initial = initial.with_held_parameters(&held).unwrap();
+
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 40,
+        ..FitConfig::default()
+    };
+    let perturbed_v = initial
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "V")
+        .unwrap()
+        .value;
+
+    let result =
+        fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config).unwrap();
+
+    let fitted_cl = result
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "CL")
+        .unwrap()
+        .value;
+    assert_eq!(
+        fitted_cl, held_cl_value,
+        "held CL must stay byte-identical to its declared value throughout the fit"
+    );
+    let fitted_v = result
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "V")
+        .unwrap()
+        .value;
+    assert!(
+        (fitted_v - TRUTH_V).abs() < (perturbed_v - TRUTH_V).abs(),
+        "fitted V {fitted_v} must move closer to truth {TRUTH_V} than the perturbed start {perturbed_v} while CL stays held"
+    );
+}
+
+/// Issue #81 Stage 2a phase 5f: a held Rho coordinate is excluded from the chart exactly
+/// like a held Pi coordinate is — `read_coordinates`/`apply_coordinates` round-trip only the
+/// free period effect, and the held one stays exactly at its declared value, never moved by
+/// `apply_coordinates`.
+#[test]
+fn a_held_rho_coordinate_is_excluded_from_the_chart_and_stays_at_its_declared_value() {
+    let iov = load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let mut value = serde_json::to_value(&iov.model).unwrap();
+    value["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "IOP",
+            "effects": ["KAPPA_PERIOD1", "KAPPA_PERIOD2"],
+            "covariance": [[0.05, 0.0], [0.0, 0.07]],
+            "level": {"period": {
+                "trigger": {"kind": "dose"},
+                "sharing": {"mode": "independent"},
+                "before_first_boundary": "own_occasion"
+            }}
+        }));
+    let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+    let period_plan = period_model.compile().unwrap();
+    let request = mantra_model::held::HeldParameterRequest::new(vec![
+        mantra_model::held::HeldTarget::RandomEffectGroup {
+            block: mantra_types::SemanticId("IOP".into()),
+            effects: vec![mantra_types::SemanticId("KAPPA_PERIOD1".into())],
+        },
+    ]);
+    let held = mantra_model::held::resolve_held_parameters(&period_model, &request).unwrap();
+    let held_plan = period_plan.with_held_parameters(&held).unwrap();
+    assert_eq!(held_plan.rho_free_dimension(), 1);
+
+    let coordinates = read_coordinates(&held_plan).unwrap();
+    assert_eq!(coordinates.rho().len(), 1);
+    let mut moved = coordinates.clone();
+    moved.block_mut(ParameterBlockKind::Rho)[0] += 0.3;
+    let applied = apply_coordinates(&held_plan, &moved).unwrap();
+    let applied_rho = &applied.period_block.as_ref().unwrap().rho;
+    let declared_rho = &held_plan.period_block.as_ref().unwrap().rho;
+    // KAPPA_PERIOD1 (index 0) is held: exactly its declared value, untouched by the move.
+    assert_eq!(applied_rho[0][0], declared_rho[0][0]);
+    // KAPPA_PERIOD2 (index 1) is free: moved by the chart.
+    assert!((applied_rho[1][1] - declared_rho[1][1] * (0.6_f64).exp()).abs() < 1e-9);
+}

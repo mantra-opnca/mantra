@@ -1,0 +1,190 @@
+//! What a population fit is configured with: the iteration budget and tolerances, and which
+//! operator supplies the fixed-effect block of a Fisher-type metric.
+
+use mantra_model::cholesky;
+use mantra_types::{MantraError, Result};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FitConfig {
+    pub max_iterations: usize,
+    pub gradient_tolerance: f64,
+    pub initial_step: f64,
+    pub objective_tolerance: f64,
+    pub metric_ridge: f64,
+    pub finite_difference_step: f64,
+    /// Objective-plateau convergence (`diff <= objective_tolerance * (1 + |obj|)`) may only set
+    /// `converged = true` if the gradient norm at that point is also below
+    /// `gradient_tolerance * plateau_gradient_multiplier` — a looser sanity bound than the
+    /// primary stationarity certificate (`gradient_norm < gradient_tolerance`), not a second
+    /// exact-stationarity claim. Issue #114: without this, a heavily Armijo-backtracked tiny
+    /// step can trip the plateau branch with a genuinely large gradient in a poorly
+    /// preconditioned direction.
+    pub plateau_gradient_multiplier: f64,
+    /// Which operator supplies the fixed-effect block of the Fisher-type metric
+    /// (`NaturalGradient`, `Fisher`, `Rbfgs`, `Rtr` only; issue #190). The default `Auto` is every
+    /// prior release's eta=0 behavior, bit for bit, on any model whose eta=0 fixed block has full
+    /// numerical rank (`validation/random_effect_transforms/metric_degeneracy/README.md` §3.5), and
+    /// switches to conditional Gauss-Newton only where it does not. A non-default value is
+    /// rejected (not silently ignored) for any optimizer without that metric block.
+    #[serde(default, skip_serializing_if = "FixedEffectMetric::is_default")]
+    pub fixed_effect_metric: FixedEffectMetric,
+}
+
+impl Default for FitConfig {
+    fn default() -> Self {
+        Self {
+            max_iterations: 30,
+            gradient_tolerance: 1e-5,
+            initial_step: 1.0,
+            objective_tolerance: 1e-4,
+            metric_ridge: 1e-6,
+            finite_difference_step: 1e-4,
+            plateau_gradient_multiplier: 100.0,
+            fixed_effect_metric: FixedEffectMetric::default(),
+        }
+    }
+}
+
+/// The fixed-effect block of the block-diagonal Fisher-type metric (issue #190).
+///
+/// `EtaZeroExpected` (`individual_expected_fim_at_eta_zero`) linearizes every subject at eta=0.
+/// That point is structurally blind to any fixed parameter that acts only through the
+/// random-effect distribution: a declared `random_effect_transforms` shape parameter has an
+/// exactly-zero row there (`box_cox`, `heavy_tail`, `heavy_tail_t_dist`, `tukey_gh` are all the
+/// identity-at-zero map `T(0) = 0` for every shape value) or one exactly collinear with the
+/// typical value (`shash`, whose shape parameters only shift `T(0)`). The ridge then turns that
+/// null direction into a ~`1/metric_ridge` inverse-metric blow-up. See
+/// `validation/random_effect_transforms/metric_degeneracy/README.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FixedEffectMetric {
+    /// `individual_expected_fim_at_eta_zero` for every iteration — every release before issue
+    /// #190's gate decision, unconditionally.
+    EtaZeroExpected,
+    /// Conditional (FOCE-style) Gauss–Newton `Jᵀ W J` at each subject's conditional mode at the
+    /// accepted iterate (`conditional_gauss_newton_at_modes_decomposition`), for every iteration.
+    ConditionalGaussNewton,
+    /// `EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient
+    /// ([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by
+    /// `ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the
+    /// historical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;
+    /// every switch is counted and reported in `FitResult::boundary_diagnostics`. The default
+    /// since issue #190's decision gate.
+    #[default]
+    Auto,
+}
+
+impl FixedEffectMetric {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub(crate) fn description(&self) -> &'static str {
+        match self {
+            Self::EtaZeroExpected => "individual_expected_fim_at_eta_zero",
+            Self::ConditionalGaussNewton => {
+                "conditional_gauss_newton at each subject's accepted-iterate conditional mode"
+            }
+            Self::Auto => {
+                "auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient \
+                 (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), \
+                 then conditional_gauss_newton at each subject's accepted-iterate conditional mode \
+                 for the whole block"
+            }
+        }
+    }
+}
+
+impl std::str::FromStr for FixedEffectMetric {
+    type Err = MantraError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "eta-zero" | "eta-zero-expected" | "eta_zero_expected" => Ok(Self::EtaZeroExpected),
+            "conditional-gauss-newton" | "conditional_gauss_newton" => {
+                Ok(Self::ConditionalGaussNewton)
+            }
+            "auto" => Ok(Self::Auto),
+            _ => Err(MantraError::Validation(format!(
+                "unknown fixed-effect metric '{s}'; expected one of 'eta-zero', \
+                 'conditional-gauss-newton', 'auto'"
+            ))),
+        }
+    }
+}
+
+/// `FixedEffectMetric::Auto`'s rank-deficiency threshold on the eta=0 block's correlation-matrix
+/// Cholesky pivots. Each pivot is `1 - R²` of that coordinate regressed on the preceding ones, and
+/// their product is the correlation matrix's determinant, so an exactly rank-deficient block has a
+/// pivot at rounding-error level (`shash`'s `CL`/`epsilon`/`delta` collinearity measures ~`1e-16`)
+/// while a full-rank but ill-conditioned block stays far above it. `1e-10` flags only numerical
+/// rank deficiency — a direction the eta=0 metric carries essentially no information on — not
+/// ordinary ill-conditioning, so `Auto` leaves every ordinary model on the default metric.
+pub const AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR: f64 = 1e-10;
+
+/// Whether a fixed-effect metric block is numerically rank-deficient in the sense
+/// `FixedEffectMetric::Auto` switches on: a non-finite or non-positive diagonal, a diagonal
+/// entry below `AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR` relative to the largest (a coordinate the
+/// block carries no information on), or a correlation-matrix Cholesky pivot below that floor (a
+/// coordinate the block cannot distinguish from a combination of the others). Scale-invariant:
+/// it looks at correlations, not raw magnitudes.
+pub fn fixed_effect_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+    let rank = fixed_effect_metric_rank_diagnostic(values);
+    rank.min_relative_diagonal <= AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+        || rank.min_correlation_pivot < AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+}
+
+/// The two scale-invariant quantities [`fixed_effect_metric_is_degenerate`] thresholds, exposed
+/// so evidence harnesses report exactly what `FixedEffectMetric::Auto` decides on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FixedEffectMetricRankDiagnostic {
+    /// Smallest diagonal entry relative to the largest (`0` for an exactly uninformed
+    /// coordinate; `0` also when no diagonal entry is finite and positive).
+    pub min_relative_diagonal: f64,
+    /// Smallest Cholesky pivot of the correlation matrix — `1 - R²` of a coordinate regressed on
+    /// the preceding ones. `0` when the correlation matrix cannot be formed or factored.
+    pub min_correlation_pivot: f64,
+}
+
+pub fn fixed_effect_metric_rank_diagnostic(values: &[Vec<f64>]) -> FixedEffectMetricRankDiagnostic {
+    let n = values.len();
+    let degenerate = FixedEffectMetricRankDiagnostic {
+        min_relative_diagonal: 0.0,
+        min_correlation_pivot: 0.0,
+    };
+    if n == 0 {
+        return FixedEffectMetricRankDiagnostic {
+            min_relative_diagonal: 1.0,
+            min_correlation_pivot: 1.0,
+        };
+    }
+    let max_diagonal = (0..n).map(|i| values[i][i]).fold(0.0_f64, f64::max);
+    if !max_diagonal.is_finite() || max_diagonal <= 0.0 {
+        return degenerate;
+    }
+    if (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= 0.0) {
+        return degenerate;
+    }
+    let min_relative_diagonal = (0..n)
+        .map(|i| values[i][i] / max_diagonal)
+        .fold(f64::INFINITY, f64::min);
+    let scale: Vec<f64> = (0..n).map(|i| values[i][i].sqrt()).collect();
+    let correlation: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| values[i][j] / (scale[i] * scale[j]))
+                .collect()
+        })
+        .collect();
+    let min_correlation_pivot = match cholesky(&correlation) {
+        Ok(lower) => (0..n)
+            .map(|i| lower[i][i] * lower[i][i])
+            .fold(f64::INFINITY, f64::min),
+        Err(_) => 0.0,
+    };
+    FixedEffectMetricRankDiagnostic {
+        min_relative_diagonal,
+        min_correlation_pivot,
+    }
+}

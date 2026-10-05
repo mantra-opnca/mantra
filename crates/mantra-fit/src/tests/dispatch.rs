@@ -1,0 +1,363 @@
+//! The dispatcher, backend resolution, thread invariance and explicit rejections.
+
+use super::support::*;
+use crate::*;
+use mantra_model::load_model_package;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::MantraError;
+
+/// Issue #52: fitting has no Π coordinates, so an occasion-level block is rejected explicitly
+/// by every optimizer, including when an optimizer is called directly.
+#[test]
+fn fitting_rejects_occasion_level_random_effects() {
+    let initial = load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let document = mantra_data::load_event_document(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov.events.json"
+    ))
+    .unwrap()
+    .document;
+    let population = mantra_data::compile_event_document(&document).unwrap();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig::default();
+    let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #52"));
+    for optimizer in OptimizerKind::ALL {
+        let error =
+            fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.starts_with("fit_with_optimizer")),
+            "{optimizer:?}: {error}"
+        );
+    }
+    assert!(is_rejection(
+        fit_euclidean(&initial, &population, &policy, &config).unwrap_err()
+    ));
+}
+
+/// Issue #251: a tolerance the integrator cannot honour is an explicit error at the fit entry
+/// point, before any solve, not a quietly wrong fit.
+#[test]
+fn fit_rejects_an_invalid_generic_ode_tolerance() {
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.tolerances.rtol = 0.0;
+    let error = fit_with_optimizer(
+        OptimizerKind::Lbfgs,
+        &perturbed_initial_model(),
+        &truth_population(),
+        &policy,
+        &FitConfig::default(),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("rtol"), "{error}");
+}
+
+/// Issue #253: `Auto` resolves to the adjoint exactly where it was measured faster and is
+/// supported, and an explicit choice is never overridden. Each negative row is a wrong
+/// implementation this must fail under: always-adjoint breaks `rtr` (3.5-4x slower) and the
+/// analytical kernels (not bitwise unchanged), always-closure never delivers the speedup.
+#[test]
+fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
+    use mantra_model::{EtaPredictorMode, LaplaceGradientBackend as B};
+    let (ode, _) = generic_ode_fixture();
+    let analytical = perturbed_initial_model();
+    let auto = RuntimePolicy::default();
+    assert_eq!(auto.laplace_gradient_backend, B::Auto);
+
+    for kind in [
+        OptimizerKind::Bfgs,
+        OptimizerKind::Lbfgs,
+        OptimizerKind::Rbfgs,
+    ] {
+        assert_eq!(
+            resolve_gradient_backend(&ode, kind, &auto),
+            B::ImplicitAdjoint,
+            "{kind:?} on generic_ode"
+        );
+        assert_eq!(
+            resolve_gradient_backend(&analytical, kind, &auto),
+            B::FullImplicitClosure,
+            "{kind:?} on an analytical kernel"
+        );
+    }
+    for kind in [
+        OptimizerKind::Rtr,
+        OptimizerKind::NaturalGradient,
+        OptimizerKind::Fisher,
+        OptimizerKind::Euclidean,
+        OptimizerKind::JointSimultaneous,
+    ] {
+        assert_eq!(
+            resolve_gradient_backend(&ode, kind, &auto),
+            B::FullImplicitClosure,
+            "{kind:?} on generic_ode"
+        );
+    }
+    let predictor = RuntimePolicy {
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    assert_eq!(
+        resolve_gradient_backend(&ode, OptimizerKind::Lbfgs, &predictor),
+        B::FullImplicitClosure,
+        "the predictor needs d(eta_hat)/d(theta), which the adjoint never forms"
+    );
+    for explicit in [B::FullImplicitClosure, B::ImplicitAdjoint] {
+        let policy = RuntimePolicy {
+            laplace_gradient_backend: explicit,
+            ..RuntimePolicy::default()
+        };
+        for kind in [OptimizerKind::Lbfgs, OptimizerKind::Rtr] {
+            assert_eq!(resolve_gradient_backend(&ode, kind, &policy), explicit);
+            assert_eq!(
+                resolve_gradient_backend(&analytical, kind, &policy),
+                explicit
+            );
+        }
+    }
+}
+
+/// Issue #253, end to end: the backend a default fit actually ran with is reported in the
+/// result, and it matches the resolution table (adjoint for `lbfgs` on `generic_ode`, closure
+/// for `rtr` and for an analytical model).
+#[test]
+fn fit_result_reports_the_resolved_gradient_backend() {
+    use mantra_model::LaplaceGradientBackend as B;
+    let (ode, ode_population) = generic_ode_fixture();
+    let config = FitConfig {
+        max_iterations: 2,
+        ..FitConfig::default()
+    };
+    let policy = RuntimePolicy::default();
+    let backend = |plan: &ExecutableModelPlan, population, kind| {
+        fit_with_optimizer(kind, plan, population, &policy, &config)
+            .unwrap()
+            .laplace_gradient_backend
+    };
+    assert_eq!(
+        backend(&ode, &ode_population, OptimizerKind::Lbfgs),
+        Some(B::ImplicitAdjoint)
+    );
+    assert_eq!(
+        backend(&ode, &ode_population, OptimizerKind::Rtr),
+        Some(B::FullImplicitClosure)
+    );
+    assert_eq!(
+        backend(
+            &perturbed_initial_model(),
+            &truth_population(),
+            OptimizerKind::Lbfgs
+        ),
+        Some(B::FullImplicitClosure)
+    );
+}
+
+/// Issue #152: `Rtr` now wires `ImplicitAdjoint` into a matrix-free `RtrHessianAction`
+/// (`rtr.rs`'s `full_gradient_and_hessian_action`), so it is genuinely backend-switchable like
+/// every other optimizer — `Rbfgs` already routed through `full_gradient`. Both must accept
+/// `ImplicitAdjoint` without error (this replaces the former
+/// `laplace_gradient_backend_implicit_adjoint_is_rejected_only_for_rtr`, which asserted the
+/// opposite under issue #89's now-obsolete rejection).
+#[test]
+fn laplace_gradient_backend_implicit_adjoint_is_accepted_by_rtr_and_rbfgs() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 5,
+        ..FitConfig::default()
+    };
+
+    fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+        .expect("Rtr is backend-switchable and must accept implicit_adjoint (issue #152)");
+
+    fit_with_optimizer(
+        OptimizerKind::Rbfgs,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("Rbfgs is backend-switchable and must accept implicit_adjoint");
+}
+
+#[test]
+fn fit_with_optimizer_dispatches_all_variants() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 1,
+        ..FitConfig::default()
+    };
+
+    for optimizer in OptimizerKind::ALL {
+        let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
+        assert!(
+            res.is_ok(),
+            "optimizer {:?} failed to dispatch: {:?}",
+            optimizer,
+            res.err()
+        );
+    }
+}
+
+/// Issue #42: per-iteration evaluation counts are deterministic and independent of the rayon
+/// thread count, and internally consistent (every accepted step needed a trial evaluation,
+/// trials are a subset of objective evaluations, every direction needed a metric assembly).
+#[test]
+fn evaluation_counts_are_deterministic_and_thread_invariant() {
+    let population = truth_population();
+    let initial = perturbed_initial_model();
+    let config = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    for optimizer in [
+        OptimizerKind::Euclidean,
+        OptimizerKind::NaturalGradient,
+        OptimizerKind::Bfgs,
+        OptimizerKind::Rtr,
+    ] {
+        let run = |threads: usize| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap()
+        };
+        let (one, one_again, four) = (run(1), run(1), run(4));
+        let counts =
+            |r: &FitResult| -> Vec<_> { r.iterations.iter().map(|i| i.evaluations).collect() };
+        assert_eq!(counts(&one), counts(&one_again), "{optimizer:?} repeat");
+        assert_eq!(counts(&one), counts(&four), "{optimizer:?} 1 vs 4 threads");
+        let total = |f: fn(&mantra_engine::eval_counts::EvalCounts) -> u64| {
+            one.iterations
+                .iter()
+                .map(|i| f(&i.evaluations))
+                .sum::<u64>()
+        };
+        let accepted = one.iterations.iter().filter(|i| i.step > 0.0).count() as u64;
+        assert!(
+            total(|c| c.trial) >= accepted,
+            "{optimizer:?} trials < accepted steps"
+        );
+        assert!(
+            total(|c| c.objective) >= total(|c| c.trial),
+            "{optimizer:?} trial subset"
+        );
+        assert!(
+            total(|c| c.gradient) >= 1,
+            "{optimizer:?} no gradient counted"
+        );
+        if !matches!(optimizer, OptimizerKind::Bfgs) {
+            assert!(total(|c| c.metric) >= 1, "{optimizer:?} no metric counted");
+        }
+    }
+}
+
+/// Issue #183 round 4: every optimizer must reach an `iov_lumped` model, not just `Rtr` and
+/// `JointSimultaneous` (the only two rounds 2/3 actually exercised end to end). By code trace
+/// every other variant already routes through the same masked-eta dispatch sites those two
+/// rounds fixed, or never touches the guarded first-order-only path at all — this test is the
+/// empirical confirmation, sibling of `fit_with_optimizer_dispatches_all_variants` above but
+/// built against an `iov_lumped` fixture instead of the plain eta-only one.
+#[test]
+fn fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model() {
+    let initial = load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_lumped.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let document = mantra_data::load_event_document(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_lumped.events.json"
+    ))
+    .unwrap()
+    .document;
+    let population = mantra_data::compile_event_document(&document).unwrap();
+    let policy = RuntimePolicy::default();
+    let config = FitConfig {
+        max_iterations: 1,
+        ..FitConfig::default()
+    };
+
+    for optimizer in OptimizerKind::ALL {
+        let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
+        assert!(
+            res.is_ok(),
+            "optimizer {:?} failed to reach an iov_lumped model: {:?}",
+            optimizer,
+            res.err()
+        );
+    }
+}
+
+#[test]
+fn fit_is_bitwise_identical_across_thread_counts() {
+    let true_cl = 4.0;
+    let true_v = 20.0;
+    let true_sigma = 0.5;
+    let etas = [
+        (0.1, -0.05),
+        (-0.08, 0.12),
+        (0.05, 0.03),
+        (-0.15, -0.02),
+        (0.02, 0.09),
+    ];
+    let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+    let population = synthetic_population(true_cl, true_v, &etas, true_sigma, &noise);
+    let initial_model = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+
+    let config = FitConfig {
+        max_iterations: 2,
+        gradient_tolerance: 1e-4,
+        objective_tolerance: 1e-4,
+        initial_step: 1.0,
+        ..FitConfig::default()
+    };
+
+    let policy_1 = RuntimePolicy {
+        num_threads: Some(1),
+        ..RuntimePolicy::default()
+    };
+    let policy_4 = RuntimePolicy {
+        num_threads: Some(4),
+        ..RuntimePolicy::default()
+    };
+
+    let fit_1 = fit_with_optimizer(
+        OptimizerKind::NaturalGradient,
+        &initial_model,
+        &population,
+        &policy_1,
+        &config,
+    )
+    .unwrap();
+
+    let fit_4 = fit_with_optimizer(
+        OptimizerKind::NaturalGradient,
+        &initial_model,
+        &population,
+        &policy_4,
+        &config,
+    )
+    .unwrap();
+
+    assert_eq!(fit_1.objective, fit_4.objective);
+    assert_eq!(fit_1.converged, fit_4.converged);
+    assert_eq!(fit_1.iterations.len(), fit_4.iterations.len());
+    for (it_1, it_4) in fit_1.iterations.iter().zip(&fit_4.iterations) {
+        assert_eq!(it_1.objective, it_4.objective);
+        assert_eq!(it_1.gradient_norm, it_4.gradient_norm);
+        assert_eq!(it_1.step, it_4.step);
+    }
+}

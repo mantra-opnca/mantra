@@ -1,0 +1,583 @@
+//! Turning a finished loop into a [`FitResult`]: the closing evaluation with every failed subject
+//! kept in the denominator, the boundary diagnostics, and the metric description.
+
+use crate::*;
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{
+    compute_population_diagnostics, evaluate_population_with_predicted_seed, solve_cholesky,
+    DiagnosticsConfig, MixtureModeCache, PopulationEvaluation, SubjectModeCache,
+};
+use mantra_information::population_observed_hessian_decomposition;
+use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
+use mantra_model::{cholesky, ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_types::{MantraError, Result, SemanticId};
+
+#[allow(dead_code)]
+pub(crate) fn fixed_effect_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<Vec<LegacyParameterUncertainty>> {
+    // The observed Hessian is the typed `PopulationObservedHessian` information operator;
+    // fitting and information analysis share this one exact algorithm (issue #27) rather than
+    // each keeping their own derivative implementation.
+    let hessian = population_observed_hessian_decomposition(model, population, policy, step)?
+        .information
+        .values;
+    let lower = cholesky(&hessian).map_err(|_| {
+        MantraError::Numerical("observed fixed-effect Hessian is not positive definite".into())
+    })?;
+    let named_estimates = model.fixed_parameter_values();
+    let estimates: Vec<_> = named_estimates.iter().map(|(_, value)| *value).collect();
+    let mut result = Vec::with_capacity(estimates.len());
+    for i in 0..estimates.len() {
+        let mut basis = vec![0.0; estimates.len()];
+        basis[i] = 1.0;
+        let coord_variance = solve_cholesky(&lower, &basis)?[i];
+        if !coord_variance.is_finite() || coord_variance <= 0.0 {
+            return Err(MantraError::Numerical(
+                "observed covariance has a non-positive diagonal".into(),
+            ));
+        }
+        let coord_se = coord_variance.sqrt();
+        let param = model
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == named_estimates[i].0)
+            .expect("compiled parameter");
+        let (d1, _, _, _) = param.domain.coordinate_derivatives(estimates[i]);
+        let standard_error = d1.abs() * coord_se;
+        let rse = if estimates[i].abs() > 0.0 {
+            Some(100.0 * standard_error / estimates[i].abs())
+        } else {
+            None
+        };
+        result.push(LegacyParameterUncertainty {
+            parameter: named_estimates[i].0.clone(),
+            estimate: estimates[i],
+            standard_error,
+            relative_standard_error_percent: rse,
+            provenance: observed_uncertainty_provenance(
+                "parameter domain chart coordinates",
+                "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
+                "natural fixed-effect parameter",
+                "first-order delta method",
+            ),
+        });
+    }
+    Ok(result)
+}
+
+/// Labels the natural-scale lower triangle of Omega in row-major order, matching
+/// `SpdPoint::natural_lower_triangle_and_coordinate_jacobian`.
+#[allow(dead_code)]
+pub(crate) fn omega_natural_labels(eta_ids: &[SemanticId]) -> Vec<String> {
+    let mut labels = Vec::new();
+    for i in 0..eta_ids.len() {
+        for j in 0..=i {
+            if i == j {
+                labels.push(format!("omega_variance[{}]", eta_ids[i].0));
+            } else {
+                labels.push(format!(
+                    "omega_covariance[{},{}]",
+                    eta_ids[i].0, eta_ids[j].0
+                ));
+            }
+        }
+    }
+    labels
+}
+
+/// Reports natural-scale variance/covariance uncertainty for Omega. The source covariance is
+/// the inverse of the per-coordinate diagonal observed curvature retained by this vertical
+/// slice. The full Jacobian through `Omega = L L^T` is nevertheless applied, so every natural
+/// entry receives every applicable log-Cholesky-coordinate contribution. Cross-coordinate
+/// curvature remains an explicit approximation in the returned provenance.
+#[allow(dead_code)]
+pub(crate) fn omega_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<LegacyParameterUncertainty>> {
+    let coordinates = read_coordinates(model)?;
+    let curvature =
+        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, None)?;
+    let mut coordinate_variances = Vec::with_capacity(curvature.len());
+    for (index, value) in curvature.iter().enumerate() {
+        let variance = 1.0 / value;
+        if !variance.is_finite() || variance <= 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "non-positive observed curvature for Omega log-Cholesky coordinate {index}"
+            )));
+        }
+        coordinate_variances.push(variance);
+    }
+
+    let point = SpdPoint::new(model.omega.clone())?;
+    let (estimates, jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let labels = omega_natural_labels(&model.eta_ids);
+    let mut result = Vec::with_capacity(estimates.len());
+    for (row, (label, estimate)) in labels.into_iter().zip(estimates).enumerate() {
+        let variance = jacobian[row]
+            .iter()
+            .zip(&coordinate_variances)
+            .map(|(derivative, coordinate_variance)| derivative * derivative * coordinate_variance)
+            .sum::<f64>();
+        if !variance.is_finite() || variance < 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "invalid delta-method variance for {label}"
+            )));
+        }
+        let standard_error = variance.sqrt();
+        result.push(LegacyParameterUncertainty {
+            parameter: label,
+            estimate,
+            standard_error,
+            relative_standard_error_percent: if estimate != 0.0 {
+                Some(100.0 * standard_error / estimate.abs())
+            } else {
+                None
+            },
+            provenance: observed_uncertainty_provenance(
+                "row-major log-Cholesky Omega coordinates",
+                "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
+                "natural Omega variance/covariance entry",
+                "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian",
+            ),
+        });
+    }
+    Ok(result)
+}
+
+#[allow(dead_code)]
+pub(crate) fn residual_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<LegacyParameterUncertainty>> {
+    let coordinates = read_coordinates(model)?;
+    let curvature = block_diagonal_curvature(
+        model,
+        population,
+        policy,
+        &coordinates,
+        Block::Residual,
+        None,
+    )?;
+    let ids = model.residual_parameter_ids();
+    let mut result = Vec::with_capacity(ids.len());
+    for (i, id) in ids.into_iter().enumerate() {
+        let variance = 1.0 / curvature[i];
+        if !variance.is_finite() || variance <= 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "non-positive observed curvature for residual parameter {}",
+                id.0
+            )));
+        }
+        // First-order delta method through the residual's own chart: `dσ/dθ` is `σ` on the log
+        // chart but the logit/identity/shifted-log Jacobian for other declared domains.
+        let coordinate_se = variance.sqrt();
+        let estimate = model.residual_parameter_values()[i].1;
+        let standard_error = model.residual_chart_derivatives()[i].0 * coordinate_se;
+        result.push(LegacyParameterUncertainty {
+            parameter: id.0,
+            estimate,
+            standard_error,
+            relative_standard_error_percent: (estimate != 0.0)
+                .then(|| 100.0 * standard_error / estimate.abs()),
+            provenance: observed_uncertainty_provenance(
+                "residual coordinates on each parameter's declared chart",
+                "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
+                "natural residual-scale parameter",
+                "first-order delta method",
+            ),
+        });
+    }
+    Ok(result)
+}
+
+/// Boundary diagnostics for the fitted product-manifold point. The log-Cholesky and
+/// log-positive charts make Omega SPD and the residual scales positive by construction — they
+/// cannot land exactly on the boundary — so what is checked here is *practical* proximity to a
+/// degenerate covariance structure (a near-singular Omega, a near-perfect IIV correlation, a
+/// residual scale that has collapsed toward zero, or conditional modes that failed to converge
+/// at the reported point, which is usually the first symptom of a genuinely degenerate
+/// Omega/residual combination rather than an isolated per-subject numerical fluke), the
+/// situations that make NONMEM-style boundary warnings useful in practice. Thresholds are
+/// heuristic and documented inline.
+pub(crate) fn boundary_diagnostics(
+    model: &ExecutableModelPlan,
+    population_evaluation: &PopulationEvaluation,
+) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
+    let unconverged = population_evaluation
+        .subjects
+        .iter()
+        .filter(|s| !s.converged)
+        .count();
+    let total_unconverged = if population_evaluation.subjects.is_empty() {
+        population_evaluation.failed_subjects
+    } else {
+        unconverged
+    };
+    if total_unconverged > 0 {
+        diagnostics.push(format!(
+            "{} of {} subjects' conditional mode did not converge at the fitted point; Omega, \
+             residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+            total_unconverged,
+            population_evaluation.subjects.len()
+        ));
+    }
+    let noise_floor = population_evaluation.noise_floor_subjects();
+    if noise_floor > 0 {
+        diagnostics.push(format!(
+            "{} of {} subjects' conditional mode stopped at the objective's numerical resolution \
+             (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the \
+             mode is as precise as the objective allows and is reported as converged",
+            noise_floor,
+            population_evaluation.subjects.len()
+        ));
+    }
+    if !population_evaluation.failures.is_empty() {
+        diagnostics.push(format!(
+            "{} of {} subjects failed numerical evaluation at the fitted point ({}); Omega, \
+             residual, and their uncertainty reflect only the accepted subset of the population",
+            population_evaluation.failures.len(),
+            population_evaluation.total_subjects,
+            population_evaluation
+                .failures
+                .iter()
+                .map(|f| f.subject.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    diagnostics.extend(covariance_boundary_diagnostics(model)?);
+    Ok(diagnostics)
+}
+
+/// The model-only half of [`boundary_diagnostics`] (Omega, Pi, and residual-scale boundary
+/// checks), shared with the occasion-aware fitter, whose population evaluation is a different
+/// type.
+pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
+    let eigenvalues = symmetric_eigenvalues(&model.omega)?;
+    let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
+    let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
+    if min_eigenvalue <= 0.0 {
+        diagnostics.push(format!(
+            "Omega is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
+        ));
+    } else if max_eigenvalue / min_eigenvalue > 1e4 {
+        diagnostics.push(format!(
+            "Omega is near-singular: eigenvalue ratio {:.3e} exceeds 1e4 (min {min_eigenvalue:.3e}, max {max_eigenvalue:.3e})",
+            max_eigenvalue / min_eigenvalue
+        ));
+    }
+    for i in 0..model.eta_dimension() {
+        for j in (i + 1)..model.eta_dimension() {
+            let correlation =
+                model.omega[i][j] / (model.omega[i][i].sqrt() * model.omega[j][j].sqrt());
+            if correlation.abs() > 0.95 {
+                diagnostics.push(format!(
+                    "near-boundary IIV correlation {correlation:.3} between {} and {}",
+                    model.eta_ids[i].0, model.eta_ids[j].0
+                ));
+            }
+        }
+    }
+    for (id, value) in model.residual_parameter_values() {
+        // Distance to the nearest declared-domain boundary: the scale collapsing to zero for a
+        // `positive`/`nonnegative` residual, the lower bound for a `greater_than` one, either end
+        // for a `bounded` one; a `real` residual has no boundary to collapse onto.
+        let domain = model
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id.0 == id)
+            .map(|parameter| parameter.domain);
+        let collapsed = match domain {
+            Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => value < 1e-6,
+            Some(ParameterDomain::GreaterThan { lower }) => value - lower < 1e-6,
+            Some(ParameterDomain::LessThan { upper }) => upper - value < 1e-6,
+            Some(ParameterDomain::Bounded { lower, upper }) => {
+                let tolerance = 1e-6 * (upper - lower);
+                value - lower < tolerance || upper - value < tolerance
+            }
+            Some(ParameterDomain::Real) | None => false,
+        };
+        if collapsed {
+            diagnostics.push(match domain {
+                Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => {
+                    format!("residual-error scale {id} has collapsed toward zero ({value:.3e})")
+                }
+                _ => format!(
+                    "residual parameter {id} has collapsed onto its domain boundary ({value:.3e})"
+                ),
+            });
+        }
+    }
+    if let Some(block) = model.occasion_block.as_ref() {
+        // The same three checks over the occasion-level covariance `Pi` (issue #52 Stage 4),
+        // plus the boundary the Stage 2 variance-component estimator hit most often: `Pi`
+        // collapsing toward zero, where the IOV block contributes nothing and the likelihood-ratio
+        // limit is the 50:50 chi-square mixture, not the nominal one.
+        let eigenvalues = symmetric_eigenvalues(&block.pi)?;
+        let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
+        let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
+        if min_eigenvalue <= 0.0 {
+            diagnostics.push(format!(
+                "Pi is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
+            ));
+        } else if min_eigenvalue < 1e-6 {
+            diagnostics.push(format!(
+                "Pi has collapsed toward zero: minimum eigenvalue {min_eigenvalue:.3e}; the occasion-level \
+                 block is at its lower boundary and its likelihood-ratio test is the 50:50 chi-square mixture"
+            ));
+        } else if max_eigenvalue / min_eigenvalue > 1e4 {
+            diagnostics.push(format!(
+                "Pi is near-singular: eigenvalue ratio {:.3e} exceeds 1e4 (min {min_eigenvalue:.3e}, max {max_eigenvalue:.3e})",
+                max_eigenvalue / min_eigenvalue
+            ));
+        }
+        for i in 0..block.kappa_ids.len() {
+            for j in (i + 1)..block.kappa_ids.len() {
+                let correlation = block.pi[i][j] / (block.pi[i][i].sqrt() * block.pi[j][j].sqrt());
+                if correlation.abs() > 0.95 {
+                    diagnostics.push(format!(
+                        "near-boundary IOV correlation {correlation:.3} between {} and {}",
+                        block.kappa_ids[i].0, block.kappa_ids[j].0
+                    ));
+                }
+            }
+        }
+    }
+    Ok(diagnostics)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finalize_result(
+    method: (&str, &str),
+    model: ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    converged: bool,
+    iterations: Vec<FitIteration>,
+    permanently_excluded: &std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    >,
+    cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<FitResult> {
+    // Issue #175: this final re-evaluation of the fitted model, for the returned `FitResult`'s own
+    // reporting, must warm-start each mixture class from *its own* recorded mode too — `cache` (the
+    // flat, non-mixture `SubjectModeCache`) only ever holds each subject's *MAP*-class eta (the
+    // outer `SubjectEvaluation.eta` `record_from_population` records), which is a class-mismatched,
+    // sometimes numerically bad seed for every other class. Without `mixture_cache` here, a
+    // well-separated fitted mixture's non-MAP classes cold-started from that mismatched seed could
+    // fail to reach a positive-definite mode outright at this last, otherwise-unguarded evaluation.
+    let (active_population, population_evaluation) = if !policy.capture_subject_failures
+        || policy.retry_captured_subjects
+        || permanently_excluded.is_empty()
+    {
+        let eval = evaluate_population_with_predicted_seed(
+            &model,
+            population,
+            policy,
+            cache,
+            None,
+            mixture_cache,
+        )?;
+        (population.clone(), eval)
+    } else {
+        let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
+        let mut eval = evaluate_population_with_predicted_seed(
+            &model,
+            &active,
+            policy,
+            cache,
+            None,
+            mixture_cache,
+        )?;
+        eval.total_subjects = population.subjects.len();
+        for failure in permanently_excluded.values() {
+            eval.failures.push(failure.clone());
+        }
+        eval.failures.sort_by(|a, b| a.subject.cmp(&b.subject));
+        eval.failed_subjects = eval.failures.len();
+        if !eval.failures.is_empty() {
+            eval.status = mantra_engine::PopulationStatus::Failed;
+        }
+        (active, eval)
+    };
+
+    let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
+        .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+    let closure_unconverged = closure_unconverged_subjects();
+    if !closure_unconverged.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) had at least one unconverged conditional-mode solve during an \
+             intermediate gradient/Hessian evaluation while fitting ({}); step directions computed \
+             from those evaluations may be inexact even where the final point above converged",
+            closure_unconverged.len(),
+            closure_unconverged
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let closure_damped = closure_damped_subjects();
+    if !closure_damped.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) required damping to keep the joint eta-Hessian numerically positive \
+             definite during an intermediate gradient/Hessian evaluation while fitting ({}); this \
+             subject's curvature contribution to that step was regularized rather than exact",
+            closure_damped.len(),
+            closure_damped
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let closure_failed = closure_failed_subjects();
+    if !closure_failed.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) failed evaluation entirely (not merely non-convergence) during an \
+             intermediate gradient/Hessian evaluation while fitting ({}); that subject's \
+             contribution was dropped from that step's gradient/Hessian, though the final \
+             reported point above is checked independently",
+            closure_failed.len(),
+            closure_failed
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let metric_damped = damped_metric_blocks();
+    if !metric_damped.is_empty() {
+        let max_regularization = metric_damped
+            .iter()
+            .map(|(_, r)| *r)
+            .fold(0.0_f64, f64::max);
+        let blocks: std::collections::BTreeSet<&str> =
+            metric_damped.iter().map(|(b, _)| *b).collect();
+        boundary_diagnostics.push(format!(
+            "{} required damping to keep numerically positive definite while assembling the \
+             expected-information metric during fitting (max regularization {:.3e}); the \
+             affected block's metric contribution to the preconditioner was regularized rather \
+             than exact",
+            blocks.into_iter().collect::<Vec<_>>().join(", "),
+            max_regularization
+        ));
+    }
+    let (residual_expected, residual_switched) = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if residual_switched > 0 {
+        boundary_diagnostics.push(format!(
+            "the residual-error metric block was replaced by the empirical outer-product-of-scores \
+             information in {residual_switched} of {} metric assemblies, because its \
+             expected-information block was numerically degenerate there (a residual parameter, \
+             e.g. a survival-family shape, the prediction-bound Fisher weight does not depend on; \
+             issue #200); that block is an observed-data quantity, not an expectation",
+            residual_expected + residual_switched
+        ));
+    }
+    let (omega_expected, omega_switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if omega_switched > 0 {
+        boundary_diagnostics.push(format!(
+            "the Omega metric block was replaced by the empirical outer-product-of-scores \
+             information in {omega_switched} of {} metric assemblies, because its expected-\
+             information block was numerically degenerate there (a random effect referenced only \
+             by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); \
+             that block is an observed-data quantity, not an expectation",
+            omega_expected + omega_switched
+        ));
+    }
+    if config.fixed_effect_metric == FixedEffectMetric::Auto {
+        let (eta_zero, switched) = auto_fixed_metric_assemblies();
+        if switched > 0 {
+            boundary_diagnostics.push(format!(
+                "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric \
+                 block with conditional Gauss-Newton at the accepted iterate's conditional modes \
+                 in {switched} of {} metric assemblies, because the eta=0 block was numerically \
+                 rank-deficient there (a fixed parameter the eta=0 linearization carries no \
+                 information on, e.g. a random_effect_transforms shape parameter; issue #190)",
+                eta_zero + switched
+            ));
+        }
+    }
+    // The historical metric description is kept byte-for-byte whenever the eta=0 fixed block was
+    // the one actually used throughout (`EtaZeroExpected`, or `Auto` without a switch).
+    let used_eta_zero_throughout = match config.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => true,
+        FixedEffectMetric::ConditionalGaussNewton => false,
+        FixedEffectMetric::Auto => auto_fixed_metric_assemblies().1 == 0,
+    };
+    let monte_carlo_assemblies = MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if monte_carlo_assemblies > 0 {
+        boundary_diagnostics.push(format!(
+            "the metric came from the Monte Carlo score outer product in {monte_carlo_assemblies} \
+             assemblies ({MONTE_CARLO_METRIC_SAMPLES} simulated population replicates each, seed \
+             {MONTE_CARLO_METRIC_SEED}): the likelihood has no usable per-record Fisher weight (a \
+             latent chain, or a family with no closed form); the fixed, Omega and residual blocks \
+             are the diagonal blocks of that estimate (cross-block information dropped), a noisy \
+             preconditioner, not an exact expected information"
+        ));
+    }
+    let failed_draws = MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow());
+    if failed_draws > 0 {
+        boundary_diagnostics.push(format!(
+            "{failed_draws} simulated subject evaluation(s) failed while assembling the Monte Carlo \
+             metric and were left out of its averages (a conditional-mode search that diverged on \
+             simulated data); the metric is a preconditioner, so the fit itself is unaffected"
+        ));
+    }
+    let metric = if monte_carlo_assemblies > 0 {
+        format!(
+            "block_diagonal: Monte Carlo score outer product ({MONTE_CARLO_METRIC_SAMPLES} \
+             simulated population replicates per assembly) for fixed effects, Omega \
+             (log-Cholesky) and residual coordinates; cross-block information dropped"
+        )
+    } else if used_eta_zero_throughout {
+        method.1.to_string()
+    } else {
+        format!(
+            "{}; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: {}",
+            method.1,
+            config.fixed_effect_metric.description()
+        )
+    };
+    let diag_config = DiagnosticsConfig::default();
+    let model_id = model.model.id.0.clone();
+    let diagnostics = compute_population_diagnostics(
+        &model,
+        &active_population,
+        &model_id,
+        policy,
+        &population_evaluation,
+        &diag_config,
+    )
+    .ok();
+    let held = model.held_parameter_request();
+    Ok(FitResult {
+        optimizer: method.0.into(),
+        metric,
+        objective: population_evaluation.objective_value()?,
+        model: model.model,
+        converged,
+        iterations,
+        uncertainty: None,
+        boundary_diagnostics,
+        diagnostics,
+        population_evaluation,
+        held,
+        laplace_gradient_backend: None,
+        stopped_at_noise_floor: false,
+    })
+}

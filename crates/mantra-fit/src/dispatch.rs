@@ -1,0 +1,139 @@
+//! The one entry point that runs any catalogued optimizer: resolves the gradient backend, checks
+//! the policy against the optimizer's capabilities, and hands over to its fitter.
+
+use crate::*;
+use mantra_data::SegmentedPopulation;
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+
+/// The fixed `JointSimultaneousConfig` knobs `OptimizerKind::JointSimultaneous` ships with
+/// (issue #21 round 6 decision, `validation/joint_simultaneous_step/README.md` §12): round 2's
+/// established `TrustRegion`/`Secant`/`ConditionalModes`/`BlockJacobi`/`LaplaceAtCurrentEta`, plus
+/// round 5's `PerSubjectSafeguard::Enabled` (measured zero-cost on every ladder tier in
+/// `TrustRegion` mode, and the method's only mitigation for Tier 2's eta-runaway failure mode).
+/// The full knob surface (including the disqualified `LevenbergMarquardt`/`JointPenalized`
+/// choices) stays reachable only through the research harness
+/// (`crates/mantra-fit/examples/calibration_ladder.rs`), never at this production entry point.
+pub(crate) fn joint_simultaneous_production_config(
+    fit: FitConfig,
+) -> joint_simultaneous::JointSimultaneousConfig {
+    joint_simultaneous::JointSimultaneousConfig {
+        fit,
+        merit: joint_simultaneous::SimultaneousMerit::LaplaceAtCurrentEta,
+        eta_initialization: joint_simultaneous::EtaInitialization::ConditionalModes,
+        logdet_curvature: joint_simultaneous::LogDetCurvature::Secant,
+        step_control: joint_simultaneous::JointStepControl::TrustRegion,
+        trust_region_metric: joint_simultaneous::TrustRegionMetric::BlockJacobi,
+        per_subject_safeguard: joint_simultaneous::PerSubjectSafeguard::Enabled,
+    }
+}
+
+/// The concrete gradient backend a fit runs with (issue #253). An explicit
+/// `FullImplicitClosure`/`ImplicitAdjoint` is returned untouched; `Auto` becomes `ImplicitAdjoint`
+/// exactly where it was measured faster and is supported (a `generic_ode` plan under
+/// `bfgs`/`lbfgs`/`rbfgs`, without `eta_predictor`, without a `population_mixture` — `rbfgs`
+/// rejects the adjoint for one) and `FullImplicitClosure` everywhere else, so every other kernel
+/// and optimizer — `rtr` above all, whose matrix-free Hessian action makes the adjoint 3.5-4x slower
+/// — runs as it did before `Auto` existed.
+pub fn resolve_gradient_backend(
+    plan: &ExecutableModelPlan,
+    optimizer: OptimizerKind,
+    policy: &RuntimePolicy,
+) -> LaplaceGradientBackend {
+    if policy.laplace_gradient_backend != LaplaceGradientBackend::Auto {
+        return policy.laplace_gradient_backend;
+    }
+    let gradient_only =
+        optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
+    if gradient_only
+        && matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+        && plan.population_mixture.is_none()
+        && policy.eta_predictor == EtaPredictorMode::Off
+    {
+        LaplaceGradientBackend::ImplicitAdjoint
+    } else {
+        LaplaceGradientBackend::FullImplicitClosure
+    }
+}
+
+/// Dispatches to the chosen population optimizer algorithm.
+pub fn fit_with_optimizer(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    policy.generic_ode_solver.tolerances.validate()?;
+    // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
+    // path (the only one with real Subject-level-binding support) can reach it; every other
+    // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
+    // by name rather than silently fitting against a wrong objective.
+    crate::catalog::validate_plan_structure(initial, "fit_with_optimizer")?;
+    // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
+    // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
+    // block is `combine_mixture_classes_with_weight_block`'s own doc comment
+    // (`crates/mantra-fit/src/joint_simultaneous.rs`); the other seven support the default
+    // `FullImplicitClosure`/`eta_predictor::Off` policy combination with either weight kind
+    // (each of their own entry points rejects the rest). The blanket
+    // `reject_population_mixture_for_fitting` this used to call for `JointSimultaneous` has no
+    // remaining callers reaching it through this function.
+    // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
+    // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
+    // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and
+    // the narrower combinations the closure extension didn't reach (the `ImplicitAdjoint` +
+    // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
+    // metric), each reject explicitly at their own entry point instead of a single blanket check
+    // here.
+    let resolved_backend = resolve_gradient_backend(initial, optimizer, policy);
+    let resolved_policy = RuntimePolicy {
+        laplace_gradient_backend: resolved_backend,
+        ..policy.clone()
+    };
+    let policy = &resolved_policy;
+    validate_eta_predictor_policy(optimizer, policy)?;
+    validate_rtr_curvature_policy(optimizer, initial, policy)?;
+    let run_optimizer = || match optimizer {
+        OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
+        OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
+        OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
+        OptimizerKind::Bfgs => fit_bfgs(initial, population, policy, config),
+        OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
+        OptimizerKind::Rbfgs => fit_rbfgs(initial, population, policy, config),
+        OptimizerKind::Rtr => fit_rtr(initial, population, policy, config),
+        OptimizerKind::JointSimultaneous => {
+            let joint_config = joint_simultaneous_production_config(config.clone());
+            let result = joint_simultaneous::fit_joint_simultaneous_experimental(
+                initial,
+                population,
+                policy,
+                &joint_config,
+            )?;
+            let mut fit = result.fit;
+            fit.optimizer = result.optimizer;
+            fit.metric = result.metric;
+            Ok(fit)
+        }
+    };
+
+    // Counters are per thread and `pool.install` may hop threads: reset inside the closure that
+    // actually runs the fit.
+    let run = || {
+        mantra_engine::eval_counts::reset();
+        run_optimizer().map(|mut fit| {
+            fit.laplace_gradient_backend = Some(resolved_backend);
+            fit
+        })
+    };
+    if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(run)
+    } else {
+        run()
+    }
+}

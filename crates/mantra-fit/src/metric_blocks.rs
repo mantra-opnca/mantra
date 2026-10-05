@@ -1,0 +1,612 @@
+//! The blocks a Fisher-type metric is assembled from, the closure memo they share with the
+//! gradient, and the per-fit records of what was damped, switched or left out.
+
+use crate::*;
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
+use mantra_information::{
+    conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
+    expected_information_omega_log_cholesky_metric_cached,
+    expected_information_residual_log_positive_metric_cached, monte_carlo_score_information,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+    MonteCarloMetricBlocks,
+};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+
+thread_local! {
+    /// Exact-coordinate memo for `population_laplace_nll_implicit_function_theorem_closure`'s
+    /// `(gradient, hessian)` result. This is *not* subsumed by `SubjectModeCache`'s warm-starting
+    /// (issue #118): `full_gradient` and `omega_and_residual_diagonal_curvature`/
+    /// `block_diagonal_curvature` are called at the identical coordinate within one outer
+    /// iteration (`fit_natural_gradient`'s `direction_of`), and each call redoes the full
+    /// higher-order joint-derivative tensor assembly, not just the (cheap, warm-started)
+    /// conditional-mode search — measured regression without this: Tier 6 wall time rose ~39%
+    /// (15.3s -> 21.3s) when this memo was first replaced by warm-starting alone, because the
+    /// second call's tensor work was no longer free, only cheaper. Keep both: this memo removes
+    /// the redundant call entirely on a hit; `SubjectModeCache` warm-starts the miss path (a
+    /// genuinely new coordinate) instead of restarting the eta search from zero.
+    pub(crate) static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
+
+    /// Subjects whose conditional-mode search did not converge in *any* IFT closure/implicit-adjoint
+    /// evaluation performed during the current `fit_*` call, across every outer iteration — not
+    /// just the final reported point (which `evaluate_population_with_cache`/`boundary_diagnostics`
+    /// already re-checks independently in `finalize_result`). Gradients/Hessians computed from an
+    /// unconverged `eta_hat` are still used as step directions (nothing here excludes them, per
+    /// AGENTS.md's "failures stay in reports, not silently dropped"), but callers of `finalize_result`
+    /// need to know it happened. Cleared alongside `CLOSURE_CACHE` at the start of every optimizer
+    /// entry point; read once by `finalize_result` (issue #154).
+    pub(crate) static UNCONVERGED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
+    /// Subjects whose joint `eta`-`eta` Hessian block needed damping to stay positive definite in
+    /// *any* IFT closure/implicit-adjoint evaluation performed during the current `fit_*` call,
+    /// across every outer iteration — mirrors `UNCONVERGED_CLOSURE_SUBJECTS` exactly, but for an
+    /// orthogonal fact (a subject can be damped, unconverged, both, or neither). This block is
+    /// mathematically guaranteed positive definite at a genuine conditional-mode minimum; a
+    /// nonzero damping means floating-point error, not a genuinely indefinite curvature, forced a
+    /// regularized approximation instead of the exact factor (issue #143).
+    pub(crate) static DAMPED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
+    /// The #157 analog of `UNCONVERGED_CLOSURE_SUBJECTS`/`DAMPED_CLOSURE_SUBJECTS`: subjects whose
+    /// per-subject evaluation returned a hard error (`InformationDecomposition.failed_subjects` /
+    /// `PopulationLaplaceAdjointGradient.failed_subjects`) in *any* IFT closure/implicit-adjoint
+    /// evaluation performed during the current `fit_*` call, across every outer iteration.
+    /// Gradients/Hessians computed at a step where a subject hard-errored still proceed using the
+    /// remaining subjects (nothing here blocks that — that's `capture_subject_failures`'s whole
+    /// point), but callers of `finalize_result` need to know it happened, per AGENTS.md's
+    /// "failures stay in reports, not silently dropped." Distinct from `UNCONVERGED_CLOSURE_SUBJECTS`:
+    /// this is failure accounting only, not a soft non-convergence in an otherwise-successful
+    /// evaluation. Cleared alongside the others at the start of every `fit_*` entry point; read
+    /// once by `finalize_result`.
+    pub(crate) static FAILED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
+    /// The #155 analog of `DAMPED_CLOSURE_SUBJECTS`, one level up the stack: not a per-subject
+    /// closure evaluation, but the per-outer-iteration Omega/residual expected-information metric
+    /// (`variance_component_information_contribution`, called via `assemble_metric`'s Riemannian
+    /// preconditioner and `fit_fisher`'s natural-gradient metric) needing
+    /// `cholesky_with_damping_floor` regularization to stay numerically positive definite.
+    /// Records `(block name, regularization magnitude)` pairs; cleared alongside the others at
+    /// the start of every `fit_*` entry point.
+    pub(crate) static DAMPED_METRIC_BLOCKS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+
+    /// `(eta-zero assemblies, conditional-Gauss-Newton assemblies)` of the fixed-effect metric
+    /// block under `FixedEffectMetric::Auto` during the current `fit_*` call (issue #190), so a
+    /// switch away from the default block is reported in `finalize_result` rather than silent.
+    /// Cleared alongside the others at the start of every `fit_*` entry point.
+    pub(crate) static AUTO_FIXED_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
+    /// `(expected-information assemblies, empirical-score assemblies)` of the residual-error
+    /// metric block during the current `fit_*` call (issue #200), so a switch away from the
+    /// expected-information block is reported in `finalize_result` rather than silent. Cleared
+    /// alongside the others at the start of every `fit_*` entry point.
+    pub(crate) static RESIDUAL_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
+    /// The identical `(expected-information, empirical-score)` bookkeeping for the Omega metric
+    /// block (issue #81 axis 3 phase 11): a random effect referenced only by a residual-effect
+    /// binding has zero mean sensitivity, making `omega_expected_information_metric`'s own
+    /// mean-sensitivity sandwich degenerate for that coordinate the same way a shape-independent
+    /// residual family degenerates the residual block. Cleared alongside the others.
+    pub(crate) static OMEGA_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
+    /// The last Monte Carlo metric evaluation (issue #82, stage 7), keyed by the exact iterate and
+    /// population it was computed at, so the fixed, Omega and residual metric blocks of one
+    /// assembly share one set of simulated replicates instead of paying for it three times.
+    pub(crate) static MONTE_CARLO_METRIC: RefCell<Option<(Vec<u64>, MonteCarloMetricBlocks)>> = const { RefCell::new(None) };
+
+    /// Metric assemblies that came from the Monte Carlo score outer product (a likelihood with no
+    /// per-record Fisher weight), so `finalize_result` reports the metric's source.
+    pub(crate) static MONTE_CARLO_METRIC_ASSEMBLIES: RefCell<usize> = const { RefCell::new(0) };
+
+    /// Subject evaluations that failed on simulated data across the Monte Carlo metric assemblies of
+    /// the current fit (counted, left out of the averages, and reported).
+    pub(crate) static MONTE_CARLO_METRIC_FAILED_DRAWS: RefCell<usize> = const { RefCell::new(0) };
+}
+
+/// `(assemblies, failed subject draws)` of the Monte Carlo metric during the current fit.
+pub(crate) fn monte_carlo_metric_counts() -> (usize, usize) {
+    (
+        MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+        MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow()),
+    )
+}
+
+/// Population replicates simulated per Monte Carlo metric assembly. Each replicate gives one
+/// independent score per subject, so a metric averages `samples * subjects` scores.
+pub const MONTE_CARLO_METRIC_SAMPLES: usize = 16;
+/// The fixed keyed-RNG seed of the Monte Carlo metric: the same iterate always gets the same metric.
+pub const MONTE_CARLO_METRIC_SEED: u64 = 20_260_921;
+
+/// The fixed, Omega and residual blocks of the Monte Carlo score-outer-product metric at `model`
+/// (issue #82, stage 7), for a plan whose likelihood has no per-record Fisher weight.
+pub(crate) fn monte_carlo_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<MonteCarloMetricBlocks> {
+    // Issue #199: `mantra_information::monte_carlo_metric_blocks` sizes/indexes its fixed and
+    // residual blocks by the full parameter counts, not the free ones — unlike the Fisher-type
+    // metric blocks this function's callers fall back to otherwise, this path has not been
+    // extended. Reject explicitly rather than silently misalign.
+    model.reject_any_held("the Monte Carlo score-outer-product metric")?;
+    let mut key: Vec<u64> = model
+        .fixed_log_coordinates()
+        .into_iter()
+        .chain(model.residual_log_coordinates())
+        .chain(model.omega.iter().flatten().copied())
+        .chain(
+            model
+                .occasion_block
+                .iter()
+                .flat_map(|block| block.pi.iter().flatten().copied()),
+        )
+        .map(f64::to_bits)
+        .collect();
+    key.push(population.subjects.len() as u64);
+    key.push(population.total_records as u64);
+    if let Some(blocks) = MONTE_CARLO_METRIC.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(cached, _)| *cached == key)
+            .map(|(_, blocks)| blocks.clone())
+    }) {
+        return Ok(blocks);
+    }
+    let estimate = if model.occasion_block.is_some() {
+        mantra_information::monte_carlo_occasion_score_information
+    } else {
+        monte_carlo_score_information
+    };
+    let information = estimate(
+        model,
+        population,
+        policy,
+        MONTE_CARLO_METRIC_SAMPLES,
+        MONTE_CARLO_METRIC_SEED,
+    )?;
+    let blocks = mantra_information::monte_carlo_metric_blocks(model, &information);
+    MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() += 1);
+    MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() += information.failed_subject_draws);
+    MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = Some((key, blocks.clone())));
+    Ok(blocks)
+}
+
+pub(crate) fn clear_closure_cache() {
+    CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
+    MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
+    MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
+}
+
+pub(crate) fn record_auto_fixed_metric_assembly(switched: bool) {
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+}
+
+pub(crate) fn auto_fixed_metric_assemblies() -> (usize, usize) {
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow())
+}
+
+/// The fixed-effect block of the Fisher-type metric, per `config.fixed_effect_metric` (issue
+/// #190) — shared by `assemble_metric` (R-BFGS/RTR) and `fit_natural_gradient`/`fit_fisher`.
+/// `evaluation` is the population evaluation at `model` itself (the accepted iterate) and
+/// supplies the conditional modes the Gauss-Newton block linearizes at; entry points that
+/// cannot supply one pass `None` and must reject a non-default `fixed_effect_metric` up front.
+pub(crate) fn fixed_effect_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        if !config.fixed_effect_metric.is_default() {
+            return Err(MantraError::Validation(format!(
+                "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no \
+                 usable per-record Fisher weight: its metric is the Monte Carlo score outer product",
+                config.fixed_effect_metric
+            )));
+        }
+        return Ok(monte_carlo_metric(model, population, policy)?.fixed);
+    }
+    let eta_zero = || {
+        Ok(expected_fim_eta_zero(
+            model,
+            population,
+            config.finite_difference_step,
+            policy.generic_ode_solver,
+        )?
+        .values)
+    };
+    match config.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => eta_zero(),
+        FixedEffectMetric::ConditionalGaussNewton => {
+            conditional_gauss_newton_fixed_metric(model, population, policy, config, evaluation)
+        }
+        FixedEffectMetric::Auto => {
+            let values = eta_zero()?;
+            let switched = fixed_effect_metric_is_degenerate(&values);
+            record_auto_fixed_metric_assembly(switched);
+            if switched {
+                conditional_gauss_newton_fixed_metric(model, population, policy, config, evaluation)
+            } else {
+                Ok(values)
+            }
+        }
+    }
+}
+
+pub(crate) fn conditional_gauss_newton_fixed_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<Vec<Vec<f64>>> {
+    let evaluation = evaluation.ok_or_else(|| {
+        MantraError::Unsupported(
+            "the conditional Gauss-Newton fixed-effect metric needs the accepted iterate's \
+             conditional modes, which this entry point does not supply"
+                .into(),
+        )
+    })?;
+    let modes: std::collections::BTreeMap<SubjectId, Vec<f64>> = evaluation
+        .subjects
+        .iter()
+        .map(|subject| (subject.subject.clone(), subject.eta.clone()))
+        .collect();
+    // A subject with no mode at this iterate failed evaluation here; it is already carried by
+    // the fit's own failure accounting (`evaluation.failures`, `permanently_excluded`) and has no
+    // conditional mode to linearize at, so it contributes nothing to this preconditioner.
+    let with_modes = population.filter_subjects(|subject| modes.contains_key(&subject.subject));
+    Ok(conditional_gauss_newton_at_modes_decomposition(
+        model,
+        &with_modes,
+        &modes,
+        config.finite_difference_step,
+        policy.generic_ode_solver,
+    )?
+    .information
+    .values)
+}
+
+/// Rejects a non-default `FitConfig::fixed_effect_metric` for an optimizer that has no
+/// Fisher-type fixed-effect metric block for it to select (issue #190) — never silently ignored.
+pub(crate) fn validate_fixed_effect_metric(optimizer: &str, config: &FitConfig) -> Result<()> {
+    if config.fixed_effect_metric.is_default() {
+        return Ok(());
+    }
+    Err(MantraError::Validation(format!(
+        "fixed_effect_metric = {:?} has no effect under {optimizer}: only {} use a Fisher-type \
+         fixed-effect metric block (issue #190)",
+        config.fixed_effect_metric,
+        catalog::fisher_metric_optimizer_names()
+    )))
+}
+
+pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_unconverged_subjects() -> Vec<SubjectId> {
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_damped_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    DAMPED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_damped_subjects() -> Vec<SubjectId> {
+    DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_failed_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    FAILED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_failed_subjects() -> Vec<SubjectId> {
+    FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_damped_metric_block(block: &'static str, regularization: f64) {
+    if regularization <= 0.0 {
+        return;
+    }
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().push((block, regularization)));
+}
+
+pub(crate) fn damped_metric_blocks() -> Vec<(&'static str, f64)> {
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow().clone())
+}
+
+/// `expected_information_omega_log_cholesky_cached`'s `.values`, plus recording any damping
+/// (issue #155) `InformationMatrix.regularization` reports into `DAMPED_METRIC_BLOCKS` before it
+/// is discarded — shared by `assemble_metric` (R-BFGS/RTR's Riemannian metric) and `fit_fisher`'s
+/// natural-gradient metric, the two independent per-outer-iteration call sites for this block.
+pub(crate) fn omega_expected_information_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        return Ok(monte_carlo_metric(model, population, policy)?.omega);
+    }
+    let info = expected_information_omega_log_cholesky_metric_cached(
+        model, population, policy, step, cache,
+    )?;
+    record_damped_metric_block("Omega expected-information metric", info.regularization);
+    // Issue #81 axis 3 phase 11: a random effect referenced only by a residual-effect binding has
+    // zero mean sensitivity, so `expected_information_omega_log_cholesky_cached`'s `J * dOmega *
+    // J^T` sandwich is exactly zero for any Omega coordinate touching it — the identical
+    // degenerate-block pathology `residual_expected_information_metric` already handles for a
+    // shape-independent residual family (issue #200), one block over. Same diagnosis, same
+    // empirical-score-outer-product fallback.
+    let switched = expected_information_metric_is_degenerate(&info.values);
+    OMEGA_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+    if switched {
+        empirical_score_omega_metric(model, population, policy, step, cache)
+    } else {
+        Ok(info.values)
+    }
+}
+
+/// Omega analog of [`empirical_score_residual_metric`]: perturbs each free Omega log-Cholesky
+/// coordinate (via [`omega_chart_point`]/[`omega_from_free_coordinates`]/`with_omega`, the same
+/// chart every other Omega consumer in this crate goes through) and sums the outer product of each
+/// subject's own central-difference Laplace-NLL score.
+pub(crate) fn empirical_score_omega_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let coordinates = omega_chart_point(model)?.coordinates()?;
+    let dimension = coordinates.len();
+    let mut scores: Vec<std::collections::BTreeMap<SubjectId, f64>> = Vec::with_capacity(dimension);
+    for b in 0..dimension {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[b] += step;
+        minus[b] -= step;
+        let model_plus = model.with_omega(&omega_from_free_coordinates(model, &plus)?)?;
+        let model_minus = model.with_omega(&omega_from_free_coordinates(model, &minus)?)?;
+        let nll_plus = evaluate_population_with_cache(&model_plus, population, policy, cache)?;
+        let nll_minus = evaluate_population_with_cache(&model_minus, population, policy, cache)?;
+        let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
+            .subjects
+            .iter()
+            .map(|s| (&s.subject, s.laplace_nll))
+            .collect();
+        scores.push(
+            nll_plus
+                .subjects
+                .iter()
+                .filter_map(|s| {
+                    minus_nll
+                        .get(&s.subject)
+                        .map(|m| (s.subject.clone(), (s.laplace_nll - m) / (2.0 * step)))
+                })
+                .collect(),
+        );
+    }
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for a in 0..dimension {
+        for b in 0..dimension {
+            values[a][b] = scores[a]
+                .iter()
+                .filter_map(|(subject, sa)| scores[b].get(subject).map(|sb| sa * sb))
+                .sum();
+        }
+    }
+    Ok(values)
+}
+
+/// An expected-information metric block is degenerate when some diagonal entry is non-finite,
+/// non-positive or negligible next to the block's largest (or next to 1, for a single coordinate).
+/// Issue #200: the distribution families whose prediction-bound Fisher weight does not depend on a
+/// shape parameter (`weibull_ph`'s `k`, `gompertz`'s `gamma`) give that residual coordinate an
+/// exactly-zero expected-information entry, which the metric ridge turns into a `~1/metric_ridge`
+/// inverse metric that swallows the whole trust region. Issue #81 axis 3 phase 11: an Omega
+/// coordinate for a random effect referenced *only* by a residual-effect binding (zero mean
+/// sensitivity) is the identical pathology one block over — `omega_expected_information_metric`'s
+/// mean-sensitivity sandwich (`J * dOmega * J^T`) is exactly zero for any direction touching that
+/// coordinate, since it has no way to see the (real) information the binding's own residual-scale
+/// dependence carries. Shared by both blocks rather than duplicated, since the diagnosis and the
+/// fallback it triggers are identical in mechanism, not merely similar in shape.
+pub fn expected_information_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+    let n = values.len();
+    if n == 0 {
+        return false;
+    }
+    let floor = AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+        * (0..n)
+            .map(|i| values[i][i])
+            .filter(|v| v.is_finite())
+            .fold(1.0_f64, f64::max);
+    (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= floor)
+}
+
+/// Residual analog of [`omega_expected_information_metric`].
+///
+/// The expected-information block is used unchanged unless it is degenerate
+/// ([`expected_information_metric_is_degenerate`]); then the whole block is replaced by the empirical
+/// (outer-product-of-scores) information `S_ab = sum_i s_ia s_ib`, with `s_ia` the central
+/// finite-difference derivative of subject `i`'s Laplace NLL in residual log-coordinate `a`.
+/// It is positive semidefinite, a property of the observed data rather than an expectation, and
+/// every switch is counted and reported in `FitResult::boundary_diagnostics`.
+pub(crate) fn residual_expected_information_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        return Ok(monte_carlo_metric(model, population, policy)?.residual);
+    }
+    let info = expected_information_residual_log_positive_metric_cached(
+        model, population, policy, step, cache,
+    )?;
+    record_damped_metric_block(
+        "residual-error expected-information metric",
+        info.regularization,
+    );
+    let switched = expected_information_metric_is_degenerate(&info.values);
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+    if switched {
+        empirical_score_residual_metric(model, population, policy, step, cache)
+    } else {
+        Ok(info.values)
+    }
+}
+
+pub(crate) fn empirical_score_residual_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    // Issue #199: perturb and size by the free residual coordinates only, matching
+    // `residual_expected_information_metric`'s own primary block.
+    let coordinates = model.free_residual_log_coordinates();
+    let dimension = coordinates.len();
+    let mut scores: Vec<std::collections::BTreeMap<SubjectId, f64>> = Vec::with_capacity(dimension);
+    for b in 0..dimension {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[b] += step;
+        minus[b] -= step;
+        let nll_plus = evaluate_population_with_cache(
+            &model.with_free_residual_log_coordinates(&plus)?,
+            population,
+            policy,
+            cache,
+        )?;
+        let nll_minus = evaluate_population_with_cache(
+            &model.with_free_residual_log_coordinates(&minus)?,
+            population,
+            policy,
+            cache,
+        )?;
+        let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
+            .subjects
+            .iter()
+            .map(|s| (&s.subject, s.laplace_nll))
+            .collect();
+        scores.push(
+            nll_plus
+                .subjects
+                .iter()
+                .filter_map(|s| {
+                    minus_nll
+                        .get(&s.subject)
+                        .map(|m| (s.subject.clone(), (s.laplace_nll - m) / (2.0 * step)))
+                })
+                .collect(),
+        );
+    }
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for a in 0..dimension {
+        for b in 0..dimension {
+            values[a][b] = scores[a]
+                .iter()
+                .filter_map(|(subject, sa)| scores[b].get(subject).map(|sb| sa * sb))
+                .sum();
+        }
+    }
+    Ok(values)
+}
+
+/// Issue #175: the `MixtureWeights::Fit` simplex block's Riemannian metric, for `Rbfgs`/`Rtr`'s
+/// `assemble_metric` and `NaturalGradient`/`Fisher`'s weight-block direction. A BHHH/empirical-
+/// score-outer-product estimator — `sum_i s_i s_i^T`, `s_i` each subject's own additive-log-ratio-
+/// chart weight score (`PopulationMixtureWeightBlock::subject_scores`, already computed inside the
+/// class-marginalized closure, no extra evaluation here) — in the same style as
+/// `empirical_score_residual_metric` above, and consistent with `population_mixture` already being
+/// declared `ExpectedInformationSupport::MonteCarloScore` (`uses_monte_carlo_information()`): there
+/// is no closed-form expected Fisher information for a K-way class marginal in general, so this is
+/// the documented treatment for this block, not a stopgap. Distinct in mechanism from
+/// `monte_carlo_score_information`'s own mixture branch, which estimates the fixed/omega/residual
+/// blocks' metric from **simulated replicates** of the data (a genuine Monte Carlo expectation);
+/// this is instead an **observed-data** BHHH estimator (no simulation, built entirely from the
+/// realized data's own per-subject scores) — both are legitimate `MonteCarloScore`-family
+/// estimators of the same underlying object, via different mechanisms, and should not be conflated.
+pub(crate) fn mixture_weight_bhhh_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<Vec<f64>>> {
+    if model.population_mixture.is_none() {
+        return Err(MantraError::Unsupported(
+            "mixture_weight_bhhh_metric needs a population_mixture-bearing plan".into(),
+        ));
+    }
+    let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+        model, population, policy, None,
+    )?;
+    let weight = closure.weight.ok_or_else(|| {
+        MantraError::Numerical(
+            "mixture_weight_bhhh_metric: population_mixture plan has no weight block — \
+mixture.weights must be MixtureWeights::Fit"
+                .into(),
+        )
+    })?;
+    let dimension = weight.gradient.len();
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for contribution in &weight.subject_scores {
+        for (row, sa) in values.iter_mut().zip(&contribution.values) {
+            for (cell, sb) in row.iter_mut().zip(&contribution.values) {
+                *cell += sa * sb;
+            }
+        }
+    }
+    Ok(values)
+}

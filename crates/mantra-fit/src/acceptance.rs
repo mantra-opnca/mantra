@@ -1,0 +1,114 @@
+//! When a line-search trial is a step: the Armijo test on the subjects both evaluations hold,
+//! and the stop at the objective's numerical resolution.
+
+use crate::*;
+use mantra_engine::PopulationEvaluation;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::Result;
+
+/// Decides when an outer backtracking line search has stopped being able to tell a step from
+/// solver error (issue #254). `generic_ode` objectives carry error of order `rtol`, so once the
+/// decrease Armijo predicts, `-alpha * g.p`, is below `population_objective_noise_floor` the
+/// halvings that remain cannot change the verdict, and the 20-25 whole-population evaluations
+/// they cost are pure waste (outer `lbfgs` on `mm_oral_ode` spent them and still reported
+/// `converged=no`). The floor is exactly `0.0` off `generic_ode`, so every other kernel's search
+/// is untouched.
+///
+/// Engaged only when every trial before it was a resolved evaluation (a finite objective that
+/// merely failed Armijo): a trial that errored is a different failure and keeps its explicit
+/// non-convergence.
+pub(crate) struct NoiseFloorStop {
+    pub(crate) floor: f64,
+    resolved: bool,
+    engaged: bool,
+}
+
+impl NoiseFloorStop {
+    pub(crate) fn new(model: &ExecutableModelPlan, policy: &RuntimePolicy, objective: f64) -> Self {
+        Self {
+            floor: mantra_engine::population_objective_noise_floor(model, policy, objective),
+            resolved: true,
+            engaged: false,
+        }
+    }
+
+    /// Whether the search should stop before evaluating trial `trial` at step `alpha`. The first
+    /// trial is always evaluated: a step the objective accepts is taken whatever its size.
+    pub(crate) fn unresolvable(&mut self, trial: usize, alpha: f64, g_dot_p: f64) -> bool {
+        if trial > 0 && self.resolved && -alpha * g_dot_p < self.floor {
+            self.engaged = true;
+        }
+        self.engaged
+    }
+
+    /// Records a trial that evaluated to `objective`; a non-finite one is unresolved.
+    pub(crate) fn observe(&mut self, objective: f64) {
+        if !objective.is_finite() {
+            self.resolved = false;
+        }
+    }
+
+    /// Records a trial whose model or evaluation errored.
+    pub(crate) fn failed(&mut self) {
+        self.resolved = false;
+    }
+
+    pub(crate) fn engaged(&self) -> bool {
+        self.engaged
+    }
+}
+
+/// Stamps a finished result with the outer noise-floor stop (issue #254), adding the explicit
+/// boundary diagnostic that says why `converged` is `true` with the gradient still large.
+pub(crate) fn with_noise_floor_stop(
+    mut result: FitResult,
+    stopped_at_noise_floor: bool,
+) -> Result<FitResult> {
+    if stopped_at_noise_floor {
+        result.stopped_at_noise_floor = true;
+        result.boundary_diagnostics.push(
+            "the outer line search stopped at the objective's numerical resolution (generic_ode \
+             solver tolerance): the step it predicted could no longer be told apart from solver \
+             error, so the fit is reported as converged although the gradient norm is above \
+             gradient_tolerance"
+                .into(),
+        );
+    }
+    Ok(result)
+}
+
+pub(crate) fn is_step_acceptable_armijo(
+    current_eval: &PopulationEvaluation,
+    candidate_eval: &PopulationEvaluation,
+    current_obj: f64,
+    candidate_obj: f64,
+    arm_threshold: f64,
+) -> bool {
+    if !candidate_obj.is_finite() {
+        return false;
+    }
+
+    if current_eval.failures.is_empty() && candidate_eval.failures.is_empty() {
+        return candidate_obj <= arm_threshold;
+    }
+
+    let current_set: std::collections::BTreeSet<_> =
+        current_eval.subjects.iter().map(|s| &s.subject).collect();
+    let cand_map: std::collections::BTreeMap<_, _> = candidate_eval
+        .subjects
+        .iter()
+        .map(|s| (&s.subject, s.laplace_nll))
+        .collect();
+
+    for curr_subj in &current_set {
+        if !cand_map.contains_key(curr_subj) {
+            return false;
+        }
+    }
+
+    let curr_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+    let cand_common_obj: f64 = current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
+    let reduction_target = arm_threshold - current_obj;
+
+    cand_common_obj <= curr_common_obj + reduction_target
+}

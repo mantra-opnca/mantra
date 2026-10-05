@@ -1,0 +1,418 @@
+//! The fixed-effect, Omega and residual metric blocks: selection, rank and degeneracy.
+
+use super::support::*;
+use crate::*;
+use mantra_model::{ParameterDomain, RuntimePolicy, ScientificModel};
+use mantra_types::{MantraError, SemanticId, SubjectId};
+
+/// Issue #190: `Auto`'s rank test must flag an exactly uninformed coordinate and an exactly
+/// collinear pair (the eta=0 block's two degeneracy shapes for transform shape parameters),
+/// but not a full-rank block that is merely ill-conditioned — otherwise `Auto` would leave the
+/// default metric on ordinary models.
+#[test]
+fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
+    let zero_row = vec![
+        vec![4.0e5, 1.0e4, 0.0],
+        vec![1.0e4, 2.0e5, 0.0],
+        vec![0.0, 0.0, 0.0],
+    ];
+    assert!(fixed_effect_metric_is_degenerate(&zero_row));
+
+    // Third coordinate exactly -2x the first: shash's eta=0 epsilon/log_CL collinearity shape.
+    let a = [1.0, 0.3, -2.0];
+    let b = [0.2, 1.0, -0.4];
+    let collinear: Vec<Vec<f64>> = (0..3)
+        .map(|i| {
+            (0..3)
+                .map(|j| 3.0e5 * a[i] * a[j] + 1.0e5 * b[i] * b[j])
+                .collect()
+        })
+        .collect();
+    assert!(fixed_effect_metric_is_degenerate(&collinear));
+
+    // Correlation 0.999999 between two coordinates on wildly different scales: condition
+    // number ~1e13 in raw units, but full numerical rank (correlation pivot ~2e-6).
+    let rho = 0.999_999;
+    let (s1, s2) = (1.0e6_f64.sqrt(), 1.0e-3_f64.sqrt());
+    let ill_conditioned = vec![vec![s1 * s1, rho * s1 * s2], vec![rho * s1 * s2, s2 * s2]];
+    assert!(!fixed_effect_metric_is_degenerate(&ill_conditioned));
+    let rank = fixed_effect_metric_rank_diagnostic(&ill_conditioned);
+    assert!(rank.min_correlation_pivot > 1e-6 && rank.min_correlation_pivot < 1e-5);
+
+    assert!(!fixed_effect_metric_is_degenerate(&[
+        vec![2.0, 0.5],
+        vec![0.5, 1.0]
+    ]));
+}
+
+/// Issue #200: the residual-metric fallback must trigger on an exactly-zero (or non-finite)
+/// diagonal entry, which the ridge would otherwise turn into a `1/metric_ridge` inverse metric,
+/// and leave every ordinary positive block (however small next to another) on the expected
+/// information.
+#[test]
+fn residual_metric_degeneracy_flags_only_an_uninformed_coordinate() {
+    assert!(expected_information_metric_is_degenerate(&[vec![0.0]]));
+    assert!(expected_information_metric_is_degenerate(&[
+        vec![300.0, 0.0],
+        vec![0.0, 0.0]
+    ]));
+    assert!(expected_information_metric_is_degenerate(&[vec![f64::NAN]]));
+    assert!(!expected_information_metric_is_degenerate(&[]));
+    assert!(!expected_information_metric_is_degenerate(&[vec![2.0e-3]]));
+    assert!(!expected_information_metric_is_degenerate(&[
+        vec![4.0e5, 0.0],
+        vec![0.0, 1.0e-2]
+    ]));
+}
+
+/// Issue #81 axis 3 phase 11: `omega_expected_information_metric` must not leave a degenerate
+/// (near-zero) diagonal entry for an Omega coordinate touching a random effect referenced only
+/// by a residual-effect binding (zero mean sensitivity) — the exact bug found while scoping
+/// this phase (`Rtr`'s trust-region step froze every other coordinate once the metric ridge
+/// turned that exact zero into a near-zero divisor). `ETA_SIGMA` here drives nothing structural
+/// at all; only `ETA_CL` drives `CL_i`.
+#[test]
+fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
+    use mantra_data::{DoseAdministration, EventKind, EventRecord};
+    use mantra_model::{
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, RandomEffectLevel,
+        ResidualEffectBinding, StructuralComponent, Unit,
+    };
+    use std::collections::BTreeMap;
+
+    let model = ScientificModel {
+        id: SemanticId("omega-metric-residual-only-test".into()),
+        parameters: vec![
+            PopulationParameter {
+                id: SemanticId("CL".into()),
+                value: 4.0,
+                unit: Unit::new("L/h").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            },
+            PopulationParameter {
+                id: SemanticId("V".into()),
+                value: 20.0,
+                unit: Unit::new("L").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            },
+            PopulationParameter {
+                id: SemanticId("SIGMA_PROP".into()),
+                value: 0.15,
+                unit: Unit::new("1").unwrap(),
+                domain: ParameterDomain::Nonnegative,
+                role: ParameterRole::Residual,
+            },
+        ],
+        random_effects: vec![RandomEffectBlock {
+            id: SemanticId("IIV".into()),
+            effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_SIGMA".into())],
+            covariance: vec![vec![0.25, 0.0], vec![0.0, 0.2]],
+            level: RandomEffectLevel::Subject,
+            same: Vec::new(),
+        }],
+        individual_parameters: vec![
+            IndividualParameter {
+                id: SemanticId("CL_i".into()),
+                unit: Unit::new("L/h").unwrap(),
+                expression: Expression::Multiply {
+                    args: vec![
+                        Expression::Fixed {
+                            id: SemanticId("CL".into()),
+                        },
+                        Expression::Exp {
+                            arg: Box::new(Expression::RandomEffect {
+                                id: SemanticId("ETA_CL".into()),
+                            }),
+                        },
+                    ],
+                },
+            },
+            IndividualParameter {
+                id: SemanticId("V_i".into()),
+                unit: Unit::new("L").unwrap(),
+                expression: Expression::Fixed {
+                    id: SemanticId("V".into()),
+                },
+            },
+        ],
+        components: vec![StructuralComponent::OneCompartmentLinear {
+            id: SemanticId("PK".into()),
+            administration: Some(AdministrationRoute::IvBolus),
+            routes: None,
+            clearance: SemanticId("CL_i".into()),
+            volume: SemanticId("V_i".into()),
+            absorption_rate: None,
+            initial_state: BTreeMap::new(),
+        }],
+        endpoints: vec![Endpoint {
+            unit: None,
+            id: SemanticId("DV".into()),
+            component: SemanticId("PK".into()),
+            prediction: PredictionSource::CentralConcentration,
+            likelihood: ObservationLikelihood::ProportionalNormal {
+                sigma_prop: SemanticId("SIGMA_PROP".into()),
+            },
+        }],
+        covariates: Vec::new(),
+        iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
+        bounded_variability: Vec::new(),
+        residual_effects: vec![ResidualEffectBinding {
+            id: SemanticId("ROG_SIGMA_PROP".into()),
+            scale: SemanticId("SIGMA_PROP".into()),
+            effect: SemanticId("ETA_SIGMA".into()),
+        }],
+        dose_values: None,
+        population_mixture: None,
+        gauss_hermite_cohort: None,
+    }
+    .compile()
+    .unwrap();
+
+    let dose = |id: &str, row: usize| EventRecord {
+        endpoint: None,
+        subject: SubjectId(id.into()),
+        time: 0.0,
+        order: Some(0),
+        source_row: row,
+        event: EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: Default::default(),
+        },
+    };
+    let observe = |id: &str, row: usize, time: f64, value: f64| EventRecord {
+        endpoint: None,
+        subject: SubjectId(id.into()),
+        time,
+        order: None,
+        source_row: row,
+        event: EventKind::Observation { value },
+    };
+    let mut subjects = Vec::new();
+    for i in 0..8 {
+        let id = format!("s{i}");
+        let dv = 2.5 + 0.1 * (i as f64);
+        subjects.push(mantra_data::SubjectEvents {
+            subject: SubjectId(id.clone()),
+            events: vec![
+                dose(&id, 0),
+                observe(&id, 1, 1.0, dv),
+                observe(&id, 2, 4.0, dv * 0.6),
+            ],
+        });
+    }
+    let total_records = subjects.iter().map(|s| s.events.len()).sum();
+    let population = mantra_data::SegmentedPopulation {
+        subjects,
+        total_records,
+        declarations: Default::default(),
+    };
+
+    let policy = RuntimePolicy::default();
+    let values =
+        omega_expected_information_metric(&model, &population, &policy, 1e-4, None).unwrap();
+    assert!(
+        !expected_information_metric_is_degenerate(&values),
+        "expected the empirical-score fallback to produce a non-degenerate Omega metric, got \
+         {values:?}"
+    );
+    let (expected, switched) = OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    assert_eq!(
+        (expected, switched),
+        (0, 1),
+        "expected exactly one empirical-score fallback assembly"
+    );
+}
+
+/// The default `Auto` must reproduce the historical eta=0 fit bit for bit on a model whose
+/// eta=0 fixed block has full rank — same objective, model, trace, diagnostics, and metric
+/// description (no switch happened, so nothing to declare).
+#[test]
+fn auto_fixed_effect_metric_is_bitwise_identical_to_eta_zero_on_a_full_rank_model() {
+    let etas = [
+        (0.1, -0.05),
+        (-0.08, 0.12),
+        (0.05, 0.03),
+        (-0.15, -0.02),
+        (0.02, 0.09),
+    ];
+    let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+    let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+    let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+    let policy = RuntimePolicy::default();
+    for optimizer in [OptimizerKind::Rtr, OptimizerKind::NaturalGradient] {
+        let run = |metric| {
+            let config = FitConfig {
+                max_iterations: 3,
+                fixed_effect_metric: metric,
+                ..FitConfig::default()
+            };
+            fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap()
+        };
+        assert_eq!(FixedEffectMetric::default(), FixedEffectMetric::Auto);
+        let eta_zero = run(FixedEffectMetric::EtaZeroExpected);
+        let auto = run(FixedEffectMetric::Auto);
+        assert_eq!(eta_zero.objective.to_bits(), auto.objective.to_bits());
+        assert_eq!(eta_zero.model, auto.model);
+        assert_eq!(eta_zero.iterations, auto.iterations);
+        assert_eq!(eta_zero.boundary_diagnostics, auto.boundary_diagnostics);
+        assert_eq!(eta_zero.metric, auto.metric);
+        assert!(!auto.metric.contains("overridden"));
+    }
+}
+
+/// Issue #190: on a declared-transform model the eta=0 fixed block is rank-deficient, so
+/// `Auto` must switch to conditional Gauss-Newton and say so in the fit's diagnostics and
+/// metric description — never silently.
+#[test]
+fn auto_fixed_effect_metric_switches_on_a_transform_model_and_reports_it() {
+    let (plan, population) = box_cox_declared_fixture(24);
+    let config = FitConfig {
+        max_iterations: 2,
+        fixed_effect_metric: FixedEffectMetric::Auto,
+        ..FitConfig::default()
+    };
+    let fit = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    assert!(
+        fit.boundary_diagnostics
+            .iter()
+            .any(|d| d.contains("fixed_effect_metric = Auto replaced")),
+        "{:?}",
+        fit.boundary_diagnostics
+    );
+    assert!(fit
+        .metric
+        .contains("auto: individual_expected_fim_at_eta_zero"));
+}
+
+/// Issue #190's failure mode, in miniature: under the default eta=0 fixed block RTR's
+/// curvature-disagreement fallback fires on every attempted iteration of a `box_cox` model
+/// (the Riemannian gradient is almost entirely along the uninformed shape coordinate), while
+/// the conditional Gauss-Newton block lets tCG run and reaches a lower objective from the
+/// same start in the same budget.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn conditional_gauss_newton_fixed_metric_unblocks_rtr_on_a_transform_model() {
+    let (plan, population) = box_cox_declared_fixture(24);
+    let run = |metric| {
+        let config = FitConfig {
+            max_iterations: 4,
+            fixed_effect_metric: metric,
+            ..FitConfig::default()
+        };
+        fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap()
+    };
+    let fallback_flags = |fit: &FitResult| -> Vec<bool> {
+        fit.iterations
+            .iter()
+            .filter_map(|iteration| iteration.used_curvature_fallback)
+            .collect()
+    };
+    let default = run(FixedEffectMetric::EtaZeroExpected);
+    let gauss_newton = run(FixedEffectMetric::ConditionalGaussNewton);
+    let default_flags = fallback_flags(&default);
+    assert!(!default_flags.is_empty() && default_flags.iter().all(|used| *used));
+    assert!(fallback_flags(&gauss_newton).iter().all(|used| !*used));
+    assert!(
+        gauss_newton.objective < default.objective,
+        "conditional Gauss-Newton {} vs eta=0 {}",
+        gauss_newton.objective,
+        default.objective
+    );
+}
+
+/// A non-default fixed-effect metric is rejected, not silently ignored, by every optimizer
+/// without a Fisher-type fixed-effect metric block.
+#[test]
+fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
+    let etas = [(0.1, -0.05), (-0.08, 0.12), (0.05, 0.03)];
+    let noise = [0.1, -0.2, 0.3];
+    let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+    let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+    let config = FitConfig {
+        max_iterations: 1,
+        fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+        ..FitConfig::default()
+    };
+    // The catalog states which optimizers have the block; the entry points must agree with
+    // it in both directions, so neither a new optimizer nor a moved validator can drift.
+    for optimizer in OptimizerKind::ALL {
+        let outcome = fit_with_optimizer(
+            optimizer,
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        );
+        if optimizer.spec().fisher_fixed_effect_metric {
+            assert!(outcome.is_ok(), "{optimizer:?}: {:?}", outcome.err());
+            continue;
+        }
+        match outcome {
+            Err(MantraError::Validation(message)) => {
+                assert!(
+                    message.contains("issue #190")
+                        && message.contains(optimizer.spec().entry_point),
+                    "{optimizer:?}: {message}"
+                )
+            }
+            other => panic!("{optimizer:?}: expected a rejection, got {other:?}"),
+        }
+    }
+}
+
+/// The conditional Gauss-Newton block is assembled with the same deterministic per-subject
+/// reduction as every other operator, so a fit using it stays bitwise identical across
+/// thread counts.
+#[test]
+fn conditional_gauss_newton_fixed_metric_is_bitwise_identical_across_thread_counts() {
+    let etas = [
+        (0.1, -0.05),
+        (-0.08, 0.12),
+        (0.05, 0.03),
+        (-0.15, -0.02),
+        (0.02, 0.09),
+    ];
+    let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+    let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+    let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+    let config = FitConfig {
+        max_iterations: 2,
+        fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+        ..FitConfig::default()
+    };
+    let run = |threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config).unwrap()
+    };
+    let one = run(1);
+    let four = run(4);
+    assert_eq!(one.objective.to_bits(), four.objective.to_bits());
+    assert_eq!(one.model, four.model);
+    assert_eq!(one.iterations, four.iterations);
+}
