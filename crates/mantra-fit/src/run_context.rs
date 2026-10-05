@@ -76,11 +76,7 @@ impl<'a> FitRunContext<'a> {
         let evaluation =
             evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
         let objective = evaluation.objective_value()?;
-        if !policy.retry_captured_subjects {
-            for failure in &evaluation.failures {
-                permanently_excluded.insert(failure.subject.clone(), failure.clone());
-            }
-        }
+        record_failures(policy, &evaluation, &mut permanently_excluded);
         if evaluation.evaluated_subjects < omega_dimension {
             return Err(MantraError::Numerical(format!(
                 "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
@@ -155,7 +151,20 @@ impl<'a> FitRunContext<'a> {
             EtaPredictorMode::Off => false,
         };
         let target_theta = predict_this_trial.then(|| coordinates.to_theta_order_vec());
-        let model = apply_coordinates(&self.model, coordinates).ok()?;
+        self.try_trial(coordinates, target_theta.as_deref(), counted)
+            .ok()
+    }
+
+    /// Builds and evaluates the candidate at `coordinates`, seeding each subject's mode search
+    /// from the accepted point (and from `target_theta` through the recorded sensitivities when a
+    /// predictor target is given). The error says why a candidate could not be scored.
+    pub(crate) fn try_trial(
+        &self,
+        coordinates: &JointCoordinates,
+        target_theta: Option<&[f64]>,
+        counted: bool,
+    ) -> Result<Trial> {
+        let model = apply_coordinates(&self.model, coordinates)?;
         if counted {
             mantra_engine::eval_counts::bump_trial();
         }
@@ -164,12 +173,11 @@ impl<'a> FitRunContext<'a> {
             &self.active_population,
             self.policy,
             Some(&self.cache),
-            target_theta.as_deref(),
+            target_theta,
             Some(&self.mixture_cache),
-        )
-        .ok()?;
-        let objective = evaluation.objective_value().ok()?;
-        Some(Trial {
+        )?;
+        let objective = evaluation.objective_value()?;
+        Ok(Trial {
             model,
             evaluation,
             objective,
@@ -213,12 +221,19 @@ impl<'a> FitRunContext<'a> {
         &mut self,
         accepted: &PopulationEvaluation,
     ) {
-        if !self.policy.retry_captured_subjects {
-            for failure in &accepted.failures {
-                self.permanently_excluded
-                    .insert(failure.subject.clone(), failure.clone());
-            }
-        }
+        record_failures(self.policy, accepted, &mut self.permanently_excluded);
+        self.active_population =
+            active_population(self.population, self.policy, &self.permanently_excluded);
+    }
+
+    /// [`Self::record_failures_and_refresh_population`] for the evaluation already adopted as
+    /// current.
+    pub(crate) fn record_current_failures_and_refresh_population(&mut self) {
+        record_failures(
+            self.policy,
+            &self.evaluation,
+            &mut self.permanently_excluded,
+        );
         self.active_population =
             active_population(self.population, self.policy, &self.permanently_excluded);
     }
@@ -252,6 +267,18 @@ impl<'a> FitRunContext<'a> {
             )?,
             stopped_at_noise_floor,
         )
+    }
+}
+
+fn record_failures(
+    policy: &RuntimePolicy,
+    evaluation: &PopulationEvaluation,
+    permanently_excluded: &mut BTreeMap<SubjectId, SubjectFailure>,
+) {
+    if !policy.retry_captured_subjects {
+        for failure in &evaluation.failures {
+            permanently_excluded.insert(failure.subject.clone(), failure.clone());
+        }
     }
 }
 

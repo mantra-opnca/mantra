@@ -21,6 +21,7 @@ use mantra_engine::{
 use mantra_model::{cholesky, EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
+use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
 use crate::{
     fixed_effect_metric, omega_expected_information_metric, read_coordinates,
@@ -118,35 +119,20 @@ supported"
         }
 
         // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
-        let c1 = 1e-4;
-        let mut alpha = config.initial_step;
-        let mut accepted = None;
-        // Issue #254: see `NoiseFloorStop`.
-        let mut noise_stop = crate::NoiseFloorStop::new(&run.model, policy, run.objective);
+        let search = armijo_backtrack(
+            &run,
+            &LineSearchPolicy::RIEMANNIAN_QUASI_NEWTON,
+            config.initial_step,
+            g_dot_p,
+            |alpha| {
+                let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
+                crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
+                (coordinates.with_vec(&candidate_x), candidate_x)
+            },
+        );
 
-        for trial in 0..25 {
-            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
-                break;
-            }
-            let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
-            crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-            let candidate_coords = coordinates.with_vec(&candidate_x);
-            // Trial evaluations are not counted here, unlike the other line searches.
-            match run.evaluate_trial(&candidate_coords, trial, false) {
-                Some(candidate) => {
-                    noise_stop.observe(candidate.objective);
-                    if run.accepts(&candidate, run.objective + c1 * alpha * g_dot_p) {
-                        accepted = Some((candidate, candidate_coords, candidate_x, alpha));
-                        break;
-                    }
-                }
-                None => noise_stop.failed(),
-            }
-            alpha *= 0.5;
-        }
-
-        let (next, next_coords, next_x, accepted_alpha) = match accepted {
-            Some(acc) => acc,
+        let (next, next_coords, next_x, accepted_alpha) = match search.accepted {
+            Some(step) => (step.trial, step.coordinates, step.point, step.alpha),
             None => {
                 run.push(FitIteration {
                     iteration,
@@ -155,7 +141,7 @@ supported"
                     step: 0.0,
                     ..Default::default()
                 });
-                if noise_stop.engaged() {
+                if search.at_noise_floor {
                     converged = true;
                     stopped_at_noise_floor = true;
                 }

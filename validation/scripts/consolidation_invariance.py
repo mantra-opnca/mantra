@@ -179,22 +179,26 @@ def main():
     else:
         sh(["git", "worktree", "add", "-q", "--detach", str(worktree), baseline_rev], root)
 
-    # A commit's outputs do not change, so the baseline side is built and run once per
-    # (commit, filter) and kept under target/.
-    cache = root / "target/consolidation-baseline-cases" / f"{baseline_rev}-{args.filter or 'all'}.json"
-    baseline = None
-    if cache.exists():
-        print(f"baseline {baseline_rev[:10]}: cached outputs", flush=True)
-        baseline = {name: text.encode() for name, text in json.loads(cache.read_text()).items()}
-    else:
-        print(f"building baseline {baseline_rev[:10]} ...", flush=True)
-        baseline_binaries = build(worktree, root / "target/consolidation-baseline-target")
-    print("building working tree ...", flush=True)
-    new_binaries = build(root, root / "target")
-
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        if baseline is None:
+        # The working tree is built first and its two binaries copied aside, so the comparison is
+        # of the tree as it stood when the gate started even if it is edited or rebuilt while the
+        # baseline side builds and runs.
+        print("building working tree ...", flush=True)
+        new_binaries = []
+        for binary in build(root, root / "target"):
+            new_binaries.append(tmp / binary.name)
+            shutil.copy2(binary, new_binaries[-1])
+
+        # A commit's outputs do not change, so the baseline side is built and run once per
+        # (commit, filter) and kept under target/.
+        cache = root / "target/consolidation-baseline-cases" / f"{baseline_rev}-{args.filter or 'all'}.json"
+        if cache.exists():
+            print(f"baseline {baseline_rev[:10]}: cached outputs", flush=True)
+            baseline = {name: text.encode() for name, text in json.loads(cache.read_text()).items()}
+        else:
+            print(f"building baseline {baseline_rev[:10]} ...", flush=True)
+            baseline_binaries = build(worktree, root / "target/consolidation-baseline-target")
             print("running baseline ...", flush=True)
             baseline = run_tree(worktree, *baseline_binaries, tmp / "baseline", args.filter)
             cache.parent.mkdir(parents=True, exist_ok=True)

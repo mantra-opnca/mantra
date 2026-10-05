@@ -27,6 +27,7 @@ pub mod group_uncertainty;
 pub mod intrinsic_hessian;
 #[doc(hidden)]
 pub mod joint_simultaneous;
+mod line_search;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
 mod rbfgs;
@@ -94,6 +95,7 @@ pub use uncertainty::{
     PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 
+use line_search::{armijo_backtrack, LineSearchPolicy};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     compute_population_diagnostics, evaluate_population, evaluate_population_with_cache,
@@ -2680,40 +2682,28 @@ fn run_descent(
         } else {
             (direction, g_dot_p)
         };
-        let c1 = 1e-4;
-        let mut alpha = config.initial_step;
-        let mut accepted = None;
-        // Issue #254: see `NoiseFloorStop`.
-        let mut noise_stop = NoiseFloorStop::new(&run.model, policy, run.objective);
-
-        for trial in 0..20 {
-            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
-                break;
-            }
-            let mut candidate_coordinates = step_joint(&coordinates, &direction, alpha);
-            canonicalize_fixed_coordinates(&run.model, candidate_coordinates.fixed_mut());
-            match run.evaluate_trial(&candidate_coordinates, trial, true) {
-                Some(candidate) => {
-                    noise_stop.observe(candidate.objective);
-                    if run.accepts(&candidate, run.objective + c1 * alpha * g_dot_p) {
-                        accepted = Some(candidate);
-                        break;
-                    }
-                }
-                None => noise_stop.failed(),
-            }
-            alpha *= 0.5;
-        }
+        let search = armijo_backtrack(
+            &run,
+            &LineSearchPolicy::DESCENT,
+            config.initial_step,
+            g_dot_p,
+            |alpha| {
+                let mut candidate = step_joint(&coordinates, &direction, alpha);
+                canonicalize_fixed_coordinates(&run.model, candidate.fixed_mut());
+                (candidate, ())
+            },
+        );
 
         run.push(FitIteration {
             iteration,
             objective: run.objective,
             gradient_norm: norm,
-            step: if accepted.is_some() { alpha } else { 0.0 },
+            step: search.step(),
             ..Default::default()
         });
 
-        if let Some(candidate) = accepted {
+        if let Some(step) = search.accepted {
+            let candidate = step.trial;
             let (current_common_obj, cand_common_obj) =
                 run.common_subject_objectives(&candidate.evaluation);
             let diff = current_common_obj - cand_common_obj;
@@ -2731,7 +2721,7 @@ fn run_descent(
                 break;
             }
         } else {
-            if noise_stop.engaged() {
+            if search.at_noise_floor {
                 converged = true;
                 stopped_at_noise_floor = true;
             }

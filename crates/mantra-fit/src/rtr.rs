@@ -54,10 +54,7 @@
 
 use crate::{CoordinateLayout, ParameterBlockKind};
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{
-    evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
-    MixtureModeCache, SubjectModeCache,
-};
+use mantra_engine::{solve_cholesky, MixtureModeCache, SubjectModeCache};
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
@@ -72,11 +69,12 @@ use mantra_model::{
 use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
+use crate::run_context::FitRunContext;
 use crate::{
-    apply_coordinates, clear_closure_cache, finalize_result, read_coordinates,
-    record_damped_closure_subjects, record_failed_closure_subjects, record_sensitivity,
-    record_unconverged_closure_subjects, validate_eta_predictor_policy, FitConfig, FitIteration,
-    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind, SensitivityRecord,
+    apply_coordinates, read_coordinates, record_damped_closure_subjects,
+    record_failed_closure_subjects, record_sensitivity, record_unconverged_closure_subjects,
+    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, IterationRejectionReason,
+    JointCoordinates, OptimizerKind, SensitivityRecord,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -890,54 +888,8 @@ fn fit_rtr_with_hessian_action(
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     crate::validate_rtr_curvature_policy(OptimizerKind::Rtr, initial, policy)?;
-    clear_closure_cache();
-    let mut cache = SubjectModeCache::new();
-    // Issue #175: per-class cross-outer-iteration mode cache for a `population_mixture` plan —
-    // unused (stays empty, every lookup falls back to cold-start) for a non-mixture plan.
-    let mut mixture_cache = MixtureModeCache::new();
-
-    let omega_dimension = initial.omega_coordinate_dimension();
-    if population.subjects.len() < omega_dimension {
-        return Err(MantraError::Validation(format!(
-            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
-             population has only {} subjects; population Omega/residual estimation is not \
-             well-posed with fewer subjects than Omega has free parameters",
-            initial.eta_dimension(),
-            population.subjects.len()
-        )));
-    }
-
-    let mut permanently_excluded: std::collections::BTreeMap<
-        mantra_types::SubjectId,
-        mantra_engine::SubjectFailure,
-    > = std::collections::BTreeMap::new();
-
-    let mut active_population =
-        if !policy.capture_subject_failures || policy.retry_captured_subjects {
-            population.clone()
-        } else {
-            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-        };
-
-    let mut current_eval =
-        evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
-    let mut current_obj = current_eval.objective_value()?;
-
-    if !policy.retry_captured_subjects {
-        for failure in &current_eval.failures {
-            permanently_excluded.insert(failure.subject.clone(), failure.clone());
-        }
-    }
-
-    if current_eval.evaluated_subjects < omega_dimension {
-        return Err(MantraError::Numerical(format!(
-            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
-            current_eval.evaluated_subjects
-        )));
-    }
-
-    let mut model = initial.clone();
-    let mut coordinates = read_coordinates(&model)?;
+    let mut run = FitRunContext::start(initial, population, policy, config)?;
+    let mut coordinates = read_coordinates(&run.model)?;
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
@@ -969,29 +921,29 @@ fn fit_rtr_with_hessian_action(
     // `run_descent`/`bfgs.rs`.
     let (mut grad_coords, mut hessian_action) = if policy.eta_predictor != EtaPredictorMode::Off {
         let (grad, hess, sensitivities) = full_gradient_and_hessian_with_sensitivities(
-            &model,
-            &active_population,
+            &run.model,
+            &run.active_population,
             &curvature_policy,
             &coordinates,
-            Some(&cache),
-            Some(&mixture_cache),
+            Some(&run.cache),
+            Some(&run.mixture_cache),
         )?;
         record_sensitivity(
             sensitivities,
             coordinates.to_theta_order_vec(),
             coordinates.weights().len(),
-            &mut cache,
-            &mut mixture_cache,
+            &mut run.cache,
+            &mut run.mixture_cache,
         );
         (grad, RtrHessianAction::Dense(hess))
     } else {
         full_gradient_and_hessian_action(
-            &model,
-            &active_population,
+            &run.model,
+            &run.active_population,
             &curvature_policy,
             &coordinates,
-            Some(&cache),
-            Some(&mixture_cache),
+            Some(&run.cache),
+            Some(&run.mixture_cache),
         )?
     };
     if mask_cross_block_curvature {
@@ -999,12 +951,12 @@ fn fit_rtr_with_hessian_action(
     }
 
     let (mut g_k, mut lower_k) = assemble_metric(
-        &model,
-        &active_population,
+        &run.model,
+        &run.active_population,
         policy,
         config,
-        Some(&cache),
-        Some(&current_eval),
+        Some(&run.cache),
+        Some(&run.evaluation),
     )?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
@@ -1017,21 +969,20 @@ fn fit_rtr_with_hessian_action(
     let mut delta_before_stall = delta;
     let mut resets_since_last_accept = 0usize;
 
-    let mut trace = Vec::with_capacity(config.max_iterations);
     let mut converged = grad_norm < config.gradient_tolerance;
 
     for iteration in 0..config.max_iterations {
         if converged {
-            trace.push(FitIteration {
-                evaluations: mantra_engine::eval_counts::take_delta(),
+            run.push(FitIteration {
                 iteration,
-                objective: current_obj,
+                objective: run.objective,
                 gradient_norm: grad_norm,
                 step: 0.0,
                 trust_region_radius: Some(delta),
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
                 rejection_detail: None,
+                ..Default::default()
             });
             break;
         }
@@ -1086,7 +1037,7 @@ fn fit_rtr_with_hessian_action(
 
         // Retraction to product manifold
         let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
-        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
+        crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
         // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no
@@ -1105,19 +1056,7 @@ fn fit_rtr_with_hessian_action(
             let w = candidate_coords.weights().len();
             theta[..theta.len() - w].to_vec()
         });
-        let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
-            mantra_engine::eval_counts::bump_trial();
-            let cand_eval = evaluate_population_with_predicted_seed(
-                &cand_model,
-                &active_population,
-                policy,
-                Some(&cache),
-                target_theta.as_deref(),
-                Some(&mixture_cache),
-            )?;
-            let obj = cand_eval.objective_value()?;
-            Ok((cand_model, obj, cand_eval))
-        });
+        let eval_trial = run.try_trial(&candidate_coords, target_theta.as_deref(), true);
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;
@@ -1126,9 +1065,10 @@ fn fit_rtr_with_hessian_action(
         let mut rejection_detail: Option<String> = None;
 
         match eval_trial {
-            Ok((cand_model, cand_obj, cand_eval)) => {
+            Ok(candidate) => {
+                let cand_eval = &candidate.evaluation;
                 let current_set: std::collections::BTreeSet<_> =
-                    current_eval.subjects.iter().map(|s| &s.subject).collect();
+                    run.evaluation.subjects.iter().map(|s| &s.subject).collect();
                 let cand_map: std::collections::BTreeMap<_, _> = cand_eval
                     .subjects
                     .iter()
@@ -1145,7 +1085,7 @@ fn fit_rtr_with_hessian_action(
 
                 if all_survived {
                     let curr_common_obj: f64 =
-                        current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+                        run.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
                     let cand_common_obj: f64 =
                         current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
                     actual_reduction = curr_common_obj - cand_common_obj;
@@ -1167,31 +1107,16 @@ fn fit_rtr_with_hessian_action(
                             .zip(&x_k)
                             .map(|(new, old)| new - old)
                             .collect();
-                        model = cand_model;
+                        run.model = candidate.model;
                         coordinates = candidate_coords;
                         x_k = candidate_x;
-                        current_obj = cand_obj;
-                        current_eval = cand_eval;
-                        cache.record_from_population(&current_eval);
+                        run.objective = candidate.objective;
+                        run.evaluation = candidate.evaluation;
+                        run.cache.record_from_population(&run.evaluation);
                         if verify_modes {
-                            cache.set_verified_modes(&current_eval);
+                            run.cache.set_verified_modes(&run.evaluation);
                         }
-
-                        if !policy.retry_captured_subjects {
-                            for failure in &current_eval.failures {
-                                permanently_excluded
-                                    .insert(failure.subject.clone(), failure.clone());
-                            }
-                        }
-
-                        active_population = if !policy.capture_subject_failures
-                            || policy.retry_captured_subjects
-                        {
-                            population.clone()
-                        } else {
-                            population
-                                .filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-                        };
+                        run.record_current_failures_and_refresh_population();
 
                         // Re-evaluate derivatives at new iterate. Issue #142: `coordinates` is the
                         // newly accepted base — when the predictor is on, record its sensitivity
@@ -1201,29 +1126,29 @@ fn fit_rtr_with_hessian_action(
                             if policy.eta_predictor != EtaPredictorMode::Off {
                                 let (grad, hess, sensitivities) =
                                     full_gradient_and_hessian_with_sensitivities(
-                                        &model,
-                                        &active_population,
+                                        &run.model,
+                                        &run.active_population,
                                         &curvature_policy,
                                         &coordinates,
-                                        Some(&cache),
-                                        Some(&mixture_cache),
+                                        Some(&run.cache),
+                                        Some(&run.mixture_cache),
                                     )?;
                                 record_sensitivity(
                                     sensitivities,
                                     coordinates.to_theta_order_vec(),
                                     coordinates.weights().len(),
-                                    &mut cache,
-                                    &mut mixture_cache,
+                                    &mut run.cache,
+                                    &mut run.mixture_cache,
                                 );
                                 (grad, RtrHessianAction::Dense(hess))
                             } else {
                                 full_gradient_and_hessian_action(
-                                    &model,
-                                    &active_population,
+                                    &run.model,
+                                    &run.active_population,
                                     &curvature_policy,
                                     &coordinates,
-                                    Some(&cache),
-                                    Some(&mixture_cache),
+                                    Some(&run.cache),
+                                    Some(&run.mixture_cache),
                                 )?
                             };
                         let mut next_grad = next_grad;
@@ -1253,12 +1178,12 @@ fn fit_rtr_with_hessian_action(
                                 curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
                                 curvature_switched_at = Some(iteration);
                                 let (exact_grad, exact_action) = full_gradient_and_hessian_action(
-                                    &model,
-                                    &active_population,
+                                    &run.model,
+                                    &run.active_population,
                                     &curvature_policy,
                                     &coordinates,
-                                    Some(&cache),
-                                    Some(&mixture_cache),
+                                    Some(&run.cache),
+                                    Some(&run.mixture_cache),
                                 )?;
                                 next_grad = exact_grad;
                                 next_hessian_action = if mask_cross_block_curvature {
@@ -1269,14 +1194,14 @@ fn fit_rtr_with_hessian_action(
                             }
                         }
                         let (next_g, next_lower) = assemble_metric(
-                            &model,
-                            &active_population,
+                            &run.model,
+                            &run.active_population,
                             policy,
                             config,
-                            Some(&cache),
-                            Some(&current_eval),
+                            Some(&run.cache),
+                            Some(&run.evaluation),
                         )?;
-                        cache.clear_verified_modes();
+                        run.cache.clear_verified_modes();
                         let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
                         let next_grad_norm =
                             riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
@@ -1324,10 +1249,9 @@ fn fit_rtr_with_hessian_action(
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
 
-        trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
+        run.push(FitIteration {
             iteration,
-            objective: current_obj,
+            objective: run.objective,
             gradient_norm: grad_norm,
             step: if step_accepted { step_norm } else { 0.0 },
             trust_region_radius: Some(radius_this_iteration),
@@ -1342,6 +1266,7 @@ fn fit_rtr_with_hessian_action(
             } else {
                 rejection_detail
             },
+            ..Default::default()
         });
 
         if grad_norm < config.gradient_tolerance {
@@ -1365,20 +1290,13 @@ fn fit_rtr_with_hessian_action(
         }
     }
 
-    let mut result = finalize_result(
+    let mut result = run.finish(
         (
             "riemannian_trust_region_product_manifold",
             "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
         ),
-        model,
-        population,
-        policy,
-        config,
         converged,
-        trace,
-        &permanently_excluded,
-        Some(&cache),
-        Some(&mixture_cache),
+        false,
     )?;
     if adaptive_curvature {
         result.boundary_diagnostics.push(match curvature_switched_at {

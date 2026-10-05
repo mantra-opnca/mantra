@@ -3,6 +3,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
 use crate::OptimizerKind;
 use crate::{read_coordinates, validate_eta_predictor_backend, FitConfig, FitIteration, FitResult};
@@ -181,42 +182,28 @@ pub(crate) fn run_quasi_newton(
         };
 
         // Backtracking line search with Armijo condition
-        let c1 = 1e-4;
-        let mut alpha = config.initial_step;
-        let mut accepted = None;
-        // Issue #254: once the predicted decrease `-alpha * g.p` is below what the objective can
-        // resolve, a further halving cannot be told apart from solver error; see `NoiseFloorStop`.
-        let mut noise_stop = crate::NoiseFloorStop::new(&run.model, policy, run.objective);
-
-        for trial in 0..25 {
-            if noise_stop.unresolvable(trial, alpha, g_dot_p) {
-                break;
-            }
-            let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
-            crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-            let candidate_coords = coordinates.with_vec(&candidate_x);
-            match run.evaluate_trial(&candidate_coords, trial, true) {
-                Some(candidate) => {
-                    noise_stop.observe(candidate.objective);
-                    if run.accepts(&candidate, run.objective + c1 * alpha * g_dot_p) {
-                        accepted = Some((candidate, candidate_coords, candidate_x));
-                        break;
-                    }
-                }
-                None => noise_stop.failed(),
-            }
-            alpha *= 0.5;
-        }
+        let search = armijo_backtrack(
+            &run,
+            &LineSearchPolicy::QUASI_NEWTON,
+            config.initial_step,
+            g_dot_p,
+            |alpha| {
+                let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
+                crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
+                (coordinates.with_vec(&candidate_x), candidate_x)
+            },
+        );
 
         run.push(FitIteration {
             iteration,
             objective: run.objective,
             gradient_norm: norm,
-            step: if accepted.is_some() { alpha } else { 0.0 },
+            step: search.step(),
             ..Default::default()
         });
 
-        if let Some((next, next_coords, next_x)) = accepted {
+        if let Some(step) = search.accepted {
+            let (next, next_coords, next_x) = (step.trial, step.coordinates, step.point);
             run.cache.record_from_population(&next.evaluation);
             let (current_common_obj, cand_common_obj) =
                 run.common_subject_objectives(&next.evaluation);
@@ -288,7 +275,7 @@ pub(crate) fn run_quasi_newton(
             run.evaluation = next.evaluation;
             norm = l2_norm(&g_k);
         } else {
-            if noise_stop.engaged() {
+            if search.at_noise_floor {
                 converged = true;
                 stopped_at_noise_floor = true;
             }

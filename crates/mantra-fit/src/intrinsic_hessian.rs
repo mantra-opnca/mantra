@@ -38,10 +38,7 @@
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{
-    evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
-    SubjectModeCache,
-};
+use mantra_engine::{solve_cholesky, SubjectModeCache};
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -52,10 +49,10 @@ use crate::rtr::{
     rtr_plateau_converged, steihaug_toint_tcg, update_trust_region_radius,
     CURVATURE_DISAGREEMENT_CEILING,
 };
+use crate::run_context::FitRunContext;
 use crate::{
-    apply_coordinates, clear_closure_cache, finalize_result, read_coordinates,
-    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, IterationRejectionReason,
-    JointCoordinates, OptimizerKind,
+    apply_coordinates, read_coordinates, validate_eta_predictor_policy, FitConfig, FitIteration,
+    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
 };
 
 /// Central-difference step for differentiating `assemble_metric` (a distinct concern from
@@ -240,77 +237,34 @@ pub fn fit_rtr_intrinsic_experimental(
         ));
     }
 
-    clear_closure_cache();
-    let mut cache = SubjectModeCache::new();
-
-    let omega_dimension = initial.omega_coordinate_dimension();
-    if population.subjects.len() < omega_dimension {
-        return Err(MantraError::Validation(format!(
-            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
-             population has only {} subjects; population Omega/residual estimation is not \
-             well-posed with fewer subjects than Omega has free parameters",
-            initial.eta_dimension(),
-            population.subjects.len()
-        )));
-    }
-
-    let mut permanently_excluded: std::collections::BTreeMap<
-        mantra_types::SubjectId,
-        mantra_engine::SubjectFailure,
-    > = std::collections::BTreeMap::new();
-
-    let mut active_population =
-        if !policy.capture_subject_failures || policy.retry_captured_subjects {
-            population.clone()
-        } else {
-            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-        };
-
-    let mut current_eval =
-        evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
-    let mut current_obj = current_eval.objective_value()?;
-
-    if !policy.retry_captured_subjects {
-        for failure in &current_eval.failures {
-            permanently_excluded.insert(failure.subject.clone(), failure.clone());
-        }
-    }
-
-    if current_eval.evaluated_subjects < omega_dimension {
-        return Err(MantraError::Numerical(format!(
-            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
-            current_eval.evaluated_subjects
-        )));
-    }
-
-    let mut model = initial.clone();
-    let mut coordinates = read_coordinates(&model)?;
+    let mut run = FitRunContext::start(initial, population, policy, config)?;
+    let mut coordinates = read_coordinates(&run.model)?;
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
     let (mut grad_coords, mut h_euc) = full_gradient_and_hessian(
-        &model,
-        &active_population,
+        &run.model,
+        &run.active_population,
         policy,
         &coordinates,
-        Some(&cache),
+        Some(&run.cache),
         None,
     )?;
     let (mut g_k, mut lower_k) = assemble_metric(
-        &model,
-        &active_population,
+        &run.model,
+        &run.active_population,
         policy,
         config,
-        Some(&cache),
-        Some(&current_eval),
+        Some(&run.cache),
+        Some(&run.evaluation),
     )?;
     let mut dg = numerical_metric_jacobian(
-        &model,
-        &active_population,
+        &run.model,
+        &run.active_population,
         policy,
         config,
         &coordinates,
-        Some(&cache),
+        Some(&run.cache),
     )?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
@@ -323,21 +277,20 @@ pub fn fit_rtr_intrinsic_experimental(
     let mut delta_before_stall = delta;
     let mut resets_since_last_accept = 0usize;
 
-    let mut trace = Vec::with_capacity(config.max_iterations);
     let mut converged = grad_norm < config.gradient_tolerance;
 
     for iteration in 0..config.max_iterations {
         if converged {
-            trace.push(FitIteration {
-                evaluations: mantra_engine::eval_counts::take_delta(),
+            run.push(FitIteration {
                 iteration,
-                objective: current_obj,
+                objective: run.objective,
                 gradient_norm: grad_norm,
                 step: 0.0,
                 trust_region_radius: Some(delta),
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
                 rejection_detail: None,
+                ..Default::default()
             });
             break;
         }
@@ -370,21 +323,10 @@ pub fn fit_rtr_intrinsic_experimental(
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
 
         let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
-        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
+        crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
-        let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
-            let cand_eval = evaluate_population_with_predicted_seed(
-                &cand_model,
-                &active_population,
-                policy,
-                Some(&cache),
-                None,
-                None,
-            )?;
-            let obj = cand_eval.objective_value()?;
-            Ok((cand_model, obj, cand_eval))
-        });
+        let eval_trial = run.try_trial(&candidate_coords, None, false);
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;
@@ -393,9 +335,10 @@ pub fn fit_rtr_intrinsic_experimental(
         let mut rejection_detail: Option<String> = None;
 
         match eval_trial {
-            Ok((cand_model, cand_obj, cand_eval)) => {
+            Ok(candidate) => {
+                let cand_eval = &candidate.evaluation;
                 let current_set: std::collections::BTreeSet<_> =
-                    current_eval.subjects.iter().map(|s| &s.subject).collect();
+                    run.evaluation.subjects.iter().map(|s| &s.subject).collect();
                 let cand_map: std::collections::BTreeMap<_, _> = cand_eval
                     .subjects
                     .iter()
@@ -406,7 +349,7 @@ pub fn fit_rtr_intrinsic_experimental(
 
                 if all_survived {
                     let curr_common_obj: f64 =
-                        current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+                        run.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
                     let cand_common_obj: f64 =
                         current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
                     actual_reduction = curr_common_obj - cand_common_obj;
@@ -422,52 +365,37 @@ pub fn fit_rtr_intrinsic_experimental(
 
                     if computed_rho > 1e-4 {
                         step_accepted = true;
-                        model = cand_model;
+                        run.model = candidate.model;
                         coordinates = candidate_coords;
                         x_k = candidate_x;
-                        current_obj = cand_obj;
-                        current_eval = cand_eval;
-                        cache.record_from_population(&current_eval);
-
-                        if !policy.retry_captured_subjects {
-                            for failure in &current_eval.failures {
-                                permanently_excluded
-                                    .insert(failure.subject.clone(), failure.clone());
-                            }
-                        }
-
-                        active_population = if !policy.capture_subject_failures
-                            || policy.retry_captured_subjects
-                        {
-                            population.clone()
-                        } else {
-                            population
-                                .filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-                        };
+                        run.objective = candidate.objective;
+                        run.evaluation = candidate.evaluation;
+                        run.cache.record_from_population(&run.evaluation);
+                        run.record_current_failures_and_refresh_population();
 
                         let (next_grad, next_hess) = full_gradient_and_hessian(
-                            &model,
-                            &active_population,
+                            &run.model,
+                            &run.active_population,
                             policy,
                             &coordinates,
-                            Some(&cache),
+                            Some(&run.cache),
                             None,
                         )?;
                         let (next_g, next_lower) = assemble_metric(
-                            &model,
-                            &active_population,
+                            &run.model,
+                            &run.active_population,
                             policy,
                             config,
-                            Some(&cache),
-                            Some(&current_eval),
+                            Some(&run.cache),
+                            Some(&run.evaluation),
                         )?;
                         let next_dg = numerical_metric_jacobian(
-                            &model,
-                            &active_population,
+                            &run.model,
+                            &run.active_population,
                             policy,
                             config,
                             &coordinates,
-                            Some(&cache),
+                            Some(&run.cache),
                         )?;
                         let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
                         let next_grad_norm =
@@ -515,10 +443,9 @@ pub fn fit_rtr_intrinsic_experimental(
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
 
-        trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
+        run.push(FitIteration {
             iteration,
-            objective: current_obj,
+            objective: run.objective,
             gradient_norm: grad_norm,
             step: if step_accepted { step_norm } else { 0.0 },
             trust_region_radius: Some(radius_this_iteration),
@@ -533,6 +460,7 @@ pub fn fit_rtr_intrinsic_experimental(
             } else {
                 rejection_detail
             },
+            ..Default::default()
         });
 
         if grad_norm < config.gradient_tolerance {
@@ -556,22 +484,15 @@ pub fn fit_rtr_intrinsic_experimental(
         }
     }
 
-    finalize_result(
+    run.finish(
         (
             "riemannian_trust_region_intrinsic_hessian_experimental",
             "EXPERIMENTAL (issue #167, not production): Riemannian trust-region with the \
              connection-corrected intrinsic Hessian (Levi-Civita of the Fisher information \
              metric) in place of the default retraction-pullback Hessian",
         ),
-        model,
-        population,
-        policy,
-        config,
         converged,
-        trace,
-        &permanently_excluded,
-        Some(&cache),
-        None,
+        false,
     )
 }
 
