@@ -244,7 +244,7 @@ fn the_checkpointed_adjoint_follows_both_inflows() {
     //
     // Not covered here: a bolus into the *first* compartment of this depot model after t = 0. The
     // adjoint's gradient is wrong there on the unchanged single-route `direct` dosing too
-    // (pre-existing, independent of route sets), so it cannot serve as an oracle for a route set.
+    // (pre-existing, independent of route sets; issue #261), so it cannot serve as an oracle for a route set.
     let routed = plan_of(&fixture("generic_ode_multi_route.model.json"));
     let e = eta(&routed);
     let doses = [

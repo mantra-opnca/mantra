@@ -127,8 +127,8 @@ Model: one_compartment_linear routes {iv, extravascular}, route-scoped F; operat
   declare a `generic_ode` direct extravascular route instead.
 - The checkpointed adjoint's gradient is wrong for a bolus after `t = 0` into the *first*
   compartment of a depot-first `generic_ode`, on the unchanged single-route `direct` dosing as well
-  (pre-existing, independent of route sets); `multi_route_generic_ode.rs` avoids that design and
-  says so.
+  (pre-existing, independent of route sets, tracked as #261); `multi_route_generic_ode.rs` avoids
+  that design and says so.
 - The PharmPy adapter refuses every route set explicitly: PharmPy fixes the dose type in the
   model, so any translation would drop a declared route or invent a dose type the events never
   chose, and could not round-trip the hash.
