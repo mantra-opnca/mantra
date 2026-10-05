@@ -8,6 +8,8 @@
   "fixtures/mammillary_k0ka_event_lag.model.json": "e291f3cfd317a318bbe58ce4401b78a198b609422875b792f682f7c2144eb008",
   "fixtures/mammillary_k0ka_linked.model.json": "cf9e13c5c1a8610aa9a8edb615cb12f2ad3be6e70befad3d54bff2f7312f43cf",
   "fixtures/mammillary_multi_depot_absorption.model.json": "aa475ab87f90555c656d4788653b5e431fe12874ac11545d5c6ffe81ba308734",
+  "fixtures/mammillary_multi_route_absorption.model.json": "f842cc50c685e761e5ecf7810d9aa7d6fcdaaabc5033193e329728fbd738ac68",
+  "fixtures/mammillary_multi_route_depot.model.json": "c224c17ab07a3e1546d357a756d6c7bce0c57096eea7b963389c72c7e130261e",
   "fixtures/mammillary_three_compartment.model.json": "a91dd651a87d355c915eb478297751c93828715cc5cf654f63c1badb7f82f039",
   "fixtures/mammillary_two_compartment.model.json": "bf5d6a185a9dcf5555e92deb5cc698ad6166c45bf6d50b780e1ba8c1157843e4",
   "fixtures/one_compartment_iv_bolus_group_iov.model.json": "32cac2b36b3f23e262d082c4148485fcd7640f31e9ca2bd3e09d59f1c9a368e3",

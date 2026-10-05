@@ -1,0 +1,280 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "mammillary-multi-route-depot",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 1.5,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 12.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Q1",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V2",
+        "value": 6.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Q2",
+        "value": 2.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V3",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Q3",
+        "value": 0.8,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V4",
+        "value": 30.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Ka",
+        "value": 0.9,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      },
+      {
+        "id": "Q1_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "Q1"
+        }
+      },
+      {
+        "id": "V2_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V2"
+        }
+      },
+      {
+        "id": "Q2_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "Q2"
+        }
+      },
+      {
+        "id": "V3_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V3"
+        }
+      },
+      {
+        "id": "Q3_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "Q3"
+        }
+      },
+      {
+        "id": "V4_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V4"
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "Ka"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "dosing": {
+          "mode": "routes",
+          "iv": {},
+          "extravascular": {
+            "kind": "depot",
+            "depots": [
+              {
+                "rate_constant": "Ka_i",
+                "dosing": "bolus",
+                "dose_fraction": null
+              }
+            ]
+          }
+        },
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [
+          {
+            "clearance": "Q1_i",
+            "volume": "V2_i"
+          },
+          {
+            "clearance": "Q2_i",
+            "volume": "V3_i"
+          },
+          {
+            "clearance": "Q3_i",
+            "volume": "V4_i"
+          }
+        ]
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.mammillary_n_compartment",
+    "pk.depot_absorption",
+    "iiv.lognormal",
+    "route.iv"
+  ],
+  "extensions": {}
+}

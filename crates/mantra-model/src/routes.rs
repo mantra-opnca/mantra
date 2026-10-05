@@ -19,8 +19,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing, DepotDosing,
-    DoseValueSources, MammillaryDosing, SemanticId,
+    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing,
+    DepotCompartment, DepotDosing, DoseValueSources, MammillaryDosing, SemanticId,
 };
 
 /// The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to
@@ -60,6 +60,24 @@ pub struct OneCompartmentExtravascularRoute {
     /// a model-sourced bioavailability can belong to the oral route alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dose_values: Option<DoseValueSources>,
+}
+
+/// The extravascular route of a `mammillary_linear` route set (issue #259): the depot or
+/// absorption-submodel handler that owns extravascular doses, exactly as the legacy `depot` and
+/// `absorption` dosing modes do.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MammillaryExtravascularRoute {
+    /// One or more depot compartments decaying first-order into `Central`.
+    Depot {
+        depots: Vec<DepotCompartment>,
+        /// Route-scoped dose-quantity sources, applied to extravascular doses only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dose_values: Option<DoseValueSources>,
+    },
+    /// A closed-form absorption submodel; it owns amount, rate, duration, lag and
+    /// bioavailability sources itself, so the route carries no `dose_values`.
+    Absorption { model: AbsorptionModel },
 }
 
 /// The route axis of a dose (issue #259): the event's `administration`.
@@ -249,6 +267,86 @@ one_compartment_linear; use an iv infusion or an instantaneous extravascular dos
 }
 
 const ONE_COMPARTMENT: &str = "one_compartment_linear";
+const MAMMILLARY: &str = "mammillary_linear";
+
+impl RouteTable {
+    /// The table of a legacy single-route `mammillary_linear` dosing mode.
+    pub(crate) fn mammillary_legacy(dosing: &MammillaryDosing) -> Self {
+        let (iv, extravascular) = match dosing {
+            MammillaryDosing::Direct { route } => match route {
+                AdministrationRoute::IvBolus => (
+                    Some(IvRoute {
+                        bolus: true,
+                        infusion: false,
+                    }),
+                    None,
+                ),
+                AdministrationRoute::Infusion => (
+                    Some(IvRoute {
+                        bolus: false,
+                        infusion: true,
+                    }),
+                    None,
+                ),
+                // Rejected at compile time; no dose is accepted.
+                AdministrationRoute::ExtravascularFirstOrder => (None, None),
+            },
+            MammillaryDosing::Depot { depots } => (None, Some(depot_route(depots))),
+            // The submodel owns routing; which of its own shapes it takes is the submodel's
+            // decision.
+            MammillaryDosing::Absorption { .. } => (
+                None,
+                Some(ExtravascularRoute {
+                    instantaneous: true,
+                    finite: true,
+                }),
+            ),
+            // A declared route set builds its table through `mammillary_declared`.
+            MammillaryDosing::Routes { .. } => (None, None),
+        };
+        Self {
+            kernel: MAMMILLARY,
+            iv,
+            extravascular,
+            origin: RouteOrigin::LegacySingleRoute,
+            hint: None,
+        }
+    }
+
+    /// The table of a declared `mammillary_linear` route set.
+    pub(crate) fn mammillary_declared(
+        iv: &Option<IvRouteDeclaration>,
+        extravascular: &Option<MammillaryExtravascularRoute>,
+    ) -> Self {
+        Self {
+            kernel: MAMMILLARY,
+            iv: iv.as_ref().map(|_| IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: extravascular.as_ref().map(|route| match route {
+                MammillaryExtravascularRoute::Depot { depots, .. } => depot_route(depots),
+                MammillaryExtravascularRoute::Absorption { .. } => ExtravascularRoute {
+                    instantaneous: true,
+                    finite: true,
+                },
+            }),
+            origin: RouteOrigin::Declared,
+            hint: None,
+        }
+    }
+}
+
+fn depot_route(depots: &[DepotCompartment]) -> ExtravascularRoute {
+    ExtravascularRoute {
+        instantaneous: depots
+            .iter()
+            .any(|d| matches!(d.dosing, DepotDosing::Bolus | DepotDosing::Both)),
+        finite: depots
+            .iter()
+            .any(|d| matches!(d.dosing, DepotDosing::ZeroOrder | DepotDosing::Both)),
+    }
+}
 
 impl CompiledComponent {
     /// The compiled route table of this component (issue #259).
@@ -291,35 +389,7 @@ extravascular/bolus dosing, or a Direct-dosed generic_ode with its own depot com
                     }),
                 }
             }
-            Self::MammillaryLinear(kernel) => {
-                let (iv, extravascular) = match &kernel.dosing {
-                    MammillaryDosing::Direct { route } => match route {
-                        AdministrationRoute::IvBolus => (iv(true, false), None),
-                        AdministrationRoute::Infusion => (iv(false, true), None),
-                        // Rejected at compile time; no dose is accepted.
-                        AdministrationRoute::ExtravascularFirstOrder => (None, None),
-                    },
-                    MammillaryDosing::Depot { depots } => {
-                        let instantaneous = depots
-                            .iter()
-                            .any(|d| matches!(d.dosing, DepotDosing::Bolus | DepotDosing::Both));
-                        let finite = depots.iter().any(|d| {
-                            matches!(d.dosing, DepotDosing::ZeroOrder | DepotDosing::Both)
-                        });
-                        (None, extravascular(instantaneous, finite))
-                    }
-                    // The submodel owns routing; which of its own shapes it takes is the
-                    // submodel's decision.
-                    MammillaryDosing::Absorption { .. } => (None, extravascular(true, true)),
-                };
-                RouteTable {
-                    kernel: "mammillary_linear",
-                    iv,
-                    extravascular,
-                    origin,
-                    hint: None,
-                }
-            }
+            Self::MammillaryLinear(kernel) => kernel.routes,
             Self::OneCompartmentMichaelisMenten(_) => RouteTable {
                 kernel: "one_compartment_michaelis_menten",
                 iv: iv(true, false),

@@ -82,7 +82,7 @@ pub(super) fn declared_flows(kernel: &CompiledComponent) -> Result<Option<Vec<Fl
                 });
             }
             match &k.dosing {
-                MammillaryDosing::Direct { .. } => {}
+                MammillaryDosing::Direct { .. } | MammillaryDosing::Routes { .. } => {}
                 MammillaryDosing::Depot { depots } => {
                     for (j, depot) in depots.iter().enumerate() {
                         flows.push(Flow {

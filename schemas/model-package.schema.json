@@ -2827,6 +2827,95 @@
             "model"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A set of dose routes chosen per dose event (issue #259): `iv` doses go to `Central` (a\nbolus or a finite-duration dose), `extravascular` doses to the declared depot or\nabsorption-submodel handler. A route that is not declared stays an explicit error.",
+          "properties": {
+            "extravascular": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MammillaryExtravascularRoute"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "iv": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/IvRouteDeclaration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mode": {
+              "const": "routes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MammillaryExtravascularRoute": {
+      "description": "The extravascular route of a `mammillary_linear` route set (issue #259): the depot or\nabsorption-submodel handler that owns extravascular doses, exactly as the legacy `depot` and\n`absorption` dosing modes do.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One or more depot compartments decaying first-order into `Central`.",
+          "properties": {
+            "depots": {
+              "items": {
+                "$ref": "#/$defs/DepotCompartment"
+              },
+              "type": "array"
+            },
+            "dose_values": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSources"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Route-scoped dose-quantity sources, applied to extravascular doses only."
+            },
+            "kind": {
+              "const": "depot",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "depots"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A closed-form absorption submodel; it owns amount, rate, duration, lag and\nbioavailability sources itself, so the route carries no `dose_values`.",
+          "properties": {
+            "kind": {
+              "const": "absorption",
+              "type": "string"
+            },
+            "model": {
+              "$ref": "#/$defs/AbsorptionModel"
+            }
+          },
+          "required": [
+            "kind",
+            "model"
+          ],
+          "type": "object"
         }
       ]
     },

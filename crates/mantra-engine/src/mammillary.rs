@@ -1871,7 +1871,9 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     };
     let absorption = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
-            MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. } => None,
+            MammillaryDosing::Direct { .. }
+            | MammillaryDosing::Depot { .. }
+            | MammillaryDosing::Routes { .. } => None,
             MammillaryDosing::Absorption { model } => Some(model),
         },
         CompiledComponent::OneCompartmentLinear(_)
@@ -1886,10 +1888,11 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             ))
         }
     };
+    let table = model.kernel.route_table();
     let lowered = if absorption.is_some() {
         // Absorption histories consume the unified dose record directly; series events carry no
         // state action and are consumed by occasion rules, exactly as in lowered execution.
-        mantra_data::SubjectEvents {
+        let nominal = mantra_data::SubjectEvents {
             subject: subject.subject.clone(),
             events: subject
                 .events
@@ -1902,6 +1905,17 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 })
                 .cloned()
                 .collect(),
+        };
+        // A route set that also declares an intravenous route (issue #259) sends those doses to
+        // the central compartment as state actions, not into the absorption history: lower them
+        // now, unless the plan resolves doses at execution, in which case the scheduler resolves
+        // them against their own route's sources.
+        if table.iv.is_some() && !crate::dose_events::resolves_doses_at_execution(model) {
+            mantra_data::lower_doses_where(&nominal, |administration| {
+                administration == DoseAdministration::Iv
+            })?
+        } else {
+            nominal
         }
     } else {
         // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
@@ -1969,7 +1983,6 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         )
     };
     let (mut bolus_depot_targets, mut zero_order_depot_targets) = depot_targets(&depots);
-    let table = model.kernel.route_table();
     let mut predictions = Vec::new();
     let mut dose_histories: Vec<ResolvedDose<T>> = Vec::new();
     if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
@@ -2092,7 +2105,15 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         // so a dose it must resolve at execution time is never lag-shifted or queued by the
         // scheduler: its quantities are resolved here, against the pre-dose amounts (issue #99).
         let step_slot = match (absorption, step.slot) {
-            (Some(absorption), crate::dose_events::Slot::Deferred(record)) => {
+            (Some(absorption), crate::dose_events::Slot::Deferred(record))
+                if matches!(
+                    record.event,
+                    EventKind::Dose {
+                        administration: DoseAdministration::Extravascular,
+                        ..
+                    }
+                ) =>
+            {
                 let entry = resolve_history_entry(
                     model,
                     absorption,
@@ -2289,11 +2310,23 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     });
                 }
             }
-            EventKind::Dose { .. } => {
-                return Err(MantraError::Validation(
-                    "dose administration is incompatible with the mammillary absorption model"
-                        .into(),
-                ))
+            EventKind::Dose {
+                administration,
+                rate,
+                duration,
+                ..
+            } => {
+                // An intravenous dose of a route set was lowered above, so a unified dose record
+                // reaching here is one the component does not accept.
+                let shape = match (administration, rate.is_some() || duration.is_some()) {
+                    (DoseAdministration::Iv, false) => DoseShape::IvBolus,
+                    (DoseAdministration::Iv, true) => DoseShape::IvInfusion,
+                    (DoseAdministration::Extravascular, false) => {
+                        DoseShape::ExtravascularInstantaneous
+                    }
+                    (DoseAdministration::Extravascular, true) => DoseShape::ExtravascularFinite,
+                };
+                return Err(crate::dose_route::rejection(&table, shape));
             }
             EventKind::Reset { ref compartments } => {
                 for index in crate::initial_state::reset_indices(model, compartments)? {
@@ -2532,7 +2565,9 @@ pub(crate) fn unpack<T: DualNumber>(
 ) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>) {
     let kernel_depots: &[DepotCompartment] = match &kernel.dosing {
         MammillaryDosing::Depot { depots } => depots.as_slice(),
-        MammillaryDosing::Direct { .. } | MammillaryDosing::Absorption { .. } => &[],
+        MammillaryDosing::Direct { .. }
+        | MammillaryDosing::Absorption { .. }
+        | MammillaryDosing::Routes { .. } => &[],
     };
     let base_count = 2 + 2 * kernel.peripherals.len();
     let is_event_scoped = |depot: &DepotCompartment| {

@@ -986,6 +986,17 @@ pub fn nominal_events_for_execution(subject: &SubjectEvents) -> SubjectEvents {
 /// lowered stream; they remain in the compiled population, where occasion rules consume series
 /// and [`series_event_counts`]/[`covariate_value_counts`] report them.
 pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvents> {
+    lower_doses_where(subject, |_| true)
+}
+
+/// [`lower_doses_for_execution`] restricted to the doses of the routes `lower` accepts (issue
+/// #259): a kernel that keeps one route's doses as unified `Dose` records — an absorption model
+/// consuming extravascular doses as history — still executes the other route's doses as
+/// state-changing actions. A dose of a route `lower` rejects stays a unified `Dose` record.
+pub fn lower_doses_where(
+    subject: &SubjectEvents,
+    lower: impl Fn(DoseAdministration) -> bool,
+) -> Result<SubjectEvents> {
     let mut events = Vec::with_capacity(subject.events.len());
     for record in &subject.events {
         let EventKind::Dose {
@@ -1003,6 +1014,10 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
             }
             continue;
         };
+        if !lower(administration) {
+            events.push(record.clone());
+            continue;
+        }
         let lag = lag.unwrap_or(0.0);
         let bioavailability = bioavailability.unwrap_or(1.0);
         let time = record.time + lag;

@@ -565,6 +565,19 @@ makes inexpressible rather than a runtime-rejected field value. Combining a depo
 depot with Savic transit absorption plus a separate zero-order depot from the same
 dose) is tracked as a future, additive extension — not yet representable.
 
+- `{"mode": "routes", "iv": {...}, "extravascular": {...}}` — a route set chosen per dose
+  event (issue #259), the combination the three single-route modes above cannot express.
+  `iv` sends intravenous doses (a bolus or a finite-duration dose) to `Central`;
+  `extravascular` names the handler that owns extravascular doses, either
+  `{"kind": "depot", "depots": [...]}` (the `depot` mode's depots, with an optional
+  route-scoped `dose_values`) or `{"kind": "absorption", "model": {...}}` (the `absorption`
+  mode's submodel, which owns its own dose-value slots). At least one route must be declared;
+  a dose of an undeclared route, or of a shape the handler does not take (a finite
+  extravascular dose into bolus-only depots), is an explicit error. A route set executes as
+  the single-route form it names plus the central intravenous input, so an intravenous-only
+  design equals central-direct dosing and an extravascular-only design equals the legacy
+  mode exactly; the route set is rejected by v1alpha3/v1alpha4 packages.
+
 Production execution (`mantra_engine::mammillary`, `validation/mammillary/README.md`)
 is a closed-form evaluation generic over the same `DualNumber` contract as the
 one-compartment kernel — Faddeev-LeVerrier characteristic-polynomial coefficients

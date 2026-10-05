@@ -17,7 +17,8 @@ mod tensor;
 mod unit_check;
 pub use routes::{
     DoseRoute, DoseShape, ExtravascularRoute, IvRoute, IvRouteDeclaration,
-    OneCompartmentExtravascularRoute, OneCompartmentRoutes, RouteOrigin, RouteTable,
+    MammillaryExtravascularRoute, OneCompartmentExtravascularRoute, OneCompartmentRoutes,
+    RouteOrigin, RouteTable,
 };
 pub use unit_check::UnitReport;
 
@@ -1457,6 +1458,38 @@ pub enum MammillaryDosing {
     /// A closed-form absorption submodel fully owns dose routing and kinetics; see
     /// `AbsorptionModel`.
     Absorption { model: AbsorptionModel },
+    /// A set of dose routes chosen per dose event (issue #259): `iv` doses go to `Central` (a
+    /// bolus or a finite-duration dose), `extravascular` doses to the declared depot or
+    /// absorption-submodel handler. A route that is not declared stays an explicit error.
+    Routes {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        iv: Option<IvRouteDeclaration>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        extravascular: Option<MammillaryExtravascularRoute>,
+    },
+}
+
+impl MammillaryDosing {
+    /// The single-route form the kernels execute (issue #259). A declared route set executes as
+    /// the depot or absorption handler it names, or, with only an `iv` route, as central-direct
+    /// dosing; which dose shapes are *accepted* comes from the compiled route table, never from
+    /// this form. The legacy modes are their own execution form.
+    pub fn execution_form(&self) -> MammillaryDosing {
+        match self {
+            Self::Routes { extravascular, .. } => match extravascular {
+                Some(MammillaryExtravascularRoute::Depot { depots, .. }) => Self::Depot {
+                    depots: depots.clone(),
+                },
+                Some(MammillaryExtravascularRoute::Absorption { model }) => Self::Absorption {
+                    model: model.clone(),
+                },
+                None => Self::Direct {
+                    route: AdministrationRoute::IvBolus,
+                },
+            },
+            other => other.clone(),
+        }
+    }
 }
 
 /// A dose quantity has exactly one declared source. Event-supplied and fitted quantities use
@@ -3804,7 +3837,11 @@ pub struct CompiledPeripheralCompartment {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledMammillaryLinear {
     pub id: SemanticId,
+    /// The execution form of the declared dosing (see [`MammillaryDosing::execution_form`]):
+    /// never `Routes`.
     pub dosing: MammillaryDosing,
+    /// The dose shapes this component accepts (issue #259).
+    pub routes: RouteTable,
     pub central_clearance: SemanticId,
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
@@ -8502,7 +8539,7 @@ matrix_exponential_values family instead (see issue #37)"
             ids.push(peripheral.volume.clone());
         }
         match &kernel.dosing {
-            MammillaryDosing::Direct { .. } => {}
+            MammillaryDosing::Direct { .. } | MammillaryDosing::Routes { .. } => {}
             MammillaryDosing::Depot { depots } => {
                 for depot in depots {
                     ids.push(depot.rate_constant.clone());
@@ -13896,13 +13933,9 @@ the two)"
             ));
         }
         for (route, values) in self.dose_value_blocks() {
-            let label = match route {
-                None => "dose_values".to_string(),
-                Some(route) => format!("routes.{}.dose_values", route.label()),
-            };
             self.validate_dose_value_block(
                 values,
-                &label,
+                route,
                 kernel,
                 definitions,
                 occasion,
@@ -13916,12 +13949,16 @@ the two)"
     fn validate_dose_value_block(
         &self,
         values: &DoseValueSources,
-        label: &str,
+        route: Option<DoseRoute>,
         kernel: &CompiledComponent,
         definitions: &BTreeMap<SemanticId, Expression>,
         occasion: bool,
         iov_lumped: bool,
     ) -> Result<()> {
+        let label = &match route {
+            None => "dose_values".to_string(),
+            Some(route) => format!("routes.{}.dose_values", route.label()),
+        };
         let declared = values.declared();
         if declared.is_empty() {
             return Ok(());
@@ -13958,9 +13995,12 @@ own field, and a transit input has no rate or duration of a dose)"
                 )));
             }
         }
+        // An absorption submodel owns the dose-value slots of the doses it absorbs; an intravenous
+        // route of a route set is not one of them (issue #259).
         let owns_dose_values = match kernel {
             CompiledComponent::MammillaryLinear(mammillary) => {
                 matches!(mammillary.dosing, MammillaryDosing::Absorption { .. })
+                    && route != Some(DoseRoute::Iv)
             }
             _ => false,
         };
@@ -14898,6 +14938,31 @@ declare exactly one"
                 initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
+                let route_table = match dosing {
+                    MammillaryDosing::Routes { iv, extravascular } => {
+                        if iv.is_none() && extravascular.is_none() {
+                            return Err(MantraError::Validation(
+                                "mammillary_linear dosing mode `routes` must declare at least one \
+route (`iv` or `extravascular`); a component with no route accepts no dose"
+                                    .into(),
+                            ));
+                        }
+                        if let Some(MammillaryExtravascularRoute::Depot { depots, .. }) =
+                            extravascular
+                        {
+                            if depots.is_empty() {
+                                return Err(MantraError::Validation(
+                                    "a depot extravascular route must declare at least one depot"
+                                        .into(),
+                                ));
+                            }
+                        }
+                        RouteTable::mammillary_declared(iv, extravascular)
+                    }
+                    other => RouteTable::mammillary_legacy(other),
+                };
+                let executed = dosing.execution_form();
+                let dosing = &executed;
                 if peripherals.is_empty() && matches!(dosing, MammillaryDosing::Direct { .. }) {
                     return Err(MantraError::Validation(
                         "mammillary_linear component must declare at least one peripheral or \
@@ -14928,6 +14993,9 @@ administration; declare a depot compartment (dosing: bolus) instead"
                         &[]
                     }
                     MammillaryDosing::Depot { depots } => depots.as_slice(),
+                    MammillaryDosing::Routes { .. } => {
+                        unreachable!("a route set was normalized to its execution form")
+                    }
                     MammillaryDosing::Absorption { model: absorption } => {
                         if matches!(absorption, AbsorptionModel::Transit { .. }) {
                             return Err(MantraError::Validation(
@@ -15002,7 +15070,8 @@ each needs an explicit dose_fraction to split the dose between them",
                 }
                 CompiledComponent::MammillaryLinear(CompiledMammillaryLinear {
                     id: id.clone(),
-                    dosing: dosing.clone(),
+                    dosing: executed.clone(),
+                    routes: route_table,
                     central_clearance: central_clearance.clone(),
                     central_volume: central_volume.clone(),
                     peripherals: peripherals
@@ -18844,6 +18913,23 @@ impl StructuralComponent {
                     .as_ref()
                     .and_then(|declared| declared.dose_values.as_ref()),
             },
+            Self::MammillaryLinear {
+                dosing:
+                    MammillaryDosing::Routes {
+                        iv, extravascular, ..
+                    },
+                ..
+            } => match route {
+                DoseRoute::Iv => iv
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+                DoseRoute::Extravascular => match extravascular {
+                    Some(MammillaryExtravascularRoute::Depot { dose_values, .. }) => {
+                        dose_values.as_ref()
+                    }
+                    _ => None,
+                },
+            },
             _ => None,
         }
     }
@@ -18853,6 +18939,9 @@ impl StructuralComponent {
     pub fn declares_dose_routes(&self) -> bool {
         match self {
             Self::OneCompartmentLinear { routes, .. } => routes.is_some(),
+            Self::MammillaryLinear { dosing, .. } => {
+                matches!(dosing, MammillaryDosing::Routes { .. })
+            }
             _ => false,
         }
     }
@@ -18908,10 +18997,11 @@ impl StructuralComponent {
     pub fn declared_state_read_names(&self) -> Vec<String> {
         let mut names = self.declared_compartment_names();
         match self {
-            Self::MammillaryLinear {
-                dosing: MammillaryDosing::Absorption { model },
-                ..
-            } => names.extend(model.stage_names()),
+            Self::MammillaryLinear { dosing, .. } => {
+                if let MammillaryDosing::Absorption { model } = dosing.execution_form() {
+                    names.extend(model.stage_names());
+                }
+            }
             Self::TransitAbsorptionLinear { absorption, .. } => {
                 if let AbsorptionModel::Transit { n, .. } = absorption {
                     names.extend(transit_stage_names(n));
@@ -18947,7 +19037,7 @@ impl StructuralComponent {
             } => {
                 let mut names = vec!["central".to_string()];
                 names.extend(peripherals(declared.len()));
-                if let MammillaryDosing::Depot { depots } = dosing {
+                if let MammillaryDosing::Depot { depots } = dosing.execution_form() {
                     names.extend((1..=depots.len()).map(|i| format!("depot_{i}")));
                 }
                 names
@@ -19003,8 +19093,8 @@ impl StructuralComponent {
                     push("a peripheral compartment", &peripheral.clearance);
                     push("a peripheral compartment", &peripheral.volume);
                 }
-                match dosing {
-                    MammillaryDosing::Direct { .. } => {}
+                match &dosing.execution_form() {
+                    MammillaryDosing::Direct { .. } | MammillaryDosing::Routes { .. } => {}
                     MammillaryDosing::Depot { depots } => {
                         for depot in depots {
                             push("a depot compartment", &depot.rate_constant);
