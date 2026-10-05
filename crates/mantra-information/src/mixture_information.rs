@@ -79,9 +79,79 @@ pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
         .ln()
 }
 
+/// The closure-order `theta` range (`[fixed; residual; omega_log_cholesky; ...]`) of the plan's
+/// base Omega coordinates when `class` declares a covariance override for the plan's subject-level
+/// random-effect block, else `None` (issue #260).
+///
+/// `bind_mixture_class` replaces the subject Omega with the override before any class is
+/// evaluated, so the marginal objective's dependence on the plan's own Omega comes only through
+/// classes *without* an override. A per-class closure is nevertheless differentiated with respect
+/// to the Omega *of the bound plan* — the override matrix — and those derivatives, summed into the
+/// shared base-Omega `theta` slots, are derivatives of an objective that does not exist (they
+/// disagree in sign and size with a finite difference of the true objective). Every consumer of a
+/// per-class closure must therefore drop an overridden class's Omega-segment derivatives, which are
+/// exactly zero, before combining classes.
+pub fn mixture_class_omega_override_segment(
+    model: &ExecutableModelPlan,
+    class: &mantra_model::MixtureClass,
+) -> Option<std::ops::Range<usize>> {
+    let block = model
+        .model
+        .random_effects
+        .iter()
+        .find(|block| block.level.is_subject())?;
+    class.random_effect_covariance_overrides.get(&block.id)?;
+    let start =
+        model.free_fixed_coordinate_labels().len() + model.free_residual_coordinate_labels().len();
+    Some(start..start + model.omega_coordinate_dimension())
+}
+
+/// Zeroes `segment` of a `theta`-indexed vector (a gradient).
+pub fn mask_theta_vector(vector: &mut [f64], segment: &std::ops::Range<usize>) {
+    for value in &mut vector[segment.clone()] {
+        *value = 0.0;
+    }
+}
+
+/// Zeroes `segment`'s rows and columns of a `theta x theta` matrix (a Hessian).
+pub fn mask_theta_square(matrix: &mut [Vec<f64>], segment: &std::ops::Range<usize>) {
+    for (row_index, row) in matrix.iter_mut().enumerate() {
+        if segment.contains(&row_index) {
+            row.iter_mut().for_each(|value| *value = 0.0);
+        } else {
+            for value in &mut row[segment.clone()] {
+                *value = 0.0;
+            }
+        }
+    }
+}
+
+/// Zeroes `segment`'s rows of a `theta x q` matrix (a theta-eta cross block).
+pub fn mask_theta_rows(matrix: &mut [Vec<f64>], segment: &std::ops::Range<usize>) {
+    for row in &mut matrix[segment.clone()] {
+        row.iter_mut().for_each(|value| *value = 0.0);
+    }
+}
+
+/// Zeroes `segment`'s columns of a `q x theta` matrix (`d(eta_hat)/d(theta)`).
+pub fn mask_theta_columns(matrix: &mut [Vec<f64>], segment: &std::ops::Range<usize>) {
+    for row in matrix {
+        for value in &mut row[segment.clone()] {
+            *value = 0.0;
+        }
+    }
+}
+
 struct SubjectMixtureClosure {
     gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
+    /// This subject's per-class additive share of `hessian` (issue #260), `K` matrices:
+    /// `P_ik * (H_ik - (g_ik - g_bar)(g_ik - g_bar)^T)`. They sum to `hessian` exactly — the
+    /// Louis missing-information term is itself a sum over classes, so it is allocated to the
+    /// class whose gradient deviates.
+    class_hessians: Vec<Vec<Vec<f64>>>,
+    /// `P_ik`, `K`-length: this subject's posterior class responsibilities.
+    posterior: Vec<f64>,
     converged: bool,
     damping: f64,
     /// This subject's own contribution to `d(marginal_nll)/d(w_k)` in *natural* (unconstrained,
@@ -162,9 +232,17 @@ fn subject_mixture_closure(
         damping = damping.max(closure.eta_hessian_damping);
         nll.push(evaluation.laplace_nll);
         per_class_eta_hat.push(evaluation.eta.clone());
-        per_class_sensitivity.push(closure.eta_theta_sensitivity.clone());
-        gradients.push(closure.gradient);
-        hessians.push(closure.hessian);
+        let mut sensitivity = closure.eta_theta_sensitivity.clone();
+        let mut class_gradient = closure.gradient;
+        let mut class_hessian = closure.hessian;
+        if let Some(segment) = mixture_class_omega_override_segment(model, class) {
+            mask_theta_vector(&mut class_gradient, &segment);
+            mask_theta_square(&mut class_hessian, &segment);
+            mask_theta_columns(&mut sensitivity, &segment);
+        }
+        per_class_sensitivity.push(sensitivity);
+        gradients.push(class_gradient);
+        hessians.push(class_hessian);
     }
 
     let ln_terms: Vec<f64> = weights
@@ -186,16 +264,20 @@ fn subject_mixture_closure(
     }
 
     let mut hessian = zero_matrix(theta_dim);
+    let mut class_hessians: Vec<Vec<Vec<f64>>> = Vec::with_capacity(hessians.len());
     for ((probability, class_hessian), class_gradient) in
         posterior.iter().zip(&hessians).zip(&gradients)
     {
+        let mut share = zero_matrix(theta_dim);
         for a in 0..theta_dim {
             let da = class_gradient[a] - g_bar[a];
             for b in 0..theta_dim {
                 let db = class_gradient[b] - g_bar[b];
-                hessian[a][b] += probability * (class_hessian[a][b] - da * db);
+                share[a][b] = probability * (class_hessian[a][b] - da * db);
+                hessian[a][b] += share[a][b];
             }
         }
+        class_hessians.push(share);
     }
 
     // `P_ik / w_k` recurs in every weight-block formula below (this module's own doc comment).
@@ -220,6 +302,8 @@ fn subject_mixture_closure(
     Ok(SubjectMixtureClosure {
         gradient: g_bar,
         hessian,
+        class_hessians,
+        posterior,
         converged,
         damping,
         weight_gradient,
@@ -255,6 +339,20 @@ pub struct PopulationMixtureWeightBlock {
     /// &s.values).fold(vec![0.0; K-1], ...)` equals `gradient` exactly, since this is a pure
     /// decomposition of an already-additive sum, not a new quantity.
     pub subject_scores: Vec<SubjectMixtureWeightGradientContribution>,
+    /// Each subject's own additive share of `hessian` and `theta_cross` (issue #260), so a
+    /// weight-augmented operator can report per-subject contributions that sum to the total.
+    pub subject_hessians: Vec<SubjectMixtureWeightHessianContribution>,
+}
+
+/// One subject's additive share of [`PopulationMixtureWeightBlock::hessian`] and
+/// [`PopulationMixtureWeightBlock::theta_cross`].
+#[derive(Debug, Clone)]
+pub struct SubjectMixtureWeightHessianContribution {
+    pub subject: SubjectId,
+    /// `(K-1) x (K-1)`.
+    pub hessian: Vec<Vec<f64>>,
+    /// `(K-1) x theta_dim`.
+    pub theta_cross: Vec<Vec<f64>>,
 }
 
 /// The full result of [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`]:
@@ -269,6 +367,24 @@ pub struct PopulationMixtureClosure {
     pub unconverged_subjects: Vec<SubjectId>,
     pub damped_subjects: Vec<SubjectId>,
     pub weight: Option<PopulationMixtureWeightBlock>,
+    /// One entry per declared class, in declaration order (issue #260): each class's additive
+    /// share of `hessian.information`, summing to it exactly.
+    pub class_contributions: Vec<PopulationMixtureClassContribution>,
+}
+
+/// One class's additive share of the class-marginalized theta Hessian (issue #260):
+/// `sum_i P_ik * (H_ik - (g_ik - g_bar_i)(g_ik - g_bar_i)^T)`, where `H_ik`/`g_ik` are subject `i`
+/// class `k`'s own exact Laplace Hessian/gradient (an overridden class's base-Omega rows and
+/// columns are zero, see [`mixture_class_omega_override_segment`]) and `P_ik` is the posterior
+/// class responsibility. The shares sum to the marginal Hessian exactly, but a share is *not*
+/// that class's own curvature: the Louis between-class term is allocated to the class whose
+/// gradient deviates from the posterior mean, so a share can be indefinite.
+#[derive(Debug, Clone)]
+pub struct PopulationMixtureClassContribution {
+    pub class: SemanticId,
+    /// `sum_i P_ik`: how many subjects the posterior assigns to this class.
+    pub expected_subjects: f64,
+    pub values: Vec<Vec<f64>>,
 }
 
 /// Shared body of [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`] and
@@ -329,6 +445,169 @@ fn population_mixture_closure_cached(
     assemble_population_mixture_closure(model, mixture, population, &names, theta_dim, results)
 }
 
+/// Chains natural-weight (`w_k`) derivatives of the marginal NLL through the additive-log-ratio
+/// simplex chart (`phi`, `K - 1` coordinates): `(d/d(phi), d²/d(phi)², d²/d(phi)d(theta))`.
+/// Linear in its three natural-coordinate inputs, so applying it to each subject's pieces and
+/// summing equals applying it to the sums.
+fn chain_weight_block(
+    jacobian: &[Vec<f64>],
+    second_derivatives: &[Vec<Vec<f64>>],
+    theta_dim: usize,
+    weight_gradient_natural: &[f64],
+    weight_hessian_natural: &[Vec<f64>],
+    weight_theta_cross_natural: &[Vec<f64>],
+) -> (Vec<f64>, Vec<Vec<f64>>, Vec<Vec<f64>>) {
+    let num_classes = weight_gradient_natural.len();
+    let free_dim = num_classes - 1;
+
+    // `d(marginal_nll)/d(phi_a) = sum_k [d(marginal_nll)/d(w_k)] * [dw_k/d(phi_a)]`.
+    let mut phi_gradient = vec![0.0; free_dim];
+    for class_index in 0..num_classes {
+        for a in 0..free_dim {
+            phi_gradient[a] += weight_gradient_natural[class_index] * jacobian[class_index][a];
+        }
+    }
+
+    // `d²(marginal_nll)/d(phi_a)/d(phi_b) = sum_k sum_l [d²/d(w_k)d(w_l)] * J[k][a] * J[l][b]
+    // + sum_k [d(marginal_nll)/d(w_k)] * [d²w_k/d(phi_a)d(phi_b)]`.
+    let mut phi_hessian = zero_matrix(free_dim);
+    for a in 0..free_dim {
+        for b in 0..free_dim {
+            let mut value = 0.0;
+            for k_index in 0..num_classes {
+                for l_index in 0..num_classes {
+                    value += weight_hessian_natural[k_index][l_index]
+                        * jacobian[k_index][a]
+                        * jacobian[l_index][b];
+                }
+                value += weight_gradient_natural[k_index] * second_derivatives[k_index][a][b];
+            }
+            phi_hessian[a][b] = value;
+        }
+    }
+
+    // `d²(marginal_nll)/d(phi_a)/d(theta_c) = sum_k [d²/d(w_k)d(theta_c)] * J[k][a]`.
+    let mut phi_theta_cross = vec![vec![0.0; theta_dim]; free_dim];
+    for a in 0..free_dim {
+        for c in 0..theta_dim {
+            let mut value = 0.0;
+            for k_index in 0..num_classes {
+                value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
+            }
+            phi_theta_cross[a][c] = value;
+        }
+    }
+    (phi_gradient, phi_hessian, phi_theta_cross)
+}
+
+/// Names of the `K - 1` additive-log-ratio coordinates of a fitted `population_mixture`'s class
+/// weights (`ProbabilitySimplexPoint`'s own convention: the last declared class is the
+/// reference), empty unless `mixture.weights` is `MixtureWeights::Fit` (issue #260).
+pub fn mixture_weight_coordinate_names(model: &ExecutableModelPlan) -> Vec<String> {
+    let Some(mixture) = &model.population_mixture else {
+        return Vec::new();
+    };
+    if !matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+        return Vec::new();
+    }
+    let reference = &mixture.classes[mixture.classes.len() - 1].id.0;
+    mixture
+        .classes
+        .iter()
+        .take(mixture.classes.len() - 1)
+        .map(|class| format!("mixture_weight_log_ratio_{}_vs_{}", class.id.0, reference))
+        .collect()
+}
+
+/// The class-marginalized observed Hessian with the fitted class weights as coordinates (issue
+/// #260): `closure.hessian` (`theta`) extended by the `K - 1` additive-log-ratio weight
+/// coordinates and their exact cross block, so a `MixtureWeights::Fit` plan's spectrum no longer
+/// silently drops a parameter the objective depends on. With `Fixed` weights there is no weight
+/// block and `closure.hessian` is returned unchanged. Per-subject contributions carry each
+/// subject's own weight shares and still sum to the total; record contributions stay the explicit
+/// zeros of the subject-granularity closure, at the extended dimension.
+pub fn mixture_hessian_with_weight_coordinates(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    closure: &PopulationMixtureClosure,
+) -> Result<InformationDecomposition> {
+    let Some(weight) = &closure.weight else {
+        return Ok(closure.hessian.clone());
+    };
+    let theta_dim = closure.hessian.information.values.len();
+    let names = mixture_weight_coordinate_names(model);
+    let free_dim = names.len();
+    if weight.hessian.len() != free_dim
+        || weight.subject_hessians.len() != closure.hessian.subjects.len()
+    {
+        return Err(MantraError::Numerical(
+            "mixture weight block does not match the declared class count or the subject list"
+                .into(),
+        ));
+    }
+    let extend = |theta_block: &[Vec<f64>], cross: &[Vec<f64>], weight_block: &[Vec<f64>]| {
+        let mut values = zero_matrix(theta_dim + free_dim);
+        for a in 0..theta_dim {
+            values[a][..theta_dim].copy_from_slice(&theta_block[a]);
+        }
+        for i in 0..free_dim {
+            for c in 0..theta_dim {
+                values[theta_dim + i][c] = cross[i][c];
+                values[c][theta_dim + i] = cross[i][c];
+            }
+            values[theta_dim + i][theta_dim..].copy_from_slice(&weight_block[i]);
+        }
+        values
+    };
+
+    let mut information = closure.hessian.information.clone();
+    information.values = extend(&information.values, &weight.theta_cross, &weight.hessian);
+    information.parameters.extend(names);
+    information.chart.push_str(
+        "; additive-log-ratio (fitted population_mixture class weights, last class is the \
+reference)",
+    );
+    information.expectation.push_str(
+        "; the fitted class weights are coordinates, differentiated exactly via the posterior \
+class responsibilities",
+    );
+    information.factorization_status = factorization_status(&information.values);
+
+    let subjects = closure
+        .hessian
+        .subjects
+        .iter()
+        .zip(&weight.subject_hessians)
+        .map(|(subject, shares)| {
+            debug_assert_eq!(subject.subject, shares.subject);
+            SubjectInformationContribution {
+                subject: subject.subject.clone(),
+                values: extend(&subject.values, &shares.theta_cross, &shares.hessian),
+                damping: subject.damping,
+            }
+        })
+        .collect();
+    let records = population
+        .subjects
+        .iter()
+        .flat_map(|subject| {
+            subject_only_record_contributions(
+                subject,
+                theta_dim + free_dim,
+                "class-marginalized implicit-function-theorem closure stops at subject \
+granularity; record-level attribution is not defined for a profiled, class-marginalized \
+objective's gradient/Hessian",
+            )
+        })
+        .collect();
+    Ok(InformationDecomposition {
+        information,
+        subjects,
+        records,
+        failed_subjects: closure.hessian.failed_subjects.clone(),
+    })
+}
+
 /// Shared post-dispatch assembly for [`population_mixture_closure_cached`] and its batched
 /// sibling [`population_mixture_closure_batched_cached`] (issue #229): identical to that
 /// function's own body, factored out so a batched multi-population dispatch cannot silently
@@ -359,9 +638,26 @@ fn assemble_population_mixture_closure(
     let mut weight_gradient_natural = vec![0.0; num_classes];
     let mut weight_hessian_natural = zero_matrix(num_classes);
     let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
+    let mut class_contributions: Vec<PopulationMixtureClassContribution> = mixture
+        .classes
+        .iter()
+        .map(|class| PopulationMixtureClassContribution {
+            class: class.id.clone(),
+            expected_subjects: 0.0,
+            values: zero_matrix(theta_dim),
+        })
+        .collect();
 
     for (subject_events, (subject_id, closure)) in population.subjects.iter().zip(&results) {
         debug_assert_eq!(&subject_events.subject, subject_id);
+        for ((contribution, share), probability) in class_contributions
+            .iter_mut()
+            .zip(&closure.class_hessians)
+            .zip(&closure.posterior)
+        {
+            add_matrix(&mut contribution.values, share);
+            contribution.expected_subjects += probability;
+        }
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
@@ -469,43 +765,14 @@ theta"
         let second_derivatives = simplex.second_coordinate_derivatives()?;
         let free_dim = num_classes - 1;
 
-        // `d(marginal_nll)/d(phi_a) = sum_k [d(marginal_nll)/d(w_k)] * [dw_k/d(phi_a)]`.
-        let mut phi_gradient = vec![0.0; free_dim];
-        for class_index in 0..num_classes {
-            for a in 0..free_dim {
-                phi_gradient[a] += weight_gradient_natural[class_index] * jacobian[class_index][a];
-            }
-        }
-
-        // `d²(marginal_nll)/d(phi_a)/d(phi_b) = sum_k sum_l [d²/d(w_k)d(w_l)] * J[k][a] * J[l][b]
-        // + sum_k [d(marginal_nll)/d(w_k)] * [d²w_k/d(phi_a)d(phi_b)]`.
-        let mut phi_hessian = zero_matrix(free_dim);
-        for a in 0..free_dim {
-            for b in 0..free_dim {
-                let mut value = 0.0;
-                for k_index in 0..num_classes {
-                    for l_index in 0..num_classes {
-                        value += weight_hessian_natural[k_index][l_index]
-                            * jacobian[k_index][a]
-                            * jacobian[l_index][b];
-                    }
-                    value += weight_gradient_natural[k_index] * second_derivatives[k_index][a][b];
-                }
-                phi_hessian[a][b] = value;
-            }
-        }
-
-        // `d²(marginal_nll)/d(phi_a)/d(theta_c) = sum_k [d²/d(w_k)d(theta_c)] * J[k][a]`.
-        let mut phi_theta_cross = vec![vec![0.0; theta_dim]; free_dim];
-        for a in 0..free_dim {
-            for c in 0..theta_dim {
-                let mut value = 0.0;
-                for k_index in 0..num_classes {
-                    value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
-                }
-                phi_theta_cross[a][c] = value;
-            }
-        }
+        let (phi_gradient, phi_hessian, phi_theta_cross) = chain_weight_block(
+            &jacobian,
+            &second_derivatives,
+            theta_dim,
+            &weight_gradient_natural,
+            &weight_hessian_natural,
+            &weight_theta_cross_natural,
+        );
 
         // Per-subject phi-space score (issue #175's weight-block BHHH metric): chart-chain each
         // subject's own natural `weight_gradient` (already computed by `subject_mixture_closure`,
@@ -529,11 +796,34 @@ theta"
             })
             .collect();
 
+        // Each subject's own additive share of `hessian`/`theta_cross`: the same chain applied to
+        // that subject's natural-coordinate pieces (the chain is linear in them, so these sum to
+        // the population block exactly).
+        let subject_hessians: Vec<SubjectMixtureWeightHessianContribution> = results
+            .iter()
+            .map(|(subject_id, closure)| {
+                let (_, hessian, theta_cross) = chain_weight_block(
+                    &jacobian,
+                    &second_derivatives,
+                    theta_dim,
+                    &closure.weight_gradient,
+                    &closure.weight_hessian,
+                    &closure.weight_theta_cross,
+                );
+                SubjectMixtureWeightHessianContribution {
+                    subject: subject_id.clone(),
+                    hessian,
+                    theta_cross,
+                }
+            })
+            .collect();
+
         Some(PopulationMixtureWeightBlock {
             gradient: phi_gradient,
             hessian: phi_hessian,
             theta_cross: phi_theta_cross,
             subject_scores,
+            subject_hessians,
         })
     } else {
         None
@@ -546,6 +836,7 @@ theta"
             unconverged_subjects,
             damped_subjects,
             weight,
+            class_contributions,
         },
         results,
     ))
@@ -811,7 +1102,11 @@ fn subject_mixture_adjoint_closure(
         converged = converged && evaluation.converged && adjoint.converged;
         damping = damping.max(adjoint.eta_hessian_damping);
         nll.push(evaluation.laplace_nll);
-        gradients.push(adjoint.gradient);
+        let mut class_gradient = adjoint.gradient;
+        if let Some(segment) = mixture_class_omega_override_segment(model, class) {
+            mask_theta_vector(&mut class_gradient, &segment);
+        }
+        gradients.push(class_gradient);
     }
 
     let ln_terms: Vec<f64> = weights
@@ -1032,6 +1327,12 @@ mod tests {
     /// picking a very different clearance per class, and a 2-class `population_mixture` declared
     /// — mirrors `mantra_engine`'s own `mixture_fixture()` test helper (issue #175).
     fn mixture_fixture() -> ExecutableModelPlan {
+        mixture_package()
+            .compile()
+            .expect("mixture fixture compiles")
+    }
+
+    fn mixture_package() -> mantra_model::ModelPackage {
         use mantra_model::MixtureClass;
         let mut package = load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"
@@ -1072,7 +1373,7 @@ mod tests {
                 },
             ],
         };
-        package.compile().expect("mixture fixture compiles")
+        package
     }
 
     /// Two richly observed subjects (enough timepoints to identify all three random effects, so
@@ -1349,6 +1650,272 @@ mod tests {
                 );
             }
         }
+    }
+
+    trait FitWeightsForTest {
+        fn with_fit_weights_for_test(self, initial: Vec<f64>) -> Self;
+    }
+
+    impl FitWeightsForTest for ExecutableModelPlan {
+        fn with_fit_weights_for_test(mut self, initial: Vec<f64>) -> Self {
+            self.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit { initial };
+            self
+        }
+    }
+
+    /// A mixture whose FAST class declares its own Omega (issue #260): the marginal objective
+    /// then depends on the plan's base Omega only through the SLOW class.
+    fn mixture_fixture_with_fast_omega_override() -> ExecutableModelPlan {
+        let mut package = mixture_package();
+        package
+            .scientific_model
+            .population_mixture
+            .as_mut()
+            .unwrap()
+            .classes[1]
+            .random_effect_covariance_overrides
+            .insert(
+                SemanticId("IIV".into()),
+                vec![
+                    vec![0.25, 0.02, 0.0],
+                    vec![0.02, 0.20, 0.0],
+                    vec![0.0, 0.0, 0.30],
+                ],
+            );
+        package.compile().expect("override fixture compiles")
+    }
+
+    /// Issue #260: with an Omega override on one class the marginal objective depends on the
+    /// plan's base Omega only through the non-overridden class. The class-marginalized gradient
+    /// must match a finite difference of the *true* objective (read from `evaluate_subject_seeded`,
+    /// which never touches this module) on every coordinate — before the fix, the six Omega rows
+    /// differentiated the override matrix instead and disagreed in sign and size — and its Hessian
+    /// must match a central difference of that same analytic gradient.
+    #[test]
+    fn population_mixture_with_omega_override_matches_finite_difference_oracle() {
+        let model = mixture_fixture_with_fast_omega_override();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let closure_at = |plan: &ExecutableModelPlan| {
+            population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                plan,
+                &population,
+                &policy,
+                None,
+            )
+            .unwrap()
+        };
+        let closure = closure_at(&model);
+        assert!(closure.unconverged_subjects.is_empty());
+        let theta0 = theta_coordinates(&model);
+        let objective = |plan: &ExecutableModelPlan| {
+            population_marginal_laplace_nll(plan, &population, &policy)
+        };
+        let shifted = |c: usize, delta: f64| {
+            let mut theta = theta0.clone();
+            theta[c] += delta;
+            apply_theta(&model, &theta)
+        };
+        let h = 1e-4;
+        let mut omega_gradient_norm = 0.0_f64;
+        let p_plus_r = theta0.len() - model.omega_coordinate_dimension();
+        for c in 0..theta0.len() {
+            let fd = (objective(&shifted(c, h)) - objective(&shifted(c, -h))) / (2.0 * h);
+            let analytic = closure.gradient.gradient.values[c];
+            assert!(
+                (analytic - fd).abs() < 1e-4 * fd.abs().max(1.0),
+                "gradient c={c}: analytic={analytic}, fd={fd}"
+            );
+            if c >= p_plus_r {
+                omega_gradient_norm += analytic * analytic;
+            }
+        }
+        // Not vacuous: the SLOW class still feels the base Omega.
+        assert!(omega_gradient_norm.sqrt() > 1e-3);
+
+        let hessian = &closure.hessian.information.values;
+        for c in 0..theta0.len() {
+            let plus = closure_at(&shifted(c, h)).gradient.gradient.values;
+            let minus = closure_at(&shifted(c, -h)).gradient.gradient.values;
+            for (row, ((a, b), analytic_row)) in plus.iter().zip(&minus).zip(hessian).enumerate() {
+                let fd = (a - b) / (2.0 * h);
+                assert!(
+                    (analytic_row[c] - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                    "hessian [{row}][{c}]: analytic={}, fd of gradient={fd}",
+                    analytic_row[c]
+                );
+            }
+        }
+    }
+
+    /// Issue #260: the `ImplicitAdjoint` gradient must agree with the dense closure under an
+    /// override (both mask the overridden class; the finite-difference test above is the
+    /// independent oracle for the dense one).
+    #[test]
+    fn population_mixture_adjoint_gradient_matches_dense_closure_with_omega_override() {
+        let model = mixture_fixture_with_fast_omega_override();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let dense = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        for (c, (a, d)) in adjoint
+            .gradient
+            .gradient
+            .values
+            .iter()
+            .zip(&dense.gradient.gradient.values)
+            .enumerate()
+        {
+            assert!((a - d).abs() < 1e-6 * d.abs().max(1.0), "c={c}: {a} vs {d}");
+        }
+    }
+
+    /// Issue #260: the per-class shares sum to the marginal Hessian, the expected class counts sum
+    /// to the subject count, and an overridden class's share has no base-Omega rows or columns —
+    /// while the non-overridden class's share does.
+    #[test]
+    fn population_mixture_class_contributions_sum_to_the_hessian() {
+        let model = mixture_fixture_with_fast_omega_override();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        assert_eq!(closure.class_contributions.len(), 2);
+        let hessian = &closure.hessian.information.values;
+        let theta_dim = hessian.len();
+        for (a, row) in hessian.iter().enumerate() {
+            for (b, reference) in row.iter().enumerate() {
+                let total: f64 = closure
+                    .class_contributions
+                    .iter()
+                    .map(|class| class.values[a][b])
+                    .sum();
+                assert!(
+                    (total - reference).abs() < 1e-9 * reference.abs().max(1.0),
+                    "[{a}][{b}]: classes sum to {total}, hessian is {reference}"
+                );
+            }
+        }
+        let expected: f64 = closure
+            .class_contributions
+            .iter()
+            .map(|class| class.expected_subjects)
+            .sum();
+        assert!((expected - population.subjects.len() as f64).abs() < 1e-9);
+
+        // Class order is declaration order: SLOW (no override), FAST (override). The Louis term
+        // lets even the FAST share couple Omega to the other coordinates only through the
+        // between-class deviation, but its pure Omega-Omega *curvature* part is zero, so the FAST
+        // share's Omega diagonal is the (non-positive) between-class correction alone.
+        let omega = (theta_dim - model.omega_coordinate_dimension())..theta_dim;
+        let fast = &closure.class_contributions[1].values;
+        let slow = &closure.class_contributions[0].values;
+        for c in omega.clone() {
+            assert!(
+                fast[c][c] <= 1e-12,
+                "FAST omega diagonal {c} = {}",
+                fast[c][c]
+            );
+        }
+        assert!(omega.clone().any(|c| slow[c][c] > 1e-6));
+    }
+
+    /// Issue #260: with fitted weights, the weight-augmented decomposition carries the exact weight
+    /// block, per-subject shares that sum to the total, and is symmetric; with fixed weights it is
+    /// the plain theta Hessian (no coordinate is invented for a held weight).
+    #[test]
+    fn mixture_hessian_with_weight_coordinates_extends_and_decomposes_exactly() {
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let mut model = mixture_fixture_with_fast_omega_override();
+        let fixed = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        let unchanged =
+            mixture_hessian_with_weight_coordinates(&model, &population, &fixed).unwrap();
+        assert_eq!(
+            unchanged.information.values,
+            fixed.hessian.information.values
+        );
+        assert!(mixture_weight_coordinate_names(&model).is_empty());
+
+        model = model.with_fit_weights_for_test(vec![0.35, 0.65]);
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        let theta_dim = closure.hessian.information.values.len();
+        let augmented =
+            mixture_hessian_with_weight_coordinates(&model, &population, &closure).unwrap();
+        let n = theta_dim + 1;
+        assert_eq!(augmented.information.values.len(), n);
+        assert_eq!(
+            augmented.information.parameters.last().unwrap(),
+            "mixture_weight_log_ratio_SLOW_vs_FAST"
+        );
+        let weight = closure.weight.as_ref().unwrap();
+        assert_eq!(
+            augmented.information.values[theta_dim][theta_dim],
+            weight.hessian[0][0]
+        );
+        for c in 0..theta_dim {
+            assert_eq!(
+                augmented.information.values[theta_dim][c],
+                weight.theta_cross[0][c]
+            );
+            assert_eq!(
+                augmented.information.values[c][theta_dim],
+                weight.theta_cross[0][c]
+            );
+            for d in 0..theta_dim {
+                assert_eq!(
+                    augmented.information.values[c][d],
+                    closure.hessian.information.values[c][d]
+                );
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                let total: f64 = augmented
+                    .subjects
+                    .iter()
+                    .map(|subject| subject.values[a][b])
+                    .sum();
+                let reference = augmented.information.values[a][b];
+                assert!(
+                    (total - reference).abs() < 1e-9 * reference.abs().max(1.0),
+                    "subjects sum to {total} at [{a}][{b}], total is {reference}"
+                );
+                assert!((reference - augmented.information.values[b][a]).abs() < 1e-9);
+            }
+        }
+        assert!(augmented
+            .records
+            .iter()
+            .all(|record| record.values.len() == n));
     }
 
     /// Issue #175's `eta_predictor` extension: a `MixtureModeCache` only changes which seed each

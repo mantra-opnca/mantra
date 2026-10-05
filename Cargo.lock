@@ -1344,6 +1344,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-geometry",
  "mantra-information",
  "mantra-manifolds",
  "mantra-model",

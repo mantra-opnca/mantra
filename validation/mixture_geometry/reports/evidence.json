@@ -1,0 +1,477 @@
+{
+  "issue": 260,
+  "q1_prediction_semantics": {
+    "configs": [
+      {
+        "cl_fast": 8.0,
+        "cl_slow": 2.0,
+        "label": "separated",
+        "max_abs_error_vs_closed_form": 8.881784197001252e-16,
+        "prior_weighted_derivative": -0.5671036125631801,
+        "prior_weighted_prediction_t4": 2.5319512064641856,
+        "subjects": [
+          {
+            "generated_under": "SLOW",
+            "per_class_derivative": [
+              -1.1342072251263602,
+              0.0
+            ],
+            "per_class_prediction": [
+              3.6114016308361045,
+              1.4525007820922655
+            ],
+            "posterior": [
+              0.9999893480317368,
+              0.000010651968263124537
+            ],
+            "posterior_weighted_derivative": -1.134223276222368,
+            "posterior_weighted_prediction": 3.6113786342927803,
+            "prediction_term": -1.1341951435869941,
+            "product_rule_residual": -2.0690994558436766e-13,
+            "reassignment_term": -0.000028132635167024233,
+            "subject": 0
+          },
+          {
+            "generated_under": "FAST",
+            "per_class_derivative": [
+              -1.1342072251263602,
+              0.0
+            ],
+            "per_class_prediction": [
+              3.6114016308361045,
+              1.4525007820922655
+            ],
+            "posterior": [
+              0.000025759425337343886,
+              0.9999742405746628
+            ],
+            "posterior_weighted_derivative": 0.0008123600447884627,
+            "posterior_weighted_prediction": 1.4525563941374897,
+            "prediction_term": -0.000029216526332718463,
+            "product_rule_residual": -3.417983203326397e-11,
+            "reassignment_term": 0.0008415766053010132,
+            "subject": 9
+          }
+        ]
+      },
+      {
+        "cl_fast": 5.5,
+        "cl_slow": 4.5,
+        "label": "overlapping",
+        "max_abs_error_vs_closed_form": 4.440892098500626e-16,
+        "prior_weighted_derivative": -0.8430403022541277,
+        "prior_weighted_prediction_t4": 2.2785520913847606,
+        "subjects": [
+          {
+            "generated_under": "SLOW",
+            "per_class_derivative": [
+              -1.686080604506035,
+              0.0
+            ],
+            "per_class_prediction": [
+              2.451322539640487,
+              2.105781643129035
+            ],
+            "posterior": [
+              0.8911833177943129,
+              0.1088166822056872
+            ],
+            "posterior_weighted_derivative": -1.8188578236677522,
+            "posterior_weighted_prediction": 2.4137219257157327,
+            "prediction_term": -1.5026069071923291,
+            "product_rule_residual": 6.7440861339918e-8,
+            "reassignment_term": -0.31625098391628437,
+            "subject": 0
+          },
+          {
+            "generated_under": "FAST",
+            "per_class_derivative": [
+              -1.686080604506035,
+              0.0
+            ],
+            "per_class_prediction": [
+              2.451322539640487,
+              2.105781643129035
+            ],
+            "posterior": [
+              0.2582188562031052,
+              0.7417811437968949
+            ],
+            "posterior_weighted_derivative": -0.015358591476388739,
+            "posterior_weighted_prediction": 2.1950068181976174,
+            "prediction_term": -0.43537780516178853,
+            "product_rule_residual": -1.6605530894775455e-8,
+            "reassignment_term": 0.4200192302909307,
+            "subject": 9
+          }
+        ]
+      }
+    ],
+    "probe": "log CL_SLOW",
+    "time": 4.0
+  },
+  "q2_omega_overrides": {
+    "base_omega_diagonal": [
+      0.09,
+      0.09,
+      0.16
+    ],
+    "configs": [
+      {
+        "class_nll_change_under_base_omega_probe": {
+          "FAST": -0.015694458871713834,
+          "SLOW": 2.435000342067241
+        },
+        "diagnostic_codes": [
+          "information_materially_indefinite",
+          "information_distance_probe_capped",
+          "mixture_weights_held_not_coordinates",
+          "probe_predictions_are_per_mixture_class"
+        ],
+        "geometry_status": "Failed",
+        "gradient_omega_rows": [
+          {
+            "analytic": 8.946251888269895,
+            "coordinate": "omega_log_cholesky_0_0",
+            "finite_difference": 8.946252093133822
+          },
+          {
+            "analytic": 0.9264658189996463,
+            "coordinate": "omega_log_cholesky_1_0",
+            "finite_difference": 0.9264665087638235
+          },
+          {
+            "analytic": 8.298065563434086,
+            "coordinate": "omega_log_cholesky_1_1",
+            "finite_difference": 8.298065996590331
+          },
+          {
+            "analytic": 0.8216241602617111,
+            "coordinate": "omega_log_cholesky_2_0",
+            "finite_difference": 0.8216241850522721
+          },
+          {
+            "analytic": -3.866597836318291,
+            "coordinate": "omega_log_cholesky_2_1",
+            "finite_difference": -3.866596307307013
+          },
+          {
+            "analytic": 6.519938856661056,
+            "coordinate": "omega_log_cholesky_2_2",
+            "finite_difference": 6.5199423473627505
+          }
+        ],
+        "label": "no override",
+        "omega_block_max_abs": 9.10742075268366
+      },
+      {
+        "class_nll_change_under_base_omega_probe": {
+          "FAST": 0.0,
+          "SLOW": 2.435000342067241
+        },
+        "diagnostic_codes": [
+          "information_materially_indefinite",
+          "information_distance_probe_capped",
+          "mixture_class_omega_overridden",
+          "mixture_weights_held_not_coordinates",
+          "probe_predictions_are_per_mixture_class"
+        ],
+        "geometry_status": "Failed",
+        "gradient_omega_rows": [
+          {
+            "analytic": 4.32497222063639,
+            "coordinate": "omega_log_cholesky_0_0",
+            "finite_difference": 4.3249722785976275
+          },
+          {
+            "analytic": 1.3479206197978157,
+            "coordinate": "omega_log_cholesky_1_0",
+            "finite_difference": 1.3479205503941216
+          },
+          {
+            "analytic": 4.192548467666878,
+            "coordinate": "omega_log_cholesky_1_1",
+            "finite_difference": 4.192548366663829
+          },
+          {
+            "analytic": 0.4542805956578302,
+            "coordinate": "omega_log_cholesky_2_0",
+            "finite_difference": 0.45427983165424735
+          },
+          {
+            "analytic": -1.5713186550416725,
+            "coordinate": "omega_log_cholesky_2_1",
+            "finite_difference": -1.5713181581222813
+          },
+          {
+            "analytic": 3.3767040717408134,
+            "coordinate": "omega_log_cholesky_2_2",
+            "finite_difference": 3.3767075655344314
+          }
+        ],
+        "label": "FAST overrides Omega",
+        "omega_block_max_abs": 5.185746407948662
+      },
+      {
+        "class_nll_change_under_base_omega_probe": {
+          "FAST": 0.0,
+          "SLOW": 0.0
+        },
+        "diagnostic_codes": [
+          "information_rank_deficient",
+          "information_distance_probe_capped",
+          "mixture_omega_coordinates_inert",
+          "mixture_weights_held_not_coordinates",
+          "probe_predictions_are_per_mixture_class"
+        ],
+        "geometry_status": "NotIdentifiable",
+        "gradient_omega_rows": [
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_0_0",
+            "finite_difference": 0.0
+          },
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_1_0",
+            "finite_difference": 0.0
+          },
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_1_1",
+            "finite_difference": 0.0
+          },
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_2_0",
+            "finite_difference": 0.0
+          },
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_2_1",
+            "finite_difference": 0.0
+          },
+          {
+            "analytic": 0.0,
+            "coordinate": "omega_log_cholesky_2_2",
+            "finite_difference": 0.0
+          }
+        ],
+        "label": "every class overrides Omega",
+        "omega_block_max_abs": 0.0
+      }
+    ],
+    "override_matrix": [
+      [
+        0.25,
+        0.02,
+        0.0
+      ],
+      [
+        0.02,
+        0.2,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.3
+      ]
+    ]
+  },
+  "q3_fitted_weights": {
+    "fitted_weights": {
+      "coordinate": "mixture_weight_log_ratio_SLOW_vs_FAST",
+      "diagnostic_codes": [
+        "information_materially_indefinite",
+        "information_distance_probe_capped",
+        "mixture_weights_are_chart_coordinates",
+        "probe_predictions_are_per_mixture_class"
+      ],
+      "dimension": 13,
+      "eigenvalues": [
+        100.14729802484351,
+        54.92527845561505,
+        51.02595987092036,
+        35.728542025336324,
+        13.129525600541536,
+        9.99650160126077,
+        6.143571396210641,
+        2.939347540887657,
+        2.6501097453454743,
+        2.499489980130296,
+        1.6180461096149616,
+        0.6083228498645622,
+        -1.6817780275995617
+      ],
+      "status": "Failed",
+      "weakest_direction_loadings": [
+        {
+          "parameter": "log_CL_SLOW",
+          "squared_loading": 8.992974682536858e-7
+        },
+        {
+          "parameter": "log_CL_FAST",
+          "squared_loading": 0.00006193452418869993
+        },
+        {
+          "parameter": "log_V",
+          "squared_loading": 0.0010607733589950482
+        },
+        {
+          "parameter": "log_Ka",
+          "squared_loading": 0.006690877421263613
+        },
+        {
+          "parameter": "log_SIGMA_ADD",
+          "squared_loading": 0.00006374135151869502
+        },
+        {
+          "parameter": "log_SIGMA_PROP",
+          "squared_loading": 0.007923611875551384
+        },
+        {
+          "parameter": "omega_log_cholesky_0_0",
+          "squared_loading": 2.4558766169268463e-6
+        },
+        {
+          "parameter": "omega_log_cholesky_1_0",
+          "squared_loading": 0.007144468752920299
+        },
+        {
+          "parameter": "omega_log_cholesky_1_1",
+          "squared_loading": 0.16521448306220052
+        },
+        {
+          "parameter": "omega_log_cholesky_2_0",
+          "squared_loading": 0.00003964953335882886
+        },
+        {
+          "parameter": "omega_log_cholesky_2_1",
+          "squared_loading": 0.42082718702227595
+        },
+        {
+          "parameter": "omega_log_cholesky_2_2",
+          "squared_loading": 0.3909699174980716
+        },
+        {
+          "parameter": "mixture_weight_log_ratio_SLOW_vs_FAST",
+          "squared_loading": 4.2556986989551204e-10
+        }
+      ],
+      "weight_information": 2.4994914844438725,
+      "weight_information_finite_difference": 2.4994913800924223,
+      "weight_slow": 0.5
+    },
+    "fixed_weights": {
+      "diagnostic_codes": [
+        "information_materially_indefinite",
+        "information_distance_probe_capped",
+        "mixture_weights_held_not_coordinates",
+        "probe_predictions_are_per_mixture_class"
+      ],
+      "dimension": 12,
+      "eigenvalues": [
+        100.14729800173203,
+        54.925278166554854,
+        51.02595960800897,
+        35.72854201781338,
+        13.129525597879457,
+        9.996501568996454,
+        6.143571389206331,
+        2.9393475376769187,
+        2.6501081121546997,
+        1.6180463553605733,
+        0.6083233589642237,
+        -1.6817780258201402
+      ],
+      "status": "Failed"
+    }
+  },
+  "q4_class_attribution": {
+    "classes": [
+      {
+        "class": "SLOW",
+        "expected_subjects": 4.999930463092489,
+        "trace": 140.58120057525244,
+        "trace_fraction": 0.5070909843787634,
+        "weak_direction_projections": [
+          {
+            "direction_index": 11,
+            "eigenvalue": -1.6817780258201402,
+            "projected_information": -0.2795840528048644
+          }
+        ]
+      },
+      {
+        "class": "FAST",
+        "expected_subjects": 5.000069536907512,
+        "trace": 136.64952311327525,
+        "trace_fraction": 0.4929090156212368,
+        "weak_direction_projections": [
+          {
+            "direction_index": 11,
+            "eigenvalue": -1.6817780258201402,
+            "projected_information": -1.4021939730152762
+          }
+        ]
+      }
+    ],
+    "diagonal": [
+      [
+        50.64127489625903,
+        -0.00015090192273821144,
+        49.63563776582463,
+        19.885644802926475,
+        0.7206086462683086,
+        4.7518807199489235,
+        0.9823505923714658,
+        5.189457836005707,
+        1.3287929326365215,
+        2.5186549606459305,
+        2.6497032087723205,
+        2.2773451155158604
+      ],
+      [
+        -0.00018008672821164765,
+        54.143808680962906,
+        45.23394540874552,
+        18.760690979299884,
+        2.522966100146495,
+        3.8006569392708296,
+        0.7207554774204314,
+        3.9179629166779537,
+        1.5055403764766213,
+        1.6243784982315763,
+        2.0860370851772974,
+        2.3329607375939236
+      ]
+    ],
+    "max_abs_sum_error": 1.4210854715202004e-14,
+    "parameters": [
+      "log_CL_SLOW",
+      "log_CL_FAST",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1",
+      "omega_log_cholesky_2_0",
+      "omega_log_cholesky_2_1",
+      "omega_log_cholesky_2_2"
+    ]
+  },
+  "q5_curvature": {
+    "curvature_reported": false,
+    "diagnostic_codes": [
+      "information_materially_indefinite",
+      "information_distance_probe_capped",
+      "curvature_unsupported_for_information_kind",
+      "mixture_weights_held_not_coordinates",
+      "probe_predictions_are_per_mixture_class"
+    ],
+    "status": "Failed"
+  }
+}

@@ -56,7 +56,9 @@ use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
-use crate::mixture_information::logsumexp;
+use crate::mixture_information::{
+    logsumexp, mask_theta_vector, mixture_class_omega_override_segment,
+};
 use crate::population_conditional_nll_closure::{
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached, theta_parameter_names,
     OmegaPrecomputedDerivatives,
@@ -70,6 +72,9 @@ use crate::SubjectLaplaceHessianVectorOperator;
 /// (non-mixture) model.
 struct MixtureClassOperatorTemplate {
     class_label: String,
+    /// The closure-order Omega segment this class does not depend on because it declares its own
+    /// covariance (issue #260), else `None`; see [`mixture_class_omega_override_segment`].
+    omega_override: Option<std::ops::Range<usize>>,
     model: Arc<ExecutableModelPlan>,
     precomputed: OmegaPrecomputedDerivatives,
 }
@@ -82,6 +87,8 @@ struct MixtureClassOperatorTemplate {
 /// fold it into [`MixtureWeightHessianBlock`]).
 struct SubjectMixtureHessianVectorOperator {
     class_operators: Vec<SubjectLaplaceHessianVectorOperator>,
+    /// Per class, the Omega segment projected out of its operator (issue #260): `P H_ik P`.
+    omega_overrides: Vec<Option<std::ops::Range<usize>>>,
     /// Each class's own adjoint theta-gradient, closure order `[fixed; residual; omega]`.
     class_gradients: Vec<Vec<f64>>,
     posterior: Vec<f64>,
@@ -151,7 +158,11 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
             .max(adjoint.eta_hessian_damping)
             .max(operator.eta_hessian_damping());
         nll.push(evaluation.laplace_nll);
-        gradients.push(adjoint.gradient);
+        let mut class_gradient = adjoint.gradient;
+        if let Some(segment) = &template.omega_override {
+            mask_theta_vector(&mut class_gradient, segment);
+        }
+        gradients.push(class_gradient);
         class_operators.push(operator);
     }
 
@@ -193,6 +204,10 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
 
     Ok(SubjectMixtureHessianVectorOperator {
         class_operators,
+        omega_overrides: templates
+            .iter()
+            .map(|template| template.omega_override.clone())
+            .collect(),
         class_gradients: gradients,
         posterior,
         g_bar,
@@ -212,7 +227,17 @@ impl SubjectMixtureHessianVectorOperator {
         let mut total = vec![0.0; theta_dim];
         let mut deviations: Vec<Vec<f64>> = Vec::with_capacity(self.class_operators.len());
         for (class_index, operator) in self.class_operators.iter().enumerate() {
-            let hv = operator.apply_joint(w)?;
+            // `P H_ik P`: an overridden class never sees the base-Omega coordinates (issue #260).
+            let hv = match &self.omega_overrides[class_index] {
+                Some(segment) => {
+                    let mut projected = w.to_vec();
+                    mask_theta_vector(&mut projected, segment);
+                    let mut hv = operator.apply_joint(&projected)?;
+                    mask_theta_vector(&mut hv, segment);
+                    hv
+                }
+                None => operator.apply_joint(w)?,
+            };
             let probability = self.posterior[class_index];
             for (total_value, value) in total.iter_mut().zip(&hv) {
                 *total_value += probability * value;
@@ -297,6 +322,7 @@ plan"
                 let precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
                 Ok(MixtureClassOperatorTemplate {
                     class_label: class.id.0.clone(),
+                    omega_override: mixture_class_omega_override_segment(model, class),
                     model: Arc::new(class_model),
                     precomputed,
                 })
@@ -555,6 +581,15 @@ mod tests {
     /// sharing test-only fixtures across modules (see `mixture_information.rs`'s `apply_theta` doc
     /// comment).
     fn mixture_fixture(weights: MixtureWeights) -> ExecutableModelPlan {
+        mixture_fixture_with_override(weights, false)
+    }
+
+    /// `fast_omega_override`: the FAST class declares its own subject-block covariance (issue
+    /// #260).
+    fn mixture_fixture_with_override(
+        weights: MixtureWeights,
+        fast_omega_override: bool,
+    ) -> ExecutableModelPlan {
         use mantra_model::MixtureClass;
         let mut package = load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"
@@ -570,7 +605,18 @@ mod tests {
                 },
                 MixtureClass {
                     id: SemanticId("FAST".into()),
-                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_overrides: if fast_omega_override {
+                        std::collections::BTreeMap::from([(
+                            SemanticId("IIV".into()),
+                            vec![
+                                vec![0.25, 0.02, 0.0],
+                                vec![0.02, 0.20, 0.0],
+                                vec![0.0, 0.0, 0.30],
+                            ],
+                        )])
+                    } else {
+                        std::collections::BTreeMap::new()
+                    },
                 },
             ],
             weights,
@@ -714,6 +760,68 @@ mod tests {
                     dense[j][i]
                 );
             }
+        }
+    }
+    /// Issue #260: with an Omega override on one class, the matrix-free operator must equal the
+    /// dense class-marginalized Hessian (both mask the overridden class's base-Omega coordinates),
+    /// in both weight modes. The operator's RTR order is `[fixed; omega; residual; weights]`, the
+    /// dense closure's `[fixed; residual; omega]`.
+    #[test]
+    fn population_mixture_hessian_vector_operator_matches_dense_closure_with_omega_override() {
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        for weights in [
+            MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+            MixtureWeights::Fit {
+                initial: vec![0.35, 0.65],
+            },
+        ] {
+            let fit = matches!(weights, MixtureWeights::Fit { .. });
+            let model = mixture_fixture_with_override(weights, true);
+            let operator =
+                PopulationMixtureLaplaceHessianVectorOperator::new(&model, &population, &policy)
+                    .unwrap();
+            let matrix_free = operator.to_explicit_matrix().unwrap();
+            let closure =
+                crate::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                    &model,
+                    &population,
+                    &policy,
+                    None,
+                )
+                .unwrap();
+            let dense = &closure.hessian.information.values;
+            let theta_dim = dense.len();
+            let (p, r) = (operator.p, operator.r);
+            // RTR index -> closure index, as in `to_closure_index`.
+            let to_closure = |i: usize| operator.to_closure_index(i);
+            let mut worst = 0.0_f64;
+            for i in 0..theta_dim {
+                for j in 0..theta_dim {
+                    let reference = dense[to_closure(i)][to_closure(j)];
+                    worst = worst.max((matrix_free[i][j] - reference).abs());
+                    assert!(
+                        (matrix_free[i][j] - reference).abs() < 1e-6 * reference.abs().max(1.0),
+                        "fit={fit} theta[{i}][{j}] (p={p}, r={r}): operator {} vs dense {reference}",
+                        matrix_free[i][j]
+                    );
+                }
+            }
+            if fit {
+                let weight = closure.weight.as_ref().expect("Fit has a weight block");
+                for j in 0..theta_dim {
+                    let reference = weight.theta_cross[0][to_closure(j)];
+                    assert!(
+                        (matrix_free[theta_dim][j] - reference).abs()
+                            < 1e-6 * reference.abs().max(1.0),
+                        "fit weight cross [{j}]: operator {} vs dense {reference}",
+                        matrix_free[theta_dim][j]
+                    );
+                }
+            }
+            assert!(worst.is_finite());
         }
     }
 }

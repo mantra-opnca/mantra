@@ -15,7 +15,7 @@ use mantra_information::{
     InformationDecomposition, InformationKind, InformationMatrix, OccasionClosureSettings,
     RecordInformationContribution, SubjectInformationContribution,
 };
-use mantra_manifolds::SpdPoint;
+use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
@@ -150,6 +150,24 @@ pub struct SubjectGeometryContribution {
     pub weak_direction_projections: Vec<DirectionProjection>,
 }
 
+/// One `population_mixture` class's additive share of the class-marginalized observed Hessian's
+/// theta block (issue #260): `sum_i P_ik * (H_ik - (g_ik - g_bar_i)(g_ik - g_bar_i)^T)`, with
+/// `P_ik` the posterior class responsibility. The shares sum to the theta block exactly; the
+/// Louis between-class term is allocated to the class whose gradient deviates from the posterior
+/// mean, so a share is an attribution, not that class's own curvature, and may be indefinite.
+/// Fitted-weight rows/columns are not allocated to classes and are zero here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MixtureClassGeometryContribution {
+    pub class: String,
+    /// `sum_i P_ik`: how many subjects the posterior assigns to this class.
+    pub expected_subjects: f64,
+    pub values: Vec<Vec<f64>>,
+    pub trace: f64,
+    pub trace_fraction: Option<f64>,
+    pub weak_direction_projections: Vec<DirectionProjection>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecordGeometryContribution {
@@ -242,6 +260,10 @@ pub struct GeometryReport {
     pub spectrum: SpectralSummary,
     pub subject_contributions: Vec<SubjectGeometryContribution>,
     pub record_contributions: Vec<RecordGeometryContribution>,
+    /// Per-class attribution of the theta block, present only for a `population_mixture` plan
+    /// (issue #260).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mixture_class_contributions: Vec<MixtureClassGeometryContribution>,
     pub weak_direction_probes: Vec<WeakDirectionProbe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ebe_sensitivity: Option<EbeSensitivityGeometry>,
@@ -599,6 +621,39 @@ fn subject_geometry(
         .collect()
 }
 
+fn mixture_class_geometry(
+    closure: Option<&mantra_information::PopulationMixtureClosure>,
+    total_trace: f64,
+    weak_indices: &[usize],
+    eigensystem: &EigenSystem,
+) -> Vec<MixtureClassGeometryContribution> {
+    let Some(closure) = closure else {
+        return Vec::new();
+    };
+    // The report's matrix may carry trailing fitted-weight rows; class shares cover the theta
+    // block and are zero-padded to that dimension.
+    let dimension = eigensystem.values.len();
+    closure
+        .class_contributions
+        .iter()
+        .map(|class| {
+            let mut values = vec![vec![0.0; dimension]; dimension];
+            for (row, source) in values.iter_mut().zip(&class.values) {
+                row[..source.len()].copy_from_slice(source);
+            }
+            let class_trace = trace(&values);
+            MixtureClassGeometryContribution {
+                class: class.class.0.clone(),
+                expected_subjects: class.expected_subjects,
+                trace: class_trace,
+                trace_fraction: (total_trace.abs() > 1e-14).then_some(class_trace / total_trace),
+                weak_direction_projections: projection(&values, weak_indices, eigensystem),
+                values,
+            }
+        })
+        .collect()
+}
+
 fn record_geometry(
     contributions: &[RecordInformationContribution],
     total_trace: f64,
@@ -687,6 +742,7 @@ fn chart_baseline_coordinates(
             let mut coordinates = model.free_fixed_coordinates();
             coordinates.extend(model.free_residual_log_coordinates());
             coordinates.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
+            coordinates.extend(mixture_weight_coordinates(model)?);
             Ok(coordinates)
         }
     }
@@ -722,12 +778,13 @@ fn model_at_chart_coordinates(
                 model.free_fixed_parameter_ids().len(),
                 model.free_residual_parameter_ids().len(),
             );
-            let expected = p + r + model.omega_coordinate_dimension();
+            let omega = model.omega_coordinate_dimension();
+            let weights = mixture_weight_dimension(model);
+            let expected = p + r + omega + weights;
             if coordinates.len() != expected {
                 return Err(MantraError::Validation(format!(
                     "the theta chart expects {expected} coordinate(s) ({p} fixed, {r} residual, \
-                     {} Omega) but received {}",
-                    model.omega_coordinate_dimension(),
+                     {omega} Omega, {weights} mixture weight) but received {}",
                     coordinates.len()
                 )));
             }
@@ -736,7 +793,20 @@ fn model_at_chart_coordinates(
             let with_fixed = model.with_free_fixed_coordinates(&coordinates[..p])?;
             let with_residual =
                 with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
-            model_with_omega_coordinates(&with_residual, &coordinates[p + r..])
+            let with_omega =
+                model_with_omega_coordinates(&with_residual, &coordinates[p + r..p + r + omega])?;
+            if weights == 0 {
+                return Ok(with_omega);
+            }
+            // Last, so no later recompiling setter can revert it (`with_mixture_weights` updates
+            // both the compiled-plan and source-model copies).
+            let classes = model
+                .population_mixture
+                .as_ref()
+                .map_or(0, |m| m.classes.len());
+            let point =
+                ProbabilitySimplexPoint::from_coordinates(classes, &coordinates[p + r + omega..])?;
+            with_omega.with_mixture_weights(point.probabilities)
         }
     }
 }
@@ -773,6 +843,19 @@ fn chart_parameter_values(
                 .collect();
             let omega_labels = labels.get(values.len()..).unwrap_or_default();
             values.extend(omega_named_values(model, omega_labels));
+            // Fitted mixture weights, when they are coordinates, trail the Omega block.
+            let weight_labels = labels.get(values.len()..).unwrap_or_default();
+            if let Ok(coordinates) = mixture_weight_coordinates(model) {
+                values.extend(
+                    weight_labels
+                        .iter()
+                        .zip(coordinates)
+                        .map(|(parameter, value)| NamedValue {
+                            parameter: parameter.clone(),
+                            value,
+                        }),
+                );
+            }
             values
         }
     }
@@ -811,6 +894,23 @@ fn theta_segment(chart: GeometryChart, model: &ExecutableModelPlan) -> (usize, u
         GeometryChart::ResidualLogPositive => (p, r),
         GeometryChart::OmegaLogCholesky => (p + r, model.omega_coordinate_dimension()),
         GeometryChart::Theta => (0, p + r + model.omega_coordinate_dimension()),
+    }
+}
+
+/// `K - 1` when the plan's `population_mixture` fits its class weights (they are coordinates of
+/// the theta chart, issue #260), else `0`: `Fixed` weights are held, not coordinates.
+fn mixture_weight_dimension(model: &ExecutableModelPlan) -> usize {
+    mantra_information::mixture_weight_coordinate_names(model).len()
+}
+
+/// The fitted class weights' additive-log-ratio coordinates (`ProbabilitySimplexPoint`'s
+/// convention, last class the reference); empty when the weights are not fitted.
+fn mixture_weight_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    match &model.population_mixture {
+        Some(mixture) if mixture_weight_dimension(model) > 0 => {
+            ProbabilitySimplexPoint::new(mixture.weights.values().to_vec())?.coordinates()
+        }
+        _ => Ok(Vec::new()),
     }
 }
 
@@ -1317,18 +1417,33 @@ pub fn analyze_geometry(
     // machinery below handles); every other kind maps onto the fixed-effect, Omega log-Cholesky,
     // or residual log-positive chart.
     let chart = geometry_chart_for(request.information_kind)?;
+    let mut mixture_class_closure = None;
     let InformationDecomposition {
         information,
         subjects,
         records,
         failed_subjects,
-    } = information_decomposition(
-        request.information_kind,
-        &model,
-        population,
-        policy,
-        request.finite_difference_step,
-    )?;
+    } = if request.information_kind == InformationKind::PopulationMixtureLaplaceNllObservedHessian {
+        // The mixture closure also yields the per-class attribution (issue #260), so it is
+        // evaluated once here rather than through `information_decomposition`'s dispatcher.
+        let closure =
+            mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                &model, population, policy, None,
+            )?;
+        let decomposition = mantra_information::mixture_hessian_with_weight_coordinates(
+            &model, population, &closure,
+        )?;
+        mixture_class_closure = Some(closure);
+        decomposition
+    } else {
+        information_decomposition(
+            request.information_kind,
+            &model,
+            population,
+            policy,
+            request.finite_difference_step,
+        )?
+    };
     let baseline_coordinates = chart_baseline_coordinates(chart, &model)?;
     if information.parameters.len() != baseline_coordinates.len() {
         return Err(MantraError::Numerical(format!(
@@ -1683,6 +1798,65 @@ pub fn analyze_geometry(
         });
     }
     if let Some(mixture) = &model.population_mixture {
+        let overridden: Vec<&str> = mixture
+            .classes
+            .iter()
+            .filter(|class| {
+                mantra_information::mixture_class_omega_override_segment(&model, class).is_some()
+            })
+            .map(|class| class.id.0.as_str())
+            .collect();
+        if !overridden.is_empty() {
+            let all = overridden.len() == mixture.classes.len();
+            if all && status == Status::Ok {
+                status = Status::Warning;
+            }
+            diagnostics.push(Diagnostic {
+                code: if all {
+                    "mixture_omega_coordinates_inert"
+                } else {
+                    "mixture_class_omega_overridden"
+                }
+                .into(),
+                status: if all { Status::Warning } else { Status::Ok },
+                message: format!(
+                    "the theta chart's Omega coordinates are the plan's own subject-block \
+                     covariance, which only classes WITHOUT a declared covariance override use; \
+                     class(es) {} carry a fixed override, are never perturbed by an Omega probe, \
+                     and contribute exactly zero to the Omega rows/columns of the information{}",
+                    overridden.join(", "),
+                    if all {
+                        " — every class overrides, so the Omega block is identically zero"
+                    } else {
+                        ""
+                    }
+                ),
+                context: [("classes".to_string(), overridden.join(", "))]
+                    .into_iter()
+                    .collect(),
+            });
+        }
+        diagnostics.push(Diagnostic {
+            code: if mixture_weight_dimension(&model) > 0 {
+                "mixture_weights_are_chart_coordinates"
+            } else {
+                "mixture_weights_held_not_coordinates"
+            }
+            .into(),
+            status: Status::Ok,
+            message: if mixture_weight_dimension(&model) > 0 {
+                "the fitted class weights are the trailing additive-log-ratio coordinates of the \
+                 information matrix and the chart (last class is the reference); class \
+                 contributions do not allocate their rows/columns"
+                    .into()
+            } else {
+                "the class weights are declared Fixed: they are held at their declared values, \
+                 not coordinates, so the information describes the remaining parameters \
+                 conditional on them"
+                    .into()
+            },
+            context: Default::default(),
+        });
         diagnostics.push(Diagnostic {
             code: "probe_predictions_are_per_mixture_class".into(),
             status: Status::Ok,
@@ -1729,6 +1903,12 @@ pub fn analyze_geometry(
             &eigensystem,
         ),
         record_contributions: record_geometry(&records, total_trace, &weak_indices, &eigensystem),
+        mixture_class_contributions: mixture_class_geometry(
+            mixture_class_closure.as_ref(),
+            total_trace,
+            &weak_indices,
+            &eigensystem,
+        ),
         weak_direction_probes,
         ebe_sensitivity,
         metric_field_provenance,
@@ -2816,6 +2996,226 @@ mod tests {
             }),
             "per-class baselines must differ under a 4x clearance ratio"
         );
+    }
+
+    /// [`theta_mixture_package`] with a covariance override on the named classes and the given
+    /// weights (issue #260).
+    fn theta_mixture_package_with(
+        overridden: &[&str],
+        weights: mantra_model::MixtureWeights,
+    ) -> ModelPackage {
+        use mantra_model::SemanticId;
+        let mut package = theta_mixture_package();
+        let mixture = package
+            .scientific_model
+            .population_mixture
+            .as_mut()
+            .unwrap();
+        mixture.weights = weights;
+        for class in &mut mixture.classes {
+            if overridden.contains(&class.id.0.as_str()) {
+                class.random_effect_covariance_overrides.insert(
+                    SemanticId("IIV".into()),
+                    vec![
+                        vec![0.25, 0.02, 0.0],
+                        vec![0.02, 0.20, 0.0],
+                        vec![0.0, 0.0, 0.30],
+                    ],
+                );
+            }
+        }
+        package
+    }
+
+    fn mixture_geometry_report(package: &ModelPackage) -> GeometryReport {
+        let (_, population) = theta_kind_fixture();
+        analyze_geometry(
+            package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest {
+                information_kind: InformationKind::PopulationMixtureLaplaceNllObservedHessian,
+                ..GeometryRequest::default()
+            },
+        )
+        .unwrap()
+    }
+
+    /// Issue #260 (Q2): the theta chart's Omega coordinates are the plan's own covariance, which a
+    /// class with a declared override never uses. When every class overrides, the Omega rows and
+    /// columns of the operator must be identically zero, an Omega probe must leave the objective
+    /// unchanged, and the report must say so — the naive reading (a nonzero Omega block that no
+    /// probe can move) was the pre-fix behavior.
+    #[test]
+    fn mixture_omega_coordinates_are_inert_when_every_class_overrides() {
+        let package = theta_mixture_package_with(
+            &["SLOW", "FAST"],
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
+        let report = mixture_geometry_report(&package);
+        let model = package.compile().unwrap();
+        let omega_start = report.information.parameters.len() - model.omega_coordinate_dimension();
+        for row in omega_start..report.information.values.len() {
+            for column in 0..report.information.values.len() {
+                assert_eq!(
+                    report.information.values[row][column], 0.0,
+                    "Omega row {row} must be zero when every class overrides"
+                );
+                assert_eq!(report.information.values[column][row], 0.0);
+            }
+        }
+        let diagnostic = report
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "mixture_omega_coordinates_inert")
+            .expect("all-override plan must be flagged");
+        assert_eq!(diagnostic.status, Status::Warning);
+        // The chart's Omega segment cannot move the objective.
+        let baseline = chart_baseline_coordinates(GeometryChart::Theta, &model).unwrap();
+        let (_, population) = theta_kind_fixture();
+        let mut cache = GeometryModeCache::for_model(&model);
+        let policy = RuntimePolicy::default();
+        let objective_at = |plan: &ExecutableModelPlan, cache: &mut GeometryModeCache| {
+            family_aware_population_objective(plan, &population, &policy, 1e-4, cache).unwrap()
+        };
+        let before = objective_at(&model, &mut cache);
+        let mut moved = baseline.clone();
+        for value in &mut moved[omega_start..] {
+            *value += 0.3;
+        }
+        let moved_model = model_at_chart_coordinates(GeometryChart::Theta, &model, &moved).unwrap();
+        assert!((objective_at(&moved_model, &mut cache) - before).abs() < 1e-9);
+    }
+
+    /// Issue #260 (Q2): with an override on one class only, that class is named, no warning is
+    /// raised, and the Omega block is nonzero (the other class still uses it).
+    #[test]
+    fn mixture_partial_override_is_named_and_the_omega_block_stays_live() {
+        let package = theta_mixture_package_with(
+            &["FAST"],
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
+        let report = mixture_geometry_report(&package);
+        let diagnostic = report
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "mixture_class_omega_overridden")
+            .expect("partial override must be named");
+        assert_eq!(diagnostic.context.get("classes").unwrap(), "FAST");
+        assert!(!report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "mixture_omega_coordinates_inert"));
+        let model = package.compile().unwrap();
+        let omega_start = report.information.parameters.len() - model.omega_coordinate_dimension();
+        assert!((omega_start..report.information.values.len())
+            .any(|i| report.information.values[i][i].abs() > 1e-6));
+    }
+
+    /// Issue #260 (Q4): the per-class shares reproduce the information matrix exactly, the
+    /// expected class counts sum to the subject count, and every class is reported.
+    #[test]
+    fn mixture_class_contributions_decompose_the_reported_information() {
+        let (_, population) = theta_kind_fixture();
+        let package = theta_mixture_package();
+        let report = mixture_geometry_report(&package);
+        assert_eq!(report.mixture_class_contributions.len(), 2);
+        let n = report.information.values.len();
+        for a in 0..n {
+            for b in 0..n {
+                let total: f64 = report
+                    .mixture_class_contributions
+                    .iter()
+                    .map(|class| class.values[a][b])
+                    .sum();
+                let reference = report.information.values[a][b];
+                assert!(
+                    (total - reference).abs() < 1e-9 * reference.abs().max(1.0),
+                    "[{a}][{b}]: classes sum to {total}, information is {reference}"
+                );
+            }
+        }
+        let count: f64 = report
+            .mixture_class_contributions
+            .iter()
+            .map(|class| class.expected_subjects)
+            .sum();
+        assert!((count - population.subjects.len() as f64).abs() < 1e-9);
+        assert!(report
+            .mixture_class_contributions
+            .iter()
+            .all(|class| !class.weak_direction_projections.is_empty()));
+    }
+
+    /// Issue #260 (Q3): fitted weights are the trailing chart coordinate — labelled, perturbed by
+    /// the probes, and decomposed per subject — while `Fixed` weights add nothing.
+    #[test]
+    fn mixture_fitted_weights_are_chart_coordinates() {
+        let fixed = mixture_geometry_report(&theta_mixture_package());
+        assert!(fixed
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "mixture_weights_held_not_coordinates"));
+        let fitted_package = theta_mixture_package_with(
+            &[],
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.35, 0.65],
+            },
+        );
+        let fitted = mixture_geometry_report(&fitted_package);
+        assert_eq!(
+            fitted.information.parameters.len(),
+            fixed.information.parameters.len() + 1
+        );
+        assert_eq!(
+            fitted.information.parameters.last().unwrap(),
+            "mixture_weight_log_ratio_SLOW_vs_FAST"
+        );
+        let expected = (0.35_f64 / 0.65).ln();
+        let last = fitted.evaluation_coordinates.last().unwrap();
+        assert!((last.value - expected).abs() < 1e-12);
+        assert!(fitted
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "mixture_weights_are_chart_coordinates"));
+        // Probes move the weight coordinate: some branch reports a different weight value.
+        assert!(fitted
+            .weak_direction_probes
+            .iter()
+            .flat_map(|probe| &probe.branches)
+            .filter(|branch| branch.status == Status::Ok)
+            .flat_map(|branch| &branch.parameter_values)
+            .any(
+                |value| value.parameter == "mixture_weight_log_ratio_SLOW_vs_FAST"
+                    && (value.value - expected).abs() > 1e-9
+            ));
+        // Per-subject shares still sum to the total, weight rows included.
+        let n = fitted.information.values.len();
+        for a in 0..n {
+            for b in 0..n {
+                let total: f64 = fitted
+                    .subject_contributions
+                    .iter()
+                    .map(|subject| subject.values[a][b])
+                    .sum();
+                let reference = fitted.information.values[a][b];
+                assert!((total - reference).abs() < 1e-9 * reference.abs().max(1.0));
+            }
+        }
+        // Retraction round-trips the weight coordinate.
+        let model = fitted_package.compile().unwrap();
+        let base = chart_baseline_coordinates(GeometryChart::Theta, &model).unwrap();
+        let mut moved = base.clone();
+        *moved.last_mut().unwrap() += 0.4;
+        let updated = model_at_chart_coordinates(GeometryChart::Theta, &model, &moved).unwrap();
+        let round_trip = chart_baseline_coordinates(GeometryChart::Theta, &updated).unwrap();
+        for (a, b) in moved.iter().zip(&round_trip) {
+            assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+        }
     }
 
     /// Issue #258: a non-mixture plan reports `mixture_class` nowhere, so existing report JSON is

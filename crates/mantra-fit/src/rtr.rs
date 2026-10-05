@@ -2190,6 +2190,17 @@ pub(crate) mod tests {
         cl_fast_initial: f64,
         weights: mantra_model::MixtureWeights,
     ) -> ExecutableModelPlan {
+        mixture_recovery_fixture_with_fast_override(cl_slow_initial, cl_fast_initial, weights, None)
+    }
+
+    /// [`mixture_recovery_fixture`], with the FAST class declaring its own subject-block covariance
+    /// when `fast_omega_override` is `Some` (issue #260).
+    pub(crate) fn mixture_recovery_fixture_with_fast_override(
+        cl_slow_initial: f64,
+        cl_fast_initial: f64,
+        weights: mantra_model::MixtureWeights,
+        fast_omega_override: Option<Vec<Vec<f64>>>,
+    ) -> ExecutableModelPlan {
         use mantra_model::{Expression, MixtureClass, MixtureConditionTarget, PopulationMixture};
         let mut package = mantra_model::load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"
@@ -2225,7 +2236,14 @@ pub(crate) mod tests {
                 },
                 MixtureClass {
                     id: mantra_types::SemanticId("FAST".into()),
-                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                    random_effect_covariance_overrides: fast_omega_override
+                        .map(|matrix| {
+                            std::collections::BTreeMap::from([(
+                                mantra_types::SemanticId("IIV".into()),
+                                matrix,
+                            )])
+                        })
+                        .unwrap_or_default(),
                 },
             ],
             weights,

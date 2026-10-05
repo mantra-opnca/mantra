@@ -1125,6 +1125,55 @@
         }
       ]
     },
+    "MixtureClassGeometryContribution": {
+      "additionalProperties": false,
+      "description": "One `population_mixture` class's additive share of the class-marginalized observed Hessian's\ntheta block (issue #260): `sum_i P_ik * (H_ik - (g_ik - g_bar_i)(g_ik - g_bar_i)^T)`, with\n`P_ik` the posterior class responsibility. The shares sum to the theta block exactly; the\nLouis between-class term is allocated to the class whose gradient deviates from the posterior\nmean, so a share is an attribution, not that class's own curvature, and may be indefinite.\nFitted-weight rows/columns are not allocated to classes and are zero here.",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "expected_subjects": {
+          "description": "`sum_i P_ik`: how many subjects the posterior assigns to this class.",
+          "format": "double",
+          "type": "number"
+        },
+        "trace": {
+          "format": "double",
+          "type": "number"
+        },
+        "trace_fraction": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "weak_direction_projections": {
+          "items": {
+            "$ref": "#/$defs/DirectionProjection"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "class",
+        "expected_subjects",
+        "values",
+        "trace",
+        "weak_direction_projections"
+      ],
+      "type": "object"
+    },
     "NamedValue": {
       "additionalProperties": false,
       "properties": {
@@ -1856,6 +1905,13 @@
         }
       ],
       "description": "Which metric field was differentiated, in which chart, at which point (issue #48)."
+    },
+    "mixture_class_contributions": {
+      "description": "Per-class attribution of the theta block, present only for a `population_mixture` plan\n(issue #260).",
+      "items": {
+        "$ref": "#/$defs/MixtureClassGeometryContribution"
+      },
+      "type": "array"
     },
     "provenance": {
       "$ref": "#/$defs/Provenance"

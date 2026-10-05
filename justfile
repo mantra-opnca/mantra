@@ -448,6 +448,8 @@ validation:
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
     ./target/release/examples/population_mixture_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
+    ./target/release/examples/mixture_geometry_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
 
 
 # Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into

@@ -64,14 +64,26 @@ guard (`11` operator parameters against `3` chart coordinates on the oral fixtur
 `analyze_geometry` now probes them on a theta chart that moves each block in its own
 chart (`with_free_fixed_coordinates`, `with_free_residual_log_coordinates`, the Omega
 log-Cholesky retraction), so weak-direction probes perturb fixed, residual and
-covariance coordinates together. Pi/Rho/Sigma-group coordinates and fitted mixture
-weights are not part of the chart; those kinds are rejected on occasion/group plans
-before this point.
+covariance coordinates together. Pi/Rho/Sigma-group coordinates are not part of the
+chart; those kinds are rejected on occasion/group plans before this point. Fitted
+mixture weights are (issue #260, below).
 
 A `population_mixture` plan has no single prediction at latent = 0, so each probe
 prediction is reported once per declared class, tagged `mixture_class`
 (`probe_predictions_are_per_mixture_class`), and `objective_change` is the
 class-marginalized Laplace objective. Plans without a mixture omit the field.
+
+Issue #260 settled what that means on a mixture, with evidence in
+[`../mixture_geometry`](../mixture_geometry): the per-class prediction stays the probe
+prediction (a posterior-weighted one mixes the model's response with class
+reassignment); the Omega segment is the plan's own covariance, which a class that
+declares a `random_effect_covariance_overrides` entry never uses
+(`mixture_class_omega_overridden`, or `mixture_omega_coordinates_inert` when every
+class overrides — and the operator's Omega rows now agree with the objective, which
+they did not before); a `MixtureWeights::Fit` plan carries the weights as trailing
+additive-log-ratio coordinates (`mixture_weights_are_chart_coordinates`; `Fixed` weights
+are held, `mixture_weights_held_not_coordinates`); and `mixture_class_contributions`
+splits the theta block into per-class shares that sum to it.
 
 `oral.geometry-request.population-laplace-nll-observed-hessian.json` runs the exact
 Laplace observed Hessian on the oral fixture (11 coordinates).

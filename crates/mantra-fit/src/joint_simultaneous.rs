@@ -51,6 +51,7 @@ use std::collections::BTreeMap;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{bind_mixture_class, evaluate_population, solve_cholesky};
 use mantra_information::{
+    mask_theta_rows, mask_theta_square, mask_theta_vector, mixture_class_omega_override_segment,
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at, subject_joint_blocks_at,
     OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
@@ -908,13 +909,25 @@ fn evaluate_mixture(
             for (k, (class_model, precomputed)) in class_models.iter().zip(&precomputed).enumerate()
             {
                 let eta_k = &eta[k * q..(k + 1) * q];
-                let blocks = subject_joint_blocks_at(
+                let mut blocks = subject_joint_blocks_at(
                     class_model,
                     subject,
                     eta_k,
                     precomputed,
                     policy.generic_ode_solver,
                 )?;
+                // Issue #260: a class with its own covariance override never sees the plan's base
+                // Omega, but `class_model`'s blocks are differentiated with respect to the
+                // override matrix's coordinates. Drop those derivatives, here and in the
+                // log-determinant terms below, so the shared Omega slots carry only the classes
+                // that depend on it.
+                let omega_override =
+                    mixture_class_omega_override_segment(model, &mixture.classes[k]);
+                if let Some(segment) = &omega_override {
+                    mask_theta_vector(&mut blocks.theta_gradient, segment);
+                    mask_theta_square(&mut blocks.theta_hessian, segment);
+                    mask_theta_rows(&mut blocks.cross, segment);
+                }
                 theta_dim = blocks.theta_gradient.len();
                 let mut raw_blocks = ModelBlocks::from_joint(&blocks);
                 let (logdet_value, logdet_theta_gradient, logdet_eta_gradient, damping) =
@@ -924,17 +937,7 @@ fn evaluate_mixture(
                         }
                         SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
                             LogDetCurvature::Excluded | LogDetCurvature::Secant => {
-                                subject_half_logdet_and_gradient_at(
-                                    class_model,
-                                    subject,
-                                    eta_k,
-                                    &blocks.eta_hessian,
-                                    precomputed,
-                                    policy.generic_ode_solver,
-                                )?
-                            }
-                            LogDetCurvature::Exact => {
-                                let jet = subject_half_logdet_jet_at(
+                                let mut logdet = subject_half_logdet_and_gradient_at(
                                     class_model,
                                     subject,
                                     eta_k,
@@ -942,6 +945,25 @@ fn evaluate_mixture(
                                     precomputed,
                                     policy.generic_ode_solver,
                                 )?;
+                                if let Some(segment) = &omega_override {
+                                    mask_theta_vector(&mut logdet.1, segment);
+                                }
+                                logdet
+                            }
+                            LogDetCurvature::Exact => {
+                                let mut jet = subject_half_logdet_jet_at(
+                                    class_model,
+                                    subject,
+                                    eta_k,
+                                    &blocks.eta_hessian,
+                                    precomputed,
+                                    policy.generic_ode_solver,
+                                )?;
+                                if let Some(segment) = &omega_override {
+                                    mask_theta_vector(&mut jet.theta_gradient, segment);
+                                    mask_theta_square(&mut jet.theta_hessian, segment);
+                                    mask_theta_rows(&mut jet.cross, segment);
+                                }
                                 raw_blocks.add(&jet.theta_hessian, &jet.cross, &jet.eta_hessian);
                                 (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
                             }
@@ -2575,6 +2597,80 @@ mod tests {
                     "subject {i}, d(eta_{k}): analytic {} vs FD {}",
                     base.eta_gradients[i][k],
                     fd
+                );
+            }
+        }
+    }
+
+    /// Issue #260: `evaluate_mixture`'s theta gradient on a plan whose FAST class declares its own
+    /// covariance must match a finite difference of the whole population merit along every theta
+    /// coordinate, the base-Omega coordinates included. The merit is evaluated through the same
+    /// `bind_mixture_class` that re-applies the override, so before the fix the Omega entries
+    /// carried the override matrix's derivatives instead. Checked for each log-determinant mode.
+    #[test]
+    fn evaluate_mixture_with_omega_override_matches_finite_differences_of_the_population_merit() {
+        let model = crate::rtr::tests::mixture_recovery_fixture_with_fast_override(
+            crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
+            crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.4, 0.6],
+            },
+            Some(vec![
+                vec![0.25, 0.02, 0.0],
+                vec![0.02, 0.20, 0.0],
+                vec![0.0, 0.0, 0.30],
+            ]),
+        );
+        let population = crate::rtr::tests::mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let q = model.eta_dimension();
+        let num_classes = model.population_mixture.as_ref().unwrap().classes.len();
+        let etas: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|_| {
+                (0..num_classes * q)
+                    .map(|i| 0.05 * (i as f64 + 1.0))
+                    .collect()
+            })
+            .collect();
+        let coordinates = read_coordinates(&model).unwrap();
+        let theta0 = coordinates.to_theta_order_vec();
+        let omega_start = theta0.len() - model.omega_coordinate_dimension();
+
+        for curvature in [LogDetCurvature::Excluded, LogDetCurvature::Exact] {
+            let merit_at = |theta: &[f64]| -> f64 {
+                let candidate = theta_order_to_coordinates(&coordinates, theta);
+                let candidate_model = apply_coordinates(&model, &candidate).unwrap();
+                evaluate(
+                    &candidate_model,
+                    &population,
+                    &policy,
+                    SimultaneousMerit::LaplaceAtCurrentEta,
+                    curvature,
+                    &etas,
+                )
+                .unwrap()
+                .merit
+            };
+            let base = evaluate(
+                &model,
+                &population,
+                &policy,
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                curvature,
+                &etas,
+            )
+            .unwrap();
+            let h = 1e-4;
+            for c in 0..theta0.len() {
+                let mut plus = theta0.clone();
+                let mut minus = theta0.clone();
+                plus[c] += h;
+                minus[c] -= h;
+                let fd = (merit_at(&plus) - merit_at(&minus)) / (2.0 * h);
+                assert!(
+                    (base.theta_gradient[c] - fd).abs() < 1e-3 * (1.0 + fd.abs()),
+                    "{curvature:?} d(theta_{c}) (omega starts at {omega_start}): analytic {} vs FD {fd}",
+                    base.theta_gradient[c]
                 );
             }
         }

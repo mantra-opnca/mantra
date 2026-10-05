@@ -91,13 +91,16 @@ pub use group_occasion_information::{
 
 mod mixture_information;
 pub use mixture_information::{
+    mask_theta_columns, mask_theta_rows, mask_theta_square, mask_theta_vector,
+    mixture_class_omega_override_segment, mixture_hessian_with_weight_coordinates,
+    mixture_weight_coordinate_names,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     PopulationMixtureAdjointGradient, PopulationMixtureAdjointWeightBlock,
-    PopulationMixtureClosure, PopulationMixtureWeightBlock,
-    SubjectMixtureWeightGradientContribution,
+    PopulationMixtureClassContribution, PopulationMixtureClosure, PopulationMixtureWeightBlock,
+    SubjectMixtureWeightGradientContribution, SubjectMixtureWeightHessianContribution,
 };
 
 mod mixture_hessian_vector;
@@ -2505,12 +2508,13 @@ pub fn information_decomposition(
         InformationKind::PopulationMixtureLaplaceNllObservedHessian => {
             // Exact (no finite-difference step involved); `step` is accepted only to keep this
             // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
-            Ok(
-                population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                    model, population, policy, None,
-                )?
-                .hessian,
-            )
+            // Issue #260: a fitted (`MixtureWeights::Fit`) mixture's class weights are
+            // coordinates of this operator (trailing additive-log-ratio block); `Fixed` weights
+            // are held and add nothing.
+            let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                model, population, policy, None,
+            )?;
+            mixture_hessian_with_weight_coordinates(model, population, &closure)
         }
         InformationKind::FixedEffectExpectedFimAtLatentZero => {
             // `step` is unused (no finite-difference step involved), accepted only to keep this
