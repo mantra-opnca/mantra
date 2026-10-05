@@ -1254,6 +1254,13 @@
             "null"
           ]
         },
+        "mixture_class": {
+          "description": "`population_mixture` class this prediction was computed under (issue #258): a mixture plan\nhas no single eta=0 prediction, so each record appears once per declared class. Omitted for\na plan with no mixture.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "perturbed_prediction": {
           "format": "double",
           "type": "number"

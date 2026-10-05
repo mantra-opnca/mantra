@@ -185,6 +185,11 @@ pub struct ProbePrediction {
     /// Endpoint id of the prediction; present only for multi-endpoint models (issue #46).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// `population_mixture` class this prediction was computed under (issue #258): a mixture plan
+    /// has no single eta=0 prediction, so each record appears once per declared class. Omitted for
+    /// a plan with no mixture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture_class: Option<String>,
     pub baseline_prediction: f64,
     pub perturbed_prediction: f64,
     pub prediction_change: f64,
@@ -630,6 +635,13 @@ enum GeometryChart {
     FixedEffect,
     OmegaLogCholesky,
     ResidualLogPositive,
+    /// The theta block of `mantra-information`'s Laplace/IFT operators (issue #258): free fixed
+    /// coordinates, then free residual log coordinates, then Omega log-Cholesky, in
+    /// `theta_parameter_names`'s order. Every kind on this chart reaches `analyze_geometry` only on
+    /// an eta-only plan (the occasion/group/Pi/Rho/Sigma-group guards reject the rest), so the
+    /// trailing Pi/Rho/Sigma-group segments are always empty. A mixture's fitted class weights are
+    /// not part of the theta operator and so not part of this chart.
+    Theta,
 }
 
 fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
@@ -639,12 +651,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
         | ConditionalGaussNewton
         | PopulationObservedHessian
         | SubjectScoreOuterProduct
-        | PopulationConditionalNllObservedHessian
-        | PopulationLaplaceNllObservedHessian
         | MonteCarloExpectedFim
-        | PopulationMixtureLaplaceNllObservedHessian
         | FixedEffectExpectedFimAtLatentZero
         | FixedEffectConditionalGaussNewtonLatentModes => Ok(GeometryChart::FixedEffect),
+        PopulationConditionalNllObservedHessian
+        | PopulationLaplaceNllObservedHessian
+        | PopulationMixtureLaplaceNllObservedHessian => Ok(GeometryChart::Theta),
         OmegaExpectedInformationLogCholesky => Ok(GeometryChart::OmegaLogCholesky),
         ResidualExpectedInformationLogPositive => Ok(GeometryChart::ResidualLogPositive),
         VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(
@@ -671,7 +683,24 @@ fn chart_baseline_coordinates(
         GeometryChart::FixedEffect => Ok(model.free_fixed_coordinates()),
         GeometryChart::ResidualLogPositive => Ok(model.free_residual_log_coordinates()),
         GeometryChart::OmegaLogCholesky => SpdPoint::new(model.free_omega_matrix())?.coordinates(),
+        GeometryChart::Theta => {
+            let mut coordinates = model.free_fixed_coordinates();
+            coordinates.extend(model.free_residual_log_coordinates());
+            coordinates.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
+            Ok(coordinates)
+        }
     }
+}
+
+/// `model` with its Omega block rebuilt from `coordinates` (the free log-Cholesky coordinates).
+fn model_with_omega_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ExecutableModelPlan> {
+    let free_dimension = model.omega_free_dimension();
+    let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.matrix;
+    let expanded = model.expand_omega_like(&free_matrix);
+    model.with_omega(&expanded)
 }
 
 /// Rebuilds `model` at `coordinates` expressed in `chart`. The residual chart deliberately reuses
@@ -687,11 +716,27 @@ fn model_at_chart_coordinates(
     match chart {
         GeometryChart::FixedEffect => model.with_free_fixed_coordinates(coordinates),
         GeometryChart::ResidualLogPositive => model.with_free_residual_log_coordinates(coordinates),
-        GeometryChart::OmegaLogCholesky => {
-            let free_dimension = model.omega_free_dimension();
-            let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.matrix;
-            let expanded = model.expand_omega_like(&free_matrix);
-            model.with_omega(&expanded)
+        GeometryChart::OmegaLogCholesky => model_with_omega_coordinates(model, coordinates),
+        GeometryChart::Theta => {
+            let (p, r) = (
+                model.free_fixed_parameter_ids().len(),
+                model.free_residual_parameter_ids().len(),
+            );
+            let expected = p + r + model.omega_coordinate_dimension();
+            if coordinates.len() != expected {
+                return Err(MantraError::Validation(format!(
+                    "the theta chart expects {expected} coordinate(s) ({p} fixed, {r} residual, \
+                     {} Omega) but received {}",
+                    model.omega_coordinate_dimension(),
+                    coordinates.len()
+                )));
+            }
+            // Each setter recompiles from the plan it is given, so they chain: the residual and
+            // Omega updates start from the fixed-effect-updated plan, never the original.
+            let with_fixed = model.with_free_fixed_coordinates(&coordinates[..p])?;
+            let with_residual =
+                with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
+            model_with_omega_coordinates(&with_residual, &coordinates[p + r..])
         }
     }
 }
@@ -718,24 +763,38 @@ fn chart_parameter_values(
             .into_iter()
             .map(|(parameter, value)| NamedValue { parameter, value })
             .collect(),
-        GeometryChart::OmegaLogCholesky => {
-            let matrix = model.free_omega_matrix();
-            let mut values = Vec::with_capacity(labels.len());
-            for (i, row) in matrix.iter().enumerate() {
-                for value in row.iter().take(i + 1) {
-                    values.push(*value);
-                }
-            }
-            labels
-                .iter()
-                .zip(values)
-                .map(|(parameter, value)| NamedValue {
-                    parameter: parameter.clone(),
-                    value,
-                })
-                .collect()
+        GeometryChart::OmegaLogCholesky => omega_named_values(model, labels),
+        GeometryChart::Theta => {
+            let mut values: Vec<NamedValue> = model
+                .fixed_parameter_values()
+                .into_iter()
+                .chain(model.residual_parameter_values())
+                .map(|(parameter, value)| NamedValue { parameter, value })
+                .collect();
+            let omega_labels = labels.get(values.len()..).unwrap_or_default();
+            values.extend(omega_named_values(model, omega_labels));
+            values
         }
     }
+}
+
+/// The free Omega matrix's lower triangle, `(i, j)` order, zipped against `labels`.
+fn omega_named_values(model: &ExecutableModelPlan, labels: &[String]) -> Vec<NamedValue> {
+    let matrix = model.free_omega_matrix();
+    let mut values = Vec::with_capacity(labels.len());
+    for (i, row) in matrix.iter().enumerate() {
+        for value in row.iter().take(i + 1) {
+            values.push(*value);
+        }
+    }
+    labels
+        .iter()
+        .zip(values)
+        .map(|(parameter, value)| NamedValue {
+            parameter: parameter.clone(),
+            value,
+        })
+        .collect()
 }
 
 /// This chart's `[offset, offset + len)` segment within `theta_parameter_names`'s ordering
@@ -751,6 +810,7 @@ fn theta_segment(chart: GeometryChart, model: &ExecutableModelPlan) -> (usize, u
         GeometryChart::FixedEffect => (0, p),
         GeometryChart::ResidualLogPositive => (p, r),
         GeometryChart::OmegaLogCholesky => (p + r, model.omega_coordinate_dimension()),
+        GeometryChart::Theta => (0, p + r + model.omega_coordinate_dimension()),
     }
 }
 
@@ -786,7 +846,7 @@ fn eta_zero_predictions(
 /// `simulate_subject_with_group`. Falls through to the pre-existing eta-only
 /// [`eta_zero_predictions`] unchanged for a plan with neither block, so every already-tested
 /// eta-only report stays bit for bit what it was.
-fn family_aware_eta_zero_predictions(
+fn family_aware_eta_zero_predictions_for_plan(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     generic_ode_solver: GenericOdeSolverPolicy,
@@ -833,6 +893,57 @@ fn family_aware_eta_zero_predictions(
     } else {
         eta_zero_predictions(model, population, generic_ode_solver)
     }
+}
+
+/// One eta=0 prediction, tagged with the `population_mixture` class it was computed under (issue
+/// #258); `None` on a plan with no mixture.
+#[derive(Debug, Clone)]
+struct ClassedPrediction {
+    mixture_class: Option<String>,
+    prediction: Prediction,
+}
+
+/// [`family_aware_eta_zero_predictions_for_plan`], mixture-aware (issue #258). A
+/// `population_mixture` plan has no single "prediction at latent = 0": every
+/// `mixture_select`/`mixture_condition` leaf resolves only once a class is bound, so the
+/// predictions are computed once per declared class (classes in declared order, each via the same
+/// `bind_mixture_class` the class-marginalized objective uses) and every prediction carries its
+/// class. A plan without a mixture returns its predictions untagged, unchanged.
+fn family_aware_eta_zero_predictions(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<ClassedPrediction>> {
+    let Some(mixture) = &model.population_mixture else {
+        return Ok(family_aware_eta_zero_predictions_for_plan(
+            model,
+            population,
+            generic_ode_solver,
+        )?
+        .into_iter()
+        .map(|prediction| ClassedPrediction {
+            mixture_class: None,
+            prediction,
+        })
+        .collect());
+    };
+    let mut classed = Vec::new();
+    for class in &mixture.classes {
+        let class_model = mantra_engine::bind_mixture_class(model, class)?;
+        classed.extend(
+            family_aware_eta_zero_predictions_for_plan(
+                &class_model,
+                population,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|prediction| ClassedPrediction {
+                mixture_class: Some(class.id.0.clone()),
+                prediction,
+            }),
+        );
+    }
+    Ok(classed)
 }
 
 /// A warm-start cache for [`family_aware_population_objective`]'s group-bearing families (issue
@@ -991,7 +1102,7 @@ fn probe_branch(
     radius: f64,
     vector: &[f64],
     baseline_coordinates: &[f64],
-    baseline_predictions: &[Prediction],
+    baseline_predictions: &[ClassedPrediction],
     baseline_objective: f64,
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1033,7 +1144,7 @@ fn branch_at_coordinates(
     sign: i8,
     chart_delta: Vec<f64>,
     coordinates: &[f64],
-    baseline_predictions: &[Prediction],
+    baseline_predictions: &[ClassedPrediction],
     baseline_objective: f64,
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1043,7 +1154,7 @@ fn branch_at_coordinates(
     labels: &[String],
     mode_cache: &mut GeometryModeCache,
 ) -> ProbeBranch {
-    let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
+    let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<ClassedPrediction>)> {
         let updated = model_at_chart_coordinates(chart, model, coordinates)?;
         let objective = family_aware_population_objective(
             &updated,
@@ -1059,9 +1170,10 @@ fn branch_at_coordinates(
                 .iter()
                 .zip(baseline_predictions)
                 .any(|(perturbed, baseline)| {
-                    perturbed.subject != baseline.subject
-                        || perturbed.source_row != baseline.source_row
-                        || perturbed.time != baseline.time
+                    perturbed.mixture_class != baseline.mixture_class
+                        || perturbed.prediction.subject != baseline.prediction.subject
+                        || perturbed.prediction.source_row != baseline.prediction.source_row
+                        || perturbed.prediction.time != baseline.prediction.time
                 })
         {
             return Err(MantraError::Numerical(
@@ -1082,14 +1194,20 @@ fn branch_at_coordinates(
                 .iter()
                 .zip(baseline_predictions)
                 .map(|(perturbed, baseline)| ProbePrediction {
-                    subject: perturbed.subject.clone(),
-                    source_row: perturbed.source_row,
-                    time: perturbed.time,
-                    endpoint: (updated.endpoints.len() > 1)
-                        .then(|| updated.endpoints[perturbed.endpoint].id.0.clone()),
-                    baseline_prediction: baseline.prediction,
-                    perturbed_prediction: perturbed.prediction,
-                    prediction_change: perturbed.prediction - baseline.prediction,
+                    subject: perturbed.prediction.subject.clone(),
+                    source_row: perturbed.prediction.source_row,
+                    time: perturbed.prediction.time,
+                    endpoint: (updated.endpoints.len() > 1).then(|| {
+                        updated.endpoints[perturbed.prediction.endpoint]
+                            .id
+                            .0
+                            .clone()
+                    }),
+                    mixture_class: perturbed.mixture_class.clone(),
+                    baseline_prediction: baseline.prediction.prediction,
+                    perturbed_prediction: perturbed.prediction.prediction,
+                    prediction_change: perturbed.prediction.prediction
+                        - baseline.prediction.prediction,
                 })
                 .collect(),
             error: None,
@@ -1117,7 +1235,7 @@ fn build_probe(
     capped: bool,
     vector: &[f64],
     baseline_coordinates: &[f64],
-    baseline_predictions: &[Prediction],
+    baseline_predictions: &[ClassedPrediction],
     baseline_objective: f64,
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1545,7 +1663,11 @@ pub fn analyze_geometry(
     } else {
         None
     };
-    if !matches!(chart, GeometryChart::FixedEffect) {
+    // The theta chart contains the fixed effects, which do move the eta=0 predictions.
+    if matches!(
+        chart,
+        GeometryChart::OmegaLogCholesky | GeometryChart::ResidualLogPositive
+    ) {
         // Issue #226: eta=0 predictions depend only on fixed effects/the structural model, never
         // on Omega covariance or residual-error weighting, so every `prediction_change` in this
         // chart's weak-direction probes is `0.0` by construction — not a sign anything failed.
@@ -1557,6 +1679,20 @@ pub fn analyze_geometry(
                       (Omega/residual-error parameters); population_objective/objective_change is \
                       the primary diagnostic signal for this chart's weak-direction probes"
                 .into(),
+            context: Default::default(),
+        });
+    }
+    if let Some(mixture) = &model.population_mixture {
+        diagnostics.push(Diagnostic {
+            code: "probe_predictions_are_per_mixture_class".into(),
+            status: Status::Ok,
+            message: format!(
+                "population_mixture {} has no single prediction at latent = 0: every probe \
+                 prediction is reported once per declared class (tagged mixture_class) and is \
+                 conditional on that class; population_objective/objective_change is the \
+                 class-marginalized Laplace objective",
+                mixture.id.0
+            ),
             context: Default::default(),
         });
     }
@@ -2414,5 +2550,362 @@ mod tests {
                     && record
                         .treatment
                         .contains("explicit zero direct contribution"))));
+    }
+    fn theta_kind_fixture() -> (ModelPackage, SegmentedPopulation) {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+        (package, population)
+    }
+
+    /// The oral fixture with `CL_i` rewritten to a two-class `population_mixture_condition`
+    /// (mirrors `mantra_information`'s `mixture_fixture()` test helper).
+    fn theta_mixture_package() -> ModelPackage {
+        use mantra_model::{
+            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
+            SemanticId,
+        };
+        let (mut package, _) = theta_kind_fixture();
+        package.scientific_model.population_mixture = Some(PopulationMixture {
+            id: SemanticId("COHORT".into()),
+            classes: ["SLOW", "FAST"]
+                .map(|id| MixtureClass {
+                    id: SemanticId(id.into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                })
+                .to_vec(),
+            weights: MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        equal_to: Some(SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(Expression::RandomEffect {
+                        id: SemanticId("ETA_CL".into()),
+                    }),
+                },
+            ],
+        };
+        package
+    }
+
+    /// Issue #258: the three theta-dimensional observed-Hessian kinds ran on the p-coordinate
+    /// fixed-effect chart and failed the dimension guard. They now run on the theta chart
+    /// (fixed ++ residual ++ Omega), whose dimension must equal the operator's, and the probes must
+    /// move all three blocks.
+    #[test]
+    fn geometry_supports_theta_chart_for_the_observed_hessian_kinds() {
+        let (package, population) = theta_kind_fixture();
+        let mixture = theta_mixture_package();
+        for (kind, package, label) in [
+            (
+                InformationKind::PopulationConditionalNllObservedHessian,
+                &package,
+                "population_conditional_nll_observed_hessian",
+            ),
+            (
+                InformationKind::PopulationLaplaceNllObservedHessian,
+                &package,
+                "population_laplace_nll_observed_hessian",
+            ),
+            (
+                InformationKind::PopulationMixtureLaplaceNllObservedHessian,
+                &mixture,
+                "population_mixture_laplace_nll_observed_hessian",
+            ),
+        ] {
+            let model = package.compile().unwrap();
+            let (p, r, omega) = (
+                model.free_fixed_parameter_ids().len(),
+                model.free_residual_parameter_ids().len(),
+                model.omega_coordinate_dimension(),
+            );
+            assert!(p > 0 && r > 0 && omega > 0, "every block must be present");
+            let report = analyze_geometry(
+                package,
+                &population,
+                &RuntimePolicy::default(),
+                &GeometryRequest {
+                    information_kind: kind,
+                    ..GeometryRequest::default()
+                },
+            )
+            .unwrap_or_else(|error| panic!("{kind:?}: {error}"));
+            assert_eq!(report.information.kind, kind);
+            assert_eq!(report.provenance.information_kind.as_deref(), Some(label));
+            assert_eq!(
+                report.information.parameters.len(),
+                p + r + omega,
+                "{kind:?}"
+            );
+            assert_eq!(report.evaluation_coordinates.len(), p + r + omega);
+            let expected = chart_baseline_coordinates(GeometryChart::Theta, &model).unwrap();
+            for ((named, label), expected) in report
+                .evaluation_coordinates
+                .iter()
+                .zip(&report.information.parameters)
+                .zip(&expected)
+            {
+                assert_eq!(&named.parameter, label);
+                assert!((named.value - expected).abs() < 1e-12, "{kind:?} {named:?}");
+            }
+            // Predictions at eta = 0 move with the fixed-effect segment of this chart, so the
+            // Omega/residual-only "predictions are invariant" note must not be attached.
+            assert!(
+                !report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "eta_zero_predictions_invariant_under_declared_chart"),
+                "{kind:?}"
+            );
+            assert!(
+                !report.weak_direction_probes.is_empty()
+                    && report
+                        .weak_direction_probes
+                        .iter()
+                        .flat_map(|probe| &probe.branches)
+                        .any(|branch| branch.status == Status::Ok),
+                "{kind:?}: expected at least one successful probe branch"
+            );
+        }
+    }
+
+    /// Issue #258: probing every direction of the theta chart must reach both the fixed-effect
+    /// block (predictions change) and the Omega/residual blocks (objective changes while
+    /// predictions do not). A chart that silently dropped a block would fail one of the two.
+    #[test]
+    fn theta_chart_probes_reach_the_prediction_and_covariance_blocks() {
+        let (package, population) = theta_kind_fixture();
+        let model = package.compile().unwrap();
+        let dimension = model.free_fixed_parameter_ids().len()
+            + model.free_residual_parameter_ids().len()
+            + model.omega_coordinate_dimension();
+        let report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest {
+                information_kind: InformationKind::PopulationLaplaceNllObservedHessian,
+                weak_direction_count: dimension,
+                ..GeometryRequest::default()
+            },
+        )
+        .unwrap();
+        let branches: Vec<&ProbeBranch> = report
+            .weak_direction_probes
+            .iter()
+            .flat_map(|probe| &probe.branches)
+            .filter(|branch| branch.status == Status::Ok)
+            .collect();
+        let moves_predictions = |branch: &&ProbeBranch| {
+            branch
+                .predictions
+                .iter()
+                .any(|prediction| prediction.prediction_change.abs() > 1e-10)
+        };
+        assert!(
+            branches.iter().any(moves_predictions),
+            "a probe along a direction loading on the fixed effects must move eta=0 predictions"
+        );
+        // Eigendirections of the full Hessian mix the blocks, so no probe moves only one of them;
+        // instead require that across the probes every block's coordinates actually moved.
+        let baseline = &report.evaluation_coordinates;
+        let (p, r) = (
+            model.free_fixed_parameter_ids().len(),
+            model.free_residual_parameter_ids().len(),
+        );
+        for (block, range) in [
+            ("fixed", 0..p),
+            ("residual", p..p + r),
+            ("omega", p + r..dimension),
+        ] {
+            assert!(
+                branches.iter().any(|branch| {
+                    assert_eq!(branch.parameter_values.len(), dimension);
+                    range.clone().any(|index| {
+                        (branch.parameter_values[index].value - baseline[index].value).abs() > 1e-9
+                    })
+                }),
+                "no probe moved any {block} coordinate"
+            );
+        }
+        assert!(
+            branches.iter().any(|branch| branch
+                .objective_change
+                .is_some_and(|change| change.abs() > 1e-10)),
+            "probes must change the objective"
+        );
+        assert!(report
+            .weak_direction_probes
+            .iter()
+            .flat_map(|probe| &probe.branches)
+            .flat_map(|branch| &branch.predictions)
+            .all(|prediction| prediction.mixture_class.is_none()));
+    }
+
+    /// Issue #258: a `population_mixture` plan has no single eta=0 prediction, so each probe record
+    /// is reported once per declared class, tagged, and the classes genuinely differ (the fixture
+    /// gives them a 4x clearance ratio) — an implementation that ignored the class, or bound only
+    /// the first, would produce identical or missing per-class series.
+    #[test]
+    fn mixture_theta_probes_report_predictions_per_class() {
+        let (_, population) = theta_kind_fixture();
+        let package = theta_mixture_package();
+        let report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest {
+                information_kind: InformationKind::PopulationMixtureLaplaceNllObservedHessian,
+                ..GeometryRequest::default()
+            },
+        )
+        .unwrap();
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "probe_predictions_are_per_mixture_class"));
+        let branch = report
+            .weak_direction_probes
+            .iter()
+            .flat_map(|probe| &probe.branches)
+            .find(|branch| branch.status == Status::Ok)
+            .expect("one successful probe branch");
+        let series = |class: &str| -> Vec<&ProbePrediction> {
+            branch
+                .predictions
+                .iter()
+                .filter(|prediction| prediction.mixture_class.as_deref() == Some(class))
+                .collect()
+        };
+        let (slow, fast) = (series("SLOW"), series("FAST"));
+        assert!(!slow.is_empty());
+        assert_eq!(
+            slow.len(),
+            fast.len(),
+            "every record appears once per class"
+        );
+        assert_eq!(slow.len() + fast.len(), branch.predictions.len());
+        for (slow, fast) in slow.iter().zip(&fast) {
+            assert_eq!(
+                (slow.source_row, slow.time),
+                (fast.source_row, fast.time),
+                "classes are aligned record by record"
+            );
+        }
+        assert!(
+            slow.iter().zip(&fast).any(|(slow, fast)| {
+                (slow.baseline_prediction - fast.baseline_prediction).abs()
+                    > 1e-6 * slow.baseline_prediction.abs().max(1e-12)
+            }),
+            "per-class baselines must differ under a 4x clearance ratio"
+        );
+    }
+
+    /// Issue #258: a non-mixture plan reports `mixture_class` nowhere, so existing report JSON is
+    /// unchanged by the new field.
+    #[test]
+    fn non_mixture_probe_predictions_omit_the_mixture_class_field() {
+        let (package, population) = theta_kind_fixture();
+        let report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest::default(),
+        )
+        .unwrap();
+        assert!(!serde_json::to_string(&report)
+            .unwrap()
+            .contains("mixture_class"));
+    }
+
+    /// Issue #258: the theta chart's retraction moves each of the three blocks. Each setter
+    /// recompiles from the plan it receives, so a chained implementation that reused the original
+    /// plan would silently revert an earlier block's update — assert every block moved at once.
+    #[test]
+    fn theta_chart_retraction_moves_every_block_and_round_trips() {
+        let (package, _) = theta_kind_fixture();
+        let model = package.compile().unwrap();
+        let base = chart_baseline_coordinates(GeometryChart::Theta, &model).unwrap();
+        let (p, r) = (
+            model.free_fixed_parameter_ids().len(),
+            model.free_residual_parameter_ids().len(),
+        );
+        let moved: Vec<f64> = base
+            .iter()
+            .enumerate()
+            .map(|(i, value)| value + 0.01 * (i as f64 + 1.0))
+            .collect();
+        let updated = model_at_chart_coordinates(GeometryChart::Theta, &model, &moved).unwrap();
+        let round_trip = chart_baseline_coordinates(GeometryChart::Theta, &updated).unwrap();
+        assert_eq!(round_trip.len(), moved.len());
+        for (index, (a, b)) in round_trip.iter().zip(&moved).enumerate() {
+            let block = if index < p {
+                "fixed"
+            } else if index < p + r {
+                "residual"
+            } else {
+                "omega"
+            };
+            assert!(
+                (a - b).abs() < 1e-9,
+                "{block} coordinate {index}: {a} vs {b}"
+            );
+        }
+        let named = chart_parameter_values(
+            GeometryChart::Theta,
+            &updated,
+            &(0..moved.len())
+                .map(|i| format!("theta_{i}"))
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(named.len(), moved.len());
+        let error = model_at_chart_coordinates(GeometryChart::Theta, &model, &moved[1..])
+            .expect_err("a wrong-length coordinate vector must be rejected, not truncated");
+        assert!(matches!(error, MantraError::Validation(_)), "{error}");
+        assert_eq!(
+            theta_segment(GeometryChart::Theta, &model),
+            (0, moved.len())
+        );
+    }
+
+    /// Issue #258 / #199: a held residual parameter drops out of the theta chart's baseline and
+    /// retraction exactly as it drops out of `theta_parameter_names`.
+    #[test]
+    fn theta_chart_excludes_held_parameters() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+        let (package, _) = theta_kind_fixture();
+        let plan = package.compile().unwrap();
+        let full = chart_baseline_coordinates(GeometryChart::Theta, &plan).unwrap();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("SIGMA_PROP".into()),
+        }]);
+        let held = resolve_held_parameters(&package.scientific_model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        let reduced = chart_baseline_coordinates(GeometryChart::Theta, &held_plan).unwrap();
+        assert_eq!(reduced.len(), full.len() - 1);
+        let round_trip = chart_baseline_coordinates(
+            GeometryChart::Theta,
+            &model_at_chart_coordinates(GeometryChart::Theta, &held_plan, &reduced).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(round_trip.len(), reduced.len());
     }
 }

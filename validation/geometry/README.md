@@ -53,3 +53,32 @@ just says "the FIM"):
   across multiple realizations of the population response, achieving full rank
   and positive definiteness (`spd_cholesky`).
 
+## The theta-block chart (issue #258)
+
+`population_conditional_nll_observed_hessian`, `population_laplace_nll_observed_hessian`
+and `population_mixture_laplace_nll_observed_hessian` are operators over the whole
+theta vector, not the fixed effects alone: free fixed effects, then residual
+parameters, then Omega log-Cholesky coordinates (`theta_parameter_names`). They
+previously ran on the p-coordinate fixed-effect chart and failed the dimension
+guard (`11` operator parameters against `3` chart coordinates on the oral fixture).
+`analyze_geometry` now probes them on a theta chart that moves each block in its own
+chart (`with_free_fixed_coordinates`, `with_free_residual_log_coordinates`, the Omega
+log-Cholesky retraction), so weak-direction probes perturb fixed, residual and
+covariance coordinates together. Pi/Rho/Sigma-group coordinates and fitted mixture
+weights are not part of the chart; those kinds are rejected on occasion/group plans
+before this point.
+
+A `population_mixture` plan has no single prediction at latent = 0, so each probe
+prediction is reported once per declared class, tagged `mixture_class`
+(`probe_predictions_are_per_mixture_class`), and `objective_change` is the
+class-marginalized Laplace objective. Plans without a mixture omit the field.
+
+`oral.geometry-request.population-laplace-nll-observed-hessian.json` runs the exact
+Laplace observed Hessian on the oral fixture (11 coordinates).
+`oral_geometry_report.population_laplace_nll_observed_hessian.json` is shipped as
+evidence rather than smoothed over: the fixture's parameters are not a fitted optimum
+and the population has two subjects, so this observed Hessian has two negative
+eigenvalues (`-0.11`, `-0.60`), the report status is `failed`
+(`information_materially_indefinite`), and the minus branch of the weak-direction
+probe lowers the objective (`objective_change < 0`), as a non-minimum requires. Curvature and
+geodesics are still rejected for every observed-Hessian kind.

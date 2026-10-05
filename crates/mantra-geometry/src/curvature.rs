@@ -8,7 +8,6 @@
 use std::cell::{Cell, RefCell};
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::Prediction;
 use mantra_information::{information_decomposition, InformationKind, InformationMatrix};
 use mantra_manifolds::{
     curvature_at, integrate_geodesic, sectional_curvature, GeodesicPath, GeodesicTermination,
@@ -21,7 +20,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     branch_at_coordinates, chart_parameter_values, model_at_chart_coordinates, symmetric_eigen,
-    EigenSystem, GeometryChart, GeometryModeCache, NamedValue, ParameterLoading, ProbeBranch,
+    ClassedPrediction, EigenSystem, GeometryChart, GeometryModeCache, NamedValue, ParameterLoading,
+    ProbeBranch,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -534,7 +534,7 @@ pub(crate) fn analyze_curvature(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     fd_step: f64,
-    baseline_predictions: &[Prediction],
+    baseline_predictions: &[ClassedPrediction],
     baseline_objective: f64,
     mode_cache: &mut GeometryModeCache,
 ) -> Result<CurvatureOutput> {
@@ -916,7 +916,7 @@ fn geodesic_branch<F>(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     fd_step: f64,
-    baseline_predictions: &[Prediction],
+    baseline_predictions: &[ClassedPrediction],
     baseline_objective: f64,
     mode_cache: &mut GeometryModeCache,
 ) -> GeodesicBranch
@@ -1142,10 +1142,13 @@ mod tests {
 
     #[test]
     fn observed_hessian_kinds_are_rejected_not_reported_as_intrinsic() {
-        // (The full-theta Laplace Hessians are rejected earlier by analyze_geometry's own
-        // chart/parameter-count guard, which predates this issue.)
-        let kind = InformationKind::PopulationObservedHessian;
-        {
+        // The two full-theta Laplace Hessians run on the theta chart (issue #258) and so reach
+        // this rejection instead of the old chart/parameter-count guard.
+        for kind in [
+            InformationKind::PopulationObservedHessian,
+            InformationKind::PopulationConditionalNllObservedHessian,
+            InformationKind::PopulationLaplaceNllObservedHessian,
+        ] {
             let report = analyze_geometry(
                 &package(),
                 &population(),
@@ -1153,12 +1156,28 @@ mod tests {
                 &request(kind),
             )
             .unwrap();
-            assert_eq!(report.status, Status::Unsupported);
-            assert!(report.curvature.is_none() && report.geodesic_probes.is_none());
-            assert!(report
-                .diagnostics
-                .iter()
-                .any(|d| d.code == "curvature_unsupported_for_information_kind"));
+            // `Unsupported` only overrides an `Ok`/`Warning` status: the exact Laplace Hessians
+            // are indefinite away from an optimum (status `Failed`), and a failure is not masked.
+            if kind == InformationKind::PopulationObservedHessian {
+                assert_eq!(report.status, Status::Unsupported, "{kind:?}");
+            } else {
+                assert!(
+                    matches!(report.status, Status::Unsupported | Status::Failed),
+                    "{kind:?}: {:?}",
+                    report.status
+                );
+            }
+            assert!(
+                report.curvature.is_none() && report.geodesic_probes.is_none(),
+                "{kind:?}"
+            );
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "curvature_unsupported_for_information_kind"),
+                "{kind:?}"
+            );
         }
     }
 

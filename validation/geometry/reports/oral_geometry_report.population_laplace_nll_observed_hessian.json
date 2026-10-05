@@ -1,0 +1,4255 @@
+{
+  "schema_version": "mantra.geometry-report/v1alpha2",
+  "status": "failed",
+  "diagnostics": [
+    {
+      "code": "information_materially_indefinite",
+      "status": "failed",
+      "message": "an eigenvalue is negative beyond the declared numerical tolerance",
+      "context": {}
+    },
+    {
+      "code": "information_distance_probe_capped",
+      "status": "warning",
+      "message": "information-normalized probe for direction 10 was capped in chart coordinates",
+      "context": {}
+    }
+  ],
+  "provenance": {
+    "engine": "mantra",
+    "engine_version": "0.1.0",
+    "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "objective": "LaplaceContinuous",
+    "information_kind": "population_laplace_nll_observed_hessian",
+    "coordinate_chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+    "deterministic": true
+  },
+  "request": {
+    "schema_version": "mantra.geometry-request/v1alpha2",
+    "information_kind": "population_laplace_nll_observed_hessian",
+    "finite_difference_step": 0.0001,
+    "rank_relative_tolerance": 1e-10,
+    "ill_condition_threshold": 100000000.0,
+    "fixed_chart_radius": 0.1,
+    "information_distance": 1.0,
+    "information_scaled_chart_radius_cap": 0.5,
+    "weak_direction_count": 1,
+    "ebe_sensitivity_diagnostic": false
+  },
+  "runtime_policy": {
+    "deterministic": true,
+    "eta_tolerance": 0.00001,
+    "eta_max_iterations": 200,
+    "eta_optimizer": "damped_newton",
+    "laplace_gradient_backend": "auto",
+    "eta_predictor": "off",
+    "capture_subject_failures": false,
+    "retry_captured_subjects": true,
+    "unidentifiable_eta_policy": "ignore",
+    "identifiability_threshold": 0.01,
+    "generic_ode_solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "auto",
+      "higher_order": "bdf",
+      "tolerances": {
+        "rtol": 1e-8,
+        "atol": 1e-10,
+        "deriv_atol_factor": 100.0
+      }
+    },
+    "occasion_latent_treatment": "production"
+  },
+  "evaluation_coordinates": [
+    {
+      "parameter": "log_CL",
+      "value": 1.3862943611198906
+    },
+    {
+      "parameter": "log_V",
+      "value": 2.995732273553991
+    },
+    {
+      "parameter": "log_Ka",
+      "value": 0.1823215567939546
+    },
+    {
+      "parameter": "log_SIGMA_ADD",
+      "value": -2.995732273553991
+    },
+    {
+      "parameter": "log_SIGMA_PROP",
+      "value": -2.3025850929940455
+    },
+    {
+      "parameter": "omega_log_cholesky_0_0",
+      "value": -1.2039728043259361
+    },
+    {
+      "parameter": "omega_log_cholesky_1_0",
+      "value": 0.03333333333333333
+    },
+    {
+      "parameter": "omega_log_cholesky_1_1",
+      "value": -1.2101840643252146
+    },
+    {
+      "parameter": "omega_log_cholesky_2_0",
+      "value": 0.0
+    },
+    {
+      "parameter": "omega_log_cholesky_2_1",
+      "value": 0.0
+    },
+    {
+      "parameter": "omega_log_cholesky_2_2",
+      "value": -0.916290731874155
+    }
+  ],
+  "information": {
+    "kind": "population_laplace_nll_observed_hessian",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1",
+      "omega_log_cholesky_2_0",
+      "omega_log_cholesky_2_1",
+      "omega_log_cholesky_2_2"
+    ],
+    "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+    "expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+    "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+    "observation_model": "continuous_combined_normal",
+    "censoring_treatment": "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator",
+    "missing_treatment": "excluded from the likelihood; not separately decomposed by record for this operator",
+    "regularization": 0.0,
+    "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
+    "values": [
+      [
+        21.044259157834972,
+        -1.4854284793974855,
+        0.8088987135115392,
+        -0.004728670841567945,
+        0.01909848722779872,
+        1.162220602997453,
+        3.7885155154664263,
+        -0.17122745285607188,
+        -0.935343714543702,
+        0.23332029512166758,
+        -0.01598938042574531
+      ],
+      [
+        -1.4854284793974855,
+        18.90135049777579,
+        -2.8321587020122205,
+        -0.007089534999967749,
+        0.1912061346850638,
+        -0.07281966498286596,
+        2.051744715665026,
+        2.313567502089001,
+        -0.2541996430092638,
+        -1.0261122470231858,
+        0.24661607535467284
+      ],
+      [
+        0.8088987135115392,
+        -2.8321587020122205,
+        9.358038541263344,
+        -0.005885075497026163,
+        0.1303900229000645,
+        0.008046116299636967,
+        -0.15573061680824452,
+        -0.22160391471906013,
+        0.9601946232390604,
+        2.14859282295295,
+        -0.4278872013730409
+      ],
+      [
+        -0.004728670841567945,
+        -0.007089534999967749,
+        -0.005885075497026163,
+        0.4205883994072633,
+        -0.35452069212115206,
+        -0.029303382294889043,
+        0.05856293725239482,
+        -0.037403821623315125,
+        0.033474358015752985,
+        -0.08185473998752155,
+        -0.03999797489684037
+      ],
+      [
+        0.01909848722779872,
+        0.1912061346850638,
+        0.1303900229000645,
+        -0.35452069212115206,
+        1.6471395197367094,
+        -0.14949681110086877,
+        0.1601210578724346,
+        -0.34067712535581973,
+        0.10675019380088249,
+        -0.8899608249566197,
+        -0.5753350364614065
+      ],
+      [
+        1.162220602997453,
+        -0.07281966498286596,
+        0.008046116299636967,
+        -0.029303382294889043,
+        -0.14949681110086877,
+        0.27428959844812895,
+        -0.06354702395940666,
+        -0.0018352287965411889,
+        -0.21626083381071942,
+        0.012684844191246882,
+        -0.009392431542359924
+      ],
+      [
+        3.7885155154664263,
+        2.051744715665026,
+        -0.15573061680824452,
+        0.05856293725239482,
+        0.1601210578724346,
+        -0.06354702395940666,
+        1.2886474391239835,
+        0.004690204181742652,
+        -0.19626352952684065,
+        -0.600616068885717,
+        0.12822075543149075
+      ],
+      [
+        -0.17122745285607188,
+        2.313567502089001,
+        -0.22160391471906013,
+        -0.037403821623315125,
+        -0.34067712535581973,
+        -0.0018352287965411889,
+        0.004690204181742652,
+        0.6550568356585,
+        0.022460300894262597,
+        0.4899851657711639,
+        -0.07458310364318578
+      ],
+      [
+        -0.935343714543702,
+        -0.2541996430092638,
+        0.9601946232390604,
+        0.033474358015752985,
+        0.10675019380088249,
+        -0.21626083381071942,
+        -0.19626352952684065,
+        0.022460300894262597,
+        0.6500954121558329,
+        0.11353462190863325,
+        -0.3584076371190681
+      ],
+      [
+        0.23332029512166758,
+        -1.0261122470231858,
+        2.14859282295295,
+        -0.08185473998752155,
+        -0.8899608249566197,
+        0.012684844191246882,
+        -0.600616068885717,
+        0.4899851657711639,
+        0.11353462190863325,
+        1.54635912455367,
+        1.0289974421307182
+      ],
+      [
+        -0.01598938042574531,
+        0.24661607535467284,
+        -0.4278872013730409,
+        -0.03999797489684037,
+        -0.5753350364614065,
+        -0.009392431542359924,
+        0.12822075543149075,
+        -0.07458310364318578,
+        -0.3584076371190681,
+        1.0289974421307182,
+        0.7668660219832801
+      ]
+    ]
+  },
+  "spectrum": {
+    "symmetry_error": 0.0,
+    "eigenvalues": [
+      22.562493424377816,
+      19.66516134868536,
+      9.124688736421726,
+      3.0942421301455996,
+      1.010228374777231,
+      0.8559258878645443,
+      0.5506723012937997,
+      0.21214035248442076,
+      0.19205450741219166,
+      -0.11028947069347636,
+      -0.6046270448277598
+    ],
+    "directions": [
+      {
+        "index": 0,
+        "eigenvalue": 22.562493424377816,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.8638855582985165,
+            "squared_loading": 0.7462982578367396
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.45817705062756126,
+            "squared_loading": 0.20992620972177084
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.1562052531906543,
+            "squared_loading": 0.02440008112435641
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.00009343576284925366,
+            "squared_loading": 8.73024177922197e-9
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": -0.002854207332118769,
+            "squared_loading": 8.146499494720543e-6
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": 0.046596566008704536,
+            "squared_loading": 0.002171239963803559
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.10732168382414423,
+            "squared_loading": 0.011517943818849581
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.055694519950591784,
+            "squared_loading": 0.0031018795525268664
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.02589245716727171,
+            "squared_loading": 0.0006704193381590002
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.04330301089534777,
+            "squared_loading": 0.0018751507526026077
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": -0.0055373876020365365,
+            "squared_loading": 0.000030662661455187944
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "eigenvalue": 19.66516134868536,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.4615463531502563,
+            "squared_loading": 0.21302503610630114
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.828195152630671,
+            "squared_loading": 0.6859072108409404
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.21581427499921038,
+            "squared_loading": 0.046575801293434804
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 9.742258550582585e-6,
+            "squared_loading": 9.491160166639949e-11
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.010168145997962829,
+            "squared_loading": 0.00010339119303588749
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": 0.024222333910120318,
+            "squared_loading": 0.0005867214600533647
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.19237579570887753,
+            "squared_loading": 0.03700844677462378
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": 0.09709434300811944,
+            "squared_loading": 0.009427311444178351
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.04742658160422298,
+            "squared_loading": 0.0022492806426620215
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": -0.07034556016506904,
+            "squared_loading": 0.004948497834937349
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.012973138206344725,
+            "squared_loading": 0.0001683023149209212
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "eigenvalue": 9.124688736421726,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.029460592112112265,
+            "squared_loading": 0.0008679264875962513
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.27178177125136505,
+            "squared_loading": 0.07386533118452931
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.9262735860604391,
+            "squared_loading": 0.8579827562332657
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": -0.0024804683895222647,
+            "squared_loading": 6.1527234314191775e-6
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": -0.0036235449989787363,
+            "squared_loading": 0.00001313007835962381
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.007527491133674664,
+            "squared_loading": 0.00005666312276755068
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.018227109645235686,
+            "squared_loading": 0.00033222752601944376
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": 0.0643422012748426,
+            "squared_loading": 0.004139918864892356
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": 0.10364978294100768,
+            "squared_loading": 0.010743277503718007
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.2274701605198759,
+            "squared_loading": 0.051742673926938106
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": -0.01580956509467427,
+            "squared_loading": 0.00024994234848274306
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "eigenvalue": 3.0942421301455996,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.021858961979041084,
+            "squared_loading": 0.00047781421880116373
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.003365591734133955,
+            "squared_loading": 0.000011327207720870801
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.1329895344272089,
+            "squared_loading": 0.01768621626716578
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": -0.051099225080457514,
+            "squared_loading": 0.002611130803823258
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.6239386114909407,
+            "squared_loading": 0.389299390909243
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.054161137918853734,
+            "squared_loading": 0.0029334288606650957
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.14024245093123042,
+            "squared_loading": 0.019667945043198572
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.2000691219687339,
+            "squared_loading": 0.04002765356534012
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": 0.1163180472126986,
+            "squared_loading": 0.013529888107375581
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": -0.5705625959708286,
+            "squared_loading": 0.325541675920971
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": -0.43383583196376807,
+            "squared_loading": 0.1882135290956948
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "eigenvalue": 1.010228374777231,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.00365328964940964,
+            "squared_loading": 0.00001334652526248361
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.014149882245357587,
+            "squared_loading": 0.0002002191675574859
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.03540044538207165,
+            "squared_loading": 0.0012531915332490379
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": -0.4592641775623736,
+            "squared_loading": 0.21092358479204343
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.6156482467428624,
+            "squared_loading": 0.37902276371756044
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.028722031596262836,
+            "squared_loading": 0.0008249550990167206
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": -0.0529288262972235,
+            "squared_loading": 0.002801460653201658
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.09885998310722723,
+            "squared_loading": 0.009773296259961253
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.27628403437451216,
+            "squared_loading": 0.07633286765025661
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.3210064450407215,
+            "squared_loading": 0.10304513775768176
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.4645526631547919,
+            "squared_loading": 0.21580917684420953
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "eigenvalue": 0.8559258878645443,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.1127979398976004,
+            "squared_loading": 0.012723375245142672
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.0074562995971321246,
+            "squared_loading": 0.00005559640368219268
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.10778401357364668,
+            "squared_loading": 0.011617393582044052
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.24956363312108618,
+            "squared_loading": 0.0622820069765961
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": -0.16874178748650848,
+            "squared_loading": 0.028473790844141988
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.16783323745073236,
+            "squared_loading": 0.028167995593193912
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.5555049739364926,
+            "squared_loading": 0.30858577606818327
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.526344785655068,
+            "squared_loading": 0.2770388333862795
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.25374680727183396,
+            "squared_loading": 0.06438744220064925
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": -0.20182013287438072,
+            "squared_loading": 0.04073136603343269
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.4073529472909865,
+            "squared_loading": 0.1659364236666532
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "eigenvalue": 0.5506723012937997,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.015776208270372193,
+            "squared_loading": 0.00024888874739015997
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.04581940156082351,
+            "squared_loading": 0.002099417559391996
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.12636466244751798,
+            "squared_loading": 0.01596802791547516
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": -0.017817024547189482,
+            "squared_loading": 0.00031744636371515254
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.09596704505967486,
+            "squared_loading": 0.009209673737485666
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.5823696623549874,
+            "squared_loading": 0.3391544236314621
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.268235477335612,
+            "squared_loading": 0.07195027130146361
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": 0.10202741797190111,
+            "squared_loading": 0.010409594018013009
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": 0.701173485899442,
+            "squared_loading": 0.4916442573283749
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.1937457348888716,
+            "squared_loading": 0.037537409787628914
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.1464943330289559,
+            "squared_loading": 0.021460589609598638
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "eigenvalue": 0.21214035248442076,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.06865924185900105,
+            "squared_loading": 0.0047140914926528015
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.0686592115505865,
+            "squared_loading": 0.0047140873307481915
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.050643020031595334,
+            "squared_loading": 0.0025647154779205664
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.7765649781718175,
+            "squared_loading": 0.6030531653229954
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.3596075255437269,
+            "squared_loading": 0.1293175724276822
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": 0.10226788443578219,
+            "squared_loading": 0.010458720186970501
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": -0.3594525233707758,
+            "squared_loading": 0.12920611655761813
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.19756005936565282,
+            "squared_loading": 0.03902997705656027
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": 0.1309455873135552,
+            "squared_loading": 0.01714674683689191
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.18665736891493023,
+            "squared_loading": 0.03484097337024436
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.1579678256472345,
+            "squared_loading": 0.024953833939715075
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "eigenvalue": 0.19205450741219166,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.03319886497493876,
+            "squared_loading": 0.0011021646356242157
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.09357571621211123,
+            "squared_loading": 0.008756414664609578
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.025923414223314477,
+            "squared_loading": 0.0006720234049935434
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.3224631901434912,
+            "squared_loading": 0.10398250899751735
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.17034299403536976,
+            "squared_loading": 0.029016735616934016
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": -0.45518786817937595,
+            "squared_loading": 0.20719599533768493
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.17158707767568315,
+            "squared_loading": 0.029442125225280925
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": 0.5663901909283146,
+            "squared_loading": 0.3207978483798126
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.526802403222961,
+            "squared_loading": 0.27752077204148723
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.049602169680908255,
+            "squared_loading": 0.002460375237053614
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": -0.13803273691049459,
+            "squared_loading": 0.019053036459001815
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "eigenvalue": -0.11028947069347636,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.12317231563208797,
+            "squared_loading": 0.015171419338170702
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.11933964688500805,
+            "squared_loading": 0.01424195131863841
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.021598310737084497,
+            "squared_loading": 0.00046648702669565943
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.12846381015322678,
+            "squared_loading": 0.016502950519084292
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.18188084681200867,
+            "squared_loading": 0.033080642437053366
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": 0.631937752341138,
+            "squared_loading": 0.3993453228339695
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.5186207793553516,
+            "squared_loading": 0.26896751277915226
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": 0.42313153249867286,
+            "squared_loading": 0.17904029379467545
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": 0.19409762554524432,
+            "squared_loading": 0.03767388824230188
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.003202779317230098,
+            "squared_loading": 0.000010257795354876893
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": 0.18841250997453088,
+            "squared_loading": 0.0354992739149027
+          }
+        ]
+      },
+      {
+        "index": 10,
+        "eigenvalue": -0.6046270448277598,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.07319617043479042,
+            "squared_loading": 0.005357679366318886
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.01490753502127378,
+            "squared_loading": 0.00022223460041050422
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.14426817438853137,
+            "squared_loading": 0.0208133061413997
+          },
+          {
+            "parameter": "log_SIGMA_ADD",
+            "loading": 0.017917719599323024,
+            "squared_loading": 0.0003210446756399644
+          },
+          {
+            "parameter": "log_SIGMA_PROP",
+            "loading": 0.04954556023508688,
+            "squared_loading": 0.0024547625390086225
+          },
+          {
+            "parameter": "omega_log_cholesky_0_0",
+            "loading": 0.09541768133009673,
+            "squared_loading": 0.00910453391041189
+          },
+          {
+            "parameter": "omega_log_cholesky_1_0",
+            "loading": 0.3471601564874751,
+            "squared_loading": 0.12052017425240821
+          },
+          {
+            "parameter": "omega_log_cholesky_1_1",
+            "loading": -0.32743456396318277,
+            "squared_loading": 0.10721339367775963
+          },
+          {
+            "parameter": "omega_log_cholesky_2_0",
+            "loading": -0.09000644481437302,
+            "squared_loading": 0.008101160108122776
+          },
+          {
+            "parameter": "omega_log_cholesky_2_1",
+            "loading": 0.6302907912885565,
+            "squared_loading": 0.39726648158315464
+          },
+          {
+            "parameter": "omega_log_cholesky_2_2",
+            "loading": -0.5732584313774769,
+            "squared_loading": 0.3286252291453654
+          }
+        ]
+      }
+    ],
+    "numerical_rank": 9,
+    "entropy_effective_rank": 4.066991393693564,
+    "resolved_condition_number": 117.47963496609684,
+    "full_condition_number": null,
+    "relative_eigenvalue_tolerance": 1e-10,
+    "absolute_eigenvalue_tolerance": 2.256249342437782e-9
+  },
+  "subject_contributions": [
+    {
+      "subject": "subject-1",
+      "values": [
+        [
+          10.615115312481352,
+          -0.8366440912701436,
+          0.33131481873369145,
+          0.0034506668696245996,
+          -0.11107857661765702,
+          1.256017520265893,
+          2.168269153265268,
+          -0.11902025084663895,
+          -1.6455751999550057,
+          0.18593327759312117,
+          -0.06287954198115932
+        ],
+        [
+          -0.8366440912701436,
+          9.470675024641638,
+          -1.3868567879620037,
+          -0.02100913755257798,
+          0.2574071083991774,
+          -0.05145439972263874,
+          2.0265333419471743,
+          1.3493099920797416,
+          -0.32488735573461086,
+          -1.6238351768683097,
+          0.3097911233506826
+        ],
+        [
+          0.33131481873369145,
+          -1.3868567879620037,
+          4.7370635614693475,
+          -0.01980358757838875,
+          0.13768423239987604,
+          0.024547920352116153,
+          -0.2508405429417382,
+          -0.12525117954851755,
+          0.9584261940364537,
+          1.4166528957640259,
+          -0.7917488783460959
+        ],
+        [
+          0.0034506668696245996,
+          -0.02100913755257798,
+          -0.01980358757838875,
+          0.24908069545570483,
+          -0.21726743019312267,
+          -0.014113242789811516,
+          0.02941385192694097,
+          -0.026839811426960413,
+          0.01544081195966784,
+          -0.05727758305751507,
+          -0.024292435372481797
+        ],
+        [
+          -0.11107857661765702,
+          0.2574071083991774,
+          0.13768423239987604,
+          -0.21726743019312267,
+          0.8078923910520036,
+          -0.07733937487916136,
+          0.06354511456994376,
+          -0.1395664471846778,
+          0.058337498688823756,
+          -0.42615122206995865,
+          -0.28920603999189887
+        ],
+        [
+          1.256017520265893,
+          -0.05145439972263874,
+          0.024547920352116153,
+          -0.014113242789811516,
+          -0.07733937487916136,
+          0.17363361131246216,
+          0.04208273112273467,
+          -0.004099803438811278,
+          -0.15232557183977063,
+          0.013723220169064635,
+          -0.006499326709886459
+        ],
+        [
+          2.168269153265268,
+          2.0265333419471743,
+          -0.2508405429417382,
+          0.02941385192694097,
+          0.06354511456994376,
+          0.04208273112273467,
+          0.8479965626165231,
+          0.1581277498820446,
+          -0.1084304261753273,
+          -0.4673125986468761,
+          0.08695951677258393
+        ],
+        [
+          -0.11902025084663895,
+          1.3493099920797416,
+          -0.12525117954851755,
+          -0.026839811426960413,
+          -0.1395664471846778,
+          -0.004099803438811278,
+          0.1581277498820446,
+          0.35215223696323383,
+          -0.009869357615466437,
+          0.18553288737793022,
+          -0.018485363791400714
+        ],
+        [
+          -1.6455751999550057,
+          -0.32488735573461086,
+          0.9584261940364537,
+          0.01544081195966784,
+          0.058337498688823756,
+          -0.15232557183977063,
+          -0.1084304261753273,
+          -0.009869357615466437,
+          0.41753910335304373,
+          0.21015635518020775,
+          -0.25112613575877857
+        ],
+        [
+          0.18593327759312117,
+          -1.6238351768683097,
+          1.4166528957640259,
+          -0.05727758305751507,
+          -0.42615122206995865,
+          0.013723220169064635,
+          -0.4673125986468761,
+          0.18553288737793022,
+          0.21015635518020775,
+          0.8688456164239957,
+          0.36298070806289173
+        ],
+        [
+          -0.06287954198115932,
+          0.3097911233506826,
+          -0.7917488783460959,
+          -0.024292435372481797,
+          -0.28920603999189887,
+          -0.006499326709886459,
+          0.08695951677258393,
+          -0.018485363791400714,
+          -0.25112613575877857,
+          0.36298070806289173,
+          0.3940498404380647
+        ]
+      ],
+      "trace": 28.934043956207372,
+      "trace_fraction": 0.5116298389318733,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": -0.4243861692123138,
+          "fraction_of_direction_information": 0.7018974305610309
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "values": [
+        [
+          10.42914384535362,
+          -0.648784388127342,
+          0.47758389477784774,
+          -0.008179337711192544,
+          0.13017706384545574,
+          -0.09379691726844014,
+          1.6202463622011585,
+          -0.05220720200943295,
+          0.7102314854113037,
+          0.04738701752854642,
+          0.046890161555414006
+        ],
+        [
+          -0.648784388127342,
+          9.430675473134153,
+          -1.4453019140502166,
+          0.013919602552610232,
+          -0.0662009737141136,
+          -0.02136526526022722,
+          0.02521137371785187,
+          0.9642575100092595,
+          0.07068771272534705,
+          0.597722929845124,
+          -0.06317504799600976
+        ],
+        [
+          0.47758389477784774,
+          -1.4453019140502166,
+          4.620974979793997,
+          0.013918512081362588,
+          -0.007294209499811549,
+          -0.016501804052479186,
+          0.09510992613349367,
+          -0.09635273517054257,
+          0.001768429202606725,
+          0.731939927188924,
+          0.36386167697305494
+        ],
+        [
+          -0.008179337711192544,
+          0.013919602552610232,
+          0.013918512081362588,
+          0.17150770395155845,
+          -0.1372532619280294,
+          -0.015190139505077527,
+          0.029149085325453856,
+          -0.010564010196354716,
+          0.018033546056085144,
+          -0.02457715693000648,
+          -0.01570553952435858
+        ],
+        [
+          0.13017706384545574,
+          -0.0662009737141136,
+          -0.007294209499811549,
+          -0.1372532619280294,
+          0.8392471286847059,
+          -0.0721574362217074,
+          0.09657594330249085,
+          -0.20111067817114192,
+          0.04841269511205873,
+          -0.463809602886661,
+          -0.2861289964695077
+        ],
+        [
+          -0.09379691726844014,
+          -0.02136526526022722,
+          -0.016501804052479186,
+          -0.015190139505077527,
+          -0.0721574362217074,
+          0.1006559871356668,
+          -0.10562975508214133,
+          0.002264574642270089,
+          -0.06393526197094879,
+          -0.001038375977817753,
+          -0.002893104832473465
+        ],
+        [
+          1.6202463622011585,
+          0.02521137371785187,
+          0.09510992613349367,
+          0.029149085325453856,
+          0.09657594330249085,
+          -0.10562975508214133,
+          0.4406508765074605,
+          -0.15343754570030194,
+          -0.08783310335151334,
+          -0.1333034702388409,
+          0.04126123865890684
+        ],
+        [
+          -0.05220720200943295,
+          0.9642575100092595,
+          -0.09635273517054257,
+          -0.010564010196354716,
+          -0.20111067817114192,
+          0.002264574642270089,
+          -0.15343754570030194,
+          0.30290459869526615,
+          0.032329658509729034,
+          0.3044522783932337,
+          -0.05609773985178507
+        ],
+        [
+          0.7102314854113037,
+          0.07068771272534705,
+          0.001768429202606725,
+          0.018033546056085144,
+          0.04841269511205873,
+          -0.06393526197094879,
+          -0.08783310335151334,
+          0.032329658509729034,
+          0.2325563088027891,
+          -0.0966217332715745,
+          -0.10728150136028952
+        ],
+        [
+          0.04738701752854642,
+          0.597722929845124,
+          0.731939927188924,
+          -0.02457715693000648,
+          -0.463809602886661,
+          -0.001038375977817753,
+          -0.1333034702388409,
+          0.3044522783932337,
+          -0.0966217332715745,
+          0.6775135081296744,
+          0.6660167340678265
+        ],
+        [
+          0.046890161555414006,
+          -0.06317504799600976,
+          0.36386167697305494,
+          -0.01570553952435858,
+          -0.2861289964695077,
+          -0.002893104832473465,
+          0.04126123865890684,
+          -0.05609773985178507,
+          -0.10728150136028952,
+          0.6660167340678265,
+          0.3728161815452154
+        ]
+      ],
+      "trace": 27.618646591734112,
+      "trace_fraction": 0.4883701610681268,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": -0.18024087561544525,
+          "fraction_of_direction_information": 0.29810256943896796
+        }
+      ]
+    }
+  ],
+  "record_contributions": [
+    {
+      "subject": "subject-1",
+      "source_row": 0,
+      "time": 0.0,
+      "record_state": "dose",
+      "included": false,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 1,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 2,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 3,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 4,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 5,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 6,
+      "time": 24.0,
+      "record_state": "censored",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 7,
+      "time": 0.0,
+      "record_state": "dose",
+      "included": false,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 8,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 9,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 10,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 11,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 12,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 13,
+      "time": 24.0,
+      "record_state": "missing",
+      "included": false,
+      "treatment": "missing observation; explicit zero direct contribution",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 10,
+          "eigenvalue": -0.6046270448277598,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": -0.0
+        }
+      ]
+    }
+  ],
+  "weak_direction_probes": [
+    {
+      "direction_index": 10,
+      "eigenvalue": -0.6046270448277598,
+      "scaling": "fixed_chart_radius",
+      "requested_distance": 0.1,
+      "chart_radius": 0.1,
+      "achieved_information_distance": 0.0,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.007319617043479042,
+            -0.001490753502127378,
+            0.014426817438853138,
+            -0.0017917719599323024,
+            -0.004954556023508689,
+            -0.009541768133009674,
+            -0.03471601564874751,
+            0.03274345639631828,
+            0.009000644481437302,
+            -0.06302907912885565,
+            0.05732584313774769
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.029385883681431
+            },
+            {
+              "parameter": "V",
+              "value": 19.97020714237837
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.2174376634752413
+            },
+            {
+              "parameter": "SIGMA_ADD",
+              "value": 0.049910491615257194
+            },
+            {
+              "parameter": "SIGMA_PROP",
+              "value": 0.09950576975438385
+            },
+            {
+              "parameter": "omega_log_cholesky_0_0",
+              "value": 0.08829876614453812
+            },
+            {
+              "parameter": "omega_log_cholesky_1_0",
+              "value": -0.00041086554750857776
+            },
+            {
+              "parameter": "omega_log_cholesky_1_1",
+              "value": 0.09490669085826789
+            },
+            {
+              "parameter": "omega_log_cholesky_2_0",
+              "value": 0.0026745512556064317
+            },
+            {
+              "parameter": "omega_log_cholesky_2_1",
+              "value": -0.01942957346480176
+            },
+            {
+              "parameter": "omega_log_cholesky_2_2",
+              "value": 0.18349091508935947
+            }
+          ],
+          "population_objective": 2.5262661694091024,
+          "objective_change": 0.14128814125772005,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.1607396974946975,
+              "prediction_change": 0.024585005843098973
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.128933651248054,
+              "prediction_change": 0.02371440425337612
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.483349882137109,
+              "prediction_change": 0.0057373256597492706
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6318804120132335,
+              "prediction_change": -0.014714890395975289
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1944380788306337,
+              "prediction_change": -0.016534656718353302
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.04734254518130682,
+              "prediction_change": -0.0020359371109492305
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.1607396974946975,
+              "prediction_change": 0.024585005843098973
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.128933651248054,
+              "prediction_change": 0.02371440425337612
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.483349882137109,
+              "prediction_change": 0.0057373256597492706
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6318804120132335,
+              "prediction_change": -0.014714890395975289
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1944380788306337,
+              "prediction_change": -0.016534656718353302
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.04734254518130682,
+              "prediction_change": -0.0020359371109492305
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.007319617043479042,
+            0.001490753502127378,
+            -0.014426817438853138,
+            0.0017917719599323024,
+            0.004954556023508689,
+            0.009541768133009674,
+            0.03471601564874751,
+            -0.03274345639631828,
+            -0.009000644481437302,
+            0.06302907912885565,
+            -0.05732584313774769
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.970828424450048
+            },
+            {
+              "parameter": "V",
+              "value": 20.029837304549936
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.1828121005304226
+            },
+            {
+              "parameter": "SIGMA_ADD",
+              "value": 0.05008966890712358
+            },
+            {
+              "parameter": "SIGMA_PROP",
+              "value": 0.10049668501317675
+            },
+            {
+              "parameter": "omega_log_cholesky_0_0",
+              "value": 0.09173401117226183
+            },
+            {
+              "parameter": "omega_log_cholesky_1_0",
+              "value": 0.02061053032681108
+            },
+            {
+              "parameter": "omega_log_cholesky_1_1",
+              "value": 0.08788505205739858
+            },
+            {
+              "parameter": "omega_log_cholesky_2_0",
+              "value": -0.00272608127513986
+            },
+            {
+              "parameter": "omega_log_cholesky_2_1",
+              "value": 0.01757381398998342
+            },
+            {
+              "parameter": "omega_log_cholesky_2_2",
+              "value": 0.14672194410426542
+            }
+          ],
+          "population_objective": 2.2378111628609427,
+          "objective_change": -0.14716686529043965,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.111730127684111,
+              "prediction_change": -0.0244245639674876
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.081394115211556,
+              "prediction_change": -0.023825131783122178
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.471449909139408,
+              "prediction_change": -0.00616264733795191
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6610981914285756,
+              "prediction_change": 0.014502889019366805
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2275874958188244,
+              "prediction_change": 0.016614760269837436
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.051483177793753464,
+              "prediction_change": 0.0021046955014974167
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.111730127684111,
+              "prediction_change": -0.0244245639674876
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.081394115211556,
+              "prediction_change": -0.023825131783122178
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.471449909139408,
+              "prediction_change": -0.00616264733795191
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6610981914285756,
+              "prediction_change": 0.014502889019366805
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2275874958188244,
+              "prediction_change": 0.016614760269837436
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.051483177793753464,
+              "prediction_change": 0.0021046955014974167
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "direction_index": 10,
+      "eigenvalue": -0.6046270448277598,
+      "scaling": "unit_information_distance",
+      "requested_distance": 1.0,
+      "chart_radius": 0.5,
+      "achieved_information_distance": 0.0,
+      "capped": true,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.03659808521739521,
+            -0.00745376751063689,
+            0.07213408719426569,
+            -0.008958859799661512,
+            -0.02477278011754344,
+            -0.047708840665048366,
+            -0.17358007824373756,
+            0.16371728198159138,
+            0.04500322240718651,
+            -0.31514539564427824,
+            0.28662921568873845
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.149104161896703
+            },
+            {
+              "parameter": "V",
+              "value": 19.85147885845256
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.2897593414939394
+            },
+            {
+              "parameter": "SIGMA_ADD",
+              "value": 0.04955405756056487
+            },
+            {
+              "parameter": "SIGMA_PROP",
+              "value": 0.09755315470108865
+            },
+            {
+              "parameter": "omega_log_cholesky_0_0",
+              "value": 0.08180938671155262
+            },
+            {
+              "parameter": "omega_log_cholesky_1_0",
+              "value": -0.04011385115261189
+            },
+            {
+              "parameter": "omega_log_cholesky_1_1",
+              "value": 0.14299397275495834
+            },
+            {
+              "parameter": "omega_log_cholesky_2_0",
+              "value": 0.012871974791165685
+            },
+            {
+              "parameter": "omega_log_cholesky_2_1",
+              "value": -0.11698316274585778
+            },
+            {
+              "parameter": "omega_log_cholesky_2_2",
+              "value": 0.3851880265282995
+            }
+          ],
+          "population_objective": 3.037399352162959,
+          "objective_change": 0.6524213240115766,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.260635429417466,
+              "prediction_change": 0.12448073776586766
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.2225294386974555,
+              "prediction_change": 0.11731019170277746
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.5020076323376976,
+              "prediction_change": 0.024395075860337734
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5710447431664774,
+              "prediction_change": -0.07555055924273146
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1291395588876996,
+              "prediction_change": -0.08183317666128742
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.039855885192635145,
+              "prediction_change": -0.009522597099620903
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.260635429417466,
+              "prediction_change": 0.12448073776586766
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.2225294386974555,
+              "prediction_change": 0.11731019170277746
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.5020076323376976,
+              "prediction_change": 0.024395075860337734
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5710447431664774,
+              "prediction_change": -0.07555055924273146
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1291395588876996,
+              "prediction_change": -0.08183317666128742
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.039855885192635145,
+              "prediction_change": -0.009522597099620903
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.03659808521739521,
+            0.00745376751063689,
+            -0.07213408719426569,
+            0.008958859799661512,
+            0.02477278011754344,
+            0.047708840665048366,
+            0.17358007824373756,
+            -0.16371728198159138,
+            -0.04500322240718651,
+            0.31514539564427824,
+            -0.28662921568873845
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.856254115511487
+            },
+            {
+              "parameter": "V",
+              "value": 20.149632319694106
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.1164873582788206
+            },
+            {
+              "parameter": "SIGMA_ADD",
+              "value": 0.05044995552472178
+            },
+            {
+              "parameter": "SIGMA_PROP",
+              "value": 0.10250821750091911
+            },
+            {
+              "parameter": "omega_log_cholesky_0_0",
+              "value": 0.09901064322312249
+            },
+            {
+              "parameter": "omega_log_cholesky_1_0",
+              "value": 0.06510728453229381
+            },
+            {
+              "parameter": "omega_log_cholesky_1_1",
+              "value": 0.1068816446988553
+            },
+            {
+              "parameter": "omega_log_cholesky_2_0",
+              "value": -0.014160694484723697
+            },
+            {
+              "parameter": "omega_log_cholesky_2_1",
+              "value": 0.07045705436353729
+            },
+            {
+              "parameter": "omega_log_cholesky_2_2",
+              "value": 0.19153162431161813
+            }
+          ],
+          "population_objective": 1.7269341186714078,
+          "objective_change": -0.6580439094799746,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.0156794793986936,
+              "prediction_change": -0.12047521225290492
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.9851375798839537,
+              "prediction_change": -0.12008166711072432
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4425977192378547,
+              "prediction_change": -0.03501483723950516
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.716844448032326,
+              "prediction_change": 0.07024914562311713
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2948050947343046,
+              "prediction_change": 0.08383235918531762
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06062046204076667,
+              "prediction_change": 0.01124197974851062
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.0156794793986936,
+              "prediction_change": -0.12047521225290492
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.9851375798839537,
+              "prediction_change": -0.12008166711072432
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4425977192378547,
+              "prediction_change": -0.03501483723950516
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.716844448032326,
+              "prediction_change": 0.07024914562311713
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2948050947343046,
+              "prediction_change": 0.08383235918531762
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06062046204076667,
+              "prediction_change": 0.01124197974851062
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}
