@@ -54,7 +54,9 @@
 
 use crate::{CoordinateLayout, ParameterBlockKind};
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{solve_cholesky, MixtureModeCache, SubjectModeCache};
+#[cfg(test)]
+use mantra_engine::solve_cholesky;
+use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
@@ -68,13 +70,16 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result};
 
-use crate::rbfgs::{assemble_metric, riemannian_inner_product};
-use crate::run_context::FitRunContext;
+use crate::rbfgs::assemble_metric;
+#[cfg(test)]
+use crate::rbfgs::riemannian_inner_product;
+use crate::run_context::{FitRunContext, Trial};
+use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
 use crate::{
     apply_coordinates, read_coordinates, record_damped_closure_subjects,
     record_failed_closure_subjects, record_sensitivity, record_unconverged_closure_subjects,
-    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, IterationRejectionReason,
-    JointCoordinates, OptimizerKind, SensitivityRecord,
+    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, JointCoordinates,
+    OptimizerKind, SensitivityRecord,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -531,6 +536,10 @@ fn solve_boundary_intersection_with(
 /// against any metric given by its inner product and its inverse action is
 /// [`steihaug_toint_tcg_with`] (issue #21's joint step uses a block-Jacobi metric on
 /// `[theta; eta_1; ...; eta_N]` that is never assembled).
+///
+/// Every fitter now reaches the solve through `trust_region::run_trust_region` or
+/// [`steihaug_toint_tcg_with`]; this dense entry point is what the reference-oracle tests call.
+#[cfg(test)]
 pub(crate) fn steihaug_toint_tcg(
     g_metric: &[Vec<f64>],
     lower: &[Vec<f64>],
@@ -879,6 +888,235 @@ fn mask_cross_blocks(
 /// `FullImplicitClosure` reproduces every prior release's dense behavior exactly;
 /// `ImplicitAdjoint` uses the matrix-free joint Hessian-vector operator instead (see
 /// [`full_gradient_and_hessian_action`]).
+/// The default RTR fit as a trust-region problem: the exact implicit-function-theorem Hessian
+/// (dense, or matrix-free under the adjoint backend) under the Fisher information metric.
+struct RtrProblem<'a> {
+    run: FitRunContext<'a>,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+    /// The caller's policy with the curvature `RtrCurvature::Adaptive` currently builds from; mode
+    /// searches, the objective and everything after the fit see the caller's policy.
+    curvature_policy: RuntimePolicy,
+    adaptive_curvature: bool,
+    curvature_monitor: CheapCurvatureMonitor,
+    curvature_switched_at: Option<usize>,
+    verify_modes: bool,
+    mask_cross_block_curvature: bool,
+    gradient: Vec<f64>,
+    hessian_action: RtrHessianAction,
+    metric: Vec<Vec<f64>>,
+    metric_factor: Vec<Vec<f64>>,
+}
+
+struct RtrCandidate {
+    trial: Trial,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+}
+
+/// A borrowed [`RtrHessianAction`] as an operator.
+struct BorrowedHessianAction<'a>(&'a RtrHessianAction);
+
+impl MatrixFreeOperator for BorrowedHessianAction<'_> {
+    fn dimension(&self) -> usize {
+        self.0.dimension()
+    }
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        self.0.apply(v)
+    }
+}
+
+impl<'a> RtrProblem<'a> {
+    fn start(
+        run: FitRunContext<'a>,
+        curvature_policy: RuntimePolicy,
+        adaptive_curvature: bool,
+        verify_modes: bool,
+        mask_cross_block_curvature: bool,
+    ) -> Result<Self> {
+        let coordinates = read_coordinates(&run.model)?;
+        let point = coordinates.to_vec();
+        let mut problem = Self {
+            run,
+            coordinates,
+            point,
+            curvature_policy,
+            adaptive_curvature,
+            curvature_monitor: CheapCurvatureMonitor::default(),
+            curvature_switched_at: None,
+            verify_modes,
+            mask_cross_block_curvature,
+            gradient: Vec::new(),
+            hessian_action: RtrHessianAction::Dense(Vec::new()),
+            metric: Vec::new(),
+            metric_factor: Vec::new(),
+        };
+        (problem.gradient, problem.hessian_action) = problem.derivatives()?;
+        problem.refresh_metric()?;
+        Ok(problem)
+    }
+
+    /// The gradient and Hessian action at the current accepted point, under the current curvature
+    /// policy. Issue #142: when the predictor is on, the point's mode sensitivities come out of
+    /// the same closure evaluation and are recorded as the base the next candidate predicts from.
+    fn derivatives(&mut self) -> Result<(Vec<f64>, RtrHessianAction)> {
+        let run = &mut self.run;
+        let (gradient, hessian_action) = if run.policy.eta_predictor != EtaPredictorMode::Off {
+            let (grad, hess, sensitivities) = full_gradient_and_hessian_with_sensitivities(
+                &run.model,
+                &run.active_population,
+                &self.curvature_policy,
+                &self.coordinates,
+                Some(&run.cache),
+                Some(&run.mixture_cache),
+            )?;
+            record_sensitivity(
+                sensitivities,
+                self.coordinates.to_theta_order_vec(),
+                self.coordinates.weights().len(),
+                &mut run.cache,
+                &mut run.mixture_cache,
+            );
+            (grad, RtrHessianAction::Dense(hess))
+        } else {
+            self.exact_backend_derivatives()?
+        };
+        Ok((gradient, self.masked(hessian_action)?))
+    }
+
+    fn exact_backend_derivatives(&self) -> Result<(Vec<f64>, RtrHessianAction)> {
+        let run = &self.run;
+        full_gradient_and_hessian_action(
+            &run.model,
+            &run.active_population,
+            &self.curvature_policy,
+            &self.coordinates,
+            Some(&run.cache),
+            Some(&run.mixture_cache),
+        )
+    }
+
+    fn masked(&self, hessian_action: RtrHessianAction) -> Result<RtrHessianAction> {
+        if self.mask_cross_block_curvature {
+            mask_cross_blocks(hessian_action, &self.coordinates)
+        } else {
+            Ok(hessian_action)
+        }
+    }
+
+    fn refresh_metric(&mut self) -> Result<()> {
+        let run = &self.run;
+        (self.metric, self.metric_factor) = assemble_metric(
+            &run.model,
+            &run.active_population,
+            run.policy,
+            run.config,
+            Some(&run.cache),
+            Some(&run.evaluation),
+        )?;
+        Ok(())
+    }
+}
+
+impl TrustRegionProblem for RtrProblem<'_> {
+    type Candidate = RtrCandidate;
+
+    fn point(&self) -> &[f64] {
+        &self.point
+    }
+    fn objective(&self) -> f64 {
+        self.run.objective
+    }
+    fn gradient(&self) -> &[f64] {
+        &self.gradient
+    }
+    fn metric(&self) -> &[Vec<f64>] {
+        &self.metric
+    }
+    fn metric_factor(&self) -> &[Vec<f64>] {
+        &self.metric_factor
+    }
+    fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
+        Box::new(BorrowedHessianAction(&self.hessian_action))
+    }
+    fn reuse_hessian_products(&self) -> bool {
+        self.hessian_action.apply_is_expensive()
+    }
+
+    fn evaluate(&mut self, mut point: Vec<f64>) -> Result<RtrCandidate> {
+        crate::canonicalize_fixed_coordinates(&self.run.model, &mut point);
+        let coordinates = self.coordinates.with_vec(&point);
+        // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no
+        // serial backtracking sequence), so `AcceptedStep` and `AcceptedStepAndLineSearch` are
+        // behaviorally identical here — both predict this single candidate's seed from the last
+        // accepted base. Issue #175: the trailing mixture-weight block is stripped before the
+        // per-class `mixture_cache` lookups — each class's recorded sensitivity has no weight
+        // column (`record_sensitivity`'s identical `weight_len` stripping), so a full
+        // `d+w`-length target would never match. A no-op outside `MixtureWeights::Fit`.
+        let target_theta = (self.run.policy.eta_predictor != EtaPredictorMode::Off).then(|| {
+            let theta = coordinates.to_theta_order_vec();
+            let w = coordinates.weights().len();
+            theta[..theta.len() - w].to_vec()
+        });
+        let trial = self.run.try_trial(&coordinates, target_theta.as_deref())?;
+        Ok(RtrCandidate {
+            trial,
+            coordinates,
+            point,
+        })
+    }
+    fn actual_reduction(&self, candidate: &RtrCandidate) -> Option<f64> {
+        self.run
+            .reduction_on_surviving_subjects(&candidate.trial.evaluation)
+    }
+    fn commit(&mut self, candidate: RtrCandidate, iteration: usize) -> Result<()> {
+        let step_taken: Vec<f64> = candidate
+            .point
+            .iter()
+            .zip(&self.point)
+            .map(|(new, old)| new - old)
+            .collect();
+        self.run.model = candidate.trial.model;
+        self.coordinates = candidate.coordinates;
+        self.point = candidate.point;
+        self.run.objective = candidate.trial.objective;
+        self.run.evaluation = candidate.trial.evaluation;
+        self.run.cache.record_from_population(&self.run.evaluation);
+        if self.verify_modes {
+            self.run.cache.set_verified_modes(&self.run.evaluation);
+        }
+        self.run.record_current_failures_and_refresh_population();
+
+        let (mut next_grad, mut next_hessian_action) = self.derivatives()?;
+        // The cheap curvature is judged by the gradient change it predicted for the step just taken.
+        if self.adaptive_curvature && self.curvature_switched_at.is_none() {
+            let mut switch_to_exact = false;
+            if let (RtrHessianAction::Dense(h_old), RtrHessianAction::Dense(h_new)) =
+                (&self.hessian_action, &next_hessian_action)
+            {
+                let mismatch =
+                    gradient_change_mismatch(h_old, h_new, &step_taken, &self.gradient, &next_grad);
+                switch_to_exact = self.curvature_monitor.observe(mismatch);
+            }
+            if switch_to_exact {
+                self.curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
+                self.curvature_switched_at = Some(iteration);
+                let (exact_grad, exact_action) = self.exact_backend_derivatives()?;
+                next_grad = exact_grad;
+                next_hessian_action = self.masked(exact_action)?;
+            }
+        }
+        self.gradient = next_grad;
+        self.hessian_action = next_hessian_action;
+        self.refresh_metric()?;
+        self.run.cache.clear_verified_modes();
+        Ok(())
+    }
+    fn record(&mut self, entry: FitIteration) {
+        self.run.push(entry);
+    }
+}
+
 fn fit_rtr_with_hessian_action(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -888,11 +1126,6 @@ fn fit_rtr_with_hessian_action(
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     crate::validate_rtr_curvature_policy(OptimizerKind::Rtr, initial, policy)?;
-    let mut run = FitRunContext::start(initial, population, policy, config)?;
-    let mut coordinates = read_coordinates(&run.model)?;
-    let mut x_k = coordinates.to_vec();
-    let d = x_k.len();
-
     // Issue #256 gate A: `RtrCurvature::Adaptive` builds the trust-region Hessian from the closure without the
     // `0.5 log det H_i` curvature until it keeps mispredicting the gradient change, then switches to the exact one
     // for the rest of the fit. The switch lives on this private policy copy, so mode searches, the objective and
@@ -902,9 +1135,6 @@ fn fit_rtr_with_hessian_action(
     if adaptive_curvature {
         curvature_policy.logdet_hessian = LogDetHessianModel::Excluded;
     }
-    let mut curvature_monitor = CheapCurvatureMonitor::default();
-    let mut curvature_switched_at: Option<usize> = None;
-
     // Issue #256: at each accepted point the closure and the metric blocks need that point's conditional modes, which the trial
     // evaluation just converged. Inside this scope they take the modes as given instead of re-running a search whose first
     // solve would only find that out (and the Omega and residual metrics share their linearization). The scope covers
@@ -916,379 +1146,16 @@ fn fit_rtr_with_hessian_action(
     // so there the evaluated and the closure model agree bit for bit.
     let verify_modes = initial.population_mixture.is_none();
 
-    // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
-    // iteration's trust-region candidate below — see the identical pattern/rationale in
-    // `run_descent`/`bfgs.rs`.
-    let (mut grad_coords, mut hessian_action) = if policy.eta_predictor != EtaPredictorMode::Off {
-        let (grad, hess, sensitivities) = full_gradient_and_hessian_with_sensitivities(
-            &run.model,
-            &run.active_population,
-            &curvature_policy,
-            &coordinates,
-            Some(&run.cache),
-            Some(&run.mixture_cache),
-        )?;
-        record_sensitivity(
-            sensitivities,
-            coordinates.to_theta_order_vec(),
-            coordinates.weights().len(),
-            &mut run.cache,
-            &mut run.mixture_cache,
-        );
-        (grad, RtrHessianAction::Dense(hess))
-    } else {
-        full_gradient_and_hessian_action(
-            &run.model,
-            &run.active_population,
-            &curvature_policy,
-            &coordinates,
-            Some(&run.cache),
-            Some(&run.mixture_cache),
-        )?
-    };
-    if mask_cross_block_curvature {
-        hessian_action = mask_cross_blocks(hessian_action, &coordinates)?;
-    }
-
-    let (mut g_k, mut lower_k) = assemble_metric(
-        &run.model,
-        &run.active_population,
-        policy,
-        config,
-        Some(&run.cache),
-        Some(&run.evaluation),
+    let mut problem = RtrProblem::start(
+        FitRunContext::start(initial, population, policy, config)?,
+        curvature_policy,
+        adaptive_curvature,
+        verify_modes,
+        mask_cross_block_curvature,
     )?;
-    let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
-    let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
-        .abs()
-        .sqrt();
-
-    let mut delta = config.initial_step.max(1.0);
-    let delta_max = 100.0;
-    let delta_min = 1e-12;
-    let mut delta_before_stall = delta;
-    let mut resets_since_last_accept = 0usize;
-
-    let mut converged = grad_norm < config.gradient_tolerance;
-
-    for iteration in 0..config.max_iterations {
-        if converged {
-            run.push(FitIteration {
-                iteration,
-                objective: run.objective,
-                gradient_norm: grad_norm,
-                step: 0.0,
-                trust_region_radius: Some(delta),
-                rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
-                used_curvature_fallback: None,
-                rejection_detail: None,
-                ..Default::default()
-            });
-            break;
-        }
-
-        let radius_this_iteration = delta;
-
-        // Steihaug-Toint tCG stopping tolerance
-        let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-
-        // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be trusted
-        // as this iteration's Newton model before solving the tCG subproblem.
-        let grad_norm_sq = grad_norm * grad_norm;
-        let h_grad = hessian_action.apply(&grad_riemann)?;
-        let chi = curvature_disagreement_ratio_from_product(&grad_riemann, grad_norm_sq, &h_grad);
-        let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
-        // Issue #254: with a matrix-free action every `apply` is a set of ODE solves, so the
-        // product above seeds tCG's first iteration (its p_0 is -grad_riemann) and tCG returns
-        // H_euc * eta from the products it formed, instead of one more solve for the predicted
-        // reduction. A dense action keeps its own (free) matrix-vector products unchanged.
-        let reuse_products = hessian_action.apply_is_expensive();
-
-        let (eta, hit_boundary, tcg_h_eta) = if used_curvature_fallback {
-            // kappa_grad = chi * grad_norm_sq recovers the Rayleigh-quotient numerator without
-            // repeating curvature_disagreement_ratio's matvec.
-            let kappa_grad = chi * grad_norm_sq;
-            let (eta, hit_boundary) =
-                cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
-            (eta, hit_boundary, None)
-        } else {
-            let (eta, hit_boundary, h_eta) = steihaug_toint_tcg_tracked(
-                &|a, b| riemannian_inner_product(&g_k, a, b),
-                &|v| solve_cholesky(&lower_k, v),
-                &grad_coords,
-                &hessian_action,
-                delta,
-                cg_tol,
-                reuse_products.then_some(h_grad.as_slice()),
-            )?;
-            (eta, hit_boundary, reuse_products.then_some(h_eta))
-        };
-
-        let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
-
-        // Predicted reduction: m(0) - m(eta) = -g_euc^T eta - 1/2 eta^T H_euc eta
-        let h_eta = match tcg_h_eta {
-            Some(h_eta) => h_eta,
-            None => hessian_action.apply(&eta)?,
-        };
-        let g_dot_eta: f64 = (0..d).map(|i| grad_coords[i] * eta[i]).sum();
-        let eta_h_eta: f64 = (0..d).map(|i| eta[i] * h_eta[i]).sum();
-        let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
-
-        // Retraction to product manifold
-        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
-        crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-        let candidate_coords = coordinates.with_vec(&candidate_x);
-
-        // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no
-        // serial backtracking sequence), so `AcceptedStep` and `AcceptedStepAndLineSearch` are
-        // behaviorally identical here — both predict this single candidate's seed from the last
-        // accepted base recorded above/at the previous accept-commit. There is no separate
-        // "line-search continuation" scope to distinguish for a trust-region method.
-        // Issue #175: strip the trailing mixture-weight block before handing this to
-        // `evaluate_population_with_predicted_seed`'s per-class `mixture_cache` lookups — each
-        // class's own recorded sensitivity has no weight column (`record_sensitivity`'s identical
-        // `weight_len` stripping), so a full `d+w`-length `target_theta` would never match. A
-        // no-op outside `MixtureWeights::Fit` (`weights` is always empty there) and harmless for
-        // `cache`'s own (non-mixture) predictor state, which is never recorded for a mixture plan.
-        let target_theta = (policy.eta_predictor != EtaPredictorMode::Off).then(|| {
-            let theta = candidate_coords.to_theta_order_vec();
-            let w = candidate_coords.weights().len();
-            theta[..theta.len() - w].to_vec()
-        });
-        let eval_trial = run.try_trial(&candidate_coords, target_theta.as_deref());
-
-        let mut step_accepted = false;
-        let mut actual_reduction = 0.0;
-        let mut rho: Option<f64> = None;
-        let mut rejection_reason: Option<IterationRejectionReason> = None;
-        let mut rejection_detail: Option<String> = None;
-
-        match eval_trial {
-            Ok(candidate) => {
-                let cand_eval = &candidate.evaluation;
-                let current_set: std::collections::BTreeSet<_> =
-                    run.evaluation.subjects.iter().map(|s| &s.subject).collect();
-                let cand_map: std::collections::BTreeMap<_, _> = cand_eval
-                    .subjects
-                    .iter()
-                    .map(|s| (&s.subject, s.laplace_nll))
-                    .collect();
-
-                let mut all_survived = true;
-                for curr_subj in &current_set {
-                    if !cand_map.contains_key(curr_subj) {
-                        all_survived = false;
-                        break;
-                    }
-                }
-
-                if all_survived {
-                    let curr_common_obj: f64 =
-                        run.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
-                    let cand_common_obj: f64 =
-                        current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
-                    actual_reduction = curr_common_obj - cand_common_obj;
-
-                    let computed_rho = if pred_reduction.abs() > 1e-14 {
-                        actual_reduction / pred_reduction
-                    } else if actual_reduction > 0.0 {
-                        1.0
-                    } else {
-                        0.0
-                    };
-                    rho = Some(computed_rho);
-
-                    // Step acceptance test
-                    if computed_rho > 1e-4 {
-                        step_accepted = true;
-                        let step_taken: Vec<f64> = candidate_x
-                            .iter()
-                            .zip(&x_k)
-                            .map(|(new, old)| new - old)
-                            .collect();
-                        run.model = candidate.model;
-                        coordinates = candidate_coords;
-                        x_k = candidate_x;
-                        run.objective = candidate.objective;
-                        run.evaluation = candidate.evaluation;
-                        run.cache.record_from_population(&run.evaluation);
-                        if verify_modes {
-                            run.cache.set_verified_modes(&run.evaluation);
-                        }
-                        run.record_current_failures_and_refresh_population();
-
-                        // Re-evaluate derivatives at new iterate. Issue #142: `coordinates` is the
-                        // newly accepted base — when the predictor is on, record its sensitivity
-                        // for the *next* outer iteration's trust-region candidate, same as the
-                        // pre-loop computation above.
-                        let (next_grad, next_hessian_action) =
-                            if policy.eta_predictor != EtaPredictorMode::Off {
-                                let (grad, hess, sensitivities) =
-                                    full_gradient_and_hessian_with_sensitivities(
-                                        &run.model,
-                                        &run.active_population,
-                                        &curvature_policy,
-                                        &coordinates,
-                                        Some(&run.cache),
-                                        Some(&run.mixture_cache),
-                                    )?;
-                                record_sensitivity(
-                                    sensitivities,
-                                    coordinates.to_theta_order_vec(),
-                                    coordinates.weights().len(),
-                                    &mut run.cache,
-                                    &mut run.mixture_cache,
-                                );
-                                (grad, RtrHessianAction::Dense(hess))
-                            } else {
-                                full_gradient_and_hessian_action(
-                                    &run.model,
-                                    &run.active_population,
-                                    &curvature_policy,
-                                    &coordinates,
-                                    Some(&run.cache),
-                                    Some(&run.mixture_cache),
-                                )?
-                            };
-                        let mut next_grad = next_grad;
-                        let mut next_hessian_action = if mask_cross_block_curvature {
-                            mask_cross_blocks(next_hessian_action, &coordinates)?
-                        } else {
-                            next_hessian_action
-                        };
-                        // The cheap curvature is judged by the gradient change it predicted for the step just taken.
-                        if adaptive_curvature && curvature_switched_at.is_none() {
-                            let mut switch_to_exact = false;
-                            if let (
-                                RtrHessianAction::Dense(h_old),
-                                RtrHessianAction::Dense(h_new),
-                            ) = (&hessian_action, &next_hessian_action)
-                            {
-                                let mismatch = gradient_change_mismatch(
-                                    h_old,
-                                    h_new,
-                                    &step_taken,
-                                    &grad_coords,
-                                    &next_grad,
-                                );
-                                switch_to_exact = curvature_monitor.observe(mismatch);
-                            }
-                            if switch_to_exact {
-                                curvature_policy.logdet_hessian = LogDetHessianModel::Exact;
-                                curvature_switched_at = Some(iteration);
-                                let (exact_grad, exact_action) = full_gradient_and_hessian_action(
-                                    &run.model,
-                                    &run.active_population,
-                                    &curvature_policy,
-                                    &coordinates,
-                                    Some(&run.cache),
-                                    Some(&run.mixture_cache),
-                                )?;
-                                next_grad = exact_grad;
-                                next_hessian_action = if mask_cross_block_curvature {
-                                    mask_cross_blocks(exact_action, &coordinates)?
-                                } else {
-                                    exact_action
-                                };
-                            }
-                        }
-                        let (next_g, next_lower) = assemble_metric(
-                            &run.model,
-                            &run.active_population,
-                            policy,
-                            config,
-                            Some(&run.cache),
-                            Some(&run.evaluation),
-                        )?;
-                        run.cache.clear_verified_modes();
-                        let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
-                        let next_grad_norm =
-                            riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
-                                .abs()
-                                .sqrt();
-
-                        grad_coords = next_grad;
-                        hessian_action = next_hessian_action;
-                        g_k = next_g;
-                        lower_k = next_lower;
-                        grad_riemann = next_grad_riem;
-                        grad_norm = next_grad_norm;
-                    } else {
-                        rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
-                    }
-                } else {
-                    // Dropped working subjects: reject step
-                    rejection_reason = Some(IterationRejectionReason::SubjectEvaluationDropout);
-                }
-            }
-            Err(error) => {
-                // Evaluation failure: reject step
-                rejection_detail = Some(crate::rejection_detail(&error));
-                rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
-            }
-        }
-
-        let radius_update = update_trust_region_radius(
-            delta,
-            delta_before_stall,
-            resets_since_last_accept,
-            rho,
-            hit_boundary,
-            step_norm,
-            step_accepted,
-            delta_min,
-            delta_max,
-        );
-        delta = radius_update.delta;
-        resets_since_last_accept = radius_update.resets_since_last_accept;
-        if step_accepted {
-            delta_before_stall = delta;
-        }
-        if radius_update.collapsed {
-            rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
-        }
-
-        run.push(FitIteration {
-            iteration,
-            objective: run.objective,
-            gradient_norm: grad_norm,
-            step: if step_accepted { step_norm } else { 0.0 },
-            trust_region_radius: Some(radius_this_iteration),
-            rejection_reason: if step_accepted {
-                None
-            } else {
-                rejection_reason
-            },
-            used_curvature_fallback: Some(used_curvature_fallback),
-            rejection_detail: if step_accepted {
-                None
-            } else {
-                rejection_detail
-            },
-            ..Default::default()
-        });
-
-        if grad_norm < config.gradient_tolerance {
-            converged = true;
-            break;
-        }
-
-        if rtr_plateau_converged(
-            step_accepted,
-            actual_reduction,
-            step_norm,
-            grad_norm,
-            config,
-        ) {
-            converged = true;
-            break;
-        }
-
-        if radius_update.collapsed {
-            break;
-        }
-    }
+    let converged = run_trust_region(&mut problem, config, PlateauRule::AbsoluteWithStepGate)?;
+    let curvature_switched_at = problem.curvature_switched_at;
+    let run = problem.run;
 
     let mut result = run.finish(
         (

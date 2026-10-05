@@ -213,6 +213,35 @@ impl<'a> FitRunContext<'a> {
         (current, candidate)
     }
 
+    /// The objective decrease a candidate achieves over the subjects the current evaluation holds,
+    /// or `None` when one of them did not evaluate in the candidate: a subject dropping out is not
+    /// an improvement, and the step is rejected.
+    pub(crate) fn reduction_on_surviving_subjects(
+        &self,
+        candidate: &PopulationEvaluation,
+    ) -> Option<f64> {
+        let current_set: BTreeSet<_> = self
+            .evaluation
+            .subjects
+            .iter()
+            .map(|s| &s.subject)
+            .collect();
+        let candidate_map: BTreeMap<_, _> = candidate
+            .subjects
+            .iter()
+            .map(|s| (&s.subject, s.laplace_nll))
+            .collect();
+        if !current_set.iter().all(|s| candidate_map.contains_key(s)) {
+            return None;
+        }
+        let current: f64 = self.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
+        let candidate: f64 = current_set
+            .iter()
+            .map(|s| candidate_map.get(s).unwrap())
+            .sum();
+        Some(current - candidate)
+    }
+
     /// Keeps the subjects that failed in an accepted evaluation in the report, and drops them from
     /// the population later trials run on when captured failures are not retried.
     pub(crate) fn record_failures_and_refresh_population(

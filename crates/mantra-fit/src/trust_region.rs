@@ -22,8 +22,6 @@ use mantra_types::Result;
 /// When an accepted step that barely moved the objective ends the fit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlateauRule {
-    // The fitters on this rule (occasion, intrinsic, RTR) move onto the controller next.
-    #[allow(dead_code)]
     /// [`rtr_plateau_converged`]: an absolute objective change below `objective_tolerance`, a
     /// step shorter than `1e-5`, and a gradient inside the plateau bound (issue #246).
     AbsoluteWithStepGate,

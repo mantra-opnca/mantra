@@ -37,7 +37,6 @@ use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware_with_cache, OccasionPopulationEvaluation,
     OccasionPopulationSettings, OccasionPopulationTreatment, OccasionSubjectModeCache,
 };
-use mantra_engine::solve_cholesky;
 use mantra_information::{
     occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
     population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
@@ -48,15 +47,11 @@ use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::rbfgs::riemannian_inner_product;
-use crate::rtr::{
-    cauchy_point_fallback, curvature_disagreement_ratio, rtr_plateau_converged, steihaug_toint_tcg,
-    update_trust_region_radius, DenseHessianAction, CURVATURE_DISAGREEMENT_CEILING,
-};
+use crate::rtr::DenseHessianAction;
+use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
-    read_coordinates, FitConfig, FitIteration, FixedEffectMetric, IterationRejectionReason,
-    JointCoordinates,
+    read_coordinates, FitConfig, FitIteration, FixedEffectMetric, JointCoordinates,
 };
 
 /// The block-diagonal `[fixed; omega; pi; rho; residual]` expected-information metric for an
@@ -462,6 +457,236 @@ fn predicted_cache(
     predicted
 }
 
+/// The occasion-aware fit as a trust-region problem: the exact conditional-term Hessian plus an
+/// SR1 estimate of the log-determinant curvature, under the block-diagonal expected-information
+/// metric.
+struct OccasionProblem<'a> {
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    config: &'a OccasionFitConfig,
+    closure_policy: RuntimePolicy,
+    closure_settings: OccasionClosureSettings,
+    use_cache: bool,
+    counters: OccasionFitCounters,
+    cache: OccasionSubjectModeCache,
+    model: ExecutableModelPlan,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+    objective: f64,
+    evaluation: OccasionPopulationEvaluation,
+    derivatives: Derivatives,
+    logdet_curvature: Vec<Vec<f64>>,
+    metric: Vec<Vec<f64>>,
+    metric_factor: Vec<Vec<f64>>,
+    trace: Vec<FitIteration>,
+}
+
+struct OccasionCandidate {
+    model: ExecutableModelPlan,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+    objective: f64,
+    evaluation: OccasionPopulationEvaluation,
+}
+
+/// A dense Hessian the action owns (the model Hessian here is a sum built per iteration).
+struct OwnedDenseHessian(Vec<Vec<f64>>);
+
+impl MatrixFreeOperator for OwnedDenseHessian {
+    fn dimension(&self) -> usize {
+        self.0.len()
+    }
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        DenseHessianAction { h_euc: &self.0 }.apply(v)
+    }
+}
+
+impl<'a> OccasionProblem<'a> {
+    fn start(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a OccasionFitConfig,
+        closure_policy: RuntimePolicy,
+        closure_settings: OccasionClosureSettings,
+        use_cache: bool,
+    ) -> Result<Self> {
+        let mut counters = OccasionFitCounters::default();
+        let mut cache = OccasionSubjectModeCache::new();
+        let model = initial.clone();
+        let coordinates = read_coordinates(&model)?;
+        let point = coordinates.to_vec();
+
+        let (objective, evaluation) =
+            objective_at(&model, population, policy, None, &mut counters)?;
+        if use_cache {
+            cache.record_from_evaluation(&evaluation);
+        }
+        let seeds = use_cache.then(|| cache.clone());
+        let (derivatives, closure) = derivatives_at(
+            &model,
+            population,
+            &closure_policy,
+            &closure_settings,
+            config.inner,
+            &coordinates,
+            seeds.as_ref(),
+            &mut counters,
+        )?;
+        if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
+            closure.record_modes(&mut cache);
+        }
+        let seeds_for_metric = use_cache.then(|| cache.clone());
+        let (metric, metric_factor) = assemble_occasion_metric(
+            &model,
+            population,
+            policy,
+            &config.fit,
+            seeds_for_metric.as_ref(),
+        )?;
+        let logdet_curvature = vec![vec![0.0; point.len()]; point.len()];
+        Ok(Self {
+            population,
+            policy,
+            config,
+            closure_policy,
+            closure_settings,
+            use_cache,
+            counters,
+            cache,
+            model,
+            coordinates,
+            point,
+            objective,
+            evaluation,
+            derivatives,
+            logdet_curvature,
+            metric,
+            metric_factor,
+            trace: Vec::new(),
+        })
+    }
+}
+
+impl TrustRegionProblem for OccasionProblem<'_> {
+    type Candidate = OccasionCandidate;
+
+    fn point(&self) -> &[f64] {
+        &self.point
+    }
+    fn objective(&self) -> f64 {
+        self.objective
+    }
+    fn gradient(&self) -> &[f64] {
+        &self.derivatives.gradient
+    }
+    fn metric(&self) -> &[Vec<f64>] {
+        &self.metric
+    }
+    fn metric_factor(&self) -> &[Vec<f64>] {
+        &self.metric_factor
+    }
+    fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
+        Box::new(OwnedDenseHessian(
+            self.derivatives
+                .hessian
+                .iter()
+                .zip(&self.logdet_curvature)
+                .map(|(hr, br)| hr.iter().zip(br).map(|(h, b)| h + b).collect())
+                .collect(),
+        ))
+    }
+
+    fn evaluate(&mut self, mut point: Vec<f64>) -> Result<OccasionCandidate> {
+        crate::canonicalize_fixed_coordinates(&self.model, &mut point);
+        let coordinates = self.coordinates.with_vec(&point);
+        let trial_cache = match self.config.inner {
+            OccasionInnerTreatment::ColdStart => None,
+            OccasionInnerTreatment::WarmStart => Some(self.cache.clone()),
+            OccasionInnerTreatment::WarmStartWithPredictor
+            | OccasionInnerTreatment::InexactInner { .. } => Some(predicted_cache(
+                &self.derivatives,
+                &self.coordinates,
+                &coordinates,
+                &self.cache,
+            )),
+        };
+        let model = apply_coordinates(&self.model, &coordinates)?;
+        let (objective, evaluation) = objective_at(
+            &model,
+            self.population,
+            self.policy,
+            trial_cache.as_ref(),
+            &mut self.counters,
+        )?;
+        Ok(OccasionCandidate {
+            model,
+            coordinates,
+            point,
+            objective,
+            evaluation,
+        })
+    }
+    fn actual_reduction(&self, candidate: &OccasionCandidate) -> Option<f64> {
+        Some(self.objective - candidate.objective)
+    }
+    fn commit(&mut self, candidate: OccasionCandidate, _iteration: usize) -> Result<()> {
+        self.model = candidate.model;
+        self.coordinates = candidate.coordinates;
+        let step_vec: Vec<f64> = candidate
+            .point
+            .iter()
+            .zip(&self.point)
+            .map(|(c, x)| c - x)
+            .collect();
+        self.point = candidate.point;
+        self.objective = candidate.objective;
+        self.evaluation = candidate.evaluation;
+        if self.use_cache {
+            self.cache.record_from_evaluation(&self.evaluation);
+        }
+        let seeds = self.use_cache.then(|| self.cache.clone());
+        let (next, closure) = derivatives_at(
+            &self.model,
+            self.population,
+            &self.closure_policy,
+            &self.closure_settings,
+            self.config.inner,
+            &self.coordinates,
+            seeds.as_ref(),
+            &mut self.counters,
+        )?;
+        if self.use_cache
+            && !matches!(
+                self.config.inner,
+                OccasionInnerTreatment::InexactInner { .. }
+            )
+        {
+            closure.record_modes(&mut self.cache);
+        }
+        let logdet_change: Vec<f64> = next
+            .logdet_gradient
+            .iter()
+            .zip(&self.derivatives.logdet_gradient)
+            .map(|(n, o)| n - o)
+            .collect();
+        sr1_update(&mut self.logdet_curvature, &step_vec, &logdet_change);
+        self.derivatives = next;
+        let seeds_for_metric = self.use_cache.then(|| self.cache.clone());
+        (self.metric, self.metric_factor) = assemble_occasion_metric(
+            &self.model,
+            self.population,
+            self.policy,
+            &self.config.fit,
+            seeds_for_metric.as_ref(),
+        )?;
+        Ok(())
+    }
+    fn record(&mut self, entry: FitIteration) {
+        self.trace.push(crate::run_context::stamped(entry));
+    }
+}
+
 /// Fits a model with an occasion-level random-effect block (see the module doc).
 pub fn fit_trust_region_occasion_experimental(
     initial: &ExecutableModelPlan,
@@ -503,258 +728,27 @@ pub fn fit_trust_region_occasion_experimental(
     let closure_settings = OccasionClosureSettings {
         logdet_gradient: config.logdet_gradient,
     };
-    let mut counters = OccasionFitCounters::default();
-    let mut cache = OccasionSubjectModeCache::new();
-    let cache_ref = |cache: &OccasionSubjectModeCache| -> Option<OccasionSubjectModeCache> {
-        use_cache.then(|| cache.clone())
-    };
-
-    let mut model = initial.clone();
-    let mut coordinates = read_coordinates(&model)?;
-    let mut x_k = coordinates.to_vec();
-
-    let (mut current_obj, mut current_eval) =
-        objective_at(&model, population, policy, None, &mut counters)?;
-    if use_cache {
-        cache.record_from_evaluation(&current_eval);
-    }
-    let seeds = cache_ref(&cache);
-    let (mut derivatives, closure) = derivatives_at(
-        &model,
+    let mut problem = OccasionProblem::start(
+        initial,
         population,
-        &closure_policy,
-        &closure_settings,
-        config.inner,
-        &coordinates,
-        seeds.as_ref(),
-        &mut counters,
+        policy,
+        config,
+        closure_policy,
+        closure_settings,
+        use_cache,
     )?;
-    if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
-        closure.record_modes(&mut cache);
-    }
-    let seeds_for_metric = cache_ref(&cache);
-    let (mut g_k, mut lower_k) =
-        assemble_occasion_metric(&model, population, policy, fit, seeds_for_metric.as_ref())?;
-    let mut grad_riemann = solve_cholesky(&lower_k, &derivatives.gradient)?;
-    let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
-        .abs()
-        .sqrt();
-
-    let mut logdet_curvature = vec![vec![0.0; x_k.len()]; x_k.len()];
-    let mut delta = fit.initial_step.max(1.0);
-    let delta_max = 100.0;
-    let delta_min = 1e-12;
-    let mut delta_before_stall = delta;
-    let mut resets_since_last_accept = 0usize;
-    let mut trace = Vec::with_capacity(fit.max_iterations);
-    let mut converged = grad_norm < fit.gradient_tolerance;
-
-    for iteration in 0..fit.max_iterations {
-        if converged {
-            trace.push(FitIteration {
-                evaluations: mantra_engine::eval_counts::take_delta(),
-                iteration,
-                objective: current_obj,
-                gradient_norm: grad_norm,
-                step: 0.0,
-                trust_region_radius: Some(delta),
-                rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
-                used_curvature_fallback: None,
-                rejection_detail: None,
-            });
-            break;
-        }
-        let radius_this_iteration = delta;
-        let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-        let h_model: Vec<Vec<f64>> = derivatives
-            .hessian
-            .iter()
-            .zip(&logdet_curvature)
-            .map(|(hr, br)| hr.iter().zip(br).map(|(h, b)| h + b).collect())
-            .collect();
-        let action = DenseHessianAction { h_euc: &h_model };
-        let grad_norm_sq = grad_norm * grad_norm;
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &action)?;
-        let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
-        let (eta, hit_boundary) = if used_curvature_fallback {
-            cauchy_point_fallback(&grad_riemann, grad_norm_sq, chi * grad_norm_sq, delta)
-        } else {
-            steihaug_toint_tcg(
-                &g_k,
-                &lower_k,
-                &derivatives.gradient,
-                &action,
-                delta,
-                cg_tol,
-            )?
-        };
-        let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
-        let h_eta = action.apply(&eta)?;
-        let g_dot_eta: f64 = derivatives
-            .gradient
-            .iter()
-            .zip(&eta)
-            .map(|(g, e)| g * e)
-            .sum();
-        let eta_h_eta: f64 = eta.iter().zip(&h_eta).map(|(e, h)| e * h).sum();
-        let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
-
-        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(x, e)| x + e).collect();
-        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
-        let candidate_coords = coordinates.with_vec(&candidate_x);
-        let trial_cache = match config.inner {
-            OccasionInnerTreatment::ColdStart => None,
-            OccasionInnerTreatment::WarmStart => Some(cache.clone()),
-            OccasionInnerTreatment::WarmStartWithPredictor
-            | OccasionInnerTreatment::InexactInner { .. } => Some(predicted_cache(
-                &derivatives,
-                &coordinates,
-                &candidate_coords,
-                &cache,
-            )),
-        };
-        let trial = apply_coordinates(&model, &candidate_coords).and_then(|candidate_model| {
-            let (objective, evaluation) = objective_at(
-                &candidate_model,
-                population,
-                policy,
-                trial_cache.as_ref(),
-                &mut counters,
-            )?;
-            Ok((candidate_model, objective, evaluation))
-        });
-
-        let mut step_accepted = false;
-        let mut actual_reduction = 0.0;
-        let mut rho: Option<f64> = None;
-        let mut rejection_reason = None;
-        let mut rejection_detail: Option<String> = None;
-        match trial {
-            Ok((candidate_model, candidate_obj, candidate_eval)) => {
-                actual_reduction = current_obj - candidate_obj;
-                let computed_rho = if pred_reduction.abs() > 1e-14 {
-                    actual_reduction / pred_reduction
-                } else if actual_reduction > 0.0 {
-                    1.0
-                } else {
-                    0.0
-                };
-                rho = Some(computed_rho);
-                if computed_rho > 1e-4 {
-                    step_accepted = true;
-                    model = candidate_model;
-                    coordinates = candidate_coords;
-                    let step_vec: Vec<f64> =
-                        candidate_x.iter().zip(&x_k).map(|(c, x)| c - x).collect();
-                    x_k = candidate_x;
-                    current_obj = candidate_obj;
-                    current_eval = candidate_eval;
-                    if use_cache {
-                        cache.record_from_evaluation(&current_eval);
-                    }
-                    let seeds = cache_ref(&cache);
-                    let (next, closure) = derivatives_at(
-                        &model,
-                        population,
-                        &closure_policy,
-                        &closure_settings,
-                        config.inner,
-                        &coordinates,
-                        seeds.as_ref(),
-                        &mut counters,
-                    )?;
-                    if use_cache
-                        && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. })
-                    {
-                        closure.record_modes(&mut cache);
-                    }
-                    let logdet_change: Vec<f64> = next
-                        .logdet_gradient
-                        .iter()
-                        .zip(&derivatives.logdet_gradient)
-                        .map(|(n, o)| n - o)
-                        .collect();
-                    sr1_update(&mut logdet_curvature, &step_vec, &logdet_change);
-                    derivatives = next;
-                    let seeds_for_metric = cache_ref(&cache);
-                    let (next_g, next_lower) = assemble_occasion_metric(
-                        &model,
-                        population,
-                        policy,
-                        fit,
-                        seeds_for_metric.as_ref(),
-                    )?;
-                    let next_grad_riemann = solve_cholesky(&next_lower, &derivatives.gradient)?;
-                    grad_norm =
-                        riemannian_inner_product(&next_g, &next_grad_riemann, &next_grad_riemann)
-                            .abs()
-                            .sqrt();
-                    g_k = next_g;
-                    lower_k = next_lower;
-                    grad_riemann = next_grad_riemann;
-                } else {
-                    rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
-                }
-            }
-            Err(error) => {
-                rejection_detail = Some(crate::rejection_detail(&error));
-                rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
-            }
-        }
-
-        let radius_update = update_trust_region_radius(
-            delta,
-            delta_before_stall,
-            resets_since_last_accept,
-            rho,
-            hit_boundary,
-            step_norm,
-            step_accepted,
-            delta_min,
-            delta_max,
-        );
-        delta = radius_update.delta;
-        resets_since_last_accept = radius_update.resets_since_last_accept;
-        if step_accepted {
-            delta_before_stall = delta;
-        }
-        if radius_update.collapsed {
-            rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
-        }
-        trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
-            iteration,
-            objective: current_obj,
-            gradient_norm: grad_norm,
-            step: if step_accepted { step_norm } else { 0.0 },
-            trust_region_radius: Some(radius_this_iteration),
-            rejection_reason: if step_accepted {
-                None
-            } else {
-                rejection_reason
-            },
-            used_curvature_fallback: Some(used_curvature_fallback),
-            rejection_detail: if step_accepted {
-                None
-            } else {
-                rejection_detail
-            },
-        });
-        if grad_norm < fit.gradient_tolerance {
-            converged = true;
-            break;
-        }
-        // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction
-        // rule with no step gate declared convergence at gradient norm ~0.1 against a 1e-3
-        // tolerance, stopping along the CL-Omega valley at start-dependent objectives).
-        if rtr_plateau_converged(step_accepted, actual_reduction, step_norm, grad_norm, fit) {
-            converged = true;
-            break;
-        }
-        if radius_update.collapsed {
-            break;
-        }
-    }
+    // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
+    // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
+    // stopping along the CL-Omega valley at start-dependent objectives).
+    let converged = run_trust_region(&mut problem, fit, PlateauRule::AbsoluteWithStepGate)?;
+    let OccasionProblem {
+        model,
+        objective: current_obj,
+        evaluation: current_eval,
+        counters,
+        trace,
+        ..
+    } = problem;
 
     let mut boundary_diagnostics = Vec::new();
     if current_eval.non_converged_subjects > 0 {

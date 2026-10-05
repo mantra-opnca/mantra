@@ -43,16 +43,13 @@ use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use crate::rbfgs::{assemble_metric, riemannian_inner_product};
-use crate::rtr::{
-    cauchy_point_fallback, curvature_disagreement_ratio, full_gradient_and_hessian,
-    rtr_plateau_converged, steihaug_toint_tcg, update_trust_region_radius,
-    CURVATURE_DISAGREEMENT_CEILING,
-};
-use crate::run_context::FitRunContext;
+use crate::rbfgs::assemble_metric;
+use crate::rtr::full_gradient_and_hessian;
+use crate::run_context::{FitRunContext, Trial};
+use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
 use crate::{
     apply_coordinates, read_coordinates, validate_eta_predictor_policy, FitConfig, FitIteration,
-    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
+    FitResult, JointCoordinates, OptimizerKind,
 };
 
 /// Central-difference step for differentiating `assemble_metric` (a distinct concern from
@@ -190,6 +187,124 @@ impl MatrixFreeOperator for IntrinsicHessianAction<'_> {
     }
 }
 
+/// The intrinsic-Hessian fit as a trust-region problem: [`crate::rtr::fit_rtr`]'s objective,
+/// gradient and metric, with the Hessian action corrected by the metric's connection.
+struct IntrinsicProblem<'a> {
+    run: FitRunContext<'a>,
+    coordinates: JointCoordinates,
+    point: Vec<f64>,
+    gradient: Vec<f64>,
+    h_euc: Vec<Vec<f64>>,
+    metric: Vec<Vec<f64>>,
+    metric_factor: Vec<Vec<f64>>,
+    /// The metric's coordinate derivatives, and the Riemannian gradient the correction acts on.
+    dg: Vec<Vec<Vec<f64>>>,
+    grad_riemann: Vec<f64>,
+}
+
+impl<'a> IntrinsicProblem<'a> {
+    fn start(run: FitRunContext<'a>) -> Result<Self> {
+        let coordinates = read_coordinates(&run.model)?;
+        let point = coordinates.to_vec();
+        let mut problem = Self {
+            run,
+            coordinates,
+            point,
+            gradient: Vec::new(),
+            h_euc: Vec::new(),
+            metric: Vec::new(),
+            metric_factor: Vec::new(),
+            dg: Vec::new(),
+            grad_riemann: Vec::new(),
+        };
+        problem.refresh_derivatives()?;
+        Ok(problem)
+    }
+
+    /// The gradient, Hessian, metric and metric derivatives at the current accepted point.
+    fn refresh_derivatives(&mut self) -> Result<()> {
+        let run = &self.run;
+        (self.gradient, self.h_euc) = full_gradient_and_hessian(
+            &run.model,
+            &run.active_population,
+            run.policy,
+            &self.coordinates,
+            Some(&run.cache),
+            None,
+        )?;
+        (self.metric, self.metric_factor) = assemble_metric(
+            &run.model,
+            &run.active_population,
+            run.policy,
+            run.config,
+            Some(&run.cache),
+            Some(&run.evaluation),
+        )?;
+        self.dg = numerical_metric_jacobian(
+            &run.model,
+            &run.active_population,
+            run.policy,
+            run.config,
+            &self.coordinates,
+            Some(&run.cache),
+        )?;
+        self.grad_riemann = solve_cholesky(&self.metric_factor, &self.gradient)?;
+        Ok(())
+    }
+}
+
+impl TrustRegionProblem for IntrinsicProblem<'_> {
+    type Candidate = (Trial, JointCoordinates, Vec<f64>);
+
+    fn point(&self) -> &[f64] {
+        &self.point
+    }
+    fn objective(&self) -> f64 {
+        self.run.objective
+    }
+    fn gradient(&self) -> &[f64] {
+        &self.gradient
+    }
+    fn metric(&self) -> &[Vec<f64>] {
+        &self.metric
+    }
+    fn metric_factor(&self) -> &[Vec<f64>] {
+        &self.metric_factor
+    }
+    fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
+        Box::new(IntrinsicHessianAction {
+            h_euc: &self.h_euc,
+            dg: &self.dg,
+            w: &self.grad_riemann,
+        })
+    }
+
+    fn evaluate(&mut self, mut point: Vec<f64>) -> Result<Self::Candidate> {
+        crate::canonicalize_fixed_coordinates(&self.run.model, &mut point);
+        let coordinates = self.coordinates.with_vec(&point);
+        let trial = self.run.try_trial(&coordinates, None)?;
+        Ok((trial, coordinates, point))
+    }
+    fn actual_reduction(&self, candidate: &Self::Candidate) -> Option<f64> {
+        self.run
+            .reduction_on_surviving_subjects(&candidate.0.evaluation)
+    }
+    fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
+        let (trial, coordinates, point) = candidate;
+        self.run.model = trial.model;
+        self.coordinates = coordinates;
+        self.point = point;
+        self.run.objective = trial.objective;
+        self.run.evaluation = trial.evaluation;
+        self.run.cache.record_from_population(&self.run.evaluation);
+        self.run.record_current_failures_and_refresh_population();
+        self.refresh_derivatives()
+    }
+    fn record(&mut self, entry: FitIteration) {
+        self.run.push(entry);
+    }
+}
+
 /// Fits the population model using Riemannian Trust-Region with the **intrinsic**
 /// (connection-corrected) Hessian in place of [`crate::rtr::fit_rtr`]'s retraction-pullback
 /// Hessian — otherwise identical: same metric assembly, same Steihaug-Toint tCG solver, same
@@ -237,252 +352,10 @@ pub fn fit_rtr_intrinsic_experimental(
         ));
     }
 
-    let mut run = FitRunContext::start(initial, population, policy, config)?;
-    let mut coordinates = read_coordinates(&run.model)?;
-    let mut x_k = coordinates.to_vec();
-    let d = x_k.len();
-
-    let (mut grad_coords, mut h_euc) = full_gradient_and_hessian(
-        &run.model,
-        &run.active_population,
-        policy,
-        &coordinates,
-        Some(&run.cache),
-        None,
-    )?;
-    let (mut g_k, mut lower_k) = assemble_metric(
-        &run.model,
-        &run.active_population,
-        policy,
-        config,
-        Some(&run.cache),
-        Some(&run.evaluation),
-    )?;
-    let mut dg = numerical_metric_jacobian(
-        &run.model,
-        &run.active_population,
-        policy,
-        config,
-        &coordinates,
-        Some(&run.cache),
-    )?;
-    let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
-    let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
-        .abs()
-        .sqrt();
-
-    let mut delta = config.initial_step.max(1.0);
-    let delta_max = 100.0;
-    let delta_min = 1e-12;
-    let mut delta_before_stall = delta;
-    let mut resets_since_last_accept = 0usize;
-
-    let mut converged = grad_norm < config.gradient_tolerance;
-
-    for iteration in 0..config.max_iterations {
-        if converged {
-            run.push(FitIteration {
-                iteration,
-                objective: run.objective,
-                gradient_norm: grad_norm,
-                step: 0.0,
-                trust_region_radius: Some(delta),
-                rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
-                used_curvature_fallback: None,
-                rejection_detail: None,
-                ..Default::default()
-            });
-            break;
-        }
-
-        let radius_this_iteration = delta;
-        let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-
-        let hessian_action = IntrinsicHessianAction {
-            h_euc: &h_euc,
-            dg: &dg,
-            w: &grad_riemann,
-        };
-
-        let grad_norm_sq = grad_norm * grad_norm;
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action)?;
-        let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
-
-        let (eta, hit_boundary) = if used_curvature_fallback {
-            let kappa_grad = chi * grad_norm_sq;
-            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta)
-        } else {
-            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hessian_action, delta, cg_tol)?
-        };
-
-        let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
-
-        let h_eta = hessian_action.apply(&eta)?;
-        let g_dot_eta: f64 = (0..d).map(|i| grad_coords[i] * eta[i]).sum();
-        let eta_h_eta: f64 = (0..d).map(|i| eta[i] * h_eta[i]).sum();
-        let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
-
-        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
-        crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-        let candidate_coords = coordinates.with_vec(&candidate_x);
-
-        let eval_trial = run.try_trial(&candidate_coords, None);
-
-        let mut step_accepted = false;
-        let mut actual_reduction = 0.0;
-        let mut rho: Option<f64> = None;
-        let mut rejection_reason: Option<IterationRejectionReason> = None;
-        let mut rejection_detail: Option<String> = None;
-
-        match eval_trial {
-            Ok(candidate) => {
-                let cand_eval = &candidate.evaluation;
-                let current_set: std::collections::BTreeSet<_> =
-                    run.evaluation.subjects.iter().map(|s| &s.subject).collect();
-                let cand_map: std::collections::BTreeMap<_, _> = cand_eval
-                    .subjects
-                    .iter()
-                    .map(|s| (&s.subject, s.laplace_nll))
-                    .collect();
-
-                let all_survived = current_set.iter().all(|s| cand_map.contains_key(s));
-
-                if all_survived {
-                    let curr_common_obj: f64 =
-                        run.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
-                    let cand_common_obj: f64 =
-                        current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
-                    actual_reduction = curr_common_obj - cand_common_obj;
-
-                    let computed_rho = if pred_reduction.abs() > 1e-14 {
-                        actual_reduction / pred_reduction
-                    } else if actual_reduction > 0.0 {
-                        1.0
-                    } else {
-                        0.0
-                    };
-                    rho = Some(computed_rho);
-
-                    if computed_rho > 1e-4 {
-                        step_accepted = true;
-                        run.model = candidate.model;
-                        coordinates = candidate_coords;
-                        x_k = candidate_x;
-                        run.objective = candidate.objective;
-                        run.evaluation = candidate.evaluation;
-                        run.cache.record_from_population(&run.evaluation);
-                        run.record_current_failures_and_refresh_population();
-
-                        let (next_grad, next_hess) = full_gradient_and_hessian(
-                            &run.model,
-                            &run.active_population,
-                            policy,
-                            &coordinates,
-                            Some(&run.cache),
-                            None,
-                        )?;
-                        let (next_g, next_lower) = assemble_metric(
-                            &run.model,
-                            &run.active_population,
-                            policy,
-                            config,
-                            Some(&run.cache),
-                            Some(&run.evaluation),
-                        )?;
-                        let next_dg = numerical_metric_jacobian(
-                            &run.model,
-                            &run.active_population,
-                            policy,
-                            config,
-                            &coordinates,
-                            Some(&run.cache),
-                        )?;
-                        let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
-                        let next_grad_norm =
-                            riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
-                                .abs()
-                                .sqrt();
-
-                        grad_coords = next_grad;
-                        h_euc = next_hess;
-                        g_k = next_g;
-                        lower_k = next_lower;
-                        dg = next_dg;
-                        grad_riemann = next_grad_riem;
-                        grad_norm = next_grad_norm;
-                    } else {
-                        rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
-                    }
-                } else {
-                    rejection_reason = Some(IterationRejectionReason::SubjectEvaluationDropout);
-                }
-            }
-            Err(error) => {
-                rejection_detail = Some(crate::rejection_detail(&error));
-                rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
-            }
-        }
-
-        let radius_update = update_trust_region_radius(
-            delta,
-            delta_before_stall,
-            resets_since_last_accept,
-            rho,
-            hit_boundary,
-            step_norm,
-            step_accepted,
-            delta_min,
-            delta_max,
-        );
-        delta = radius_update.delta;
-        resets_since_last_accept = radius_update.resets_since_last_accept;
-        if step_accepted {
-            delta_before_stall = delta;
-        }
-        if radius_update.collapsed {
-            rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
-        }
-
-        run.push(FitIteration {
-            iteration,
-            objective: run.objective,
-            gradient_norm: grad_norm,
-            step: if step_accepted { step_norm } else { 0.0 },
-            trust_region_radius: Some(radius_this_iteration),
-            rejection_reason: if step_accepted {
-                None
-            } else {
-                rejection_reason
-            },
-            used_curvature_fallback: Some(used_curvature_fallback),
-            rejection_detail: if step_accepted {
-                None
-            } else {
-                rejection_detail
-            },
-            ..Default::default()
-        });
-
-        if grad_norm < config.gradient_tolerance {
-            converged = true;
-            break;
-        }
-
-        if rtr_plateau_converged(
-            step_accepted,
-            actual_reduction,
-            step_norm,
-            grad_norm,
-            config,
-        ) {
-            converged = true;
-            break;
-        }
-
-        if radius_update.collapsed {
-            break;
-        }
-    }
+    let mut problem =
+        IntrinsicProblem::start(FitRunContext::start(initial, population, policy, config)?)?;
+    let converged = run_trust_region(&mut problem, config, PlateauRule::AbsoluteWithStepGate)?;
+    let run = problem.run;
 
     run.finish(
         (
