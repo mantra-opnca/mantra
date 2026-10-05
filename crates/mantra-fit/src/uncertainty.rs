@@ -1450,7 +1450,8 @@ mod tests {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::ExtravascularFirstOrder,
+                administration: Some(AdministrationRoute::ExtravascularFirstOrder),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: Some(SemanticId("Ka_i".into())),

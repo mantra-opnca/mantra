@@ -98,7 +98,7 @@ fn early_only_sampling_with_two_times_cannot_support_three_coordinates() {
 }
 
 #[test]
-fn a_dose_route_the_model_does_not_declare_is_a_failed_point_not_a_coerced_design() {
+fn a_dose_route_a_single_route_model_does_not_declare_is_a_failed_point_not_a_coerced_design() {
     // An intravenous bolus into an extravascular-first-order model is an explicit validation
     // error in the engine; the assessment reports a failed, indeterminate point carrying that
     // error, and counts it in the denominators, instead of scoring some other design.
@@ -125,6 +125,109 @@ fn a_dose_route_the_model_does_not_declare_is_a_failed_point_not_a_coerced_desig
         .as_ref()
         .unwrap()
         .contains("intravenous bolus dose event used with a one_compartment_linear model"));
+}
+
+/// The design-sampling oral model with its single route replaced by the route set `{iv,
+/// extravascular}` (issue #259): the same disposition, one model for every route.
+fn multi_route_model() -> String {
+    let mut document: Value = serde_json::from_str(MODEL).unwrap();
+    let component = &mut document["scientific_model"]["components"][0];
+    let object = component.as_object_mut().unwrap();
+    object.remove("administration");
+    object.remove("absorption_rate");
+    object.insert(
+        "routes".into(),
+        json!({"iv": {}, "extravascular": {"absorption_rate": "Ka_i"}}),
+    );
+    document.to_string()
+}
+
+/// Every subject's first dose given as `first`, and, when `then` is set, a second dose as `then`
+/// 48 h later, each followed by the same observation times.
+fn with_routes_given(first: &str, then: Option<&str>) -> String {
+    let mut document: Value = serde_json::from_str(EVENTS).unwrap();
+    let records = document["records"].as_array_mut().unwrap();
+    let templates: Vec<Value> = records
+        .iter()
+        .filter(|r| r["kind"] == "dose")
+        .cloned()
+        .collect();
+    let mut out = Vec::new();
+    let mut row = 0usize;
+    for template in templates {
+        for (offset, route) in [(0.0, Some(first)), (48.0, then)] {
+            let Some(route) = route else { continue };
+            let mut dose = template.clone();
+            dose["source_row"] = json!(row);
+            dose["time"] = json!(offset);
+            dose["administration"] = json!(route);
+            row += 1;
+            let subject = dose["subject"].clone();
+            out.push(dose);
+            for t in [0.5, 1.0, 2.0, 6.0, 12.0, 24.0] {
+                out.push(
+                    json!({"subject": subject, "time": offset + t, "order": null,
+                           "source_row": row, "kind": "observation", "value": 1.0}),
+                );
+                row += 1;
+            }
+        }
+    }
+    *records = out;
+    document.to_string()
+}
+
+fn multi_route_report(events: &str) -> IdentifiabilityReport {
+    let (package, population) = load(&multi_route_model(), events);
+    run(
+        &package,
+        &population,
+        &request(OperatorSpec::EtaZeroExpectedFim),
+    )
+}
+
+#[test]
+fn route_changes_alter_the_expected_subspace_of_one_model_ka_is_null_under_iv_only() {
+    // The dose-route ablation as a *design* change on a single model (issue #259): the
+    // absorption rate is exactly uninformed when every dose is intravenous, informed under an
+    // oral design, and the crossover informs it too. Wrong implementation caught: an IV dose
+    // that leaks into the depot (Ka would carry information), or an IV design that is rejected
+    // instead of assessed.
+    let iv = multi_route_report(&with_routes_given("iv", None));
+    let oral = multi_route_report(&with_routes_given("extravascular", None));
+    let crossover = multi_route_report(&with_routes_given("iv", Some("extravascular")));
+    assert_eq!(iv.denominators.points_failed, 0);
+    assert_eq!(iv.denominators.points_assessed, 1);
+    assert_eq!(
+        iv.state,
+        IdentifiabilityState::LocallyUnidentifiableUnderDesign
+    );
+    let spectrum = iv.points[0].spectrum.as_ref().unwrap();
+    let coordinates = spectrum.eigenvalues.len();
+    assert_eq!(spectrum.null_dimension, 1, "{spectrum:?}");
+    assert_eq!(spectrum.numerical_rank, coordinates - 1);
+    // The null direction is the absorption rate itself, and nothing else.
+    let null = spectrum
+        .directions
+        .iter()
+        .find(|d| d.class == DirectionClass::Null)
+        .unwrap();
+    let ka = null
+        .loadings
+        .iter()
+        .find(|l| l.parameter.ends_with("Ka"))
+        .map_or(0.0, |l| l.loading.abs());
+    assert!(ka > 0.999, "null direction should be log_Ka: {null:?}");
+    for design in [&oral, &crossover] {
+        assert_eq!(
+            design.state,
+            IdentifiabilityState::LocallyIdentifiedAtTestedPoints
+        );
+        assert_eq!(
+            design.points[0].spectrum.as_ref().unwrap().null_dimension,
+            0
+        );
+    }
 }
 
 #[test]

@@ -785,7 +785,8 @@ mod tests {
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
                 id: ModelSemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: ModelSemanticId("CL_i".into()),
                 volume: ModelSemanticId("V_i".into()),
                 absorption_rate: None,
@@ -876,7 +877,8 @@ mod tests {
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
                 id: ModelSemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: ModelSemanticId("CL_i".into()),
                 volume: ModelSemanticId("V_i".into()),
                 absorption_rate: None,

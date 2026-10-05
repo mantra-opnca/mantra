@@ -979,3 +979,24 @@ def test_rebuilt_leaf_package_evaluates_to_the_same_objective_in_mantra(tmp_path
 
     original = objective(package, "original")
     assert abs(objective(rebuilt, "rebuilt") - original) < 1e-9 * max(1.0, abs(original))
+
+
+def test_dose_route_set_stops_export_instead_of_defaulting_to_iv_bolus():
+    """Issue #259: a `routes` model has no `administration`; the exporter used to read a missing
+    one as `iv_bolus` and silently export the wrong dose type. It must stop, and say why."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_multi_route.model.json").read_text())
+    try:
+        to_pharmpy(package)
+    except ValueError as error:
+        assert "unsupported dose-route set" in str(error)
+    else:
+        raise AssertionError("a dose-route set was silently exported as a single route")
+    # A one-compartment component with neither field is also refused, never assumed IV.
+    del package["scientific_model"]["components"][0]["routes"]
+    try:
+        to_pharmpy(package)
+    except ValueError as error:
+        assert "refusing to assume iv_bolus" in str(error)
+    else:
+        raise AssertionError("a missing administration was silently read as iv_bolus")

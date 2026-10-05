@@ -15,10 +15,43 @@
 use std::fmt;
 
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing, DepotDosing, MammillaryDosing,
+    AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing, DepotDosing,
+    MammillaryDosing, SemanticId,
 };
+
+/// The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to
+/// the single-route `administration`/`absorption_rate` fields. Exactly one of the two forms is
+/// legal on a component. Each entry names a route the component accepts; a route that is not
+/// declared stays an explicit error, never a silent coercion into another.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OneCompartmentRoutes {
+    /// Intravenous doses, bolus or finite-duration, into the central compartment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iv: Option<IvRouteDeclaration>,
+    /// Instantaneous extravascular doses into a first-order absorption depot. A finite-duration
+    /// extravascular dose has no zero-order absorption kernel here and stays an explicit error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extravascular: Option<OneCompartmentExtravascularRoute>,
+}
+
+/// An intravenous route declaration. It names no parameter of its own for this kernel; the
+/// object form leaves room for route-scoped declarations.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IvRouteDeclaration {}
+
+/// The extravascular route of a `one_compartment_linear` component: first-order absorption
+/// through a `depot` compartment at the individual parameter `absorption_rate`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OneCompartmentExtravascularRoute {
+    pub absorption_rate: SemanticId,
+}
 
 /// One of the four shapes a dose event can take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -57,6 +90,9 @@ pub struct ExtravascularRoute {
 /// How a route table came to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteOrigin {
+    /// Declared by a `routes` block (issue #259). Strict: a declared route accepts exactly the
+    /// shapes documented for it, uniformly across kernels.
+    Declared,
     /// Derived from a legacy single-route declaration (`administration`, a mammillary `dosing`
     /// mode other than `routes`, a `generic_ode` `dosing` mode other than `routes`, a bare
     /// `dose_compartment`). Preserves that declaration's acceptance exactly, including its
@@ -129,6 +165,66 @@ declaration accepts: {accepted}{hint}",
 const BOLUS_ONLY_HINT: &str = "this closed-form kernel is bolus-only: declare depots on a \
 mammillary_linear component or use generic_ode for any other dose";
 
+impl RouteTable {
+    /// The table of a legacy single-route `one_compartment_linear` declaration.
+    pub(crate) fn one_compartment_legacy(administration: AdministrationRoute) -> Self {
+        let (iv, extravascular) = match administration {
+            AdministrationRoute::IvBolus => (
+                Some(IvRoute {
+                    bolus: true,
+                    infusion: false,
+                }),
+                None,
+            ),
+            // A legacy `infusion` one-compartment model also accepts a bolus.
+            AdministrationRoute::Infusion => (
+                Some(IvRoute {
+                    bolus: true,
+                    infusion: true,
+                }),
+                None,
+            ),
+            // A finite extravascular dose has no zero-order absorption kernel here.
+            AdministrationRoute::ExtravascularFirstOrder => (
+                None,
+                Some(ExtravascularRoute {
+                    instantaneous: true,
+                    finite: false,
+                }),
+            ),
+        };
+        Self {
+            kernel: ONE_COMPARTMENT,
+            iv,
+            extravascular,
+            origin: RouteOrigin::LegacySingleRoute,
+            hint: None,
+        }
+    }
+
+    /// The table of a declared `one_compartment_linear` `routes` block.
+    pub(crate) fn one_compartment_declared(routes: &OneCompartmentRoutes) -> Self {
+        Self {
+            kernel: ONE_COMPARTMENT,
+            iv: routes.iv.as_ref().map(|_| IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: routes.extravascular.as_ref().map(|_| ExtravascularRoute {
+                instantaneous: true,
+                finite: false,
+            }),
+            origin: RouteOrigin::Declared,
+            hint: Some(
+                "a finite-duration extravascular dose has no zero-order absorption kernel in \
+one_compartment_linear; use an iv infusion or an instantaneous extravascular dose",
+            ),
+        }
+    }
+}
+
+const ONE_COMPARTMENT: &str = "one_compartment_linear";
+
 impl CompiledComponent {
     /// The compiled route table of this component (issue #259).
     pub fn route_table(&self) -> RouteTable {
@@ -141,24 +237,7 @@ impl CompiledComponent {
         };
         let origin = RouteOrigin::LegacySingleRoute;
         match self {
-            Self::OneCompartmentLinear(kernel) => {
-                let (iv, extravascular) = match kernel.administration {
-                    AdministrationRoute::IvBolus => (iv(true, false), None),
-                    // A legacy `infusion` one-compartment model also accepts a bolus.
-                    AdministrationRoute::Infusion => (iv(true, true), None),
-                    // A finite extravascular dose has no zero-order absorption kernel here.
-                    AdministrationRoute::ExtravascularFirstOrder => {
-                        (None, extravascular(true, false))
-                    }
-                };
-                RouteTable {
-                    kernel: "one_compartment_linear",
-                    iv,
-                    extravascular,
-                    origin,
-                    hint: None,
-                }
-            }
+            Self::OneCompartmentLinear(kernel) => kernel.routes,
             Self::GenericOde(kernel) => {
                 let (iv, extravascular) = match &kernel.dosing {
                     // An extravascular-tagged finite dose lands in `dose_compartment`.

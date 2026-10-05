@@ -3404,7 +3404,7 @@ mod tests {
         else {
             unreachable!()
         };
-        *administration = AdministrationRoute::IvBolus;
+        *administration = Some(AdministrationRoute::IvBolus);
         *absorption_rate = None;
         package
             .scientific_model
@@ -3448,7 +3448,7 @@ mod tests {
         else {
             unreachable!()
         };
-        *administration = AdministrationRoute::IvBolus;
+        *administration = Some(AdministrationRoute::IvBolus);
         *absorption_rate = None;
         package.compile().unwrap()
     }
@@ -4912,7 +4912,8 @@ mod tests {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,
@@ -5682,7 +5683,8 @@ mod tests {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,
@@ -5860,7 +5862,7 @@ mod tests {
         else {
             unreachable!()
         };
-        *administration = AdministrationRoute::IvBolus;
+        *administration = Some(AdministrationRoute::IvBolus);
         *absorption_rate = None;
         for parameter in &mut package.scientific_model.parameters {
             if parameter.id.0 == "SIGMA_PROP" {
@@ -6009,7 +6011,7 @@ mod tests {
         else {
             unreachable!()
         };
-        *administration = AdministrationRoute::IvBolus;
+        *administration = Some(AdministrationRoute::IvBolus);
         *absorption_rate = None;
         let block = package.scientific_model.random_effects[0].id.0.clone();
         let effects: Vec<String> = package.scientific_model.random_effects[0]

@@ -90,7 +90,7 @@ fn iv_model(cl: f64, v: f64, omega: [[f64; 2]; 2], sigma_add: f64) -> Executable
     else {
         unreachable!()
     };
-    *administration = AdministrationRoute::IvBolus;
+    *administration = Some(AdministrationRoute::IvBolus);
     *absorption_rate = None;
     for (id, value) in [("CL", cl), ("V", v)] {
         package

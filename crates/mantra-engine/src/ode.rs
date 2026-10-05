@@ -12863,7 +12863,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,

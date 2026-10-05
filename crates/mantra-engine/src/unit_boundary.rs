@@ -100,15 +100,15 @@ convert the events (data binding) or re-declare the model",
         use StructuralComponent as S;
         match component {
             S::OneCompartmentLinear {
-                clearance,
-                volume,
-                absorption_rate,
-                ..
+                clearance, volume, ..
             } => {
                 if let Some(rate) = self.flow_over_volume(clearance, volume) {
                     self.check_rate("clearance/volume", rate)?;
                 }
-                if let Some(ka) = absorption_rate.as_ref().and_then(|id| self.declared(id)) {
+                if let Some(ka) = component
+                    .one_compartment_absorption_rate()
+                    .and_then(|id| self.declared(id))
+                {
                     self.check_rate("absorption rate", ka)?;
                 }
             }

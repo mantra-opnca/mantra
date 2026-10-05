@@ -15,6 +15,7 @@
   "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json": "8aef5daab1dbaee85b32c82d3c2f5af1b14d48fcf2c4b37e084771137147bcf2",
   "fixtures/one_compartment_iv_initial_state.model.json": "3aed4aad4111b51bac6dc08ddb007f153b04798308573d31eec369ec2fd19320",
   "fixtures/one_compartment_michaelis_menten_multi_dose.model.json": "4d8f599d491c0e6479afdfdec2b7cb5495746f155616f9c3750c08c40b84191e",
+  "fixtures/one_compartment_multi_route.model.json": "e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec",
   "fixtures/one_compartment_oral.model.json": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "fixtures/one_compartment_oral_bounded.model.json": "424f1cd03beb6792708d77a5dde9374c7bfa6a850764c4e33cbfcd69d397d7a7",
   "fixtures/one_compartment_oral_bounded_iiv.model.json": "5c51174f6765458fa4c6b48f27fd42a4c7f9e3d39a495b67f1c74c3bc72f16ed",

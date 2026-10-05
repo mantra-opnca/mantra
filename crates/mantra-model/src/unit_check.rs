@@ -854,13 +854,12 @@ fn check_component(c: &mut Checker<'_>, component: &StructuralComponent) -> Resu
             id,
             clearance,
             volume: v,
-            absorption_rate,
             ..
         } => {
             let n = name(id);
             c.require_role(&n, "clearance", clearance, flow)?;
             c.require_role(&n, "volume", v, volume)?;
-            if let Some(ka) = absorption_rate {
+            if let Some(ka) = component.one_compartment_absorption_rate() {
                 c.require_role(&n, "absorption rate", ka, time_inv)?;
             }
         }

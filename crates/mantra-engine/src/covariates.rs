@@ -1249,7 +1249,8 @@ mod tests {
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
                 id: SemanticId("PK".into()),
-                administration: mantra_model::AdministrationRoute::IvBolus,
+                administration: Some(mantra_model::AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,

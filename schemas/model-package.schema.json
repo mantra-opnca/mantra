@@ -2584,6 +2584,11 @@
       ],
       "type": "object"
     },
+    "IvRouteDeclaration": {
+      "additionalProperties": false,
+      "description": "An intravenous route declaration. It names no parameter of its own for this kernel; the\nobject form leaves room for route-scoped declarations.",
+      "type": "object"
+    },
     "LagBranch": {
       "description": "A library distribution a lag state selects.",
       "oneOf": [
@@ -3840,6 +3845,48 @@
         }
       ]
     },
+    "OneCompartmentExtravascularRoute": {
+      "additionalProperties": false,
+      "description": "The extravascular route of a `one_compartment_linear` component: first-order absorption\nthrough a `depot` compartment at the individual parameter `absorption_rate`.",
+      "properties": {
+        "absorption_rate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "absorption_rate"
+      ],
+      "type": "object"
+    },
+    "OneCompartmentRoutes": {
+      "additionalProperties": false,
+      "description": "The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to\nthe single-route `administration`/`absorption_rate` fields. Exactly one of the two forms is\nlegal on a component. Each entry names a route the component accepts; a route that is not\ndeclared stays an explicit error, never a silent coercion into another.",
+      "properties": {
+        "extravascular": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OneCompartmentExtravascularRoute"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Instantaneous extravascular doses into a first-order absorption depot. A finite-duration\nextravascular dose has no zero-order absorption kernel here and stays an explicit error."
+        },
+        "iv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IvRouteDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Intravenous doses, bolus or finite-duration, into the central compartment."
+        }
+      },
+      "type": "object"
+    },
     "ParallelAbsorptionPathway": {
       "oneOf": [
         {
@@ -4733,7 +4780,15 @@
               ]
             },
             "administration": {
-              "$ref": "#/$defs/AdministrationRoute"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdministrationRoute"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The single dose route this component accepts (with `absorption_rate` for the\nextravascular route). Exactly one of `administration` and `routes` is declared."
             },
             "clearance": {
               "type": "string"
@@ -4752,6 +4807,17 @@
               "const": "one_compartment_linear",
               "type": "string"
             },
+            "routes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OneCompartmentRoutes"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The set of dose routes this component accepts, each chosen per dose event (issue\n#259), instead of one route fixed by `administration`. With `routes`, the absorption\nrate belongs to `routes.extravascular` and the top-level `absorption_rate` must be\nabsent."
+            },
             "volume": {
               "type": "string"
             }
@@ -4759,7 +4825,6 @@
           "required": [
             "kind",
             "id",
-            "administration",
             "clearance",
             "volume"
           ],

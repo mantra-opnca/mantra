@@ -1616,7 +1616,8 @@ mod tests {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("central".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_ind".into()),
                 volume: SemanticId("V_ind".into()),
                 absorption_rate: None,
@@ -1786,7 +1787,8 @@ mod tests {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("central".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_ind".into()),
                 volume: SemanticId("V_ind".into()),
                 absorption_rate: None,

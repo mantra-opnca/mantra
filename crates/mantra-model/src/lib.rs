@@ -15,7 +15,10 @@ mod skew_normal;
 mod special_functions;
 mod tensor;
 mod unit_check;
-pub use routes::{DoseShape, ExtravascularRoute, IvRoute, RouteOrigin, RouteTable};
+pub use routes::{
+    DoseShape, ExtravascularRoute, IvRoute, IvRouteDeclaration, OneCompartmentExtravascularRoute,
+    OneCompartmentRoutes, RouteOrigin, RouteTable,
+};
 pub use unit_check::UnitReport;
 
 pub use distributions::hidden_markov::{
@@ -1545,10 +1548,19 @@ pub enum ParallelAbsorptionPathway {
 pub enum StructuralComponent {
     OneCompartmentLinear {
         id: SemanticId,
-        administration: AdministrationRoute,
+        /// The single dose route this component accepts (with `absorption_rate` for the
+        /// extravascular route). Exactly one of `administration` and `routes` is declared.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        administration: Option<AdministrationRoute>,
         clearance: SemanticId,
         volume: SemanticId,
         absorption_rate: Option<SemanticId>,
+        /// The set of dose routes this component accepts, each chosen per dose event (issue
+        /// #259), instead of one route fixed by `administration`. With `routes`, the absorption
+        /// rate belongs to `routes.extravascular` and the top-level `absorption_rate` must be
+        /// absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        routes: Option<OneCompartmentRoutes>,
         /// Declared starting amounts keyed by compartment name (issue #105); see
         /// `InitialValueSource`. Compartments not named start at zero.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -3722,7 +3734,8 @@ phase 1 compile-time validation should have already rejected as out of range or 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledOneCompartment {
     pub id: SemanticId,
-    pub administration: AdministrationRoute,
+    /// The dose shapes this component accepts (issue #259), from `administration` or `routes`.
+    pub routes: RouteTable,
     pub clearance: SemanticId,
     pub volume: SemanticId,
     pub absorption_rate: Option<SemanticId>,
@@ -14575,9 +14588,72 @@ masking to the active one; pick one IOV representation"
                 clearance,
                 volume,
                 absorption_rate,
+                routes,
                 initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
+                // Exactly one of the single-route fields and the `routes` block (issue #259).
+                let (route_table, absorption_rate) =
+                    match (administration, routes) {
+                        (Some(administration), None) => {
+                            match (administration, absorption_rate) {
+                            (AdministrationRoute::ExtravascularFirstOrder, None) => {
+                                return Err(MantraError::Validation(
+                                    "extravascular component requires an absorption-rate expression"
+                                        .into(),
+                                ))
+                            }
+                            (
+                                AdministrationRoute::IvBolus | AdministrationRoute::Infusion,
+                                Some(_),
+                            ) => {
+                                return Err(MantraError::Validation(
+                                    "non-extravascular component cannot declare an absorption rate"
+                                        .into(),
+                                ))
+                            }
+                            _ => {}
+                        }
+                            (
+                                RouteTable::one_compartment_legacy(*administration),
+                                absorption_rate.clone(),
+                            )
+                        }
+                        (None, Some(routes)) => {
+                            if absorption_rate.is_some() {
+                                return Err(MantraError::Validation(
+                                    "one_compartment_linear with `routes` declares its absorption \
+rate on `routes.extravascular`; remove the top-level `absorption_rate`"
+                                        .into(),
+                                ));
+                            }
+                            if routes.iv.is_none() && routes.extravascular.is_none() {
+                                return Err(MantraError::Validation(
+                                "one_compartment_linear `routes` must declare at least one route \
+(`iv` or `extravascular`); a component with no route accepts no dose"
+                                    .into(),
+                            ));
+                            }
+                            (
+                                RouteTable::one_compartment_declared(routes),
+                                routes
+                                    .extravascular
+                                    .as_ref()
+                                    .map(|route| route.absorption_rate.clone()),
+                            )
+                        }
+                        (Some(_), Some(_)) => return Err(MantraError::Validation(
+                            "one_compartment_linear declares both `administration` and `routes`; \
+declare exactly one"
+                                .into(),
+                        )),
+                        (None, None) => {
+                            return Err(MantraError::Validation(
+                                "one_compartment_linear must declare `administration` or `routes`"
+                                    .into(),
+                            ))
+                        }
+                    };
                 for parameter in [Some(clearance), Some(volume), absorption_rate.as_ref()]
                     .into_iter()
                     .flatten()
@@ -14589,25 +14665,12 @@ masking to the active one; pick one IOV representation"
                         )));
                     }
                 }
-                match (administration, absorption_rate) {
-                    (AdministrationRoute::ExtravascularFirstOrder, None) => {
-                        return Err(MantraError::Validation(
-                            "extravascular component requires an absorption-rate expression".into(),
-                        ))
-                    }
-                    (AdministrationRoute::IvBolus | AdministrationRoute::Infusion, Some(_)) => {
-                        return Err(MantraError::Validation(
-                            "non-extravascular component cannot declare an absorption rate".into(),
-                        ))
-                    }
-                    _ => {}
-                }
                 CompiledComponent::OneCompartmentLinear(CompiledOneCompartment {
                     id: id.clone(),
-                    administration: *administration,
+                    routes: route_table,
                     clearance: clearance.clone(),
                     volume: volume.clone(),
-                    absorption_rate: absorption_rate.clone(),
+                    absorption_rate,
                 })
             }
             StructuralComponent::GenericOde {
@@ -18688,6 +18751,33 @@ fn tukey_gh_substitute(
 }
 
 impl StructuralComponent {
+    /// Whether this component declares its dose routes as a set (issue #259) rather than as one
+    /// fixed route. Older schema versions cannot carry such a declaration.
+    pub fn declares_dose_routes(&self) -> bool {
+        match self {
+            Self::OneCompartmentLinear { routes, .. } => routes.is_some(),
+            _ => false,
+        }
+    }
+
+    /// The absorption-rate parameter of a `one_compartment_linear` component, whichever form
+    /// declares it (the top-level `absorption_rate`, or `routes.extravascular`); `None` for any
+    /// other component and for a component with no extravascular route (issue #259).
+    pub fn one_compartment_absorption_rate(&self) -> Option<&SemanticId> {
+        match self {
+            Self::OneCompartmentLinear {
+                absorption_rate,
+                routes,
+                ..
+            } => routes
+                .as_ref()
+                .and_then(|routes| routes.extravascular.as_ref())
+                .map(|route| &route.absorption_rate)
+                .or(absorption_rate.as_ref()),
+            _ => None,
+        }
+    }
+
     /// The component's declared id, whatever its kind.
     pub fn id(&self) -> &SemanticId {
         match self {
@@ -18742,11 +18832,9 @@ impl StructuralComponent {
     pub fn declared_compartment_names(&self) -> Vec<String> {
         let peripherals = |count: usize| (1..=count).map(|i| format!("peripheral_{i}"));
         match self {
-            Self::OneCompartmentLinear {
-                absorption_rate, ..
-            } => {
+            Self::OneCompartmentLinear { .. } => {
                 let mut names = vec!["central".to_string()];
-                if absorption_rate.is_some() {
+                if self.one_compartment_absorption_rate().is_some() {
                     names.push("depot".to_string());
                 }
                 names
@@ -18788,14 +18876,11 @@ impl StructuralComponent {
         let mut push = |label: &str, id: &SemanticId| reads.push((label.to_string(), id.clone()));
         match self {
             Self::OneCompartmentLinear {
-                clearance,
-                volume,
-                absorption_rate,
-                ..
+                clearance, volume, ..
             } => {
                 push("the component's clearance", clearance);
                 push("the component's volume", volume);
-                if let Some(id) = absorption_rate {
+                if let Some(id) = self.one_compartment_absorption_rate() {
                     push("the component's absorption rate", id);
                 }
             }
@@ -22404,6 +22489,16 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
                     "{from_schema} packages cannot declare component initial_state (issue #105)"
                 )));
             }
+            if package
+                .scientific_model
+                .components
+                .iter()
+                .any(StructuralComponent::declares_dose_routes)
+            {
+                return Err(MantraError::Validation(format!(
+                    "{from_schema} packages cannot declare a dose-route set (`routes`, issue #259)"
+                )));
+            }
             package.validate()?;
             Ok(ModelLoadResult {
                 package,
@@ -22597,7 +22692,8 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: route,
+                administration: Some(route),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate,
@@ -27187,7 +27283,7 @@ got {a1}"
         else {
             unreachable!()
         };
-        *administration = AdministrationRoute::IvBolus;
+        *administration = Some(AdministrationRoute::IvBolus);
         assert!(package.validate().is_err());
     }
 
@@ -28335,7 +28431,8 @@ got {a1}"
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,
@@ -31902,7 +31999,8 @@ but the order-{} entry is {}",
             components: vec![StructuralComponent::OneCompartmentLinear {
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
-                administration: AdministrationRoute::IvBolus,
+                administration: Some(AdministrationRoute::IvBolus),
+                routes: None,
                 clearance: SemanticId("CL_i".into()),
                 volume: SemanticId("V_i".into()),
                 absorption_rate: None,

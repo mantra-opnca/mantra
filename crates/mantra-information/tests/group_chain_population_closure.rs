@@ -112,7 +112,8 @@ fn two_tier_model() -> ExecutableModelPlan {
         ],
         components: vec![StructuralComponent::OneCompartmentLinear {
             id: SemanticId("PK".into()),
-            administration: AdministrationRoute::IvBolus,
+            administration: Some(AdministrationRoute::IvBolus),
+            routes: None,
             clearance: SemanticId("CL_i".into()),
             volume: SemanticId("V_i".into()),
             absorption_rate: None,
@@ -328,7 +329,8 @@ fn single_tier_model() -> ExecutableModelPlan {
         ],
         components: vec![StructuralComponent::OneCompartmentLinear {
             id: SemanticId("PK".into()),
-            administration: AdministrationRoute::IvBolus,
+            administration: Some(AdministrationRoute::IvBolus),
+            routes: None,
             clearance: SemanticId("CL_i".into()),
             volume: SemanticId("V_i".into()),
             absorption_rate: None,

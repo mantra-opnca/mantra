@@ -132,7 +132,8 @@ pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> Scienti
         ],
         components: vec![StructuralComponent::OneCompartmentLinear {
             id: SemanticId("PK".into()),
-            administration: AdministrationRoute::IvBolus,
+            administration: Some(AdministrationRoute::IvBolus),
+            routes: None,
             clearance: SemanticId("CL_i".into()),
             volume: SemanticId("V_i".into()),
             absorption_rate: None,

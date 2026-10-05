@@ -235,7 +235,31 @@ def to_pharmpy(
     cs_obj = None
 
     if comp.kind == "one_compartment_linear":
-        route = comp.properties.get("administration", "iv_bolus")
+        if "routes" in comp.properties:
+            # Issue #259: a route set accepts every declared route per dose event. PharmPy fixes the
+            # dose type in the model, so any translation would either drop a declared route or invent
+            # a dose type the event stream never chose (lossy), and could not round-trip the hash.
+            certificate_entries.append(
+                {
+                    "construct": "components.routes",
+                    "class": "unsupported",
+                    "explanation": "a dose-route set has no PharmPy translation; declare a "
+                    "single-route model to export",
+                }
+            )
+            raise ValueError(
+                f"unsupported dose-route set on {comp.id}: PharmPy fixes the dose type in the model"
+            )
+        if "administration" not in comp.properties:
+            certificate_entries.append(
+                {
+                    "construct": "route.undeclared",
+                    "class": "unsupported",
+                    "explanation": "one_compartment_linear declares no administration route",
+                }
+            )
+            raise ValueError(f"{comp.id} declares no administration route; refusing to assume iv_bolus")
+        route = comp.properties["administration"]
         cl_symb = sympy.Symbol(comp.properties.get("clearance", "CL"))
         v_symb = sympy.Symbol(comp.properties.get("volume", "V"))
         ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))

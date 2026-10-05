@@ -470,6 +470,46 @@ records, each weighted by its own endpoint's error model; no per-endpoint weight
 optimizer metric is applied (`validation/multi_endpoint/README.md` records the measured
 scale of each endpoint's contribution as an open decision).
 
+### Dose routes: one fixed route, or a route set (issue #259)
+
+The route of a dose is a property of the *event*: the unified `dose` event carries
+`administration: iv | extravascular`, and systemic PK is expected to be invariant to how
+the drug was dosed. A `one_compartment_linear` component therefore declares its dose
+routes in exactly one of two forms:
+
+- the single-route form, `administration` (`iv_bolus`, `infusion` or
+  `extravascular_first_order`, the last with the top-level `absorption_rate`), which
+  fixes one route and keeps its historical, stricter acceptance (a legacy `iv_bolus`
+  component rejects a finite-duration IV dose; a legacy `infusion` component also accepts
+  a bolus); or
+- the route set, `routes`, whose entries are the routes the component accepts, each chosen
+  per dose event:
+
+```json
+{"kind": "one_compartment_linear", "id": "PK", "clearance": "CL_i", "volume": "V_i",
+ "routes": {"iv": {}, "extravascular": {"absorption_rate": "Ka_i"}}}
+```
+
+`routes.iv` accepts an intravenous bolus and a finite-duration IV dose into `central`.
+`routes.extravascular` accepts an instantaneous extravascular dose into the first-order
+`depot` at `absorption_rate`; a finite-duration extravascular dose has no zero-order
+absorption kernel here and stays an explicit error. The two forms are mutually exclusive
+(declaring both, or neither, or an empty `routes`, is a compile error), and with `routes`
+the absorption rate lives on `routes.extravascular`, so a top-level `absorption_rate` is
+rejected. A dose of a route the component does not declare is an explicit validation error
+naming the shape and what the declaration accepts; it is never coerced into another
+route. The `depot` compartment exists exactly when an extravascular route is declared.
+
+The absorption-rate parameter is evaluated even when a dataset is intravenous-only: the
+depot then stays exactly empty, so the derivative with respect to it is exactly zero. An
+information operator over such a design carries an exact null direction on `log Ka`, which
+`mantra identifiability` reports as a null direction rather than rejecting the design
+(`validation/identifiability_design/README.md`). `routes` is an additive v1alpha5 field:
+documents that omit it keep their canonical JSON and semantic hash, and v1alpha3/v1alpha4
+packages cannot declare it. A route is selected per event by the dose record, never by a
+decision variable in `mantra-design`; comparing routes is two event scenarios on one
+model.
+
 A `mammillary_linear` component generalizes `one_compartment_linear` to a central
 compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one
 per peripheral compartment connected only to the central compartment — no
