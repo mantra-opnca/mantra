@@ -153,7 +153,7 @@ def write_table(root, report, names, differing):
     lines.append(END)
     readme = root / "validation/optimizer_consolidation/README.md"
     text = readme.read_text()
-    if BEGIN in text and END in text and not report["filter"]:
+    if BEGIN in text and END in text:
         head, rest = text.split(BEGIN, 1)
         readme.write_text(head + "\n".join(lines) + rest.split(END, 1)[1])
 
@@ -179,15 +179,26 @@ def main():
     else:
         sh(["git", "worktree", "add", "-q", "--detach", str(worktree), baseline_rev], root)
 
-    print(f"building baseline {baseline_rev[:10]} ...", flush=True)
-    baseline_binaries = build(worktree, root / "target/consolidation-baseline-target")
+    # A commit's outputs do not change, so the baseline side is built and run once per
+    # (commit, filter) and kept under target/.
+    cache = root / "target/consolidation-baseline-cases" / f"{baseline_rev}-{args.filter or 'all'}.json"
+    baseline = None
+    if cache.exists():
+        print(f"baseline {baseline_rev[:10]}: cached outputs", flush=True)
+        baseline = {name: text.encode() for name, text in json.loads(cache.read_text()).items()}
+    else:
+        print(f"building baseline {baseline_rev[:10]} ...", flush=True)
+        baseline_binaries = build(worktree, root / "target/consolidation-baseline-target")
     print("building working tree ...", flush=True)
     new_binaries = build(root, root / "target")
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        print("running baseline ...", flush=True)
-        baseline = run_tree(worktree, *baseline_binaries, tmp / "baseline", args.filter)
+        if baseline is None:
+            print("running baseline ...", flush=True)
+            baseline = run_tree(worktree, *baseline_binaries, tmp / "baseline", args.filter)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps({name: data.decode() for name, data in baseline.items()}))
         print("running working tree ...", flush=True)
         new = run_tree(root, *new_binaries, tmp / "new", args.filter)
 
@@ -222,11 +233,12 @@ def main():
         "passed": not unexpected and not unmatched,
         "sha256": {n: {"baseline": digest(baseline, n), "new": digest(new, n)} for n in names},
     }
-    out_path = root / "validation/optimizer_consolidation/reports/invariance.json"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(report, indent=1) + "\n")
-
-    write_table(root, report, names, differing)
+    # A filtered run is a development aid; only a full run is evidence.
+    if not args.filter:
+        out_path = root / "validation/optimizer_consolidation/reports/invariance.json"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=1) + "\n")
+        write_table(root, report, names, differing)
 
     print(f"{report['identical']}/{len(names)} cases identical to {baseline_rev[:10]}")
     for label, items in (("expected difference", expected), ("UNEXPECTED difference", unexpected),
