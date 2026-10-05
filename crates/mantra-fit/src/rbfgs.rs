@@ -220,13 +220,21 @@ supported"
         // Transport step_k to T_{x_{k+1}}M: s_k = T_{k -> k+1}(step_k)
         let s_k = match transport_forward(&lower_k, &next_lower, &step_k) {
             Ok(s) => s,
-            Err(_) => break,
+            Err(_) => {
+                // The step is already in the trace and the caches: keep its model.
+                run.model = next.model;
+                break;
+            }
         };
 
         // Transport grad_riemann to T_{x_{k+1}}M: g_k^{trans} = T_{k -> k+1}(grad_riemann)
         let g_trans = match transport_forward(&lower_k, &next_lower, &grad_riemann) {
             Ok(g) => g,
-            Err(_) => break,
+            Err(_) => {
+                // The step is already in the trace and the caches: keep its model.
+                run.model = next.model;
+                break;
+            }
         };
 
         // Riemannian gradient difference in T_{x_{k+1}}M: y_k = grad_{k+1} - g_k^{trans}

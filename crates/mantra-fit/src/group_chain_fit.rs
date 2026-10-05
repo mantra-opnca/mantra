@@ -80,6 +80,8 @@ pub fn fit_trust_region_group_chain_experimental(
     policy: &RuntimePolicy,
     config: &GroupChainFitConfig,
 ) -> Result<GroupChainFitResult> {
+    // Per-thread counters outlive a fit; start this one's trace from zero.
+    mantra_engine::eval_counts::reset();
     mantra_engine::group_membership::require_connected_group_tree(
         initial,
         "fit_trust_region_group_chain_experimental",

@@ -469,6 +469,8 @@ pub fn fit_trust_region_occasion_experimental(
     policy: &RuntimePolicy,
     config: &OccasionFitConfig,
 ) -> Result<OccasionFitResult> {
+    // Per-thread counters outlive a fit; start this one's trace from zero.
+    mantra_engine::eval_counts::reset();
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "fit_trust_region_occasion_experimental needs an occasion-level random-effect block; \

@@ -44,7 +44,7 @@ pub(crate) struct FitRunContext<'a> {
 }
 
 impl<'a> FitRunContext<'a> {
-    /// Clears the per-fit caches, checks that Omega is estimable from this population, and
+    /// Clears the per-fit caches and evaluation counters, checks that Omega is estimable from this population, and
     /// evaluates the initial model.
     pub(crate) fn start(
         initial: &ExecutableModelPlan,
@@ -52,6 +52,9 @@ impl<'a> FitRunContext<'a> {
         policy: &'a RuntimePolicy,
         config: &'a FitConfig,
     ) -> Result<Self> {
+        // The evaluation counters are per thread and outlive a fit: without this a fitter called
+        // directly reports the previous fit's closing evaluations in its first trace entry.
+        mantra_engine::eval_counts::reset();
         clear_closure_cache();
         let cache = SubjectModeCache::new();
         let mixture_cache = MixtureModeCache::new();

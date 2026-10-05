@@ -118,6 +118,8 @@ pub fn fit_trust_region_group_experimental(
     policy: &RuntimePolicy,
     config: &GroupFitConfig,
 ) -> Result<GroupFitResult> {
+    // Per-thread counters outlive a fit; start this one's trace from zero.
+    mantra_engine::eval_counts::reset();
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_experimental needs a compiled plan with exactly one, \

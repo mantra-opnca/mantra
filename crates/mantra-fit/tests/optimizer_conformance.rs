@@ -199,3 +199,29 @@ fn an_iteration_that_took_a_step_counts_the_trial_it_evaluated() {
         }
     }
 }
+
+/// A fit's trace counts that fit's evaluations only, whether it is reached through the dispatcher
+/// or called directly.
+///
+/// Fails under: only the dispatcher resetting the per-thread counters, so a second direct call on
+/// the same thread reported the first fit's closing evaluations in its first trace entry.
+#[test]
+fn a_direct_entry_point_starts_its_evaluation_counts_from_zero() {
+    let (plan, population) = simple();
+    let policy = RuntimePolicy::default();
+    let config = iterations(2);
+    for (kind, direct) in OPTIMIZERS {
+        let Some(direct) = direct else { continue };
+        let first = direct(&plan, &population, &policy, &config).unwrap();
+        let second = direct(&plan, &population, &policy, &config).unwrap();
+        assert_eq!(
+            first.iterations[0].evaluations, second.iterations[0].evaluations,
+            "{kind:?}"
+        );
+        let dispatched = fit_with_optimizer(kind, &plan, &population, &policy, &config).unwrap();
+        assert_eq!(
+            dispatched.iterations[0].evaluations, second.iterations[0].evaluations,
+            "{kind:?}"
+        );
+    }
+}

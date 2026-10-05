@@ -205,6 +205,9 @@ pub(crate) fn run_quasi_newton(
         if let Some(step) = search.accepted {
             let (next, next_coords, next_x) = (step.trial, step.coordinates, step.point);
             run.cache.record_from_population(&next.evaluation);
+            // Before the plateau exit below, so the accepted evaluation's failed subjects are
+            // recorded on every way out of the loop.
+            run.record_failures_and_refresh_population(&next.evaluation);
             let (current_common_obj, cand_common_obj) =
                 run.common_subject_objectives(&next.evaluation);
             let diff = (current_common_obj - cand_common_obj).abs();
@@ -215,8 +218,6 @@ pub(crate) fn run_quasi_newton(
                 run.model = next.model;
                 break;
             }
-
-            run.record_failures_and_refresh_population(&next.evaluation);
 
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
             // Issue #138: `next_coords` is the newly accepted base — its sensitivity is recorded
