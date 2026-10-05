@@ -18,6 +18,14 @@ check:
 check-heavy:
     cargo test --workspace --release -- --ignored
 
+# Issue #231: every fit path (all eight optimizers, the occasion/group fitters, the uncertainty reports and
+# the fit commands' CLI surface) at `baseline` against the working tree, byte for byte. Builds the baseline
+# in a git worktree under target/. A refactor commit must be all-identical; an intentional-change commit
+# names the cases it is meant to alter, e.g. `just consolidation-invariance <rev> --expect 'base/bfgs/*'`.
+# See validation/optimizer_consolidation/README.md. On demand (~5 min warm).
+consolidation-invariance baseline *args:
+    python3 validation/scripts/consolidation_invariance.py . {{baseline}} {{args}}
+
 schemas:
     cargo run -p mantra-cli -- schema
 
