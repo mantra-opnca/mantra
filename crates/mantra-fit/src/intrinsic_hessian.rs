@@ -326,7 +326,7 @@ pub fn fit_rtr_intrinsic_experimental(
         crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
-        let eval_trial = run.try_trial(&candidate_coords, None, false);
+        let eval_trial = run.try_trial(&candidate_coords, None);
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;

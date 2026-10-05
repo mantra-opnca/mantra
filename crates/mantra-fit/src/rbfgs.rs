@@ -121,7 +121,7 @@ supported"
         // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
         let search = armijo_backtrack(
             &run,
-            &LineSearchPolicy::RIEMANNIAN_QUASI_NEWTON,
+            &LineSearchPolicy::QUASI_NEWTON,
             config.initial_step,
             g_dot_p,
             |alpha| {

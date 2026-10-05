@@ -12,8 +12,6 @@ pub(crate) struct LineSearchPolicy {
     pub(crate) sufficient_decrease: f64,
     /// Factor the step is multiplied by after a rejected trial.
     pub(crate) backtrack: f64,
-    /// Whether a trial evaluation is counted in the trace's evaluation counts.
-    pub(crate) count_trials: bool,
 }
 
 impl LineSearchPolicy {
@@ -22,17 +20,11 @@ impl LineSearchPolicy {
         max_trials: 20,
         sufficient_decrease: 1e-4,
         backtrack: 0.5,
-        count_trials: true,
     };
     /// BFGS and L-BFGS.
     pub(crate) const QUASI_NEWTON: Self = Self {
         max_trials: 25,
         ..Self::DESCENT
-    };
-    /// R-BFGS, which has never counted its trial evaluations.
-    pub(crate) const RIEMANNIAN_QUASI_NEWTON: Self = Self {
-        count_trials: false,
-        ..Self::QUASI_NEWTON
     };
 }
 
@@ -78,7 +70,7 @@ pub(crate) fn armijo_backtrack<P>(
             break;
         }
         let (coordinates, point) = candidate_at(alpha);
-        match run.evaluate_trial(&coordinates, trial, policy.count_trials) {
+        match run.evaluate_trial(&coordinates, trial) {
             Some(candidate) => {
                 noise_stop.observe(candidate.objective);
                 let threshold = run.objective + policy.sufficient_decrease * alpha * g_dot_p;

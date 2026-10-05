@@ -1056,7 +1056,7 @@ fn fit_rtr_with_hessian_action(
             let w = candidate_coords.weights().len();
             theta[..theta.len() - w].to_vec()
         });
-        let eval_trial = run.try_trial(&candidate_coords, target_theta.as_deref(), true);
+        let eval_trial = run.try_trial(&candidate_coords, target_theta.as_deref());
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;

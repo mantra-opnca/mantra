@@ -166,3 +166,36 @@ fn trace_entries_carry_the_fields_their_family_defines() {
         );
     }
 }
+
+/// A candidate population evaluation is counted as a trial: an iteration that took a step
+/// evaluated at least one candidate, and the trace says so.
+///
+/// Fails under: an optimizer's search evaluating candidates without counting them, which R-BFGS
+/// did (its trace reported zero trials for every step it took).
+#[test]
+fn an_iteration_that_took_a_step_counts_the_trial_it_evaluated() {
+    let (plan, population) = simple();
+    let policy = RuntimePolicy::default();
+    for (kind, _) in OPTIMIZERS {
+        // `JointSimultaneous` steps on a joint objective over fixed effects and random effects
+        // that is not a population evaluation; its trace counts only the initial one.
+        if kind == OptimizerKind::JointSimultaneous {
+            continue;
+        }
+        let result = fit_with_optimizer(kind, &plan, &population, &policy, &iterations(3)).unwrap();
+        let stepped = result
+            .iterations
+            .iter()
+            .filter(|iteration| iteration.step > 0.0)
+            .collect::<Vec<_>>();
+        assert!(!stepped.is_empty(), "{kind:?} took a step");
+        for iteration in stepped {
+            assert!(
+                iteration.evaluations.trial >= 1,
+                "{kind:?} iteration {} reports {:?}",
+                iteration.iteration,
+                iteration.evaluations
+            );
+        }
+    }
+}

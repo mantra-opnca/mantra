@@ -143,7 +143,6 @@ impl<'a> FitRunContext<'a> {
         &self,
         coordinates: &JointCoordinates,
         trial: usize,
-        counted: bool,
     ) -> Option<Trial> {
         let predict_this_trial = match self.policy.eta_predictor {
             EtaPredictorMode::AcceptedStepAndLineSearch => true,
@@ -151,8 +150,7 @@ impl<'a> FitRunContext<'a> {
             EtaPredictorMode::Off => false,
         };
         let target_theta = predict_this_trial.then(|| coordinates.to_theta_order_vec());
-        self.try_trial(coordinates, target_theta.as_deref(), counted)
-            .ok()
+        self.try_trial(coordinates, target_theta.as_deref()).ok()
     }
 
     /// Builds and evaluates the candidate at `coordinates`, seeding each subject's mode search
@@ -162,12 +160,9 @@ impl<'a> FitRunContext<'a> {
         &self,
         coordinates: &JointCoordinates,
         target_theta: Option<&[f64]>,
-        counted: bool,
     ) -> Result<Trial> {
         let model = apply_coordinates(&self.model, coordinates)?;
-        if counted {
-            mantra_engine::eval_counts::bump_trial();
-        }
+        mantra_engine::eval_counts::bump_trial();
         let evaluation = evaluate_population_with_predicted_seed(
             &model,
             &self.active_population,

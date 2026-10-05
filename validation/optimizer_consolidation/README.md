@@ -36,31 +36,31 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `c098e49360` against dirty working tree on `c098e49360`: **255 of 255 cases byte-identical**.
+Baseline `26b40cf266` against dirty working tree on `26b40cf266`: **231 of 255 cases byte-identical**; declared intentional differences: 24.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
-| `backend` | 16 | 16 | 0 |
-| `base` | 27 | 27 | 0 |
-| `canonicalize` | 8 | 8 | 0 |
+| `backend` | 16 | 14 | 2 |
+| `base` | 27 | 24 | 3 |
+| `canonicalize` | 8 | 7 | 1 |
 | `cli/fit` | 7 | 7 | 0 |
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
 | `cli/help` | 7 | 7 | 0 |
-| `failures` | 24 | 24 | 0 |
-| `fixed-metric` | 16 | 16 | 0 |
-| `generic-ode` | 8 | 8 | 0 |
+| `failures` | 24 | 22 | 2 |
+| `fixed-metric` | 16 | 14 | 2 |
+| `generic-ode` | 8 | 7 | 1 |
 | `group` | 1 | 1 | 0 |
 | `group-chain` | 1 | 1 | 0 |
 | `group-occasion` | 1 | 1 | 0 |
-| `held` | 8 | 8 | 0 |
-| `iov-lumped` | 8 | 8 | 0 |
-| `mixture` | 24 | 24 | 0 |
+| `held` | 8 | 7 | 1 |
+| `iov-lumped` | 8 | 7 | 1 |
+| `mixture` | 24 | 21 | 3 |
 | `occasion` | 5 | 5 | 0 |
-| `predictor` | 16 | 16 | 0 |
+| `predictor` | 16 | 14 | 2 |
 | `rejected-occasion` | 8 | 8 | 0 |
-| `stopping` | 56 | 56 | 0 |
+| `stopping` | 56 | 50 | 6 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
 | `uncertainty/group` | 2 | 2 | 0 |
 | `uncertainty/group-chain` | 2 | 2 | 0 |
@@ -144,7 +144,8 @@ their own commits, each with a test that fails before the fix and a declared `--
 | `max_iterations = 0` | descent and BFGS never test the gradient; R-BFGS and RTR do | kept |
 | BFGS plateau exit | leaves the loop before recording the final accepted evaluation's subject failures | **defect** |
 | R-BFGS transport failure | stops after committing the step's trace and caches but without adopting the stepped model | **defect** |
-| R-BFGS trial counter | never counts trial evaluations | **defect** |
+| Trial counter | R-BFGS and the experimental intrinsic-Hessian RTR never count trial evaluations | **defect**, fixed (changes the `evaluations.trial` counts of every `rbfgs` and `rtr-intrinsic` case, nothing else) |
+| Trial counter, other fitters | `joint-simultaneous` and the occasion/group fitters do not instrument their trial evaluations at all | kept |
 | `joint_norm`, `joint_dot`, `block_lengths` | omit the group covariance block (and `block_lengths` the mixture weights); latent, because every caller that reaches them has those blocks empty | **defect**, fixed (`4d92073d`; no reachable case changes) |
 | Group-chain uncertainty | labels connection-aware draws "affine" in provenance | **defect** |
 | CLI `--optimizer` | rejects six spellings the library accepts; two flag descriptions (`--eta-predictor`, `--held-request`) contradict the library | **defect**, fixed (changes `cli/fit/unadvertised-alias`, `cli/help/fit`) |
