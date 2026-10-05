@@ -37,6 +37,7 @@ mod run_context;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
+mod trust_region;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};

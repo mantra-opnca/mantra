@@ -236,12 +236,9 @@ impl<'a> FitRunContext<'a> {
             active_population(self.population, self.policy, &self.permanently_excluded);
     }
 
-    /// Appends a trace entry, stamping it with the evaluations spent since the previous one.
+    /// Appends a trace entry, stamped with the evaluations spent since the previous one.
     pub(crate) fn push(&mut self, entry: FitIteration) {
-        self.trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
-            ..entry
-        });
+        self.trace.push(stamped(entry));
     }
 
     pub(crate) fn finish(
@@ -265,6 +262,15 @@ impl<'a> FitRunContext<'a> {
             )?,
             stopped_at_noise_floor,
         )
+    }
+}
+
+/// A trace entry carrying the evaluations spent on this thread since the previous entry. The one
+/// place a fit loop reads the evaluation counters.
+pub(crate) fn stamped(entry: FitIteration) -> FitIteration {
+    FitIteration {
+        evaluations: mantra_engine::eval_counts::take_delta(),
+        ..entry
     }
 }
 
