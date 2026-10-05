@@ -465,16 +465,7 @@ fn main() {
         OptimizerKind::NaturalGradient,
         OptimizerKind::Fisher,
     ];
-    let all = [
-        OptimizerKind::Rtr,
-        OptimizerKind::Rbfgs,
-        OptimizerKind::NaturalGradient,
-        OptimizerKind::Fisher,
-        OptimizerKind::Bfgs,
-        OptimizerKind::Lbfgs,
-        OptimizerKind::Euclidean,
-        OptimizerKind::JointSimultaneous,
-    ];
+    let all = OptimizerKind::ALL;
     if !args.skip_grid {
         for fixture in fixtures.iter().filter(|f| f.group != "regression") {
             // Optimizers without a Fisher-type fixed block run at the config default (a non-default

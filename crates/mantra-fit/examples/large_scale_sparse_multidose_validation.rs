@@ -356,6 +356,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::Default,
         ),
     ];
+    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
+        .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();
 

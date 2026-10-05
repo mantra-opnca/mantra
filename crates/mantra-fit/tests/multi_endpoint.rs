@@ -220,16 +220,7 @@ fn assert_estimates_each_endpoints_own_sigma(optimizer: OptimizerKind) {
 
 #[test]
 fn every_optimizer_estimates_both_endpoints_error_models() {
-    for optimizer in [
-        OptimizerKind::Rtr,
-        OptimizerKind::NaturalGradient,
-        OptimizerKind::Fisher,
-        OptimizerKind::Euclidean,
-        OptimizerKind::Bfgs,
-        OptimizerKind::Lbfgs,
-        OptimizerKind::Rbfgs,
-        OptimizerKind::JointSimultaneous,
-    ] {
+    for optimizer in OptimizerKind::ALL {
         assert_estimates_each_endpoints_own_sigma(optimizer);
     }
 }

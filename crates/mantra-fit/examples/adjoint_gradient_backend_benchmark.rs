@@ -106,6 +106,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (OptimizerKind::Lbfgs, "lbfgs", false),
         (OptimizerKind::Rbfgs, "rbfgs", false),
     ];
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[
+            (
+                OptimizerKind::Rtr,
+                "measured separately below: its Hessian action changes with the backend too",
+            ),
+            (
+                OptimizerKind::JointSimultaneous,
+                "outside this study: it assembles its own joint Hessian rather than consuming a Laplace gradient backend",
+            ),
+        ],
+    )
+    .expect("every catalog optimizer is run or explicitly excluded");
 
     let backends = [
         (

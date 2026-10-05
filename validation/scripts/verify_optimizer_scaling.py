@@ -66,6 +66,19 @@ def main():
     print(f"Verifying Population Optimizer Parameter Scaling Benchmark Results (mode={mode})...")
     print(f"Report: {report_path}")
 
+    # Issue #231: every catalog optimizer is either in each tier or excluded here by name.
+    import optimizer_catalog
+
+    for tier in tiers:
+        optimizer_catalog.require_accounted_for(
+            [opt["optimizer"] for opt in tier["optimizers"]],
+            excluded={
+                "joint-simultaneous": "iterates theta and eta together, so its step is not "
+                "comparable per iteration (validation/joint_simultaneous_step)"
+            },
+            what=f"optimizer scaling tier {tier['tier']}",
+        )
+
     step_times = {}
 
     for i, tier in enumerate(tiers):

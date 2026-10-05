@@ -208,6 +208,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::Default,
         ),
     ];
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[
+            (OptimizerKind::JointSimultaneous, "joint-simultaneous iterates theta and eta together, so its step is not comparable per iteration (see validation/joint_simultaneous_step)"),
+        ],
+    )
+    .expect("every catalog optimizer is run or explicitly excluded");
 
     let default_policy = RuntimePolicy::default();
     let fisher_policy = RuntimePolicy {

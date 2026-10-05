@@ -46,6 +46,7 @@
 
 #![allow(clippy::type_complexity, clippy::needless_range_loop)]
 
+use crate::OptimizerKind;
 use std::collections::BTreeMap;
 
 use mantra_data::SegmentedPopulation;
@@ -1473,19 +1474,11 @@ pub fn fit_joint_simultaneous_experimental(
     policy: &RuntimePolicy,
     config: &JointSimultaneousConfig,
 ) -> Result<JointSimultaneousResult> {
-    mantra_engine::reject_occasion_level_random_effects(
-        initial,
-        "fit_joint_simultaneous_experimental",
-    )?;
     // Issue #81 axis 1: `JointSimultaneous`'s existing hub-block structure (the mixture-weight
     // simplex, issue #175) is the natural production home for a future group-level hub — see
     // `validation/nested_random_effects/README.md`'s RQ2 spike — but that fitting path does not
     // exist yet (Stage 2b), so a group-bearing plan is rejected here exactly like every other
     // entry point.
-    mantra_engine::reject_group_level_random_effects(
-        initial,
-        "fit_joint_simultaneous_experimental",
-    )?;
     // Issue #81 axis 3 phase 6: `subject_joint_blocks_at` (the per-subject/per-class joint
     // `[theta; eta]` block this optimizer's Newton step is built from) calls
     // `conditional_nll_joint_gradient_hessian` directly — the same phase-4a-verified engine
@@ -1497,9 +1490,9 @@ pub fn fit_joint_simultaneous_experimental(
     // cross term is expected there either — verified below with an FD-oracle test on a fixture
     // declaring both a fitted mixture and a residual-effect binding, per this project's rule that
     // such a claim must be checked, not assumed by analogy with #175's own d^2/d(w)d(eta) finding.
-    mantra_engine::reject_non_subject_residual_effect_bindings(
+    crate::catalog::validate_plan_structure(
         initial,
-        "fit_joint_simultaneous_experimental",
+        OptimizerKind::JointSimultaneous.spec().entry_point,
     )?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
@@ -1513,7 +1506,10 @@ pub fn fit_joint_simultaneous_experimental(
     // `reject_occasion_level_random_effects` above already rejects any occasion-level
     // random-effect block outright.
     initial.reject_held_zero_omega("fit_joint_simultaneous_experimental")?;
-    crate::validate_fixed_effect_metric("fit_joint_simultaneous_experimental", &config.fit)?;
+    crate::validate_fixed_effect_metric(
+        OptimizerKind::JointSimultaneous.spec().entry_point,
+        &config.fit,
+    )?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(
             "the population has no subjects".into(),

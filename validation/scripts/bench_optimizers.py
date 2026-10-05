@@ -25,6 +25,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import optimizer_catalog
+
 root = Path(sys.argv[1]).resolve()
 args = sys.argv[2:]
 repeats = int(args[args.index("--repeats") + 1]) if "--repeats" in args else 3
@@ -37,7 +39,7 @@ LOG2PI = 1.8378770664093453
 TIMEOUT = int(sys.argv[sys.argv.index("--timeout") + 1]) if "--timeout" in sys.argv else 900  # seconds per run; a timeout is recorded as a failed arm
 
 CASES = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv", "warfarin_ode_laplace", "mm_oral_ode"]
-MANTRA_OPTIMIZERS = ["rtr", "natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "joint-simultaneous"]
+MANTRA_OPTIMIZERS = optimizer_catalog.default_first()  # every production optimizer, the default first
 # Opt-in speed policies (issue #256) get their own row beside the default arm, named `<optimizer>@<policy>`; the default `rtr` row is untouched.
 # Run only on the ODE cases: that is where they were measured, and on analytic kernels the predictor is what moved convergence.
 ARM_FLAGS = {"rtr@adaptive+predictor": ("rtr", ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"])}

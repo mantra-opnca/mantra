@@ -73,16 +73,7 @@ fn fit_default_optimizer_reaches_an_iov_lumped_model() {
 /// `--optimizer`-string-to-`OptimizerKind` parsing and `RuntimePolicy` assembly for this model).
 #[test]
 fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
-    for optimizer in [
-        "natural-gradient",
-        "fisher",
-        "euclidean",
-        "bfgs",
-        "lbfgs",
-        "rbfgs",
-        "rtr",
-        "joint-simultaneous",
-    ] {
+    for optimizer in mantra_api::fit::OptimizerKind::ALL.map(|kind| kind.name()) {
         let output = run_mantra(&[
             "fit",
             MODEL,

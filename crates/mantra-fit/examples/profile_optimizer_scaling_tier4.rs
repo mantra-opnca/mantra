@@ -57,6 +57,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (OptimizerKind::Rtr, "rtr", false),
         (OptimizerKind::Euclidean, "euclidean", false),
     ];
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[
+            (OptimizerKind::JointSimultaneous, "joint-simultaneous iterates theta and eta together, so its step is not comparable per iteration (see validation/joint_simultaneous_step)"),
+        ],
+    )
+    .expect("every catalog optimizer is run or explicitly excluded");
 
     // Single-threaded for every optimizer: attributes cleanly to one call
     // stack per fit rather than smearing samples across rayon workers.

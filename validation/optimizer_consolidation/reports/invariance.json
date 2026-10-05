@@ -1,13 +1,17 @@
 {
  "issue": 231,
  "baseline": "396331aa15dc009e73f3e08fc9bf48e801683bb8",
- "head": "1a101fd1242938b503ed4ba0ffba675dc5dc2930",
+ "head": "4d92073d2b8580348c609d28d50516006de25234",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 255,
- "identical": 255,
- "expected_differences": [],
- "expected_patterns": [],
+ "identical": 254,
+ "expected_differences": [
+  "cli/help/root"
+ ],
+ "expected_patterns": [
+  "cli/help/root"
+ ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
  "passed": true,
@@ -274,7 +278,7 @@
   },
   "cli/help/root": {
    "baseline": "7560d9e400e86b524eaf1d0f1c289986a255d2038d1b2ebb3a534c3882cc6e2a",
-   "new": "7560d9e400e86b524eaf1d0f1c289986a255d2038d1b2ebb3a534c3882cc6e2a"
+   "new": "548e662def38d00325bd0b3e52e9ddf5638d4ef8bb8702cd889f355e660c2711"
   },
   "cli/help/sir": {
    "baseline": "0fb2e096c292a7dfb6a33fb875ab9c399ee3640fcbb75cbf6a3db626d26727c9",

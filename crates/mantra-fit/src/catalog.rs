@@ -1,0 +1,474 @@
+//! The one description of every population optimizer (issue #231).
+//!
+//! An optimizer's public name, the other spellings it answers to, its family, the entry point that
+//! runs it and what it supports are stated once, in [`OptimizerKind::spec`]. Name parsing, the
+//! CLI's accepted values and default, the capability validators, the gradient-backend resolution,
+//! the all-optimizer tests and the validation scripts (through `mantra optimizers`) read this
+//! table, so adding an optimizer is a variant, a row here and its algorithm.
+
+use serde::{Deserialize, Serialize};
+
+use mantra_types::{MantraError, Result};
+
+/// Supported population optimizer algorithms for fitting NLME models.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptimizerKind {
+    NaturalGradient,
+    Fisher,
+    Euclidean,
+    Bfgs,
+    Lbfgs,
+    Rbfgs,
+    Rtr,
+    /// The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`
+    /// remains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with
+    /// sparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured
+    /// convergence-budget gap `Rtr` does not share; see
+    /// `validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.
+    JointSimultaneous,
+}
+
+/// Whether an optimizer is what a fit runs when none is named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptimizerStatus {
+    /// The optimizer `mantra fit` uses unless told otherwise.
+    Default,
+    /// A supported production optimizer.
+    Production,
+    /// Production-reachable but only by naming it; its documentation states where it falls short
+    /// of the default.
+    OptIn,
+}
+
+/// How an optimizer globalizes its step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptimizerFamily {
+    /// A direction and an Armijo backtracking search along it.
+    LineSearch,
+    /// A model minimized inside a trust region over the population parameters.
+    TrustRegion,
+    /// A trust region over the population parameters and every subject's random effects together.
+    JointTrustRegion,
+}
+
+/// What `LaplaceGradientBackend::Auto` resolves to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AutoGradientBackend {
+    /// Always the full implicit closure: the optimizer consumes its Hessian.
+    Closure,
+    /// The implicit adjoint where it was measured faster and is supported (a `generic_ode` plan
+    /// without a mixture or an eta predictor; issue #253), the full implicit closure elsewhere.
+    /// These optimizers use the gradient alone.
+    AdjointOnGenericOde,
+}
+
+/// One accepted spelling of an optimizer's name besides its canonical one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct OptimizerAlias {
+    pub text: &'static str,
+    /// Named in error messages and offered by the CLI's help.
+    pub advertised: bool,
+}
+
+const fn alias(text: &'static str) -> OptimizerAlias {
+    OptimizerAlias {
+        text,
+        advertised: false,
+    }
+}
+
+/// Everything stated once about an optimizer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct OptimizerSpec {
+    pub kind: OptimizerKind,
+    /// Canonical public name: the serialized form and the CLI value.
+    pub name: &'static str,
+    pub aliases: &'static [OptimizerAlias],
+    pub status: OptimizerStatus,
+    pub family: OptimizerFamily,
+    /// The library function that runs it, as error messages name it.
+    pub entry_point: &'static str,
+    /// Human-readable name for tables and figure legends.
+    pub display_name: &'static str,
+    /// Whether the search metric has a Fisher-type fixed-effect block, so that
+    /// `FitConfig::fixed_effect_metric` selects something (issue #190). A non-default selection is
+    /// an error for an optimizer without one.
+    pub fisher_fixed_effect_metric: bool,
+    /// Whether the eta predictor-corrector (issue #138) applies. `JointSimultaneous` carries the
+    /// random effects as iteration state and has no per-iteration mode search to seed.
+    pub eta_predictor: bool,
+    pub auto_gradient_backend: AutoGradientBackend,
+    /// Whether `RtrCurvature::Adaptive` applies (issue #256): only an optimizer that builds a
+    /// trust-region Hessian from the closure has curvature to approximate.
+    pub adaptive_curvature: bool,
+}
+
+/// One entry per [`OptimizerKind`], in declaration order.
+static CATALOG: [OptimizerSpec; 8] = [
+    OptimizerSpec {
+        kind: OptimizerKind::NaturalGradient,
+        name: "natural-gradient",
+        aliases: &[alias("natural_gradient")],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_natural_gradient",
+        display_name: "Natural gradient",
+        fisher_fixed_effect_metric: true,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Fisher,
+        name: "fisher",
+        aliases: &[],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_fisher",
+        display_name: "Fisher scoring",
+        fisher_fixed_effect_metric: true,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Euclidean,
+        name: "euclidean",
+        aliases: &[],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_euclidean",
+        display_name: "Euclidean steepest descent",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Bfgs,
+        name: "bfgs",
+        aliases: &[],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_bfgs",
+        display_name: "BFGS",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Lbfgs,
+        name: "lbfgs",
+        aliases: &[alias("l-bfgs")],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_lbfgs",
+        display_name: "L-BFGS",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Rbfgs,
+        name: "rbfgs",
+        aliases: &[alias("riemannian-bfgs"), alias("riemannian_bfgs")],
+        status: OptimizerStatus::Production,
+        family: OptimizerFamily::LineSearch,
+        entry_point: "fit_rbfgs",
+        display_name: "Riemannian BFGS",
+        fisher_fixed_effect_metric: true,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
+        adaptive_curvature: false,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::Rtr,
+        name: "rtr",
+        aliases: &[
+            OptimizerAlias {
+                text: "riemannian-trust-region",
+                advertised: true,
+            },
+            alias("riemannian_trust_region"),
+        ],
+        status: OptimizerStatus::Default,
+        family: OptimizerFamily::TrustRegion,
+        entry_point: "fit_rtr",
+        display_name: "Riemannian trust region",
+        fisher_fixed_effect_metric: true,
+        eta_predictor: true,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: true,
+    },
+    OptimizerSpec {
+        kind: OptimizerKind::JointSimultaneous,
+        name: "joint-simultaneous",
+        aliases: &[alias("joint_simultaneous")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::JointTrustRegion,
+        entry_point: "fit_joint_simultaneous_experimental",
+        display_name: "Joint simultaneous",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+    },
+];
+
+impl OptimizerKind {
+    /// Every production optimizer, in the order reports and help text list them.
+    pub const ALL: [Self; 8] = [
+        Self::NaturalGradient,
+        Self::Fisher,
+        Self::Euclidean,
+        Self::Bfgs,
+        Self::Lbfgs,
+        Self::Rbfgs,
+        Self::Rtr,
+        Self::JointSimultaneous,
+    ];
+
+    /// This optimizer's catalog entry.
+    pub fn spec(self) -> &'static OptimizerSpec {
+        &CATALOG[self as usize]
+    }
+
+    /// Canonical public name.
+    pub fn name(self) -> &'static str {
+        self.spec().name
+    }
+
+    /// The optimizer a fit runs when none is named.
+    pub fn default_kind() -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.spec().status == OptimizerStatus::Default)
+            .expect("the catalog names one default optimizer")
+    }
+
+    /// The spellings error messages and help text name: each optimizer's canonical name followed
+    /// by its advertised aliases.
+    pub fn advertised_spellings() -> Vec<&'static str> {
+        Self::spellings(|alias| alias.advertised)
+    }
+
+    /// Every spelling [`std::str::FromStr`] accepts.
+    pub fn accepted_spellings() -> Vec<&'static str> {
+        Self::spellings(|_| true)
+    }
+
+    /// Checks that a study which runs a chosen set of optimizers has decided about every one:
+    /// each catalog optimizer must be either in `included` or in `excluded` with the reason it is
+    /// left out. A benchmark or validation harness calls this on its own table, so adding an
+    /// optimizer fails the harness until someone decides, instead of the new optimizer silently
+    /// missing from the evidence.
+    pub fn require_accounted_for(included: &[Self], excluded: &[(Self, &str)]) -> Result<()> {
+        let undecided: Vec<&str> = Self::ALL
+            .iter()
+            .filter(|kind| {
+                !included.contains(kind) && !excluded.iter().any(|(left_out, _)| left_out == *kind)
+            })
+            .map(|kind| kind.name())
+            .collect();
+        let unexplained: Vec<&str> = excluded
+            .iter()
+            .filter(|(_, reason)| reason.trim().is_empty())
+            .map(|(kind, _)| kind.name())
+            .collect();
+        if undecided.is_empty() && unexplained.is_empty() {
+            return Ok(());
+        }
+        Err(MantraError::Validation(format!(
+            "this study neither runs nor explicitly excludes: [{}]; excluded without a reason: \
+             [{}]",
+            undecided.join(", "),
+            unexplained.join(", ")
+        )))
+    }
+
+    fn spellings(include: impl Fn(&OptimizerAlias) -> bool) -> Vec<&'static str> {
+        Self::ALL
+            .iter()
+            .flat_map(|kind| {
+                let spec = kind.spec();
+                std::iter::once(spec.name).chain(
+                    spec.aliases
+                        .iter()
+                        .filter(|alias| include(alias))
+                        .map(|alias| alias.text),
+                )
+            })
+            .collect()
+    }
+}
+
+/// The structure every `OptimizerKind` fits: random effects at the subject level only. A plan
+/// with an occasion or group level, or a residual-effect binding above the subject level, belongs
+/// to the occasion and group fitters and is rejected by name here, in that order. Called by the
+/// dispatcher and again by each entry point, so a direct call is guarded too.
+pub(crate) fn validate_plan_structure(
+    plan: &mantra_model::ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    mantra_engine::reject_occasion_level_random_effects(plan, entry_point)?;
+    mantra_engine::reject_group_level_random_effects(plan, entry_point)?;
+    mantra_engine::reject_non_subject_residual_effect_bindings(plan, entry_point)
+}
+
+/// "a, b, c, and d": the optimizers whose metric has a Fisher-type fixed-effect block.
+pub(crate) fn fisher_metric_optimizer_names() -> String {
+    let names: Vec<&str> = OptimizerKind::ALL
+        .iter()
+        .filter(|kind| kind.spec().fisher_fixed_effect_metric)
+        .map(|kind| kind.name())
+        .collect();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{}, and {last}", rest.join(", ")),
+        _ => names.join(""),
+    }
+}
+
+impl std::fmt::Display for OptimizerKind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.name())
+    }
+}
+
+impl std::str::FromStr for OptimizerKind {
+    type Err = MantraError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| {
+                let spec = kind.spec();
+                spec.name == s || spec.aliases.iter().any(|alias| alias.text == s)
+            })
+            .ok_or_else(|| {
+                let expected: Vec<String> = Self::advertised_spellings()
+                    .iter()
+                    .map(|spelling| format!("'{spelling}'"))
+                    .collect();
+                MantraError::Validation(format!(
+                    "unknown optimizer '{s}'; expected one of {}",
+                    expected.join(", ")
+                ))
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fisher_metric_optimizers_are_named_as_the_rejection_message_always_named_them() {
+        assert_eq!(
+            fisher_metric_optimizer_names(),
+            "natural-gradient, fisher, rbfgs, and rtr"
+        );
+    }
+
+    #[test]
+    fn every_optimizer_has_exactly_one_entry_under_its_own_kind() {
+        // `spec` indexes the table by discriminant: the table must list the variants in
+        // declaration order, which is also `ALL`'s order.
+        assert_eq!(CATALOG.len(), OptimizerKind::ALL.len());
+        for (index, kind) in OptimizerKind::ALL.into_iter().enumerate() {
+            assert_eq!(kind as usize, index);
+            assert_eq!(kind.spec().kind, kind);
+        }
+        let mut names: Vec<&str> = OptimizerKind::accepted_spellings();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count, "no spelling names two optimizers");
+        assert_eq!(OptimizerKind::default_kind(), OptimizerKind::Rtr);
+    }
+
+    #[test]
+    fn a_study_must_run_or_explicitly_exclude_every_optimizer() {
+        let all_but_joint: Vec<OptimizerKind> = OptimizerKind::ALL
+            .into_iter()
+            .filter(|kind| *kind != OptimizerKind::JointSimultaneous)
+            .collect();
+        assert!(OptimizerKind::require_accounted_for(&OptimizerKind::ALL, &[]).is_ok());
+        let error = OptimizerKind::require_accounted_for(&all_but_joint, &[])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("[joint-simultaneous]"), "{error}");
+        assert!(OptimizerKind::require_accounted_for(
+            &all_but_joint,
+            &[(
+                OptimizerKind::JointSimultaneous,
+                "not a per-step comparison"
+            )]
+        )
+        .is_ok());
+        assert!(OptimizerKind::require_accounted_for(
+            &all_but_joint,
+            &[(OptimizerKind::JointSimultaneous, " ")]
+        )
+        .is_err());
+    }
+
+    /// The canonical name is the serialized form, so a result, a request and the CLI agree.
+    #[test]
+    fn the_canonical_name_is_the_serialized_name_and_every_spelling_parses_back() {
+        for kind in OptimizerKind::ALL {
+            let spec = kind.spec();
+            assert_eq!(
+                serde_json::to_value(kind).unwrap(),
+                serde_json::json!(spec.name)
+            );
+            assert_eq!(kind.to_string(), spec.name);
+            assert_eq!(spec.name.parse::<OptimizerKind>().unwrap(), kind);
+            for alias in spec.aliases {
+                assert_eq!(alias.text.parse::<OptimizerKind>().unwrap(), kind);
+            }
+        }
+    }
+
+    /// The accepted spellings and the message for an unknown one are part of the public surface;
+    /// they are pinned here against the literals the hand-written parser carried.
+    #[test]
+    fn the_accepted_spellings_and_the_unknown_optimizer_message_are_unchanged() {
+        assert_eq!(
+            OptimizerKind::accepted_spellings(),
+            [
+                "natural-gradient",
+                "natural_gradient",
+                "fisher",
+                "euclidean",
+                "bfgs",
+                "lbfgs",
+                "l-bfgs",
+                "rbfgs",
+                "riemannian-bfgs",
+                "riemannian_bfgs",
+                "rtr",
+                "riemannian-trust-region",
+                "riemannian_trust_region",
+                "joint-simultaneous",
+                "joint_simultaneous",
+            ]
+        );
+        assert_eq!(
+            "nope".parse::<OptimizerKind>().unwrap_err().to_string(),
+            MantraError::Validation(
+                "unknown optimizer 'nope'; expected one of 'natural-gradient', 'fisher', \
+                 'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
+                 'joint-simultaneous'"
+                    .into()
+            )
+            .to_string()
+        );
+        assert!("RTR".parse::<OptimizerKind>().is_err(), "case-sensitive");
+    }
+}

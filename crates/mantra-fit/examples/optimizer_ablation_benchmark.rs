@@ -100,6 +100,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (OptimizerKind::Rtr, "rtr", false),
         (OptimizerKind::Euclidean, "euclidean", false),
     ];
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[
+            (OptimizerKind::JointSimultaneous, "joint-simultaneous iterates theta and eta together, so its step is not comparable per iteration (see validation/joint_simultaneous_step)"),
+        ],
+    )
+    .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut benchmark_results = Vec::new();
 

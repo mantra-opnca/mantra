@@ -3,6 +3,7 @@
 //! iteration with a block-diagonal metric.
 
 mod bfgs;
+mod catalog;
 mod coordinates;
 #[doc(hidden)]
 pub mod fixed_point;
@@ -37,6 +38,10 @@ pub mod sir;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub use catalog::{
+    AutoGradientBackend, OptimizerAlias, OptimizerFamily, OptimizerKind, OptimizerSpec,
+    OptimizerStatus,
+};
 pub(crate) use coordinates::{CoordinateLayout, JointCoordinates, ParameterBlockKind};
 pub use group_occasion_uncertainty::{
     estimate_group_occasion_parameter_uncertainty, GroupOccasionFitQualification,
@@ -298,45 +303,6 @@ pub fn fixed_effect_metric_rank_diagnostic(values: &[Vec<f64>]) -> FixedEffectMe
     }
 }
 
-/// Supported population optimizer algorithms for fitting NLME models.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum OptimizerKind {
-    NaturalGradient,
-    Fisher,
-    Euclidean,
-    Bfgs,
-    Lbfgs,
-    Rbfgs,
-    Rtr,
-    /// The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`
-    /// remains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with
-    /// sparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured
-    /// convergence-budget gap `Rtr` does not share; see
-    /// `validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.
-    JointSimultaneous,
-}
-
-impl std::str::FromStr for OptimizerKind {
-    type Err = MantraError;
-
-    fn from_str(s: &str) -> Result<Self> {
-        match s {
-            "natural-gradient" | "natural_gradient" => Ok(Self::NaturalGradient),
-            "fisher" => Ok(Self::Fisher),
-            "euclidean" => Ok(Self::Euclidean),
-            "bfgs" => Ok(Self::Bfgs),
-            "lbfgs" | "l-bfgs" => Ok(Self::Lbfgs),
-            "rbfgs" | "riemannian-bfgs" | "riemannian_bfgs" => Ok(Self::Rbfgs),
-            "rtr" | "riemannian-trust-region" | "riemannian_trust_region" => Ok(Self::Rtr),
-            "joint-simultaneous" | "joint_simultaneous" => Ok(Self::JointSimultaneous),
-            _ => Err(MantraError::Validation(format!(
-                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', 'joint-simultaneous'"
-            ))),
-        }
-    }
-}
-
 /// The fixed `JointSimultaneousConfig` knobs `OptimizerKind::JointSimultaneous` ships with
 /// (issue #21 round 6 decision, `validation/joint_simultaneous_step/README.md` §12): round 2's
 /// established `TrustRegion`/`Secant`/`ConditionalModes`/`BlockJacobi`/`LaplaceAtCurrentEta`, plus
@@ -374,10 +340,8 @@ pub fn resolve_gradient_backend(
     if policy.laplace_gradient_backend != LaplaceGradientBackend::Auto {
         return policy.laplace_gradient_backend;
     }
-    let gradient_only = matches!(
-        optimizer,
-        OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rbfgs
-    );
+    let gradient_only =
+        optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
     if gradient_only
         && matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
         && plan.population_mixture.is_none()
@@ -398,13 +362,11 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     policy.generic_ode_solver.tolerances.validate()?;
-    mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    mantra_engine::reject_group_level_random_effects(initial, "fit_with_optimizer")?;
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
     // path (the only one with real Subject-level-binding support) can reach it; every other
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails
     // by name rather than silently fitting against a wrong objective.
-    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_with_optimizer")?;
+    crate::catalog::validate_plan_structure(initial, "fit_with_optimizer")?;
     // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
     // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
     // block is `combine_mixture_classes_with_weight_block`'s own doc comment
@@ -1194,9 +1156,10 @@ pub(crate) fn validate_fixed_effect_metric(optimizer: &str, config: &FitConfig) 
         return Ok(());
     }
     Err(MantraError::Validation(format!(
-        "fixed_effect_metric = {:?} has no effect under {optimizer}: only natural-gradient, \
-         fisher, rbfgs, and rtr use a Fisher-type fixed-effect metric block (issue #190)",
-        config.fixed_effect_metric
+        "fixed_effect_metric = {:?} has no effect under {optimizer}: only {} use a Fisher-type \
+         fixed-effect metric block (issue #190)",
+        config.fixed_effect_metric,
+        catalog::fisher_metric_optimizer_names()
     )))
 }
 
@@ -1836,9 +1799,7 @@ pub(crate) fn validate_eta_predictor_policy(
     optimizer: OptimizerKind,
     policy: &RuntimePolicy,
 ) -> Result<()> {
-    if optimizer == OptimizerKind::JointSimultaneous
-        && policy.eta_predictor != EtaPredictorMode::Off
-    {
+    if !optimizer.spec().eta_predictor && policy.eta_predictor != EtaPredictorMode::Off {
         return Err(MantraError::Validation(
             "eta_predictor has no effect under OptimizerKind::JointSimultaneous: it carries eta \
              as shared joint iteration state instead of re-profiling per-subject conditional \
@@ -1860,7 +1821,7 @@ pub(crate) fn validate_rtr_curvature_policy(
     if policy.rtr_curvature == mantra_model::RtrCurvature::Exact {
         return Ok(());
     }
-    let reason = if optimizer != OptimizerKind::Rtr {
+    let reason = if !optimizer.spec().adaptive_curvature {
         "only OptimizerKind::Rtr builds a trust-region Hessian from the closure"
     } else if policy.laplace_gradient_backend == LaplaceGradientBackend::ImplicitAdjoint {
         "the implicit-adjoint backend applies the Hessian matrix-free and has no dense closure Hessian to approximate"
@@ -2955,13 +2916,14 @@ pub fn fit_natural_gradient(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
-    mantra_engine::reject_group_level_random_effects(initial, "fit_natural_gradient")?;
     // Issue #81 axis 3 phase 6: `omega_and_residual_diagonal_curvature`'s non-mixture branch
     // reads `evaluate_cached_closure`'s Hessian diagonal directly — the same phase-4a-verified
     // engine IFT closure `full_gradient`/`fit_rtr` already use, with no separate residual-binding
     // machinery of its own.
-    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_natural_gradient")?;
+    crate::catalog::validate_plan_structure(
+        initial,
+        OptimizerKind::NaturalGradient.spec().entry_point,
+    )?;
     run_descent(
         initial,
         population,
@@ -3032,14 +2994,12 @@ pub fn fit_euclidean(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
-    mantra_engine::reject_group_level_random_effects(initial, "fit_euclidean")?;
     // Issue #81 axis 3 phase 6: `full_gradient` already carries a Subject-level residual-effect
     // binding's correct gradient (phase 4a's engine work), and this comparator consumes that
     // gradient directly with no separate curvature/metric machinery of its own — the exact
     // `d2f5671`-style guard-lift precedent for `population_mixture`'s weight block.
-    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_euclidean")?;
-    validate_fixed_effect_metric("fit_euclidean", config)?;
+    crate::catalog::validate_plan_structure(initial, OptimizerKind::Euclidean.spec().entry_point)?;
+    validate_fixed_effect_metric(OptimizerKind::Euclidean.spec().entry_point, config)?;
     run_descent(
         initial,
         population,
@@ -3077,14 +3037,12 @@ pub fn fit_fisher(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
-    mantra_engine::reject_group_level_random_effects(initial, "fit_fisher")?;
     // Issue #81 axis 3 phase 6: `fixed_effect_metric`/`omega_expected_information_metric`/
     // `residual_expected_information_metric` all now resolve a Subject-level residual-effect
     // binding at each subject's own eta (`weighted_jacobian_decomposition`/
     // `subject_linearization`'s phase-6 fix in `mantra-information`) — this was a real,
     // independently-verified gap, not a mechanical guard-lift like the other three optimizers.
-    mantra_engine::reject_non_subject_residual_effect_bindings(initial, "fit_fisher")?;
+    crate::catalog::validate_plan_structure(initial, OptimizerKind::Fisher.spec().entry_point)?;
     run_descent(
         initial,
         population,
@@ -3189,16 +3147,7 @@ mod tests {
         let policy = RuntimePolicy::default();
         let config = FitConfig::default();
         let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #52"));
-        for optimizer in [
-            OptimizerKind::NaturalGradient,
-            OptimizerKind::Fisher,
-            OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
-            OptimizerKind::Rbfgs,
-            OptimizerKind::Rtr,
-            OptimizerKind::JointSimultaneous,
-        ] {
+        for optimizer in OptimizerKind::ALL {
             let error =
                 fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
             assert!(
@@ -3264,16 +3213,7 @@ mod tests {
             .unwrap()
             .value;
 
-        for optimizer in [
-            OptimizerKind::NaturalGradient,
-            OptimizerKind::Fisher,
-            OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
-            OptimizerKind::Rbfgs,
-            OptimizerKind::Rtr,
-            OptimizerKind::JointSimultaneous,
-        ] {
+        for optimizer in OptimizerKind::ALL {
             let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
                 .unwrap_or_else(|error| {
                     panic!(
@@ -5528,16 +5468,7 @@ mod tests {
             ..FitConfig::default()
         };
 
-        for optimizer in [
-            OptimizerKind::NaturalGradient,
-            OptimizerKind::Fisher,
-            OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
-            OptimizerKind::Rbfgs,
-            OptimizerKind::Rtr,
-            OptimizerKind::JointSimultaneous,
-        ] {
+        for optimizer in OptimizerKind::ALL {
             let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
             assert!(
                 res.is_ok(),
@@ -5629,16 +5560,7 @@ mod tests {
             ..FitConfig::default()
         };
 
-        for optimizer in [
-            OptimizerKind::NaturalGradient,
-            OptimizerKind::Fisher,
-            OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
-            OptimizerKind::Rbfgs,
-            OptimizerKind::Rtr,
-            OptimizerKind::JointSimultaneous,
-        ] {
+        for optimizer in OptimizerKind::ALL {
             let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
             assert!(
                 res.is_ok(),
@@ -6731,21 +6653,27 @@ mod tests {
             fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
             ..FitConfig::default()
         };
-        for optimizer in [
-            OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
-            OptimizerKind::JointSimultaneous,
-        ] {
-            match fit_with_optimizer(
+        // The catalog states which optimizers have the block; the entry points must agree with
+        // it in both directions, so neither a new optimizer nor a moved validator can drift.
+        for optimizer in OptimizerKind::ALL {
+            let outcome = fit_with_optimizer(
                 optimizer,
                 &initial,
                 &population,
                 &RuntimePolicy::default(),
                 &config,
-            ) {
+            );
+            if optimizer.spec().fisher_fixed_effect_metric {
+                assert!(outcome.is_ok(), "{optimizer:?}: {:?}", outcome.err());
+                continue;
+            }
+            match outcome {
                 Err(MantraError::Validation(message)) => {
-                    assert!(message.contains("issue #190"), "{optimizer:?}: {message}")
+                    assert!(
+                        message.contains("issue #190")
+                            && message.contains(optimizer.spec().entry_point),
+                        "{optimizer:?}: {message}"
+                    )
                 }
                 other => panic!("{optimizer:?}: expected a rejection, got {other:?}"),
             }

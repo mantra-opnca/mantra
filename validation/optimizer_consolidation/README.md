@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `396331aa15` against dirty working tree on `1a101fd124`: **255 of 255 cases byte-identical**.
+Baseline `396331aa15` against dirty working tree on `4d92073d2b`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -47,7 +47,7 @@ Baseline `396331aa15` against dirty working tree on `1a101fd124`: **255 of 255 c
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 7 | 0 |
+| `cli/help` | 7 | 6 | 1 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |

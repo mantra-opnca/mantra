@@ -42,7 +42,7 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         ..default_config.clone()
     };
 
-    for (optimizer, config, require_converged) in [
+    let cases = [
         (OptimizerKind::Rtr, &default_config, true),
         // These four descent-family comparators plateau with a tiny step rather than cleanly
         // satisfying the gradient/objective tolerances within a practical budget — the same
@@ -55,7 +55,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         (OptimizerKind::Lbfgs, &default_config, true),
         (OptimizerKind::Rbfgs, &default_config, true),
         (OptimizerKind::JointSimultaneous, &default_config, true),
-    ] {
+    ];
+    OptimizerKind::require_accounted_for(&cases.map(|(optimizer, _, _)| optimizer), &[])
+        .expect("every optimizer is covered");
+    for (optimizer, config, require_converged) in cases {
         let result = fit_with_optimizer(optimizer, &model, &population, &policy, config)
             .unwrap_or_else(|error| {
                 panic!(

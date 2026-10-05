@@ -22477,6 +22477,70 @@ pub enum RtrCurvature {
     Adaptive,
 }
 
+/// Text forms of the runtime-policy selectors (issue #231): each parses from, and displays as,
+/// its kebab-case name, and also accepts the snake_case spelling its serialized form uses, so a
+/// command line, a binding and a policy document cannot disagree on a selector's spelling.
+macro_rules! selector_text {
+    ($type:ident, $what:literal, { $($variant:ident => $kebab:literal;)+ }) => {
+        impl $type {
+            /// The kebab-case names, in declaration order.
+            pub const NAMES: &'static [&'static str] = &[$($kebab),+];
+
+            pub fn name(&self) -> &'static str {
+                match self {
+                    $(Self::$variant => $kebab,)+
+                }
+            }
+        }
+
+        impl std::fmt::Display for $type {
+            fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str(self.name())
+            }
+        }
+
+        impl std::str::FromStr for $type {
+            type Err = MantraError;
+
+            fn from_str(text: &str) -> Result<Self> {
+                // The serialized form spells the same names with underscores.
+                match text.replace('_', "-").as_str() {
+                    $($kebab => Ok(Self::$variant),)+
+                    _ => Err(MantraError::Validation(format!(
+                        concat!("unknown ", $what, " '{}'; expected one of {}"),
+                        text,
+                        Self::NAMES
+                            .iter()
+                            .map(|name| format!("'{name}'"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))),
+                }
+            }
+        }
+    };
+}
+
+selector_text!(EtaOptimizerMode, "eta optimizer", {
+    DampedNewton => "damped-newton";
+    FisherScoring => "fisher-scoring";
+    TrustRegion => "trust-region";
+});
+selector_text!(LaplaceGradientBackend, "Laplace gradient backend", {
+    Auto => "auto";
+    FullImplicitClosure => "full-implicit-closure";
+    ImplicitAdjoint => "implicit-adjoint";
+});
+selector_text!(EtaPredictorMode, "eta predictor", {
+    Off => "off";
+    AcceptedStep => "accepted-step";
+    AcceptedStepAndLineSearch => "accepted-step-and-line-search";
+});
+selector_text!(RtrCurvature, "RTR curvature", {
+    Exact => "exact";
+    Adaptive => "adaptive";
+});
+
 impl RtrCurvature {
     pub fn is_default(&self) -> bool {
         *self == Self::Exact

@@ -82,6 +82,10 @@ MARKER_MAP = {
 
 dims = [t["dimension"]["d_total"] for t in tiers]
 opt_names = list(COLOR_MAP.keys())
+# Arms the report carries but this figure does not draw are named, not silently skipped.
+unplotted = sorted({o["optimizer"] for t in tiers for o in t["optimizers"]} - set(opt_names))
+if unplotted:
+    print(f"Not drawn in the scaling dashboard: {', '.join(unplotted)}")
 
 # Extract data series per optimizer
 step_times = {opt: [] for opt in opt_names}

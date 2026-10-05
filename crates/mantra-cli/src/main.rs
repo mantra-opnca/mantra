@@ -499,15 +499,15 @@ enum Command {
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
         /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
-        #[arg(long, default_value = "rtr", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region", "joint-simultaneous"])]
+        #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = clap::builder::PossibleValuesParser::new(fit::OptimizerKind::advertised_spellings()))]
         optimizer: String,
-        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring", "trust-region"])]
+        #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
         eta_optimizer: String,
         /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
         /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
         /// model and optimizer, `rtr` included; the choice made is written to the fit result's
         /// `laplace_gradient_backend`. An explicit value is never overridden.
-        #[arg(long, default_value = "auto", value_parser = ["auto", "full-implicit-closure", "implicit-adjoint"])]
+        #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(model::LaplaceGradientBackend::NAMES))]
         laplace_gradient_backend: String,
         /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
         /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
@@ -524,7 +524,7 @@ enum Command {
         /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}. Rejected outright
         /// (not silently ignored) for `optimizer = joint-simultaneous`, which has no per-subject
         /// warm-start for a predictor to accelerate (issue #21).
-        #[arg(long, default_value = "off", value_parser = ["off", "accepted-step", "accepted-step-and-line-search"])]
+        #[arg(long, default_value = "off", value_parser = clap::builder::PossibleValuesParser::new(model::EtaPredictorMode::NAMES))]
         eta_predictor: String,
         /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
         /// the historical exact Hessian. `adaptive` starts without the Hessian of `0.5 log det H_i` (the
@@ -535,7 +535,7 @@ enum Command {
         /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint` and with
         /// `population_mixture`; it composes with `eta_predictor`. Reported uncertainty always uses the
         /// exact Hessian.
-        #[arg(long, default_value = "exact", value_parser = ["exact", "adaptive"])]
+        #[arg(long, default_value = "exact", value_parser = clap::builder::PossibleValuesParser::new(model::RtrCurvature::NAMES))]
         rtr_curvature: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
         unidentifiable_eta_policy: String,
@@ -698,6 +698,10 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Prints the population optimizer catalog as JSON (issue #231): each optimizer's public
+    /// name, the other spellings `--optimizer` accepts, its family and status, and what it
+    /// supports. Scripts and bindings read this instead of keeping their own list.
+    Optimizers,
     Schema {
         #[arg(long, default_value = "schemas")]
         output_dir: PathBuf,
@@ -3297,23 +3301,13 @@ fn run(cli: Cli) -> Result<()> {
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
-            let eta_mode = match eta_optimizer.as_str() {
-                "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
-                "trust-region" => model::EtaOptimizerMode::TrustRegion,
-                _ => model::EtaOptimizerMode::DampedNewton,
-            };
-            let gradient_backend = match laplace_gradient_backend.as_str() {
-                "implicit-adjoint" => model::LaplaceGradientBackend::ImplicitAdjoint,
-                "full-implicit-closure" => model::LaplaceGradientBackend::FullImplicitClosure,
-                _ => model::LaplaceGradientBackend::Auto,
-            };
-            let predictor_mode = match eta_predictor.as_str() {
-                "accepted-step" => model::EtaPredictorMode::AcceptedStep,
-                "accepted-step-and-line-search" => {
-                    model::EtaPredictorMode::AcceptedStepAndLineSearch
-                }
-                _ => model::EtaPredictorMode::Off,
-            };
+            let eta_mode: model::EtaOptimizerMode =
+                eta_optimizer.parse().map_err(anyhow::Error::msg)?;
+            let gradient_backend: model::LaplaceGradientBackend = laplace_gradient_backend
+                .parse()
+                .map_err(anyhow::Error::msg)?;
+            let predictor_mode: model::EtaPredictorMode =
+                eta_predictor.parse().map_err(anyhow::Error::msg)?;
             let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -3322,10 +3316,7 @@ fn run(cli: Cli) -> Result<()> {
                 eta_optimizer: eta_mode,
                 laplace_gradient_backend: gradient_backend,
                 eta_predictor: predictor_mode,
-                rtr_curvature: match rtr_curvature.as_str() {
-                    "adaptive" => model::RtrCurvature::Adaptive,
-                    _ => model::RtrCurvature::Exact,
-                },
+                rtr_curvature: rtr_curvature.parse().map_err(anyhow::Error::msg)?,
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
                     &unidentifiable_eta_policy,
                 )?,
@@ -4161,6 +4152,13 @@ fn run(cli: Cli) -> Result<()> {
             if !valid {
                 std::process::exit(1);
             }
+        }
+        Command::Optimizers => {
+            let catalog: Vec<&fit::OptimizerSpec> = fit::OptimizerKind::ALL
+                .iter()
+                .map(|kind| kind.spec())
+                .collect();
+            println!("{}", serde_json::to_string_pretty(&catalog)?);
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
     }

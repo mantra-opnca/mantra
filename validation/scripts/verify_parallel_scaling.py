@@ -153,6 +153,13 @@ def main():
     OPTIMIZER_SPEEDUP_MIN = 5.0
 
     opt_scaling = data.get("optimizer_scaling", [])
+    # Issue #231: a catalog optimizer absent from the report fails here instead of passing by not
+    # being looked at.
+    import optimizer_catalog
+
+    optimizer_catalog.require_accounted_for(
+        [opt["optimizer"] for opt in opt_scaling], what="the parallel scaling report"
+    )
     for opt in opt_scaling:
         name = opt["optimizer"]
         spd = opt["parallel_speedup"]
