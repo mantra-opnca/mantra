@@ -19,8 +19,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing,
-    DepotCompartment, DepotDosing, DoseValueSources, MammillaryDosing, SemanticId,
+    AbsorptionModel, AdministrationRoute, CompiledComponent, DepotCompartment, DepotDosing,
+    DoseValueSources, MammillaryDosing, SemanticId, TransitShape,
 };
 
 /// The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to
@@ -101,6 +101,63 @@ pub struct MatrixExponentialRoutes {
     pub iv: Option<CompartmentRouteDeclaration>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extravascular: Option<CompartmentRouteDeclaration>,
+}
+
+/// The extravascular route of a `generic_ode` route set (issue #259).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GenericOdeExtravascularRoute {
+    /// Doses land in a declared compartment: a bolus adds to its amount, a finite-duration dose
+    /// adds a constant inflow to its balance. Unlike the single-route `direct` dosing mode, an
+    /// extravascular dose is accepted here, into a compartment other than the intravenous one.
+    Direct {
+        compartment: SemanticId,
+        /// Route-scoped dose-quantity sources (amount and bioavailability only, as for any
+        /// directly-dosed `generic_ode`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dose_values: Option<DoseValueSources>,
+    },
+    /// Doses enter through the Gamma/Erlang transit input of `GenericOdeDosing::Transit` into
+    /// `target_compartment`. A transit input has no continuous-infusion form, so a
+    /// finite-duration extravascular dose stays an explicit error.
+    Transit {
+        target_compartment: SemanticId,
+        rate: SemanticId,
+        n: TransitShape,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<SemanticId>,
+    },
+}
+
+/// Where a dose of one shape lands in a `generic_ode` component (issue #259).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DoseLanding {
+    /// Index into the component's compartments: a bolus adds to its amount, a finite-duration
+    /// dose adds a constant inflow to its balance.
+    Compartment(usize),
+    /// The transit dose history.
+    Transit,
+}
+
+/// Where each dose shape lands in a `generic_ode` component; `None` for a shape the component
+/// has no handler for (the route table rejects such a dose before this is consulted).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OdeLandings {
+    pub iv_bolus: Option<DoseLanding>,
+    pub iv_infusion: Option<DoseLanding>,
+    pub extravascular_instantaneous: Option<DoseLanding>,
+    pub extravascular_finite: Option<DoseLanding>,
+}
+
+impl OdeLandings {
+    pub fn of(&self, shape: DoseShape) -> Option<DoseLanding> {
+        match shape {
+            DoseShape::IvBolus => self.iv_bolus,
+            DoseShape::IvInfusion => self.iv_infusion,
+            DoseShape::ExtravascularInstantaneous => self.extravascular_instantaneous,
+            DoseShape::ExtravascularFinite => self.extravascular_finite,
+        }
+    }
 }
 
 /// The route axis of a dose (issue #259): the event's `administration`.
@@ -290,6 +347,78 @@ one_compartment_linear; use an iv infusion or an instantaneous extravascular dos
 }
 
 const ONE_COMPARTMENT: &str = "one_compartment_linear";
+const GENERIC_ODE: &str = "generic_ode";
+
+impl RouteTable {
+    /// The table of a legacy single-route `generic_ode` dosing mode.
+    pub(crate) fn generic_ode_legacy(transit: bool) -> Self {
+        let (iv, extravascular, hint) = if transit {
+            // A transit-dosed model absorbs an intravenous bolus through the transit history;
+            // finite doses of either tag are rejected.
+            (
+                IvRoute {
+                    bolus: true,
+                    infusion: false,
+                },
+                ExtravascularRoute {
+                    instantaneous: true,
+                    finite: false,
+                },
+                "transit dosing has no continuous-infusion input: use extravascular/bolus \
+dosing, or a Direct-dosed generic_ode with its own depot compartment",
+            )
+        } else {
+            // An extravascular-tagged finite dose lands in `dose_compartment`.
+            (
+                IvRoute {
+                    bolus: true,
+                    infusion: true,
+                },
+                ExtravascularRoute {
+                    instantaneous: false,
+                    finite: true,
+                },
+                "declare a depot compartment and dose it with bolus/infusion instead",
+            )
+        };
+        Self {
+            kernel: GENERIC_ODE,
+            iv: Some(iv),
+            extravascular: Some(extravascular),
+            origin: RouteOrigin::LegacySingleRoute,
+            hint: Some(hint),
+        }
+    }
+
+    /// The table of a declared `generic_ode` route set.
+    pub(crate) fn generic_ode_declared(
+        iv: &Option<CompartmentRouteDeclaration>,
+        extravascular: &Option<GenericOdeExtravascularRoute>,
+    ) -> Self {
+        Self {
+            kernel: GENERIC_ODE,
+            iv: iv.as_ref().map(|_| IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: extravascular.as_ref().map(|route| match route {
+                GenericOdeExtravascularRoute::Direct { .. } => ExtravascularRoute {
+                    instantaneous: true,
+                    finite: true,
+                },
+                GenericOdeExtravascularRoute::Transit { .. } => ExtravascularRoute {
+                    instantaneous: true,
+                    finite: false,
+                },
+            }),
+            origin: RouteOrigin::Declared,
+            hint: Some(
+                "a transit extravascular route has no continuous-infusion input; use an iv \
+infusion, or declare a direct extravascular route",
+            ),
+        }
+    }
+}
 const MATRIX_EXPONENTIAL: &str = "matrix_exponential";
 
 impl RouteTable {
@@ -423,34 +552,7 @@ impl CompiledComponent {
         let origin = RouteOrigin::LegacySingleRoute;
         match self {
             Self::OneCompartmentLinear(kernel) => kernel.routes,
-            Self::GenericOde(kernel) => {
-                let (iv, extravascular) = match &kernel.dosing {
-                    // An extravascular-tagged finite dose lands in `dose_compartment`.
-                    CompiledGenericOdeDosing::Direct { .. } => {
-                        (iv(true, true), extravascular(false, true))
-                    }
-                    // A transit-dosed model absorbs an intravenous bolus through the transit
-                    // history; finite doses of either tag are rejected.
-                    CompiledGenericOdeDosing::Transit { .. } => {
-                        (iv(true, false), extravascular(true, false))
-                    }
-                };
-                RouteTable {
-                    kernel: "generic_ode",
-                    iv,
-                    extravascular,
-                    origin,
-                    hint: Some(match &kernel.dosing {
-                        CompiledGenericOdeDosing::Direct { .. } => {
-                            "declare a depot compartment and dose it with bolus/infusion instead"
-                        }
-                        CompiledGenericOdeDosing::Transit { .. } => {
-                            "transit dosing has no continuous-infusion input: use \
-extravascular/bolus dosing, or a Direct-dosed generic_ode with its own depot compartment"
-                        }
-                    }),
-                }
-            }
+            Self::GenericOde(kernel) => kernel.routes,
             Self::MammillaryLinear(kernel) => kernel.routes,
             Self::OneCompartmentMichaelisMenten(_) => RouteTable {
                 kernel: "one_compartment_michaelis_menten",

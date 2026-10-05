@@ -524,6 +524,28 @@ dose (a constant inflow into the compartment's balance) of its own tag; the sing
 tag lands in that one compartment, and an instantaneous extravascular dose is an error). The
 two forms are mutually exclusive.
 
+A `generic_ode` component declares a route set as a `routes` dosing mode, each route naming
+the compartment its doses land in:
+
+```json
+"dosing": {"mode": "routes", "iv": {"compartment": "Central"},
+           "extravascular": {"kind": "direct", "compartment": "Depot"}}
+```
+
+An `iv` route and a `direct` extravascular route accept a bolus (a jump of the compartment's
+amount) and a finite-duration dose (a constant inflow into the compartment's balance) of their
+own tag, so an intravenous infusion into `Central` and an extravascular infusion into `Depot`
+can be active at once; every derivative order, every integrator and the checkpointed adjoint
+carry one inflow per compartment. The extravascular route may instead be
+`{"kind": "transit", "target_compartment": ..., "rate": ..., "n": ..., "bioavailability": ...}`,
+the transit input of the `transit` mode: extravascular doses enter through it, intravenous
+doses land directly in the `iv` compartment (the legacy `transit` mode absorbs an intravenous
+bolus through its transit history instead, a conflation kept for existing declarations and
+documented as such), and a finite-duration extravascular dose is an explicit error because a
+transit input has no continuous-infusion form. A directly-dosed route's `dose_values` may source
+`amount` and `bioavailability` only, resolved for instantaneous doses at their nominal time
+(issue #99): a finite-duration dose under any route-scoped source is an explicit error.
+
 The absorption-rate parameter is evaluated even when a dataset is intravenous-only: the
 depot then stays exactly empty, so the derivative with respect to it is exactly zero. An
 information operator over such a design carries an exact null direction on `log Ka`, which

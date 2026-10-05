@@ -654,12 +654,7 @@ fn check_generic_ode(
         }
     }
     let subject = format!("generic_ode {}", id.0);
-    if let GenericOdeDosing::Transit {
-        rate,
-        bioavailability,
-        ..
-    } = dosing
-    {
+    if let Some((rate, bioavailability)) = dosing.transit_fields() {
         c.require_role(
             &subject,
             "transit rate",
@@ -685,17 +680,10 @@ fn check_dose_values(
         .components
         .iter()
         .find_map(|component| match component {
-            StructuralComponent::GenericOde {
-                dosing:
-                    GenericOdeDosing::Direct {
-                        dose_compartment: target,
-                    }
-                    | GenericOdeDosing::Transit {
-                        target_compartment: target,
-                        ..
-                    },
-                ..
-            } => c.states.get(target).copied(),
+            StructuralComponent::GenericOde { dosing, .. } => dosing
+                .dosed_compartments()
+                .into_iter()
+                .find_map(|target| c.states.get(target).copied()),
             _ => None,
         });
     for (slot, source) in sources.declared() {

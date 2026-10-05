@@ -1136,38 +1136,35 @@ impl<'s, 'a, T: DualNumber> DoseSite<'s, 'a, T> {
     }
 }
 
-/// Resolves one nominal `Dose` record of a bolus-only kernel that applies it at its own time (no
-/// lag, no infusion): returns the bolus amount to add, evaluated against the pre-dose `amounts`.
-pub(crate) fn resolve_immediate_bolus<'a, T: DualNumber>(
+/// Resolves one nominal `Dose` record of a kernel that applies it at its own time (no lag, no
+/// finite duration): returns the resolved bolus or extravascular action to apply, evaluated
+/// against the pre-dose `amounts`.
+pub(crate) fn resolve_immediate<'a, T: DualNumber>(
     scheduler: &mut EventScheduler<'a, T>,
     record: &'a EventRecord,
     amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     table: &mantra_model::RouteTable,
-) -> Result<T> {
-    resolve_immediate_bolus_in(DoseSite::subject(scheduler), record, amounts, table)
+) -> Result<Action<T>> {
+    resolve_immediate_in(DoseSite::subject(scheduler), record, amounts, table)
 }
 
-/// [`resolve_immediate_bolus`] at `site`.
-pub(crate) fn resolve_immediate_bolus_in<'a, T: DualNumber>(
+/// [`resolve_immediate`] at `site`.
+pub(crate) fn resolve_immediate_in<'a, T: DualNumber>(
     site: DoseSite<'_, 'a, T>,
     record: &'a EventRecord,
     amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     table: &mantra_model::RouteTable,
-) -> Result<T> {
+) -> Result<Action<T>> {
     let kernel = table.kernel;
     let time = EventTime::fixed(record.time);
     match site
         .scheduler
         .resolve_in(site.group, site.context, record, &time, amounts)?
     {
-        Some(Action::Bolus { amount }) => Ok(amount),
-        Some(Action::Extravascular { .. }) => Err(crate::dose_route::rejection(
-            table,
-            mantra_model::DoseShape::ExtravascularInstantaneous,
-        )),
+        Some(action @ (Action::Bolus { .. } | Action::Extravascular { .. })) => Ok(action),
         _ => Err(MantraError::Unsupported(format!(
-            "model dose_values on a {kernel} model support instantaneous bolus doses without a \
-lag or infusion only (issue #99)"
+            "model dose_values on a {kernel} model support instantaneous doses without a lag or \
+infusion only (issue #99)"
         ))),
     }
 }

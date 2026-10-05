@@ -1,4 +1,6 @@
 {
+  "fixtures/generic_ode_multi_route.model.json": "6c0ba5cde716ac7286c95258d9c8ce0cd54136a398f7c13669dba7775da053cd",
+  "fixtures/generic_ode_multi_route_transit.model.json": "b221e17e7dd5a75cc325d37130303e1fc27c1b1f34010e0d2e6e098abf24e0c7",
   "fixtures/generic_ode_transit_fixed_n.model.json": "79677c9f86b6432d069d7390e8e70b2eda91af56dc4e0378e46ff8fdd27c10d4",
   "fixtures/generic_ode_transit_savic_nonlinear.model.json": "cf9588e0943e81a4ab5a37efed08890b21a32d86480d03598f51d3d1cd405e49",
   "fixtures/generic_ode_transit_shape_1_5.model.json": "67430cd33b32ba6187393fdc74aac17f47ee1e62c15970313e9f3be36d9af883",
@@ -33,6 +35,7 @@
   "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json": "8441e19d21032aae1bd07622abb99ecbb1d556b35fb468e566b9ef6869788d1d",
   "fixtures/parent_metabolite_enterohepatic.model.json": "d56a6760f4dc9cce4ea5e5be06c84bb85fee8dd89c37681ab859982615283532",
   "fixtures/parent_metabolite_multi_route.model.json": "82d69124a19ac116e58ba3d526a0fda2f61c5985a338061e7798f116aa94b66a",
+  "fixtures/two_compartment_depot_matrix_exponential_multi_route.model.json": "7901fc2de637cccf29da8a8ffe509cfb405de3c60e950ddd8ff919ae17bf7edd",
   "fixtures/two_compartment_iv_bolus.model.json": "c6a5b1d58d71c9e3b830d75a92c22275002f50f54c4210fddf36c36e7089b2a4",
   "fixtures/two_compartment_iv_bolus_correlated_etas.model.json": "a46334525fe720ee33f6bf49d3a7b9709cb62077674dc5d20a752209c96f2422",
   "fixtures/two_compartment_matrix_exponential.model.json": "ded9ed590c1c954c446451796d1140e52724032b6c2ddc34e0ccd818720f822b",

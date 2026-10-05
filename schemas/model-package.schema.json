@@ -2352,6 +2352,106 @@
             "n"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A set of dose routes chosen per dose event (issue #259): `iv` doses land in the named\ncompartment (a bolus adds to its amount, a finite-duration dose adds a constant inflow),\n`extravascular` doses in another compartment (`direct`) or through the transit input\n(`transit`). A route that is not declared stays an explicit error.",
+          "properties": {
+            "extravascular": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GenericOdeExtravascularRoute"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "iv": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CompartmentRouteDeclaration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mode": {
+              "const": "routes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GenericOdeExtravascularRoute": {
+      "description": "The extravascular route of a `generic_ode` route set (issue #259).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Doses land in a declared compartment: a bolus adds to its amount, a finite-duration dose\nadds a constant inflow to its balance. Unlike the single-route `direct` dosing mode, an\nextravascular dose is accepted here, into a compartment other than the intravenous one.",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "dose_values": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSources"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Route-scoped dose-quantity sources (amount and bioavailability only, as for any\ndirectly-dosed `generic_ode`)."
+            },
+            "kind": {
+              "const": "direct",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Doses enter through the Gamma/Erlang transit input of `GenericOdeDosing::Transit` into\n`target_compartment`. A transit input has no continuous-infusion form, so a\nfinite-duration extravascular dose stays an explicit error.",
+          "properties": {
+            "bioavailability": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "transit",
+              "type": "string"
+            },
+            "n": {
+              "$ref": "#/$defs/TransitShape"
+            },
+            "rate": {
+              "type": "string"
+            },
+            "target_compartment": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "target_compartment",
+            "rate",
+            "n"
+          ],
+          "type": "object"
         }
       ]
     },

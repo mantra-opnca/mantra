@@ -90,8 +90,7 @@ fn evaluate_jet_rhs<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     scratch: &mut Vec<T>,
-    dose_index: usize,
-    infusion_rate: f64,
+    infusion_rates: &[f64],
     dimension: usize,
     y: &[T],
 ) -> Vec<T> {
@@ -113,7 +112,12 @@ fn evaluate_jet_rhs<T: DualNumber>(
             .unwrap_or_else(|| T::constant(f64::NAN, dimension))
         })
         .collect();
-    out[dose_index] = out[dose_index].add(&T::constant(infusion_rate, dimension));
+    // The constant inflow into each compartment under an active finite-duration dose.
+    for (index, rate) in infusion_rates.iter().enumerate() {
+        if *rate != 0.0 {
+            out[index] = out[index].add(&T::constant(*rate, dimension));
+        }
+    }
     out
 }
 
@@ -510,8 +514,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
-    dose_index: usize,
-    infusion_rate: f64,
+    infusion_rates: &[f64],
     y0: Vec<T>,
     base_time: f64,
     targets: &[f64],
@@ -536,8 +539,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
             fixed,
             random,
             &mut scratch,
-            dose_index,
-            infusion_rate,
+            infusion_rates,
             dimension,
             y,
         )

@@ -1000,3 +1000,22 @@ def test_dose_route_set_stops_export_instead_of_defaulting_to_iv_bolus():
         assert "refusing to assume iv_bolus" in str(error)
     else:
         raise AssertionError("a missing administration was silently read as iv_bolus")
+
+
+def test_dose_route_sets_of_every_kernel_stop_export():
+    """Issue #259: a mammillary, generic_ode or matrix_exponential route set has no PharmPy
+    translation; none may be exported as a single route."""
+    root = Path(__file__).parents[3]
+    for fixture, needle in [
+        ("mammillary_multi_route_depot.model.json", "unsupported mammillary_linear dosing mode: routes"),
+        ("mammillary_multi_route_absorption.model.json", "unsupported mammillary_linear dosing mode: routes"),
+        ("generic_ode_multi_route.model.json", "unsupported generic_ode dosing"),
+        ("generic_ode_multi_route_transit.model.json", "unsupported generic_ode dosing"),
+    ]:
+        package = json.loads((root / "fixtures" / fixture).read_text())
+        try:
+            to_pharmpy(package)
+        except ValueError as error:
+            assert needle in str(error), (fixture, str(error))
+        else:
+            raise AssertionError(f"{fixture}: a dose-route set was silently exported")

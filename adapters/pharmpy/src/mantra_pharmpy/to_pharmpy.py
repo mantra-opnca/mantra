@@ -329,6 +329,18 @@ def to_pharmpy(
         mode = dosing.get("mode")
         depots = dosing.get("depots", []) if mode == "depot" else []
 
+        if mode == "routes":
+            # Issue #259: a route set accepts each declared route per dose event; PharmPy fixes the
+            # dose type in the model, so any translation is lossy (and would not round-trip).
+            certificate_entries.append(
+                {
+                    "construct": "dosing.routes",
+                    "class": "unsupported",
+                    "explanation": "a mammillary_linear dose-route set has no PharmPy translation",
+                }
+            )
+            raise ValueError("unsupported mammillary_linear dosing mode: routes")
+
         if mode == "absorption":
             certificate_entries.append(
                 {

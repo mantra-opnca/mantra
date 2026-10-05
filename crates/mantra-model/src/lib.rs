@@ -16,9 +16,10 @@ mod special_functions;
 mod tensor;
 mod unit_check;
 pub use routes::{
-    CompartmentRouteDeclaration, DoseRoute, DoseShape, ExtravascularRoute, IvRoute,
-    IvRouteDeclaration, MammillaryExtravascularRoute, MatrixExponentialRoutes,
-    OneCompartmentExtravascularRoute, OneCompartmentRoutes, RouteOrigin, RouteTable,
+    CompartmentRouteDeclaration, DoseLanding, DoseRoute, DoseShape, ExtravascularRoute,
+    GenericOdeExtravascularRoute, IvRoute, IvRouteDeclaration, MammillaryExtravascularRoute,
+    MatrixExponentialRoutes, OdeLandings, OneCompartmentExtravascularRoute, OneCompartmentRoutes,
+    RouteOrigin, RouteTable,
 };
 pub use unit_check::UnitReport;
 
@@ -1862,6 +1863,66 @@ pub enum GenericOdeDosing {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bioavailability: Option<SemanticId>,
     },
+    /// A set of dose routes chosen per dose event (issue #259): `iv` doses land in the named
+    /// compartment (a bolus adds to its amount, a finite-duration dose adds a constant inflow),
+    /// `extravascular` doses in another compartment (`direct`) or through the transit input
+    /// (`transit`). A route that is not declared stays an explicit error.
+    Routes {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        iv: Option<CompartmentRouteDeclaration>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        extravascular: Option<GenericOdeExtravascularRoute>,
+    },
+}
+
+impl GenericOdeDosing {
+    /// Every compartment a dose can land in, in declaration order (issue #259).
+    pub fn dosed_compartments(&self) -> Vec<&SemanticId> {
+        match self {
+            Self::Direct { dose_compartment } => vec![dose_compartment],
+            Self::Transit {
+                target_compartment, ..
+            } => vec![target_compartment],
+            Self::Routes { iv, extravascular } => {
+                let mut targets: Vec<&SemanticId> = Vec::new();
+                if let Some(iv) = iv {
+                    targets.push(&iv.compartment);
+                }
+                match extravascular {
+                    Some(GenericOdeExtravascularRoute::Direct { compartment, .. }) => {
+                        targets.push(compartment)
+                    }
+                    Some(GenericOdeExtravascularRoute::Transit {
+                        target_compartment, ..
+                    }) => targets.push(target_compartment),
+                    None => {}
+                }
+                targets
+            }
+        }
+    }
+
+    /// The transit input's `rate` and `bioavailability` parameters, when this dosing has one
+    /// (the `transit` mode or a route set's `transit` extravascular route).
+    pub fn transit_fields(&self) -> Option<(&SemanticId, Option<&SemanticId>)> {
+        match self {
+            Self::Transit {
+                rate,
+                bioavailability,
+                ..
+            }
+            | Self::Routes {
+                extravascular:
+                    Some(GenericOdeExtravascularRoute::Transit {
+                        rate,
+                        bioavailability,
+                        ..
+                    }),
+                ..
+            } => Some((rate, bioavailability.as_ref())),
+            _ => None,
+        }
+    }
 }
 
 /// The readable transit stages of an integer-`N` chain (`transit_1..transit_N`); a continuous
@@ -3788,7 +3849,14 @@ pub struct CompiledOdeComponent {
     pub id: SemanticId,
     pub compartments: Vec<SemanticId>,
     pub derivatives: Vec<Expression>,
+    /// The primary dose handler: `Transit` when the component has a transit input (the
+    /// single-route `transit` mode or a route set's `transit` extravascular route), `Direct`
+    /// otherwise. Where each dose shape lands is [`Self::landings`], never this field alone.
     pub dosing: CompiledGenericOdeDosing,
+    /// Where each dose shape lands (issue #259).
+    pub landings: OdeLandings,
+    /// The dose shapes this component accepts (issue #259).
+    pub routes: RouteTable,
     /// Issue #136: a pre-lowered, indexed evaluation tape for `derivatives`, built once at
     /// compile time by `build_generic_ode_tape` and executed by `ExecutableModelPlan::
     /// ode_tape_forward`/`ode_tape_compartment` — see those functions' doc comments. Not
@@ -13985,10 +14053,13 @@ the two)"
         // doses against `dose_values` for it at all (`crate::dose_events`'s resolving path is not
         // wired up there yet) — an explicit, narrower rejection than `transit_absorption_linear`'s
         // own amount/lag allowance, tracked as a future, additive extension.
-        let is_transit_dosed_generic_ode = matches!(
-            kernel,
-            CompiledComponent::GenericOde(ode) if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. })
-        );
+        // An intravenous route of a route set is dosed directly even when the component also has
+        // a transit extravascular route (issue #259).
+        let is_transit_dosed_generic_ode = route != Some(DoseRoute::Iv)
+            && matches!(
+                kernel,
+                CompiledComponent::GenericOde(ode) if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. })
+            );
         if is_transit_dosed_generic_ode {
             if let Some((name, _)) = declared.first() {
                 return Err(MantraError::Unsupported(format!(
@@ -14834,7 +14905,83 @@ declare exactly one"
                             .into(),
                     ));
                 }
-                let compiled_dosing = match dosing {
+                let index_of = |id: &SemanticId, what: &str| -> Result<usize> {
+                    compartments
+                        .iter()
+                        .position(|compartment| compartment == id)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "generic_ode {what} {} is not a declared compartment",
+                                id.0
+                            ))
+                        })
+                };
+                // The transit input's parameters, shared by the single-route `transit` mode and a
+                // route set's `transit` extravascular route.
+                let compile_transit = |target_compartment: &SemanticId,
+                                       rate: &SemanticId,
+                                       n: &TransitShape,
+                                       bioavailability: &Option<SemanticId>|
+                 -> Result<CompiledGenericOdeDosing> {
+                    if !compartment_set.contains(target_compartment) {
+                        return Err(MantraError::Validation(format!(
+                            "generic_ode transit target_compartment {} is not a declared compartment",
+                            target_compartment.0
+                        )));
+                    }
+                    if !definitions.contains_key(rate) {
+                        return Err(MantraError::Validation(format!(
+                            "transit absorption rate references unresolved individual parameter {}",
+                            rate.0
+                        )));
+                    }
+                    let compiled_n = match n {
+                        TransitShape::Fixed(v) => {
+                            if !v.is_finite() || *v <= 0.0 {
+                                return Err(MantraError::Validation(format!(
+                                    "fixed transit compartment count n must be positive and finite; got {v}"
+                                )));
+                            }
+                            CompiledTransitShape::Fixed(*v)
+                        }
+                        TransitShape::Parameter(param_id) => {
+                            if !definitions.contains_key(param_id) {
+                                return Err(MantraError::Validation(format!(
+                                    "transit compartment shape n references unresolved individual parameter {}",
+                                    param_id.0
+                                )));
+                            }
+                            CompiledTransitShape::Parameter(param_id.clone())
+                        }
+                    };
+                    if let Some(bio) = bioavailability {
+                        if !definitions.contains_key(bio) {
+                            return Err(MantraError::Validation(format!(
+                                "transit absorption bioavailability references unresolved individual parameter {}",
+                                bio.0
+                            )));
+                        }
+                    }
+                    // An event-scoped bioavailability is read once per dose, so it is kept out
+                    // of the compiled model that up-front value evaluation walks (issue #99),
+                    // exactly mirroring `transit_absorption_linear`'s own handling.
+                    let event_scoped_bio = bioavailability
+                        .clone()
+                        .filter(|id| event_scoped_parameters.contains(id));
+                    Ok(CompiledGenericOdeDosing::Transit {
+                        target_compartment: target_compartment.clone(),
+                        rate: rate.clone(),
+                        n: compiled_n,
+                        bioavailability: if event_scoped_bio.is_some() {
+                            None
+                        } else {
+                            bioavailability.clone()
+                        },
+                        event_scoped_bioavailability: event_scoped_bio,
+                    })
+                };
+                let compartment_landing = |index: usize| Some(DoseLanding::Compartment(index));
+                let (compiled_dosing, landings, route_table) = match dosing {
                     GenericOdeDosing::Direct { dose_compartment } => {
                         if !compartment_set.contains(dose_compartment) {
                             return Err(MantraError::Validation(format!(
@@ -14842,72 +14989,94 @@ declare exactly one"
                                 dose_compartment.0
                             )));
                         }
-                        CompiledGenericOdeDosing::Direct {
-                            dose_compartment: dose_compartment.clone(),
-                        }
+                        let target = index_of(dose_compartment, "dose_compartment")?;
+                        (
+                            CompiledGenericOdeDosing::Direct {
+                                dose_compartment: dose_compartment.clone(),
+                            },
+                            // An extravascular-tagged finite dose lands in the dose compartment.
+                            OdeLandings {
+                                iv_bolus: compartment_landing(target),
+                                iv_infusion: compartment_landing(target),
+                                extravascular_instantaneous: None,
+                                extravascular_finite: compartment_landing(target),
+                            },
+                            RouteTable::generic_ode_legacy(false),
+                        )
                     }
                     GenericOdeDosing::Transit {
                         target_compartment,
                         rate,
                         n,
                         bioavailability,
-                    } => {
-                        if !compartment_set.contains(target_compartment) {
-                            return Err(MantraError::Validation(format!(
-                                "generic_ode transit target_compartment {} is not a declared compartment",
-                                target_compartment.0
-                            )));
+                    } => (
+                        compile_transit(target_compartment, rate, n, bioavailability)?,
+                        // A transit-dosed model absorbs an intravenous bolus through the transit
+                        // history (the legacy conflation, preserved); finite doses are rejected.
+                        OdeLandings {
+                            iv_bolus: Some(DoseLanding::Transit),
+                            iv_infusion: None,
+                            extravascular_instantaneous: Some(DoseLanding::Transit),
+                            extravascular_finite: None,
+                        },
+                        RouteTable::generic_ode_legacy(true),
+                    ),
+                    GenericOdeDosing::Routes { iv, extravascular } => {
+                        if iv.is_none() && extravascular.is_none() {
+                            return Err(MantraError::Validation(
+                                "generic_ode dosing mode `routes` must declare at least one route \
+(`iv` or `extravascular`); a component with no route accepts no dose"
+                                    .into(),
+                            ));
                         }
-                        if !definitions.contains_key(rate) {
-                            return Err(MantraError::Validation(format!(
-                                "transit absorption rate references unresolved individual parameter {}",
-                                rate.0
-                            )));
-                        }
-                        let compiled_n = match n {
-                            TransitShape::Fixed(v) => {
-                                if !v.is_finite() || *v <= 0.0 {
-                                    return Err(MantraError::Validation(format!(
-                                        "fixed transit compartment count n must be positive and finite; got {v}"
-                                    )));
-                                }
-                                CompiledTransitShape::Fixed(*v)
+                        let iv_target = match iv {
+                            Some(route) => {
+                                Some(index_of(&route.compartment, "iv route compartment")?)
                             }
-                            TransitShape::Parameter(param_id) => {
-                                if !definitions.contains_key(param_id) {
-                                    return Err(MantraError::Validation(format!(
-                                        "transit compartment shape n references unresolved individual parameter {}",
-                                        param_id.0
-                                    )));
-                                }
-                                CompiledTransitShape::Parameter(param_id.clone())
-                            }
+                            None => None,
                         };
-                        if let Some(ref bio) = bioavailability {
-                            if !definitions.contains_key(bio) {
-                                return Err(MantraError::Validation(format!(
-                                    "transit absorption bioavailability references unresolved individual parameter {}",
-                                    bio.0
-                                )));
+                        let (primary, extravascular_landings) = match extravascular {
+                            Some(GenericOdeExtravascularRoute::Direct { compartment, .. }) => {
+                                let target =
+                                    index_of(compartment, "extravascular route compartment")?;
+                                (
+                                    CompiledGenericOdeDosing::Direct {
+                                        dose_compartment: compartment.clone(),
+                                    },
+                                    (compartment_landing(target), compartment_landing(target)),
+                                )
                             }
-                        }
-                        // An event-scoped bioavailability is read once per dose, so it is kept out
-                        // of the compiled model that up-front value evaluation walks (issue #99),
-                        // exactly mirroring `transit_absorption_linear`'s own handling.
-                        let event_scoped_bio = bioavailability
-                            .clone()
-                            .filter(|id| event_scoped_parameters.contains(id));
-                        CompiledGenericOdeDosing::Transit {
-                            target_compartment: target_compartment.clone(),
-                            rate: rate.clone(),
-                            n: compiled_n,
-                            bioavailability: if event_scoped_bio.is_some() {
-                                None
-                            } else {
-                                bioavailability.clone()
+                            Some(GenericOdeExtravascularRoute::Transit {
+                                target_compartment,
+                                rate,
+                                n,
+                                bioavailability,
+                            }) => (
+                                compile_transit(target_compartment, rate, n, bioavailability)?,
+                                (Some(DoseLanding::Transit), None),
+                            ),
+                            None => (
+                                CompiledGenericOdeDosing::Direct {
+                                    dose_compartment: iv
+                                        .as_ref()
+                                        .map(|route| route.compartment.clone())
+                                        .expect("a route set declares at least one route"),
+                                },
+                                (None, None),
+                            ),
+                        };
+                        // With an iv route the primary handler is still the transit input when
+                        // there is one; the iv route's own compartment is in `landings`.
+                        (
+                            primary,
+                            OdeLandings {
+                                iv_bolus: iv_target.and_then(compartment_landing),
+                                iv_infusion: iv_target.and_then(compartment_landing),
+                                extravascular_instantaneous: extravascular_landings.0,
+                                extravascular_finite: extravascular_landings.1,
                             },
-                            event_scoped_bioavailability: event_scoped_bio,
-                        }
+                            RouteTable::generic_ode_declared(iv, extravascular),
+                        )
                     }
                 };
                 validate_ode_component_references(
@@ -14941,6 +15110,8 @@ declare exactly one"
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
                     dosing: compiled_dosing,
+                    landings,
+                    routes: route_table,
                     tape,
                 })
             }
@@ -18979,6 +19150,20 @@ impl StructuralComponent {
                     .as_ref()
                     .and_then(|declared| declared.dose_values.as_ref()),
             },
+            Self::GenericOde {
+                dosing: GenericOdeDosing::Routes { iv, extravascular },
+                ..
+            } => match route {
+                DoseRoute::Iv => iv
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+                DoseRoute::Extravascular => match extravascular {
+                    Some(GenericOdeExtravascularRoute::Direct { dose_values, .. }) => {
+                        dose_values.as_ref()
+                    }
+                    _ => None,
+                },
+            },
             Self::MatrixExponential {
                 routes: Some(routes),
                 ..
@@ -19022,6 +19207,7 @@ impl StructuralComponent {
                 matches!(dosing, MammillaryDosing::Routes { .. })
             }
             Self::MatrixExponential { routes, .. } => routes.is_some(),
+            Self::GenericOde { dosing, .. } => matches!(dosing, GenericOdeDosing::Routes { .. }),
             _ => false,
         }
     }

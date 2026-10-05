@@ -19,7 +19,7 @@
 //! Anything the model does not declare is listed in the report rather than passed silently.
 
 use mantra_data::CanonicalEventUnits;
-use mantra_model::{ExecutableModelPlan, GenericOdeDosing, PredictionSource, StructuralComponent};
+use mantra_model::{ExecutableModelPlan, PredictionSource, StructuralComponent};
 use mantra_types::units::{engine, UnitSignature};
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 
@@ -218,40 +218,35 @@ its scale against the events is not verified",
                         self.units.time
                     ));
                 }
-                let (target, transit_rate) = match dosing {
-                    GenericOdeDosing::Direct { dose_compartment } => (dose_compartment, None),
-                    GenericOdeDosing::Transit {
-                        target_compartment,
-                        rate,
-                        ..
-                    } => (target_compartment, Some(rate)),
-                };
+                let transit_rate = dosing.transit_fields().map(|(rate, _)| rate);
                 if let Some(rate) = transit_rate.and_then(|id| self.declared(id)) {
                     self.check_rate("transit rate", rate)?;
                 }
                 // A dose adds its recorded amount to the dosed compartment's state unchanged, so
-                // that state must be in the events' amount unit.
-                if let Some(unit) = state_units.get(target) {
-                    let state = unit.signature().map_err(|e| {
-                        MantraError::Validation(format!("state {} unit: {e}", target.0))
-                    })?;
-                    if !same(&state, &self.amount) {
-                        return Err(self.model_err(format!(
+                // that state must be in the events' amount unit (every route's, for a route set).
+                for target in dosing.dosed_compartments() {
+                    if let Some(unit) = state_units.get(target) {
+                        let state = unit.signature().map_err(|e| {
+                            MantraError::Validation(format!("state {} unit: {e}", target.0))
+                        })?;
+                        if !same(&state, &self.amount) {
+                            return Err(self.model_err(format!(
                             "generic_ode {}: dosed compartment `{}` is declared in `{}` but the \
 events' amount unit is `{}`",
                             id.0, target.0, unit.symbol, self.units.amount
                         )));
-                    }
-                    self.report.verified.push(format!(
-                        "generic_ode {}: dosed state `{}` agrees with the events' amount unit",
-                        id.0, target.0
-                    ));
-                } else {
-                    self.report.unverified.push(format!(
+                        }
+                        self.report.verified.push(format!(
+                            "generic_ode {}: dosed state `{}` agrees with the events' amount unit",
+                            id.0, target.0
+                        ));
+                    } else {
+                        self.report.unverified.push(format!(
                         "generic_ode {}: dosed compartment `{}` declares no state unit, so the dose \
 amount scale is not verified",
                         id.0, target.0
                     ));
+                    }
                 }
             }
         }
