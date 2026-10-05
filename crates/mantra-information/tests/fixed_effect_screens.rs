@@ -205,9 +205,7 @@ fn assert_close(a: f64, b: f64, what: &str) {
 fn a_held_fixed_effect_leaves_the_free_submatrix_in_every_family_and_kind() {
     let policy = RuntimePolicy::default();
     for shape in SHAPES {
-        // a constant weight: group + occasion plans do not bind covariates in the engine's joint
-        // mode search (see the explicit-error test below), which is not what is under test here
-        let plan = plan_of(&model_json(shape, WeightSource::Constant(70.0)));
+        let plan = plan_of(&model_json(shape, WeightSource::Covariate));
         let population = events(shape, None);
         let held_id = plan.fixed_parameter_ids[2].clone(); // Ka
         let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
@@ -286,9 +284,6 @@ fn a_subjects_own_covariate_value_reaches_its_latent_zero_screen() {
 fn a_subjects_own_covariate_value_reaches_its_conditional_mode_screen() {
     let policy = RuntimePolicy::default();
     for shape in SHAPES {
-        if matches!(shape, Shape::GroupOccasion) {
-            continue; // an explicit error today; see the test below
-        }
         let plan = plan_of(&model_json(shape, WeightSource::Covariate));
         let screen = decompose(MODES, &plan, &events(shape, None), &policy);
         let p = plan.fixed_parameter_ids.len();
@@ -330,25 +325,6 @@ fn a_subjects_own_covariate_value_reaches_its_conditional_mode_screen() {
             }
         }
     }
-}
-
-/// Known limit, stated rather than hidden: the group + occasion joint mode search evaluates every
-/// member through the engine without binding that member's covariates, so a covariate-reading
-/// plan is an explicit error at the conditional modes (the latent-zero screen binds per subject
-/// and is covered above). It is never silently scored at a wrong covariate value.
-#[test]
-fn group_occasion_conditional_modes_refuse_an_unbound_covariate_explicitly() {
-    let plan = plan_of(&model_json(Shape::GroupOccasion, WeightSource::Covariate));
-    let error = information_decomposition(
-        MODES,
-        &plan,
-        &events(Shape::GroupOccasion, None),
-        &RuntimePolicy::default(),
-        1e-4,
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("covariate WT"), "{error}");
 }
 
 /// The caller's `generic_ode` solver policy must reach the latent-zero screens (they used to

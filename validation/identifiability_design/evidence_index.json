@@ -58,7 +58,7 @@
         "crates/mantra-identifiability/tests/occasion_group.rs",
         "crates/mantra-identifiability/tests/monte_carlo.rs"
       ],
-      "note": "a covariate-reading group + occasion plan is an explicit error at the conditional-mode screen"
+      "note": "covariate-reading occasion and group + occasion plans bind each member's own covariates at both screens (#262)"
     },
     {
       "criterion": "Population fixture: individual vs population information",

@@ -189,7 +189,9 @@ a source column to one via `level_codes`, and `mantra_engine::covariates::bind_s
 is the single
 chokepoint every top-level per-subject entry point across `simulate`/`evaluate-population`/
 diagnostics/information/fit calls to resolve both a numeric and a categorical covariate for one
-subject. Binding-time validation
+subject; the three occasion-aware drive loops (`occasion_execution.rs`) bind their own subject
+too, so occasion-only and group + occasion plans score every subject/group member at its own
+covariate value (issue #262). Binding-time validation
 (`mantra_engine::covariates::validate_plan_categorical_covariates`) additionally checks that every
 literal the model compares a categorical covariate against is one of its declaration's own
 `levels`.

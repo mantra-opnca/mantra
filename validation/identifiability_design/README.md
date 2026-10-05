@@ -201,9 +201,10 @@ operator are rejected (both checked above).
 
 * Eta-only plans for the probe and post-fit operators; occasion/group-aware plans support only the
   latent-zero expected screen, which honours held parameters, subject covariates and the caller's
-  `generic_ode` solver (`crates/mantra-information/tests/fixed_effect_screens.rs`). A covariate-reading
-  group + occasion plan is an explicit error at the *conditional-mode* screen (the engine's joint
-  mode search does not bind a member's covariates), never silently scored.
+  `generic_ode` solver (`crates/mantra-information/tests/fixed_effect_screens.rs`). The occasion engine
+  binds each subject's own covariates itself, so covariate-reading group + occasion plans are scored
+  per member at the conditional-mode screen too (issue #262; per-member ground truth in
+  `crates/mantra-information/tests/group_occasion_covariates.rs`).
 * The probe is a bounded multi-start search: recall is measured above on two models, not guaranteed.
   Some starts stall in long curved valleys under either inner solver.
 * The observed Hessian has no additive per-record decomposition: post-fit attribution uses the

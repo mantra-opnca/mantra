@@ -103,8 +103,9 @@ variance is then not identified separately from that location (the #249 ridge).
 
 * The probe and the post-fit operators support eta-only plans; occasion/group plans support only
   `latent_zero_expected_fim`, which honours held fixed effects, subject covariates and the caller's
-  `generic_ode` solver policy. A covariate-reading group + occasion plan is an explicit error at the
-  conditional-mode screen (the engine's joint mode search binds no member covariates).
+  `generic_ode` solver policy. The occasion engine binds each subject's own covariates itself, so a
+  covariate-reading occasion, group + occasion or group-chain plan is scored per member at both the
+  latent-zero and the conditional-mode screen (issue #262).
 * The probe is a bounded multi-start search. Its recall is measured on two models with a
   closed-form partner (`validation/identifiability_design/README.md`), not guaranteed; some starts
   stall in long curved valleys under either inner solver and are reported with their reason.

@@ -270,6 +270,11 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<Prediction>> {
+    // This subject's own covariates: the occasion drives bind them themselves, so every caller
+    // (occasion-only and group + occasion, simulation, objective, derivatives, information)
+    // scores each subject at its own value (issue #262).
+    let bound = crate::covariates::bind_subject_covariates(model, subject)?;
+    let model = bound.as_ref().unwrap_or(model);
     require_value_kernel(model)?;
     if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
         return Err(MantraError::Unsupported(
@@ -960,6 +965,11 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group_probing(
     fixed_dim: usize,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<OccasionSecondOrderPass> {
+    // This subject's own covariates: the occasion drives bind them themselves, so every caller
+    // (occasion-only and group + occasion, simulation, objective, derivatives, information)
+    // scores each subject at its own value (issue #262).
+    let bound = crate::covariates::bind_subject_covariates(model, subject)?;
+    let model = bound.as_ref().unwrap_or(model);
     if probes.is_some() && !matches!(scope, DerivativeScope::Full) {
         return Err(MantraError::Unsupported(
             "probe gradients need the full global-width derivative scope".into(),
@@ -2352,6 +2362,11 @@ fn occasion_aware_directed_third_order_pass(
     local_policy: GradingPolicy,
     global_policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    // This subject's own covariates: the occasion drives bind them themselves, so every caller
+    // (occasion-only and group + occasion, simulation, objective, derivatives, information)
+    // scores each subject at its own value (issue #262).
+    let bound = crate::covariates::bind_subject_covariates(model, subject)?;
+    let model = bound.as_ref().unwrap_or(model);
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
