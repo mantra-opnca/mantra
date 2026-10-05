@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AdministrationRoute, CompiledComponent, CompiledGenericOdeDosing, DepotDosing,
-    MammillaryDosing, SemanticId,
+    DoseValueSources, MammillaryDosing, SemanticId,
 };
 
 /// The dose routes a `one_compartment_linear` component declares (issue #259): the alternative to
@@ -43,7 +43,12 @@ pub struct OneCompartmentRoutes {
 /// object form leaves room for route-scoped declarations.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct IvRouteDeclaration {}
+pub struct IvRouteDeclaration {
+    /// Route-scoped dose-quantity sources (issue #259): applied only to intravenous doses.
+    /// Mutually exclusive with a model-level `dose_values` block (no precedence between them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_values: Option<DoseValueSources>,
+}
 
 /// The extravascular route of a `one_compartment_linear` component: first-order absorption
 /// through a `depot` compartment at the individual parameter `absorption_rate`.
@@ -51,6 +56,26 @@ pub struct IvRouteDeclaration {}
 #[serde(deny_unknown_fields)]
 pub struct OneCompartmentExtravascularRoute {
     pub absorption_rate: SemanticId,
+    /// Route-scoped dose-quantity sources (issue #259): applied only to extravascular doses, so
+    /// a model-sourced bioavailability can belong to the oral route alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_values: Option<DoseValueSources>,
+}
+
+/// The route axis of a dose (issue #259): the event's `administration`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DoseRoute {
+    Iv,
+    Extravascular,
+}
+
+impl DoseRoute {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Iv => "iv",
+            Self::Extravascular => "extravascular",
+        }
+    }
 }
 
 /// One of the four shapes a dose event can take.

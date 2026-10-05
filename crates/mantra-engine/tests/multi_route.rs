@@ -360,3 +360,148 @@ fn an_older_schema_version_cannot_carry_a_route_set() {
         .to_string();
     assert!(error.contains("cannot declare a dose-route set"), "{error}");
 }
+
+fn with_route_values(iv: Option<Value>, extravascular: Option<Value>) -> Value {
+    let mut routes = json!({"iv": {}, "extravascular": {"absorption_rate": "Ka_i"}});
+    if let Some(values) = iv {
+        routes["iv"]["dose_values"] = values;
+    }
+    if let Some(values) = extravascular {
+        routes["extravascular"]["dose_values"] = values;
+    }
+    with_routes(routes)
+}
+
+fn crossover() -> SubjectEvents {
+    let mut records = vec![
+        dose(0, 0.0, DoseAdministration::Iv, None),
+        dose(1, 8.0, DoseAdministration::Extravascular, None),
+    ];
+    records.extend(observations(2, &[1.0, 7.9, 9.0, 12.0, 20.0, 30.0]));
+    subject(records)
+}
+
+/// The crossover's predictions with only the named dose kept.
+fn alone(plan: &ExecutableModelPlan, keep_row: usize) -> Vec<f64> {
+    let mut records: Vec<EventRecord> = vec![
+        dose(0, 0.0, DoseAdministration::Iv, None),
+        dose(1, 8.0, DoseAdministration::Extravascular, None),
+    ];
+    records.retain(|r| r.source_row == keep_row);
+    records.extend(observations(2, &[1.0, 7.9, 9.0, 12.0, 20.0, 30.0]));
+    simulate_subject(plan, &subject(records), &ETA, solver())
+        .unwrap()
+        .iter()
+        .map(|p| p.prediction)
+        .collect()
+}
+
+#[test]
+fn a_route_scoped_bioavailability_scales_only_the_doses_of_its_route() {
+    // Wrong implementation caught: a route-scoped source applied to every dose (the model-level
+    // behaviour), or applied to the other route.
+    let f = json!({"bioavailability": {"source": "literal", "value": 0.6}});
+    let plain = plan_of(&with_route_values(None, None));
+    let oral_f = plan_of(&with_route_values(None, Some(f.clone())));
+    let iv_f = plan_of(&with_route_values(Some(f), None));
+    let (iv_part, oral_part) = (alone(&plain, 0), alone(&plain, 1));
+    let predictions = |plan: &ExecutableModelPlan| -> Vec<f64> {
+        simulate_subject(plan, &crossover(), &ETA, solver())
+            .unwrap()
+            .iter()
+            .map(|p| p.prediction)
+            .collect()
+    };
+    for (plan, scale_iv, scale_oral) in [(&oral_f, 1.0, 0.6), (&iv_f, 0.6, 1.0)] {
+        let got = predictions(plan);
+        for (i, value) in got.iter().enumerate() {
+            let want = scale_iv * iv_part[i] + scale_oral * oral_part[i];
+            assert!((value - want).abs() < 1e-12, "{i}: {value} vs {want}");
+        }
+    }
+    assert!(oral_part.iter().any(|v| *v > 0.1) && iv_part.iter().any(|v| *v > 0.1));
+}
+
+#[test]
+fn a_route_scoped_source_and_a_recorded_value_for_the_same_slot_conflict() {
+    // The no-silent-override rule of #99 holds per route: an event that records a bioavailability
+    // for a dose whose route sources it from the model is an explicit error.
+    let plan = plan_of(&with_route_values(
+        None,
+        Some(json!({"bioavailability": {"source": "literal", "value": 0.6}})),
+    ));
+    let mut records = vec![record(
+        0,
+        0.0,
+        EventKind::Dose {
+            administration: DoseAdministration::Extravascular,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: Some(0.9),
+            tags: Default::default(),
+        },
+    )];
+    records.extend(observations(1, &[1.0]));
+    let error = simulate_subject(&plan, &subject(records), &ETA, solver())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("bioavailability"), "{error}");
+    // The same recorded value on an *intravenous* dose is fine: the extravascular route's source
+    // does not reach it.
+    let mut records = vec![record(
+        0,
+        0.0,
+        EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: Some(0.9),
+            tags: Default::default(),
+        },
+    )];
+    records.extend(observations(1, &[1.0]));
+    simulate_subject(&plan, &subject(records), &ETA, solver()).unwrap();
+}
+
+#[test]
+fn a_model_level_dose_values_block_cannot_be_combined_with_a_route_set() {
+    let mut document = with_route_values(None, None);
+    document["scientific_model"]["dose_values"] =
+        json!({"bioavailability": {"source": "literal", "value": 0.6}});
+    let error = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .and_then(|loaded| loaded.package.compile())
+        .map(|_| ())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("model-level dose_values block cannot be combined"),
+        "{error}"
+    );
+}
+
+#[test]
+fn route_scoped_sources_are_validated_and_named_by_their_route() {
+    // An unresolved individual parameter and an inadmissible literal are caught, and the message
+    // names the route the block belongs to.
+    let error = |values: Value| {
+        load_model_package(&serde_json::to_vec(&with_route_values(None, Some(values))).unwrap())
+            .and_then(|loaded| loaded.package.compile())
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
+    };
+    let unresolved = error(json!({"bioavailability": {"source": "individual", "id": "F_i"}}));
+    assert!(
+        unresolved.contains("routes.extravascular.dose_values.bioavailability"),
+        "{unresolved}"
+    );
+    let negative = error(json!({"bioavailability": {"source": "literal", "value": -0.1}}));
+    assert!(
+        negative.contains("routes.extravascular.dose_values.bioavailability"),
+        "{negative}"
+    );
+}

@@ -566,7 +566,10 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 "resolve was called on a record that is not a dose".into(),
             ));
         };
-        let sources = self.model.model.dose_values.clone().unwrap_or_default();
+        let sources = self.model.model.dose_sources_for(match administration {
+            DoseAdministration::Iv => mantra_model::DoseRoute::Iv,
+            DoseAdministration::Extravascular => mantra_model::DoseRoute::Extravascular,
+        });
         let dimension = context.dimension;
         let mut current_state: Option<BTreeMap<SemanticId, T>> = None;
         let mut slot = |name: &'static str,

@@ -500,6 +500,17 @@ rejected. A dose of a route the component does not declare is an explicit valida
 naming the shape and what the declaration accepts; it is never coerced into another
 route. The `depot` compartment exists exactly when an extravascular route is declared.
 
+Each route may carry its own `dose_values` block (the sources of `amount`, `rate`,
+`duration`, `lag` and `bioavailability`, see below), applied only to doses of that route.
+This is what lets one model estimate an absolute bioavailability: with
+`routes.extravascular.dose_values.bioavailability` an `Individual` source, `F` scales oral
+doses and leaves intravenous doses alone, so a crossover separates clearance (intravenous
+leg) from `F` (the oral leg's exposure ratio). A model-level `dose_values` block cannot be
+combined with `routes` (there is no precedence between a model-level and a route-scoped
+block), the per-kernel restrictions below apply to each route's block, and an event that
+records a quantity its route sources from the model is the same explicit conflict as
+before. `validation/multi_route/README.md` carries the crossover recovery evidence.
+
 The absorption-rate parameter is evaluated even when a dataset is intravenous-only: the
 depot then stays exactly empty, so the derivative with respect to it is exactly zero. An
 information operator over such a design carries an exact null direction on `log Ka`, which

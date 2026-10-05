@@ -509,8 +509,12 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     for component in &model.components {
         check_component(&mut checker, component)?;
     }
-    if let Some(sources) = &model.dose_values {
-        check_dose_values(&mut checker, model, sources)?;
+    for (route, sources) in model.dose_value_blocks() {
+        let label = match route {
+            None => "dose_values".to_string(),
+            Some(route) => format!("routes.{}.dose_values", route.label()),
+        };
+        check_dose_values(&mut checker, model, sources, &label)?;
     }
     for endpoint in &model.endpoints {
         check_endpoint(&mut checker, endpoint)?;
@@ -675,6 +679,7 @@ fn check_dose_values(
     c: &mut Checker<'_>,
     model: &ScientificModel,
     sources: &crate::DoseValueSources,
+    label: &str,
 ) -> Result<()> {
     let dosed = model
         .components
@@ -697,7 +702,7 @@ fn check_dose_values(
         let DoseValueSource::Individual { id } = source else {
             continue;
         };
-        let subject = format!("dose_values.{slot}");
+        let subject = format!("{label}.{slot}");
         let Some(sig) = c.lookup(id) else { continue };
         let ok = match slot {
             "amount" => is_amount(sig.dimension()),

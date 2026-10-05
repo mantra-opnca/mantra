@@ -230,6 +230,74 @@ fn route_changes_alter_the_expected_subspace_of_one_model_ka_is_null_under_iv_on
     }
 }
 
+/// The multi-route model with a route-scoped absolute bioavailability on the oral route (issue
+/// #259): `F` scales only extravascular doses.
+fn bioavailability_model() -> String {
+    let mut document: Value = serde_json::from_str(&multi_route_model()).unwrap();
+    let model = &mut document["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "F", "value": 0.6, "unit": {"symbol": "1"},
+               "domain": "positive", "role": "structural"}));
+    model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "F_i", "unit": {"symbol": "1"},
+               "expression": {"op": "fixed", "id": "F"}}));
+    model["components"][0]["routes"]["extravascular"]["dose_values"] =
+        json!({"bioavailability": {"source": "individual", "id": "F_i"}});
+    document.to_string()
+}
+
+#[test]
+fn absolute_bioavailability_is_informed_only_when_both_routes_are_observed() {
+    // The crossover subspace table on one model: which coordinates a design informs depends on
+    // which routes it exercises. IV-only leaves Ka and F exactly uninformed (the depot is never
+    // filled, so neither reaches a prediction); oral-only leaves one direction null, the
+    // exposure combination F/(CL, V) that only the intravenous leg separates; the crossover
+    // informs all of them. Wrong implementation caught: F applied to the wrong route, or an oral
+    // dose that ignores the route's own source.
+    let model = bioavailability_model();
+    let report = |events: String| {
+        let (package, population) = load(&model, &events);
+        run(
+            &package,
+            &population,
+            &request(OperatorSpec::EtaZeroExpectedFim),
+        )
+    };
+    let iv = report(with_routes_given("iv", None));
+    let oral = report(with_routes_given("extravascular", None));
+    let crossover = report(with_routes_given("iv", Some("extravascular")));
+    let null_loadings = |report: &IdentifiabilityReport| -> Vec<(usize, Vec<String>)> {
+        let spectrum = report.points[0].spectrum.as_ref().unwrap();
+        vec![(
+            spectrum.null_dimension,
+            spectrum
+                .directions
+                .iter()
+                .filter(|d| d.class == DirectionClass::Null)
+                .flat_map(|d| d.loadings.iter().map(|l| l.parameter.clone()))
+                .collect(),
+        )]
+    };
+    let (iv_null, iv_names) = null_loadings(&iv).remove(0);
+    let (oral_null, oral_names) = null_loadings(&oral).remove(0);
+    let (cross_null, _) = null_loadings(&crossover).remove(0);
+    assert_eq!(iv_null, 2, "{iv_names:?}");
+    assert!(iv_names.iter().any(|n| n.ends_with("Ka")));
+    assert!(iv_names.iter().any(|n| n.ends_with("F")));
+    assert_eq!(oral_null, 1, "{oral_names:?}");
+    assert!(oral_names.iter().any(|n| n.ends_with("F")));
+    assert!(oral_names.iter().any(|n| n.ends_with("CL")));
+    assert_eq!(cross_null, 0);
+    assert_eq!(
+        crossover.state,
+        IdentifiabilityState::LocallyIdentifiedAtTestedPoints
+    );
+}
+
 #[test]
 fn individual_information_can_be_null_while_the_population_design_is_not() {
     // One observation per subject: each subject alone has rank 1 for any three coordinates.

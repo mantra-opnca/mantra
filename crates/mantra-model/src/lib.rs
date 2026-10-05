@@ -16,8 +16,8 @@ mod special_functions;
 mod tensor;
 mod unit_check;
 pub use routes::{
-    DoseShape, ExtravascularRoute, IvRoute, IvRouteDeclaration, OneCompartmentExtravascularRoute,
-    OneCompartmentRoutes, RouteOrigin, RouteTable,
+    DoseRoute, DoseShape, ExtravascularRoute, IvRoute, IvRouteDeclaration,
+    OneCompartmentExtravascularRoute, OneCompartmentRoutes, RouteOrigin, RouteTable,
 };
 pub use unit_check::UnitReport;
 
@@ -5994,9 +5994,9 @@ fitter never touches"
         self.decision_seeds.is_some()
             || self
                 .model
-                .dose_values
-                .as_ref()
-                .is_some_and(|values| !values.is_empty())
+                .dose_value_blocks()
+                .iter()
+                .any(|(_, values)| !values.is_empty())
             || match &self.kernel {
                 CompiledComponent::MammillaryLinear(mammillary) => {
                     !mammillary.event_scoped_fractions.is_empty()
@@ -13416,6 +13416,44 @@ fn rewrite_categorical_select_to_equality_json(value: &mut serde_json::Value) {
 }
 
 impl ScientificModel {
+    /// Every dose-quantity block the model declares, with the route it is scoped to (`None` for
+    /// the model-level `dose_values`, which applies to every dose). Issue #259: a route set
+    /// scopes a block to one route instead.
+    pub fn dose_value_blocks(&self) -> Vec<(Option<DoseRoute>, &DoseValueSources)> {
+        let mut blocks = Vec::new();
+        if let Some(values) = &self.dose_values {
+            blocks.push((None, values));
+        }
+        for component in &self.components {
+            for route in [DoseRoute::Iv, DoseRoute::Extravascular] {
+                if let Some(values) = component.route_dose_values(route) {
+                    blocks.push((Some(route), values));
+                }
+            }
+        }
+        blocks
+    }
+
+    /// The dose-quantity sources that apply to a dose of `route`: its route-scoped block when the
+    /// component declares a route set, otherwise the model-level block; empty when none is
+    /// declared. A route the component does not declare yields the empty set here — the route
+    /// table rejects the dose itself (issue #259).
+    pub fn dose_sources_for(&self, route: DoseRoute) -> DoseValueSources {
+        if self
+            .components
+            .iter()
+            .any(StructuralComponent::declares_dose_routes)
+        {
+            self.components
+                .iter()
+                .find_map(|component| component.route_dose_values(route))
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            self.dose_values.clone().unwrap_or_default()
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         let occasion = self.occasion_block()?;
         self.period_block()?; // validated for its own sake; folded in below when present
@@ -13834,7 +13872,9 @@ impl ScientificModel {
         Ok(model)
     }
 
-    /// Validates the model-level `dose_values` block against the compiled kernel (issue #99).
+    /// Validates every `dose_values` block against the compiled kernel (issue #99): the
+    /// model-level block, or the route-scoped blocks of a route set (issue #259). The two scopes
+    /// are exclusive — there is no override precedence between them.
     fn validate_dose_values(
         &self,
         kernel: &CompiledComponent,
@@ -13842,9 +13882,46 @@ impl ScientificModel {
         occasion: bool,
         iov_lumped: bool,
     ) -> Result<()> {
-        let Some(values) = &self.dose_values else {
-            return Ok(());
-        };
+        if self.dose_values.is_some()
+            && self
+                .components
+                .iter()
+                .any(StructuralComponent::declares_dose_routes)
+        {
+            return Err(MantraError::Validation(
+                "a model-level dose_values block cannot be combined with a component that \
+declares `routes`: declare each route's dose_values on the route (there is no precedence between \
+the two)"
+                    .into(),
+            ));
+        }
+        for (route, values) in self.dose_value_blocks() {
+            let label = match route {
+                None => "dose_values".to_string(),
+                Some(route) => format!("routes.{}.dose_values", route.label()),
+            };
+            self.validate_dose_value_block(
+                values,
+                &label,
+                kernel,
+                definitions,
+                occasion,
+                iov_lumped,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Validates one `dose_values` block, named `label` in messages.
+    fn validate_dose_value_block(
+        &self,
+        values: &DoseValueSources,
+        label: &str,
+        kernel: &CompiledComponent,
+        definitions: &BTreeMap<SemanticId, Expression>,
+        occasion: bool,
+        iov_lumped: bool,
+    ) -> Result<()> {
         let declared = values.declared();
         if declared.is_empty() {
             return Ok(());
@@ -13863,7 +13940,7 @@ impl ScientificModel {
         if is_transit_dosed_generic_ode {
             if let Some((name, _)) = declared.first() {
                 return Err(MantraError::Unsupported(format!(
-                    "dose_values.{name} is not supported for a transit-dosed generic_ode (issue \
+                    "{label}.{name} is not supported for a transit-dosed generic_ode (issue \
 #93): its doses resolve straight from their event record, exactly like \
 transit_absorption_linear's own static (non-resolving) path"
                 )));
@@ -13875,7 +13952,7 @@ transit_absorption_linear's own static (non-resolving) path"
                 .find(|(name, _)| !matches!(*name, "amount" | "lag"))
             {
                 return Err(MantraError::Validation(format!(
-                    "dose_values.{name} cannot be combined with the transit_absorption_linear \
+                    "{label}.{name} cannot be combined with the transit_absorption_linear \
 component: only amount and lag may be model-sourced (its bioavailability is the transit model's \
 own field, and a transit input has no rate or duration of a dose)"
                 )));
@@ -13889,14 +13966,14 @@ own field, and a transit input has no rate or duration of a dose)"
         };
         if owns_dose_values {
             return Err(MantraError::Validation(format!(
-                "dose_values cannot be combined with the {} component's own absorption model, \
+                "{label} cannot be combined with the {} component's own absorption model, \
 which already declares amount/rate/duration/lag/bioavailability sources",
                 kernel_kind_name(kernel)
             )));
         }
         if !dose_values_supported(kernel) {
             return Err(MantraError::Unsupported(format!(
-                "dose_values is not yet supported for the {} component (issue #99 tracks kernel \
+                "{label} is not yet supported for the {} component (issue #99 tracks kernel \
 coverage)",
                 kernel_kind_name(kernel)
             )));
@@ -13907,7 +13984,7 @@ coverage)",
                 .find(|(name, _)| matches!(*name, "lag" | "rate" | "duration"))
             {
                 return Err(MantraError::Unsupported(format!(
-                    "dose_values.{name} is not supported for a directly-dosed generic_ode: its \
+                    "{label}.{name} is not supported for a directly-dosed generic_ode: its \
 dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; \
 lag, rate and duration would change event timing or the infusion terms inside the right-hand \
 side)"
@@ -13926,7 +14003,7 @@ side)"
             };
             if iov_lumped && !matches!(kernel, CompiledComponent::OneCompartmentLinear(_)) {
                 return Err(MantraError::Unsupported(format!(
-                    "dose_values together with iov_lumped is only supported for the \
+                    "{label} together with iov_lumped is only supported for the \
 one_compartment_linear kernel (issue #99); this package compiles a {} kernel",
                     kernel_kind_name(kernel)
                 )));
@@ -13936,7 +14013,7 @@ one_compartment_linear kernel (issue #99); this package compiles a {} kernel",
                 .find(|(name, _)| !matches!(*name, "amount" | "bioavailability"))
             {
                 return Err(MantraError::Unsupported(format!(
-                    "dose_values.{name} cannot be model-sourced together with {reason}: only the \
+                    "{label}.{name} cannot be model-sourced together with {reason}: only the \
 magnitude quantities (amount, bioavailability) are resolved under an occasion's parameters, and a \
 model-sourced {name} would make event times depend on them (issue #99)"
                 )));
@@ -13948,7 +14025,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
                 DoseValueSource::Individual { id } => {
                     if !definitions.contains_key(id) {
                         return Err(MantraError::Validation(format!(
-                            "dose_values.{name} references unresolved individual parameter {}",
+                            "{label}.{name} references unresolved individual parameter {}",
                             id.0
                         )));
                     }
@@ -13960,7 +14037,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
                     };
                     if !admissible {
                         return Err(MantraError::Validation(format!(
-                            "dose_values.{name} literal {value} is outside its admissible range \
+                            "{label}.{name} literal {value} is outside its admissible range \
 ({})",
                             if matches!(name, "lag" | "bioavailability") {
                                 "finite and non-negative"
@@ -15412,7 +15489,7 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             occasion.is_some(),
             !iov_lumped.is_empty(),
         )?;
-        let consumed_by_dose_values = self.dose_values.as_ref().is_some_and(|values| {
+        let consumed_by_dose_values = self.dose_value_blocks().iter().any(|(_, values)| {
             values.declared().iter().any(|(_, source)| {
                 matches!(source, DoseValueSource::Individual { id }
                     if event_scoped_parameters.contains(id))
@@ -18751,6 +18828,26 @@ fn tukey_gh_substitute(
 }
 
 impl StructuralComponent {
+    /// The route-scoped dose-quantity block of a declared route (issue #259).
+    pub fn route_dose_values(&self, route: DoseRoute) -> Option<&DoseValueSources> {
+        match self {
+            Self::OneCompartmentLinear {
+                routes: Some(routes),
+                ..
+            } => match route {
+                DoseRoute::Iv => routes
+                    .iv
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+                DoseRoute::Extravascular => routes
+                    .extravascular
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+            },
+            _ => None,
+        }
+    }
+
     /// Whether this component declares its dose routes as a set (issue #259) rather than as one
     /// fixed route. Older schema versions cannot carry such a declaration.
     pub fn declares_dose_routes(&self) -> bool {
@@ -20538,7 +20635,7 @@ one_compartment_linear or mammillary_linear component (issue #60, Stage 2)"
             .collect();
         let scoped = series_scoped_parameter_ids(&definitions, series_backed_ids);
 
-        if let Some(dose_values) = &self.model.dose_values {
+        for (_, dose_values) in self.model.dose_value_blocks() {
             for (name, source) in dose_values.declared() {
                 if let DoseValueSource::Individual { id } = source {
                     if scoped.contains(id) {
@@ -20631,7 +20728,7 @@ has no such restriction"
             ));
         }
 
-        if let Some(dose_values) = &self.model.dose_values {
+        for (_, dose_values) in self.model.dose_value_blocks() {
             for (name, source) in dose_values.declared() {
                 if let DoseValueSource::Individual { id } = source {
                     if scoped.contains(id) {

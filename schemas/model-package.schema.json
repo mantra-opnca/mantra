@@ -2587,6 +2587,19 @@
     "IvRouteDeclaration": {
       "additionalProperties": false,
       "description": "An intravenous route declaration. It names no parameter of its own for this kernel; the\nobject form leaves room for route-scoped declarations.",
+      "properties": {
+        "dose_values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSources"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Route-scoped dose-quantity sources (issue #259): applied only to intravenous doses.\nMutually exclusive with a model-level `dose_values` block (no precedence between them)."
+        }
+      },
       "type": "object"
     },
     "LagBranch": {
@@ -3851,6 +3864,17 @@
       "properties": {
         "absorption_rate": {
           "type": "string"
+        },
+        "dose_values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSources"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Route-scoped dose-quantity sources (issue #259): applied only to extravascular doses, so\na model-sourced bioavailability can belong to the oral route alone."
         }
       },
       "required": [
