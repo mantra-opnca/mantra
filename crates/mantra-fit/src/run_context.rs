@@ -1,0 +1,305 @@
+//! The state and bookkeeping every population fit loop carries (issue #231): the current model, the
+//! active population and permanent exclusions, the conditional-mode caches, the current evaluation
+//! and the trace. An optimizer owns its direction, step rule and stopping rule; it does not own a
+//! second copy of how a trial is evaluated, how a failed subject stays in the denominator or how a
+//! trace entry gets its evaluation counts.
+
+use crate::{
+    apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
+    full_gradient_with_sensitivities, is_step_acceptable_armijo, record_sensitivity,
+    with_noise_floor_stop, FitConfig, FitIteration, FitResult, JointCoordinates,
+};
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{
+    evaluate_population_with_cache, evaluate_population_with_predicted_seed, MixtureModeCache,
+    PopulationEvaluation, SubjectFailure, SubjectModeCache,
+};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// A candidate point that evaluated to a finite-or-not objective.
+pub(crate) struct Trial {
+    pub(crate) model: ExecutableModelPlan,
+    pub(crate) evaluation: PopulationEvaluation,
+    pub(crate) objective: f64,
+}
+
+pub(crate) struct FitRunContext<'a> {
+    pub(crate) population: &'a SegmentedPopulation,
+    pub(crate) policy: &'a RuntimePolicy,
+    pub(crate) config: &'a FitConfig,
+    /// The last accepted model.
+    pub(crate) model: ExecutableModelPlan,
+    /// The population trials are evaluated on: everything, or everything but the permanently
+    /// excluded subjects when captured failures are not retried.
+    pub(crate) active_population: SegmentedPopulation,
+    pub(crate) cache: SubjectModeCache,
+    pub(crate) mixture_cache: MixtureModeCache,
+    pub(crate) permanently_excluded: BTreeMap<SubjectId, SubjectFailure>,
+    /// The evaluation of `model`, and its objective.
+    pub(crate) evaluation: PopulationEvaluation,
+    pub(crate) objective: f64,
+    trace: Vec<FitIteration>,
+}
+
+impl<'a> FitRunContext<'a> {
+    /// Clears the per-fit caches, checks that Omega is estimable from this population, and
+    /// evaluates the initial model.
+    pub(crate) fn start(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a FitConfig,
+    ) -> Result<Self> {
+        clear_closure_cache();
+        let cache = SubjectModeCache::new();
+        let mixture_cache = MixtureModeCache::new();
+
+        // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
+        // with fewer subjects than that, population covariance estimation is not well-posed (the
+        // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
+        // fails downstream with an opaque numerical error instead of this explicit one.
+        let omega_dimension = initial.omega_coordinate_dimension();
+        if population.subjects.len() < omega_dimension {
+            return Err(MantraError::Validation(format!(
+                "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+                 population has only {} subjects; population Omega/residual estimation is not \
+                 well-posed with fewer subjects than Omega has free parameters",
+                initial.eta_dimension(),
+                population.subjects.len()
+            )));
+        }
+
+        let mut permanently_excluded = BTreeMap::new();
+        let active_population = active_population(population, policy, &permanently_excluded);
+        let evaluation =
+            evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
+        let objective = evaluation.objective_value()?;
+        if !policy.retry_captured_subjects {
+            for failure in &evaluation.failures {
+                permanently_excluded.insert(failure.subject.clone(), failure.clone());
+            }
+        }
+        if evaluation.evaluated_subjects < omega_dimension {
+            return Err(MantraError::Numerical(format!(
+                "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+                evaluation.evaluated_subjects
+            )));
+        }
+
+        Ok(Self {
+            population,
+            policy,
+            config,
+            model: initial.clone(),
+            active_population,
+            cache,
+            mixture_cache,
+            permanently_excluded,
+            evaluation,
+            objective,
+            trace: Vec::new(),
+        })
+    }
+
+    /// The joint gradient at the accepted point `coordinates` of the current model.
+    ///
+    /// Issue #138: when the eta predictor is on, each subject's `d(eta_hat)/d(theta)` comes out of
+    /// the same closure evaluation (no second solve) and is recorded as the accepted base the next
+    /// line-search trials predict from.
+    pub(crate) fn gradient(&mut self, coordinates: &JointCoordinates) -> Result<JointCoordinates> {
+        gradient_recording_sensitivities(
+            &self.model,
+            &self.active_population,
+            self.policy,
+            coordinates,
+            &mut self.cache,
+            &mut self.mixture_cache,
+        )
+    }
+
+    /// [`Self::gradient`] at a model that has been accepted but not yet adopted as current.
+    pub(crate) fn gradient_at(
+        &mut self,
+        model: &ExecutableModelPlan,
+        coordinates: &JointCoordinates,
+    ) -> Result<JointCoordinates> {
+        gradient_recording_sensitivities(
+            model,
+            &self.active_population,
+            self.policy,
+            coordinates,
+            &mut self.cache,
+            &mut self.mixture_cache,
+        )
+    }
+
+    /// Evaluates the candidate at `coordinates`, seeding each subject's mode search from the
+    /// accepted point. `None` when the candidate cannot be built or evaluated — the search treats
+    /// that as an unresolved trial, never as a step.
+    ///
+    /// `AcceptedStep` only predicts the first (undamped) trial of an outer iteration — the one most
+    /// likely to move the mode appreciably; backtracked trials fall back to the plain last-accepted
+    /// seed (issue #118). `AcceptedStepAndLineSearch` predicts every trial from the same accepted
+    /// base, never from a rejected trial.
+    pub(crate) fn evaluate_trial(
+        &self,
+        coordinates: &JointCoordinates,
+        trial: usize,
+        counted: bool,
+    ) -> Option<Trial> {
+        let predict_this_trial = match self.policy.eta_predictor {
+            EtaPredictorMode::AcceptedStepAndLineSearch => true,
+            EtaPredictorMode::AcceptedStep => trial == 0,
+            EtaPredictorMode::Off => false,
+        };
+        let target_theta = predict_this_trial.then(|| coordinates.to_theta_order_vec());
+        let model = apply_coordinates(&self.model, coordinates).ok()?;
+        if counted {
+            mantra_engine::eval_counts::bump_trial();
+        }
+        let evaluation = evaluate_population_with_predicted_seed(
+            &model,
+            &self.active_population,
+            self.policy,
+            Some(&self.cache),
+            target_theta.as_deref(),
+            Some(&self.mixture_cache),
+        )
+        .ok()?;
+        let objective = evaluation.objective_value().ok()?;
+        Some(Trial {
+            model,
+            evaluation,
+            objective,
+        })
+    }
+
+    /// Whether `trial` meets the Armijo threshold against the current evaluation, compared on the
+    /// subjects both evaluated when either has failures.
+    pub(crate) fn accepts(&self, trial: &Trial, threshold: f64) -> bool {
+        is_step_acceptable_armijo(
+            &self.evaluation,
+            &trial.evaluation,
+            self.objective,
+            trial.objective,
+            threshold,
+        )
+    }
+
+    /// The current and the candidate objective over the subjects the current evaluation holds, so a
+    /// subject that dropped out of the candidate is not read as an improvement.
+    pub(crate) fn common_subject_objectives(&self, candidate: &PopulationEvaluation) -> (f64, f64) {
+        let current: f64 = self.evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
+        let current_set: BTreeSet<_> = self
+            .evaluation
+            .subjects
+            .iter()
+            .map(|s| &s.subject)
+            .collect();
+        let candidate: f64 = candidate
+            .subjects
+            .iter()
+            .filter(|s| current_set.contains(&s.subject))
+            .map(|s| s.laplace_nll)
+            .sum();
+        (current, candidate)
+    }
+
+    /// Keeps the subjects that failed in an accepted evaluation in the report, and drops them from
+    /// the population later trials run on when captured failures are not retried.
+    pub(crate) fn record_failures_and_refresh_population(
+        &mut self,
+        accepted: &PopulationEvaluation,
+    ) {
+        if !self.policy.retry_captured_subjects {
+            for failure in &accepted.failures {
+                self.permanently_excluded
+                    .insert(failure.subject.clone(), failure.clone());
+            }
+        }
+        self.active_population =
+            active_population(self.population, self.policy, &self.permanently_excluded);
+    }
+
+    /// Appends a trace entry, stamping it with the evaluations spent since the previous one.
+    pub(crate) fn push(&mut self, entry: FitIteration) {
+        self.trace.push(FitIteration {
+            evaluations: mantra_engine::eval_counts::take_delta(),
+            ..entry
+        });
+    }
+
+    pub(crate) fn finish(
+        self,
+        method: (&str, &str),
+        converged: bool,
+        stopped_at_noise_floor: bool,
+    ) -> Result<FitResult> {
+        with_noise_floor_stop(
+            finalize_result(
+                method,
+                self.model,
+                self.population,
+                self.policy,
+                self.config,
+                converged,
+                self.trace,
+                &self.permanently_excluded,
+                Some(&self.cache),
+                Some(&self.mixture_cache),
+            )?,
+            stopped_at_noise_floor,
+        )
+    }
+}
+
+fn active_population(
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    permanently_excluded: &BTreeMap<SubjectId, SubjectFailure>,
+) -> SegmentedPopulation {
+    if !policy.capture_subject_failures || policy.retry_captured_subjects {
+        population.clone()
+    } else {
+        population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+    }
+}
+
+fn gradient_recording_sensitivities(
+    model: &ExecutableModelPlan,
+    active_population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    coordinates: &JointCoordinates,
+    cache: &mut SubjectModeCache,
+    mixture_cache: &mut MixtureModeCache,
+) -> Result<JointCoordinates> {
+    if policy.eta_predictor != EtaPredictorMode::Off {
+        let (gradient, sensitivities) = full_gradient_with_sensitivities(
+            model,
+            active_population,
+            policy,
+            coordinates,
+            Some(cache),
+            Some(mixture_cache),
+        )?;
+        record_sensitivity(
+            sensitivities,
+            coordinates.to_theta_order_vec(),
+            coordinates.weights().len(),
+            cache,
+            mixture_cache,
+        );
+        Ok(gradient)
+    } else {
+        full_gradient(
+            model,
+            active_population,
+            policy,
+            coordinates,
+            Some(cache),
+            Some(mixture_cache),
+        )
+    }
+}

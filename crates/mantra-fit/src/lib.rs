@@ -32,6 +32,7 @@ pub mod occasion_uncertainty;
 mod rbfgs;
 mod rtr;
 pub mod rtr_core;
+mod run_context;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
@@ -117,6 +118,7 @@ use mantra_model::{
     RuntimePolicy, ScientificModel,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use run_context::FitRunContext;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2618,100 +2620,22 @@ fn run_descent(
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
-    clear_closure_cache();
-    let mut cache = SubjectModeCache::new();
-    let mut mixture_cache = MixtureModeCache::new();
-
-    // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
-    // with fewer subjects than that, population covariance estimation is not well-posed (the
-    // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
-    // fails downstream with an opaque numerical error instead of this explicit one.
-    let omega_dimension = initial.omega_coordinate_dimension();
-    if population.subjects.len() < omega_dimension {
-        return Err(MantraError::Validation(format!(
-            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
-             population has only {} subjects; population Omega/residual estimation is not \
-             well-posed with fewer subjects than Omega has free parameters",
-            initial.eta_dimension(),
-            population.subjects.len()
-        )));
-    }
-    let mut model = initial.clone();
-    let mut trace = Vec::new();
+    let mut run = FitRunContext::start(initial, population, policy, config)?;
     let mut converged = false;
     let mut stopped_at_noise_floor = false;
 
-    let mut permanently_excluded: std::collections::BTreeMap<
-        mantra_types::SubjectId,
-        mantra_engine::SubjectFailure,
-    > = std::collections::BTreeMap::new();
-
-    let mut active_population =
-        if !policy.capture_subject_failures || policy.retry_captured_subjects {
-            population.clone()
-        } else {
-            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-        };
-
-    let mut current_eval =
-        evaluate_population_with_cache(&model, &active_population, policy, Some(&cache))?;
-    let mut current = current_eval.objective_value()?;
-
-    if !policy.retry_captured_subjects {
-        for failure in &current_eval.failures {
-            permanently_excluded.insert(failure.subject.clone(), failure.clone());
-        }
-    }
-
-    if current_eval.evaluated_subjects < omega_dimension {
-        return Err(MantraError::Numerical(format!(
-            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
-            current_eval.evaluated_subjects
-        )));
-    }
-
     for iteration in 0..config.max_iterations {
-        let coordinates = read_coordinates(&model)?;
-        // Issue #138: when the predictor is on, also pull each subject's `d(eta_hat)/d(theta)`
-        // sensitivity out of this same closure evaluation (no second solve), and record it as
-        // the accepted base for this iteration's line-search trials below — `coordinates` here
-        // *is* the last accepted point (either `initial` or last iteration's accepted candidate),
-        // so this is exactly the "retain each subject's mode sensitivity at the accepted outer
-        // point" the issue describes.
-        let gradient = if policy.eta_predictor != EtaPredictorMode::Off {
-            let (gradient, sensitivities) = full_gradient_with_sensitivities(
-                &model,
-                &active_population,
-                policy,
-                &coordinates,
-                Some(&cache),
-                Some(&mixture_cache),
-            )?;
-            record_sensitivity(
-                sensitivities,
-                coordinates.to_theta_order_vec(),
-                coordinates.weights().len(),
-                &mut cache,
-                &mut mixture_cache,
-            );
-            gradient
-        } else {
-            full_gradient(
-                &model,
-                &active_population,
-                policy,
-                &coordinates,
-                Some(&cache),
-                Some(&mixture_cache),
-            )?
-        };
+        // `coordinates` is the last accepted point (`initial`, or last iteration's accepted
+        // candidate), so the sensitivities `run.gradient` records are the accepted base this
+        // iteration's line-search trials predict from (issue #138).
+        let coordinates = read_coordinates(&run.model)?;
+        let gradient = run.gradient(&coordinates)?;
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
-            trace.push(FitIteration {
-                evaluations: mantra_engine::eval_counts::take_delta(),
+            run.push(FitIteration {
                 iteration,
-                objective: current,
+                objective: run.objective,
                 gradient_norm: norm,
                 step: 0.0,
                 ..Default::default()
@@ -2721,12 +2645,12 @@ fn run_descent(
 
         mantra_engine::eval_counts::bump_metric();
         let direction = direction_of(
-            &model,
+            &run.model,
             &coordinates,
             &gradient,
-            &active_population,
-            &cache,
-            &current_eval,
+            &run.active_population,
+            &run.cache,
+            &run.evaluation,
         )?;
         // Found while investigating issue #133: `run_descent` was the one production line search
         // still accepting any decrease at all, unlike `bfgs.rs`/`rbfgs.rs`'s Armijo-gated search.
@@ -2760,102 +2684,45 @@ fn run_descent(
         let mut alpha = config.initial_step;
         let mut accepted = None;
         // Issue #254: see `NoiseFloorStop`.
-        let mut noise_stop = NoiseFloorStop::new(&model, policy, current);
+        let mut noise_stop = NoiseFloorStop::new(&run.model, policy, run.objective);
 
         for trial in 0..20 {
             if noise_stop.unresolvable(trial, alpha, g_dot_p) {
                 break;
             }
             let mut candidate_coordinates = step_joint(&coordinates, &direction, alpha);
-            canonicalize_fixed_coordinates(&model, candidate_coordinates.fixed_mut());
-            // `AcceptedStep` only predicts the first (undamped) trial each outer iteration — the
-            // one most likely to actually move the mode appreciably; backtracked trials fall back
-            // to the plain last-accepted `eta_hat` seed, same as issue #118. `AcceptedStepAndLineSearch`
-            // predicts every serial trial from the same accepted base (issue #138's "line-search
-            // continuation" scope) — never from a rejected trial, since `target_theta` is always
-            // computed relative to the accepted `coordinates`/`cache`'s recorded predictor state,
-            // not to any prior trial in this loop.
-            let predict_this_trial = match policy.eta_predictor {
-                EtaPredictorMode::AcceptedStepAndLineSearch => true,
-                EtaPredictorMode::AcceptedStep => trial == 0,
-                EtaPredictorMode::Off => false,
-            };
-            let target_theta =
-                predict_this_trial.then(|| candidate_coordinates.to_theta_order_vec());
-            if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
-                mantra_engine::eval_counts::bump_trial();
-                if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
-                    &candidate,
-                    &active_population,
-                    policy,
-                    Some(&cache),
-                    target_theta.as_deref(),
-                    Some(&mixture_cache),
-                ) {
-                    if let Ok(candidate_objective) = candidate_eval.objective_value() {
-                        noise_stop.observe(candidate_objective);
-                        let arm_threshold = current + c1 * alpha * g_dot_p;
-                        if is_step_acceptable_armijo(
-                            &current_eval,
-                            &candidate_eval,
-                            current,
-                            candidate_objective,
-                            arm_threshold,
-                        ) {
-                            accepted = Some((candidate, candidate_objective, candidate_eval));
-                            break;
-                        }
-                    } else {
-                        noise_stop.failed();
+            canonicalize_fixed_coordinates(&run.model, candidate_coordinates.fixed_mut());
+            match run.evaluate_trial(&candidate_coordinates, trial, true) {
+                Some(candidate) => {
+                    noise_stop.observe(candidate.objective);
+                    if run.accepts(&candidate, run.objective + c1 * alpha * g_dot_p) {
+                        accepted = Some(candidate);
+                        break;
                     }
-                } else {
-                    noise_stop.failed();
                 }
-            } else {
-                noise_stop.failed();
+                None => noise_stop.failed(),
             }
             alpha *= 0.5;
         }
 
-        trace.push(FitIteration {
-            evaluations: mantra_engine::eval_counts::take_delta(),
+        run.push(FitIteration {
             iteration,
-            objective: current,
+            objective: run.objective,
             gradient_norm: norm,
             step: if accepted.is_some() { alpha } else { 0.0 },
             ..Default::default()
         });
 
-        if let Some((candidate, candidate_objective, candidate_eval)) = accepted {
-            let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
-            let current_set: std::collections::BTreeSet<_> =
-                current_eval.subjects.iter().map(|s| &s.subject).collect();
-            let cand_common_obj: f64 = candidate_eval
-                .subjects
-                .iter()
-                .filter(|s| current_set.contains(&s.subject))
-                .map(|s| s.laplace_nll)
-                .sum();
+        if let Some(candidate) = accepted {
+            let (current_common_obj, cand_common_obj) =
+                run.common_subject_objectives(&candidate.evaluation);
             let diff = current_common_obj - cand_common_obj;
 
-            model = candidate;
-            current = candidate_objective;
-            cache.record_from_population(&candidate_eval);
-
-            if !policy.retry_captured_subjects {
-                for failure in &candidate_eval.failures {
-                    permanently_excluded.insert(failure.subject.clone(), failure.clone());
-                }
-            }
-
-            active_population =
-                if !policy.capture_subject_failures || policy.retry_captured_subjects {
-                    population.clone()
-                } else {
-                    population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-                };
-
-            current_eval = candidate_eval;
+            run.model = candidate.model;
+            run.objective = candidate.objective;
+            run.cache.record_from_population(&candidate.evaluation);
+            run.record_failures_and_refresh_population(&candidate.evaluation);
+            run.evaluation = candidate.evaluation;
 
             if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs())
                 && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
@@ -2871,21 +2738,7 @@ fn run_descent(
             break;
         }
     }
-    with_noise_floor_stop(
-        finalize_result(
-            method,
-            model,
-            population,
-            policy,
-            config,
-            converged,
-            trace,
-            &permanently_excluded,
-            Some(&cache),
-            Some(&mixture_cache),
-        )?,
-        stopped_at_noise_floor,
-    )
+    run.finish(method, converged, stopped_at_noise_floor)
 }
 
 /// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient

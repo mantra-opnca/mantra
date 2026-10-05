@@ -36,18 +36,18 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `79b7b3d255` against dirty working tree on `79b7b3d255`: **253 of 255 cases byte-identical**; declared intentional differences: 2.
+Baseline `1e866fb886` against dirty working tree on `1e866fb886`: **255 of 255 cases byte-identical**.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
 | `backend` | 16 | 16 | 0 |
 | `base` | 27 | 27 | 0 |
 | `canonicalize` | 8 | 8 | 0 |
-| `cli/fit` | 7 | 6 | 1 |
+| `cli/fit` | 7 | 7 | 0 |
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 6 | 1 |
+| `cli/help` | 7 | 7 | 0 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |
