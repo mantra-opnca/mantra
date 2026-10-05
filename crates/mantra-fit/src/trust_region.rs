@@ -19,17 +19,6 @@ use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::Result;
 
-/// When an accepted step that barely moved the objective ends the fit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PlateauRule {
-    /// [`rtr_plateau_converged`]: an absolute objective change below `objective_tolerance`, a
-    /// step shorter than `1e-5`, and a gradient inside the plateau bound (issue #246).
-    AbsoluteWithStepGate,
-    /// An objective change below `objective_tolerance * (1 + |objective|)` at the accepted point
-    /// and a gradient inside the plateau bound, with no step gate.
-    RelativeToAcceptedObjective,
-}
-
 /// The objective a trust-region fit minimizes, at its current accepted point.
 ///
 /// The chart gradient and Hessian action are Euclidean in the fitter's own coordinates; the metric
@@ -76,7 +65,6 @@ fn riemannian_gradient(problem: &impl TrustRegionProblem) -> Result<(Vec<f64>, f
 pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     problem: &mut P,
     config: &FitConfig,
-    plateau: PlateauRule,
 ) -> Result<bool> {
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
@@ -261,21 +249,16 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
             break;
         }
 
-        let on_plateau = match plateau {
-            PlateauRule::AbsoluteWithStepGate => rtr_plateau_converged(
-                step_accepted,
-                actual_reduction,
-                step_norm,
-                grad_norm,
-                config,
-            ),
-            PlateauRule::RelativeToAcceptedObjective => {
-                step_accepted
-                    && actual_reduction.abs()
-                        <= config.objective_tolerance * (1.0 + problem.objective().abs())
-                    && grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier
-            }
-        };
+        // An accepted step that no longer moves the objective, is itself tiny, and leaves the
+        // gradient inside the plateau bound (issue #246: without the step gate a slow descent
+        // along a flat valley reads as convergence).
+        let on_plateau = rtr_plateau_converged(
+            step_accepted,
+            actual_reduction,
+            step_norm,
+            grad_norm,
+            config,
+        );
         if on_plateau {
             converged = true;
             break;
@@ -287,6 +270,30 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     }
 
     Ok(converged)
+}
+
+/// Symmetric-rank-one update of `b`, the secant model of the log-determinant's curvature, from the
+/// step `s` and the change `y` of the log-determinant gradient over it (issue #246). The
+/// conditional-term Hessian omits that curvature, so along a flat valley (where it dominates) the
+/// quadratic model over-predicts the step and the trust region stays small for thousands of
+/// iterations. SR1, not BFGS, because the log-determinant's Hessian is not positive definite; the
+/// update is skipped when its denominator is unreliable.
+pub(crate) fn sr1_update(b: &mut [Vec<f64>], s: &[f64], y: &[f64]) {
+    let d = s.len();
+    let r: Vec<f64> = (0..d)
+        .map(|i| y[i] - b[i].iter().zip(s).map(|(bij, sj)| bij * sj).sum::<f64>())
+        .collect();
+    let denom: f64 = r.iter().zip(s).map(|(ri, si)| ri * si).sum();
+    let rn = r.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let sn = s.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if !(denom.is_finite()) || denom.abs() < 1e-8 * rn * sn || sn == 0.0 {
+        return;
+    }
+    for i in 0..d {
+        for j in 0..d {
+            b[i][j] += r[i] * r[j] / denom;
+        }
+    }
 }
 
 /// What a latent-structure fitter that steps under the identity metric supplies: its Laplace
@@ -302,21 +309,59 @@ pub(crate) trait LatentClosure {
     fn objective(closure: &Self::Closure) -> f64;
     /// The model at a point of the fitter's chart.
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan>;
-    /// The closure's gradient and Hessian in the fitter's chart order.
-    fn derivatives(&self, closure: &Self::Closure) -> (Vec<f64>, Vec<Vec<f64>>);
+    /// The closure's derivatives in the fitter's chart order.
+    fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives;
+}
+
+/// What a Laplace closure differentiates exactly and what it does not: the gradient is the whole
+/// objective's, the Hessian is the conditional term's alone. The curvature of the
+/// `0.5 log det` term is not computed (it would take third and fourth derivatives of the joint
+/// objective); `logdet_gradient` is that term's share of the gradient, which a secant estimate of
+/// its curvature is built from.
+pub(crate) struct ClosureDerivatives {
+    pub(crate) gradient: Vec<f64>,
+    pub(crate) hessian: Vec<Vec<f64>>,
+    pub(crate) logdet_gradient: Vec<f64>,
+}
+
+/// A dense Hessian the action owns (a model Hessian that is a sum built per iteration).
+pub(crate) struct OwnedDenseHessian(pub(crate) Vec<Vec<f64>>);
+
+impl MatrixFreeOperator for OwnedDenseHessian {
+    fn dimension(&self) -> usize {
+        self.0.len()
+    }
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        DenseHessianAction { h_euc: &self.0 }.apply(v)
+    }
+}
+
+/// `exact + estimate`, entry by entry: the model Hessian of a fit whose closure leaves the
+/// log-determinant curvature to a secant estimate.
+pub(crate) fn model_hessian(exact: &[Vec<f64>], estimate: &[Vec<f64>]) -> OwnedDenseHessian {
+    OwnedDenseHessian(
+        exact
+            .iter()
+            .zip(estimate)
+            .map(|(hr, br)| hr.iter().zip(br).map(|(h, b)| h + b).collect())
+            .collect(),
+    )
 }
 
 /// A [`LatentClosure`] as a trust-region problem under the identity metric: acceptance always uses
 /// the exact closure objective, so the absent preconditioner changes the path, never the fitted
-/// point.
+/// point. The model Hessian is the closure's conditional-term Hessian plus a secant estimate of
+/// the log-determinant curvature it leaves out.
 pub(crate) struct IdentityMetricProblem<'a, S: LatentClosure> {
     structure: &'a S,
     pub(crate) model: ExecutableModelPlan,
     point: Vec<f64>,
     cache: S::Cache,
     pub(crate) closure: S::Closure,
-    gradient: Vec<f64>,
-    hessian: Vec<Vec<f64>>,
+    derivatives: ClosureDerivatives,
+    /// Symmetric-rank-one estimate of the log-determinant curvature the closure leaves out,
+    /// built from the change of the log-determinant gradient over accepted steps.
+    logdet_curvature: Vec<Vec<f64>>,
     identity: Vec<Vec<f64>>,
     pub(crate) trace: Vec<FitIteration>,
 }
@@ -330,8 +375,8 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
     ) -> Result<Self> {
         let closure = structure.evaluate(&model, &cache)?;
         S::record_modes(&closure, &mut cache);
-        let (gradient, hessian) = structure.derivatives(&closure);
-        let d = gradient.len();
+        let derivatives = structure.derivatives(&closure);
+        let d = derivatives.gradient.len();
         let identity = (0..d)
             .map(|i| (0..d).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
             .collect();
@@ -341,8 +386,8 @@ impl<'a, S: LatentClosure> IdentityMetricProblem<'a, S> {
             point,
             cache,
             closure,
-            gradient,
-            hessian,
+            derivatives,
+            logdet_curvature: vec![vec![0.0; d]; d],
             identity,
             trace: Vec::new(),
         })
@@ -359,7 +404,7 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         S::objective(&self.closure)
     }
     fn gradient(&self) -> &[f64] {
-        &self.gradient
+        &self.derivatives.gradient
     }
     fn metric(&self) -> &[Vec<f64>] {
         &self.identity
@@ -368,9 +413,10 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         &self.identity
     }
     fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
-        Box::new(DenseHessianAction {
-            h_euc: &self.hessian,
-        })
+        Box::new(model_hessian(
+            &self.derivatives.hessian,
+            &self.logdet_curvature,
+        ))
     }
 
     fn evaluate(&mut self, candidate_point: Vec<f64>) -> Result<Self::Candidate> {
@@ -382,9 +428,19 @@ impl<S: LatentClosure> TrustRegionProblem for IdentityMetricProblem<'_, S> {
         Some(self.objective() - S::objective(&candidate.2))
     }
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
-        (self.model, self.point, self.closure) = candidate;
+        let (model, point, closure) = candidate;
+        let step: Vec<f64> = point.iter().zip(&self.point).map(|(c, x)| c - x).collect();
+        (self.model, self.point, self.closure) = (model, point, closure);
         S::record_modes(&self.closure, &mut self.cache);
-        (self.gradient, self.hessian) = self.structure.derivatives(&self.closure);
+        let next = self.structure.derivatives(&self.closure);
+        let logdet_change: Vec<f64> = next
+            .logdet_gradient
+            .iter()
+            .zip(&self.derivatives.logdet_gradient)
+            .map(|(n, o)| n - o)
+            .collect();
+        sr1_update(&mut self.logdet_curvature, &step, &logdet_change);
+        self.derivatives = next;
         Ok(())
     }
     fn record(&mut self, entry: FitIteration) {

@@ -46,7 +46,7 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::assemble_metric;
 use crate::rtr::full_gradient_and_hessian;
 use crate::run_context::{FitRunContext, Trial};
-use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
+use crate::trust_region::{run_trust_region, TrustRegionProblem};
 use crate::{
     apply_coordinates, read_coordinates, validate_eta_predictor_policy, FitConfig, FitIteration,
     FitResult, JointCoordinates, OptimizerKind,
@@ -354,7 +354,7 @@ pub fn fit_rtr_intrinsic_experimental(
 
     let mut problem =
         IntrinsicProblem::start(FitRunContext::start(initial, population, policy, config)?)?;
-    let converged = run_trust_region(&mut problem, config, PlateauRule::AbsoluteWithStepGate)?;
+    let converged = run_trust_region(&mut problem, config)?;
     let run = problem.run;
 
     run.finish(

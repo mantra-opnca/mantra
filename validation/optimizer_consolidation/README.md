@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `ef2009c480` against dirty working tree on `ef2009c480`: **255 of 255 cases byte-identical**.
+Baseline `15c4d727cb` against dirty working tree on `15c4d727cb`: **235 of 255 cases byte-identical**; declared intentional differences: 20.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -44,27 +44,27 @@ Baseline `ef2009c480` against dirty working tree on `ef2009c480`: **255 of 255 c
 | `base` | 27 | 27 | 0 |
 | `canonicalize` | 8 | 8 | 0 |
 | `cli/fit` | 7 | 7 | 0 |
-| `cli/fit-group` | 1 | 1 | 0 |
-| `cli/fit-group-occasion` | 1 | 1 | 0 |
+| `cli/fit-group` | 1 | 0 | 1 |
+| `cli/fit-group-occasion` | 1 | 0 | 1 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
 | `cli/help` | 7 | 7 | 0 |
 | `failures` | 24 | 24 | 0 |
 | `fixed-metric` | 16 | 16 | 0 |
 | `generic-ode` | 8 | 8 | 0 |
-| `group` | 1 | 1 | 0 |
-| `group-chain` | 1 | 1 | 0 |
-| `group-occasion` | 1 | 1 | 0 |
+| `group` | 1 | 0 | 1 |
+| `group-chain` | 1 | 0 | 1 |
+| `group-occasion` | 1 | 0 | 1 |
 | `held` | 8 | 8 | 0 |
 | `iov-lumped` | 8 | 8 | 0 |
 | `mixture` | 24 | 24 | 0 |
 | `occasion` | 5 | 5 | 0 |
 | `predictor` | 16 | 16 | 0 |
 | `rejected-occasion` | 8 | 8 | 0 |
-| `stopping` | 56 | 56 | 0 |
+| `stopping` | 56 | 47 | 9 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
-| `uncertainty/group` | 2 | 2 | 0 |
-| `uncertainty/group-chain` | 2 | 2 | 0 |
-| `uncertainty/group-occasion` | 2 | 2 | 0 |
+| `uncertainty/group` | 2 | 0 | 2 |
+| `uncertainty/group-chain` | 2 | 0 | 2 |
+| `uncertainty/group-occasion` | 2 | 0 | 2 |
 | `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
 
@@ -138,9 +138,9 @@ no step gate: an accepted step that changes the objective by at most
 `gradient_tolerance * plateau_gradient_multiplier`. RTR, the intrinsic comparator and the occasion
 fitter use an *absolute* change below `objective_tolerance`, a step shorter than `1e-5`, and the
 same gradient bound; the occasion fitter moved to it under issue #246, where the relative rule
-stopped along a flat valley at start-dependent objectives. The consolidation keeps both rules, as
-`PlateauRule::RelativeToAcceptedObjective` and `PlateauRule::AbsoluteWithStepGate`. Whether the
-group family should move is a decision, not a refactor, so it is measured here and left unchanged.
+stopped along a flat valley at start-dependent objectives. The consolidation first kept both
+rules as a named policy value and measured the group family under each; that measurement is this
+section, and what it led to is the next one.
 
 `just plateau-rule-study` runs every test and evidence suite that reaches a group fitter under
 both rules, from a pinned worktree with `plateau_rule_study.patch` applied (an environment switch
@@ -184,11 +184,68 @@ What the pairs show:
   recorded for the occasion fitter.
 - **It costs iterations.** 22% more in total (8,679 to 10,612), and 12 fits that report
   convergence under the relative rule exhaust their budget under the absolute rule; none go the
-  other way. Four tests fail for that reason alone, each on `assert!(result.converged)` inside a
-  fixed budget: `fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed_start`
-  in `group_fit` and in `group_occasion_fit`, `fits_a_group_level_residual_effect_binding`, and
+  other way. Four tests fail under it, each on `assert!(result.converged)`:
+  `fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed_start` in
+  `group_fit` and in `group_occasion_fit`, `fits_a_group_level_residual_effect_binding`, and
   `fits_a_subject_level_residual_effect_binding`. The recovery suites (`group_hub_recovery`,
   `group_occasion_recovery`, `group_chain_fit`, `group_chain_uncertainty`) pass under both rules.
+
+### Why the fits stalled, and the change made
+
+Raising the budgets did not make those four tests pass: one needed 123 iterations instead of 60,
+two ended in a collapsed trust region at a gradient norm of about `2e-4` against a `1e-4`
+tolerance, and one had not converged after 3,000 iterations. So the stopping rule was not the
+cause. At the point where the group+occasion fit stalls:
+
+| Check | Result |
+|---|---|
+| Closure gradient against central finite differences of the objective | agree to about `1e-6` |
+| Sensitivity to the log-determinant step (`1e-3`, `1e-4`, `1e-5`) and to the mode tolerance | none |
+| Model Hessian diagonal in the Omega, Pi and Sigma_group directions | 1.74, −3.59, −0.149 |
+| Curvature of the objective there (finite differences) | 7.63, 6.15, 0.0152 |
+
+The gradient is right and the quadratic model is wrong. The group closures return the Hessian of
+the conditional term only; the curvature of the `0.5 log det` term is missing, and in the variance
+directions that is most of the curvature and its sign. The model mispredicts, the radius settles
+near `1e-3`, and the fit descends about `5e-6` per iteration. The relative rule read that as a
+plateau; the absolute rule correctly did not. The occasion fitter had the same defect and fixed it
+under #246 with a symmetric-rank-one secant estimate of that curvature, built from the change of
+the log-determinant gradient over accepted steps.
+
+The group, group+occasion and group-chain fitters now carry the same estimate
+(`trust_region::IdentityMetricProblem`), and every trust-region fitter stops on one rule; the
+relative rule is gone. This is the one change in issue #231 that alters fitted values.
+
+| Fit (test fixture) | Before: iterations, how it stopped | Now |
+|---|---|---|
+| `group_fit`, perturbed start | 35 of 60, relative plateau at gradient norm `5.5e-3` | 19, gradient tolerance (`2.8e-5`) |
+| `group_fit`, group-level residual binding | relative plateau | 10, gradient tolerance (`1.9e-6`) |
+| `group_fit`, subject-level residual binding | 25, relative plateau | 17, gradient tolerance (`3.7e-5`) |
+| `group_occasion_fit`, perturbed start | about 370 of 400, relative plateau at gradient norm about `1e-2`, objective 19.0626 | 36, gradient tolerance (`9.0e-5`), objective 19.0598 |
+| `group_occasion_fit`, subject-level residual binding | relative plateau | 24, absolute plateau (step `9.5e-7`) |
+
+The characterization harness's run-to-convergence cases, before and now (iterations, final
+gradient norm, objective):
+
+| Case | Before | Now |
+|---|---|---|
+| `stopping/group/to-convergence` | 22, `5.5e-4`, −7.333451 | 33, `8.3e-6`, −7.333475 |
+| `stopping/group-occasion/to-convergence` | 25, `8.1e-4`, −7.333431 | 34, `8.9e-6`, −7.333474 |
+| `stopping/group-chain/to-convergence` | 40 (budget, not converged), `0.63`, 59.496544 | 15, `2.6e-6`, 59.485250 |
+
+At a short fixed budget the two paths are simply different, and neither is converged:
+`cli/fit-group` after 12 iterations is at −6.52 where it used to be at −6.96, and
+`cli/fit-group-occasion` is at −7.05 where it used to be at −6.97.
+
+Every group test and recovery suite passes on its original iteration budget. The two
+perturbed-start tests now also assert that the fit stops inside its gradient tolerance, which the
+earlier fits did not.
+
+One thing the lower optimum shows: on the group+occasion fixture (4 groups) it has the group
+variance going to zero (`5.6e-6`), where the earlier fit stopped at `3.3e-4` and reported
+convergence. The other five estimates agree to about three significant figures. That is a boundary
+estimate on a small fixture, not a change in what the fitter can recover; the recovery evidence
+below is regenerated under the new fits.
 
 ## Divergences found between the copies
 
@@ -200,7 +257,7 @@ their own commits, each with a test that fails before the fix and a declared `--
 |---|---|---|
 | Armijo search | 20 trials in the descent family, 25 in BFGS/L-BFGS/R-BFGS | kept |
 | Plateau rule, line search | descent: signed decrease, `<=`, pre-step gradient norm; BFGS: absolute change; R-BFGS: relative, strict `<`, next-point Riemannian norm, deferred by one trace entry | kept |
-| Plateau rule, trust region | RTR, intrinsic and occasion use an absolute tolerance with a step gate; group, group+occasion and group-chain use the relative rule the occasion fitter left under #246 | kept as a named `PlateauRule`; **measured under both rules** above, decision open |
+| Plateau rule, trust region | RTR, intrinsic and occasion use an absolute tolerance with a step gate; group, group+occasion and group-chain used the relative rule the occasion fitter left under #246 | measured under both rules above; the cause was missing log-determinant curvature in the group fitters' model, **fixed**, and the group family moved to the shared rule (changes every group fit) |
 | Gradient norm | Euclidean in descent and BFGS, Riemannian in R-BFGS and RTR | kept |
 | `max_iterations = 0` | descent and BFGS never test the gradient; R-BFGS and RTR do | kept |
 | BFGS plateau exit | leaves the loop before recording the final accepted evaluation's subject failures | **defect**, fixed; no observable change (the closing evaluation re-captures the same failures), so no test can fail before it |

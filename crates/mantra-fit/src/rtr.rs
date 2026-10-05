@@ -74,7 +74,7 @@ use crate::rbfgs::assemble_metric;
 #[cfg(test)]
 use crate::rbfgs::riemannian_inner_product;
 use crate::run_context::{FitRunContext, Trial};
-use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
+use crate::trust_region::{run_trust_region, TrustRegionProblem};
 use crate::{
     apply_coordinates, read_coordinates, record_damped_closure_subjects,
     record_failed_closure_subjects, record_sensitivity, record_unconverged_closure_subjects,
@@ -1153,7 +1153,7 @@ fn fit_rtr_with_hessian_action(
         verify_modes,
         mask_cross_block_curvature,
     )?;
-    let converged = run_trust_region(&mut problem, config, PlateauRule::AbsoluteWithStepGate)?;
+    let converged = run_trust_region(&mut problem, config)?;
     let curvature_switched_at = problem.curvature_switched_at;
     let run = problem.run;
 

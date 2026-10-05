@@ -44,7 +44,7 @@ A structure with its own closure has four parts. Each has one shared implementat
 
 | Part | Supply | Shared |
 |---|---|---|
-| Fit | a `LatentClosure` (evaluate, record modes, objective, model at a point, derivatives in chart order), or a full `TrustRegionProblem` when it has its own metric | `trust_region::run_trust_region`, `IdentityMetricProblem` |
+| Fit | a `LatentClosure` (evaluate, record modes, objective, model at a point, and its derivatives in chart order with the log-determinant gradient separate), or a full `TrustRegionProblem` when it has its own metric | `trust_region::run_trust_region`, `IdentityMetricProblem` |
 | Metric field | coordinates, the metric at a point, the connection, the objective at a point, the parameter point (natural values and Jacobian), descriptors, provenance | `impl_metric_field_adapter!`, `impl_descriptor_view!` |
 | Uncertainty report | the request, report, qualification and provenance types with their own schema ids; request validation; structure guards; the fit qualification | `uncertainty_pipeline`: `compile_unheld_fit`, `escalate_ridge`, `run_uncertainty`, `square_summaries`, `matrix_summaries`, the provenance strings |
 | CLI | the subcommand and its bundle block | — |

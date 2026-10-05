@@ -49,6 +49,16 @@
 //! model in `crates/mantra-fit/tests/group_fit.rs` — recorded here so phase 4b-ii-G's own
 //! real-fixture recovery run sizes its iteration/time budget accordingly rather than assuming this
 //! fix made the real fixture cheap outright.
+//!
+//! **Model Hessian and stopping (issue #231).** The closure's Hessian is the conditional term's
+//! alone; the curvature of the `0.5 log det` term is carried by a symmetric-rank-one secant
+//! estimate built from the change of the log-determinant gradient over accepted steps
+//! (`trust_region::IdentityMetricProblem`), the same treatment `occasion_fit.rs` uses. Without it
+//! the model had the wrong sign in the variance directions, the radius stayed near `1e-3`, and
+//! the fit crept for hundreds of iterations until a relative plateau rule stopped it two orders
+//! of magnitude above the gradient tolerance. The fit now stops on the rule every trust-region
+//! fitter shares (`rtr_plateau_converged`: an absolute objective change, a tiny step, a bounded
+//! gradient). `validation/optimizer_consolidation/README.md` has the measurements.
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::group_execution::GroupModeCache;
@@ -57,7 +67,9 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::trust_region::{run_trust_region, IdentityMetricProblem, LatentClosure, PlateauRule};
+use crate::trust_region::{
+    run_trust_region, ClosureDerivatives, IdentityMetricProblem, LatentClosure,
+};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
     JointCoordinates,
@@ -124,12 +136,19 @@ impl LatentClosure for GroupStructure<'_> {
         apply_coordinates(model, &self.chart.with_vec(point))
     }
     /// The closure's theta-order gradient and Hessian in the fit's chart order (residual last).
-    fn derivatives(&self, closure: &Self::Closure) -> (Vec<f64>, Vec<Vec<f64>>) {
+    fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives {
         let layout = self.chart.layout();
-        (
-            layout.theta_vector_in_chart_order(&closure.gradient),
-            layout.theta_matrix_in_chart_order(&closure.hessian),
-        )
+        let mut logdet_gradient = vec![0.0; closure.gradient.len()];
+        for group in &closure.group_closures {
+            for (total, value) in logdet_gradient.iter_mut().zip(&group.logdet_gradient) {
+                *total += value;
+            }
+        }
+        ClosureDerivatives {
+            gradient: layout.theta_vector_in_chart_order(&closure.gradient),
+            hessian: layout.theta_matrix_in_chart_order(&closure.hessian),
+            logdet_gradient: layout.theta_vector_in_chart_order(&logdet_gradient),
+        }
     }
 }
 
@@ -168,11 +187,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         coordinates.to_vec(),
         GroupModeCache::new(),
     )?;
-    let converged = run_trust_region(
-        &mut problem,
-        &config.fit,
-        PlateauRule::RelativeToAcceptedObjective,
-    )?;
+    let converged = run_trust_region(&mut problem, &config.fit)?;
     let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
     let current_obj = current_closure.objective;
 

@@ -48,8 +48,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
-use crate::rtr::DenseHessianAction;
-use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
+use crate::trust_region::{model_hessian, run_trust_region, sr1_update, TrustRegionProblem};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
     read_coordinates, FitConfig, FitIteration, FixedEffectMetric, JointCoordinates,
@@ -371,30 +370,6 @@ fn derivatives_at(
     ))
 }
 
-/// Symmetric-rank-one update of `b`, the secant model of the log-determinant's curvature, from the
-/// step `s` and the change `y` of the log-determinant gradient over it (issue #246). The
-/// conditional-term Hessian omits that curvature, so along a flat valley (where it dominates) the
-/// quadratic model over-predicts the step and the trust region stays small for thousands of
-/// iterations. SR1, not BFGS, because the log-determinant's Hessian is not positive definite; the
-/// update is skipped when its denominator is unreliable.
-fn sr1_update(b: &mut [Vec<f64>], s: &[f64], y: &[f64]) {
-    let d = s.len();
-    let r: Vec<f64> = (0..d)
-        .map(|i| y[i] - b[i].iter().zip(s).map(|(bij, sj)| bij * sj).sum::<f64>())
-        .collect();
-    let denom: f64 = r.iter().zip(s).map(|(ri, si)| ri * si).sum();
-    let rn = r.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let sn = s.iter().map(|v| v * v).sum::<f64>().sqrt();
-    if !(denom.is_finite()) || denom.abs() < 1e-8 * rn * sn || sn == 0.0 {
-        return;
-    }
-    for i in 0..d {
-        for j in 0..d {
-            b[i][j] += r[i] * r[j] / denom;
-        }
-    }
-}
-
 /// The predicted seeds for a trial at `candidate` from the last accepted point `base`.
 fn predicted_cache(
     derivatives: &Derivatives,
@@ -452,18 +427,6 @@ struct OccasionCandidate {
     point: Vec<f64>,
     objective: f64,
     evaluation: OccasionPopulationEvaluation,
-}
-
-/// A dense Hessian the action owns (the model Hessian here is a sum built per iteration).
-struct OwnedDenseHessian(Vec<Vec<f64>>);
-
-impl MatrixFreeOperator for OwnedDenseHessian {
-    fn dimension(&self) -> usize {
-        self.0.len()
-    }
-    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
-        DenseHessianAction { h_euc: &self.0 }.apply(v)
-    }
 }
 
 impl<'a> OccasionProblem<'a> {
@@ -552,13 +515,9 @@ impl TrustRegionProblem for OccasionProblem<'_> {
         &self.metric_factor
     }
     fn hessian(&self) -> Box<dyn MatrixFreeOperator + '_> {
-        Box::new(OwnedDenseHessian(
-            self.derivatives
-                .hessian
-                .iter()
-                .zip(&self.logdet_curvature)
-                .map(|(hr, br)| hr.iter().zip(br).map(|(h, b)| h + b).collect())
-                .collect(),
+        Box::new(model_hessian(
+            &self.derivatives.hessian,
+            &self.logdet_curvature,
         ))
     }
 
@@ -705,7 +664,7 @@ pub fn fit_trust_region_occasion_experimental(
     // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
     // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
     // stopping along the CL-Omega valley at start-dependent objectives).
-    let converged = run_trust_region(&mut problem, fit, PlateauRule::AbsoluteWithStepGate)?;
+    let converged = run_trust_region(&mut problem, fit)?;
     let OccasionProblem {
         model,
         objective: current_obj,

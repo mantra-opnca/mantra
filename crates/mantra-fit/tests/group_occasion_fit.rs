@@ -236,6 +236,14 @@ fn fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed
         "expected convergence within the iteration budget: {:?}",
         result.iterations.last()
     );
+    // Fails under: a trust-region model without the log-determinant curvature, which crept along
+    // the variance directions and was stopped by a relative plateau rule two orders of magnitude
+    // above the gradient tolerance (issue #231).
+    let final_gradient_norm = result.iterations.last().unwrap().gradient_norm;
+    assert!(
+        final_gradient_norm < config.fit.gradient_tolerance,
+        "the fit should stop on its gradient tolerance, not on a plateau: {final_gradient_norm}"
+    );
     assert_eq!(result.group_count, N_GROUPS);
     assert!(result.group_closures.iter().all(|g| g.converged));
 

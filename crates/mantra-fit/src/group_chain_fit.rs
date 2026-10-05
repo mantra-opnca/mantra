@@ -24,6 +24,16 @@
 //! bias against the exact oracle does not shrink with more studies the way the single-tier case's
 //! did. `GroupChainFitResult::metric` names this explicitly so a caller cannot mistake this for a
 //! validated-unbiased estimator.
+//!
+//! **Model Hessian and stopping (issue #231).** The closure's Hessian is the conditional term's
+//! alone; the curvature of the `0.5 log det` term is carried by a symmetric-rank-one secant
+//! estimate built from the change of the log-determinant gradient over accepted steps
+//! (`trust_region::IdentityMetricProblem`), the same treatment `occasion_fit.rs` uses. Without it
+//! the model had the wrong sign in the variance directions, the radius stayed near `1e-3`, and
+//! the fit crept for hundreds of iterations until a relative plateau rule stopped it two orders
+//! of magnitude above the gradient tolerance. The fit now stops on the rule every trust-region
+//! fitter shares (`rtr_plateau_converged`: an absolute objective change, a tiny step, a bounded
+//! gradient). `validation/optimizer_consolidation/README.md` has the measurements.
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::group_chain_execution::GroupChainModeCache;
@@ -35,7 +45,9 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::trust_region::{run_trust_region, IdentityMetricProblem, LatentClosure, PlateauRule};
+use crate::trust_region::{
+    run_trust_region, ClosureDerivatives, IdentityMetricProblem, LatentClosure,
+};
 use crate::{covariance_boundary_diagnostics, FitConfig, FitIteration};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,8 +106,18 @@ impl LatentClosure for GroupChainStructure<'_> {
     fn model_at(&self, model: &ExecutableModelPlan, point: &[f64]) -> Result<ExecutableModelPlan> {
         group_chain_model_at_theta(model, point)
     }
-    fn derivatives(&self, closure: &Self::Closure) -> (Vec<f64>, Vec<Vec<f64>>) {
-        (closure.gradient.clone(), closure.hessian.clone())
+    fn derivatives(&self, closure: &Self::Closure) -> ClosureDerivatives {
+        let mut logdet_gradient = vec![0.0; closure.gradient.len()];
+        for unit in &closure.unit_closures {
+            for (total, value) in logdet_gradient.iter_mut().zip(&unit.logdet_gradient) {
+                *total += value;
+            }
+        }
+        ClosureDerivatives {
+            gradient: closure.gradient.clone(),
+            hessian: closure.hessian.clone(),
+            logdet_gradient,
+        }
     }
 }
 
@@ -129,11 +151,7 @@ pub fn fit_trust_region_group_chain_experimental(
         group_chain_theta_coordinates(initial)?,
         GroupChainModeCache::new(),
     )?;
-    let converged = run_trust_region(
-        &mut problem,
-        &config.fit,
-        PlateauRule::RelativeToAcceptedObjective,
-    )?;
+    let converged = run_trust_region(&mut problem, &config.fit)?;
     let (model, current_closure, trace) = (problem.model, problem.closure, problem.trace);
     let current_obj = current_closure.objective;
 

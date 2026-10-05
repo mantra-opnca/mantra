@@ -13,7 +13,7 @@ unless a crate is named.
 | Entry point | `dispatch.rs` | `fit_with_optimizer`: backend resolution, checks, the match on `OptimizerKind` |
 | Run bookkeeping | `run_context.rs` | `FitRunContext`: caches, active population and permanent exclusions, trial evaluation, the trace, the closing `FitResult` |
 | Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy`, the Armijo test, the noise-floor stop |
-| Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, `PlateauRule`; tCG, Cauchy point and radius update |
+| Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, the secant estimate of curvature a closure leaves out; tCG, Cauchy point and radius update |
 | Chart | `coordinates.rs`, `chart.rs` | block layout and order; reading and applying coordinates |
 | Gradient | `derivatives.rs` | the joint gradient under either backend, mode sensitivities |
 | Metric | `metric_blocks.rs`, `metric_assembly.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky |
@@ -33,9 +33,10 @@ iteration state; a manifold-generic minimizer) and share only the step primitive
    `read_coordinates`, take gradients from `run.gradient`, and return `run.finish(...)`.
    - A line-search method supplies a direction and calls `armijo_backtrack` with a
      `LineSearchPolicy` (add a named constant if it differs from the existing ones).
-   - A trust-region method implements `TrustRegionProblem` and calls `run_trust_region` with the
-     `PlateauRule` it stops on. `IdentityMetricProblem` covers a fitter whose closure returns the
-     objective, gradient and Hessian together and steps under the identity metric.
+   - A trust-region method implements `TrustRegionProblem` and calls `run_trust_region`; every
+     trust-region fitter stops on the same rule. `IdentityMetricProblem` covers a fitter whose
+     closure returns the objective, gradient and conditional-term Hessian together and steps
+     under the identity metric; it adds the secant estimate of the log-determinant curvature.
    - Call `catalog::validate_plan_structure` first, so a direct call rejects what the dispatcher
      rejects, by the fitter's own name.
 3. **Dispatch.** Add the arm in `dispatch.rs`. The match is exhaustive, so the compiler asks.
