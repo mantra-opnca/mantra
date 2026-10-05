@@ -899,14 +899,8 @@ fn step_joint(
     base.stepped_against(direction, alpha)
 }
 
-/// The group covariance block is left out of [`joint_norm`] and [`joint_dot`], as it always has
-/// been; every caller reaches them with that block empty.
-fn outside_joint_norm(kind: ParameterBlockKind) -> bool {
-    matches!(kind, ParameterBlockKind::GroupSigma { .. })
-}
-
 fn joint_norm(coordinates: &JointCoordinates) -> f64 {
-    coordinates.norm_excluding(outside_joint_norm)
+    coordinates.norm()
 }
 
 /// Euclidean inner product of two `JointCoordinates` in the same chart — used by `run_descent`'s
@@ -914,7 +908,7 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
 /// metric-preconditioned) direction `p`, the same role `bfgs.rs`/`rbfgs.rs` compute inline for
 /// their own (flat-vector) coordinate representation.
 fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
-    a.dot_excluding(b, outside_joint_norm)
+    a.dot(b)
 }
 
 /// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three

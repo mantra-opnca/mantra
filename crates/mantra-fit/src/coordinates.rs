@@ -443,34 +443,21 @@ impl JointCoordinates {
         }
     }
 
-    /// Chart-order values of every block except those `excluded` selects.
-    fn values_excluding<'a>(
-        &'a self,
-        excluded: impl Fn(ParameterBlockKind) -> bool + 'a,
-    ) -> impl Iterator<Item = f64> + 'a {
-        self.layout
-            .blocks()
-            .filter(move |(kind, _)| !excluded(*kind))
-            .flat_map(move |(_, range)| self.values[range].iter().copied())
-    }
-
-    /// Euclidean norm over every block except those `excluded` selects.
-    pub(crate) fn norm_excluding(&self, excluded: impl Fn(ParameterBlockKind) -> bool) -> f64 {
-        self.values_excluding(excluded)
+    /// Euclidean norm over every coordinate.
+    pub(crate) fn norm(&self) -> f64 {
+        self.values
+            .iter()
             .map(|value| value * value)
             .sum::<f64>()
             .sqrt()
     }
 
-    /// Euclidean inner product over every block except those `excluded` selects.
-    pub(crate) fn dot_excluding(
-        &self,
-        other: &Self,
-        excluded: impl Fn(ParameterBlockKind) -> bool + Copy,
-    ) -> f64 {
+    /// Euclidean inner product over every coordinate.
+    pub(crate) fn dot(&self, other: &Self) -> f64 {
         debug_assert_eq!(self.layout, other.layout);
-        self.values_excluding(excluded)
-            .zip(other.values_excluding(excluded))
+        self.values
+            .iter()
+            .zip(&other.values)
             .map(|(x, y)| x * y)
             .sum()
     }
@@ -644,6 +631,29 @@ mod tests {
             JointCoordinates::from_blocks(vec![(Fixed, vec![1.0]), (Fixed, vec![2.0])]).is_err()
         );
         assert!(CoordinateLayout::new(&[(Fixed, 1)], &[Fixed, Omega]).is_err());
+    }
+
+    /// Issue #231: the norm and inner product used to enumerate the blocks by hand and left the
+    /// group covariance out. Every registered block counts.
+    #[test]
+    fn the_norm_and_inner_product_include_every_block() {
+        let shape = [
+            (Fixed, 1),
+            (Omega, 1),
+            (Pi, 1),
+            (Rho, 1),
+            (GroupSigma { tier: 0 }, 1),
+            (Residual, 1),
+            (MixtureWeights, 1),
+        ];
+        let ones = labelled(&shape).map(|_, _| 1.0);
+        assert_eq!(ones.norm(), 7.0_f64.sqrt());
+        assert_eq!(ones.dot(&ones), 7.0);
+        for (kind, _) in shape {
+            let without = ones.map(|block, value| if block == kind { 0.0 } else { value });
+            assert_eq!(without.dot(&ones), 6.0, "{kind:?} contributes");
+            assert_eq!(without.norm(), 6.0_f64.sqrt(), "{kind:?} contributes");
+        }
     }
 
     #[test]
