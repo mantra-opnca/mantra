@@ -12,7 +12,7 @@ use mantra_types::{Diagnostic, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::request::{AssessmentMode, ThresholdSpec};
+use crate::request::{AssessmentMode, ProbeSolver, ThresholdSpec};
 
 pub const IDENTIFIABILITY_REPORT_SCHEMA: &str = "mantra.identifiability-report/v1alpha1";
 
@@ -332,11 +332,67 @@ pub struct AmbiguityProbeReport {
     pub starts_run: usize,
     pub converged_to_reference: usize,
     pub converged_elsewhere_not_equivalent: usize,
+    /// Stopped away from the reference, outside the equivalence region, at a point whose
+    /// gradient is below the stationarity threshold although the strict gradient tolerance was not
+    /// met (a finite-difference noise floor): a local minimum of the discrepancy, not an
+    /// alternative and not an iteration-limited stall.
+    #[serde(default)]
+    pub stationary_non_equivalent: usize,
     pub not_converged: usize,
     pub failed: usize,
+    /// `not_converged` split by why the inner minimizer stopped (`max_iterations`,
+    /// `line_search_failed`, `damping_exhausted`). Sums to `not_converged`.
+    #[serde(default)]
+    pub not_converged_by_reason: BTreeMap<String, usize>,
+    /// The inner minimizer that ran every start.
+    #[serde(default)]
+    pub solver: ProbeSolver,
+    /// One entry per drawn start, in Sobol' order: what it did, so recall can be audited start by
+    /// start instead of read off the totals.
+    #[serde(default)]
+    pub starts: Vec<StartOutcome>,
     pub candidates: Vec<AlternativeCandidate>,
     pub discrepancy_tolerance: f64,
     pub interpretation: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StartOutcomeKind {
+    /// Inside `min_separation` of the anchor; not run.
+    TooClose,
+    /// The objective errored at the start point.
+    Failed,
+    /// Stopped outside the equivalence region without meeting the gradient criterion.
+    NotConverged,
+    ConvergedToReference,
+    /// Converged away from the reference to a point that is not observationally equivalent.
+    ConvergedNonEquivalent,
+    /// Stopped at a stationary point (small gradient) that is not observationally equivalent,
+    /// without meeting the strict gradient tolerance.
+    StationaryNonEquivalent,
+    /// Reached an equivalent point away from the reference (an alternative-solution candidate).
+    EquivalentAlternative,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartOutcome {
+    /// Index into the scrambled Sobol' sequence the start was drawn from.
+    pub sobol_index: u64,
+    pub outcome: StartOutcomeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_reason: Option<String>,
+    /// RMS standardized discrepancy at the point the minimizer stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_rms: Option<f64>,
+    /// Max-norm of the (projected) gradient of the minimized sum of squares where it stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_gradient_max_norm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evaluations: Option<usize>,
 }
 
 /// The expected-design (eta-zero) result at one point, for comparison with the fitted-point

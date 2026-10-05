@@ -149,9 +149,73 @@ def proportional(sm):
 variant("oral_special_point.model.json", special)
 variant("oral_proportional.model.json", proportional)
 
+# Two-compartment oral model: a three-exponential curve whose absorption rate can trade places
+# with the fast disposition rate (the oral flip-flop generalized beyond one compartment). The
+# oracle derives the partner(s) in closed form from the curve's exponents and coefficients.
+TWO_TIMES = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 48.0]
+
+
+def two_compartment_oral():
+    def pid(i, v, u, d="positive"):
+        return {"id": i, "value": v, "unit": {"symbol": u}, "domain": d, "role": "structural"}
+
+    individual = [
+        {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {
+            "op": "multiply", "args": [fixed("CL"), {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+        {"id": "V_i", "unit": {"symbol": "L"}, "expression": fixed("V")},
+        {"id": "Q1_i", "unit": {"symbol": "L/h"}, "expression": fixed("Q1")},
+        {"id": "V2_i", "unit": {"symbol": "L"}, "expression": fixed("V2")},
+        {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": fixed("Ka")},
+    ]
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "identifiability-two-compartment-oral",
+            "parameters": [
+                pid("CL", 4.0, "L/h"), pid("V", 20.0, "L"), pid("Q1", 6.0, "L/h"),
+                pid("V2", 30.0, "L"), pid("Ka", 1.2, "1/h"),
+                {"id": "SIGMA_ADD", "value": 0.25, "unit": {"symbol": "mg/L"}, "domain": "nonnegative",
+                 "role": "residual"},
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.04]]}],
+            "individual_parameters": individual,
+            "components": [{
+                "kind": "mammillary_linear", "id": "PK",
+                "dosing": {"mode": "routes", "iv": {}, "extravascular": {
+                    "kind": "depot", "depots": [{"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": None}]}},
+                "central_clearance": "CL_i", "central_volume": "V_i",
+                "peripherals": [{"clearance": "Q1_i", "volume": "V2_i"}]}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                           "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}],
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.mammillary_n_compartment", "pk.depot_absorption", "iiv.lognormal",
+                                   "route.iv"],
+        "extensions": {},
+    }
+
+
+(out / "two_compartment_oral.model.json").write_text(json.dumps(two_compartment_oral(), indent=2) + "\n")
+doc = json.loads((ORAL / "oral.events.json").read_text())
+doses = [r for r in doc["records"] if r["kind"] == "dose"][:12]
+records, row = [], 0
+for dose in doses:
+    records.append({**dose, "source_row": row})
+    row += 1
+    for t in TWO_TIMES:
+        records.append({"subject": dose["subject"], "time": t, "order": None, "source_row": row,
+                        "kind": "observation", "value": 1.0})
+        row += 1
+doc["records"] = records
+(out / "two_compartment_oral.events.json").write_text(json.dumps(doc, indent=2) + "\n")
+
 PROBE = {"starts": 48, "seed": 20261004, "chart_radius": 3.0, "discrepancy_tolerance": 0.01,
          "min_separation": 0.5, "cluster_radius": 0.1, "barrier_ratio": 5.0, "max_iterations": 300,
          "verification_points": 40}
+# five chart coordinates and a partner 0.63 away in the log chart
+PROBE_TWO = {"starts": 96, "seed": 20261004, "chart_radius": 2.5, "discrepancy_tolerance": 0.01,
+             "min_separation": 0.3, "cluster_radius": 0.1, "barrier_ratio": 5.0, "max_iterations": 400,
+             "verification_points": 40}
 EXPECTED = {"kind": "eta_zero_expected_fim"}
 requests = {
     "oral.eta_zero.request.json": request(EXPECTED),
@@ -160,6 +224,11 @@ requests = {
     "oral.monte_carlo.request.json": request(
         {"kind": "monte_carlo_expected_fim", "samples": 60, "seed": 20261004, "interval_half_width_se": 2.0}),
     "oral.flip_flop_probe.request.json": request(EXPECTED, ambiguity_probe=PROBE),
+    "oral.flip_flop_probe_lm.request.json": request(
+        EXPECTED, ambiguity_probe={**PROBE, "inner_solver": "levenberg_marquardt"}),
+    "two_compartment_oral.probe.request.json": request(EXPECTED, ambiguity_probe=PROBE_TWO),
+    "two_compartment_oral.probe_lm.request.json": request(
+        EXPECTED, ambiguity_probe={**PROBE_TWO, "inner_solver": "levenberg_marquardt"}),
     "amount_one_compartment.probe.request.json": request(EXPECTED, ambiguity_probe=PROBE),
     "oral.ensemble.request.json": request(EXPECTED, evaluation_points=[
         {"kind": "anchor"}, {"kind": "sobol_ensemble", "count": 8, "seed": 20261004, "chart_radius": 0.5}]),

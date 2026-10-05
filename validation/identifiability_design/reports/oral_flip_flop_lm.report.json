@@ -1,0 +1,905 @@
+{
+  "schema_version": "mantra.identifiability-report/v1alpha1",
+  "mode": "pre_fit_design",
+  "state": "candidate_global_ambiguity",
+  "status": "not_identifiable",
+  "lineage": {
+    "model_hash": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
+    "event_fingerprint": "ff2f096b2cb061d96dd006274ed6e652810e026ea5c35fdb246cb407c4c9cf1b",
+    "request_hash": "a98997105c62b363239d748e3a182fddcc16b005f4a8200b5af085f0c3099ade",
+    "engine_version": "0.1.0"
+  },
+  "operator": {
+    "kind": "individual_expected_fim_at_eta_zero",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka"
+    ],
+    "chart": "log-positive",
+    "expectation": "continuous observation model at eta=0",
+    "random_effect_treatment": "conditional point eta=0; no marginalization",
+    "observation_model": "continuous_additive_normal",
+    "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+    "missing_treatment": "excluded with explicit zero contribution",
+    "regularization": 0.0,
+    "factorization_status": "spd_cholesky",
+    "endpoint_support": [
+      {
+        "endpoint": "DV",
+        "expected_information_support": "closed_form"
+      }
+    ],
+    "positive_semidefinite_by_construction": true
+  },
+  "thresholds": {
+    "null": {
+      "absolute": 0.0,
+      "relative": 1e-10
+    },
+    "weak": {
+      "absolute": 0.0,
+      "relative": 0.0001
+    }
+  },
+  "denominators": {
+    "points_requested": 1,
+    "points_assessed": 1,
+    "points_failed": 0,
+    "points_indeterminate": 0
+  },
+  "points": [
+    {
+      "index": 0,
+      "source": "package_values",
+      "coordinate_labels": [
+        "log_CL",
+        "log_V",
+        "log_Ka"
+      ],
+      "coordinates": [
+        1.3862943611198906,
+        2.995732273553991,
+        0.1823215567939546
+      ],
+      "natural_values": [
+        {
+          "name": "CL",
+          "value": 4.0
+        },
+        {
+          "name": "V",
+          "value": 20.0
+        },
+        {
+          "name": "Ka",
+          "value": 1.2
+        }
+      ],
+      "status": "ok",
+      "state": "locally_identified_at_tested_points",
+      "spectrum": {
+        "eigenvalues": [
+          3152.7442947326267,
+          1832.0349312867277,
+          19.664217033433463
+        ],
+        "thresholds": {
+          "lambda_max": 3152.7442947326267,
+          "null_cutoff": 3.152744294732627e-7,
+          "weak_cutoff": 0.3152744294732627,
+          "requested": {
+            "null": {
+              "absolute": 0.0,
+              "relative": 1e-10
+            },
+            "weak": {
+              "absolute": 0.0,
+              "relative": 0.0001
+            }
+          }
+        },
+        "numerical_rank": 3,
+        "entropy_effective_rank": 1.9753173763888023,
+        "null_dimension": 0,
+        "weak_dimension": 0,
+        "informed_dimension": 3,
+        "indeterminate_dimension": 0,
+        "smallest_eigenvalue": 19.664217033433463,
+        "symmetry_error": 0.0,
+        "psd_tolerance": 3.152744294732627e-7,
+        "regularization": 0.0,
+        "resolved_condition_number": 160.32900213480522,
+        "directions": [
+          {
+            "index": 0,
+            "eigenvalue": 3152.7442947326267,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL",
+                "loading": 0.48617970113805886
+              },
+              {
+                "parameter": "log_V",
+                "loading": 0.8568576189618846
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "eigenvalue": 1832.0349312867277,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_CL",
+                "loading": 0.8681630825587549
+              },
+              {
+                "parameter": "log_V",
+                "loading": -0.45123810495190253
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "eigenvalue": 19.664217033433463,
+            "class": "informed",
+            "loadings": [
+              {
+                "parameter": "log_V",
+                "loading": 0.2493575614782616
+              },
+              {
+                "parameter": "log_Ka",
+                "loading": 0.9632749587995252
+              }
+            ]
+          }
+        ]
+      },
+      "subspaces": [
+        {
+          "class": "informed",
+          "dimension": 3,
+          "basis": [
+            [
+              0.48617970113805886,
+              0.8568576189618846,
+              -0.17153518306247578
+            ],
+            [
+              0.8681630825587549,
+              -0.45123810495190253,
+              0.20658420733806304
+            ],
+            [
+              -0.09961004107713174,
+              0.2493575614782616,
+              0.9632749587995252
+            ]
+          ]
+        }
+      ],
+      "membership": [
+        {
+          "parameter": "log_CL",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 0.9999999999999996,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_V",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 0.9999999999999994,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        },
+        {
+          "parameter": "log_Ka",
+          "null": -0.0,
+          "weak": -0.0,
+          "informed": 0.9999999999999998,
+          "indeterminate": -0.0,
+          "isolated_null_coordinate": false
+        }
+      ],
+      "null_combinations": [],
+      "estimable_combinations": [
+        {
+          "terms": [
+            {
+              "parameter": "log_CL",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_V",
+              "loading": 1.0
+            }
+          ]
+        },
+        {
+          "terms": [
+            {
+              "parameter": "log_Ka",
+              "loading": 1.0
+            }
+          ]
+        }
+      ],
+      "record_counts": {
+        "dose": 24,
+        "observed": 72
+      },
+      "contributions": [
+        {
+          "class": "informed",
+          "dimension": 3,
+          "total_projected_information": 5004.443443052786,
+          "by_endpoint": [
+            {
+              "key": "(non-observation record)",
+              "projected_information": 0.0,
+              "fraction": 0.0,
+              "records": 24
+            },
+            {
+              "key": "(the single declared endpoint)",
+              "projected_information": 5004.443443052785,
+              "fraction": 0.9999999999999998,
+              "records": 72
+            }
+          ],
+          "by_record_state": [
+            {
+              "key": "dose",
+              "projected_information": 0.0,
+              "fraction": 0.0,
+              "records": 24
+            },
+            {
+              "key": "observed",
+              "projected_information": 5004.443443052785,
+              "fraction": 0.9999999999999998,
+              "records": 72
+            }
+          ],
+          "by_subject": [
+            {
+              "key": "subject-1",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-10",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-11",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-12",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-13",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-14",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-15",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-16",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-17",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-18",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-19",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-2",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-20",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-21",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-22",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-23",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-24",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-3",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-4",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-5",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-6",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-7",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-8",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            },
+            {
+              "key": "subject-9",
+              "projected_information": 208.51847679386614,
+              "fraction": 0.04166666666666668,
+              "records": 4
+            }
+          ],
+          "by_time_window": []
+        }
+      ],
+      "decomposition_closure_error": 3.38226021907156e-16,
+      "diagnostics": []
+    }
+  ],
+  "random_effect_flags": [],
+  "ambiguity_probe": {
+    "reference": [
+      {
+        "name": "log_CL",
+        "value": 1.3862943611198906
+      },
+      {
+        "name": "log_V",
+        "value": 2.995732273553991
+      },
+      {
+        "name": "log_Ka",
+        "value": 0.1823215567939546
+      }
+    ],
+    "starts_requested": 48,
+    "starts_too_close": 0,
+    "starts_run": 48,
+    "converged_to_reference": 21,
+    "converged_elsewhere_not_equivalent": 0,
+    "stationary_non_equivalent": 6,
+    "not_converged": 9,
+    "failed": 0,
+    "not_converged_by_reason": {
+      "max_iterations": 9
+    },
+    "solver": "levenberg_marquardt",
+    "starts": [
+      {
+        "sobol_index": 0,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216825,
+        "final_gradient_max_norm": 5.271536440698554e-8,
+        "iterations": 66,
+        "evaluations": 341
+      },
+      {
+        "sobol_index": 1,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 8.293436101583078,
+        "final_gradient_max_norm": 6.797189987173734,
+        "iterations": 300,
+        "evaluations": 1455
+      },
+      {
+        "sobol_index": 2,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 1.9981827180984266,
+        "final_gradient_max_norm": 8.51654593205087,
+        "iterations": 300,
+        "evaluations": 1447
+      },
+      {
+        "sobol_index": 3,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.9708131841104e-14,
+        "final_gradient_max_norm": 3.1619583036073695e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 4,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 6.442416616771615,
+        "final_gradient_max_norm": 14.951683472503982,
+        "iterations": 300,
+        "evaluations": 1453
+      },
+      {
+        "sobol_index": 5,
+        "outcome": "equivalent_alternative",
+        "final_rms": 5.4890286963153855e-12,
+        "final_gradient_max_norm": 4.407481190471041e-12,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 6,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.794765173957993e-14,
+        "final_gradient_max_norm": 2.065777321611029e-14,
+        "iterations": 16,
+        "evaluations": 77
+      },
+      {
+        "sobol_index": 7,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.9000396856087603e-13,
+        "final_gradient_max_norm": 2.8142307789777124e-13,
+        "iterations": 15,
+        "evaluations": 73
+      },
+      {
+        "sobol_index": 8,
+        "outcome": "converged_to_reference",
+        "final_rms": 4.378794253906314e-12,
+        "final_gradient_max_norm": 4.229879910095252e-12,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 9,
+        "outcome": "converged_to_reference",
+        "final_rms": 6.553952854529371e-12,
+        "final_gradient_max_norm": 6.357882697769046e-12,
+        "iterations": 10,
+        "evaluations": 49
+      },
+      {
+        "sobol_index": 10,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216836,
+        "final_gradient_max_norm": 5.3560857693479846e-8,
+        "iterations": 62,
+        "evaluations": 322
+      },
+      {
+        "sobol_index": 11,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 8.293436101583078,
+        "final_gradient_max_norm": 6.797189987173734,
+        "iterations": 300,
+        "evaluations": 1455
+      },
+      {
+        "sobol_index": 12,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.091519749813055e-13,
+        "final_gradient_max_norm": 4.894646754319027e-13,
+        "iterations": 10,
+        "evaluations": 49
+      },
+      {
+        "sobol_index": 13,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.648126555297185e-12,
+        "final_gradient_max_norm": 5.5077858387299924e-12,
+        "iterations": 12,
+        "evaluations": 59
+      },
+      {
+        "sobol_index": 14,
+        "outcome": "converged_to_reference",
+        "final_rms": 4.2792629209398224e-14,
+        "final_gradient_max_norm": 4.327826740201934e-14,
+        "iterations": 15,
+        "evaluations": 73
+      },
+      {
+        "sobol_index": 15,
+        "outcome": "converged_to_reference",
+        "final_rms": 3.181365338024789e-14,
+        "final_gradient_max_norm": 2.8645185001191987e-14,
+        "iterations": 192,
+        "evaluations": 921
+      },
+      {
+        "sobol_index": 16,
+        "outcome": "converged_to_reference",
+        "final_rms": 1.416936896391426e-13,
+        "final_gradient_max_norm": 1.3344267924846596e-13,
+        "iterations": 48,
+        "evaluations": 231
+      },
+      {
+        "sobol_index": 17,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.9708131841104e-14,
+        "final_gradient_max_norm": 3.1619583036073695e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 18,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216787,
+        "final_gradient_max_norm": 2.7919021483580053e-8,
+        "iterations": 69,
+        "evaluations": 355
+      },
+      {
+        "sobol_index": 19,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 4.337923923391717,
+        "final_gradient_max_norm": 0.1946115708664693,
+        "iterations": 300,
+        "evaluations": 1447
+      },
+      {
+        "sobol_index": 20,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.469130031941861e-13,
+        "final_gradient_max_norm": 3.5271087069634706e-13,
+        "iterations": 21,
+        "evaluations": 101
+      },
+      {
+        "sobol_index": 21,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.311834186746847e-14,
+        "final_gradient_max_norm": 5.675108104193683e-14,
+        "iterations": 19,
+        "evaluations": 92
+      },
+      {
+        "sobol_index": 22,
+        "outcome": "converged_to_reference",
+        "final_rms": 1.874098558858501e-13,
+        "final_gradient_max_norm": 1.9232357191978264e-13,
+        "iterations": 53,
+        "evaluations": 255
+      },
+      {
+        "sobol_index": 23,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.088327062349794e-14,
+        "final_gradient_max_norm": 4.75961213893596e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 24,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216878,
+        "final_gradient_max_norm": 6.818800357688559e-8,
+        "iterations": 60,
+        "evaluations": 312
+      },
+      {
+        "sobol_index": 25,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216817,
+        "final_gradient_max_norm": 4.722651392174981e-8,
+        "iterations": 58,
+        "evaluations": 303
+      },
+      {
+        "sobol_index": 26,
+        "outcome": "converged_to_reference",
+        "final_rms": 3.7369132884877567e-13,
+        "final_gradient_max_norm": 3.693930818524396e-13,
+        "iterations": 121,
+        "evaluations": 581
+      },
+      {
+        "sobol_index": 27,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.9708131841104e-14,
+        "final_gradient_max_norm": 3.1619583036073695e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 28,
+        "outcome": "converged_to_reference",
+        "final_rms": 9.89956516095514e-12,
+        "final_gradient_max_norm": 9.635232284443062e-12,
+        "iterations": 12,
+        "evaluations": 59
+      },
+      {
+        "sobol_index": 29,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.0370536955487467e-14,
+        "final_gradient_max_norm": 1.6626811231462976e-14,
+        "iterations": 15,
+        "evaluations": 72
+      },
+      {
+        "sobol_index": 30,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.1655262107713264e-13,
+        "final_gradient_max_norm": 9.09975512458377e-14,
+        "iterations": 7,
+        "evaluations": 33
+      },
+      {
+        "sobol_index": 31,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.991007661629403e-13,
+        "final_gradient_max_norm": 1.5359039628002927e-13,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 32,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.465992706723086e-12,
+        "final_gradient_max_norm": 5.322392054094646e-12,
+        "iterations": 26,
+        "evaluations": 126
+      },
+      {
+        "sobol_index": 33,
+        "outcome": "equivalent_alternative",
+        "final_rms": 8.528851686575931e-13,
+        "final_gradient_max_norm": 6.832166819271302e-13,
+        "iterations": 13,
+        "evaluations": 63
+      },
+      {
+        "sobol_index": 34,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.817225165512967e-15,
+        "final_gradient_max_norm": 6.5493931942042554e-15,
+        "iterations": 8,
+        "evaluations": 38
+      },
+      {
+        "sobol_index": 35,
+        "outcome": "converged_to_reference",
+        "final_rms": 5.880340382340777e-14,
+        "final_gradient_max_norm": 4.5846700142445544e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 36,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.272485284087169e-12,
+        "final_gradient_max_norm": 2.215853032928665e-12,
+        "iterations": 12,
+        "evaluations": 59
+      },
+      {
+        "sobol_index": 37,
+        "outcome": "converged_to_reference",
+        "final_rms": 7.01979424291096e-14,
+        "final_gradient_max_norm": 5.890093048293969e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 38,
+        "outcome": "converged_to_reference",
+        "final_rms": 3.0507043272419804e-13,
+        "final_gradient_max_norm": 3.051665619381868e-13,
+        "iterations": 15,
+        "evaluations": 73
+      },
+      {
+        "sobol_index": 39,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 8.293721321161392,
+        "final_gradient_max_norm": 6.795197087589886,
+        "iterations": 300,
+        "evaluations": 1455
+      },
+      {
+        "sobol_index": 40,
+        "outcome": "converged_to_reference",
+        "final_rms": 8.523004110827894e-14,
+        "final_gradient_max_norm": 1.469125510430078e-13,
+        "iterations": 7,
+        "evaluations": 32
+      },
+      {
+        "sobol_index": 41,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 4.335309728209016,
+        "final_gradient_max_norm": 0.242469886745455,
+        "iterations": 300,
+        "evaluations": 1447
+      },
+      {
+        "sobol_index": 42,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.3280928744465173e-12,
+        "final_gradient_max_norm": 2.276072189286379e-12,
+        "iterations": 16,
+        "evaluations": 78
+      },
+      {
+        "sobol_index": 43,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 8.29259988929052,
+        "final_gradient_max_norm": 6.80308933840327,
+        "iterations": 300,
+        "evaluations": 1455
+      },
+      {
+        "sobol_index": 44,
+        "outcome": "not_converged",
+        "stall_reason": "max_iterations",
+        "final_rms": 8.293436101583078,
+        "final_gradient_max_norm": 6.797189987173734,
+        "iterations": 300,
+        "evaluations": 1455
+      },
+      {
+        "sobol_index": 45,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.9708131841104e-14,
+        "final_gradient_max_norm": 3.1619583036073695e-14,
+        "iterations": 14,
+        "evaluations": 68
+      },
+      {
+        "sobol_index": 46,
+        "outcome": "stationary_non_equivalent",
+        "stall_reason": "damping_exhausted",
+        "final_rms": 0.21542556671216848,
+        "final_gradient_max_norm": 5.855592616343941e-8,
+        "iterations": 64,
+        "evaluations": 331
+      },
+      {
+        "sobol_index": 47,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.0780796992813452e-13,
+        "final_gradient_max_norm": 1.9988164343194493e-13,
+        "iterations": 14,
+        "evaluations": 68
+      }
+    ],
+    "candidates": [
+      {
+        "kind": "separated_alternative",
+        "coordinate_labels": [
+          "log_CL",
+          "log_V",
+          "log_Ka"
+        ],
+        "coordinates": [
+          1.3862943611198917,
+          1.2039728043259457,
+          -1.6094379124340967
+        ],
+        "natural_values": [
+          {
+            "name": "CL",
+            "value": 4.000000000000004
+          },
+          {
+            "name": "V",
+            "value": 3.3333333333333655
+          },
+          {
+            "name": "Ka",
+            "value": 0.20000000000000073
+          }
+        ],
+        "separation": 1.7917594692280514,
+        "design_discrepancy": 4.817225165512967e-15,
+        "dense_max_discrepancy": 1.3766765505351941e-14,
+        "segment_barrier": 2.50879415538791,
+        "starts_converging_here": 12,
+        "at_search_box_boundary": false
+      }
+    ],
+    "discrepancy_tolerance": 0.01,
+    "interpretation": "48 of 48 requested starts were run (0 too close to the reference) with the levenberg_marquardt inner solver; 21 converged back to the reference, 0 converged to a non-equivalent point, 6 stopped at a stationary non-equivalent point, 9 did not converge, 0 failed. 1 separated alternative(s) and 0 connected continuum candidate(s) were found within an RMS discrepancy of 0.01 residual SD. A found alternative is numerical evidence; the absence of one is not evidence that none exists outside the search box (+/- 3 in chart units) or among the starts that were run."
+  },
+  "diagnostics": [],
+  "limitations": [
+    "Every statement is local to the tested point(s) and to the operator individual_expected_fim_at_eta_zero in the chart `log-positive`; rank is chart-invariant under a smooth non-singular reparameterization, while eigenvalues, condition numbers, loadings and the weak cutoff are chart- and scale-dependent.",
+    "A full-rank result at a point does not establish global uniqueness: two separated parameter points (for example a flip-flop pair) can each be locally regular. Only a bounded alternative-solution probe can flag that, and it is numerical evidence, not a proof that all alternatives were found.",
+    "This is not a structural identifiability theorem and does not use a continuous noise-free input/output analysis; it is not a finite-sample precision claim.",
+    "The null and weak cutoffs are declared calibration choices, not scientific constants, and their resolved absolute values are in each point's spectrum.",
+    "Pre-fit mode examines the design only: realized observation values are never used, missing and excluded records contribute zero information but are counted.",
+    "Random-effect treatment: conditional point eta=0; no marginalization. A direction that is null for an individual at the zero latent vector is not thereby unidentifiable at the population level, where the declared random-effect distribution also constrains it; this screen does not claim either.",
+    "The alternative-solution probe searched a bounded chart box from 48 start(s) and compared eta-zero predictions at the supplied design only; it found 1 candidate(s). It cannot show that no other alternative exists.",
+    "Only one evaluation point was assessed, so no point-robustness audit exists: a rank result at one point can be a special-point artifact."
+  ]
+}

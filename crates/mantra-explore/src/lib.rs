@@ -18,7 +18,7 @@ mod sensitivity;
 mod sobol;
 
 pub use local_sensitivity::*;
-pub use minimize::{minimize, MinimizeResult, MinimizeSettings};
+pub use minimize::{least_squares, minimize, MinimizeResult, MinimizeSettings, StallReason};
 pub use report::*;
 pub use request::*;
 pub use run::{

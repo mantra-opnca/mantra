@@ -280,6 +280,20 @@ pub struct AmbiguityProbeSpec {
     /// Dense verification points per subject between the first and last observation.
     #[serde(default = "default_verification_points")]
     pub verification_points: usize,
+    /// The inner minimizer each start runs. `bfgs` (the default) is the quasi-Newton minimizer of
+    /// `D^2`; `levenberg_marquardt` is damped Gauss-Newton on the standardized residual vector,
+    /// the natural solver for a sum of squared discrepancies. Neither is a guarantee of reaching
+    /// every alternative: the report counts what each start did.
+    #[serde(default)]
+    pub inner_solver: ProbeSolver,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProbeSolver {
+    #[default]
+    Bfgs,
+    LevenbergMarquardt,
 }
 
 fn default_probe_iterations() -> usize {

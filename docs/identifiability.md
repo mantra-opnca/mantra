@@ -74,7 +74,11 @@ least `min_separation` from the anchor it minimizes the RMS standardized discrep
 cluster on a dense time grid the search never saw, and checks the straight chart segment back to the
 anchor, so a **discrete** alternative (flip-flop) is told apart from a **continuous null valley**
 (`connected_continuum`, already a local rank deficiency). Starts that are too close, collapse back
-to the reference, stall elsewhere or fail are all counted. Coordinate with #65: it reuses its
+to the reference, stall elsewhere or fail are all counted. `inner_solver` picks the minimizer each start runs: `bfgs` (default) or `levenberg_marquardt`
+(damped Gauss-Newton on the standardized residual vector). The report records every drawn start with
+its outcome, final RMS, final gradient and stall reason; a start that stops outside the equivalence
+region at a stationary point (gradient below `1e-6 max(1, D^2)`) is `stationary_non_equivalent`, a
+local minimum of the discrepancy, and is not counted as non-converged. Coordinate with #65: it reuses its
 `ScrambledSobol` and `minimize`, and is not a general parameter-space scanner.
 
 ## Post-fit
@@ -98,8 +102,12 @@ variance is then not identified separately from that location (the #249 ridge).
 ## Limits
 
 * The probe and the post-fit operators support eta-only plans; occasion/group plans support only
-  `latent_zero_expected_fim`, whose group/occasion screens do not yet honour held parameters.
-* `monte_carlo_expected_fim` does not yet support held fixed effects.
+  `latent_zero_expected_fim`, which honours held fixed effects, subject covariates and the caller's
+  `generic_ode` solver policy. A covariate-reading group + occasion plan is an explicit error at the
+  conditional-mode screen (the engine's joint mode search binds no member covariates).
+* The probe is a bounded multi-start search. Its recall is measured on two models with a
+  closed-form partner (`validation/identifiability_design/README.md`), not guaranteed; some starts
+  stall in long curved valleys under either inner solver and are reported with their reason.
 * The fitted-point attribution is expected-design attribution, stated as such in the report.
 * The directional probe is a slice; use `mantra explore` for profiles.
 

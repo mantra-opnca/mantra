@@ -23,12 +23,20 @@ fn probe_spec() -> AmbiguityProbeSpec {
         barrier_ratio: 5.0,
         max_iterations: 300,
         verification_points: 40,
+        inner_solver: ProbeSolver::Bfgs,
     }
 }
 
 fn request_with_probe() -> IdentifiabilityRequest {
+    request_with_solver(ProbeSolver::Bfgs)
+}
+
+fn request_with_solver(inner_solver: ProbeSolver) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
-        ambiguity_probe: Some(probe_spec()),
+        ambiguity_probe: Some(AmbiguityProbeSpec {
+            inner_solver,
+            ..probe_spec()
+        }),
         ..request(OperatorSpec::EtaZeroExpectedFim)
     }
 }
@@ -140,4 +148,138 @@ fn a_continuous_null_valley_is_not_called_a_discrete_alternative() {
         .candidates
         .iter()
         .all(|c| c.kind == CandidateKind::ConnectedContinuum));
+}
+
+#[test]
+fn every_drawn_start_is_accounted_for_with_its_outcome_and_stall_reason() {
+    let (package, population) = load(MODEL, EVENTS);
+    for solver in [ProbeSolver::Bfgs, ProbeSolver::LevenbergMarquardt] {
+        let report = run(&package, &population, &request_with_solver(solver));
+        let probe = report.ambiguity_probe.as_ref().unwrap();
+        assert_eq!(probe.solver, solver);
+        assert_eq!(probe.starts.len(), probe.starts_requested, "{solver:?}");
+        let count =
+            |kind: StartOutcomeKind| probe.starts.iter().filter(|s| s.outcome == kind).count();
+        assert_eq!(count(StartOutcomeKind::TooClose), probe.starts_too_close);
+        assert_eq!(count(StartOutcomeKind::Failed), probe.failed);
+        assert_eq!(count(StartOutcomeKind::NotConverged), probe.not_converged);
+        assert_eq!(
+            count(StartOutcomeKind::ConvergedToReference),
+            probe.converged_to_reference
+        );
+        assert_eq!(
+            count(StartOutcomeKind::ConvergedNonEquivalent),
+            probe.converged_elsewhere_not_equivalent
+        );
+        assert_eq!(
+            count(StartOutcomeKind::StationaryNonEquivalent),
+            probe.stationary_non_equivalent
+        );
+        // every run start has exactly one outcome
+        assert_eq!(
+            probe.starts_run,
+            probe.converged_to_reference
+                + probe.converged_elsewhere_not_equivalent
+                + probe.stationary_non_equivalent
+                + probe.not_converged
+                + probe.failed
+                + probe
+                    .candidates
+                    .iter()
+                    .map(|c| c.starts_converging_here)
+                    .sum::<usize>(),
+            "{solver:?}"
+        );
+        assert_eq!(
+            count(StartOutcomeKind::EquivalentAlternative),
+            probe
+                .candidates
+                .iter()
+                .map(|c| c.starts_converging_here)
+                .sum::<usize>()
+        );
+        // a stall outside the equivalence region carries its reason, and the reasons add up
+        assert_eq!(
+            probe.not_converged_by_reason.values().sum::<usize>(),
+            probe.not_converged
+        );
+        assert!(probe
+            .starts
+            .iter()
+            .filter(|s| s.outcome == StartOutcomeKind::NotConverged)
+            .all(|s| s.stall_reason.is_some()
+                && s.final_rms.unwrap() > probe_spec().discrepancy_tolerance));
+        eprintln!(
+            "{solver:?}: {} run, {} reference, {} non-equivalent, {} stalled {:?}, alternatives {:?}",
+            probe.starts_run,
+            probe.converged_to_reference,
+            probe.converged_elsewhere_not_equivalent,
+            probe.not_converged,
+            probe.not_converged_by_reason,
+            probe.candidates.iter().map(|c| (c.kind, c.starts_converging_here)).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// The two-compartment oral model: the absorption rate can trade places with the fast
+/// disposition rate. `validation/scripts/identifiability_design_oracle.py` derives the partner
+/// from the curve's exponents and coefficients (CL unchanged, `V' = 10.6205`, `Q' = 7.2871`,
+/// `V2' = 36.4357`, `Ka' = 0.63723`); the third exponent assignment has a negative rate and is
+/// outside the model's domain, so it must never be reported.
+#[test]
+fn both_inner_solvers_find_the_two_compartment_partner_and_nothing_outside_the_domain() {
+    let model = include_str!(
+        "../../../validation/identifiability_design/fixtures/two_compartment_oral.model.json"
+    );
+    let events = include_str!(
+        "../../../validation/identifiability_design/fixtures/two_compartment_oral.events.json"
+    );
+    let (package, population) = load(model, events);
+    let closed_form = [
+        ("CL", 4.0),
+        ("V", 10.620468872115024),
+        ("Q1", 7.287135538781689),
+        ("V2", 36.43567769390844),
+        ("Ka", 0.6372281323269013),
+    ];
+    for solver in [ProbeSolver::Bfgs, ProbeSolver::LevenbergMarquardt] {
+        let request = IdentifiabilityRequest {
+            ambiguity_probe: Some(AmbiguityProbeSpec {
+                starts: 96,
+                chart_radius: 2.5,
+                min_separation: 0.3,
+                max_iterations: 400,
+                inner_solver: solver,
+                ..probe_spec()
+            }),
+            ..request(OperatorSpec::EtaZeroExpectedFim)
+        };
+        let report = run(&package, &population, &request);
+        assert_eq!(
+            report.points[0].spectrum.as_ref().unwrap().null_dimension,
+            0,
+            "{solver:?}: locally regular"
+        );
+        assert_eq!(report.state, IdentifiabilityState::CandidateGlobalAmbiguity);
+        let probe = report.ambiguity_probe.as_ref().unwrap();
+        let separated: Vec<_> = probe
+            .candidates
+            .iter()
+            .filter(|c| c.kind == CandidateKind::SeparatedAlternative)
+            .collect();
+        assert_eq!(separated.len(), 1, "{solver:?}: {:#?}", probe.candidates);
+        for (name, want) in closed_form {
+            let got = separated[0]
+                .natural_values
+                .iter()
+                .find(|n| n.name == name)
+                .unwrap()
+                .value;
+            assert!(
+                (got / want - 1.0).abs() < 5e-3,
+                "{solver:?} {name}: found {got}, oracle {want}"
+            );
+        }
+        assert!(separated[0].starts_converging_here > 0);
+    }
 }

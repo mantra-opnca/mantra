@@ -174,5 +174,71 @@ out["parent_metabolite"] = {
     "note": "Amount readouts depend on the parameters only through the ten rate constants in the "
             "rate map; its kernel is the exact null space of the fixed-effect information.",
 }
+
+# --- two-compartment oral: the absorption rate trades places with a disposition rate ----------
+# C(t) = sum_i c_i exp(-lam_i t) with lam = (ka, alpha, beta). For each assignment of the three
+# observed exponents to (ka', alpha', beta') the two remaining unknowns (V1', k21') are fixed by
+# two of the three coefficients (they sum to zero), and k10', k12' follow from alpha' + beta' and
+# alpha' beta'. A partner is feasible when every rate and volume is positive.
+from scipy.optimize import fsolve  # noqa: E402
+
+TC = dict(CL=4.0, V=20.0, Q=6.0, V2=30.0, KA=1.2)
+TC_TIMES = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 48.0]
+
+
+def tc_exponents(cl, v, q, v2, ka):
+    k10, k12, k21 = cl / v, q / v, q / v2
+    s_, p_ = k10 + k12 + k21, k10 * k21
+    d_ = np.sqrt(s_ * s_ - 4 * p_)
+    return ka, (s_ + d_) / 2, (s_ - d_) / 2, k21
+
+
+def tc_coefficients(ka, a, b, k21, v1):
+    pref = D * ka / v1
+    return np.array([pref * (k21 - ka) / ((a - ka) * (b - ka)),
+                     pref * (k21 - a) / ((ka - a) * (b - a)),
+                     pref * (k21 - b) / ((ka - b) * (a - b))])
+
+
+def tc_curve(cl, v, q, v2, ka, t):
+    ka_, a, b, k21 = tc_exponents(cl, v, q, v2, ka)
+    c = tc_coefficients(ka_, a, b, k21, v)
+    return sum(ci * np.exp(-li * t) for ci, li in zip(c, (ka_, a, b)))
+
+
+ref_ka, ref_a, ref_b, ref_k21 = tc_exponents(*TC.values())
+lam = np.array([ref_ka, ref_a, ref_b])
+coef = tc_coefficients(ref_ka, ref_a, ref_b, ref_k21, TC["V"])
+tc_grid = np.linspace(0.05, 96.0, 600)
+tc_partners = []
+for i in range(3):
+    others = [j for j in range(3) if j != i]
+    ka_p, a_p, b_p = lam[i], lam[others[0]], lam[others[1]]
+
+    def residual(u, ka_p=ka_p, a_p=a_p, b_p=b_p, i=i, others=others):
+        c = tc_coefficients(ka_p, a_p, b_p, u[1], u[0])
+        return [c[0] - coef[i], c[1] - coef[others[0]]]
+
+    (v1_p, k21_p), _, ier, _ = fsolve(residual, [TC["V"], ref_k21], full_output=True, xtol=1e-14)
+    k10_p = a_p * b_p / k21_p
+    k12_p = a_p + b_p - k10_p - k21_p
+    feasible = bool(ier == 1 and min(v1_p, k21_p, k10_p, k12_p) > 0)
+    entry = {"assignment": ["ka", "alpha", "beta"][i], "ka_prime": float(ka_p), "feasible": feasible,
+             "V1": float(v1_p), "k21": float(k21_p), "k10": float(k10_p), "k12": float(k12_p)}
+    if feasible:
+        cl_p, q_p = k10_p * v1_p, k12_p * v1_p
+        v2_p = q_p / k21_p
+        entry.update({"natural": {"CL": float(cl_p), "V": float(v1_p), "Q1": float(q_p),
+                                  "V2": float(v2_p), "Ka": float(ka_p)}})
+        ref_curve = np.array([tc_curve(*TC.values(), t) for t in tc_grid])
+        par_curve = np.array([tc_curve(cl_p, v1_p, q_p, v2_p, ka_p, t) for t in tc_grid])
+        entry["max_abs_curve_difference"] = float(np.max(np.abs(ref_curve - par_curve)))
+        entry["peak_concentration"] = float(np.max(ref_curve))
+    tc_partners.append(entry)
+out["two_compartment_flip_flop"] = {
+    "reference": TC, "exponents": lam.tolist(), "partners": tc_partners,
+    "note": "assignment 'ka' is the reference itself; the other feasible assignment is the separated "
+            "alternative, and an assignment with a non-positive rate is outside the model's domain"}
+
 (OUT / "oracle.json").write_text(json.dumps(out, indent=1) + "\n")
 print("wrote", OUT / "oracle.json")

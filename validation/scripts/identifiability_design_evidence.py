@@ -54,6 +54,7 @@ def cli(name, model, events, request, extra=()):
 
 ORAL_M, ORAL_E = ORAL_FIX / "oral.model.json", ORAL_FIX / "oral.events.json"
 AMT_M, AMT_E = FIX / "amount_one_compartment.model.json", FIX / "amount_one_compartment.events.json"
+TWO_M, TWO_E = FIX / "two_compartment_oral.model.json", FIX / "two_compartment_oral.events.json"
 PM_TRUTH_M = PM_FIX / "parent_metabolite_two_endpoint.model.json"
 PM_START_M = PM_FIX / "parent_metabolite_two_endpoint_initial.model.json"
 PM_E = PM_FIX / "parent_metabolite_two_endpoint.population.events.json"
@@ -70,6 +71,10 @@ reports = {
     "amount_probe": cli("amount_probe", AMT_M, AMT_E, "amount_one_compartment.probe.request.json"),
     "amount_ensemble": cli("amount_ensemble", AMT_M, AMT_E, "amount_one_compartment.ensemble.request.json"),
     "oral_flip_flop": cli("oral_flip_flop", ORAL_M, ORAL_E, "oral.flip_flop_probe.request.json"),
+    "oral_flip_flop_lm": cli("oral_flip_flop_lm", ORAL_M, ORAL_E, "oral.flip_flop_probe_lm.request.json"),
+    "two_compartment_probe": cli("two_compartment_probe", TWO_M, TWO_E, "two_compartment_oral.probe.request.json"),
+    "two_compartment_probe_lm": cli("two_compartment_probe_lm", TWO_M, TWO_E,
+                                    "two_compartment_oral.probe_lm.request.json"),
     "oral_ensemble": cli("oral_ensemble", ORAL_M, ORAL_E, "oral.ensemble.request.json"),
     "oral_special_point": cli("oral_special_point", FIX / "oral_special_point.model.json", ORAL_E, "oral.ensemble.request.json"),
     "oral_monte_carlo": cli("oral_monte_carlo", ORAL_M, ORAL_E, "oral.monte_carlo.request.json"),
@@ -180,6 +185,41 @@ check(len(amt_probe["candidates"]) > 0 and all(c["kind"] == "connected_continuum
       and R["amount_probe"]["state"] == "locally_unidentifiable_under_design",
       "the CL/V invariance is a connected continuum, not labelled a discrete alternative; the state stays the local null")
 check(any("not requested" in l for l in R["oral_rich"]["limitations"]), "without the probe the limitation is stated")
+
+# ---------------------------------------------------------------------------------------------
+# 4b. Probe recall by inner solver, on two models with a closed-form partner.
+# ---------------------------------------------------------------------------------------------
+tc_oracle = oracle["two_compartment_flip_flop"]
+tc_partner = next(p for p in tc_oracle["partners"] if p["feasible"] and p["assignment"] == "alpha")
+check(all(p["max_abs_curve_difference"] < 1e-9 * p["peak_concentration"]
+          for p in tc_oracle["partners"] if p["feasible"]),
+      "oracle: the two-compartment partner's concentration curve equals the reference curve to round-off")
+check([p["feasible"] for p in tc_oracle["partners"]] == [True, True, False],
+      "oracle: the third exponent assignment has a negative rate and is outside the model's domain")
+recall_rows = []
+for key, label, model_name, closed_form in [
+        ("oral_flip_flop", "oral 1-cmt (3 coordinates, 48 starts)", "oral", dict(zip(["CL", "V", "Ka"], partner))),
+        ("oral_flip_flop_lm", "oral 1-cmt (3 coordinates, 48 starts)", "oral", dict(zip(["CL", "V", "Ka"], partner))),
+        ("two_compartment_probe", "oral 2-cmt (5 coordinates, 96 starts)", "two", tc_partner["natural"]),
+        ("two_compartment_probe_lm", "oral 2-cmt (5 coordinates, 96 starts)", "two", tc_partner["natural"])]:
+    rep_ = R[key]
+    pr = rep_["ambiguity_probe"]
+    sep = [c for c in pr["candidates"] if c["kind"] == "separated_alternative"]
+    check(rep_["state"] == "candidate_global_ambiguity" and spec(rep_)["null_dimension"] == 0 and len(sep) == 1,
+          f"{key}: full rank locally, exactly one separated alternative, candidate_global_ambiguity")
+    got_ = {v["name"]: v["value"] for v in sep[0]["natural_values"]}
+    err_ = max(abs(got_[n] / v - 1) for n, v in closed_form.items())
+    check(err_ < 5e-3, f"{key}: the alternative equals the oracle's closed-form partner to {err_:.1e} relative")
+    ran = (pr["converged_to_reference"] + pr["converged_elsewhere_not_equivalent"] + pr["stationary_non_equivalent"]
+           + pr["not_converged"] + pr["failed"] + sum(c["starts_converging_here"] for c in pr["candidates"]))
+    check(ran == pr["starts_run"] and len(pr["starts"]) == pr["starts_requested"]
+          and sum(pr["not_converged_by_reason"].values()) == pr["not_converged"],
+          f"{key}: every drawn start has exactly one recorded outcome and every stall a reason")
+    recall_rows.append((label, pr["solver"], pr["starts_run"], pr["converged_to_reference"],
+                        sep[0]["starts_converging_here"], pr["stationary_non_equivalent"],
+                        pr["converged_elsewhere_not_equivalent"], pr["not_converged_by_reason"], pr["failed"], err_))
+check(recall_rows[1][4] >= recall_rows[0][4] and recall_rows[3][4] >= recall_rows[2][4],
+      "the Levenberg-Marquardt inner solver reaches the partner from at least as many starts as BFGS on both models")
 
 # ---------------------------------------------------------------------------------------------
 # 5. Point robustness.
@@ -357,6 +397,12 @@ null_rows = "\n".join(
 pm_null_rows = "\n".join(
     "| " + " ".join(f"{t['loading']:+.3g}·`{t['parameter']}`" for t in c["terms"]) + " |" for c in pm["points"][0]["null_combinations"])
 mc_line = ", ".join(mc_classes)
+recall_table = "\n".join(
+    f"| {m} | `{sv}` | {run} | {ref} | {hit} | {stat} | {noneq} | "
+    f"{', '.join(f'{k} {v}' for k, v in sorted(stall.items())) or '0'} | {fail} | {e:.1e} |"
+    for m, sv, run, ref, hit, stat, noneq, stall, fail, e in recall_rows)
+stationary_rms = float(np.median([x["final_rms"] for x in R["oral_flip_flop"]["ambiguity_probe"]["starts"]
+                                  if x["outcome"] == "stationary_non_equivalent"] or [float("nan")]))
 
 readme = f"""# Identifiability design screen (issue #61)
 
@@ -423,8 +469,8 @@ off (oracle: {oracle['flip_flop']['max_abs_curve_difference']:.1e} absolute). Bo
 local screen alone calls the design `locally_identified_at_tested_points`; with the probe requested
 the report is `candidate_global_ambiguity` and the probe's candidate matches the closed-form partner
 to {ff_err:.1e}. Search: {probe['starts_run']} of {probe['starts_requested']} starts run; {probe['converged_to_reference']} converged back
-to the reference, {probe['converged_elsewhere_not_equivalent']} to a non-equivalent point, {probe['not_converged']} did not converge outside
-the equivalence region and {probe['failed']} failed (all counted, none dropped).
+to the reference, {probe['converged_elsewhere_not_equivalent']} to a non-equivalent point, {probe['stationary_non_equivalent']} stopped at a stationary
+non-equivalent point, {probe['not_converged']} did not converge and {probe['failed']} failed (all counted, none dropped).
 
 | Kind | Separation (chart) | Design discrepancy (SD) | Dense-grid max (SD) | Segment barrier (SD) | Starts here |
 |---|---|---|---|---|---|
@@ -433,6 +479,30 @@ the equivalence region and {probe['failed']} failed (all counted, none dropped).
 The dense-grid column re-evaluates the candidate on a time grid the search never saw; the segment
 barrier distinguishes this discrete alternative from the CL/V continuum (whose candidates are all
 `connected_continuum`, so the verdict stays the local null).
+
+## Probe recall by inner solver
+
+The probe's recall is not a property of the model alone: it depends on the starts and on the inner
+minimizer. Every drawn start is recorded (`starts` in the report) with its outcome, final RMS, final
+gradient and, for a stall, the reason. Two inner solvers are available: `bfgs` (quasi-Newton on `D^2`,
+the default) and `levenberg_marquardt` (damped Gauss-Newton on the standardized residual vector).
+Both are run on two models whose separated partner is known in closed form from the oracle: the
+one-compartment oral flip-flop, and a two-compartment oral model whose absorption rate trades places
+with the fast disposition rate (the oracle derives all three exponent assignments; one is the
+reference, one a feasible partner, and one has a negative rate and is outside the model's domain).
+
+| Model | Inner solver | Starts run | To reference | To the partner | Stationary, non-equivalent | Converged, non-equivalent | Stalled (by reason) | Failed | Partner error |
+|---|---|---|---|---|---|---|---|---|---|
+{recall_table}
+
+*Recall* here is the number of starts that reached the closed-form partner out of the starts run; it
+is measured on these two models, not a guarantee for another. The earlier "17 of 48 stalled" in the
+flip-flop run was mostly not a solver stall: those starts stopped at one stationary point of the
+discrepancy (RMS {stationary_rms:.3f}) whose gradient is below finite-difference noise, so the strict
+gradient tolerance could not be met; they are now counted as `stationary_non_equivalent`, a local
+minimum of `D^2` away from the equivalence region, not as non-convergence. The remaining stalls are in
+long curved valleys (`line_search_failed` for BFGS, `max_iterations` for Levenberg-Marquardt). They are reported with
+their reason and final gradient, not retried.
 
 ## Point robustness
 
@@ -491,8 +561,12 @@ operator are rejected (both checked above).
 ## Limitations and open items
 
 * Eta-only plans for the probe and post-fit operators; occasion/group-aware plans support only the
-  latent-zero expected screen. The group/occasion zero screens do not yet honour held parameters
-  (the operator errors rather than mislabeling).
+  latent-zero expected screen, which honours held parameters, subject covariates and the caller's
+  `generic_ode` solver (`crates/mantra-information/tests/fixed_effect_screens.rs`). A covariate-reading
+  group + occasion plan is an explicit error at the *conditional-mode* screen (the engine's joint
+  mode search does not bind a member's covariates), never silently scored.
+* The probe is a bounded multi-start search: recall is measured above on two models, not guaranteed.
+  Some starts stall in long curved valleys under either inner solver.
 * The observed Hessian has no additive per-record decomposition: post-fit attribution uses the
   expected information of the same design at the fitted point projected onto the fixed-effect shadow
   of the fitted subspaces, and says so.
@@ -511,10 +585,21 @@ index = {
          "evidence": ["reports/amount.report.json", "crates/mantra-identifiability/tests/exact_null.rs"]},
         {"criterion": "Flip-flop: full rank locally, probe finds both, candidate_global_ambiguity", "status": "done",
          "evidence": ["reports/oral_flip_flop.report.json", "crates/mantra-identifiability/tests/flip_flop.rs"]},
+        {"criterion": "Probe recall by inner solver on two models with a closed-form partner", "status": "done",
+         "evidence": ["reports/oral_flip_flop.report.json", "reports/oral_flip_flop_lm.report.json",
+                      "reports/two_compartment_probe.report.json", "reports/two_compartment_probe_lm.report.json",
+                      "reports/oracle.json", "crates/mantra-identifiability/tests/flip_flop.rs",
+                      "crates/mantra-explore/src/minimize.rs"]},
         {"criterion": "Design ablations (time removal, endpoint removal, route)", "status": "done",
          "evidence": ["reports/oral_late_only.report.json", "crates/mantra-identifiability/tests/design_ablations.rs",
-                      "crates/mantra-identifiability/tests/multi_endpoint.rs"],
-         "note": "an extravascular-only model rejects an intravenous dose explicitly (a failed point), so route change is covered as an explicit error, not a coerced design"},
+                      "crates/mantra-identifiability/tests/multi_endpoint.rs",
+                      "validation/multi_route/README.md"],
+         "note": "the route ablation is a design change on one route-set model (#259): Ka is exactly null under an IV-only design; a single-route model still rejects an undeclared route as a failed point"},
+        {"criterion": "Held fixed effects, covariates and solver policy through every operator and plan shape", "status": "done",
+         "evidence": ["crates/mantra-information/tests/fixed_effect_screens.rs",
+                      "crates/mantra-identifiability/tests/occasion_group.rs",
+                      "crates/mantra-identifiability/tests/monte_carlo.rs"],
+         "note": "a covariate-reading group + occasion plan is an explicit error at the conditional-mode screen"},
         {"criterion": "Population fixture: individual vs population information", "status": "done",
          "evidence": ["crates/mantra-identifiability/tests/design_ablations.rs"]},
         {"criterion": "Event semantics: observed/censored/aggregate/missing/excluded/dose distinct", "status": "done",

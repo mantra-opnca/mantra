@@ -23,6 +23,11 @@
           "format": "double",
           "type": "number"
         },
+        "inner_solver": {
+          "$ref": "#/$defs/ProbeSolver",
+          "default": "bfgs",
+          "description": "The inner minimizer each start runs. `bfgs` (the default) is the quasi-Newton minimizer of\n`D^2`; `levenberg_marquardt` is damped Gauss-Newton on the standardized residual vector,\nthe natural solver for a sum of squared discrepancies. Neither is a guarantee of reaching\nevery alternative: the report counts what each start did."
+        },
         "max_iterations": {
           "default": 200,
           "format": "uint",
@@ -391,6 +396,13 @@
         }
       },
       "type": "object"
+    },
+    "ProbeSolver": {
+      "enum": [
+        "bfgs",
+        "levenberg_marquardt"
+      ],
+      "type": "string"
     },
     "RobustnessSpec": {
       "additionalProperties": false,

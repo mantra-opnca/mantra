@@ -6,7 +6,7 @@
   "lineage": {
     "model_hash": "ac7ac45f324b81b0450673bccfb0176c3d92c37ccbc5f600c5f6281a8bccbf6d",
     "event_fingerprint": "dd212dbafae0d974ce0475a757ea2ccc23f65b13dcb1bb2ff140421f5a9a1648",
-    "request_hash": "b384623f685f87c797dc46f96c90de4c60a55b5d05db53dfc222ea66f56addcd",
+    "request_hash": "6fa71c061ded1d55e186e48e9110e807370f5b3813b1f39315ee0f88b3ade774",
     "engine_version": "0.1.0"
   },
   "operator": {
@@ -401,8 +401,391 @@
     "starts_run": 46,
     "converged_to_reference": 4,
     "converged_elsewhere_not_equivalent": 1,
+    "stationary_non_equivalent": 0,
     "not_converged": 0,
     "failed": 0,
+    "not_converged_by_reason": {},
+    "solver": "bfgs",
+    "starts": [
+      {
+        "sobol_index": 0,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.343039596397693e-14,
+        "final_gradient_max_norm": 3.699936228449358e-14,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 1,
+        "outcome": "equivalent_alternative",
+        "final_rms": 6.727521105565922e-13,
+        "final_gradient_max_norm": 6.3145571040583186e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 2,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.4621363258714586e-13,
+        "final_gradient_max_norm": 2.5505050614750624e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 3,
+        "outcome": "equivalent_alternative",
+        "final_rms": 2.1882207602345467e-13,
+        "final_gradient_max_norm": 6.396098332236452e-12,
+        "iterations": 7,
+        "evaluations": 48
+      },
+      {
+        "sobol_index": 4,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.8693711853655636e-13,
+        "final_gradient_max_norm": 3.6368863508114583e-12,
+        "iterations": 6,
+        "evaluations": 41
+      },
+      {
+        "sobol_index": 5,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.7424416812328736e-14,
+        "final_gradient_max_norm": 5.371053772837429e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 6,
+        "outcome": "too_close"
+      },
+      {
+        "sobol_index": 7,
+        "outcome": "equivalent_alternative",
+        "final_rms": 6.565853836400869e-13,
+        "final_gradient_max_norm": 6.233001538795571e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 8,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.2898071435904998e-13,
+        "final_gradient_max_norm": 2.3085190425256774e-12,
+        "iterations": 6,
+        "evaluations": 44
+      },
+      {
+        "sobol_index": 9,
+        "outcome": "equivalent_alternative",
+        "stall_reason": "line_search_failed",
+        "final_rms": 0.0,
+        "final_gradient_max_norm": 1.075921552975037e-11,
+        "iterations": 12,
+        "evaluations": 149
+      },
+      {
+        "sobol_index": 10,
+        "outcome": "equivalent_alternative",
+        "final_rms": 5.890728007003628e-14,
+        "final_gradient_max_norm": 5.6610529893237e-13,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 11,
+        "outcome": "equivalent_alternative",
+        "stall_reason": "line_search_failed",
+        "final_rms": 1.1200971079978962e-14,
+        "final_gradient_max_norm": 2.3099938339433793e-11,
+        "iterations": 9,
+        "evaluations": 136
+      },
+      {
+        "sobol_index": 12,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.350903455720132e-14,
+        "final_gradient_max_norm": 8.174121895850555e-14,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 13,
+        "outcome": "too_close"
+      },
+      {
+        "sobol_index": 14,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.751784252465821e-13,
+        "final_gradient_max_norm": 4.542255734376089e-12,
+        "iterations": 6,
+        "evaluations": 44
+      },
+      {
+        "sobol_index": 15,
+        "outcome": "converged_non_equivalent",
+        "final_rms": 30.1572271774479,
+        "final_gradient_max_norm": 0.0,
+        "iterations": 0,
+        "evaluations": 5
+      },
+      {
+        "sobol_index": 16,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.22460195446339e-13,
+        "final_gradient_max_norm": 4.18983936983384e-12,
+        "iterations": 7,
+        "evaluations": 45
+      },
+      {
+        "sobol_index": 17,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.5284681408954736e-13,
+        "final_gradient_max_norm": 2.620732100944749e-12,
+        "iterations": 9,
+        "evaluations": 54
+      },
+      {
+        "sobol_index": 18,
+        "outcome": "equivalent_alternative",
+        "final_rms": 9.326454934114212e-14,
+        "final_gradient_max_norm": 1.3708810654348482e-12,
+        "iterations": 4,
+        "evaluations": 34
+      },
+      {
+        "sobol_index": 19,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.406627584850948e-13,
+        "final_gradient_max_norm": 5.179671536227027e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 20,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.343039596397693e-14,
+        "final_gradient_max_norm": 4.812434698726653e-14,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 21,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.998933948726618e-13,
+        "final_gradient_max_norm": 4.797634770946348e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 22,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.215222747299586e-13,
+        "final_gradient_max_norm": 4.303401189453517e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 23,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.587213325534941e-13,
+        "final_gradient_max_norm": 5.206502495638064e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 24,
+        "outcome": "equivalent_alternative",
+        "final_rms": 8.474544047399891e-14,
+        "final_gradient_max_norm": 1.1521883409016938e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 25,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.260179060930833e-13,
+        "final_gradient_max_norm": 5.863360905229119e-12,
+        "iterations": 4,
+        "evaluations": 34
+      },
+      {
+        "sobol_index": 26,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.376149579517527e-13,
+        "final_gradient_max_norm": 4.417479681571883e-12,
+        "iterations": 6,
+        "evaluations": 42
+      },
+      {
+        "sobol_index": 27,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.162443148423222e-13,
+        "final_gradient_max_norm": 3.298074831280041e-12,
+        "iterations": 8,
+        "evaluations": 52
+      },
+      {
+        "sobol_index": 28,
+        "outcome": "equivalent_alternative",
+        "final_rms": 9.277833859980999e-14,
+        "final_gradient_max_norm": 1.3482614626177648e-12,
+        "iterations": 7,
+        "evaluations": 47
+      },
+      {
+        "sobol_index": 29,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.535599656423212e-13,
+        "final_gradient_max_norm": 2.620732100944749e-12,
+        "iterations": 7,
+        "evaluations": 48
+      },
+      {
+        "sobol_index": 30,
+        "outcome": "equivalent_alternative",
+        "final_rms": 5.755397301861456e-14,
+        "final_gradient_max_norm": 5.126264050981497e-13,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 31,
+        "outcome": "equivalent_alternative",
+        "final_rms": 9.260701694375357e-13,
+        "final_gradient_max_norm": 7.422856699838797e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 32,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.3395701536200868e-13,
+        "final_gradient_max_norm": 2.4908376546088627e-12,
+        "iterations": 7,
+        "evaluations": 47
+      },
+      {
+        "sobol_index": 33,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.2122151434173062e-14,
+        "final_gradient_max_norm": 7.628928473374194e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 34,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.343039596397693e-14,
+        "final_gradient_max_norm": 7.153934110755007e-14,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 35,
+        "outcome": "equivalent_alternative",
+        "final_rms": 7.742386211682536e-13,
+        "final_gradient_max_norm": 7.002587603255203e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 36,
+        "outcome": "equivalent_alternative",
+        "final_rms": 6.996742594501323e-14,
+        "final_gradient_max_norm": 6.690999222209114e-13,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 37,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.7383840993861104e-13,
+        "final_gradient_max_norm": 4.52449276860656e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 38,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.6312433628035723e-13,
+        "final_gradient_max_norm": 4.7607062285795575e-12,
+        "iterations": 6,
+        "evaluations": 43
+      },
+      {
+        "sobol_index": 39,
+        "outcome": "equivalent_alternative",
+        "final_rms": 2.37282271462226e-13,
+        "final_gradient_max_norm": 3.905853666831133e-12,
+        "iterations": 6,
+        "evaluations": 41
+      },
+      {
+        "sobol_index": 40,
+        "outcome": "equivalent_alternative",
+        "final_rms": 4.433929242363141e-14,
+        "final_gradient_max_norm": 5.388591844763979e-14,
+        "iterations": 4,
+        "evaluations": 34
+      },
+      {
+        "sobol_index": 41,
+        "outcome": "equivalent_alternative",
+        "final_rms": 6.201941794740827e-13,
+        "final_gradient_max_norm": 5.858582438097569e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 42,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.058033689837482e-13,
+        "final_gradient_max_norm": 3.3139281113057628e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 43,
+        "outcome": "equivalent_alternative",
+        "final_rms": 3.7438981155856736e-13,
+        "final_gradient_max_norm": 4.745049203228231e-12,
+        "iterations": 7,
+        "evaluations": 47
+      },
+      {
+        "sobol_index": 44,
+        "outcome": "converged_to_reference",
+        "final_rms": 2.2253264073940568e-13,
+        "final_gradient_max_norm": 3.5299398080171283e-12,
+        "iterations": 6,
+        "evaluations": 40
+      },
+      {
+        "sobol_index": 45,
+        "outcome": "equivalent_alternative",
+        "final_rms": 1.3395701536200868e-13,
+        "final_gradient_max_norm": 2.411202999559731e-12,
+        "iterations": 10,
+        "evaluations": 57
+      },
+      {
+        "sobol_index": 46,
+        "outcome": "equivalent_alternative",
+        "final_rms": 9.277833859980999e-14,
+        "final_gradient_max_norm": 1.310813509947326e-12,
+        "iterations": 5,
+        "evaluations": 39
+      },
+      {
+        "sobol_index": 47,
+        "outcome": "equivalent_alternative",
+        "final_rms": 5.769844048499298e-13,
+        "final_gradient_max_norm": 5.7615249428476264e-12,
+        "iterations": 7,
+        "evaluations": 47
+      }
+    ],
     "candidates": [
       {
         "kind": "connected_continuum",
@@ -1054,7 +1437,7 @@
       }
     ],
     "discrepancy_tolerance": 0.01,
-    "interpretation": "46 of 48 requested starts were run (2 too close to the reference); 4 converged back to the reference, 1 converged to a non-equivalent point, 0 did not converge, 0 failed. 0 separated alternative(s) and 24 connected continuum candidate(s) were found within an RMS discrepancy of 0.01 residual SD. A found alternative is numerical evidence; the absence of one is not evidence that none exists outside the search box (+/- 3 in chart units) or among the starts that were run."
+    "interpretation": "46 of 48 requested starts were run (2 too close to the reference) with the bfgs inner solver; 4 converged back to the reference, 1 converged to a non-equivalent point, 0 stopped at a stationary non-equivalent point, 0 did not converge, 0 failed. 0 separated alternative(s) and 24 connected continuum candidate(s) were found within an RMS discrepancy of 0.01 residual SD. A found alternative is numerical evidence; the absence of one is not evidence that none exists outside the search box (+/- 3 in chart units) or among the starts that were run."
   },
   "diagnostics": [],
   "limitations": [

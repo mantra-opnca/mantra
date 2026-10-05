@@ -222,5 +222,67 @@
   ],
   "null_dimension": 2,
   "note": "Amount readouts depend on the parameters only through the ten rate constants in the rate map; its kernel is the exact null space of the fixed-effect information."
+ },
+ "two_compartment_flip_flop": {
+  "reference": {
+   "CL": 4.0,
+   "V": 20.0,
+   "Q": 6.0,
+   "V2": 30.0,
+   "KA": 1.2
+  },
+  "exponents": [
+   1.2,
+   0.6372281323269013,
+   0.06277186767309861
+  ],
+  "partners": [
+   {
+    "assignment": "ka",
+    "ka_prime": 1.2,
+    "feasible": true,
+    "V1": 20.0,
+    "k21": 0.2,
+    "k10": 0.2000000000000001,
+    "k12": 0.2999999999999999,
+    "natural": {
+     "CL": 4.000000000000002,
+     "V": 20.0,
+     "Q1": 5.999999999999997,
+     "V2": 29.999999999999986,
+     "Ka": 1.2
+    },
+    "max_abs_curve_difference": 0.0,
+    "peak_concentration": 2.7359767297801865
+   },
+   {
+    "assignment": "alpha",
+    "ka_prime": 0.6372281323269013,
+    "feasible": true,
+    "V1": 10.620468872115024,
+    "k21": 0.20000000000000004,
+    "k10": 0.37663120603859157,
+    "k12": 0.6861406616345069,
+    "natural": {
+     "CL": 4.000000000000002,
+     "V": 10.620468872115024,
+     "Q1": 7.287135538781689,
+     "V2": 36.43567769390844,
+     "Ka": 0.6372281323269013
+    },
+    "max_abs_curve_difference": 1.7763568394002505e-15,
+    "peak_concentration": 2.7359767297801865
+   },
+   {
+    "assignment": "beta",
+    "ka_prime": 0.06277186767309861,
+    "feasible": false,
+    "V1": 1.0461977945516434,
+    "k21": 0.2,
+    "k10": 3.823368793961408,
+    "k12": -2.1861406616345067
+   }
+  ],
+  "note": "assignment 'ka' is the reference itself; the other feasible assignment is the separated alternative, and an assignment with a non-positive rate is outside the model's domain"
  }
 }

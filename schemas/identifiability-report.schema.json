@@ -104,9 +104,32 @@
           "minimum": 0,
           "type": "integer"
         },
+        "not_converged_by_reason": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": {},
+          "description": "`not_converged` split by why the inner minimizer stopped (`max_iterations`,\n`line_search_failed`, `damping_exhausted`). Sums to `not_converged`.",
+          "type": "object"
+        },
         "reference": {
           "items": {
             "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "solver": {
+          "$ref": "#/$defs/ProbeSolver",
+          "default": "bfgs",
+          "description": "The inner minimizer that ran every start."
+        },
+        "starts": {
+          "default": [],
+          "description": "One entry per drawn start, in Sobol' order: what it did, so recall can be audited start by\nstart instead of read off the totals.",
+          "items": {
+            "$ref": "#/$defs/StartOutcome"
           },
           "type": "array"
         },
@@ -122,6 +145,13 @@
         },
         "starts_too_close": {
           "description": "Starts rejected for being inside `min_separation` of the anchor (not run).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stationary_non_equivalent": {
+          "default": 0,
+          "description": "Stopped away from the reference, outside the equivalence region, at a point whose\ngradient is below the stationarity threshold although the strict gradient tolerance was not\nmet (a finite-difference noise floor): a local minimum of the discrepancy, not an\nalternative and not an iteration-limited stall.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -1005,6 +1035,13 @@
       ],
       "type": "object"
     },
+    "ProbeSolver": {
+      "enum": [
+        "bfgs",
+        "levenberg_marquardt"
+      ],
+      "type": "string"
+    },
     "RandomEffectFlag": {
       "additionalProperties": false,
       "description": "A random effect acting on a fixed effect that is itself null or weakly informed: the effect's\nvariance is then not identified on its own, because the population location it varies around\nis not pinned down (issue #61, from the #249 ridge). A structural flag from the model's own\nindividual-parameter expressions, never inferred from names.",
@@ -1213,6 +1250,103 @@
         "directions"
       ],
       "type": "object"
+    },
+    "StartOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "final_gradient_max_norm": {
+          "description": "Max-norm of the (projected) gradient of the minimized sum of squares where it stopped.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "final_rms": {
+          "description": "RMS standardized discrepancy at the point the minimizer stopped.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/StartOutcomeKind"
+        },
+        "sobol_index": {
+          "description": "Index into the scrambled Sobol' sequence the start was drawn from.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stall_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "sobol_index",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "StartOutcomeKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "converged_to_reference"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "too_close",
+          "description": "Inside `min_separation` of the anchor; not run.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The objective errored at the start point.",
+          "type": "string"
+        },
+        {
+          "const": "not_converged",
+          "description": "Stopped outside the equivalence region without meeting the gradient criterion.",
+          "type": "string"
+        },
+        {
+          "const": "converged_non_equivalent",
+          "description": "Converged away from the reference to a point that is not observationally equivalent.",
+          "type": "string"
+        },
+        {
+          "const": "stationary_non_equivalent",
+          "description": "Stopped at a stationary point (small gradient) that is not observationally equivalent,\nwithout meeting the strict gradient tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "equivalent_alternative",
+          "description": "Reached an equivalent point away from the reference (an alternative-solution candidate).",
+          "type": "string"
+        }
+      ]
     },
     "Status": {
       "enum": [

@@ -35,6 +35,9 @@ cutoffs (`max(abs, rel x lambda_max)`, defaults `1e-10` and `1e-4`) are calibrat
 | `amount_probe` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 1/1 | `locally_unidentifiable_under_design` | 1/2 |
 | `amount_ensemble` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 9/9 | `locally_unidentifiable_under_design` | 1/2 |
 | `oral_flip_flop` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 1/1 | `candidate_global_ambiguity` | 3/3 |
+| `oral_flip_flop_lm` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 1/1 | `candidate_global_ambiguity` | 3/3 |
+| `two_compartment_probe` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 1/1 | `candidate_global_ambiguity` | 5/5 |
+| `two_compartment_probe_lm` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 1/1 | `candidate_global_ambiguity` | 5/5 |
 | `oral_ensemble` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 9/9 | `locally_identified_at_tested_points` | 3/3 |
 | `oral_special_point` | `pre_fit_design` | `individual_expected_fim_at_eta_zero` | 9/9 | `weakly_informed_under_design` | 2/3 |
 | `oral_monte_carlo` | `pre_fit_design` | `monte_carlo_expected_fim` | 1/1 | `locally_identified_at_tested_points` | 3/3 |
@@ -81,8 +84,8 @@ off (oracle: 1.3e-15 absolute). Both solutions are full rank, so the
 local screen alone calls the design `locally_identified_at_tested_points`; with the probe requested
 the report is `candidate_global_ambiguity` and the probe's candidate matches the closed-form partner
 to 2.2e-11. Search: 48 of 48 starts run; 21 converged back
-to the reference, 1 to a non-equivalent point, 17 did not converge outside
-the equivalence region and 0 failed (all counted, none dropped).
+to the reference, 1 to a non-equivalent point, 17 stopped at a stationary
+non-equivalent point, 0 did not converge and 0 failed (all counted, none dropped).
 
 | Kind | Separation (chart) | Design discrepancy (SD) | Dense-grid max (SD) | Segment barrier (SD) | Starts here |
 |---|---|---|---|---|---|
@@ -91,6 +94,33 @@ the equivalence region and 0 failed (all counted, none dropped).
 The dense-grid column re-evaluates the candidate on a time grid the search never saw; the segment
 barrier distinguishes this discrete alternative from the CL/V continuum (whose candidates are all
 `connected_continuum`, so the verdict stays the local null).
+
+## Probe recall by inner solver
+
+The probe's recall is not a property of the model alone: it depends on the starts and on the inner
+minimizer. Every drawn start is recorded (`starts` in the report) with its outcome, final RMS, final
+gradient and, for a stall, the reason. Two inner solvers are available: `bfgs` (quasi-Newton on `D^2`,
+the default) and `levenberg_marquardt` (damped Gauss-Newton on the standardized residual vector).
+Both are run on two models whose separated partner is known in closed form from the oracle: the
+one-compartment oral flip-flop, and a two-compartment oral model whose absorption rate trades places
+with the fast disposition rate (the oracle derives all three exponent assignments; one is the
+reference, one a feasible partner, and one has a negative rate and is outside the model's domain).
+
+| Model | Inner solver | Starts run | To reference | To the partner | Stationary, non-equivalent | Converged, non-equivalent | Stalled (by reason) | Failed | Partner error |
+|---|---|---|---|---|---|---|---|---|---|
+| oral 1-cmt (3 coordinates, 48 starts) | `bfgs` | 48 | 21 | 9 | 17 | 1 | 0 | 0 | 2.2e-11 |
+| oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 9.5e-15 |
+| oral 2-cmt (5 coordinates, 96 starts) | `bfgs` | 96 | 52 | 18 | 0 | 0 | line_search_failed 26 | 0 | 2.4e-11 |
+| oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.0e-14 |
+
+*Recall* here is the number of starts that reached the closed-form partner out of the starts run; it
+is measured on these two models, not a guarantee for another. The earlier "17 of 48 stalled" in the
+flip-flop run was mostly not a solver stall: those starts stopped at one stationary point of the
+discrepancy (RMS 0.215) whose gradient is below finite-difference noise, so the strict
+gradient tolerance could not be met; they are now counted as `stationary_non_equivalent`, a local
+minimum of `D^2` away from the equivalence region, not as non-convergence. The remaining stalls are in
+long curved valleys (`line_search_failed` for BFGS, `max_iterations` for Levenberg-Marquardt). They are reported with
+their reason and final gradient, not retried.
 
 ## Point robustness
 
@@ -170,8 +200,12 @@ operator are rejected (both checked above).
 ## Limitations and open items
 
 * Eta-only plans for the probe and post-fit operators; occasion/group-aware plans support only the
-  latent-zero expected screen. The group/occasion zero screens do not yet honour held parameters
-  (the operator errors rather than mislabeling).
+  latent-zero expected screen, which honours held parameters, subject covariates and the caller's
+  `generic_ode` solver (`crates/mantra-information/tests/fixed_effect_screens.rs`). A covariate-reading
+  group + occasion plan is an explicit error at the *conditional-mode* screen (the engine's joint
+  mode search does not bind a member's covariates), never silently scored.
+* The probe is a bounded multi-start search: recall is measured above on two models, not guaranteed.
+  Some starts stall in long curved valleys under either inner solver.
 * The observed Hessian has no additive per-record decomposition: post-fit attribution uses the
   expected information of the same design at the fitted point projected onto the fixed-effect shadow
   of the fitted subspaces, and says so.

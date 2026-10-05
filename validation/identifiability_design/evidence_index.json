@@ -27,14 +27,38 @@
       ]
     },
     {
+      "criterion": "Probe recall by inner solver on two models with a closed-form partner",
+      "status": "done",
+      "evidence": [
+        "reports/oral_flip_flop.report.json",
+        "reports/oral_flip_flop_lm.report.json",
+        "reports/two_compartment_probe.report.json",
+        "reports/two_compartment_probe_lm.report.json",
+        "reports/oracle.json",
+        "crates/mantra-identifiability/tests/flip_flop.rs",
+        "crates/mantra-explore/src/minimize.rs"
+      ]
+    },
+    {
       "criterion": "Design ablations (time removal, endpoint removal, route)",
       "status": "done",
       "evidence": [
         "reports/oral_late_only.report.json",
         "crates/mantra-identifiability/tests/design_ablations.rs",
-        "crates/mantra-identifiability/tests/multi_endpoint.rs"
+        "crates/mantra-identifiability/tests/multi_endpoint.rs",
+        "validation/multi_route/README.md"
       ],
-      "note": "an extravascular-only model rejects an intravenous dose explicitly (a failed point), so route change is covered as an explicit error, not a coerced design"
+      "note": "the route ablation is a design change on one route-set model (#259): Ka is exactly null under an IV-only design; a single-route model still rejects an undeclared route as a failed point"
+    },
+    {
+      "criterion": "Held fixed effects, covariates and solver policy through every operator and plan shape",
+      "status": "done",
+      "evidence": [
+        "crates/mantra-information/tests/fixed_effect_screens.rs",
+        "crates/mantra-identifiability/tests/occasion_group.rs",
+        "crates/mantra-identifiability/tests/monte_carlo.rs"
+      ],
+      "note": "a covariate-reading group + occasion plan is an explicit error at the conditional-mode screen"
     },
     {
       "criterion": "Population fixture: individual vs population information",

@@ -17,17 +17,28 @@ use std::collections::BTreeMap;
 
 use mantra_data::{EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{simulate_subject_predictions, PredictionRecordState};
-use mantra_explore::{minimize, MinimizeSettings, ScrambledSobol};
+use mantra_explore::{least_squares, minimize, MinimizeResult, MinimizeSettings, ScrambledSobol};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
-use crate::report::{AlternativeCandidate, AmbiguityProbeReport, CandidateKind, NamedValue};
-use crate::request::AmbiguityProbeSpec;
+use crate::report::{
+    AlternativeCandidate, AmbiguityProbeReport, CandidateKind, NamedValue, StartOutcome,
+    StartOutcomeKind,
+};
+use crate::request::{AmbiguityProbeSpec, ProbeSolver};
 
 const GRADIENT_TOLERANCE: f64 = 1e-11;
 const FINITE_DIFFERENCE_STEP: f64 = 1e-6;
+/// The residual Jacobian is a forward difference, so its step is smaller than the central one.
+const RESIDUAL_FINITE_DIFFERENCE_STEP: f64 = 1e-7;
 /// Samples along the segment from the anchor to a candidate.
 const SEGMENT_SAMPLES: usize = 33;
+/// A start that stops outside the equivalence region without meeting `GRADIENT_TOLERANCE` is a
+/// stationary non-equivalent point (a local minimum of the discrepancy) when its max-norm gradient
+/// is at most this times `max(1, D^2)`. The strict tolerance is below the finite-difference noise
+/// of a non-zero-residual minimum, so without this such a start would be counted as an
+/// iteration-limited stall. A calibration choice, reported per start.
+const STATIONARY_GRADIENT: f64 = 1e-6;
 /// A converged start is "at the reference" when it lands within this fraction of `min_separation`.
 const COLLAPSE_FRACTION: f64 = 0.5;
 
@@ -200,6 +211,37 @@ fn reference_of(
     Ok(Reference { predictions, scale })
 }
 
+/// `(z_r, weight_r)` per observation-class record: the standardized prediction difference of the
+/// plan at `coordinates` from the reference, and the multiplicity of the record's design.
+fn standardized_differences(
+    plan: &ExecutableModelPlan,
+    design: &Design,
+    reference: &Reference,
+    coordinates: &[f64],
+    policy: &RuntimePolicy,
+) -> Result<Vec<(f64, f64)>> {
+    let candidate = plan.with_free_fixed_coordinates(coordinates)?;
+    let predictions = prediction_map(&candidate, design, policy)?;
+    if predictions.len() != reference.predictions.len() {
+        return Err(MantraError::Numerical(
+            "candidate and reference prediction maps differ in length".into(),
+        ));
+    }
+    predictions
+        .iter()
+        .zip(reference.predictions.iter().zip(&reference.scale))
+        .map(|((p, _, weight), ((p0, _, _), scale))| {
+            let z = (p - p0) / scale;
+            if !z.is_finite() {
+                return Err(MantraError::Numerical(
+                    "non-finite prediction while comparing observable maps".into(),
+                ));
+            }
+            Ok((z, *weight as f64))
+        })
+        .collect()
+}
+
 /// `(rms, max)` standardized discrepancy of the plan at `coordinates` from the reference.
 fn discrepancy(
     plan: &ExecutableModelPlan,
@@ -208,31 +250,32 @@ fn discrepancy(
     coordinates: &[f64],
     policy: &RuntimePolicy,
 ) -> Result<(f64, f64)> {
-    let candidate = plan.with_free_fixed_coordinates(coordinates)?;
-    let predictions = prediction_map(&candidate, design, policy)?;
-    if predictions.len() != reference.predictions.len() {
-        return Err(MantraError::Numerical(
-            "candidate and reference prediction maps differ in length".into(),
-        ));
-    }
     let mut sum = 0.0;
     let mut weight_total = 0.0;
     let mut largest = 0.0_f64;
-    for ((p, _, weight), ((p0, _, _), scale)) in predictions
-        .iter()
-        .zip(reference.predictions.iter().zip(&reference.scale))
-    {
-        let z = (p - p0) / scale;
-        if !z.is_finite() {
-            return Err(MantraError::Numerical(
-                "non-finite prediction while comparing observable maps".into(),
-            ));
-        }
-        sum += *weight as f64 * z * z;
-        weight_total += *weight as f64;
+    for (z, weight) in standardized_differences(plan, design, reference, coordinates, policy)? {
+        sum += weight * z * z;
+        weight_total += weight;
         largest = largest.max(z.abs());
     }
     Ok(((sum / weight_total).sqrt(), largest))
+}
+
+/// The residual vector `sqrt(w_r / W) z_r` whose sum of squares is exactly `D^2` (the squared RMS
+/// standardized discrepancy [`discrepancy`] reports), for the Levenberg-Marquardt inner solver.
+fn residual_vector(
+    plan: &ExecutableModelPlan,
+    design: &Design,
+    reference: &Reference,
+    coordinates: &[f64],
+    policy: &RuntimePolicy,
+) -> Result<Vec<f64>> {
+    let differences = standardized_differences(plan, design, reference, coordinates, policy)?;
+    let weight_total: f64 = differences.iter().map(|(_, w)| w).sum();
+    Ok(differences
+        .iter()
+        .map(|(z, w)| (w / weight_total).sqrt() * z)
+        .collect())
 }
 
 fn max_distance(a: &[f64], b: &[f64]) -> f64 {
@@ -288,6 +331,21 @@ pub fn run_probe(
             .map(|(rms, _)| rms * rms)
             .map_err(|e| e.to_string())
     };
+    let residuals = |x: &[f64]| -> std::result::Result<Vec<f64>, String> {
+        residual_vector(plan, &design, &reference, x, policy).map_err(|e| e.to_string())
+    };
+    let residual_settings = MinimizeSettings {
+        finite_difference_step: RESIDUAL_FINITE_DIFFERENCE_STEP,
+        ..settings
+    };
+    let solve = |start: &[f64]| -> std::result::Result<MinimizeResult, String> {
+        match spec.inner_solver {
+            ProbeSolver::Bfgs => minimize(&objective, start, &free, &bounds, &settings),
+            ProbeSolver::LevenbergMarquardt => {
+                least_squares(&residuals, start, &bounds, &residual_settings)
+            }
+        }
+    };
 
     let sobol = ScrambledSobol::new(n, spec.seed, 0, true).map_err(MantraError::Validation)?;
     let mut report = AmbiguityProbeReport {
@@ -297,8 +355,12 @@ pub fn run_probe(
         starts_run: 0,
         converged_to_reference: 0,
         converged_elsewhere_not_equivalent: 0,
+        stationary_non_equivalent: 0,
         not_converged: 0,
         failed: 0,
+        not_converged_by_reason: BTreeMap::new(),
+        solver: spec.inner_solver,
+        starts: Vec::new(),
         candidates: Vec::new(),
         discrepancy_tolerance: spec.discrepancy_tolerance,
         interpretation: String::new(),
@@ -310,6 +372,7 @@ pub fn run_probe(
     // Rejected (too close) draws still consume Sobol' indices, so the sequence is the same
     // whatever `min_separation` is, but they are counted instead of silently skipped.
     while drawn < spec.starts {
+        let sobol_index = index;
         let u = sobol.point(index);
         index += 1;
         drawn += 1;
@@ -318,15 +381,28 @@ pub fn run_probe(
             .zip(&bounds)
             .map(|(u, (lo, hi))| lo + (hi - lo) * u)
             .collect();
+        let mut record = |outcome: StartOutcomeKind, result: Option<&MinimizeResult>| {
+            report.starts.push(StartOutcome {
+                sobol_index,
+                outcome,
+                stall_reason: result.and_then(|r| r.stall).map(|s| s.label().to_string()),
+                final_rms: result.map(|r| r.value.max(0.0).sqrt()),
+                final_gradient_max_norm: result.map(|r| r.gradient_max_norm),
+                iterations: result.map(|r| r.iterations),
+                evaluations: result.map(|r| r.evaluations),
+            });
+        };
         if max_distance(&start, &anchor) < spec.min_separation {
             report.starts_too_close += 1;
+            record(StartOutcomeKind::TooClose, None);
             continue;
         }
         report.starts_run += 1;
-        let result = match minimize(&objective, &start, &free, &bounds, &settings) {
+        let result = match solve(&start) {
             Ok(result) => result,
             Err(_) => {
                 report.failed += 1;
+                record(StartOutcomeKind::Failed, None);
                 continue;
             }
         };
@@ -334,19 +410,36 @@ pub fn run_probe(
         // A start that stalls inside the equivalence region (the objective is ~1e-20 there, below
         // what a gradient tolerance can resolve) has met the criterion the probe is looking for;
         // only a stall outside it is a non-converged start.
+        if !result.converged
+            && rms > spec.discrepancy_tolerance
+            && result.gradient_max_norm <= STATIONARY_GRADIENT * result.value.max(1.0)
+        {
+            report.stationary_non_equivalent += 1;
+            record(StartOutcomeKind::StationaryNonEquivalent, Some(&result));
+            continue;
+        }
         if !result.converged && rms > spec.discrepancy_tolerance {
             report.not_converged += 1;
+            let reason = result.stall.map_or("unknown", |s| s.label());
+            *report
+                .not_converged_by_reason
+                .entry(reason.to_string())
+                .or_insert(0) += 1;
+            record(StartOutcomeKind::NotConverged, Some(&result));
             continue;
         }
         let distance = max_distance(&result.x, &anchor);
         if distance < COLLAPSE_FRACTION * spec.min_separation {
             report.converged_to_reference += 1;
+            record(StartOutcomeKind::ConvergedToReference, Some(&result));
             continue;
         }
         if rms > spec.discrepancy_tolerance {
             report.converged_elsewhere_not_equivalent += 1;
+            record(StartOutcomeKind::ConvergedNonEquivalent, Some(&result));
             continue;
         }
+        record(StartOutcomeKind::EquivalentAlternative, Some(&result));
         let at_boundary = result
             .x
             .iter()
@@ -444,8 +537,9 @@ fn interpretation(report: &AmbiguityProbeReport, spec: &AmbiguityProbeSpec) -> S
         .count();
     let connected = report.candidates.len() - separated;
     format!(
-        "{} of {} requested starts were run ({} too close to the reference); {} converged back to \
-         the reference, {} converged to a non-equivalent point, {} did not converge, {} failed. \
+        "{} of {} requested starts were run ({} too close to the reference) with the {} inner \
+         solver; {} converged back to the reference, {} converged to a non-equivalent point, {} \
+         stopped at a stationary non-equivalent point, {} did not converge, {} failed. \
          {separated} separated alternative(s) and {connected} connected continuum candidate(s) \
          were found within an RMS discrepancy of {} residual SD. A found alternative is numerical \
          evidence; the absence of one is not evidence that none exists outside the search box \
@@ -453,8 +547,13 @@ fn interpretation(report: &AmbiguityProbeReport, spec: &AmbiguityProbeSpec) -> S
         report.starts_run,
         report.starts_requested,
         report.starts_too_close,
+        match spec.inner_solver {
+            ProbeSolver::Bfgs => "bfgs",
+            ProbeSolver::LevenbergMarquardt => "levenberg_marquardt",
+        },
         report.converged_to_reference,
         report.converged_elsewhere_not_equivalent,
+        report.stationary_non_equivalent,
         report.not_converged,
         report.failed,
         spec.discrepancy_tolerance,
