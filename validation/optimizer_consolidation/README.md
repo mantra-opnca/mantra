@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `ef6921f2ec` against dirty working tree on `ef6921f2ec`: **255 of 255 cases byte-identical**.
+Baseline `a6bbc88d74` against dirty working tree on `a6bbc88d74`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -63,7 +63,7 @@ Baseline `ef6921f2ec` against dirty working tree on `ef6921f2ec`: **255 of 255 c
 | `stopping` | 56 | 56 | 0 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
 | `uncertainty/group` | 2 | 2 | 0 |
-| `uncertainty/group-chain` | 2 | 2 | 0 |
+| `uncertainty/group-chain` | 2 | 1 | 1 |
 | `uncertainty/group-occasion` | 2 | 2 | 0 |
 | `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
@@ -147,6 +147,6 @@ their own commits, each with a test that fails before the fix and a declared `--
 | Trial counter | R-BFGS and the experimental intrinsic-Hessian RTR never count trial evaluations | **defect**, fixed (changes the `evaluations.trial` counts of every `rbfgs` and `rtr-intrinsic` case, nothing else) |
 | Trial counter, other fitters | `joint-simultaneous` and the occasion/group fitters do not instrument their trial evaluations at all | kept |
 | `joint_norm`, `joint_dot`, `block_lengths` | omit the group covariance block (and `block_lengths` the mixture weights); latent, because every caller that reaches them has those blocks empty | **defect**, fixed (`4d92073d`; no reachable case changes) |
-| Group-chain uncertainty | labels connection-aware draws "affine" in provenance | **defect** |
+| Group-chain uncertainty | labels connection-aware draws "affine" in provenance | **defect**, fixed (changes `uncertainty/group-chain/connection-aware`'s `draw_approximation`) |
 | CLI `--optimizer` | rejects six spellings the library accepts; two flag descriptions (`--eta-predictor`, `--held-request`) contradict the library | **defect**, fixed (changes `cli/fit/unadvertised-alias`, `cli/help/fit`) |
 | Evaluation counters | only `fit_with_optimizer` resets the thread-local counters, so a fitter called directly reports earlier work on the thread in its first trace entry | **defect** (found by this harness), fixed; the harness already reset them per case, so no case changes |

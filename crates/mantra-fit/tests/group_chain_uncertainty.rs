@@ -266,6 +266,17 @@ fn connection_aware_draws_produce_a_populated_report() {
         report.counts.successful > 0,
         "at least some ConnectionAware draws should succeed"
     );
+    // Fails under: the provenance naming the affine construction whatever was requested, which
+    // contradicted `draw_construction` on the line above it in the same report.
+    assert_eq!(
+        report.provenance.draw_construction,
+        Some(DrawConstruction::ConnectionAware)
+    );
+    let approximation = report.provenance.draw_approximation.as_deref().unwrap();
+    assert!(
+        approximation.contains("Levi-Civita connection correction"),
+        "{approximation}"
+    );
     for row in &report.metric.values {
         for value in row {
             assert!(value.is_finite());

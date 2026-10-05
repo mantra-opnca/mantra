@@ -17,8 +17,9 @@ use crate::uncertainty::{
     UncertaintyProvider,
 };
 use crate::uncertainty_pipeline::{
-    compile_unheld_fit, d_ofv_assessment, escalate_ridge, matrix_summaries, run_uncertainty,
-    sampling_stream, unqualified_diagnostics, UncertaintyRun, COVARIANCE_APPROXIMATION,
+    compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
+    run_uncertainty, sampling_stream, unqualified_diagnostics, UncertaintyRun,
+    COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_manifolds::MetricTensor;
@@ -292,10 +293,7 @@ pub fn estimate_group_chain_parameter_uncertainty(
                 .into(),
             covariance_approximation: COVARIANCE_APPROXIMATION.into(),
             draw_construction: request.draws.as_ref().map(|draws| draws.construction),
-            draw_approximation: request
-                .draws
-                .as_ref()
-                .map(|_| "tangent Gaussian with affine coordinate retraction".to_string()),
+            draw_approximation: draw_approximation(request.draws.as_ref()),
             sampling_stream: sampling_stream(request.draws.as_ref()),
             d_ofv_assessment: d_ofv_assessment(request.d_ofv.is_some()),
             effective_relative_ridge: effective_ridge,
