@@ -36,14 +36,14 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `396331aa15` against dirty working tree on `4d92073d2b`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
+Baseline `79b7b3d255` against dirty working tree on `79b7b3d255`: **253 of 255 cases byte-identical**; declared intentional differences: 2.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
 | `backend` | 16 | 16 | 0 |
 | `base` | 27 | 27 | 0 |
 | `canonicalize` | 8 | 8 | 0 |
-| `cli/fit` | 7 | 7 | 0 |
+| `cli/fit` | 7 | 6 | 1 |
 | `cli/fit-group` | 1 | 1 | 0 |
 | `cli/fit-group-occasion` | 1 | 1 | 0 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
@@ -145,7 +145,7 @@ their own commits, each with a test that fails before the fix and a declared `--
 | BFGS plateau exit | leaves the loop before recording the final accepted evaluation's subject failures | **defect** |
 | R-BFGS transport failure | stops after committing the step's trace and caches but without adopting the stepped model | **defect** |
 | R-BFGS trial counter | never counts trial evaluations | **defect** |
-| `joint_norm`, `joint_dot`, `block_lengths` | omit the group covariance block (and `block_lengths` the mixture weights); latent, because every caller that reaches them has those blocks empty | **defect** |
+| `joint_norm`, `joint_dot`, `block_lengths` | omit the group covariance block (and `block_lengths` the mixture weights); latent, because every caller that reaches them has those blocks empty | **defect**, fixed (`4d92073d`; no reachable case changes) |
 | Group-chain uncertainty | labels connection-aware draws "affine" in provenance | **defect** |
-| CLI `--optimizer` | rejects six spellings the library accepts; three flag descriptions contradict the library | **defect** |
+| CLI `--optimizer` | rejects six spellings the library accepts; two flag descriptions (`--eta-predictor`, `--held-request`) contradict the library | **defect**, fixed (changes `cli/fit/unadvertised-alias`, `cli/help/fit`) |
 | Evaluation counters | only `fit_with_optimizer` resets the thread-local counters, so a fitter called directly reports earlier work on the thread in its first trace entry | **defect** (found by this harness) |

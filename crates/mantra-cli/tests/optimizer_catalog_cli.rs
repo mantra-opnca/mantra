@@ -1,0 +1,90 @@
+//! Issue #231: `mantra fit --optimizer` and the library agree on what an optimizer is called. The
+//! catalog (`mantra optimizers`) is the one list; the CLI accepts every spelling it holds and
+//! advertises exactly the ones it marks advertised.
+
+use mantra_api::fit::OptimizerKind;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::process::Command;
+
+const MODEL: &str = "validation/basic/fixtures/simple_initial.model.json";
+const EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+
+fn run_mantra(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn fitted_optimizer_label(spelling: &str) -> String {
+    let output = run_mantra(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--optimizer",
+        spelling,
+        "--max-iterations",
+        "1",
+        "--no-uncertainty",
+    ]);
+    assert!(
+        output.status.success(),
+        "--optimizer {spelling}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    result["optimizer"].as_str().unwrap().to_owned()
+}
+
+/// Fails under: the CLI keeping its own list of accepted values, which rejected six spellings the
+/// library parses (`l-bfgs`, `riemannian_bfgs`, ...) before the fit ever saw them.
+#[test]
+fn fit_accepts_every_spelling_the_library_parses() {
+    for kind in OptimizerKind::ALL {
+        let spec = kind.spec();
+        let canonical = fitted_optimizer_label(spec.name);
+        for alias in spec.aliases {
+            assert_eq!(
+                fitted_optimizer_label(alias.text),
+                canonical,
+                "{}",
+                alias.text
+            );
+        }
+    }
+}
+
+/// The help text lists the advertised spellings only; an unadvertised alias is accepted, not
+/// promoted.
+#[test]
+fn fit_help_advertises_only_the_advertised_spellings() {
+    let output = run_mantra(&["fit", "--help"]);
+    let help = String::from_utf8(output.stdout).unwrap();
+    let listed = help
+        .lines()
+        .skip_while(|line| !line.contains("--optimizer"))
+        .find_map(|line| line.split("[possible values: ").nth(1))
+        .and_then(|line| line.trim_end().strip_suffix(']'))
+        .expect("the --optimizer possible values line")
+        .split(", ")
+        .collect::<Vec<_>>();
+    assert_eq!(listed, OptimizerKind::advertised_spellings());
+    assert!(OptimizerKind::accepted_spellings().len() > listed.len());
+}
+
+#[test]
+fn the_optimizers_command_prints_the_catalog() {
+    let output = run_mantra(&["optimizers"]);
+    assert!(output.status.success());
+    let catalog: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let names = catalog
+        .as_array()
+        .or_else(|| catalog["optimizers"].as_array())
+        .expect("a list of optimizers")
+        .iter()
+        .map(|entry| entry["name"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(names, OptimizerKind::ALL.map(|kind| kind.name().to_owned()));
+}

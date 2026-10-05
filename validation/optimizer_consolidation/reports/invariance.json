@@ -1,16 +1,18 @@
 {
  "issue": 231,
- "baseline": "396331aa15dc009e73f3e08fc9bf48e801683bb8",
- "head": "4d92073d2b8580348c609d28d50516006de25234",
+ "baseline": "79b7b3d255a242f7858fa8fa1490d3b002997706",
+ "head": "79b7b3d255a242f7858fa8fa1490d3b002997706",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 255,
- "identical": 254,
+ "identical": 253,
  "expected_differences": [
-  "cli/help/root"
+  "cli/fit/unadvertised-alias",
+  "cli/help/fit"
  ],
  "expected_patterns": [
-  "cli/help/root"
+  "cli/fit/unadvertised-alias",
+  "cli/help/fit"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -254,7 +256,7 @@
   },
   "cli/fit/unadvertised-alias": {
    "baseline": "9dcd07c381cc26ed4e154916d349a8b5d81b8bd253d2332617bee3a5ef7bec65",
-   "new": "9dcd07c381cc26ed4e154916d349a8b5d81b8bd253d2332617bee3a5ef7bec65"
+   "new": "e61f1d9ce5dac19b0953db007436610936724b862658f8566de42ddc3cd4d10f"
   },
   "cli/fit/unknown-optimizer": {
    "baseline": "759385f27edec9318c932ea892033b921976fd8a4eee34f31df4663dc60eec00",
@@ -262,7 +264,7 @@
   },
   "cli/help/fit": {
    "baseline": "66776c83066ef3473bb42e3aa10fd18eb583306ba1dff98508544057623bc5d3",
-   "new": "66776c83066ef3473bb42e3aa10fd18eb583306ba1dff98508544057623bc5d3"
+   "new": "2d0aaf7034fc20974ae062cf751a2a99304fda25e1a928662bf034fff443abb3"
   },
   "cli/help/fit-group": {
    "baseline": "10dbb20dcc9bb9716379c81046a553b319c24d6b713aa6a4d41d88124580f6c0",
@@ -277,7 +279,7 @@
    "new": "3dffad42eda9123bab3d5a3921b32572b2927cdf69a91d65d5865cacf6e9f35f"
   },
   "cli/help/root": {
-   "baseline": "7560d9e400e86b524eaf1d0f1c289986a255d2038d1b2ebb3a534c3882cc6e2a",
+   "baseline": "548e662def38d00325bd0b3e52e9ddf5638d4ef8bb8702cd889f355e660c2711",
    "new": "548e662def38d00325bd0b3e52e9ddf5638d4ef8bb8702cd889f355e660c2711"
   },
   "cli/help/sir": {

@@ -62,6 +62,20 @@ struct Cli {
 }
 
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
+/// `--optimizer` accepts every spelling the library parses (`OptimizerKind::from_str`); the
+/// spellings the catalog does not advertise are accepted but left out of the help text.
+fn optimizer_value_parser() -> clap::builder::PossibleValuesParser {
+    let values = fit::OptimizerKind::ALL.iter().flat_map(|kind| {
+        let spec = kind.spec();
+        std::iter::once(clap::builder::PossibleValue::new(spec.name)).chain(
+            spec.aliases
+                .iter()
+                .map(|alias| clap::builder::PossibleValue::new(alias.text).hide(!alias.advertised)),
+        )
+    });
+    clap::builder::PossibleValuesParser::new(values.collect::<Vec<_>>())
+}
+
 fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolverMethod> {
     match value.to_ascii_lowercase().as_str() {
         "bdf" => Ok(model::GenericOdeSolverMethod::Bdf),
@@ -499,7 +513,7 @@ enum Command {
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
         /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
-        #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = clap::builder::PossibleValuesParser::new(fit::OptimizerKind::advertised_spellings()))]
+        #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
         eta_optimizer: String,
@@ -520,10 +534,9 @@ enum Command {
         #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
         fixed_effect_metric: String,
         /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
-        /// Requires `laplace_gradient_backend = full-implicit-closure`; only wired for
-        /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}. Rejected outright
-        /// (not silently ignored) for `optimizer = joint-simultaneous`, which has no per-subject
-        /// warm-start for a predictor to accelerate (issue #21).
+        /// Requires `laplace_gradient_backend = full-implicit-closure`. Wired for every
+        /// `optimizer` except `joint-simultaneous`, which rejects it outright (not silently
+        /// ignored): it has no per-subject warm-start for a predictor to accelerate (issue #21).
         #[arg(long, default_value = "off", value_parser = clap::builder::PossibleValuesParser::new(model::EtaPredictorMode::NAMES))]
         eta_predictor: String,
         /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
@@ -560,9 +573,8 @@ enum Command {
         /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
         /// Omega/Pi covariance groups at their model-declared values while the rest of the
         /// population fit proceeds — a `mantra.held-parameter-request/v1alpha1` document (see
-        /// `docs/model-ir.md`). Supported for every `optimizer` above except
-        /// `joint-simultaneous`, which rejects any held declaration explicitly (its own exact
-        /// closure has not been extended to the free coordinate space). A held-*zero* (exactly
+        /// `docs/model-ir.md`). Supported for every `optimizer` above, `joint-simultaneous`
+        /// included (issue #210). A held-*zero* (exactly
         /// deterministic) Omega group is supported for evaluation/diagnostics/simulation but not
         /// yet for population-level fitting itself; `mantra fit` rejects it explicitly rather
         /// than silently misfitting.
