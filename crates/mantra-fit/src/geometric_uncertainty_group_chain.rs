@@ -36,6 +36,7 @@ use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+use crate::{CoordinateLayout, ParameterBlockKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -204,6 +205,41 @@ impl<'a> GroupChainMetricField<'a> {
         Ok(coordinates)
     }
 
+    /// The block layout of [`Self::coordinates`]: one covariance block per tier of the chain,
+    /// residual last. Theta order is `group_chain_theta_coordinates`'s, residual second.
+    fn layout(&self) -> Result<CoordinateLayout> {
+        let mut chart = vec![
+            (
+                ParameterBlockKind::Fixed,
+                self.model.fixed_parameter_ids.len(),
+            ),
+            (
+                ParameterBlockKind::Omega,
+                self.model.omega_coordinate_dimension(),
+            ),
+        ];
+        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
+            let dimension = tier.group_effect_ids.len();
+            chart.push((
+                ParameterBlockKind::GroupSigma { tier: tier_index },
+                dimension * (dimension + 1) / 2,
+            ));
+        }
+        chart.push((
+            ParameterBlockKind::Residual,
+            self.model.residual_parameter_ids().len(),
+        ));
+        let mut theta = vec![
+            ParameterBlockKind::Fixed,
+            ParameterBlockKind::Residual,
+            ParameterBlockKind::Omega,
+        ];
+        theta.extend(
+            (0..self.model.group_chain.len()).map(|tier| ParameterBlockKind::GroupSigma { tier }),
+        );
+        CoordinateLayout::new(&chart, &theta)
+    }
+
     pub fn parameter_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
             .model
@@ -276,37 +312,35 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        let expected = self.coordinates()?.len();
+        let expected = self.layout()?.dimension();
         if coordinates.len() != expected {
             return Err(MantraError::Validation(format!(
                 "group-chain metric coordinate dimension mismatch: expected {expected}, got {}",
                 coordinates.len()
             )));
         }
-        let p = self.model.fixed_parameter_ids.len();
-        let o = self.model.omega_coordinate_dimension();
+        let layout = self.layout()?;
+        let block = |kind| &coordinates[layout.range(kind)];
         let mut candidate = self
             .model
-            .with_fixed_log_coordinates(&coordinates[..p])?
+            .with_fixed_log_coordinates(block(ParameterBlockKind::Fixed))?
             .with_omega(
                 &self.model.expand_omega_like(
                     &SpdPoint::from_coordinates(
                         self.model.omega_free_dimension(),
-                        &coordinates[p..p + o],
+                        block(ParameterBlockKind::Omega),
                     )?
                     .matrix,
                 ),
             )?;
-        let mut running = p + o;
         for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
-            let dim = tier.group_effect_ids.len();
-            let block_len = dim * (dim + 1) / 2;
-            let sigma =
-                SpdPoint::from_coordinates(dim, &coordinates[running..running + block_len])?;
+            let sigma = SpdPoint::from_coordinates(
+                tier.group_effect_ids.len(),
+                block(ParameterBlockKind::GroupSigma { tier: tier_index }),
+            )?;
             candidate = candidate.with_sigma_group_tier(tier_index, &sigma.matrix)?;
-            running += block_len;
         }
-        candidate.with_residual_log_coordinates(&coordinates[running..])
+        candidate.with_residual_log_coordinates(block(ParameterBlockKind::Residual))
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {

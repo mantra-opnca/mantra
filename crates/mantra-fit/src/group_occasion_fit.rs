@@ -75,44 +75,16 @@ pub struct GroupOccasionFitResult {
         Option<crate::group_occasion_uncertainty::GroupOccasionParameterUncertaintyReport>,
 }
 
-/// `[fixed(p); residual(r); omega(o); pi(k); rho(u); sigma_group(t)]` (`theta` order) index of
-/// chart-order coordinate `i` (`[fixed(p); omega(o); pi(k); rho(u); sigma_group(t); residual(r)]`)
-/// — the group+occasion/period sibling of `group_fit::chart_to_theta`
-/// (which always has `k = u = 0`) and `occasion_fit::chart_to_theta` (which always has `t = 0`),
-/// generalizing both to every block simultaneously nonzero.
-#[allow(clippy::too_many_arguments)]
-fn chart_to_theta(i: usize, p: usize, o: usize, k: usize, u: usize, t: usize, r: usize) -> usize {
-    if i < p {
-        i
-    } else if i < p + o + k + u + t {
-        p + r + (i - p)
-    } else {
-        p + (i - p - o - k - u - t)
-    }
-}
-
-#[allow(clippy::needless_range_loop)]
+/// The closure's theta-order gradient and Hessian in the fit's chart order (residual last).
 fn derivatives_at_chart(
     coordinates: &JointCoordinates,
     closure: &GroupOccasionPopulationClosure,
 ) -> (Vec<f64>, Vec<Vec<f64>>) {
-    let p = coordinates.fixed.len();
-    let o = coordinates.omega.len();
-    let k = coordinates.pi.len();
-    let u = coordinates.rho.len();
-    let t = coordinates.sigma_group.len();
-    let r = coordinates.residual.len();
-    let d = p + o + k + u + t + r;
-    let mut gradient = vec![0.0; d];
-    let mut hessian = vec![vec![0.0; d]; d];
-    for i in 0..d {
-        let ti = chart_to_theta(i, p, o, k, u, t, r);
-        gradient[i] = closure.gradient[ti];
-        for j in 0..d {
-            hessian[i][j] = closure.hessian[ti][chart_to_theta(j, p, o, k, u, t, r)];
-        }
-    }
-    (gradient, hessian)
+    let layout = coordinates.layout();
+    (
+        layout.theta_vector_in_chart_order(&closure.gradient),
+        layout.theta_matrix_in_chart_order(&closure.hessian),
+    )
 }
 
 /// Fits a model with a single, unparented group-level random-effect block combined with an

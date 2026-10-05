@@ -52,11 +52,13 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::{CoordinateLayout, ParameterBlockKind};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
     MixtureModeCache, SubjectModeCache,
 };
+use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
@@ -71,7 +73,7 @@ use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
-    apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
+    apply_coordinates, clear_closure_cache, finalize_result, read_coordinates,
     record_damped_closure_subjects, record_failed_closure_subjects, record_sensitivity,
     record_unconverged_closure_subjects, validate_eta_predictor_policy, FitConfig, FitIteration,
     FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind, SensitivityRecord,
@@ -93,19 +95,12 @@ pub(crate) fn full_gradient_and_hessian(
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
-    let o = base.omega.len();
-    let k = base.pi.len();
-    let d = p + o + k + r;
     // Issue #175: `w` (the `population_mixture` `MixtureWeights::Fit` simplex block) is always
     // `0` unless `base` itself was built with a nonempty `weights` — i.e. only ever nonzero on
     // this exact mixture branch, since every other `JointCoordinates` producer in this crate
     // leaves it empty (see their own "issue #175: unreachable" comments).
-    let w = base.weights.len();
+    let w = base.weights().len();
 
-    // Issue #175: a `population_mixture`-bearing plan has no Pi block (mutually exclusive at
-    // compile time), so `k == 0` always holds on this branch — the `coord_to_closure` permutation
-    // below is unaffected.
     let (theta, hessian_values, weight) = if candidate.population_mixture.is_some() {
         let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
             &candidate,
@@ -143,48 +138,51 @@ the closure returned no weight block (issue #175)"
         ));
     }
 
-    // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
-    // omega and pi are contiguous in both, so one shift covers them.
-    let coord_to_closure = |i: usize| -> usize {
-        if i < p {
-            i
-        } else if i < p + o + k {
-            p + r + (i - p)
-        } else {
-            p + (i - p - o - k)
-        }
-    };
-
-    let mut grad = vec![0.0; d + w];
-    for i in 0..d {
-        grad[i] = theta[coord_to_closure(i)];
-    }
-
-    let mut hess = vec![vec![0.0; d + w]; d + w];
-    for i in 0..d {
-        let ci = coord_to_closure(i);
-        for j in 0..d {
-            let cj = coord_to_closure(j);
-            hess[i][j] = hessian_values[ci][cj];
-        }
-    }
-
-    if let Some(weight) = weight {
-        for a in 0..w {
-            grad[d + a] = weight.gradient[a];
-            for b in 0..w {
-                hess[d + a][d + b] = weight.hessian[a][b];
-            }
-            for i in 0..d {
-                let ci = coord_to_closure(i);
-                let cross = weight.theta_cross[a][ci];
-                hess[d + a][i] = cross;
-                hess[i][d + a] = cross;
-            }
-        }
-    }
-
+    let (grad, hess) =
+        chart_gradient_and_hessian(base.layout(), &theta, &hessian_values, weight.as_ref());
     Ok((grad, hess))
+}
+
+/// A closure's theta-order gradient and Hessian in `layout`'s chart order, with the
+/// `population_mixture` weight block (issue #175), which is not part of theta, filled in from the
+/// closure's separate `weight` output: its own gradient and Hessian, and its cross term against
+/// every theta coordinate.
+fn chart_gradient_and_hessian(
+    layout: &CoordinateLayout,
+    theta_gradient: &[f64],
+    theta_hessian: &[Vec<f64>],
+    weight: Option<&PopulationMixtureWeightBlock>,
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let n = layout.dimension();
+    let theta_index: Vec<Option<usize>> = (0..n).map(|i| layout.theta_index(i)).collect();
+    let mut grad = vec![0.0; n];
+    let mut hess = vec![vec![0.0; n]; n];
+    for (i, ci) in theta_index.iter().enumerate() {
+        let Some(ci) = *ci else { continue };
+        grad[i] = theta_gradient[ci];
+        for (j, cj) in theta_index.iter().enumerate() {
+            if let Some(cj) = *cj {
+                hess[i][j] = theta_hessian[ci][cj];
+            }
+        }
+    }
+    if let Some(weight) = weight {
+        let weights = layout.range(ParameterBlockKind::MixtureWeights);
+        for (a, row) in weights.clone().enumerate() {
+            grad[row] = weight.gradient[a];
+            for (b, column) in weights.clone().enumerate() {
+                hess[row][column] = weight.hessian[a][b];
+            }
+            for (i, ci) in theta_index.iter().enumerate() {
+                if let Some(ci) = *ci {
+                    let cross = weight.theta_cross[a][ci];
+                    hess[row][i] = cross;
+                    hess[i][row] = cross;
+                }
+            }
+        }
+    }
+    (grad, hess)
 }
 
 /// Same as [`full_gradient_and_hessian`], but also returns each subject's `d(eta_hat)/d(theta)`
@@ -206,25 +204,9 @@ fn full_gradient_and_hessian_with_sensitivities(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
-    let o = base.omega.len();
-    let k = base.pi.len();
-    let d = p + o + k + r;
     // Issue #175: same reasoning as `full_gradient_and_hessian`'s own `w` — always `0` unless
     // `base` was built with a nonempty `weights` block (only ever true on this mixture branch).
-    let w = base.weights.len();
-
-    // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
-    // omega and pi are contiguous in both, so one shift covers them.
-    let coord_to_closure = |i: usize| -> usize {
-        if i < p {
-            i
-        } else if i < p + o + k {
-            p + r + (i - p)
-        } else {
-            p + (i - p - o - k)
-        }
-    };
+    let w = base.weights().len();
 
     if candidate.population_mixture.is_some() {
         let (closure, sensitivities, eta_hat) =
@@ -242,40 +224,16 @@ weight coordinates but the closure returned no weight block (issue #175)"
             ));
         }
 
-        let theta = &closure.gradient.gradient.values;
-        let h_raw = &closure.hessian.information.values;
-        let mut grad = vec![0.0; d + w];
-        for i in 0..d {
-            grad[i] = theta[coord_to_closure(i)];
-        }
-        let mut hess = vec![vec![0.0; d + w]; d + w];
-        for i in 0..d {
-            let ci = coord_to_closure(i);
-            for j in 0..d {
-                let cj = coord_to_closure(j);
-                hess[i][j] = h_raw[ci][cj];
-            }
-        }
         // Issue #175: the weight block's own `d(eta_hat)/d(theta)` sensitivity doesn't exist (a
         // class's own conditional mode is independent of the mixture weight by the envelope
-        // theorem — see `mixture_information.rs`'s own doc comment) and isn't needed here: only
-        // `grad`/`hess`'s `d+w` sizing changes; `sensitivities`/`eta_hat` stay theta-only (`d`
-        // columns), exactly as `full_gradient_and_hessian`'s sibling never touches its own weight
-        // block's gradient/Hessian beyond what's appended below.
-        if let Some(weight) = &closure.weight {
-            for a in 0..w {
-                grad[d + a] = weight.gradient[a];
-                for b in 0..w {
-                    hess[d + a][d + b] = weight.hessian[a][b];
-                }
-                for i in 0..d {
-                    let ci = coord_to_closure(i);
-                    let cross = weight.theta_cross[a][ci];
-                    hess[d + a][i] = cross;
-                    hess[i][d + a] = cross;
-                }
-            }
-        }
+        // theorem — see `mixture_information.rs`'s own doc comment) and isn't needed here:
+        // `sensitivities`/`eta_hat` stay theta-only.
+        let (grad, hess) = chart_gradient_and_hessian(
+            base.layout(),
+            &closure.gradient.gradient.values,
+            &closure.hessian.information.values,
+            closure.weight.as_ref(),
+        );
         return Ok((
             grad,
             hess,
@@ -294,22 +252,12 @@ weight coordinates but the closure returned no weight block (issue #175)"
     record_damped_closure_subjects(&damped_subjects);
     record_failed_closure_subjects(&hessian_decomp.failed_subjects);
 
-    let theta = &gradient_decomp.gradient.values;
-    let h_raw = &hessian_decomp.information.values;
-
-    let mut grad = vec![0.0; d];
-    for i in 0..d {
-        grad[i] = theta[coord_to_closure(i)];
-    }
-
-    let mut hess = vec![vec![0.0; d]; d];
-    for i in 0..d {
-        let ci = coord_to_closure(i);
-        for j in 0..d {
-            let cj = coord_to_closure(j);
-            hess[i][j] = h_raw[ci][cj];
-        }
-    }
+    let (grad, hess) = chart_gradient_and_hessian(
+        base.layout(),
+        &gradient_decomp.gradient.values,
+        &hessian_decomp.information.values,
+        None,
+    );
 
     Ok((grad, hess, SensitivityRecord::Single(sensitivities)))
 }
@@ -904,15 +852,11 @@ fn mask_cross_blocks(
     action: RtrHessianAction,
     coordinates: &JointCoordinates,
 ) -> Result<RtrHessianAction> {
-    let (p, o, k, _, _) = coordinates.block_lengths();
-    let block_of = |i: usize| {
-        if i < p {
-            0
-        } else if i < p + o + k {
-            1
-        } else {
-            2
-        }
+    let layout = coordinates.layout();
+    let block_of = |i: usize| match layout.kind_at(i) {
+        ParameterBlockKind::Fixed => 0,
+        ParameterBlockKind::Omega | ParameterBlockKind::Pi => 1,
+        _ => 2,
     };
     match action {
         RtrHessianAction::Dense(mut h) => {
@@ -1037,7 +981,7 @@ fn fit_rtr_with_hessian_action(
         record_sensitivity(
             sensitivities,
             coordinates.to_theta_order_vec(),
-            coordinates.weights.len(),
+            coordinates.weights().len(),
             &mut cache,
             &mut mixture_cache,
         );
@@ -1160,7 +1104,7 @@ fn fit_rtr_with_hessian_action(
         // `cache`'s own (non-mixture) predictor state, which is never recorded for a mixture plan.
         let target_theta = (policy.eta_predictor != EtaPredictorMode::Off).then(|| {
             let theta = candidate_coords.to_theta_order_vec();
-            let w = candidate_coords.weights.len();
+            let w = candidate_coords.weights().len();
             theta[..theta.len() - w].to_vec()
         });
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
@@ -1269,7 +1213,7 @@ fn fit_rtr_with_hessian_action(
                                 record_sensitivity(
                                     sensitivities,
                                     coordinates.to_theta_order_vec(),
-                                    coordinates.weights.len(),
+                                    coordinates.weights().len(),
                                     &mut cache,
                                     &mut mixture_cache,
                                 );

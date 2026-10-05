@@ -36,7 +36,36 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Not run yet.
+Baseline `396331aa15` against dirty working tree on `85faa518a5`: **255 of 255 cases byte-identical**.
+
+| Case group | Cases | Identical | Differing |
+|---|---:|---:|---:|
+| `backend` | 16 | 16 | 0 |
+| `base` | 27 | 27 | 0 |
+| `canonicalize` | 8 | 8 | 0 |
+| `cli/fit` | 7 | 7 | 0 |
+| `cli/fit-group` | 1 | 1 | 0 |
+| `cli/fit-group-occasion` | 1 | 1 | 0 |
+| `cli/fit-occasion` | 1 | 1 | 0 |
+| `cli/help` | 7 | 7 | 0 |
+| `failures` | 24 | 24 | 0 |
+| `fixed-metric` | 16 | 16 | 0 |
+| `generic-ode` | 8 | 8 | 0 |
+| `group` | 1 | 1 | 0 |
+| `group-chain` | 1 | 1 | 0 |
+| `group-occasion` | 1 | 1 | 0 |
+| `held` | 8 | 8 | 0 |
+| `iov-lumped` | 8 | 8 | 0 |
+| `mixture` | 24 | 24 | 0 |
+| `occasion` | 5 | 5 | 0 |
+| `predictor` | 16 | 16 | 0 |
+| `rejected-occasion` | 8 | 8 | 0 |
+| `stopping` | 56 | 56 | 0 |
+| `uncertainty/eta-only` | 3 | 3 | 0 |
+| `uncertainty/group` | 2 | 2 | 0 |
+| `uncertainty/group-chain` | 2 | 2 | 0 |
+| `uncertainty/group-occasion` | 2 | 2 | 0 |
+| `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
 
 ### What the cases exercise

@@ -279,22 +279,6 @@ pub struct OccasionFitResult {
     pub uncertainty: Option<crate::occasion_uncertainty::OccasionParameterUncertaintyReport>,
 }
 
-/// `[fixed; omega; pi; rho; residual]` (this crate's chart, issue #81 Stage 2a phase 4 inserts
-/// `rho` between `pi` and `residual`) index of theta-order coordinate `t`. `omega`/`pi`/`rho` stay
-/// one contiguous combined block in *both* orders (chart: `[p, p+o+k+u)`; theta: `[p+r, p+r+o+k+u)`
-/// — `theta_parameter_names` places `rho_log_cholesky` right after `pi_log_cholesky`, exactly
-/// mirroring how `pi` already sits right after `omega` in both orders), so the pre-Rho two-branch
-/// shape generalizes unchanged, just with `o + k` widened to `o + k + u`.
-fn chart_to_theta(i: usize, p: usize, o: usize, k: usize, u: usize, r: usize) -> usize {
-    if i < p {
-        i
-    } else if i < p + o + k + u {
-        p + r + (i - p)
-    } else {
-        p + (i - p - o - k - u)
-    }
-}
-
 struct Derivatives {
     gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
@@ -369,8 +353,15 @@ fn derivatives_at(
     counters.closure_evaluations += 1;
     counters.inner_newton_iterations +=
         closure.subjects.iter().map(|s| s.iterations).sum::<usize>();
-    let (p, o, k, u, r) = coordinates.block_lengths();
-    let d = p + o + k + u + r;
+    // The closure's theta is `[fixed; residual; omega; pi; rho]`; the fit's chart keeps residual
+    // last.
+    let layout = coordinates.layout();
+    let d = layout.dimension();
+    let theta_index = |i: usize| {
+        layout
+            .theta_index(i)
+            .expect("an occasion fit has no block outside theta")
+    };
     let mut theta_gradient = closure.gradient.gradient.values.clone();
     if matches!(inner, OccasionInnerTreatment::InexactInner { .. }) {
         for subject in &closure.subjects {
@@ -387,7 +378,7 @@ fn derivatives_at(
     let mut logdet_gradient = vec![0.0; d];
     let mut hessian = vec![vec![0.0; d]; d];
     for i in 0..d {
-        let ti = chart_to_theta(i, p, o, k, u, r);
+        let ti = theta_index(i);
         gradient[i] = theta_gradient[ti];
         logdet_gradient[i] = closure
             .subjects
@@ -395,7 +386,7 @@ fn derivatives_at(
             .map(|s| s.logdet_gradient[ti])
             .sum::<f64>();
         for j in 0..d {
-            hessian[i][j] = theta_hessian[ti][chart_to_theta(j, p, o, k, u, r)];
+            hessian[i][j] = theta_hessian[ti][theta_index(j)];
         }
     }
     let sensitivities = closure
@@ -889,26 +880,6 @@ default; omega/pi fallback step {fallback_step:e})"
         diagnostics,
         uncertainty: None,
     })
-}
-
-impl JointCoordinates {
-    /// `(p, o, k, u, r)`: the fixed, Omega, Pi, Rho, and residual block lengths (issue #81 Stage
-    /// 2a phase 4 adds `u`, the Rho block length, right after Pi).
-    pub(crate) fn block_lengths(&self) -> (usize, usize, usize, usize, usize) {
-        (
-            self.fixed.len(),
-            self.omega.len(),
-            self.pi.len(),
-            self.rho.len(),
-            self.residual.len(),
-        )
-    }
-
-    /// The `MixtureWeights::Fit` additive-log-ratio block's length (`K - 1`); `0` for `Fixed`
-    /// weights or no mixture at all (issue #175, `JointSimultaneous`'s weight-simplex hub).
-    pub(crate) fn weight_len(&self) -> usize {
-        self.weights.len()
-    }
 }
 
 #[cfg(test)]

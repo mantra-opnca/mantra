@@ -453,16 +453,7 @@ struct SubjectEvaluation {
 }
 
 fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCoordinates {
-    let (p, o, k, u, r) = base.block_lengths();
-    debug_assert_eq!(k, 0);
-    debug_assert_eq!(u, 0);
-    let w = base.weight_len();
-    let mut chart = Vec::with_capacity(p + o + r + w);
-    chart.extend_from_slice(&theta[..p]);
-    chart.extend_from_slice(&theta[p + r..p + r + o]);
-    chart.extend_from_slice(&theta[p..p + r]);
-    chart.extend_from_slice(&theta[p + r + o..p + r + o + w]);
-    base.with_vec(&chart)
+    base.with_theta_order_vec(theta)
 }
 
 /// Dispatches to [`evaluate_mixture`] for a `population_mixture` plan (issue #175), or the
@@ -1619,7 +1610,7 @@ pub fn fit_joint_simultaneous_experimental(
     // `JointArrowOperator`/`BlockJacobiMetric`) derives its own working dimension from
     // `evaluation.theta_gradient.len()`/`blocks.theta_hessian.len()` instead, which is correctly
     // hub-sized (`theta_dim + weight_len`) via `combine_mixture_classes_with_weight_block`.
-    let weight_len = coordinates.weight_len();
+    let weight_len = coordinates.weights().len();
     let theta_dim = theta.len() - weight_len;
     // Issue #175: for a `population_mixture` plan, one `SecantLogDetModel` per subject *per
     // class* (`theta_dim + q_per_class`-dimensional each), not one per subject over the full

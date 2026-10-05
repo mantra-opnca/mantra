@@ -211,7 +211,7 @@ pub(crate) fn run_quasi_newton(
         record_sensitivity(
             sensitivities,
             coordinates.to_theta_order_vec(),
-            coordinates.weights.len(),
+            coordinates.weights().len(),
             &mut cache,
             &mut mixture_cache,
         );
@@ -384,7 +384,7 @@ pub(crate) fn run_quasi_newton(
                 record_sensitivity(
                     sensitivities,
                     next_coords.to_theta_order_vec(),
-                    next_coords.weights.len(),
+                    next_coords.weights().len(),
                     &mut cache,
                     &mut mixture_cache,
                 );

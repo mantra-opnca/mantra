@@ -99,42 +99,16 @@ pub struct GroupFitResult {
     pub uncertainty: Option<crate::group_uncertainty::GroupParameterUncertaintyReport>,
 }
 
-/// `[fixed(p); residual(r); omega(o); sigma_group(t)]` (`theta` order) index of chart-order
-/// coordinate `i` (`[fixed(p); omega(o); sigma_group(t); residual(r)]`) — the group-hub analogue
-/// of `occasion_fit::chart_to_theta`, with `pi`/`rho` always zero-width (a group-bearing plan
-/// never also carries an occasion/period block).
-fn chart_to_theta(i: usize, p: usize, o: usize, t: usize, r: usize) -> usize {
-    if i < p {
-        i
-    } else if i < p + o {
-        p + r + (i - p)
-    } else if i < p + o + t {
-        p + r + o + (i - p - o)
-    } else {
-        p + (i - p - o - t)
-    }
-}
-
-#[allow(clippy::needless_range_loop)]
+/// The closure's theta-order gradient and Hessian in the fit's chart order (residual last).
 fn derivatives_at_chart(
     coordinates: &JointCoordinates,
     closure: &GroupPopulationClosure,
 ) -> (Vec<f64>, Vec<Vec<f64>>) {
-    let p = coordinates.fixed.len();
-    let o = coordinates.omega.len();
-    let t = coordinates.sigma_group.len();
-    let r = coordinates.residual.len();
-    let d = p + o + t + r;
-    let mut gradient = vec![0.0; d];
-    let mut hessian = vec![vec![0.0; d]; d];
-    for i in 0..d {
-        let ti = chart_to_theta(i, p, o, t, r);
-        gradient[i] = closure.gradient[ti];
-        for j in 0..d {
-            hessian[i][j] = closure.hessian[ti][chart_to_theta(j, p, o, t, r)];
-        }
-    }
-    (gradient, hessian)
+    let layout = coordinates.layout();
+    (
+        layout.theta_vector_in_chart_order(&closure.gradient),
+        layout.theta_matrix_in_chart_order(&closure.hessian),
+    )
 }
 
 /// Fits a model with a single, unparented group-level random-effect block (see the module doc).

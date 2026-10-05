@@ -100,10 +100,10 @@ pub fn fixed_point_direction_experimental(
         Some(&cache),
         None,
     )?;
-    if !gradient.pi.is_empty()
-        || !gradient.rho.is_empty()
-        || !gradient.sigma_group.is_empty()
-        || !gradient.weights.is_empty()
+    if !gradient.pi().is_empty()
+        || !gradient.rho().is_empty()
+        || !gradient.sigma_group().is_empty()
+        || !gradient.weights().is_empty()
     {
         return Err(MantraError::Validation(
             "fixed_point_direction_experimental covers fixed, Omega and residual blocks only"
@@ -111,9 +111,9 @@ pub fn fixed_point_direction_experimental(
         ));
     }
     let (p, o, r) = (
-        gradient.fixed.len(),
-        gradient.omega.len(),
-        gradient.residual.len(),
+        gradient.fixed().len(),
+        gradient.omega().len(),
+        gradient.residual().len(),
     );
     let flat = |a: &[f64], b: &[f64], c: &[f64]| -> Vec<f64> {
         a.iter().chain(b).chain(c).copied().collect()
@@ -131,9 +131,9 @@ pub fn fixed_point_direction_experimental(
                 Some(&cache),
             )?;
             let d_fixed =
-                dense_natural_gradient_direction(fixed_metric.clone(), &gradient.fixed, ridge)?;
-            let d_omega = diagonal_direction(&gradient.omega, &omega_curv, ridge);
-            let d_res = diagonal_direction(&gradient.residual, &residual_curv, ridge);
+                dense_natural_gradient_direction(fixed_metric.clone(), gradient.fixed(), ridge)?;
+            let d_omega = diagonal_direction(gradient.omega(), &omega_curv, ridge);
+            let d_res = diagonal_direction(gradient.residual(), &residual_curv, ridge);
             (
                 "natural_gradient",
                 block_diag(&[
@@ -156,12 +156,12 @@ pub fn fixed_point_direction_experimental(
                 Some(&cache),
             )?;
             let d_fixed =
-                dense_natural_gradient_direction(fixed_metric.clone(), &gradient.fixed, ridge)?;
+                dense_natural_gradient_direction(fixed_metric.clone(), gradient.fixed(), ridge)?;
             let d_omega =
-                dense_natural_gradient_direction(omega_metric.clone(), &gradient.omega, ridge)?;
+                dense_natural_gradient_direction(omega_metric.clone(), gradient.omega(), ridge)?;
             let d_res = dense_natural_gradient_direction(
                 residual_metric.clone(),
-                &gradient.residual,
+                gradient.residual(),
                 ridge,
             )?;
             (
@@ -180,7 +180,7 @@ pub fn fixed_point_direction_experimental(
                 Some(&cache),
                 Some(&evaluation),
             )?;
-            let g = flat(&gradient.fixed, &gradient.omega, &gradient.residual);
+            let g = flat(gradient.fixed(), gradient.omega(), gradient.residual());
             let d = solve_cholesky(&lower, &g)?;
             ("rtr_metric", Vec::new(), g_reg, d)
         }
@@ -190,11 +190,11 @@ pub fn fixed_point_direction_experimental(
         block_sizes: [p, o, r],
         fixed_labels: initial.free_fixed_coordinate_labels(),
         coordinates: flat(
-            &coordinates.fixed,
-            &coordinates.omega,
-            &coordinates.residual,
+            coordinates.fixed(),
+            coordinates.omega(),
+            coordinates.residual(),
         ),
-        gradient: flat(&gradient.fixed, &gradient.omega, &gradient.residual),
+        gradient: flat(gradient.fixed(), gradient.omega(), gradient.residual()),
         raw_metric,
         regularized_metric,
         ridge,
@@ -217,24 +217,28 @@ pub fn retracted_model_experimental(
     let report = fixed_point_direction_experimental(initial, population, policy, config, kind)?;
     let mut coordinates = read_coordinates(initial)?;
     let [p, o, _] = report.block_sizes;
-    for (c, d) in coordinates.fixed.iter_mut().zip(&report.direction[..p]) {
+    for (c, d) in coordinates
+        .fixed_mut()
+        .iter_mut()
+        .zip(&report.direction[..p])
+    {
         *c -= alpha * d;
     }
     for (c, d) in coordinates
-        .omega
+        .block_mut(crate::ParameterBlockKind::Omega)
         .iter_mut()
         .zip(&report.direction[p..p + o])
     {
         *c -= alpha * d;
     }
     for (c, d) in coordinates
-        .residual
+        .block_mut(crate::ParameterBlockKind::Residual)
         .iter_mut()
         .zip(&report.direction[p + o..])
     {
         *c -= alpha * d;
     }
-    crate::canonicalize_fixed_coordinates(initial, &mut coordinates.fixed);
+    crate::canonicalize_fixed_coordinates(initial, coordinates.fixed_mut());
     Ok(crate::apply_coordinates(initial, &coordinates)?.model)
 }
 

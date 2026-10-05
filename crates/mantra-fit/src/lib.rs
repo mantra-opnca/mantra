@@ -3,6 +3,7 @@
 //! iteration with a block-diagonal metric.
 
 mod bfgs;
+mod coordinates;
 #[doc(hidden)]
 pub mod fixed_point;
 #[doc(hidden)]
@@ -36,6 +37,7 @@ pub mod sir;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub(crate) use coordinates::{CoordinateLayout, JointCoordinates, ParameterBlockKind};
 pub use group_occasion_uncertainty::{
     estimate_group_occasion_parameter_uncertainty, GroupOccasionFitQualification,
     GroupOccasionParameterSummary, GroupOccasionParameterUncertaintyReport,
@@ -636,41 +638,6 @@ pub(crate) fn objective(
     evaluate_population(model, population, policy)?.objective_value()
 }
 
-/// A point on the product manifold this optimizer fits: log-positive fixed effects, the
-/// log-Cholesky chart on the SPD Omega block, and log-positive residual-error scales.
-/// `pub(crate)` (rather than private) so `simulate_uncertainty` can share this coordinate
-/// representation and its `apply_coordinates`/`block_diagonal_curvature` machinery instead of
-/// duplicating it.
-#[derive(Debug, Clone)]
-pub(crate) struct JointCoordinates {
-    fixed: Vec<f64>,
-    omega: Vec<f64>,
-    /// The occasion-level covariance `Pi`'s log-Cholesky coordinates (issue #52 Stage 4); empty
-    /// for a plan without an occasion block, so every eta-only fit is unchanged bit for bit.
-    pi: Vec<f64>,
-    /// The period-level covariance `Rho`'s log-Cholesky coordinates (issue #81 Stage 2a phase 4);
-    /// empty for a plan without a period block, the same "empty when absent" convention `pi`
-    /// established. Always immediately after `pi` in both `to_vec`/`to_theta_order_vec`, matching
-    /// `theta_parameter_names`'s own `rho_log_cholesky` placement right after `pi_log_cholesky`.
-    rho: Vec<f64>,
-    /// The group-level covariance `Sigma_group`'s log-Cholesky coordinates (issue #81 axis 1
-    /// phase 4b-ii-E); empty for a plan without a group-level block, the same "empty when absent"
-    /// convention `pi`/`rho` established. Always immediately after `rho` in both `to_vec`/
-    /// `to_theta_order_vec`, matching `theta_parameter_names`'s own `sigma_group_log_cholesky`
-    /// placement right after `rho_log_cholesky`.
-    sigma_group: Vec<f64>,
-    residual: Vec<f64>,
-    /// `population_mixture`'s `MixtureWeights::Fit` additive-log-ratio (`K - 1`) coordinates,
-    /// via `mantra_manifolds::ProbabilitySimplexPoint` (issue #175); empty for `Fixed` weights or
-    /// no mixture at all, so every non-weight-fitting plan is unchanged bit for bit — the same
-    /// "optional, empty-when-absent block" convention `pi` established for issue #52 Stage 4.
-    /// Always appended last in both [`Self::to_vec`] and [`Self::to_theta_order_vec`]: unlike
-    /// `omega`/`pi`/`residual`, there is no corresponding slot in `mantra-information`'s own
-    /// `theta` order (a mixture's weights are not part of `theta` at all), so there is nothing to
-    /// interleave with.
-    weights: Vec<f64>,
-}
-
 /// The two blocks `block_diagonal_curvature` is still called with directly (`Fixed` now goes
 /// through `population_observed_hessian_decomposition` instead, since `fixed_effect_uncertainty`
 /// never needed the diagonal-only restriction the other two blocks use).
@@ -681,89 +648,12 @@ pub(crate) enum Block {
     Residual,
 }
 
-#[allow(dead_code)]
-impl JointCoordinates {
-    fn block(&self, block: Block) -> &[f64] {
-        match block {
-            Block::Omega => &self.omega,
-            Block::Residual => &self.residual,
+impl Block {
+    fn kind(self) -> ParameterBlockKind {
+        match self {
+            Block::Omega => ParameterBlockKind::Omega,
+            Block::Residual => ParameterBlockKind::Residual,
         }
-    }
-
-    /// `[fixed; omega; pi; rho; sigma_group; residual; weights]` — `pi`/`rho`/`sigma_group`/
-    /// `weights` are empty without an occasion block / period block / group block / `Fit`-weighted
-    /// mixture, so this is the historical `[fixed; omega; residual]` for every eta-only,
-    /// non-mixture plan.
-    pub(crate) fn to_vec(&self) -> Vec<f64> {
-        let mut flat = Vec::with_capacity(
-            self.fixed.len()
-                + self.omega.len()
-                + self.pi.len()
-                + self.rho.len()
-                + self.sigma_group.len()
-                + self.residual.len()
-                + self.weights.len(),
-        );
-        flat.extend_from_slice(&self.fixed);
-        flat.extend_from_slice(&self.omega);
-        flat.extend_from_slice(&self.pi);
-        flat.extend_from_slice(&self.rho);
-        flat.extend_from_slice(&self.sigma_group);
-        flat.extend_from_slice(&self.residual);
-        flat.extend_from_slice(&self.weights);
-        flat
-    }
-
-    pub(crate) fn with_vec(&self, flat: &[f64]) -> Self {
-        let p = self.fixed.len();
-        let o = self.omega.len();
-        let k = self.pi.len();
-        let u = self.rho.len();
-        let t = self.sigma_group.len();
-        let r = self.residual.len();
-        let w = self.weights.len();
-        assert_eq!(
-            flat.len(),
-            p + o + k + u + t + r + w,
-            "flat vector length must match coordinates"
-        );
-        JointCoordinates {
-            fixed: flat[..p].to_vec(),
-            omega: flat[p..p + o].to_vec(),
-            pi: flat[p + o..p + o + k].to_vec(),
-            rho: flat[p + o + k..p + o + k + u].to_vec(),
-            sigma_group: flat[p + o + k + u..p + o + k + u + t].to_vec(),
-            residual: flat[p + o + k + u + t..p + o + k + u + t + r].to_vec(),
-            weights: flat[p + o + k + u + t + r..].to_vec(),
-        }
-    }
-
-    /// Flattens into `mantra-information`'s IFT closure order — `[fixed_log; residual_log;
-    /// omega_log_cholesky; pi_log_cholesky; rho_log_cholesky; sigma_group_log_cholesky]`
-    /// (`theta_parameter_names`/`eta_theta_sensitivity` column order), followed by `weights` —
-    /// deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]` order for the theta
-    /// portion. Issue #138's predictor-corrector multiplies `eta_theta_sensitivity` against a
-    /// `theta` in this order; using `to_vec`'s order here would silently swap the omega and
-    /// residual sensitivity blocks. `weights` has no corresponding `theta` slot at all (see this
-    /// struct's own doc comment), so it is simply appended.
-    pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
-        let mut flat = Vec::with_capacity(
-            self.fixed.len()
-                + self.residual.len()
-                + self.omega.len()
-                + self.pi.len()
-                + self.rho.len()
-                + self.sigma_group.len()
-                + self.weights.len(),
-        );
-        flat.extend_from_slice(&self.fixed);
-        flat.extend_from_slice(&self.residual);
-        flat.extend_from_slice(&self.omega);
-        flat.extend_from_slice(&self.pi);
-        flat.extend_from_slice(&self.rho);
-        flat.extend_from_slice(&self.sigma_group);
-        flat.extend_from_slice(&self.weights);
-        flat
     }
 }
 
@@ -899,15 +789,21 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
-    Ok(JointCoordinates {
-        fixed: model.free_fixed_coordinates(),
-        omega: omega_chart_point(model)?.coordinates()?,
-        pi,
-        rho,
-        sigma_group,
-        residual: model.free_residual_log_coordinates(),
-        weights,
-    })
+    JointCoordinates::from_blocks(vec![
+        (ParameterBlockKind::Fixed, model.free_fixed_coordinates()),
+        (
+            ParameterBlockKind::Omega,
+            omega_chart_point(model)?.coordinates()?,
+        ),
+        (ParameterBlockKind::Pi, pi),
+        (ParameterBlockKind::Rho, rho),
+        (ParameterBlockKind::GroupSigma { tier: 0 }, sigma_group),
+        (
+            ParameterBlockKind::Residual,
+            model.free_residual_log_coordinates(),
+        ),
+        (ParameterBlockKind::MixtureWeights, weights),
+    ])
 }
 
 /// Replaces every fixed-effect coordinate in `fixed` (a `[fixed; ...]`-ordered vector — both
@@ -930,73 +826,69 @@ pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
-    let with_fixed = model.with_free_fixed_coordinates(&coordinates.fixed)?;
-    let omega_matrix = omega_from_free_coordinates(model, &coordinates.omega).map_err(|error| {
-        MantraError::Numerical(format!(
-            "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
-            coordinates.omega
-        ))
-    })?;
+    let with_fixed = model.with_free_fixed_coordinates(coordinates.fixed())?;
+    let omega_matrix =
+        omega_from_free_coordinates(model, coordinates.omega()).map_err(|error| {
+            MantraError::Numerical(format!(
+                "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
+                coordinates.omega()
+            ))
+        })?;
     let with_omega = with_fixed.with_omega(&omega_matrix)?;
-    let with_pi = if coordinates.pi.is_empty() {
+    let with_pi = if coordinates.pi().is_empty() {
         with_omega
     } else {
-        let pi_matrix = pi_from_free_coordinates(model, &coordinates.pi).map_err(|error| {
+        let pi_matrix = pi_from_free_coordinates(model, coordinates.pi()).map_err(|error| {
             MantraError::Numerical(format!(
                 "Pi log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.pi
+                coordinates.pi()
             ))
         })?;
         with_omega.with_pi(&pi_matrix)?
     };
-    let with_rho = if coordinates.rho.is_empty() {
+    let with_rho = if coordinates.rho().is_empty() {
         with_pi
     } else {
-        let rho_matrix = rho_from_free_coordinates(model, &coordinates.rho).map_err(|error| {
+        let rho_matrix = rho_from_free_coordinates(model, coordinates.rho()).map_err(|error| {
             MantraError::Numerical(format!(
                 "Rho log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.rho
+                coordinates.rho()
             ))
         })?;
         with_pi.with_rho(&rho_matrix)?
     };
-    let with_sigma_group = if coordinates.sigma_group.is_empty() {
+    let with_sigma_group = if coordinates.sigma_group().is_empty() {
         with_rho
     } else {
-        let sigma_group_matrix = sigma_group_from_free_coordinates(model, &coordinates.sigma_group)
-            .map_err(|error| {
-                MantraError::Numerical(format!(
-                    "Sigma_group log-Cholesky retraction failed at coordinates {:?}: {error}",
-                    coordinates.sigma_group
-                ))
-            })?;
+        let sigma_group_matrix =
+            sigma_group_from_free_coordinates(model, coordinates.sigma_group()).map_err(
+                |error| {
+                    MantraError::Numerical(format!(
+                        "Sigma_group log-Cholesky retraction failed at coordinates {:?}: {error}",
+                        coordinates.sigma_group()
+                    ))
+                },
+            )?;
         with_rho.with_sigma_group(&sigma_group_matrix)?
     };
     let with_residual =
-        with_sigma_group.with_free_residual_log_coordinates(&coordinates.residual)?;
-    if coordinates.weights.is_empty() {
+        with_sigma_group.with_free_residual_log_coordinates(coordinates.residual())?;
+    if coordinates.weights().is_empty() {
         Ok(with_residual)
     } else {
-        let num_classes = coordinates.weights.len() + 1;
+        let num_classes = coordinates.weights().len() + 1;
         let point = mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(
             num_classes,
-            &coordinates.weights,
+            coordinates.weights(),
         )
         .map_err(|error| {
             MantraError::Numerical(format!(
                 "mixture weight simplex retraction failed at coordinates {:?}: {error}",
-                coordinates.weights
+                coordinates.weights()
             ))
         })?;
         with_residual.with_mixture_weights(point.probabilities)
     }
-}
-
-fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
-    base.iter()
-        .zip(direction)
-        .map(|(x, d)| x - alpha * d)
-        .collect()
 }
 
 fn step_joint(
@@ -1004,68 +896,25 @@ fn step_joint(
     direction: &JointCoordinates,
     alpha: f64,
 ) -> JointCoordinates {
-    JointCoordinates {
-        fixed: axpy(&base.fixed, &direction.fixed, alpha),
-        omega: axpy(&base.omega, &direction.omega, alpha),
-        pi: axpy(&base.pi, &direction.pi, alpha),
-        rho: axpy(&base.rho, &direction.rho, alpha),
-        sigma_group: axpy(&base.sigma_group, &direction.sigma_group, alpha),
-        residual: axpy(&base.residual, &direction.residual, alpha),
-        weights: axpy(&base.weights, &direction.weights, alpha),
-    }
+    base.stepped_against(direction, alpha)
+}
+
+/// The group covariance block is left out of [`joint_norm`] and [`joint_dot`], as it always has
+/// been; every caller reaches them with that block empty.
+fn outside_joint_norm(kind: ParameterBlockKind) -> bool {
+    matches!(kind, ParameterBlockKind::GroupSigma { .. })
 }
 
 fn joint_norm(coordinates: &JointCoordinates) -> f64 {
-    coordinates
-        .fixed
-        .iter()
-        .chain(&coordinates.omega)
-        .chain(&coordinates.pi)
-        .chain(&coordinates.rho)
-        .chain(&coordinates.residual)
-        .chain(&coordinates.weights)
-        .map(|value| value * value)
-        .sum::<f64>()
-        .sqrt()
+    coordinates.norm_excluding(outside_joint_norm)
 }
 
-/// Euclidean inner product of two `JointCoordinates` in the identical `[fixed; omega; residual;
-/// weights]` chart — used by `run_descent`'s Armijo check to evaluate the raw-gradient directional
-/// derivative `g^T p` along a (possibly metric-preconditioned) direction `p`, the same role
-/// `bfgs.rs`/`rbfgs.rs` compute inline for their own (flat-vector) coordinate representation.
-/// `weights` (issue #175's `population_mixture` simplex block) is included on the same footing as
-/// `pi`/`rho` (occasion/period blocks): all are empty for every non-mixture/non-occasion plan, so
-/// this is a no-op there.
+/// Euclidean inner product of two `JointCoordinates` in the same chart — used by `run_descent`'s
+/// Armijo check to evaluate the raw-gradient directional derivative `g^T p` along a (possibly
+/// metric-preconditioned) direction `p`, the same role `bfgs.rs`/`rbfgs.rs` compute inline for
+/// their own (flat-vector) coordinate representation.
 fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
-    a.fixed
-        .iter()
-        .chain(&a.omega)
-        .chain(&a.pi)
-        .chain(&a.rho)
-        .chain(&a.residual)
-        .chain(&a.weights)
-        .zip(
-            b.fixed
-                .iter()
-                .chain(&b.omega)
-                .chain(&b.pi)
-                .chain(&b.rho)
-                .chain(&b.residual)
-                .chain(&b.weights),
-        )
-        .map(|(x, y)| x * y)
-        .sum()
-}
-
-/// `(p, r)`: the *free* (non-held) fixed-effect and residual-parameter block sizes (issue #199),
-/// needed to slice `theta = [fixed_log; residual_log; omega_log_cholesky]`-ordered exact closure
-/// output — which `theta_parameter_names`/`subject_joint_blocks_at` size identically, by the same
-/// free counts — into this module's `[fixed; omega; residual]`-ordered `JointCoordinates` blocks.
-fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
-    (
-        model.free_fixed_parameter_ids().len(),
-        model.free_residual_parameter_ids().len(),
-    )
+    a.dot_excluding(b, outside_joint_norm)
 }
 
 /// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three
@@ -1741,7 +1590,6 @@ pub(crate) fn full_gradient_sharing_jets(
 ) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
     // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) also support `ImplicitAdjoint` for a
     // `population_mixture` plan now (gradient-only, via `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`
     // — no Hessian, since this backend never forms one); `Rtr`'s own guard still restricts it to
@@ -1799,27 +1647,17 @@ pub(crate) fn full_gradient_sharing_jets(
         };
         (theta, None)
     };
-    if !base.weights.is_empty() && weight.is_none() {
+    if !base.weights().is_empty() && weight.is_none() {
         return Err(MantraError::Numerical(
             "full_gradient: JointCoordinates carries mixture weight coordinates but the closure \
 returned no weight block (issue #175)"
                 .into(),
         ));
     }
-    let o = base.omega.len();
-    let k = base.pi.len();
-    Ok(JointCoordinates {
-        fixed: theta[..p].to_vec(),
-        residual: theta[p..p + r].to_vec(),
-        omega: theta[p + r..p + r + o].to_vec(),
-        pi: theta[p + r + o..p + r + o + k].to_vec(),
-        rho: theta[p + r + o + k..].to_vec(),
-        // This closure family (`population_laplace_nll_implicit_*`) never produces a group-bearing
-        // `theta` -- `fit_with_optimizer` rejects a group-bearing plan before any optimizer using
-        // `full_gradient` is ever reached, so `base.sigma_group` is always empty here.
-        sigma_group: Vec::new(),
-        weights: weight.unwrap_or_default(),
-    })
+    // This closure family (`population_laplace_nll_implicit_*`) never produces a group-bearing
+    // `theta` -- `fit_with_optimizer` rejects a group-bearing plan before any optimizer using
+    // `full_gradient` is ever reached, so `base`'s group block is always empty here.
+    base.with_theta_order_blocks(&theta, weight.unwrap_or_default())
 }
 
 /// Same as [`full_gradient`], but also returns each subject's `d(eta_hat)/d(theta)` mode
@@ -1853,8 +1691,6 @@ fn full_gradient_with_sensitivities(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(JointCoordinates, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
-    let o = base.omega.len();
 
     if candidate.population_mixture.is_some() {
         let (closure, sensitivities, eta_hat) =
@@ -1864,7 +1700,7 @@ fn full_gradient_with_sensitivities(
         record_unconverged_closure_subjects(&closure.unconverged_subjects);
         record_damped_closure_subjects(&closure.damped_subjects);
         record_failed_closure_subjects(&closure.hessian.failed_subjects);
-        if !base.weights.is_empty() && closure.weight.is_none() {
+        if !base.weights().is_empty() && closure.weight.is_none() {
             return Err(MantraError::Numerical(
                 "full_gradient_with_sensitivities: JointCoordinates carries mixture weight \
 coordinates but the closure returned no weight block (issue #175)"
@@ -1873,17 +1709,8 @@ coordinates but the closure returned no weight block (issue #175)"
         }
         let weight = closure.weight.map(|w| w.gradient);
         let theta = closure.gradient.gradient.values;
-        let k = base.pi.len();
         return Ok((
-            JointCoordinates {
-                fixed: theta[..p].to_vec(),
-                residual: theta[p..p + r].to_vec(),
-                omega: theta[p + r..p + r + o].to_vec(),
-                pi: theta[p + r + o..p + r + o + k].to_vec(),
-                rho: theta[p + r + o + k..].to_vec(),
-                sigma_group: Vec::new(),
-                weights: weight.unwrap_or_default(),
-            },
+            base.with_theta_order_blocks(&theta, weight.unwrap_or_default())?,
             SensitivityRecord::Mixture {
                 sensitivities,
                 eta_hat,
@@ -1912,19 +1739,10 @@ coordinates but the closure returned no weight block (issue #175)"
         ));
     });
     let theta = gradient_decomposition.gradient.values;
-    let k = base.pi.len();
     Ok((
-        JointCoordinates {
-            fixed: theta[..p].to_vec(),
-            residual: theta[p..p + r].to_vec(),
-            omega: theta[p + r..p + r + o].to_vec(),
-            pi: theta[p + r + o..p + r + o + k].to_vec(),
-            rho: theta[p + r + o + k..].to_vec(),
-            sigma_group: Vec::new(),
-            // Issue #175: unreachable with a nonempty weights block — the eta-predictor path is
-            // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
-            weights: Vec::new(),
-        },
+        // Issue #175: unreachable with a nonempty weights block — the eta-predictor path is
+        // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
+        base.with_theta_order_blocks(&theta, Vec::new())?,
         SensitivityRecord::Single(sensitivities),
     ))
 }
@@ -2079,17 +1897,13 @@ pub(crate) fn block_diagonal_curvature(
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<f64>> {
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
     let (_, hessian_decomposition) =
         evaluate_cached_closure(&candidate, population, policy, base, cache)?;
     let hessian = &hessian_decomposition.information.values;
-    let offset = match block {
-        Block::Residual => p,
-        Block::Omega => p + r,
-    };
-    let dimension = base.block(block).len();
-    Ok((0..dimension)
-        .map(|i| hessian[offset + i][offset + i])
+    Ok(base
+        .layout()
+        .theta_range(block.kind())
+        .map(|i| hessian[i][i])
         .collect())
 }
 
@@ -2108,7 +1922,6 @@ fn omega_and_residual_diagonal_curvature(
     cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<f64>, Vec<f64>)> {
     let candidate = apply_coordinates(model, base)?;
-    let (p, r) = block_offsets(&candidate);
     // Issue #175: `fit_natural_gradient`'s Omega/residual blocks use *observed* diagonal curvature
     // (unlike `fit_fisher`'s dense expected-information blocks); for a `population_mixture` plan,
     // that's the already-FD-validated class-marginalized Hessian's own diagonal (Louis' identity),
@@ -2127,11 +1940,16 @@ fn omega_and_residual_diagonal_curvature(
             .information
             .values
     };
-    let residual = (0..r).map(|i| hessian_values[p + i][p + i]).collect();
-    let omega = (0..base.omega.len())
-        .map(|i| hessian_values[p + r + i][p + r + i])
-        .collect();
-    Ok((omega, residual))
+    let diagonal = |kind| {
+        base.layout()
+            .theta_range(kind)
+            .map(|i| hessian_values[i][i])
+            .collect()
+    };
+    Ok((
+        diagonal(ParameterBlockKind::Omega),
+        diagonal(ParameterBlockKind::Residual),
+    ))
 }
 
 /// Regularized Newton-like step for a diagonal metric: the curvature magnitude is floored and
@@ -2917,7 +2735,7 @@ fn run_descent(
             record_sensitivity(
                 sensitivities,
                 coordinates.to_theta_order_vec(),
-                coordinates.weights.len(),
+                coordinates.weights().len(),
                 &mut cache,
                 &mut mixture_cache,
             );
@@ -2994,7 +2812,7 @@ fn run_descent(
                 break;
             }
             let mut candidate_coordinates = step_joint(&coordinates, &direction, alpha);
-            canonicalize_fixed_coordinates(&model, &mut candidate_coordinates.fixed);
+            canonicalize_fixed_coordinates(&model, candidate_coordinates.fixed_mut());
             // `AcceptedStep` only predicts the first (undamped) trial each outer iteration — the
             // one most likely to actually move the mode appreciably; backtracked trials fall back
             // to the plain last-accepted `eta_hat` seed, same as issue #118. `AcceptedStepAndLineSearch`
@@ -3167,7 +2985,7 @@ pub fn fit_natural_gradient(
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
-                &gradient.fixed,
+                gradient.fixed(),
                 config.metric_ridge,
             )?;
             let (omega_curvature, residual_curvature) = omega_and_residual_diagonal_curvature(
@@ -3178,36 +2996,36 @@ pub fn fit_natural_gradient(
                 Some(cache),
             )?;
             let omega_direction =
-                diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
-            let residual_direction =
-                diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
+                diagonal_direction(gradient.omega(), &omega_curvature, config.metric_ridge);
+            let residual_direction = diagonal_direction(
+                gradient.residual(),
+                &residual_curvature,
+                config.metric_ridge,
+            );
             debug_assert!(
-                gradient.pi.is_empty()
-                    && gradient.rho.is_empty()
-                    && gradient.sigma_group.is_empty(),
+                gradient.pi().is_empty()
+                    && gradient.rho().is_empty()
+                    && gradient.sigma_group().is_empty(),
                 "descent optimizers reject occasion/period/group blocks"
             );
             // Issue #175: `mixture_weight_bhhh_metric`'s own doc comment explains why this is the
             // documented treatment rather than a closed-form expected-information block.
-            let weight_direction = if gradient.weights.is_empty() {
+            let weight_direction = if gradient.weights().is_empty() {
                 Vec::new()
             } else {
                 let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
                 dense_natural_gradient_direction(
                     weight_metric,
-                    &gradient.weights,
+                    gradient.weights(),
                     config.metric_ridge,
                 )?
             };
-            Ok(JointCoordinates {
-                fixed: fixed_direction,
-                omega: omega_direction,
-                pi: Vec::new(),
-                rho: Vec::new(),
-                sigma_group: Vec::new(),
-                residual: residual_direction,
-                weights: weight_direction,
-            })
+            JointCoordinates::from_blocks(vec![
+                (ParameterBlockKind::Fixed, fixed_direction),
+                (ParameterBlockKind::Omega, omega_direction),
+                (ParameterBlockKind::Residual, residual_direction),
+                (ParameterBlockKind::MixtureWeights, weight_direction),
+            ])
         },
     )
 }
@@ -3238,31 +3056,10 @@ pub fn fit_euclidean(
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
         ),
         |_model, _coordinates, gradient, _active_population, _cache, _evaluation| {
+            // Every block, the mixture weights included (issue #175: `full_gradient` already
+            // populates them from the closure's own weight score).
             let scale = joint_norm(gradient).max(1.0);
-            Ok(JointCoordinates {
-                fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
-                omega: gradient.omega.iter().map(|value| value / scale).collect(),
-                pi: gradient.pi.iter().map(|value| value / scale).collect(),
-                rho: gradient.rho.iter().map(|value| value / scale).collect(),
-                sigma_group: gradient
-                    .sigma_group
-                    .iter()
-                    .map(|value| value / scale)
-                    .collect(),
-                residual: gradient
-                    .residual
-                    .iter()
-                    .map(|value| value / scale)
-                    .collect(),
-                // Issue #175: `full_gradient` already populates `gradient.weights` from the
-                // class-marginalized closure's weight block for a `population_mixture` plan (empty
-                // otherwise); normalized identically to the other three blocks.
-                weights: gradient
-                    .weights
-                    .iter()
-                    .map(|value| value / scale)
-                    .collect(),
-            })
+            Ok(gradient.map(|_, value| value / scale))
         },
     )
 }
@@ -3312,7 +3109,7 @@ pub fn fit_fisher(
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
-                &gradient.fixed,
+                gradient.fixed(),
                 config.metric_ridge,
             )?;
             // Issue #175: for a `population_mixture` plan, `model.uses_monte_carlo_information()`
@@ -3327,7 +3124,7 @@ pub fn fit_fisher(
             )?;
             let omega_direction = dense_natural_gradient_direction(
                 omega_metric,
-                &gradient.omega,
+                gradient.omega(),
                 config.metric_ridge,
             )?;
             let residual_metric = residual_expected_information_metric(
@@ -3339,34 +3136,31 @@ pub fn fit_fisher(
             )?;
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
-                &gradient.residual,
+                gradient.residual(),
                 config.metric_ridge,
             )?;
             debug_assert!(
-                gradient.pi.is_empty()
-                    && gradient.rho.is_empty()
-                    && gradient.sigma_group.is_empty(),
+                gradient.pi().is_empty()
+                    && gradient.rho().is_empty()
+                    && gradient.sigma_group().is_empty(),
                 "descent optimizers reject occasion/period/group blocks"
             );
-            let weight_direction = if gradient.weights.is_empty() {
+            let weight_direction = if gradient.weights().is_empty() {
                 Vec::new()
             } else {
                 let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
                 dense_natural_gradient_direction(
                     weight_metric,
-                    &gradient.weights,
+                    gradient.weights(),
                     config.metric_ridge,
                 )?
             };
-            Ok(JointCoordinates {
-                fixed: fixed_direction,
-                omega: omega_direction,
-                pi: Vec::new(),
-                rho: Vec::new(),
-                sigma_group: Vec::new(),
-                residual: residual_direction,
-                weights: weight_direction,
-            })
+            JointCoordinates::from_blocks(vec![
+                (ParameterBlockKind::Fixed, fixed_direction),
+                (ParameterBlockKind::Omega, omega_direction),
+                (ParameterBlockKind::Residual, residual_direction),
+                (ParameterBlockKind::MixtureWeights, weight_direction),
+            ])
         },
     )
 }
@@ -4638,15 +4432,18 @@ mod tests {
     /// a copy-paste of `to_vec`'s body that silently kept the wrong order.
     #[test]
     fn to_theta_order_vec_reorders_omega_and_residual_relative_to_to_vec() {
-        let coordinates = JointCoordinates {
-            fixed: vec![1.0, 2.0],
-            omega: vec![30.0, 31.0, 32.0],
-            pi: Vec::new(),
-            rho: Vec::new(),
-            sigma_group: Vec::new(),
-            residual: vec![4.0],
-            weights: Vec::new(),
+        let blocks = |pi: Vec<f64>, rho: Vec<f64>, weights: Vec<f64>| {
+            JointCoordinates::from_blocks(vec![
+                (ParameterBlockKind::Fixed, vec![1.0, 2.0]),
+                (ParameterBlockKind::Omega, vec![30.0, 31.0, 32.0]),
+                (ParameterBlockKind::Pi, pi),
+                (ParameterBlockKind::Rho, rho),
+                (ParameterBlockKind::Residual, vec![4.0]),
+                (ParameterBlockKind::MixtureWeights, weights),
+            ])
+            .unwrap()
         };
+        let coordinates = blocks(Vec::new(), Vec::new(), Vec::new());
         assert_eq!(
             coordinates.to_vec(),
             vec![1.0, 2.0, 30.0, 31.0, 32.0, 4.0],
@@ -4660,10 +4457,7 @@ mod tests {
         );
         // With an occasion block (issue #52 Stage 4) `pi` follows `omega` in both orders, so the
         // information crate's `[fixed; residual; omega; pi]` theta is one contiguous reorder.
-        let with_pi = JointCoordinates {
-            pi: vec![50.0],
-            ..coordinates.clone()
-        };
+        let with_pi = blocks(vec![50.0], Vec::new(), Vec::new());
         assert_eq!(
             with_pi.to_vec(),
             vec![1.0, 2.0, 30.0, 31.0, 32.0, 50.0, 4.0]
@@ -4673,15 +4467,12 @@ mod tests {
             vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 50.0]
         );
         let round_trip = with_pi.with_vec(&with_pi.to_vec());
-        assert_eq!(round_trip.pi, vec![50.0]);
-        assert_eq!(round_trip.residual, vec![4.0]);
+        assert_eq!(round_trip.pi(), vec![50.0]);
+        assert_eq!(round_trip.residual(), vec![4.0]);
         assert!((joint_dot(&with_pi, &with_pi) - joint_norm(&with_pi).powi(2)).abs() < 1e-9);
 
         // Issue #81 Stage 2a phase 4: with a period block, `rho` follows `pi` in both orders too.
-        let with_pi_and_rho = JointCoordinates {
-            rho: vec![70.0],
-            ..with_pi.clone()
-        };
+        let with_pi_and_rho = blocks(vec![50.0], vec![70.0], Vec::new());
         assert_eq!(
             with_pi_and_rho.to_vec(),
             vec![1.0, 2.0, 30.0, 31.0, 32.0, 50.0, 70.0, 4.0]
@@ -4691,9 +4482,9 @@ mod tests {
             vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 50.0, 70.0]
         );
         let round_trip = with_pi_and_rho.with_vec(&with_pi_and_rho.to_vec());
-        assert_eq!(round_trip.pi, vec![50.0]);
-        assert_eq!(round_trip.rho, vec![70.0]);
-        assert_eq!(round_trip.residual, vec![4.0]);
+        assert_eq!(round_trip.pi(), vec![50.0]);
+        assert_eq!(round_trip.rho(), vec![70.0]);
+        assert_eq!(round_trip.residual(), vec![4.0]);
         assert!(
             (joint_dot(&with_pi_and_rho, &with_pi_and_rho) - joint_norm(&with_pi_and_rho).powi(2))
                 .abs()
@@ -4701,10 +4492,7 @@ mod tests {
         );
 
         // Issue #175: `weights` is always appended last, in both orders, with no interleaving.
-        let with_weights = JointCoordinates {
-            weights: vec![60.0],
-            ..coordinates.clone()
-        };
+        let with_weights = blocks(Vec::new(), Vec::new(), vec![60.0]);
         assert_eq!(
             with_weights.to_vec(),
             vec![1.0, 2.0, 30.0, 31.0, 32.0, 4.0, 60.0]
@@ -4714,8 +4502,8 @@ mod tests {
             vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 60.0]
         );
         let weights_round_trip = with_weights.with_vec(&with_weights.to_vec());
-        assert_eq!(weights_round_trip.weights, vec![60.0]);
-        assert_eq!(weights_round_trip.pi, Vec::<f64>::new());
+        assert_eq!(weights_round_trip.weights(), vec![60.0]);
+        assert_eq!(weights_round_trip.pi(), Vec::<f64>::new());
     }
 
     /// `read_coordinates`/`apply_coordinates` round-trip the occasion-level covariance through its
@@ -4730,10 +4518,10 @@ mod tests {
         .compile()
         .unwrap();
         let plain = read_coordinates(&eta_only).unwrap();
-        assert!(plain.pi.is_empty());
+        assert!(plain.pi().is_empty());
         assert_eq!(
             plain.to_vec().len(),
-            plain.fixed.len() + plain.omega.len() + plain.residual.len()
+            plain.fixed().len() + plain.omega().len() + plain.residual().len()
         );
 
         let iov = load_model_package(include_bytes!(
@@ -4746,7 +4534,7 @@ mod tests {
         let block = iov.occasion_block.as_ref().unwrap();
         let r = block.kappa_ids.len();
         let coordinates = read_coordinates(&iov).unwrap();
-        assert_eq!(coordinates.pi.len(), r * (r + 1) / 2);
+        assert_eq!(coordinates.pi().len(), r * (r + 1) / 2);
         let applied = apply_coordinates(&iov, &coordinates).unwrap();
         let applied_pi = &applied.occasion_block.as_ref().unwrap().pi;
         for (row, expected) in applied_pi.iter().zip(&block.pi) {
@@ -4756,7 +4544,7 @@ mod tests {
         }
         // Moving the Pi coordinates moves Pi and nothing else.
         let mut moved = coordinates.clone();
-        moved.pi[0] += 0.3;
+        moved.block_mut(ParameterBlockKind::Pi)[0] += 0.3;
         let applied = apply_coordinates(&iov, &moved).unwrap();
         let moved_pi = &applied.occasion_block.as_ref().unwrap().pi;
         assert!((moved_pi[0][0] - block.pi[0][0] * (0.6_f64).exp()).abs() < 1e-9);
@@ -4784,7 +4572,7 @@ mod tests {
         .compile()
         .unwrap();
         let plain = read_coordinates(&iov).unwrap();
-        assert!(plain.rho.is_empty());
+        assert!(plain.rho().is_empty());
 
         let mut value = serde_json::to_value(&iov.model).unwrap();
         value["random_effects"]
@@ -4805,7 +4593,7 @@ mod tests {
         let period_block = period_plan.period_block.as_ref().unwrap();
         let u = period_block.kappa_ids.len();
         let coordinates = read_coordinates(&period_plan).unwrap();
-        assert_eq!(coordinates.rho.len(), u * (u + 1) / 2);
+        assert_eq!(coordinates.rho().len(), u * (u + 1) / 2);
         let applied = apply_coordinates(&period_plan, &coordinates).unwrap();
         let applied_rho = &applied.period_block.as_ref().unwrap().rho;
         for (row, expected) in applied_rho.iter().zip(&period_block.rho) {
@@ -4815,7 +4603,7 @@ mod tests {
         }
         // Moving the Rho coordinates moves Rho and nothing else.
         let mut moved = coordinates.clone();
-        moved.rho[0] += 0.3;
+        moved.block_mut(ParameterBlockKind::Rho)[0] += 0.3;
         let applied = apply_coordinates(&period_plan, &moved).unwrap();
         let moved_rho = &applied.period_block.as_ref().unwrap().rho;
         assert!((moved_rho[0][0] - period_block.rho[0][0] * (0.6_f64).exp()).abs() < 1e-9);
@@ -4873,9 +4661,9 @@ mod tests {
         assert_eq!(held_plan.rho_free_dimension(), 1);
 
         let coordinates = read_coordinates(&held_plan).unwrap();
-        assert_eq!(coordinates.rho.len(), 1);
+        assert_eq!(coordinates.rho().len(), 1);
         let mut moved = coordinates.clone();
-        moved.rho[0] += 0.3;
+        moved.block_mut(ParameterBlockKind::Rho)[0] += 0.3;
         let applied = apply_coordinates(&held_plan, &moved).unwrap();
         let applied_rho = &applied.period_block.as_ref().unwrap().rho;
         let declared_rho = &held_plan.period_block.as_ref().unwrap().rho;

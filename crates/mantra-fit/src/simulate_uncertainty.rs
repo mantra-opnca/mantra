@@ -11,6 +11,7 @@ use crate::uncertainty::{
 };
 use crate::{
     apply_coordinates, block_diagonal_curvature, read_coordinates, Block, JointCoordinates,
+    ParameterBlockKind,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
@@ -408,32 +409,28 @@ fn sample_parameter_draw(
     residual_curvature: &[f64],
     rng: &mut KeyedRng,
 ) -> Result<JointCoordinates> {
-    let z_fixed = rng.sample_standard_normal_vector(base.fixed.len());
+    let z_fixed = rng.sample_standard_normal_vector(base.fixed().len());
     let delta_fixed =
         solve_cholesky_transpose_back_substitution(fixed_effect_cholesky_lower, &z_fixed)?;
     let fixed = base
-        .fixed
+        .fixed()
         .iter()
         .zip(&delta_fixed)
         .map(|(b, d)| b + d)
         .collect();
-    let omega = sample_diagonal_block(&base.omega, omega_curvature, rng)?;
-    let residual = sample_diagonal_block(&base.residual, residual_curvature, rng)?;
+    let omega = sample_diagonal_block(base.omega(), omega_curvature, rng)?;
+    let residual = sample_diagonal_block(base.residual(), residual_curvature, rng)?;
     debug_assert!(
-        base.pi.is_empty() && base.rho.is_empty() && base.sigma_group.is_empty(),
+        base.pi().is_empty() && base.rho().is_empty() && base.sigma_group().is_empty(),
         "uncertainty simulation rejects occasion/period/group blocks"
     );
-    Ok(JointCoordinates {
-        fixed,
-        omega,
-        pi: Vec::new(),
-        rho: Vec::new(),
-        sigma_group: Vec::new(),
-        residual,
-        // Issue #175: uncertainty-aware simulation for a population_mixture model is a deferred
-        // follow-up, not this session's scope — unreachable with a nonempty weights block today.
-        weights: Vec::new(),
-    })
+    // Issue #175: uncertainty-aware simulation for a population_mixture model is a deferred
+    // follow-up, not this session's scope — unreachable with a nonempty weights block today.
+    JointCoordinates::from_blocks(vec![
+        (ParameterBlockKind::Fixed, fixed),
+        (ParameterBlockKind::Omega, omega),
+        (ParameterBlockKind::Residual, residual),
+    ])
 }
 
 fn checked_positive_curvature(curvature: Vec<f64>, block_label: &str) -> Result<Vec<f64>> {
@@ -613,15 +610,12 @@ mod tests {
         let lower = cholesky(&hessian).unwrap();
         let expected_inverse = [[3.0 / 11.0, -1.0 / 11.0], [-1.0 / 11.0, 4.0 / 11.0]];
 
-        let base = JointCoordinates {
-            fixed: vec![0.0, 0.0],
-            omega: vec![0.0],
-            pi: Vec::new(),
-            rho: Vec::new(),
-            sigma_group: Vec::new(),
-            residual: vec![0.0],
-            weights: Vec::new(),
-        };
+        let base = JointCoordinates::from_blocks(vec![
+            (ParameterBlockKind::Fixed, vec![0.0, 0.0]),
+            (ParameterBlockKind::Omega, vec![0.0]),
+            (ParameterBlockKind::Residual, vec![0.0]),
+        ])
+        .unwrap();
         let omega_curvature = vec![5.0];
         let residual_curvature = vec![2.0];
 
@@ -640,13 +634,13 @@ mod tests {
                 &mut rng,
             )
             .unwrap();
-            sum[0] += draw.fixed[0];
-            sum[1] += draw.fixed[1];
-            cov[0][0] += draw.fixed[0] * draw.fixed[0];
-            cov[0][1] += draw.fixed[0] * draw.fixed[1];
-            cov[1][1] += draw.fixed[1] * draw.fixed[1];
-            omega_sum_sq += draw.omega[0] * draw.omega[0];
-            residual_sum_sq += draw.residual[0] * draw.residual[0];
+            sum[0] += draw.fixed()[0];
+            sum[1] += draw.fixed()[1];
+            cov[0][0] += draw.fixed()[0] * draw.fixed()[0];
+            cov[0][1] += draw.fixed()[0] * draw.fixed()[1];
+            cov[1][1] += draw.fixed()[1] * draw.fixed()[1];
+            omega_sum_sq += draw.omega()[0] * draw.omega()[0];
+            residual_sum_sq += draw.residual()[0] * draw.residual()[0];
         }
         let mean = [sum[0] / n as f64, sum[1] / n as f64];
         let s00 = cov[0][0] / n as f64 - mean[0] * mean[0];
