@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `e2c40cbb2b` against dirty working tree on `e2c40cbb2b`: **255 of 255 cases byte-identical**.
+Baseline `ef6921f2ec` against dirty working tree on `ef6921f2ec`: **255 of 255 cases byte-identical**.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|

@@ -726,3 +726,9 @@ fn assemble_group_chain_metric_dense(
     }
     values
 }
+
+crate::uncertainty_pipeline::impl_descriptor_view!(GroupChainNaturalParameterDescriptor);
+crate::uncertainty_pipeline::impl_metric_field_adapter!(
+    GroupChainMetricField<'_>,
+    GroupChainNaturalParameterDescriptor
+);

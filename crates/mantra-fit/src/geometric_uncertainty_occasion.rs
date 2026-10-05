@@ -760,6 +760,12 @@ fn assemble_occasion_metric_dense(blocks: &OccasionExpectedInformationBlocks) ->
     values
 }
 
+crate::uncertainty_pipeline::impl_descriptor_view!(OccasionNaturalParameterDescriptor);
+crate::uncertainty_pipeline::impl_metric_field_adapter!(
+    OccasionMetricField<'_>,
+    OccasionNaturalParameterDescriptor
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

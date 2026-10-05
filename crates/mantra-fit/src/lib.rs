@@ -28,6 +28,7 @@ pub mod intrinsic_hessian;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;
+mod metric_assembly;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
 mod rbfgs;
@@ -39,6 +40,7 @@ mod simulate_uncertainty;
 pub mod sir;
 mod trust_region;
 pub mod uncertainty;
+mod uncertainty_pipeline;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use catalog::{

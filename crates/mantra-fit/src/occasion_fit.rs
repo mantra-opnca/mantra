@@ -43,10 +43,11 @@ use mantra_information::{
     OccasionPopulationClosure,
 };
 use mantra_manifolds::MatrixFreeOperator;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
+use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::rtr::DenseHessianAction;
 use crate::trust_region::{run_trust_region, PlateauRule, TrustRegionProblem};
 use crate::{
@@ -135,55 +136,19 @@ fn assemble_occasion_metric(
             blocks.residual,
         )
     };
-    let (p, o, k, u, r) = (
-        fixed_block.len(),
-        omega_block.len(),
-        pi_block.len(),
-        rho_block.len(),
-        residual_block.len(),
-    );
-    let d = p + o + k + u + r;
-    let mut g = vec![vec![0.0; d]; d];
-    for i in 0..p {
-        for j in 0..p {
-            g[i][j] = fixed_block[i][j];
-        }
-    }
-    for i in 0..o {
-        for j in 0..o {
-            g[p + i][p + j] = omega_block[i][j];
-        }
-    }
-    for i in 0..k {
-        for j in 0..k {
-            g[p + o + i][p + o + j] = pi_block[i][j];
-        }
-    }
-    for i in 0..u {
-        for j in 0..u {
-            g[p + o + k + i][p + o + k + j] = rho_block[i][j];
-        }
-    }
-    for i in 0..r {
-        for j in 0..r {
-            g[p + o + k + u + i][p + o + k + u + j] = residual_block[i][j];
-        }
-    }
-
-    let mut ridge = config.metric_ridge;
-    for _ in 0..5 {
-        let mut g_reg = g.clone();
-        for i in 0..d {
-            g_reg[i][i] += ridge * g_reg[i][i].abs().max(1.0);
-        }
-        if let Ok(lower) = cholesky(&g_reg) {
-            return Ok((g_reg, lower));
-        }
-        ridge *= 10.0;
-    }
-    Err(MantraError::Numerical(
-        "failed to Cholesky factorize the occasion-aware Riemannian metric tensor".into(),
-    ))
+    // Chart order `[fixed; omega; pi; rho; residual]`, cross blocks dropped.
+    let g = place_blocks(&[
+        fixed_block,
+        omega_block,
+        pi_block,
+        rho_block,
+        residual_block,
+    ]);
+    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge)).ok_or_else(|| {
+        MantraError::Numerical(
+            "failed to Cholesky factorize the occasion-aware Riemannian metric tensor".into(),
+        )
+    })
 }
 
 /// How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's

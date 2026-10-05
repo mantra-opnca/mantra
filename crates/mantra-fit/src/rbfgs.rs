@@ -18,10 +18,11 @@ use mantra_engine::{
     solve_cholesky, solve_cholesky_transpose_back_substitution, PopulationEvaluation,
     SubjectModeCache,
 };
-use mantra_model::{cholesky, EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
+use crate::metric_assembly::{place_blocks, ridge_cholesky, RidgeSchedule};
 use crate::run_context::FitRunContext;
 use crate::{
     fixed_effect_metric, omega_expected_information_metric, read_coordinates,
@@ -371,51 +372,13 @@ pub(crate) fn assemble_metric(
     } else {
         Vec::new()
     };
-    let weight_dimension = weight_metric.len();
 
-    let p = fixed_metric.len();
-    let o = omega_metric.len();
-    let r = residual_metric.len();
-    let d = p + o + r + weight_dimension;
-
-    let mut g = vec![vec![0.0; d]; d];
-    for i in 0..p {
-        for j in 0..p {
-            g[i][j] = fixed_metric[i][j];
-        }
-    }
-    for i in 0..o {
-        for j in 0..o {
-            g[p + i][p + j] = omega_metric[i][j];
-        }
-    }
-    for i in 0..r {
-        for j in 0..r {
-            g[p + o + i][p + o + j] = residual_metric[i][j];
-        }
-    }
-    for i in 0..weight_dimension {
-        for j in 0..weight_dimension {
-            g[p + o + r + i][p + o + r + j] = weight_metric[i][j];
-        }
-    }
-
+    // Chart order `[fixed; omega; residual; weights]`, cross blocks dropped.
+    let g = place_blocks(&[fixed_metric, omega_metric, residual_metric, weight_metric]);
     // Ridge regularization to ensure strict positive-definiteness
-    let mut ridge = config.metric_ridge;
-    for _ in 0..5 {
-        let mut g_reg = g.clone();
-        for i in 0..d {
-            g_reg[i][i] += ridge * g_reg[i][i].abs().max(1.0);
-        }
-        if let Ok(lower) = cholesky(&g_reg) {
-            return Ok((g_reg, lower));
-        }
-        ridge *= 10.0;
-    }
-
-    Err(MantraError::Numerical(
-        "failed to Cholesky factorize Riemannian metric tensor".into(),
-    ))
+    ridge_cholesky(&g, &RidgeSchedule::fit_metric(config.metric_ridge)).ok_or_else(|| {
+        MantraError::Numerical("failed to Cholesky factorize Riemannian metric tensor".into())
+    })
 }
 
 /// Isometric vector transport from $T_{x_k}\mathcal{M}$ to $T_{x_{k+1}}\mathcal{M}$:

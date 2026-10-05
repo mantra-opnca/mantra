@@ -1,0 +1,533 @@
+//! The orchestration every geometric parameter-uncertainty report shares (issue #231): the ridge
+//! escalation that makes the selected metric a metric, its inversion to a coordinate covariance,
+//! the delta-method pushforward, the tangent draws and their dOFV assessment, and the summaries
+//! built from them.
+//!
+//! A latent structure supplies a metric field (a [`MetricFieldAdapter`]) and keeps its own
+//! request, report, qualification and provenance types, schema ids, validation and fit
+//! qualification; nothing here merges those.
+
+use crate::geometric_uncertainty::{
+    affine_draw, connection_corrected_draw, standard_normal_draws, ParameterPoint,
+};
+use crate::uncertainty::{
+    covariance_summary, d_ofv_qualification, delta_covariance, empirical_matrix_summary,
+    inverse_metric, scale_summary, validate_fit_structure, DofvQualification,
+    DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification, MatrixSummary,
+    MetricRegularizationPolicy, ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest,
+};
+use mantra_data::SegmentedPopulation;
+use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
+use mantra_model::{ExecutableModelPlan, ModelPackage, ScientificModel};
+use mantra_types::{Diagnostic, MantraError, Result, Status};
+use std::collections::BTreeMap;
+
+pub(crate) const COVARIANCE_APPROXIMATION: &str = "coordinate covariance is the inverse selected \
+metric; natural covariance is its first-order Jacobian delta-method pushforward";
+
+/// What the shared summaries read from a natural-parameter descriptor; each structure keeps its
+/// own descriptor type (they differ in the kind enum, and the eta-only one carries more).
+pub(crate) trait DescriptorView {
+    fn parameter(&self) -> &str;
+    fn lower_bound(&self) -> Option<f64>;
+    fn upper_bound(&self) -> Option<f64>;
+    fn percent_rse_meaningful(&self) -> bool;
+}
+
+macro_rules! impl_descriptor_view {
+    ($($descriptor:ty),+ $(,)?) => {$(
+        impl $crate::uncertainty_pipeline::DescriptorView for $descriptor {
+            fn parameter(&self) -> &str {
+                &self.parameter
+            }
+            fn lower_bound(&self) -> Option<f64> {
+                self.lower_bound
+            }
+            fn upper_bound(&self) -> Option<f64> {
+                self.upper_bound
+            }
+            fn percent_rse_meaningful(&self) -> bool {
+                self.percent_rse_meaningful
+            }
+        }
+    )+};
+}
+pub(crate) use impl_descriptor_view;
+
+/// A declared metric over a fitted model's coordinate chart, as the pipeline uses it.
+pub(crate) trait MetricFieldAdapter {
+    type Descriptor: Clone + DescriptorView;
+
+    fn coordinates(&self) -> Result<Vec<f64>>;
+    fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor>;
+    fn connection(&self, metric_derivative_step: f64) -> Result<LeviCivitaConnection>;
+    fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64>;
+    fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint>;
+    fn natural_parameter_descriptors(&self) -> Result<Vec<Self::Descriptor>>;
+}
+
+macro_rules! impl_metric_field_adapter {
+    ($field:ty, $descriptor:ty) => {
+        impl $crate::uncertainty_pipeline::MetricFieldAdapter for $field {
+            type Descriptor = $descriptor;
+
+            fn coordinates(&self) -> mantra_types::Result<Vec<f64>> {
+                <$field>::coordinates(self)
+            }
+            fn metric_at(
+                &self,
+                coordinates: &[f64],
+            ) -> mantra_types::Result<mantra_manifolds::MetricTensor> {
+                <$field>::metric_at(self, coordinates)
+            }
+            fn connection(
+                &self,
+                metric_derivative_step: f64,
+            ) -> mantra_types::Result<mantra_manifolds::LeviCivitaConnection> {
+                <$field>::connection(self, metric_derivative_step)
+            }
+            fn laplace_nll_at(&self, coordinates: &[f64]) -> mantra_types::Result<f64> {
+                <$field>::laplace_nll_at(self, coordinates)
+            }
+            fn parameter_point_at(
+                &self,
+                coordinates: &[f64],
+            ) -> mantra_types::Result<$crate::geometric_uncertainty::ParameterPoint> {
+                <$field>::parameter_point_at(self, coordinates)
+            }
+            fn natural_parameter_descriptors(&self) -> mantra_types::Result<Vec<$descriptor>> {
+                <$field>::natural_parameter_descriptors(self)
+            }
+        }
+    };
+}
+pub(crate) use impl_metric_field_adapter;
+
+/// Builds the field at the declared relative ridge and escalates it until the metric at the
+/// fitted point is a metric. The field is rebuilt for each attempt (the ridge is part of what it
+/// declares); the ridge that succeeded is returned and reported.
+pub(crate) fn escalate_ridge<F: MetricFieldAdapter>(
+    regularization: &MetricRegularizationPolicy,
+    mut build: impl FnMut(f64) -> Result<F>,
+) -> Result<(F, MetricTensor, f64)> {
+    let mut ridge = regularization.initial_relative_ridge;
+    let mut last_error = None;
+    for _ in 0..regularization.maximum_attempts {
+        let field = build(ridge)?;
+        match field.metric_at(&field.coordinates()?) {
+            Ok(metric) => return Ok((field, metric, ridge)),
+            Err(error) => last_error = Some(error),
+        }
+        ridge *= regularization.multiplier;
+    }
+    Err(last_error.unwrap_or_else(|| {
+        MantraError::Numerical("declared metric regularization attempts were exhausted".into())
+    }))
+}
+
+/// Recompiles a fitted model that carries no held declaration (every structured fitter rejects
+/// one explicitly, so its result has none to re-apply): validates the package and that the fit
+/// has its structure, and returns the source and fitted semantic hashes with the fitted plan.
+///
+/// Issue #60, Stage 2: the recompiled plan needs its own classify-then-bind pass for
+/// series-backed covariates, a provable no-op for every model that reads no covariate.
+pub(crate) fn compile_unheld_fit(
+    package: &ModelPackage,
+    fitted: &ScientificModel,
+    population: &SegmentedPopulation,
+) -> Result<(String, String, ExecutableModelPlan)> {
+    package.validate()?;
+    validate_fit_structure(&package.scientific_model, fitted, None)?;
+
+    let source_model_hash = package.semantic_hash()?;
+    let mut fitted_package = package.clone();
+    fitted_package.scientific_model = fitted.clone();
+    let fitted_model_hash = fitted_package.semantic_hash()?;
+    let model = fitted_package.compile()?;
+    let model =
+        mantra_engine::covariates::bind_series_backed_covariates(model, &population.declarations)?;
+    Ok((source_model_hash, fitted_model_hash, model))
+}
+
+/// The tangent draws of one report and what their objectives showed.
+pub(crate) struct DrawPhase {
+    pub(crate) draws: Vec<UncertaintyDraw>,
+    pub(crate) successful_points: Vec<ParameterPoint>,
+    d_ofv_values: Vec<f64>,
+    below_fitted_objective: usize,
+}
+
+/// Draws from the tangent Gaussian of `metric` at `coordinates` (affine or connection-corrected),
+/// maps every draw to a parameter point and, when dOFV is assessed, evaluates its objective
+/// against the fitted one. A draw that cannot be mapped or evaluated is kept as a failed draw.
+pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
+    field: &F,
+    metric: &MetricTensor,
+    coordinates: &[f64],
+    draw_request: Option<&UncertaintyDrawRequest>,
+    assess_d_ofv: bool,
+) -> Result<DrawPhase> {
+    let base_objective = assess_d_ofv
+        .then(|| field.laplace_nll_at(coordinates))
+        .transpose()?;
+    let connection = match draw_request.map(|draws| draws.construction) {
+        Some(DrawConstruction::ConnectionAware) => {
+            Some(field.connection(draw_request.unwrap().metric_derivative_step)?)
+        }
+        _ => None,
+    };
+    let normals = draw_request.map_or_else(Vec::new, |draws| {
+        standard_normal_draws(draws.seed, draws.count, coordinates.len())
+    });
+    let mut draws = Vec::with_capacity(normals.len());
+    let mut successful_points = Vec::new();
+    let mut d_ofv_values = Vec::new();
+    let mut below_fitted_objective = 0;
+    for (index, normal) in normals.into_iter().enumerate() {
+        let construction = draw_request.unwrap().construction;
+        let outcome = match (construction, &connection) {
+            (DrawConstruction::Affine, _) => affine_draw(coordinates, metric, &normal, 1.0),
+            (DrawConstruction::ConnectionAware, Some(connection)) => {
+                connection_corrected_draw(coordinates, metric, connection, &normal, 1.0)
+            }
+            (DrawConstruction::ConnectionAware, None) => unreachable!(),
+            (DrawConstruction::SamplingImportanceResampling, _) => {
+                unreachable!("rejected by request validation")
+            }
+        }
+        .and_then(|draw_coordinates| {
+            let point = field.parameter_point_at(&draw_coordinates)?;
+            let objective = assess_d_ofv
+                .then(|| field.laplace_nll_at(&draw_coordinates))
+                .transpose()?;
+            Ok((point, objective))
+        });
+        match outcome {
+            Ok((point, objective)) => {
+                let delta = objective
+                    .zip(base_objective)
+                    .map(|(value, base)| value - base);
+                if let Some(delta) = delta {
+                    below_fitted_objective += usize::from(delta < -1e-8);
+                    d_ofv_values.push(2.0 * delta);
+                }
+                draws.push(UncertaintyDraw {
+                    draw: index,
+                    status: Status::Ok,
+                    standard_normal: normal,
+                    coordinates: Some(point.coordinates.clone()),
+                    natural_values: Some(point.natural_values.clone()),
+                    objective,
+                    delta_objective: delta,
+                    d_ofv: delta.map(|value| 2.0 * value),
+                    error: None,
+                });
+                successful_points.push(point);
+            }
+            Err(error) => draws.push(UncertaintyDraw {
+                draw: index,
+                status: Status::Failed,
+                standard_normal: normal,
+                coordinates: None,
+                natural_values: None,
+                objective: None,
+                delta_objective: None,
+                d_ofv: None,
+                error: Some(error.to_string()),
+            }),
+        }
+    }
+    Ok(DrawPhase {
+        draws,
+        successful_points,
+        d_ofv_values,
+        below_fitted_objective,
+    })
+}
+
+impl DrawPhase {
+    pub(crate) fn counts(&self, draw_request: Option<&UncertaintyDrawRequest>) -> DrawCounts {
+        let requested = draw_request.map_or(0, |draws| draws.count);
+        DrawCounts {
+            requested,
+            evaluated: requested,
+            successful: self.successful_points.len(),
+            failed: requested - self.successful_points.len(),
+        }
+    }
+
+    pub(crate) fn coordinate_rows(&self) -> Vec<Vec<f64>> {
+        self.successful_points
+            .iter()
+            .map(|point| point.coordinates.clone())
+            .collect()
+    }
+
+    pub(crate) fn natural_rows(&self) -> Vec<Vec<f64>> {
+        self.successful_points
+            .iter()
+            .map(|point| point.natural_values.clone())
+            .collect()
+    }
+
+    pub(crate) fn d_ofv_qualification(
+        &self,
+        policy: Option<&DofvQualificationPolicy>,
+        dimension: usize,
+    ) -> Option<DofvQualification> {
+        policy.map(|policy| {
+            d_ofv_qualification(
+                &self.d_ofv_values,
+                dimension,
+                policy,
+                self.below_fitted_objective,
+            )
+        })
+    }
+}
+
+pub(crate) fn draw_qualification(
+    counts: &DrawCounts,
+    draw_request: Option<&UncertaintyDrawRequest>,
+) -> Option<DrawQualification> {
+    draw_request.map(|draw_request| {
+        let failure_fraction = counts.failed as f64 / counts.requested as f64;
+        DrawQualification {
+            failure_fraction,
+            maximum_failure_fraction: draw_request.maximum_failure_fraction,
+            failure_fraction_adequate: failure_fraction <= draw_request.maximum_failure_fraction,
+        }
+    })
+}
+
+/// A report is qualified when its fit is and every enabled draw and dOFV condition holds.
+pub(crate) fn qualified(
+    fit_qualified: bool,
+    draws: Option<&DrawQualification>,
+    d_ofv: Option<&DofvQualification>,
+) -> bool {
+    fit_qualified
+        && draws.is_none_or(|draws| draws.failure_fraction_adequate)
+        && d_ofv.is_none_or(|d_ofv| d_ofv.cdf_adequate && d_ofv.below_fitted_objective == 0)
+}
+
+/// The warning a report that is not qualified carries.
+pub(crate) fn unqualified_diagnostics(
+    qualified: bool,
+    code: &str,
+    message: &str,
+) -> Vec<Diagnostic> {
+    if qualified {
+        return Vec::new();
+    }
+    vec![Diagnostic {
+        code: code.into(),
+        status: Status::Warning,
+        message: message.into(),
+        context: BTreeMap::new(),
+    }]
+}
+
+pub(crate) fn draw_approximation(draw_request: Option<&UncertaintyDrawRequest>) -> Option<String> {
+    draw_request.map(|draws| {
+        match draws.construction {
+            DrawConstruction::Affine => "tangent Gaussian with affine coordinate retraction",
+            DrawConstruction::ConnectionAware => {
+                "second-order Levi-Civita connection correction to the tangent Gaussian; not a \
+                 Riemannian normal distribution"
+            }
+            DrawConstruction::SamplingImportanceResampling => {
+                unreachable!("rejected by request validation")
+            }
+        }
+        .into()
+    })
+}
+
+pub(crate) fn sampling_stream(draw_request: Option<&UncertaintyDrawRequest>) -> Option<String> {
+    draw_request.map(|_| "KeyedRng(seed, draw, __population__, tangent_standard_normal)".into())
+}
+
+pub(crate) fn d_ofv_assessment(enabled: bool) -> String {
+    if enabled {
+        "enabled: every successful draw is evaluated under LaplaceContinuous and compared with \
+         the fitted objective"
+            .into()
+    } else {
+        "disabled: no per-draw LaplaceContinuous objective evaluations".into()
+    }
+}
+
+/// The four matrix summaries of a report: the analytic coordinate and natural covariances, and
+/// the empirical ones of the successful draws when draws were requested.
+pub(crate) struct MatrixSummaries {
+    pub(crate) coordinate: MatrixSummary,
+    pub(crate) natural: MatrixSummary,
+    pub(crate) draw_coordinate: Option<MatrixSummary>,
+    pub(crate) draw_natural: Option<MatrixSummary>,
+}
+
+pub(crate) fn matrix_summaries(
+    coordinate_names: Vec<String>,
+    natural_names: Vec<String>,
+    coordinate_covariance: Vec<Vec<f64>>,
+    natural_covariance: Vec<Vec<f64>>,
+    draws: &DrawPhase,
+    draws_requested: bool,
+) -> MatrixSummaries {
+    let coordinate_rows = draws.coordinate_rows();
+    let natural_rows = draws.natural_rows();
+    MatrixSummaries {
+        coordinate: covariance_summary(
+            coordinate_names.clone(),
+            "inverse selected metric in the declared coordinate chart",
+            coordinate_covariance,
+        ),
+        natural: covariance_summary(
+            natural_names.clone(),
+            "first-order Jacobian delta-method pushforward of inverse selected metric",
+            natural_covariance,
+        ),
+        draw_coordinate: draws_requested
+            .then(|| empirical_matrix_summary(coordinate_names, &coordinate_rows)),
+        draw_natural: draws_requested
+            .then(|| empirical_matrix_summary(natural_names, &natural_rows)),
+    }
+}
+
+/// Everything a report on a square chart (one natural parameter per coordinate) computes between
+/// its metric and its own report type.
+pub(crate) struct UncertaintyRun<D> {
+    pub(crate) fitted_point: ParameterPoint,
+    pub(crate) parameters: Vec<D>,
+    pub(crate) parameter_names: Vec<String>,
+    pub(crate) coordinate_covariance: Vec<Vec<f64>>,
+    pub(crate) natural_covariance: Vec<Vec<f64>>,
+    pub(crate) draws: DrawPhase,
+    pub(crate) counts: DrawCounts,
+    pub(crate) draw_qualification: Option<DrawQualification>,
+    pub(crate) d_ofv: Option<DofvQualification>,
+}
+
+pub(crate) fn run_uncertainty<F: MetricFieldAdapter>(
+    field: &F,
+    metric: &MetricTensor,
+    draw_request: Option<&UncertaintyDrawRequest>,
+    d_ofv_policy: Option<&DofvQualificationPolicy>,
+) -> Result<UncertaintyRun<F::Descriptor>> {
+    let coordinates = field.coordinates()?;
+    let fitted_point = field.parameter_point_at(&coordinates)?;
+    let parameters = field.natural_parameter_descriptors()?;
+    let parameter_names = parameters
+        .iter()
+        .map(|descriptor| descriptor.parameter().to_owned())
+        .collect::<Vec<_>>();
+    let coordinate_covariance = inverse_metric(metric)?;
+    let natural_covariance =
+        delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
+    let draws = simulate_draws(
+        field,
+        metric,
+        &coordinates,
+        draw_request,
+        d_ofv_policy.is_some(),
+    )?;
+    let counts = draws.counts(draw_request);
+    let draw_qualification = draw_qualification(&counts, draw_request);
+    let d_ofv = draws.d_ofv_qualification(d_ofv_policy, coordinates.len());
+    Ok(UncertaintyRun {
+        fitted_point,
+        parameters,
+        parameter_names,
+        coordinate_covariance,
+        natural_covariance,
+        draws,
+        counts,
+        draw_qualification,
+        d_ofv,
+    })
+}
+
+/// One parameter's summary on a square chart: its descriptor, the coordinate-scale and
+/// natural-scale summaries, and the relative standard error where the natural scale is a ratio
+/// scale.
+pub(crate) struct SquareSummary<D> {
+    pub(crate) descriptor: D,
+    pub(crate) coordinate: ScaleSummary,
+    pub(crate) natural: ScaleSummary,
+    pub(crate) relative_standard_error_percent: Option<f64>,
+    pub(crate) relative_standard_error_status: String,
+}
+
+impl<D: Clone + DescriptorView> UncertaintyRun<D> {
+    pub(crate) fn qualified(&self, fit_qualified: bool) -> bool {
+        qualified(
+            fit_qualified,
+            self.draw_qualification.as_ref(),
+            self.d_ofv.as_ref(),
+        )
+    }
+
+    /// Per-parameter summaries for a chart whose k-th natural parameter is a function of its
+    /// k-th coordinate alone in count (a square Jacobian), which every structure but the
+    /// eta-only one (held parameters, covariance replication) has.
+    pub(crate) fn square_summaries(
+        &self,
+        draw_request: Option<&UncertaintyDrawRequest>,
+    ) -> Vec<SquareSummary<D>> {
+        let successful_points = &self.draws.successful_points;
+        let fitted_point = &self.fitted_point;
+        self.parameters
+            .iter()
+            .enumerate()
+            .map(|(index, descriptor)| {
+                let coordinate_values = successful_points
+                    .iter()
+                    .map(|point| point.coordinates[index])
+                    .collect::<Vec<_>>();
+                let natural_values = successful_points
+                    .iter()
+                    .map(|point| point.natural_values[index])
+                    .collect::<Vec<_>>();
+                let probabilities =
+                    draw_request.map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
+                let coordinate = scale_summary(
+                    &coordinate_values,
+                    fitted_point.coordinates[index],
+                    self.coordinate_covariance[index][index],
+                    probabilities,
+                    None,
+                    None,
+                );
+                let natural = scale_summary(
+                    &natural_values,
+                    fitted_point.natural_values[index],
+                    self.natural_covariance[index][index],
+                    probabilities,
+                    descriptor.lower_bound(),
+                    descriptor.upper_bound(),
+                );
+                let relative_standard_error_percent = descriptor
+                    .percent_rse_meaningful()
+                    .then(|| {
+                        natural
+                            .standard_deviation
+                            .map(|sd| 100.0 * sd / fitted_point.natural_values[index].abs())
+                    })
+                    .flatten()
+                    .filter(|value| value.is_finite());
+                SquareSummary {
+                    descriptor: descriptor.clone(),
+                    coordinate,
+                    natural,
+                    relative_standard_error_percent,
+                    relative_standard_error_status: if relative_standard_error_percent.is_some() {
+                        "reported_for_natural_ratio_scale".into()
+                    } else {
+                        "omitted_for_non_ratio_coupled_or_undefined_quantity".into()
+                    },
+                }
+            })
+            .collect()
+    }
+}

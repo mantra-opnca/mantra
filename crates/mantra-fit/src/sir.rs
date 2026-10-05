@@ -27,20 +27,20 @@ use crate::geometric_uncertainty::{
     ExperimentalMetricProvenance, NaturalParameterKind, ParameterDerivation, ParameterPoint,
     PopulationMetricField,
 };
+use crate::metric_assembly::{ridge_cholesky, RidgeSchedule};
 use crate::uncertainty::{
     build_parameter_summaries, chi_square_cdf, compile_fitted_plan, d_ofv_qualification,
     delta_covariance, empirical_matrix_summary, empirical_quantile, inverse_metric,
     regularized_field_and_metric_for, DofvQualification, DofvQualificationPolicy, DrawConstruction,
-    DrawCounts, DrawQualification, FitQualification, MetricOperator, MetricRegularizationPolicy,
-    MetricReport, ParameterChart, ParameterUncertaintyReport, ParameterUncertaintyRequest,
-    UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider,
-    UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
-    PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+    DrawCounts, DrawQualification, MetricOperator, MetricRegularizationPolicy, MetricReport,
+    ParameterChart, ParameterUncertaintyReport, ParameterUncertaintyRequest, UncertaintyDraw,
+    UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider, UncertaintyQualification,
+    PARAMETER_UNCERTAINTY_REPORT_SCHEMA, PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
 use mantra_manifolds::MetricTensor;
-use mantra_model::{cholesky, ModelPackage, RuntimePolicy};
+use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -640,20 +640,22 @@ fn identity_transforms(dimension: usize) -> Vec<BoxCoxTransform> {
 type Matrix = Vec<Vec<f64>>;
 
 fn stabilized_cholesky(covariance: &[Vec<f64>]) -> Result<(Matrix, Matrix)> {
-    let mut ridge = 0.0;
-    for attempt in 0..14 {
-        let mut candidate = covariance.to_vec();
-        for (i, row) in candidate.iter_mut().enumerate() {
-            row[i] += ridge * row[i].abs().max(f64::MIN_POSITIVE);
-        }
-        if let Ok(lower) = cholesky(&candidate) {
-            return Ok((lower, candidate));
-        }
-        ridge = if attempt == 0 { 1e-10 } else { ridge * 10.0 };
-    }
-    Err(MantraError::Numerical(
-        "SIR proposal covariance is not positive definite under the declared ridge sequence".into(),
-    ))
+    // Unregularized first, then 1e-10 and ten times more on each retry up to 1e2.
+    let schedule = RidgeSchedule {
+        initial: 0.0,
+        second: Some(1e-10),
+        multiplier: 10.0,
+        attempts: 14,
+        floor: f64::MIN_POSITIVE,
+    };
+    ridge_cholesky(covariance, &schedule)
+        .map(|(candidate, lower)| (lower, candidate))
+        .ok_or_else(|| {
+            MantraError::Numerical(
+                "SIR proposal covariance is not positive definite under the declared ridge sequence"
+                    .into(),
+            )
+        })
 }
 
 fn scale_covariance(covariance: &[Vec<f64>], factor: f64) -> Vec<Vec<f64>> {
@@ -1469,18 +1471,7 @@ pub fn estimate_sir_uncertainty(
         empirical_matrix_summary(coordinate_names.clone(), &coordinate_rows);
     let empirical_natural = empirical_matrix_summary(parameter_names.clone(), &natural_rows);
 
-    let fit_qualification = FitQualification {
-        converged: fit.converged,
-        total_subjects: population.subjects.len(),
-        evaluated_subjects: fit.population_evaluation.evaluated_subjects,
-        failed_subjects: fit.population_evaluation.failed_subjects,
-        all_subjects_evaluated: fit.population_evaluation.evaluated_subjects
-            == population.subjects.len(),
-        no_subject_failures: fit.population_evaluation.failed_subjects == 0,
-        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
-        failures: fit.population_evaluation.failures.clone(),
-        boundary_diagnostics: fit.boundary_diagnostics.clone(),
-    };
+    let fit_qualification = crate::uncertainty::fit_qualification(fit, population);
     let failure_fraction = candidate_counts.evaluation_failure_fraction;
     let draw_qualification = DrawQualification {
         failure_fraction,

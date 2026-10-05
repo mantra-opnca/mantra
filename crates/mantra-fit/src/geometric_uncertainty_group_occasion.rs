@@ -882,6 +882,12 @@ fn assemble_group_occasion_metric_dense(
     values
 }
 
+crate::uncertainty_pipeline::impl_descriptor_view!(GroupOccasionNaturalParameterDescriptor);
+crate::uncertainty_pipeline::impl_metric_field_adapter!(
+    GroupOccasionMetricField<'_>,
+    GroupOccasionNaturalParameterDescriptor
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

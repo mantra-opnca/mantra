@@ -7,9 +7,12 @@
 //! regions.
 
 use crate::geometric_uncertainty::{
-    affine_draw, connection_corrected_draw, standard_normal_draws, ExperimentalMetricKind,
-    ExperimentalMetricProvenance, NaturalParameterDescriptor, ParameterDerivation, ParameterPoint,
-    PopulationMetricField,
+    ExperimentalMetricKind, ExperimentalMetricProvenance, NaturalParameterDescriptor,
+    ParameterDerivation, ParameterPoint, PopulationMetricField,
+};
+use crate::uncertainty_pipeline::{
+    d_ofv_assessment, draw_approximation, draw_qualification, escalate_ridge, matrix_summaries,
+    qualified, sampling_stream, simulate_draws, unqualified_diagnostics, COVARIANCE_APPROXIMATION,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
@@ -19,7 +22,6 @@ use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 pub const PARAMETER_UNCERTAINTY_REQUEST_SCHEMA: &str =
     "mantra.parameter-uncertainty-request/v1alpha1";
@@ -572,26 +574,16 @@ pub(crate) fn regularized_field_and_metric_for<'a>(
     finite_difference_step: f64,
     regularization: &MetricRegularizationPolicy,
 ) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
-    let mut ridge = regularization.initial_relative_ridge;
-    let mut last_error = None;
-    for _ in 0..regularization.maximum_attempts {
-        let field = PopulationMetricField::new(
+    escalate_ridge(regularization, |ridge| {
+        PopulationMetricField::new(
             model,
             population,
             policy,
             kind,
             finite_difference_step,
             ridge,
-        )?;
-        match field.metric_at(&field.coordinates()?) {
-            Ok(metric) => return Ok((field, metric, ridge)),
-            Err(error) => last_error = Some(error),
-        }
-        ridge *= regularization.multiplier;
-    }
-    Err(last_error.unwrap_or_else(|| {
-        MantraError::Numerical("declared metric regularization attempts were exhausted".into())
-    }))
+        )
+    })
 }
 
 pub(crate) fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
@@ -1034,6 +1026,26 @@ pub(crate) fn build_parameter_summaries(
         .collect()
 }
 
+/// How far the fit an eta-only report is built on can be relied on: convergence, every subject
+/// evaluated, no failures, no boundary diagnostics.
+pub(crate) fn fit_qualification(
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+) -> FitQualification {
+    FitQualification {
+        converged: fit.converged,
+        total_subjects: population.subjects.len(),
+        evaluated_subjects: fit.population_evaluation.evaluated_subjects,
+        failed_subjects: fit.population_evaluation.failed_subjects,
+        all_subjects_evaluated: fit.population_evaluation.evaluated_subjects
+            == population.subjects.len(),
+        no_subject_failures: fit.population_evaluation.failed_subjects == 0,
+        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
+        failures: fit.population_evaluation.failures.clone(),
+        boundary_diagnostics: fit.boundary_diagnostics.clone(),
+    }
+}
+
 pub fn estimate_parameter_uncertainty(
     package: &ModelPackage,
     fit: &FitResult,
@@ -1063,80 +1075,14 @@ pub fn estimate_parameter_uncertainty(
     let coordinate_covariance = inverse_metric(&metric)?;
     let natural_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
-    let base_objective = request
-        .d_ofv
-        .as_ref()
-        .map(|_| field.laplace_nll_at(&coordinates))
-        .transpose()?;
-    let connection = match request.draws.as_ref().map(|draws| draws.construction) {
-        Some(DrawConstruction::ConnectionAware) => {
-            Some(field.connection(request.draws.as_ref().unwrap().metric_derivative_step)?)
-        }
-        _ => None,
-    };
-    let normals = request.draws.as_ref().map_or_else(Vec::new, |draws| {
-        standard_normal_draws(draws.seed, draws.count, coordinates.len())
-    });
-    let mut draws = Vec::with_capacity(normals.len());
-    let mut successful_points = Vec::new();
-    let mut d_ofv_values = Vec::new();
-    let mut below_fitted_objective = 0;
-    for (index, normal) in normals.into_iter().enumerate() {
-        let construction = request.draws.as_ref().unwrap().construction;
-        let outcome = match (construction, &connection) {
-            (DrawConstruction::Affine, _) => affine_draw(&coordinates, &metric, &normal, 1.0),
-            (DrawConstruction::ConnectionAware, Some(connection)) => {
-                connection_corrected_draw(&coordinates, &metric, connection, &normal, 1.0)
-            }
-            (DrawConstruction::ConnectionAware, None) => unreachable!(),
-            (DrawConstruction::SamplingImportanceResampling, _) => {
-                unreachable!("rejected by request validation")
-            }
-        }
-        .and_then(|draw_coordinates| {
-            let point = field.parameter_point_at(&draw_coordinates)?;
-            let objective = request
-                .d_ofv
-                .as_ref()
-                .map(|_| field.laplace_nll_at(&draw_coordinates))
-                .transpose()?;
-            Ok((point, objective))
-        });
-        match outcome {
-            Ok((point, objective)) => {
-                let delta = objective
-                    .zip(base_objective)
-                    .map(|(value, base)| value - base);
-                if let Some(delta) = delta {
-                    below_fitted_objective += usize::from(delta < -1e-8);
-                    d_ofv_values.push(2.0 * delta);
-                }
-                draws.push(UncertaintyDraw {
-                    draw: index,
-                    status: Status::Ok,
-                    standard_normal: normal,
-                    coordinates: Some(point.coordinates.clone()),
-                    natural_values: Some(point.natural_values.clone()),
-                    objective,
-                    delta_objective: delta,
-                    d_ofv: delta.map(|value| 2.0 * value),
-                    error: None,
-                });
-                successful_points.push(point);
-            }
-            Err(error) => draws.push(UncertaintyDraw {
-                draw: index,
-                status: Status::Failed,
-                standard_normal: normal,
-                coordinates: None,
-                natural_values: None,
-                objective: None,
-                delta_objective: None,
-                d_ofv: None,
-                error: Some(error.to_string()),
-            }),
-        }
-    }
+    let draw_phase = simulate_draws(
+        &field,
+        &metric,
+        &coordinates,
+        request.draws.as_ref(),
+        request.d_ofv.is_some(),
+    )?;
+    let successful_points = &draw_phase.successful_points;
 
     let probabilities = request
         .draws
@@ -1145,7 +1091,7 @@ pub fn estimate_parameter_uncertainty(
     let parameter_summaries = build_parameter_summaries(
         &parameters,
         &fitted_point,
-        &successful_points,
+        successful_points,
         probabilities,
         &(0..coordinates.len())
             .map(|i| coordinate_covariance[i][i])
@@ -1154,70 +1100,29 @@ pub fn estimate_parameter_uncertainty(
             .map(|i| natural_covariance[i][i])
             .collect::<Vec<_>>(),
     );
-    let coordinate_rows = successful_points
-        .iter()
-        .map(|point| point.coordinates.clone())
-        .collect::<Vec<_>>();
-    let natural_rows = successful_points
-        .iter()
-        .map(|point| point.natural_values.clone())
-        .collect::<Vec<_>>();
-    let requested_draws = request.draws.as_ref().map_or(0, |draws| draws.count);
-    let counts = DrawCounts {
-        requested: requested_draws,
-        evaluated: requested_draws,
-        successful: successful_points.len(),
-        failed: requested_draws - successful_points.len(),
-    };
-    let fit_qualification = FitQualification {
-        converged: fit.converged,
-        total_subjects: population.subjects.len(),
-        evaluated_subjects: fit.population_evaluation.evaluated_subjects,
-        failed_subjects: fit.population_evaluation.failed_subjects,
-        all_subjects_evaluated: fit.population_evaluation.evaluated_subjects
-            == population.subjects.len(),
-        no_subject_failures: fit.population_evaluation.failed_subjects == 0,
-        no_boundary_diagnostics: fit.boundary_diagnostics.is_empty(),
-        failures: fit.population_evaluation.failures.clone(),
-        boundary_diagnostics: fit.boundary_diagnostics.clone(),
-    };
-    let draw_qualification = request.draws.as_ref().map(|draw_request| {
-        let failure_fraction = counts.failed as f64 / counts.requested as f64;
-        DrawQualification {
-            failure_fraction,
-            maximum_failure_fraction: draw_request.maximum_failure_fraction,
-            failure_fraction_adequate: failure_fraction <= draw_request.maximum_failure_fraction,
-        }
-    });
-    let d_ofv = request.d_ofv.as_ref().map(|policy| {
-        d_ofv_qualification(
-            &d_ofv_values,
-            coordinates.len(),
-            policy,
-            below_fitted_objective,
-        )
-    });
+    let counts = draw_phase.counts(request.draws.as_ref());
+    let fit_qualification = fit_qualification(fit, population);
+    let draw_qualification = draw_qualification(&counts, request.draws.as_ref());
+    let d_ofv = draw_phase.d_ofv_qualification(request.d_ofv.as_ref(), coordinates.len());
     let fit_qualified = fit_qualification.converged
         && fit_qualification.all_subjects_evaluated
         && fit_qualification.no_subject_failures
         && fit_qualification.no_boundary_diagnostics;
-    let qualified = fit_qualified
-        && draw_qualification
-            .as_ref()
-            .is_none_or(|draws| draws.failure_fraction_adequate)
-        && d_ofv
-            .as_ref()
-            .is_none_or(|d_ofv| d_ofv.cdf_adequate && d_ofv.below_fitted_objective == 0);
-    let mut diagnostics = Vec::new();
-    if !qualified {
-        diagnostics.push(Diagnostic {
-            code: "parameter_uncertainty_unqualified".into(),
-            status: Status::Warning,
-            message: "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition".into(),
-            context: BTreeMap::new(),
-        });
-    }
+    let qualified = qualified(fit_qualified, draw_qualification.as_ref(), d_ofv.as_ref());
+    let diagnostics = unqualified_diagnostics(
+        qualified,
+        "parameter_uncertainty_unqualified",
+        "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+    );
     let metric_provenance = field.provenance()?;
+    let matrices = matrix_summaries(
+        coordinate_names,
+        parameter_names,
+        coordinate_covariance,
+        natural_covariance,
+        &draw_phase,
+        request.draws.is_some(),
+    );
     Ok(ParameterUncertaintyReport {
         schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified { Status::Ok } else { Status::Warning },
@@ -1237,41 +1142,20 @@ pub fn estimate_parameter_uncertainty(
             provider: request.provider,
             metric: metric_provenance,
             chart: "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky".into(),
-            covariance_approximation: "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward".into(),
+            covariance_approximation: COVARIANCE_APPROXIMATION.into(),
             draw_construction: request.draws.as_ref().map(|draws| draws.construction),
-            draw_approximation: request.draws.as_ref().map(|draws| match draws.construction {
-                DrawConstruction::Affine => "tangent Gaussian with affine coordinate retraction",
-                DrawConstruction::ConnectionAware => "second-order Levi-Civita connection correction to the tangent Gaussian; not a Riemannian normal distribution",
-                DrawConstruction::SamplingImportanceResampling => unreachable!("rejected by request validation"),
-            }.into()),
-            sampling_stream: request.draws.as_ref().map(|_| "KeyedRng(seed, draw, __population__, tangent_standard_normal)".into()),
-            d_ofv_assessment: if request.d_ofv.is_some() {
-                "enabled: every successful draw is evaluated under LaplaceContinuous and compared with the fitted objective".into()
-            } else {
-                "disabled: no per-draw LaplaceContinuous objective evaluations".into()
-            },
+            draw_approximation: draw_approximation(request.draws.as_ref()),
+            sampling_stream: sampling_stream(request.draws.as_ref()),
+            d_ofv_assessment: d_ofv_assessment(request.d_ofv.is_some()),
             effective_relative_ridge: effective_ridge,
         },
         counts,
-        draws,
+        draws: draw_phase.draws,
         parameter_summaries,
-        coordinate_matrix_summary: covariance_summary(
-            coordinate_names.clone(),
-            "inverse selected metric in the declared coordinate chart",
-            coordinate_covariance,
-        ),
-        natural_matrix_summary: covariance_summary(
-            parameter_names.clone(),
-            "first-order Jacobian delta-method pushforward of inverse selected metric",
-            natural_covariance,
-        ),
-        draw_coordinate_matrix_summary: request.draws.as_ref().map(|_| {
-            empirical_matrix_summary(coordinate_names, &coordinate_rows)
-        }),
-        draw_natural_matrix_summary: request
-            .draws
-            .as_ref()
-            .map(|_| empirical_matrix_summary(parameter_names, &natural_rows)),
+        coordinate_matrix_summary: matrices.coordinate,
+        natural_matrix_summary: matrices.natural,
+        draw_coordinate_matrix_summary: matrices.draw_coordinate,
+        draw_natural_matrix_summary: matrices.draw_natural,
         qualification: UncertaintyQualification {
             qualified,
             fit: fit_qualification,
@@ -1284,6 +1168,7 @@ pub fn estimate_parameter_uncertainty(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometric_uncertainty::standard_normal_draws;
 
     #[test]
     fn chi_square_cdf_matches_closed_form_and_reference_quantile() {

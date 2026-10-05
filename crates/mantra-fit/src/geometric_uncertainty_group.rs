@@ -1089,3 +1089,9 @@ mod tests {
             .contains("fixed effects at latent=0"));
     }
 }
+
+crate::uncertainty_pipeline::impl_descriptor_view!(GroupNaturalParameterDescriptor);
+crate::uncertainty_pipeline::impl_metric_field_adapter!(
+    GroupMetricField<'_>,
+    GroupNaturalParameterDescriptor
+);

@@ -18,6 +18,7 @@ use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, Runtime
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::metric_assembly::{add_relative_ridge, place_blocks};
 use crate::{fixed_effect_metric_is_degenerate, FixedEffectMetric};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -510,7 +511,7 @@ impl<'a> PopulationMetricField<'a> {
                         self.policy,
                     )?);
                 }
-                block_diagonal(&blocks)
+                place_blocks(&blocks)
             }
             ExperimentalMetricKind::ExpectedBlockProduct => {
                 let fixed = match self.fixed_block()? {
@@ -561,7 +562,7 @@ impl<'a> PopulationMetricField<'a> {
                     self.finite_difference_step,
                 )?
                 .values;
-                block_diagonal(&[fixed, residual, omega])
+                place_blocks(&[fixed, residual, omega])
             }
         };
         Ok(values)
@@ -1140,9 +1141,7 @@ impl<'a> PopulationMetricField<'a> {
 /// [`PopulationMetricField::metric_at`] and `OccasionMetricField::metric_at`
 /// (`geometric_uncertainty_occasion.rs`), a pure extraction with no behavior change.
 pub(crate) fn apply_relative_ridge(values: &mut [Vec<f64>], ridge: f64) {
-    for (i, row) in values.iter_mut().enumerate() {
-        row[i] += ridge * row[i].abs().max(1.0);
-    }
+    add_relative_ridge(values, ridge, 1.0);
 }
 
 pub(crate) fn determinant(matrix: &[Vec<f64>]) -> f64 {
@@ -1172,21 +1171,6 @@ pub(crate) fn determinant(matrix: &[Vec<f64>]) -> f64 {
         }
     }
     determinant
-}
-
-fn block_diagonal(blocks: &[Vec<Vec<f64>>]) -> Vec<Vec<f64>> {
-    let dimension: usize = blocks.iter().map(Vec::len).sum();
-    let mut result = vec![vec![0.0; dimension]; dimension];
-    let mut offset = 0;
-    for block in blocks {
-        for i in 0..block.len() {
-            for j in 0..block.len() {
-                result[offset + i][offset + j] = block[i][j];
-            }
-        }
-        offset += block.len();
-    }
-    result
 }
 
 pub fn affine_draw(
@@ -1593,6 +1577,12 @@ pub fn deterministic_resample_without_replacement(
     }
     Ok(result)
 }
+
+crate::uncertainty_pipeline::impl_descriptor_view!(NaturalParameterDescriptor);
+crate::uncertainty_pipeline::impl_metric_field_adapter!(
+    PopulationMetricField<'_>,
+    NaturalParameterDescriptor
+);
 
 #[cfg(test)]
 mod tests {
