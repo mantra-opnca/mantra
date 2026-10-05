@@ -76,10 +76,10 @@ Checkpointed adjoint gradient of the conditional NLL against the forward-mode di
 | Case | What it exercises | Max scaled diff | Worst coordinate |
 |---|---|---|---|
 | `baseline_only` | parameter-valued baselines, observations only | 4.6e-6 | `Q` |
-| `dose_without_reset` | a plain dose (identity-Jacobian jump, the case diffsol's reset step handles) | 1.2e-5 | `Q` |
-| `full_reset_and_dose` | a dose, then a reset of every compartment | 9.6e-6 | `Q` |
-| `partial_reset_and_dose` | a dose, then a reset of Peripheral only; Central survives | 7.4e-6 | `Q` |
-| `consecutive_partial_resets` | Peripheral, then Central, then every compartment | 3.0e-6 | `Q` |
+| `dose_without_reset` | a plain dose after t = 0 (a state jump; the adjoint splits the subject there, #261) | 2.3e-6 | `Q` |
+| `full_reset_and_dose` | a dose, then a reset of every compartment | 4.8e-6 | `Q` |
+| `partial_reset_and_dose` | a dose, then a reset of Peripheral only; Central survives | 4.3e-7 | `Q` |
+| `consecutive_partial_resets` | Peripheral, then Central, then every compartment | 3.8e-6 | `Q` |
 
 The plain-dose row is the accuracy floor of the adjoint itself (its forward pass and quadrature run at diffsol's tolerance); resets, full or partial, are no worse than it. For contrast, the earlier design that handed a reset-to-baseline to diffsol's own adjoint reset step measured ~1e-3 relative error against a finite-difference truth on the same trajectory that a plain dose reproduced to ~2e-5 (a recorded measurement from the original investigation of #105, commit 2653190; that code path no longer exists and is not regenerated here). The checkpointed adjoint therefore never passes a reset to diffsol.
 <!-- error-tables:end -->
@@ -144,7 +144,10 @@ Standard errors are the default delta-method natural-scale SE from `mantra uncer
   backwards, seeding the cotangent `M * dL/dy0` of the next chunk on the previous chunk's end state
   (extra identity outputs at the reset time) and reading `dL/dy0` from extra identity parameters on
   the initial condition. Survivors carry no baseline sensitivity of their own; it flows through that
-  seed. Doses and infusions inside a chunk still use diffsol's identity-Jacobian reset.
+  seed. A bolus after `t = 0` is split the same way (a partial reset that keeps every compartment;
+  issue #261 measured the diffsol reset-with-jump adjoint off by up to 100% for a bolus into an
+  unobserved first compartment), so only infusion start/stop inside a chunk still use diffsol's
+  identity reset.
 - **Michaelis-Menten zero baseline.** A parameter-valued baseline whose value is exactly 0 still has
   a nonzero sensitivity (`dA/dA0 = exp(-Vmax t / Km)` at `A0 = 0`). The kernel forms the Lambert-W
   argument without `log` in that case instead of short-circuiting the zero amount; a unit test checks

@@ -125,10 +125,14 @@ Model: one_compartment_linear routes {iv, extravascular}, route-scoped F; operat
   duration, or a decision moving it, is an explicit error.
 - A finite-duration extravascular dose into a transit input has no closed form and stays an error;
   declare a `generic_ode` direct extravascular route instead.
-- The checkpointed adjoint's gradient is wrong for a bolus after `t = 0` into the *first*
-  compartment of a depot-first `generic_ode`, on the unchanged single-route `direct` dosing as well
-  (pre-existing, independent of route sets, tracked as #261); `multi_route_generic_ode.rs` avoids
-  that design and says so.
+- The checkpointed adjoint splits a `generic_ode` subject into chained chunks at every bolus after
+  `t = 0`, as it does at a partial reset, instead of handing the jump to diffsol as a root + reset
+  (issue #261: that reset-with-jump adjoint was off by up to 100% for a bolus into the *first*,
+  unobserved compartment of a depot-first model, on the unchanged single-route `direct` dosing and on
+  a route set alike). `multi_route_generic_ode.rs` asserts adjoint = dense gradient (1e-4) for those
+  designs, which failed at 0.6-1.0 before the split and now agree at ~1e-6. The root cause inside
+  diffsol's reset path was not isolated; an infusion boundary (an identity reset) was never affected.
+  The cost is one forward-only and one backward chunk solve per bolus after `t = 0`.
 - The PharmPy adapter refuses every route set explicitly: PharmPy fixes the dose type in the
   model, so any translation would drop a declared route or invent a dose type the events never
   chose, and could not round-trip the hash.

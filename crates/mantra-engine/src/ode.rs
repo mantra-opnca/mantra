@@ -590,12 +590,12 @@ fn stop_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) -> Result<()
     Ok(())
 }
 
-/// A dose boundary of one checkpointed-adjoint chunk after `t = 0` (issue #129 round 2): a diffsol
-/// root paired with a shared reset. Every boundary is an affine jump with identity state-Jacobian
-/// and zero parameter-Jacobian — a dose amount or rate is subject data, never a model parameter.
+/// An infusion boundary of one checkpointed-adjoint chunk after `t = 0` (issue #129 round 2): a
+/// diffsol root paired with a shared identity reset. The state is unchanged and a rate is subject
+/// data, never a model parameter. A bolus jump is not a boundary: the adjoint wrapper splits the
+/// subject at it (issue #261).
 #[derive(Clone, Copy)]
 enum AdjointBoundary {
-    Jump { index: usize, amount: f64 },
     InflowStart { index: usize, rate: f64 },
     InflowStop { index: usize, rate: f64 },
 }
@@ -5488,12 +5488,38 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         .then(|| crate::observed_lag::observed_lags(model, subject))
         .transpose()?;
     let events = &lowered.events;
-    let split_at: Vec<usize> = events
-        .iter()
-        .enumerate()
-        .filter(|(_, record)| matches!(record.event, EventKind::Reset { .. }) && record.time > 0.0)
-        .map(|(index, _)| index)
-        .collect();
+    let ode = generic_ode_kernel(model)?;
+    // Issue #261: a bolus after t = 0 is also a split point. Its state jump is `y+ = y- + amount`
+    // (all compartments survive), i.e. a partial reset that keeps everything, so the chunk chain
+    // below carries the end state across it exactly as for a reset. Handing the jump to diffsol as
+    // a root + reset instead left the post-jump checkpoint segment mis-resolved whenever an
+    // observation lay long after the dose (a depot bolus after t = 0: adjoint gradient off by up to
+    // 100%). Simultaneous boundaries share one chunk (the later ones fold into its initial state).
+    let mut split_at: Vec<usize> = Vec::new();
+    for (index, record) in events.iter().enumerate() {
+        if record.time <= 0.0 {
+            continue;
+        }
+        let splits = match record.event {
+            EventKind::Reset { .. } => true,
+            EventKind::BolusDose { .. } | EventKind::ExtravascularDose { .. } => matches!(
+                static_dose_effect(ode, &record.event)?,
+                Some(OdeDoseEffect::Jump { .. })
+            ),
+            _ => false,
+        };
+        // A boundary at the same instant as the previous split, with no observation between them,
+        // folds into that chunk's initial state; otherwise it would open an empty zero-length chunk.
+        let joins_previous_split = split_at.last().is_some_and(|&last| {
+            events[last].time == record.time
+                && !events[last..index]
+                    .iter()
+                    .any(|between| is_observation_like(&between.event))
+        });
+        if splits && !joins_previous_split {
+            split_at.push(index);
+        }
+    }
     if split_at.is_empty() {
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -5509,17 +5535,21 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
         )?;
         return Ok((result.predictions, result.gradient));
     }
-    let n = generic_ode_kernel(model)?.compartments.len();
-    // `survivors[k]`: compartments the reset opening chunk `k + 1` leaves untouched.
+    let n = ode.compartments.len();
+    // `survivors[k]`: compartments the boundary opening chunk `k + 1` leaves untouched — all of
+    // them for a bolus, the complement of the reset set for a reset.
     let mut survivors: Vec<Vec<bool>> = Vec::with_capacity(split_at.len());
     for &index in &split_at {
-        let EventKind::Reset { compartments } = &events[index].event else {
-            unreachable!("split positions are reset records")
+        let mask = match &events[index].event {
+            EventKind::Reset { compartments } => {
+                let reset = crate::initial_state::reset_indices(model, compartments)?;
+                (0..n).map(|i| !reset.contains(&i)).collect()
+            }
+            _ => vec![true; n],
         };
-        let reset = crate::initial_state::reset_indices(model, compartments)?;
-        survivors.push((0..n).map(|i| !reset.contains(&i)).collect());
+        survivors.push(mask);
     }
-    // A boundary needs chaining only if some compartment survives its reset.
+    // A boundary needs chaining only if some compartment survives it.
     let linked: Vec<bool> = survivors
         .iter()
         .map(|mask| mask.iter().any(|&kept| kept))
@@ -5531,9 +5561,15 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     let mut origins = Vec::with_capacity(chunk_count);
     let mut end_times: Vec<Option<f64>> = Vec::with_capacity(chunk_count);
     let mut chunk_subjects = Vec::with_capacity(chunk_count);
-    for window in bounds.windows(2) {
+    for (chunk_index, window) in bounds.windows(2).enumerate() {
         let (start, end) = (window[0], window[1]);
-        let origin = if start == 0 { 0.0 } else { events[start].time };
+        // A split at the very first record (a bolus after t = 0 with nothing before it) leaves chunk
+        // 0 empty and starts chunk 1 at index 0 too, so the chunk index, not `start`, marks the first.
+        let origin = if chunk_index == 0 {
+            0.0
+        } else {
+            events[start].time
+        };
         origins.push(origin);
         end_times.push((end < events.len()).then(|| events[end].time - origin));
         let mut chunk: Vec<mantra_data::EventRecord> = Vec::with_capacity(end - start + 1);
@@ -5541,29 +5577,41 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             let mut shifted = record.clone();
             shifted.time -= origin;
             chunk.push(shifted);
-            if start != 0 && offset == 0 {
-                // Infusions in force at the reset carry across it (a reset changes amounts only).
-                let carried: f64 = events[..start]
-                    .iter()
-                    .map(|earlier| match earlier.event {
-                        EventKind::InfusionStart { rate, .. } => rate,
-                        EventKind::InfusionStop { rate, .. } => -rate,
-                        _ => 0.0,
-                    })
-                    .sum::<f64>()
-                    .max(0.0);
-                if carried > 0.0 {
-                    chunk.push(mantra_data::EventRecord {
-                        endpoint: None,
-                        subject: record.subject.clone(),
-                        time: 0.0,
-                        order: record.order,
-                        source_row: record.source_row,
-                        event: EventKind::InfusionStart {
-                            rate: carried,
-                            administration: mantra_data::DoseAdministration::Iv,
-                        },
-                    });
+            if chunk_index != 0 && offset == 0 {
+                // Infusions in force at the boundary carry across it (a reset or a bolus changes
+                // amounts only), each into its own route's compartment.
+                for administration in [
+                    mantra_data::DoseAdministration::Iv,
+                    mantra_data::DoseAdministration::Extravascular,
+                ] {
+                    let carried: f64 = events[..start]
+                        .iter()
+                        .map(|earlier| match earlier.event {
+                            EventKind::InfusionStart {
+                                rate,
+                                administration: route,
+                            } if route == administration => rate,
+                            EventKind::InfusionStop {
+                                rate,
+                                administration: route,
+                            } if route == administration => -rate,
+                            _ => 0.0,
+                        })
+                        .sum::<f64>()
+                        .max(0.0);
+                    if carried > 0.0 {
+                        chunk.push(mantra_data::EventRecord {
+                            endpoint: None,
+                            subject: record.subject.clone(),
+                            time: 0.0,
+                            order: record.order,
+                            source_row: record.source_row,
+                            event: EventKind::InfusionStart {
+                                rate: carried,
+                                administration,
+                            },
+                        });
+                    }
                 }
             }
         }
@@ -5725,21 +5773,19 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     let events = &lowered.events;
 
-    // issue #129 round 2: beyond the single bolus-at-t0-then-observations span round 1 supported,
-    // a subject's events may freely interleave observation-like records with `BolusDose`/
-    // `InfusionStart`/`InfusionStop` boundaries. Every such boundary in this codebase is an affine
-    // jump with identity state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s
-    // own semantics: a dose amount or infusion rate is subject data, never a model parameter), so
-    // each strictly-after-t0 boundary becomes one diffsol root (a pure time-crossing trigger)
-    // paired with one shared identity/negated-identity reset — see the `root`/`reset` closures
-    // below. A boundary at exactly `t=0` is folded directly into the initial condition instead
-    // (`y0`/`initial_infusion_rate`): registering a root exactly at the start of integration was
-    // tried and empirically breaks diffsol's own root detection (no prior point to detect a sign
-    // change against), so `t=0` is not just an optimization to skip but a genuine restriction of
-    // where a root may be placed. `ExtravascularDose` remains rejected in any position (unsupported
-    // for `generic_ode` regardless of round, per `apply_ode_boundary_effect`), as does more than
-    // one boundary event at the same timestamp after t=0 (simultaneous root firing is an explicit
-    // non-goal, not a silently-approximated case).
+    // issue #129 round 2: a subject's events may freely interleave observation-like records with
+    // `BolusDose`/`InfusionStart`/`InfusionStop` boundaries. A dose amount or infusion rate is
+    // subject data, never a model parameter, so every such boundary has a zero parameter-Jacobian.
+    // A bolus after t = 0 never reaches this function as a boundary: the wrapper splits the subject
+    // there (issue #261), so its jump is a t = 0 jump of the next chunk and is folded into `y0`
+    // below. An infusion start/stop after t = 0 leaves the state unchanged and becomes one diffsol
+    // root (a pure time-crossing trigger, forcing the solver to stop exactly there) paired with one
+    // shared identity reset — see the `root`/`reset` closures below. A boundary at exactly `t = 0`
+    // is folded directly into the initial condition: registering a root exactly at the start of
+    // integration was tried and empirically breaks diffsol's own root detection (no prior point to
+    // detect a sign change against). More than one boundary event at the same timestamp after
+    // t = 0 is an explicit error (simultaneous root firing is a non-goal, not a
+    // silently-approximated case).
     // Declared baseline (issue #105) and its exact derivatives in the `[fixed_log; eta]` chart:
     // `baseline_value[i]`/`baseline_sens[i][k]` are compartment `i`'s starting (and reset) amount and
     // `d(amount)/d(theta_k)`. A parameter-valued baseline makes `dy0/dtheta` nonzero, which the
@@ -5825,9 +5871,14 @@ compartment (no compartment names): absorption-history state cannot be partially
                     OdeDoseEffect::InflowStop { index, rate } if record.time == 0.0 => {
                         initial_infusion_rates[index] -= rate;
                     }
-                    OdeDoseEffect::Jump { index, amount } => {
-                        boundary_events
-                            .push((record.time, AdjointBoundary::Jump { index, amount }));
+                    // The wrapper splits the subject at every bolus after t = 0, so its jump opens
+                    // a chunk and is folded into `y0` above.
+                    OdeDoseEffect::Jump { .. } => {
+                        return Err(MantraError::Numerical(
+                            "checkpointed adjoint: a bolus after t = 0 reached a chunk unsplit \
+(issue #261)"
+                                .into(),
+                        ));
                     }
                     OdeDoseEffect::InflowStart { index, rate } => {
                         boundary_events
@@ -5954,7 +6005,6 @@ compartment (no compartment names): absorption-history state cannot be partially
             match event {
                 AdjointBoundary::InflowStart { index, rate } => rates[*index] += rate,
                 AdjointBoundary::InflowStop { index, rate } => rates[*index] -= rate,
-                AdjointBoundary::Jump { .. } => {}
             }
         }
         rates
@@ -6374,28 +6424,17 @@ compartment (no compartment names): absorption-history state cannot be partially
         }
     };
 
-    // A single shared reset applies at every boundary — `BolusDose` adds its (data, never a model
-    // parameter) `amount` to the dose compartment; `InfusionStart`/`InfusionStop` change nothing in
-    // `y` itself (only `active_infusion_rate_at` above, via `t`), and are still registered as roots
-    // solely to force the exact stop. Since diffsol's reset callback receives `t` but not which
-    // root fired, dispatch matches `t` against `boundary_events` within `boundary_epsilon` — safe
-    // and unambiguous because simultaneous boundary events were already rejected above. Every jump
-    // here has identity state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s
-    // own semantics), so `reset_jac`/`reset_adjoint`/`reset_sens_adjoint` are shared, fixed shapes
-    // for every boundary kind — identity, negated identity, and zero respectively — matching
-    // diffsol's own `exponential_decay_reset_y_plus_2r_{jac,adj,sens_adj}` precedent for an
-    // identity-shaped reset.
-    let reset_boundary_events = boundary_events.clone();
-    let reset_epsilon = boundary_epsilon;
-    let reset = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    // A single shared identity reset applies at every boundary — `InfusionStart`/`InfusionStop`
+    // change nothing in `y` itself (only `active_infusion_rate_at` above, via `t`), and are
+    // registered as roots solely to force the exact stop. (A bolus, whose reset would add its amount
+    // to a compartment, is a chunk split instead: issue #261 measured the diffsol reset-with-jump
+    // adjoint wrong by up to 100% where the identity reset is exact.) The reset has identity
+    // state-Jacobian and zero parameter-Jacobian, so `reset_jac`/`reset_adjoint`/`reset_sens_adjoint`
+    // are fixed shapes — identity, negated identity, and zero respectively — matching diffsol's own
+    // `exponential_decay_reset_y_plus_2r_{jac,adj,sens_adj}` precedent for an identity-shaped reset.
+    let reset = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         for i in 0..n {
             y[i] = x[i];
-        }
-        if let Some((_, AdjointBoundary::Jump { index, amount })) = reset_boundary_events
-            .iter()
-            .find(|(time, _)| (*time - t).abs() <= reset_epsilon)
-        {
-            y[*index] += *amount;
         }
     };
     let reset_jac = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {

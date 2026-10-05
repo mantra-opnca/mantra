@@ -50,8 +50,17 @@ fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     }
 }
 
+const OBSERVATION_TIMES: [f64; 7] = [0.5, 1.5, 3.0, 6.0, 9.0, 14.0, 22.0];
+
 /// `(time, route, finite rate)` doses of 100 mg, then observations spread over the horizon.
 fn design(doses: &[(f64, DoseAdministration, Option<f64>)]) -> SubjectEvents {
+    design_observing(doses, &OBSERVATION_TIMES)
+}
+
+fn design_observing(
+    doses: &[(f64, DoseAdministration, Option<f64>)],
+    times: &[f64],
+) -> SubjectEvents {
     let mut records: Vec<EventRecord> = doses
         .iter()
         .enumerate()
@@ -71,7 +80,7 @@ fn design(doses: &[(f64, DoseAdministration, Option<f64>)]) -> SubjectEvents {
             )
         })
         .collect();
-    for (i, time) in [0.5, 1.5, 3.0, 6.0, 9.0, 14.0, 22.0].iter().enumerate() {
+    for (i, time) in times.iter().enumerate() {
         records.push(record(
             doses.len() + i,
             *time,
@@ -242,9 +251,8 @@ fn the_checkpointed_adjoint_follows_both_inflows() {
     // Central and an extravascular infusion into Depot) and a boundary jump on a route. The
     // observations sit near the model's own predictions so the backward solve is well conditioned.
     //
-    // Not covered here: a bolus into the *first* compartment of this depot model after t = 0. The
-    // adjoint's gradient is wrong there on the unchanged single-route `direct` dosing too
-    // (pre-existing, independent of route sets; issue #261), so it cannot serve as an oracle for a route set.
+    // A bolus into the first compartment after t = 0 is covered by
+    // `the_checkpointed_adjoint_matches_the_dense_gradient_for_a_bolus_after_time_zero` (issue #261).
     let routed = plan_of(&fixture("generic_ode_multi_route.model.json"));
     let e = eta(&routed);
     let doses = [
@@ -274,6 +282,115 @@ fn the_checkpointed_adjoint_follows_both_inflows() {
         .iter()
         .zip(&adjoint)
         .any(|(a, b)| (a - b).abs() > 1e-3 * (1.0 + b.abs())));
+}
+
+/// Worst `|adjoint - dense| / (1 + |dense|)` over the gradient, bdf (the adjoint's only method).
+fn adjoint_error(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> f64 {
+    let e = eta(plan);
+    let bdf = GenericOdeSolverPolicy {
+        first_order: mantra_model::GenericOdeSolverMethod::Bdf,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let adjoint = conditional_nll_adjoint_gradient(plan, subject, &e, bdf).unwrap();
+    let (_, dense, _) = conditional_nll_joint_gradient_hessian(plan, subject, &e, bdf).unwrap();
+    assert_eq!(adjoint.len(), dense.len());
+    adjoint
+        .iter()
+        .zip(&dense)
+        .map(|(a, d)| (a - d).abs() / (1.0 + d.abs()))
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn the_checkpointed_adjoint_matches_the_dense_gradient_for_a_bolus_after_time_zero() {
+    // Issue #261: a bolus after t = 0 into the first (unobserved depot) compartment gave an
+    // adjoint gradient that was wrong by up to ~100% on the unchanged single-route `direct` dosing
+    // (a bolus at t = 0 or into Central agreed). Wrong implementation caught: handing the
+    // post-t = 0 state jump to diffsol as a root + reset. The cases that failed are the ones with
+    // *no observation before the dose* (the dose is then the subject's first record) and
+    // observations long after it, so those are the designs asserted here, beside the controls.
+    let into_depot = plan_of(&direct_into("Depot"));
+    let into_central = plan_of(&direct_into("Central"));
+    let routed = plan_of(&fixture("generic_ode_multi_route.model.json"));
+    type Doses = Vec<(f64, DoseAdministration, Option<f64>)>;
+    let all = OBSERVATION_TIMES.to_vec();
+    let late = vec![3.0, 14.0];
+    let cases: [(&str, &ExecutableModelPlan, Doses, &Vec<f64>); 10] = [
+        (
+            "depot bolus at t=0",
+            &into_depot,
+            vec![(0.0, Iv, None)],
+            &all,
+        ),
+        (
+            "depot bolus at t=2",
+            &into_depot,
+            vec![(2.0, Iv, None)],
+            &all,
+        ),
+        (
+            "depot bolus at t=2, late observations",
+            &into_depot,
+            vec![(2.0, Iv, None)],
+            &late,
+        ),
+        (
+            "depot bolus at t=2, one late observation",
+            &into_depot,
+            vec![(2.0, Iv, None)],
+            &vec![14.0],
+        ),
+        (
+            "depot bolus at t=0 and t=2",
+            &into_depot,
+            vec![(0.0, Iv, None), (2.0, Iv, None)],
+            &all,
+        ),
+        (
+            "depot boluses at t=2 and t=5, late observations",
+            &into_depot,
+            vec![(2.0, Iv, None), (5.0, Iv, None)],
+            &late,
+        ),
+        (
+            "central bolus at t=2",
+            &into_central,
+            vec![(2.0, Iv, None)],
+            &late,
+        ),
+        (
+            "routed extravascular bolus at t=2",
+            &routed,
+            vec![(0.0, Iv, None), (2.0, Ev, None)],
+            &all,
+        ),
+        (
+            "routed extravascular bolus after an iv infusion",
+            &routed,
+            vec![(0.0, Iv, Some(30.0)), (2.0, Ev, None)],
+            &late,
+        ),
+        // Two infusions in force across the bolus: each must keep its own route's compartment.
+        (
+            "routed bolus across an iv and an extravascular infusion",
+            &routed,
+            vec![
+                (0.0, Iv, Some(30.0)),
+                (1.0, Ev, Some(25.0)),
+                (2.0, Iv, None),
+            ],
+            &late,
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (name, plan, doses, times) in &cases {
+        let subject = fitted_design_observing(plan, doses, times);
+        let error = adjoint_error(plan, &subject);
+        if error.is_nan() || error > 1e-4 {
+            failures.push(format!("{name}: {error:.3e}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
 }
 
 #[test]
@@ -422,7 +539,15 @@ fn fitted_design(
     plan: &ExecutableModelPlan,
     doses: &[(f64, DoseAdministration, Option<f64>)],
 ) -> SubjectEvents {
-    let template = design(doses);
+    fitted_design_observing(plan, doses, &OBSERVATION_TIMES)
+}
+
+fn fitted_design_observing(
+    plan: &ExecutableModelPlan,
+    doses: &[(f64, DoseAdministration, Option<f64>)],
+    times: &[f64],
+) -> SubjectEvents {
+    let template = design_observing(doses, times);
     let predicted = simulate_subject(plan, &template, &eta(plan), solver()).unwrap();
     let mut records: Vec<EventRecord> = template.events.clone();
     let mut next = predicted.iter();

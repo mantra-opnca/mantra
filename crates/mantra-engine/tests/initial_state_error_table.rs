@@ -726,7 +726,7 @@ fn adjoint_cases() -> Vec<AdjointCase> {
         AdjointCase {
             name: "dose_without_reset",
             description:
-                "a plain dose (identity-Jacobian jump, the case diffsol's reset step handles)",
+                "a plain dose after t = 0 (a state jump; the adjoint splits the subject there, #261)",
             events: vec![
                 observed(0, 0.5, 2.5),
                 record(1, 1.0, iv_dose(40.0)),
