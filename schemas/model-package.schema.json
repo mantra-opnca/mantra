@@ -2323,7 +2323,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Issue #93: `ExtravascularDose` events resolve into a dose history exactly like\n`transit_absorption_linear`'s own absorption-history kernel (amount/lag via the top-level\n`dose_values` block, resolved once per dose at its nominal time), and the Gamma/Erlang\ntransit input rate `R_in(t)` is added as a state-independent forcing term to\n`target_compartment`'s derivative — a closed form with no finite ODE-state realization for\nfractional (Savic-fitted) `n`, so it cannot be expressed as an ordinary depot compartment.\n`rate`/`n`/`bioavailability` are ordinary individual parameters (ktr, N, F), evaluated\nonce per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. Bolus and\ninfusion events are rejected here (route those doses through a separate `Direct`-dosed\ncomponent, or a depot compartment, instead); reset supports only the empty-list (full)\nform (the dose history is pure superposition with no persistent state, exactly like\n`transit_absorption_linear`).",
+          "description": "Issue #93: `ExtravascularDose` events resolve into a dose history exactly like\n`transit_absorption_linear`'s own absorption-history kernel (amount/lag via the top-level\n`dose_values` block, resolved once per dose at its nominal time), and the Gamma/Erlang\ntransit input rate `R_in(t)` is added as a state-independent forcing term to\n`target_compartment`'s derivative — a closed form with no finite ODE-state realization for\nfractional (Savic-fitted) `n`, so it cannot be expressed as an ordinary depot compartment.\n`rate`/`n`/`bioavailability` are ordinary individual parameters (ktr, N, F), evaluated\nonce per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. An\nextravascular dose and an intravenous *bolus* both enter the dose history (the latter a\nhistorical conflation, kept for existing declarations; the `routes` mode below routes an\nintravenous dose straight to its own compartment instead); finite-duration doses are\nrejected (a transit input has no continuous-infusion form); reset supports only the\nempty-list (full) form (the dose history is pure superposition with no persistent state,\nexactly like `transit_absorption_linear`).",
           "properties": {
             "bioavailability": {
               "type": [
@@ -5290,6 +5290,17 @@
                 "$ref": "#/$defs/PeripheralCompartment"
               },
               "type": "array"
+            },
+            "routes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TransitRoutes"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The dose routes this component accepts, chosen per dose event (issue #259). Without it\nthe component keeps its historical acceptance: an instantaneous dose of either tag\nenters through the transit history. With it the component is strict: extravascular\ndoses enter the transit input, intravenous doses land in `central` iff `iv` is\ndeclared, and anything else is an explicit error."
             }
           },
           "required": [
@@ -5586,6 +5597,52 @@
           "type": "object"
         }
       ]
+    },
+    "TransitExtravascularDeclaration": {
+      "additionalProperties": false,
+      "description": "The extravascular route of a `transit_absorption_linear` route set.",
+      "properties": {
+        "dose_values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSources"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TransitRoutes": {
+      "additionalProperties": false,
+      "description": "The dose routes a `transit_absorption_linear` component declares (issue #259). The\nextravascular route is intrinsic — the transit input *is* the extravascular absorption — so\ndeclaring `routes` at all accepts instantaneous extravascular doses and, unlike the legacy\ncomponent, routes nothing else through the transit history: an intravenous dose lands in\n`central` only if an `iv` route is declared, and is an explicit error otherwise.",
+      "properties": {
+        "extravascular": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransitExtravascularDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Route-scoped sources of the extravascular doses (`amount` and `lag`), in place of the\nmodel-level `dose_values` block."
+        },
+        "iv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IvRouteDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Intravenous doses into the central compartment: a bolus, or a finite-duration dose with\nits closed-form response. Its `dose_values` may source `amount` and `bioavailability`."
+        }
+      },
+      "type": "object"
     },
     "TransitShape": {
       "anyOf": [

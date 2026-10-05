@@ -34,8 +34,9 @@
 //! Only an integer, fixed `N` has a finite state: a fitted continuous shape (Savic) is a Gamma
 //! density with no stage realization and is rejected by name, as is an `N` above
 //! [`mantra_model::MAX_TRANSIT_STAGES_UNDER_OCCASIONS`] (the matrix exponential is dense in the
-//! number of stages). Infusions into a transit input, a partial `reset` and model-sourced lags are
-//! rejected exactly as in the ordinary kernel and the occasion dose rules.
+//! number of stages). A finite-duration dose into the transit input, a partial `reset` and
+//! model-sourced lags are rejected exactly as in the ordinary kernel and the occasion dose rules; an
+//! intravenous infusion of a declared route set (issue #259) is a constant inflow into central.
 //!
 //! One loop serves every derivative order (`T: DualNumber`), like the other kernels' occasion
 //! loops; the matrix exponential is [`crate::matrix_exponential::expm_generic`].
@@ -195,6 +196,9 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             .collect()
     };
     let mut amounts = baseline(&initial);
+    // The constant inflow into central of the intravenous infusions in force (issue #259); zero
+    // for a legacy declaration and whenever no infusion is running.
+    let mut inflow = T::constant(0.0, dimension);
     let mut current_time = crate::dose_events::EventTime::<T>::fixed(0.0);
     let mut predictions = Vec::new();
     let endpoint_of =
@@ -203,12 +207,25 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
     while let Some((step, group, period)) = source.pop()? {
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
+            // With an infusion running, the generator is augmented by the constant inflow column
+            // (`exp([[K, u], [0, 0]] dt)` carries `x` and `1` together), exactly as the
+            // `matrix_exponential` kernel does; without one it is the plain system matrix.
+            let augmented = inflow.value() != 0.0;
+            let generator: Vec<Vec<T>> = if augmented {
+                let mut aug = vec![vec![T::constant(0.0, dimension); n + 1]; n + 1];
+                for (row, rates) in aug.iter_mut().zip(&params.rates) {
+                    row[..n].clone_from_slice(rates);
+                }
+                aug[0][n] = inflow.clone();
+                aug
+            } else {
+                params.rates.clone()
+            };
             let phi = match &elapsed {
-                crate::dose_events::Elapsed::Fixed(dt) => expm_generic(&params.rates, *dt)?,
+                crate::dose_events::Elapsed::Fixed(dt) => expm_generic(&generator, *dt)?,
                 // A parameter-dependent elapsed time scales the generator itself.
                 crate::dose_events::Elapsed::Dual(_) => {
-                    let scaled: Vec<Vec<T>> = params
-                        .rates
+                    let scaled: Vec<Vec<T>> = generator
                         .iter()
                         .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
                         .collect();
@@ -220,6 +237,10 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
                 let mut sum = T::constant(0.0, dimension);
                 for j in 0..n {
                     sum = sum.add(&phi[i][j].multiply(&amounts[j]));
+                }
+                if augmented {
+                    // The augmented state's last component is the constant one.
+                    sum = sum.add(&phi[i][n]);
                 }
                 next[i] = sum;
             }
@@ -247,14 +268,23 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             crate::dose_events::Slot::Action(action) => {
                 crate::dose_route::admit_action(&table, &action)?;
                 match action {
+                    // A declared intravenous route lands in central; a legacy declaration keeps
+                    // its intravenous bolus in the first stage (issue #259).
+                    crate::dose_events::Action::Bolus { amount }
+                        if table.origin == mantra_model::RouteOrigin::Declared =>
+                    {
+                        amounts[0] = amounts[0].add(&amount);
+                    }
                     crate::dose_events::Action::Bolus { amount }
                     | crate::dose_events::Action::Extravascular { amount, .. } => {
                         amounts[disposition] =
                             amounts[disposition].add(&amount.multiply(&params.dose_factor));
                     }
-                    crate::dose_events::Action::InfusionStart { administration, .. }
-                    | crate::dose_events::Action::InfusionStop { administration, .. } => {
-                        return Err(crate::dose_route::finite_dose_error(&table, administration))
+                    crate::dose_events::Action::InfusionStart { rate, .. } => {
+                        inflow = inflow.add(&rate);
+                    }
+                    crate::dose_events::Action::InfusionStop { rate, .. } => {
+                        inflow = inflow.subtract(&rate);
                     }
                 }
                 continue;
@@ -331,17 +361,28 @@ compartment names): absorption-stage state cannot be partially reset (issue #105
                 }
                 amounts = baseline(&initial);
             }
+            EventKind::BolusDose { amount }
+                if table.origin == mantra_model::RouteOrigin::Declared =>
+            {
+                crate::dose_route::admit_event(&table, &record.event)?;
+                amounts[0] = amounts[0].add(&T::constant(*amount, dimension));
+            }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 crate::dose_route::admit_event(&table, &record.event)?;
                 let dose = T::constant(*amount, dimension).multiply(&params.dose_factor);
                 amounts[disposition] = amounts[disposition].add(&dose);
             }
-            EventKind::InfusionStart { administration, .. }
-            | EventKind::InfusionStop { administration, .. } => {
-                return Err(crate::dose_route::finite_dose_error(
-                    &table,
-                    *administration,
-                ));
+            EventKind::InfusionStart { rate, .. } => {
+                crate::dose_route::admit_event(&table, &record.event)?;
+                inflow = inflow.add(&T::constant(*rate, dimension));
+            }
+            EventKind::InfusionStop { rate, .. } => {
+                if inflow.value() + 1e-12 < *rate {
+                    return Err(MantraError::Validation(
+                        "infusion stop exceeds active rate".into(),
+                    ));
+                }
+                inflow = T::constant((inflow.value() - rate).max(0.0), dimension);
             }
             EventKind::Observation { value } => {
                 push(

@@ -264,6 +264,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 
     let f_bio = bioavailability.unwrap_or_else(|| T::constant(1.0, dimension));
     let mut historical_doses: Vec<(f64, f64)> = Vec::new();
+    // Intravenous inputs of a declared route set (issue #259); empty for a legacy declaration.
+    let mut iv_inputs: Vec<IvInput<T>> = Vec::new();
     let mut predictions = Vec::new();
     let mut current_time = 0.0;
     // Disposition compartments only (`central`, `peripheral_1..P`): absorption stages are dose
@@ -304,6 +306,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -318,6 +321,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         model,
                         record.time,
                         &historical_doses,
+                        &iv_inputs,
                         &baseline,
                         &f_bio,
                         &transit_rate,
@@ -350,6 +354,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     ));
                 }
                 historical_doses.clear();
+                iv_inputs.clear();
                 baseline = Baseline {
                     amounts: declared_baseline(initial),
                     time: record.time,
@@ -357,16 +362,66 @@ compartment names): absorption-stage state is dose history and cannot be partial
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 crate::dose_route::admit_event(&table, &record.event)?;
-                historical_doses.push((record.time, amount));
+                if matches!(record.event, EventKind::BolusDose { .. })
+                    && table.origin == mantra_model::RouteOrigin::Declared
+                {
+                    // A declared intravenous route lands in central, not the transit history.
+                    iv_inputs.push(IvInput::Bolus {
+                        time: record.time,
+                        amount: T::constant(amount, dimension),
+                    });
+                } else {
+                    historical_doses.push((record.time, amount));
+                }
             }
-            EventKind::InfusionStart { administration, .. }
-            | EventKind::InfusionStop { administration, .. } => {
-                return Err(crate::dose_route::finite_dose_error(&table, administration));
+            EventKind::InfusionStart {
+                administration,
+                rate,
+            } => {
+                if !table.accepts(mantra_model::DoseShape::IvInfusion)
+                    || administration != mantra_data::DoseAdministration::Iv
+                {
+                    return Err(crate::dose_route::finite_dose_error(&table, administration));
+                }
+                iv_inputs.push(IvInput::Infusion {
+                    start: record.time,
+                    stop: None,
+                    rate: T::constant(rate, dimension),
+                });
+            }
+            EventKind::InfusionStop {
+                administration,
+                rate,
+            } => {
+                if !table.accepts(mantra_model::DoseShape::IvInfusion)
+                    || administration != mantra_data::DoseAdministration::Iv
+                {
+                    return Err(crate::dose_route::finite_dose_error(&table, administration));
+                }
+                // Close the latest still-running infusion of this rate (a start and its stop are
+                // lowered from the same record, so the rates are bit-identical).
+                let open = iv_inputs.iter_mut().rev().find_map(|input| match input {
+                    IvInput::Infusion {
+                        stop: stop @ None,
+                        rate: started,
+                        ..
+                    } if started.value() == rate => Some(stop),
+                    _ => None,
+                });
+                match open {
+                    Some(stop) => *stop = Some(record.time),
+                    None => {
+                        return Err(MantraError::Validation(
+                            "infusion stop exceeds active rate".into(),
+                        ))
+                    }
+                }
             }
             EventKind::Observation { value } => {
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -398,6 +453,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -431,6 +487,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -462,6 +519,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -493,6 +551,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
+                    &iv_inputs,
                     dt_cutoff,
                     &transit_rate,
                     &transit_shape,
@@ -540,6 +599,76 @@ struct Baseline<T> {
     time: f64,
 }
 
+/// One intravenous input of a declared route set (issue #259): a bolus, or a finite-duration
+/// dose of constant rate, into the central compartment. Unlike an absorbed dose it has no transit
+/// convolution — it enters the disposition directly, so its response is the disposition's own
+/// impulse response `h(t) = sum_j c_j e^{lambda_j t}` (a bolus) or that response integrated over
+/// the infusion window (a constant-rate infusion). Legacy declarations keep an intravenous bolus in
+/// the transit history instead.
+#[derive(Debug, Clone)]
+pub(crate) enum IvInput<T> {
+    Bolus {
+        time: f64,
+        amount: T,
+    },
+    Infusion {
+        start: f64,
+        /// `None` while the infusion is still running (its stop record not yet reached).
+        stop: Option<f64>,
+        rate: T,
+    },
+}
+
+/// The amount in disposition compartment `row` at `t` that `inputs` contribute, in the same
+/// spectral decomposition the absorbed doses use. An input is included from its own instant
+/// (`t >= time`), unlike an absorbed dose, which has not begun to arrive yet.
+pub(crate) fn iv_row_amount<T: DualNumber>(
+    t: f64,
+    inputs: &[IvInput<T>],
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    row: usize,
+    dimension: usize,
+) -> T {
+    let mut total = T::constant(0.0, dimension);
+    for input in inputs {
+        match input {
+            IvInput::Bolus { time, amount } => {
+                let elapsed = t - time;
+                if elapsed < 0.0 {
+                    continue;
+                }
+                for (j, lambda_j) in eigenvalues.iter().enumerate() {
+                    let decay = lambda_j.scale(elapsed).exp();
+                    total = total.add(&projectors[j][row][0].multiply(&decay).multiply(amount));
+                }
+            }
+            IvInput::Infusion { start, stop, rate } => {
+                let end = stop.map_or(t, |stop| stop.min(t));
+                let running = end - start;
+                if running <= 0.0 {
+                    continue;
+                }
+                for (j, lambda_j) in eigenvalues.iter().enumerate() {
+                    // `int_start^end e^{lambda (t - s)} ds` = `running * (1 - e^{-mu running})/(mu
+                    // running) * e^{lambda (t - end)}` with `mu = -lambda`, the form that stays
+                    // accurate as `mu * running -> 0`.
+                    let mu = lambda_j.scale(-1.0);
+                    let window = crate::one_minus_exp_neg_over(&mu.scale(running)).scale(running);
+                    let after = lambda_j.scale(t - end).exp();
+                    total = total.add(
+                        &projectors[j][row][0]
+                            .multiply(&window)
+                            .multiply(&after)
+                            .multiply(rate),
+                    );
+                }
+            }
+        }
+    }
+    total
+}
+
 /// Central concentration at `t`: the dose-history superposition plus the baseline's own
 /// homogeneous decay `sum_j exp(lambda_j (t - time)) * (P_j[0, :] . amounts)`. The baseline term is
 /// never pruned by the dose cutoff: it is not a dose.
@@ -547,6 +676,7 @@ struct Baseline<T> {
 fn evaluate_concentration_at_time<T: DualNumber>(
     t: f64,
     doses: &[(f64, f64)],
+    iv: &[IvInput<T>],
     dt_cutoff: f64,
     ktr: &T,
     n: &T,
@@ -567,6 +697,14 @@ fn evaluate_concentration_at_time<T: DualNumber>(
         eigenvalues,
         projectors,
     )?;
+    let from_doses = if iv.is_empty() {
+        from_doses
+    } else {
+        from_doses.add(
+            &iv_row_amount(t, iv, eigenvalues, projectors, 0, ktr.dimension())
+                .divide(central_volume),
+        )
+    };
     if baseline.amounts.is_empty() || t < baseline.time {
         return Ok(from_doses);
     }
@@ -765,6 +903,7 @@ fn static_probe_amounts<T: DualNumber>(
     model: &ExecutableModelPlan,
     t: f64,
     historical_doses: &[(f64, f64)],
+    iv: &[IvInput<T>],
     baseline: &Baseline<T>,
     f_bio: &T,
     ktr: &T,
@@ -788,6 +927,7 @@ fn static_probe_amounts<T: DualNumber>(
     let amounts = transit_pre_dose_amounts(
         t,
         &doses,
+        iv,
         baseline,
         ktr,
         n,
@@ -944,6 +1084,7 @@ fn baseline_row_amount<T: DualNumber>(
 fn transit_pre_dose_amounts<T: DualNumber>(
     t: f64,
     doses: &[ResolvedTransitDose<T>],
+    iv: &[IvInput<T>],
     baseline: &Baseline<T>,
     ktr: &T,
     n: &T,
@@ -955,7 +1096,9 @@ fn transit_pre_dose_amounts<T: DualNumber>(
     let dimension = ktr.dimension();
     let mut amounts = std::collections::BTreeMap::new();
     for (row, name) in compartment_names.iter().enumerate() {
-        let from_doses = history_row_amount(t, doses, ktr, n, eigenvalues, projectors, row)?;
+        let from_doses = history_row_amount(t, doses, ktr, n, eigenvalues, projectors, row)?.add(
+            &iv_row_amount(t, iv, eigenvalues, projectors, row, dimension),
+        );
         let from_baseline =
             baseline_row_amount(t, baseline, eigenvalues, projectors, row, dimension);
         amounts.insert(
@@ -1050,41 +1193,56 @@ fn simulate_subject_resolving<T: DualNumber>(
     let events = crate::dose_events::events_for_execution(model, subject)?;
     let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
     let mut histories: Vec<ResolvedTransitDose<T>> = Vec::new();
+    // Intravenous inputs of a declared route set (issue #259); empty for a legacy declaration.
+    let mut iv_inputs: Vec<IvInput<T>> = Vec::new();
     let mut predictions = Vec::new();
-    let concentration =
-        |t: f64, histories: &[ResolvedTransitDose<T>], baseline: &Baseline<T>| -> Result<T> {
-            let from_doses = history_row_amount(
-                t,
-                histories,
-                &transit_rate,
-                &transit_shape,
-                &eigenvalues,
-                &projectors,
-                0,
-            )?
-            .divide(&central_volume);
-            if baseline.amounts.is_empty() || t < baseline.time {
-                return Ok(from_doses);
-            }
-            let from_baseline =
-                baseline_row_amount(t, baseline, &eigenvalues, &projectors, 0, dimension);
-            Ok(from_doses.add(&from_baseline.divide(&central_volume)))
-        };
+    let concentration = |t: f64,
+                         histories: &[ResolvedTransitDose<T>],
+                         iv: &[IvInput<T>],
+                         baseline: &Baseline<T>|
+     -> Result<T> {
+        let from_doses = history_row_amount(
+            t,
+            histories,
+            &transit_rate,
+            &transit_shape,
+            &eigenvalues,
+            &projectors,
+            0,
+        )?
+        .add(&iv_row_amount(
+            t,
+            iv,
+            &eigenvalues,
+            &projectors,
+            0,
+            dimension,
+        ))
+        .divide(&central_volume);
+        if baseline.amounts.is_empty() || t < baseline.time {
+            return Ok(from_doses);
+        }
+        let from_baseline =
+            baseline_row_amount(t, baseline, &eigenvalues, &projectors, 0, dimension);
+        Ok(from_doses.add(&from_baseline.divide(&central_volume)))
+    };
     while let Some(step) = scheduler.pop() {
         let time = step.time.value;
-        let amounts_at = |histories: &[ResolvedTransitDose<T>], baseline: &Baseline<T>| {
-            transit_pre_dose_amounts(
-                time,
-                histories,
-                baseline,
-                &transit_rate,
-                &transit_shape,
-                shape_kind,
-                &eigenvalues,
-                &projectors,
-                &compartment_names,
-            )
-        };
+        let amounts_at =
+            |histories: &[ResolvedTransitDose<T>], iv: &[IvInput<T>], baseline: &Baseline<T>| {
+                transit_pre_dose_amounts(
+                    time,
+                    histories,
+                    iv,
+                    baseline,
+                    &transit_rate,
+                    &transit_shape,
+                    shape_kind,
+                    &eigenvalues,
+                    &projectors,
+                    &compartment_names,
+                )
+            };
         let record = match step.slot {
             crate::dose_events::Slot::Deferred(record) => {
                 let EventKind::Dose {
@@ -1099,15 +1257,137 @@ fn simulate_subject_resolving<T: DualNumber>(
                 else {
                     unreachable!("only doses are deferred");
                 };
-                if rate.is_some() || duration.is_some() {
+                let finite = rate.is_some() || duration.is_some();
+                let route = match administration {
+                    mantra_data::DoseAdministration::Iv => mantra_model::DoseRoute::Iv,
+                    mantra_data::DoseAdministration::Extravascular => {
+                        mantra_model::DoseRoute::Extravascular
+                    }
+                };
+                table.admit(match (administration, finite) {
+                    (mantra_data::DoseAdministration::Iv, false) => {
+                        mantra_model::DoseShape::IvBolus
+                    }
+                    (mantra_data::DoseAdministration::Iv, true) => {
+                        mantra_model::DoseShape::IvInfusion
+                    }
+                    (mantra_data::DoseAdministration::Extravascular, false) => {
+                        mantra_model::DoseShape::ExtravascularInstantaneous
+                    }
+                    (mantra_data::DoseAdministration::Extravascular, true) => {
+                        mantra_model::DoseShape::ExtravascularFinite
+                    }
+                })?;
+                let sources = model.model.dose_sources_for(route);
+                if route == mantra_model::DoseRoute::Iv
+                    && table.origin == mantra_model::RouteOrigin::Declared
+                {
+                    // A declared intravenous route lands in central, with no transit convolution.
+                    let mut amounts = || amounts_at(&histories, &iv_inputs, &baseline);
+                    let mut evaluator = DoseEvaluator {
+                        model,
+                        context: dose_context,
+                        amounts: &mut amounts,
+                        cache: None,
+                    };
+                    let dose_amount =
+                        evaluator.slot("amount", &sources.amount, *amount, record, dimension)?;
+                    let delivered_fraction = evaluator.slot(
+                        "bioavailability",
+                        &sources.bioavailability,
+                        *recorded_bio,
+                        record,
+                        dimension,
+                    )?;
+                    let dose_lag = evaluator
+                        .slot("lag", &None, *lag, record, dimension)?
+                        .unwrap_or_else(|| T::constant(0.0, dimension));
+                    let rate_value = evaluator.slot("rate", &None, *rate, record, dimension)?;
+                    let duration_value =
+                        evaluator.slot("duration", &None, *duration, record, dimension)?;
+                    let constant_in_parameters =
+                        |value: &T| value.gradient_vector().iter().all(|g| *g == 0.0);
+                    if step.time.dual.is_some() || !constant_in_parameters(&dose_lag) {
+                        return Err(MantraError::Unsupported(
+                            "a decision or model-sourced lag that moves an intravenous dose of a \
+transit_absorption_linear route set is not supported: the intravenous input starts at a fixed \
+data time (issue #259)"
+                                .into(),
+                        ));
+                    }
+                    if !dose_lag.value().is_finite() || dose_lag.value() < 0.0 {
+                        return Err(MantraError::Numerical(format!(
+                            "resolved dose lag {} is outside its admissible range",
+                            dose_lag.value()
+                        )));
+                    }
+                    let start = record.time + dose_lag.value();
+                    let scaled = |value: T| match &delivered_fraction {
+                        Some(fraction) => value.multiply(fraction),
+                        None => value,
+                    };
+                    if !finite {
+                        let amount = dose_amount.ok_or_else(|| {
+                            MantraError::Validation("instantaneous dose requires amount".into())
+                        })?;
+                        if !amount.value().is_finite() || amount.value() <= 0.0 {
+                            return Err(MantraError::Numerical(format!(
+                                "resolved dose amount {} is outside its admissible range",
+                                amount.value()
+                            )));
+                        }
+                        iv_inputs.push(IvInput::Bolus {
+                            time: start,
+                            amount: scaled(amount),
+                        });
+                    } else {
+                        let (rate_total, duration_total) =
+                            match (dose_amount, rate_value, duration_value) {
+                                (_, Some(rate), Some(duration)) => (rate, duration),
+                                (Some(amount), Some(rate), None) => {
+                                    let duration = amount.divide(&rate);
+                                    (rate, duration)
+                                }
+                                (Some(amount), None, Some(duration)) => {
+                                    (amount.divide(&duration), duration)
+                                }
+                                _ => {
+                                    return Err(MantraError::Validation(
+                                        "finite dose requires at least two of amount/rate/duration"
+                                            .into(),
+                                    ))
+                                }
+                            };
+                        if !constant_in_parameters(&duration_total) {
+                            return Err(MantraError::Unsupported(
+                                "an intravenous infusion into a transit_absorption_linear route \
+set must have a duration that does not depend on a model parameter (record the duration, or the \
+rate with a data amount): its stop time is a data time (issue #259)"
+                                    .into(),
+                            ));
+                        }
+                        if duration_total.value().partial_cmp(&0.0)
+                            != Some(std::cmp::Ordering::Greater)
+                        {
+                            return Err(MantraError::Numerical(
+                                "infusion duration must be positive".into(),
+                            ));
+                        }
+                        iv_inputs.push(IvInput::Infusion {
+                            start,
+                            stop: Some(start + duration_total.value()),
+                            rate: scaled(rate_total),
+                        });
+                    }
+                    continue;
+                }
+                if finite {
                     return Err(crate::dose_route::finite_dose_error(
                         &table,
                         *administration,
                     ));
                 }
-                crate::dose_route::admit_instantaneous(&table, *administration)?;
-                let sources = model.model.dose_values.clone().unwrap_or_default();
-                let mut amounts = || amounts_at(&histories, &baseline);
+                let mut amounts = || amounts_at(&histories, &iv_inputs, &baseline);
                 let mut evaluator = DoseEvaluator {
                     model,
                     context: dose_context,
@@ -1176,6 +1456,7 @@ fn simulate_subject_resolving<T: DualNumber>(
             transit_pre_dose_amounts(
                 time,
                 &histories,
+                &iv_inputs,
                 &baseline,
                 &transit_rate,
                 &transit_shape,
@@ -1201,6 +1482,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     ));
                 }
                 histories.clear();
+                iv_inputs.clear();
                 baseline = Baseline {
                     amounts: declared_baseline(initial),
                     time: record.time,
@@ -1248,14 +1530,17 @@ compartment names): absorption-stage state is dose history and cannot be partial
             // A trajectory probe (issue #64) reads the same concentration an observation does;
             // a decision-seeded plan (issue #66 stage 3) routes here to carry its gradient.
             EventKind::AnalysisProbe { side } => {
-                let conc = concentration(record.time, &histories, &baseline)?;
+                let conc = concentration(record.time, &histories, &iv_inputs, &baseline)?;
                 if let Some(sink) = probes.as_mut() {
-                    let amounts = amounts_at(&histories, &baseline).ok().map(|amounts| {
-                        amounts
-                            .into_iter()
-                            .map(|(id, amount)| (id.0, amount.value()))
-                            .collect()
-                    });
+                    let amounts =
+                        amounts_at(&histories, &iv_inputs, &baseline)
+                            .ok()
+                            .map(|amounts| {
+                                amounts
+                                    .into_iter()
+                                    .map(|(id, amount)| (id.0, amount.value()))
+                                    .collect()
+                            });
                     sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                         time: record.time,
                         amounts,
@@ -1269,7 +1554,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 continue;
             }
         };
-        let conc = concentration(record.time, &histories, &baseline)?;
+        let conc = concentration(record.time, &histories, &iv_inputs, &baseline)?;
         predictions.push((
             Prediction {
                 subject: subject.subject.clone(),
@@ -1453,6 +1738,7 @@ mod tests {
         };
 
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            routes: None,
             initial_state: Default::default(),
             id: SemanticId("pk".into()),
             central_clearance: SemanticId("cl_i".into()),

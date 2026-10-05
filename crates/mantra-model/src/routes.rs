@@ -160,6 +160,32 @@ impl OdeLandings {
     }
 }
 
+/// The dose routes a `transit_absorption_linear` component declares (issue #259). The
+/// extravascular route is intrinsic — the transit input *is* the extravascular absorption — so
+/// declaring `routes` at all accepts instantaneous extravascular doses and, unlike the legacy
+/// component, routes nothing else through the transit history: an intravenous dose lands in
+/// `central` only if an `iv` route is declared, and is an explicit error otherwise.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TransitRoutes {
+    /// Intravenous doses into the central compartment: a bolus, or a finite-duration dose with
+    /// its closed-form response. Its `dose_values` may source `amount` and `bioavailability`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iv: Option<IvRouteDeclaration>,
+    /// Route-scoped sources of the extravascular doses (`amount` and `lag`), in place of the
+    /// model-level `dose_values` block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extravascular: Option<TransitExtravascularDeclaration>,
+}
+
+/// The extravascular route of a `transit_absorption_linear` route set.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TransitExtravascularDeclaration {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_values: Option<DoseValueSources>,
+}
+
 /// The route axis of a dose (issue #259): the event's `administration`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DoseRoute {
@@ -347,6 +373,49 @@ one_compartment_linear; use an iv infusion or an instantaneous extravascular dos
 }
 
 const ONE_COMPARTMENT: &str = "one_compartment_linear";
+const TRANSIT: &str = "transit_absorption_linear";
+
+impl RouteTable {
+    /// The table of a legacy `transit_absorption_linear`: instantaneous doses of either tag enter
+    /// through the transit history (the intravenous bolus conflation, preserved and documented);
+    /// finite doses are rejected.
+    pub(crate) fn transit_legacy() -> Self {
+        Self {
+            kernel: TRANSIT,
+            iv: Some(IvRoute {
+                bolus: true,
+                infusion: false,
+            }),
+            extravascular: Some(ExtravascularRoute {
+                instantaneous: true,
+                finite: false,
+            }),
+            origin: RouteOrigin::LegacySingleRoute,
+            hint: Some("use generic_ode for a finite-duration dose"),
+        }
+    }
+
+    /// The table of a declared `transit_absorption_linear` route set: strict, and with the
+    /// intravenous route present only if declared.
+    pub(crate) fn transit_declared(routes: &TransitRoutes) -> Self {
+        Self {
+            kernel: TRANSIT,
+            iv: routes.iv.as_ref().map(|_| IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: Some(ExtravascularRoute {
+                instantaneous: true,
+                finite: false,
+            }),
+            origin: RouteOrigin::Declared,
+            hint: Some(
+                "a finite-duration extravascular dose has no transit-input form; use an iv \
+infusion, or a generic_ode component with a direct extravascular route",
+            ),
+        }
+    }
+}
 const GENERIC_ODE: &str = "generic_ode";
 
 impl RouteTable {
@@ -542,13 +611,12 @@ fn depot_route(depots: &[DepotCompartment]) -> ExtravascularRoute {
 impl CompiledComponent {
     /// The compiled route table of this component (issue #259).
     pub fn route_table(&self) -> RouteTable {
-        let iv = |bolus, infusion| Some(IvRoute { bolus, infusion });
-        let extravascular = |instantaneous, finite| {
-            Some(ExtravascularRoute {
-                instantaneous,
-                finite,
-            })
-        };
+        // The closed-form bolus-only kernels declare no route: they accept an intravenous bolus and
+        // reject everything else (issue #259).
+        let bolus_only = Some(IvRoute {
+            bolus: true,
+            infusion: false,
+        });
         let origin = RouteOrigin::LegacySingleRoute;
         match self {
             Self::OneCompartmentLinear(kernel) => kernel.routes,
@@ -556,27 +624,19 @@ impl CompiledComponent {
             Self::MammillaryLinear(kernel) => kernel.routes,
             Self::OneCompartmentMichaelisMenten(_) => RouteTable {
                 kernel: "one_compartment_michaelis_menten",
-                iv: iv(true, false),
+                iv: bolus_only,
                 extravascular: None,
                 origin,
                 hint: Some(BOLUS_ONLY_HINT),
             },
             Self::OneCompartmentZeroOrderElimination(_) => RouteTable {
                 kernel: "one_compartment_zero_order_elimination",
-                iv: iv(true, false),
+                iv: bolus_only,
                 extravascular: None,
                 origin,
                 hint: Some(BOLUS_ONLY_HINT),
             },
-            // Both transit kernels absorb an intravenous bolus through the transit history; finite
-            // doses are rejected.
-            Self::TransitAbsorptionLinear(_) => RouteTable {
-                kernel: "transit_absorption_linear",
-                iv: iv(true, false),
-                extravascular: extravascular(true, false),
-                origin,
-                hint: Some("use generic_ode for a finite-duration dose"),
-            },
+            Self::TransitAbsorptionLinear(kernel) => kernel.routes,
             Self::MatrixExponential(kernel) => kernel.routes,
         }
     }

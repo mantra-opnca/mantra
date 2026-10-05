@@ -10872,6 +10872,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::TransitAbsorptionLinear {
+                routes: None,
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 central_clearance: SemanticId("CL_i".into()),

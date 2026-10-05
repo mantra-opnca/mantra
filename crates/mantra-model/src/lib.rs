@@ -19,7 +19,7 @@ pub use routes::{
     CompartmentRouteDeclaration, DoseLanding, DoseRoute, DoseShape, ExtravascularRoute,
     GenericOdeExtravascularRoute, IvRoute, IvRouteDeclaration, MammillaryExtravascularRoute,
     MatrixExponentialRoutes, OdeLandings, OneCompartmentExtravascularRoute, OneCompartmentRoutes,
-    RouteOrigin, RouteTable,
+    RouteOrigin, RouteTable, TransitExtravascularDeclaration, TransitRoutes,
 };
 pub use unit_check::UnitReport;
 
@@ -1725,6 +1725,13 @@ pub enum StructuralComponent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         peripherals: Vec<PeripheralCompartment>,
         absorption: AbsorptionModel,
+        /// The dose routes this component accepts, chosen per dose event (issue #259). Without it
+        /// the component keeps its historical acceptance: an instantaneous dose of either tag
+        /// enters through the transit history. With it the component is strict: extravascular
+        /// doses enter the transit input, intravenous doses land in `central` iff `iv` is
+        /// declared, and anything else is an explicit error.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        routes: Option<TransitRoutes>,
         /// Declared starting amounts keyed by compartment name (issue #105); see
         /// `InitialValueSource`. Compartments not named start at zero.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1851,11 +1858,13 @@ pub enum GenericOdeDosing {
     /// `target_compartment`'s derivative — a closed form with no finite ODE-state realization for
     /// fractional (Savic-fitted) `n`, so it cannot be expressed as an ordinary depot compartment.
     /// `rate`/`n`/`bioavailability` are ordinary individual parameters (ktr, N, F), evaluated
-    /// once per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. Bolus and
-    /// infusion events are rejected here (route those doses through a separate `Direct`-dosed
-    /// component, or a depot compartment, instead); reset supports only the empty-list (full)
-    /// form (the dose history is pure superposition with no persistent state, exactly like
-    /// `transit_absorption_linear`).
+    /// once per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. An
+    /// extravascular dose and an intravenous *bolus* both enter the dose history (the latter a
+    /// historical conflation, kept for existing declarations; the `routes` mode below routes an
+    /// intravenous dose straight to its own compartment instead); finite-duration doses are
+    /// rejected (a transit input has no continuous-infusion form); reset supports only the
+    /// empty-list (full) form (the dose history is pure superposition with no persistent state,
+    /// exactly like `transit_absorption_linear`).
     Transit {
         target_compartment: SemanticId,
         rate: SemanticId,
@@ -4106,6 +4115,8 @@ pub struct CompiledTransitAbsorptionLinear {
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
     pub absorption: CompiledAbsorptionModel,
+    /// The dose shapes this component accepts (issue #259).
+    pub routes: RouteTable,
     /// The event-scoped parameter that supplies each dose's bioavailability (issue #99 Part B).
     /// The compiled `absorption`'s own `bioavailability` is then `None`, so no up-front
     /// individual-value evaluation reads it; the engine resolves it per dose instead.
@@ -14070,14 +14081,21 @@ transit_absorption_linear's own static (non-resolving) path"
             }
         }
         if matches!(kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
-            if let Some((name, _)) = declared
-                .iter()
-                .find(|(name, _)| !matches!(*name, "amount" | "lag"))
-            {
+            // The extravascular doses (and every dose of the legacy component) may source amount
+            // and lag; their bioavailability is the transit model's own field and a transit input
+            // has no rate or duration. An intravenous route of a route set lands in `central`
+            // with no lag: it may source amount and bioavailability (issue #259).
+            let allowed: &[&str] = if route == Some(DoseRoute::Iv) {
+                &["amount", "bioavailability"]
+            } else {
+                &["amount", "lag"]
+            };
+            if let Some((name, _)) = declared.iter().find(|(name, _)| !allowed.contains(name)) {
                 return Err(MantraError::Validation(format!(
                     "{label}.{name} cannot be combined with the transit_absorption_linear \
-component: only amount and lag may be model-sourced (its bioavailability is the transit model's \
-own field, and a transit input has no rate or duration of a dose)"
+component: only {} may be model-sourced here (an extravascular dose's bioavailability is the \
+transit model's own field, and a transit input has no rate or duration of a dose)",
+                    allowed.join(" and ")
                 )));
             }
         }
@@ -15334,6 +15352,7 @@ each needs an explicit dose_fraction to split the dose between them",
                 central_volume,
                 peripherals,
                 absorption,
+                routes,
                 initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
@@ -15437,6 +15456,10 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         })
                         .collect(),
                     absorption: compiled_absorption,
+                    routes: match routes {
+                        Some(routes) => RouteTable::transit_declared(routes),
+                        None => RouteTable::transit_legacy(),
+                    },
                     event_scoped_bioavailability,
                 })
             }
@@ -19150,6 +19173,19 @@ impl StructuralComponent {
                     .as_ref()
                     .and_then(|declared| declared.dose_values.as_ref()),
             },
+            Self::TransitAbsorptionLinear {
+                routes: Some(routes),
+                ..
+            } => match route {
+                DoseRoute::Iv => routes
+                    .iv
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+                DoseRoute::Extravascular => routes
+                    .extravascular
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+            },
             Self::GenericOde {
                 dosing: GenericOdeDosing::Routes { iv, extravascular },
                 ..
@@ -19208,6 +19244,7 @@ impl StructuralComponent {
             }
             Self::MatrixExponential { routes, .. } => routes.is_some(),
             Self::GenericOde { dosing, .. } => matches!(dosing, GenericOdeDosing::Routes { .. }),
+            Self::TransitAbsorptionLinear { routes, .. } => routes.is_some(),
             _ => false,
         }
     }
@@ -32211,6 +32248,7 @@ but the order-{} entry is {}",
         // Modify package to use transit absorption with fixed N = 3
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
             initial_state: Default::default(),
+            routes: None,
             id: SemanticId("PK".into()),
             central_clearance: SemanticId("CL_i".into()),
             central_volume: SemanticId("V_i".into()),
@@ -32255,6 +32293,7 @@ but the order-{} entry is {}",
             });
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
             initial_state: Default::default(),
+            routes: None,
             id: SemanticId("PK".into()),
             central_clearance: SemanticId("CL_i".into()),
             central_volume: SemanticId("V_i".into()),

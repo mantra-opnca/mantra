@@ -42,17 +42,6 @@ fn finite_shape(administration: DoseAdministration) -> DoseShape {
     }
 }
 
-/// Admits an instantaneous dose of the given tag.
-pub(crate) fn admit_instantaneous(
-    table: &RouteTable,
-    administration: DoseAdministration,
-) -> Result<()> {
-    table.admit(match administration {
-        DoseAdministration::Iv => DoseShape::IvBolus,
-        DoseAdministration::Extravascular => DoseShape::ExtravascularInstantaneous,
-    })
-}
-
 /// Admits a resolved action, if it starts a dose.
 pub(crate) fn admit_action<T: DualNumber>(table: &RouteTable, action: &Action<T>) -> Result<()> {
     shape_of_action(action).map_or(Ok(()), |shape| table.admit(shape))

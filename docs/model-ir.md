@@ -546,6 +546,30 @@ transit input has no continuous-infusion form. A directly-dosed route's `dose_va
 `amount` and `bioavailability` only, resolved for instantaneous doses at their nominal time
 (issue #99): a finite-duration dose under any route-scoped source is an explicit error.
 
+A `transit_absorption_linear` component declares `routes` with an optional `iv` entry (the
+extravascular route is intrinsic: the transit input *is* the extravascular absorption):
+
+```json
+"routes": {"iv": {}}
+```
+
+Declaring `routes` makes the component strict. An extravascular dose enters the transit input as
+before; an intravenous dose lands in `central` with no transit convolution — a bolus is the
+disposition's impulse response `sum_j c_j e^{lambda_j t}`, and a finite-duration dose is that
+response integrated over the infusion window (`sum_j c_j * running * (1 - e^{-mu_j running}) /
+(mu_j running) * e^{lambda_j (t - end)}`, accurate as `mu_j running -> 0`); without an `iv`
+entry an intravenous dose is an explicit error (`routes: {}` is the extravascular-only
+declaration). A finite-duration extravascular dose has no transit-input form and stays an error.
+The legacy declaration (no `routes`) keeps absorbing an intravenous bolus through its transit
+history, a conflation documented here rather than tightened: existing datasets that dose a
+transit model with `bolus_dose` keep their predictions. The intravenous route may source
+`amount` and `bioavailability` (the extravascular route `amount` and `lag`) in its route-scoped
+`dose_values`; an intravenous input starts at a data time, so a lag or duration that depends on a
+model parameter, or a decision that moves it, is an explicit error. Occasion-aware execution of an
+integer-`N` chain carries the same rules: the intravenous bolus is added to `central` rather than
+the first stage, and an infusion is a constant-inflow column of the stage system's matrix
+exponential.
+
 The absorption-rate parameter is evaluated even when a dataset is intravenous-only: the
 depot then stays exactly empty, so the derivative with respect to it is exactly zero. An
 information operator over such a design carries an exact null direction on `log Ka`, which
@@ -1116,9 +1140,9 @@ constant is), which is the model a `generic_ode` stage chain with occasion effec
 freezing each dose's `ktr` at its dose time would be a different model. The `generic_ode` chain is
 the independent oracle, and with equal draws in every occasion the chain reproduces the ordinary
 closed-form kernel. A fitted continuous shape (a Gamma density, no finite stage state), a fractional
-`n` and a chain above the cap are compile-time rejections by kernel name. Infusions into a transit
-input, a partial `reset` and a model-sourced lag are rejected as in the ordinary kernel and the
-occasion dose rules.
+`n` and a chain above the cap are compile-time rejections by kernel name. Finite-duration doses into a
+transit input (an intravenous infusion of a declared route set excepted), a partial `reset` and a
+model-sourced lag are rejected as in the ordinary kernel and the occasion dose rules.
 
 *Absorption-model dosing on `mammillary_linear` under occasion draws (issue #100).* Here each dose
 carries its own rate, lag and duration, resolved once at its nominal time (often event-supplied), so
