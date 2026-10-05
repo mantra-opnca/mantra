@@ -36,7 +36,7 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `a6bbc88d74` against dirty working tree on `a6bbc88d74`: **254 of 255 cases byte-identical**; declared intentional differences: 1.
+Baseline `ef2009c480` against dirty working tree on `ef2009c480`: **255 of 255 cases byte-identical**.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
@@ -63,7 +63,7 @@ Baseline `a6bbc88d74` against dirty working tree on `a6bbc88d74`: **254 of 255 c
 | `stopping` | 56 | 56 | 0 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
 | `uncertainty/group` | 2 | 2 | 0 |
-| `uncertainty/group-chain` | 2 | 1 | 1 |
+| `uncertainty/group-chain` | 2 | 2 | 0 |
 | `uncertainty/group-occasion` | 2 | 2 | 0 |
 | `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
@@ -117,17 +117,78 @@ step crossed zero, so the reflection itself may not be exercised. Hidden-Markov 
 multi-endpoint, residual-effect-binding and large-scale fits are not in this gate; they stay covered at
 tolerance, not bitwise, by `just check`, `just check-heavy` and `just validation`.
 
-## Change fan-out before the consolidation
+## Change fan-out before and after the consolidation
 
-What had to be edited, at the baseline, for four routine extensions. The "after" column is filled in
-when the issue closes.
+What had to be edited, at the baseline and now, for four routine extensions.
+[`docs/extending-optimizers.md`](../../docs/extending-optimizers.md) and
+[`docs/extending-parameter-blocks.md`](../../docs/extending-parameter-blocks.md) are the guides.
 
-| Extension | Edits required before | After |
+| Extension | Edits required before | Edits required now |
 |---|---|---|
-| Add a public optimizer | the `OptimizerKind` variant and `FromStr` arm (`mantra-fit/src/lib.rs`); the dispatch arm; the CLI `value_parser` literal (`mantra-cli/src/main.rs`); four hand-written all-optimizer arrays in `lib.rs` tests and two in `tests/`; seven benchmark/profile example tables; one CLI test list; `bench_optimizers.py` and six colour/label/linestyle dictionaries in the two optimizer plot scripts (a missing key raises); three occasion/group/residual-binding guards repeated in the new entry point | — |
-| Add a coordinate block | the `JointCoordinates` struct; about ten struct literals; `to_vec`, `with_vec`, `to_theta_order_vec`, `block_lengths`; `step_joint`, `joint_norm`, `joint_dot`; `read_coordinates`, `apply_coordinates`; three theta-order slicing copies in `lib.rs`, two in `rtr.rs`, a `chart_to_theta` in each of `occasion_fit.rs`, `group_fit.rs`, `group_occasion_fit.rs`, and `joint_simultaneous.rs`'s inverse; two metric-assembly offset tables | — |
-| Add an optimizer capability restriction | a validator call in each affected entry point (which optimizers call it *is* the capability); the hand-written list inside the error text; the CLI flag's doc comment | — |
-| Add a latent-treatment fit and uncertainty path | a new trust-region loop (six existing copies), a new metric field (five), a new uncertainty pipeline (five), a new CLI arm with its own request builder and bundle block | — |
+| Add a public optimizer | the `OptimizerKind` variant and `FromStr` arm (`mantra-fit/src/lib.rs`); the dispatch arm; the CLI `value_parser` literal (`mantra-cli/src/main.rs`); four hand-written all-optimizer arrays in `lib.rs` tests and two in `tests/`; seven benchmark/profile example tables; one CLI test list; `bench_optimizers.py` and six colour/label/linestyle dictionaries in the two optimizer plot scripts (a missing key raises); three occasion/group/residual-binding guards repeated in the new entry point | the variant and its `OptimizerSpec` (`catalog.rs`); the dispatch arm, which the compiler demands (`dispatch.rs`); the fitter itself, on `FitRunContext` and the shared search or controller. The CLI values, default, help and `mantra optimizers` follow the catalog. The conformance table, the benchmark tables and the scaling verifiers refuse to run until the optimizer is included or excluded by name |
+| Add a coordinate block | the `JointCoordinates` struct; about ten struct literals; `to_vec`, `with_vec`, `to_theta_order_vec`, `block_lengths`; `step_joint`, `joint_norm`, `joint_dot`; `read_coordinates`, `apply_coordinates`; three theta-order slicing copies in `lib.rs`, two in `rtr.rs`, a `chart_to_theta` in each of `occasion_fit.rs`, `group_fit.rs`, `group_occasion_fit.rs`, and `joint_simultaneous.rs`'s inverse; two metric-assembly offset tables | the `ParameterBlockKind` variant and its place in the two orders (`coordinates.rs`); reading and applying it (`chart.rs`); its metric block. Every permutation, range, norm and inner product follows the layout |
+| Add an optimizer capability restriction | a validator call in each affected entry point (which optimizers call it *is* the capability); the hand-written list inside the error text; the CLI flag's doc comment | one field on `OptimizerSpec` and one validator the dispatcher calls (`capabilities.rs`); the optimizer list in the message is generated |
+| Add a latent-treatment fit and uncertainty path | a new trust-region loop (six existing copies), a new metric field (five), a new uncertainty pipeline (five), a new CLI arm with its own request builder and bundle block | a `LatentClosure` (or `TrustRegionProblem`) for the fit; a metric field with the two adapter macros; the structure's own request/report types, guards and fit qualification around `uncertainty_pipeline`; the CLI arm |
+
+## The group-family plateau rule, measured under both rules
+
+The group, group+occasion and group-chain fitters end a fit on a *relative* objective plateau with
+no step gate: an accepted step that changes the objective by at most
+`objective_tolerance * (1 + |objective|)` while the gradient norm is inside
+`gradient_tolerance * plateau_gradient_multiplier`. RTR, the intrinsic comparator and the occasion
+fitter use an *absolute* change below `objective_tolerance`, a step shorter than `1e-5`, and the
+same gradient bound; the occasion fitter moved to it under issue #246, where the relative rule
+stopped along a flat valley at start-dependent objectives. The consolidation keeps both rules, as
+`PlateauRule::RelativeToAcceptedObjective` and `PlateauRule::AbsoluteWithStepGate`. Whether the
+group family should move is a decision, not a refactor, so it is measured here and left unchanged.
+
+`just plateau-rule-study` runs every test and evidence suite that reaches a group fitter under
+both rules, from a pinned worktree with `plateau_rule_study.patch` applied (an environment switch
+for the rule and one log line per fit; no production code reads either). Fits are paired across
+the two runs by their initial objective and dimension.
+
+<!-- plateau-study:begin -->
+Measured at `e2c40cbb2b5cde8b39a86fce6e7954a7e7f36ac1` (the three group fitters on the shared controller, behavior unchanged) with the study patch applied. *Relative* is what ships today.
+
+| Suite | Outcome (relative) | Outcome (absolute) | Fits | Converged (rel / abs) | Iterations (rel / abs) | Fits ending elsewhere | Objective shift, abs − rel (min … max) | Largest coordinate shift | Largest gradient norm at stop (rel / abs) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `tests/group_fit` | 4 passed, 0 failed | 2 passed, 2 failed | 3 | 3 / 1 | 79 / 115 | 3 | -8.86e-05 … -4.73e-09 | 0.03943 | 0.005473 / 0.01354 |
+| `tests/group_hub_recovery` | 2 passed, 0 failed | 2 passed, 0 failed | 1 | 1 / 1 | 35 / 35 | 0 | 0 … 0 | 0 | 6.44e-04 / 6.44e-04 |
+| `tests/group_occasion_fit` | 4 passed, 0 failed | 2 passed, 2 failed | 3 | 2 / 0 | 802 / 830 | 2 | -1.21e-04 … -1.92e-08 | 0.01934 | 0.009552 / 0.01056 |
+| `tests/group_occasion_recovery` | 4 passed, 0 failed | 4 passed, 0 failed | 3 | 3 / 3 | 130 / 158 | 3 | -8.80e-07 … -1.80e-07 | 5.80e-04 | 0.00921 / 0.003913 |
+| `tests/group_chain_fit` | 5 passed, 0 failed | 5 passed, 0 failed | 5 | 3 / 2 | 805 / 870 | 3 | -1.01e-04 … -1.43e-07 | 0.02081 | 0.06439 / 0.06439 |
+| `tests/group_chain_uncertainty` | 9 passed, 0 failed | 9 passed, 0 failed | 8 | 5 / 2 | 1517 / 1670 | 5 | -1.01e-04 … -1.43e-07 | 0.02081 | 0.06439 / 0.06439 |
+| `cli/fit_group_occasion_cli` | 6 passed, 0 failed | 6 passed, 0 failed | 3 | 3 / 3 | 75 / 96 | 3 | -4.72e-05 … -4.72e-05 | 2.475 | 8.12e-04 / 7.02e-06 |
+| `evidence/fit_characterization (group cases)` | ran | ran | 42 | 22 / 18 | 560 / 754 | 12 | -0.2586 … -2.73e-05 | 7.082 | 109 / 109 |
+| `evidence/group_hub_mbma_recovery (smoke)` | ran | ran | 2 | 2 / 2 | 49 / 49 | 0 | 0 … 0 | 0 | 8.05e-04 / 8.05e-04 |
+| `evidence/group_occasion_recovery (smoke)` | ran | ran | 6 | 6 / 6 | 229 / 291 | 6 | -3.96e-06 … -1.80e-07 | 0.00136 | 0.00921 / 0.003913 |
+| `evidence/group_uncertainty_monte_carlo` | ran | ran | 201 | 200 / 200 | 4398 / 5744 | 200 | -2.03e-06 … -1.76e-09 | 9.18e-04 | 0.2998 / 0.2998 |
+
+Across all suites: 277 fits; 250 report convergence under the relative rule, 238 under the absolute rule; 237 end at a different point. How each rule stopped: relative — 27 on the iteration budget, 10 on the gradient tolerance, 240 on the plateau rule; absolute — 39 on the iteration budget, 37 on the gradient tolerance, 201 on the plateau rule.
+
+![Group-family fits under either plateau rule](reports/plateau_rule_study.png)
+<!-- plateau-study:end -->
+
+What the pairs show:
+
+- **The absolute rule never ends higher.** Every fit that ends at a different point ends at a lower
+  objective under it. In the recovery and Monte Carlo suites the difference is small (at most
+  `1.2e-4` in the objective and `0.04` in a coordinate); the large shifts are in the
+  characterization harness's deliberately loose stopping configurations, where the relative rule
+  stops at gradient norms above 1.
+- **It stops at a smaller gradient.** Among plateau stops, the median gradient norm is `5.8e-3`
+  under the relative rule and `3.5e-4` under the absolute rule; 37 fits reach the primary gradient
+  tolerance instead of 10.
+- **A flat direction is where the relative rule stops early.** The three `fit_group_occasion_cli`
+  fits differ by `4.7e-5` in the objective and by 2.5 in one coordinate: the same valley issue #246
+  recorded for the occasion fitter.
+- **It costs iterations.** 22% more in total (8,679 to 10,612), and 12 fits that report
+  convergence under the relative rule exhaust their budget under the absolute rule; none go the
+  other way. Four tests fail for that reason alone, each on `assert!(result.converged)` inside a
+  fixed budget: `fit_converges_and_recovers_every_parameter_closer_to_truth_than_the_perturbed_start`
+  in `group_fit` and in `group_occasion_fit`, `fits_a_group_level_residual_effect_binding`, and
+  `fits_a_subject_level_residual_effect_binding`. The recovery suites (`group_hub_recovery`,
+  `group_occasion_recovery`, `group_chain_fit`, `group_chain_uncertainty`) pass under both rules.
 
 ## Divergences found between the copies
 
@@ -139,7 +200,7 @@ their own commits, each with a test that fails before the fix and a declared `--
 |---|---|---|
 | Armijo search | 20 trials in the descent family, 25 in BFGS/L-BFGS/R-BFGS | kept |
 | Plateau rule, line search | descent: signed decrease, `<=`, pre-step gradient norm; BFGS: absolute change; R-BFGS: relative, strict `<`, next-point Riemannian norm, deferred by one trace entry | kept |
-| Plateau rule, trust region | RTR, intrinsic and occasion use an absolute tolerance with a step gate; group, group+occasion and group-chain use the relative rule the occasion fitter left under #246 | kept, then **measured under both rules** for a decision |
+| Plateau rule, trust region | RTR, intrinsic and occasion use an absolute tolerance with a step gate; group, group+occasion and group-chain use the relative rule the occasion fitter left under #246 | kept as a named `PlateauRule`; **measured under both rules** above, decision open |
 | Gradient norm | Euclidean in descent and BFGS, Riemannian in R-BFGS and RTR | kept |
 | `max_iterations = 0` | descent and BFGS never test the gradient; R-BFGS and RTR do | kept |
 | BFGS plateau exit | leaves the loop before recording the final accepted evaluation's subject failures | **defect**, fixed; no observable change (the closing evaluation re-captures the same failures), so no test can fail before it |

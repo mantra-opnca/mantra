@@ -1,0 +1,90 @@
+diff --git a/crates/mantra-fit/src/trust_region.rs b/crates/mantra-fit/src/trust_region.rs
+index f119350b..4631281c 100644
+--- a/crates/mantra-fit/src/trust_region.rs
++++ b/crates/mantra-fit/src/trust_region.rs
+@@ -80,6 +80,17 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+     config: &FitConfig,
+     plateau: PlateauRule,
+ ) -> Result<bool> {
++    // STUDY PATCH (validation/optimizer_consolidation/plateau_rule_study.patch): not production code.
++    let plateau = match std::env::var("MANTRA_STUDY_PLATEAU_RULE").as_deref() {
++        Ok("absolute") => PlateauRule::AbsoluteWithStepGate,
++        Ok("relative") => PlateauRule::RelativeToAcceptedObjective,
++        _ => plateau,
++    };
++    let study_initial_objective = problem.objective();
++    let mut study_iterations = 0usize;
++    let mut study_accepted = 0usize;
++    let mut study_stop = "budget";
++
+     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
+ 
+     let mut delta = config.initial_step.max(1.0);
+@@ -91,6 +102,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+ 
+     for iteration in 0..config.max_iterations {
+         if converged {
++            study_stop = "gradient";
+             problem.record(FitIteration {
+                 iteration,
+                 objective: problem.objective(),
+@@ -105,6 +117,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+             break;
+         }
+ 
++        study_iterations += 1;
+         let radius_this_iteration = delta;
+ 
+         // Steihaug-Toint tCG stopping tolerance
+@@ -201,6 +214,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+ 
+                     if computed_rho > 1e-4 {
+                         step_accepted = true;
++                        study_accepted += 1;
+                         problem.commit(candidate, iteration)?;
+                         (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                     } else {
+@@ -260,6 +274,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+ 
+         if grad_norm < config.gradient_tolerance {
+             converged = true;
++            study_stop = "gradient";
+             break;
+         }
+ 
+@@ -280,14 +295,35 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
+         };
+         if on_plateau {
+             converged = true;
++            study_stop = "plateau";
+             break;
+         }
+ 
+         if radius_update.collapsed {
++            study_stop = "collapsed";
+             break;
+         }
+     }
+ 
++    if let Ok(path) = std::env::var("MANTRA_STUDY_FIT_LOG") {
++        use std::io::Write;
++        let point = problem
++            .point()
++            .iter()
++            .map(|value| format!("{value:?}"))
++            .collect::<Vec<_>>()
++            .join(",");
++        let line = format!(
++            "{:016x}\t{}\t{converged}\t{study_stop}\t{study_iterations}\t{study_accepted}\t{:?}\t{grad_norm:?}\t{point}\n",
++            study_initial_objective.to_bits(),
++            problem.point().len(),
++            problem.objective(),
++        );
++        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++            let _ = file.write_all(line.as_bytes());
++        }
++    }
++
+     Ok(converged)
+ }
+ 

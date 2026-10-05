@@ -327,3 +327,11 @@ and `-report/v1alpha1` (`mantra_design::sampling`, `mantra design-sampling`). It
 D-optimality over the declared `IndividualExpectedFimAtEtaZero` object, searching on the shared `rtr_core`
 trust-region core over an ordered-simplex chart. It is not a decision request and never enters the model
 package or its hash; see [`experimental-design.md`](experimental-design.md).
+
+## Extending the fitters
+
+`mantra-fit` keeps optimizer names and capabilities, run bookkeeping, the line search, the
+trust-region loop, the coordinate layout, metric assembly and the uncertainty pipeline in one
+module each. [`extending-optimizers.md`](extending-optimizers.md) and
+[`extending-parameter-blocks.md`](extending-parameter-blocks.md) say what a new optimizer,
+capability, parameter block or latent structure has to touch.

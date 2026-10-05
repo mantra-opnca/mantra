@@ -185,7 +185,9 @@ crates/
                        and experimental design (#45, `sampling`): D-optimal observation times over the
                        declared eta-zero expected FIM; a separate artifact from decisions
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
-                       uncertainty simulation
+                       uncertainty simulation. One catalog, run context, line search,
+                       trust-region controller, coordinate layout and uncertainty pipeline
+                       (docs/extending-optimizers.md, docs/extending-parameter-blocks.md)
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface

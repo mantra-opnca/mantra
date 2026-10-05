@@ -1,0 +1,71 @@
+# Adding or changing a population optimizer
+
+`mantra-fit` keeps the parts every optimizer shares in one place each (issue #231). This page says
+where those places are and what a change has to touch. Paths are under `crates/mantra-fit/src/`
+unless a crate is named.
+
+## Where things live
+
+| Concern | Module | What it owns |
+|---|---|---|
+| Names, status, capabilities | `catalog.rs` | `OptimizerKind`, one `OptimizerSpec` per optimizer, name parsing, `ALL`, `require_accounted_for` |
+| Policy checks that depend on the optimizer | `capabilities.rs`, `catalog.rs::validate_plan_structure` | eta predictor, RTR curvature, plan-structure rejections |
+| Entry point | `dispatch.rs` | `fit_with_optimizer`: backend resolution, checks, the match on `OptimizerKind` |
+| Run bookkeeping | `run_context.rs` | `FitRunContext`: caches, active population and permanent exclusions, trial evaluation, the trace, the closing `FitResult` |
+| Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy`, the Armijo test, the noise-floor stop |
+| Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, `PlateauRule`; tCG, Cauchy point and radius update |
+| Chart | `coordinates.rs`, `chart.rs` | block layout and order; reading and applying coordinates |
+| Gradient | `derivatives.rs` | the joint gradient under either backend, mode sensitivities |
+| Metric | `metric_blocks.rs`, `metric_assembly.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky |
+| Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
+
+`joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
+iteration state; a manifold-generic minimizer) and share only the step primitives in `rtr.rs`.
+
+## Adding an optimizer
+
+1. **Catalog.** Add the `OptimizerKind` variant and its `OptimizerSpec` in `catalog.rs`, in
+   declaration order. The spec states the public name, every accepted spelling and whether it is
+   advertised, the status, the family, the entry-point name error messages use, and each
+   capability. Name parsing, its error text, `mantra fit --optimizer`, its default and
+   `mantra optimizers` all read the catalog; none needs editing.
+2. **The fitter.** Write the entry point. Start from `FitRunContext::start`, read the chart with
+   `read_coordinates`, take gradients from `run.gradient`, and return `run.finish(...)`.
+   - A line-search method supplies a direction and calls `armijo_backtrack` with a
+     `LineSearchPolicy` (add a named constant if it differs from the existing ones).
+   - A trust-region method implements `TrustRegionProblem` and calls `run_trust_region` with the
+     `PlateauRule` it stops on. `IdentityMetricProblem` covers a fitter whose closure returns the
+     objective, gradient and Hessian together and steps under the identity metric.
+   - Call `catalog::validate_plan_structure` first, so a direct call rejects what the dispatcher
+     rejects, by the fitter's own name.
+3. **Dispatch.** Add the arm in `dispatch.rs`. The match is exhaustive, so the compiler asks.
+4. **Evidence.** These fail or flag until the new optimizer is accounted for:
+   - `tests/optimizer_conformance.rs` (dispatch equals the direct call, thread invariance, failures
+     stay in the denominator, trace fields, trial counts, counter reset): add the direct entry
+     point to its table.
+   - Every benchmark table and scaling verifier calls `require_accounted_for`: add the optimizer
+     or exclude it by name with the reason (`examples/optimizer_*`, `validation/scripts/
+     verify_optimizer_scaling.py`, `verify_parallel_scaling.py`).
+   - `examples/fit_characterization.rs`: add its cases, so `just consolidation-invariance` covers
+     it from then on.
+   - Per `CLAUDE.md`, re-run the parallel, large-scale and optimizer-scaling evidence.
+
+A new optimizer must work with the default objective on every likelihood the default `Rtr`
+handles, or reject the combination explicitly; do not leave a silent fallback.
+
+## Adding a capability restriction
+
+State it as a field of `OptimizerSpec`, set it for every optimizer, and read it in one validator
+in `capabilities.rs` that the dispatcher calls. Generate any list of optimizer names in the error
+text from the catalog (see `catalog::fisher_metric_optimizer_names`). A hand-written list of
+optimizers anywhere else is the thing the catalog replaced.
+
+## Changing shared mechanics
+
+A change to the run context, the Armijo search, the trust-region controller or the metric
+assembly changes every optimizer on it. `just consolidation-invariance <baseline-rev>` compares
+every fit path byte for byte between two builds; a refactor must come back all-identical, and an
+intended change names the cases it alters with `--expect`
+(`validation/optimizer_consolidation/README.md`). Differences between optimizers that are
+behavior, not accident, are recorded there and expressed as named policy values, not as a second
+copy of a loop.

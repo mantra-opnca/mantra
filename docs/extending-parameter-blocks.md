@@ -1,0 +1,65 @@
+# Adding a parameter block or a latent structure
+
+A *parameter block* is a contiguous group of free coordinates in a fit's chart: the fixed
+effects, a covariance block in its log-Cholesky chart, the residual parameters, the mixture
+weights. A *latent structure* is a random-effect arrangement with its own Laplace closure: subject
+effects only, occasions, a group hub, a group chain. This page says what each needs in
+`crates/mantra-fit/src/` (issue #231).
+
+## Parameter blocks
+
+`coordinates.rs` owns the order of blocks. `ParameterBlockKind` names them; a `CoordinateLayout`
+holds two orders over the same blocks:
+
+- the **chart order** the optimizers step in — `[fixed; omega; pi; rho; sigma_group; residual;
+  weights]` for the joint layout;
+- the **theta order** the Laplace closures differentiate in — `[fixed; residual; omega; pi; rho;
+  sigma_group]`, with the mixture weights outside it.
+
+Nothing else may compute a block offset. `layout.range(kind)` and `layout.theta_range(kind)` give
+the ranges; `theta_vector_in_chart_order` and `theta_matrix_in_chart_order` permute a closure's
+gradient and Hessian; `JointCoordinates` carries values with their layout.
+
+To add a block:
+
+1. Add the `ParameterBlockKind` variant and place it in `JOINT_CHART_ORDER` and, if the closure
+   differentiates with respect to it, `JOINT_THETA_ORDER`. `CoordinateLayout::joint` rejects an
+   unknown or duplicated block, and the norm and inner product cover every registered block.
+2. Read and write it in `chart.rs` (`read_coordinates`, `apply_coordinates`), in its declared
+   chart. A held coordinate is left out of the chart and stays at its declared value.
+3. Give it a metric block in `metric_blocks.rs` if a Fisher-type optimizer preconditions it, and
+   place it with `metric_assembly::place_blocks` in the same order as the chart. A block with no
+   closed-form expected information says which estimator it uses instead, in the metric
+   description (`finalize.rs`).
+4. Give it natural-scale descriptors and a Jacobian in the metric field that reports it
+   (`geometric_uncertainty*.rs`), so uncertainty is reported on the scale the model declares.
+
+The descent optimizers assert that the occasion, period and group blocks are empty; an optimizer
+that cannot step a block must reject the plan by name (`catalog::validate_plan_structure`), not
+skip the block.
+
+## Latent structures
+
+A structure with its own closure has four parts. Each has one shared implementation behind it.
+
+| Part | Supply | Shared |
+|---|---|---|
+| Fit | a `LatentClosure` (evaluate, record modes, objective, model at a point, derivatives in chart order), or a full `TrustRegionProblem` when it has its own metric | `trust_region::run_trust_region`, `IdentityMetricProblem` |
+| Metric field | coordinates, the metric at a point, the connection, the objective at a point, the parameter point (natural values and Jacobian), descriptors, provenance | `impl_metric_field_adapter!`, `impl_descriptor_view!` |
+| Uncertainty report | the request, report, qualification and provenance types with their own schema ids; request validation; structure guards; the fit qualification | `uncertainty_pipeline`: `compile_unheld_fit`, `escalate_ridge`, `run_uncertainty`, `square_summaries`, `matrix_summaries`, the provenance strings |
+| CLI | the subcommand and its bundle block | — |
+
+The report types are deliberately not merged: each structure's descriptor kinds, fit
+qualification and provenance are different serialized contracts. What is shared is the
+computation between the metric and the report.
+
+Rules that hold for every structure:
+
+- A report states which metric it inverted, in which chart, and how its draws were constructed;
+  the provenance strings come from the pipeline so the label cannot drift from the construction.
+- A failed draw stays in the counts; a subject or group that failed stays in the fit
+  qualification.
+- The ridge that made the metric positive definite is reported (`effective_relative_ridge`).
+- A new structure gets a case group in `examples/fit_characterization.rs` (fit, and uncertainty
+  with affine and connection-aware draws), and recovery evidence with a naive control before it
+  is described as supported.

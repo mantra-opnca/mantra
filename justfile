@@ -26,6 +26,13 @@ check-heavy:
 consolidation-invariance baseline *args:
     python3 validation/scripts/consolidation_invariance.py . {{baseline}} {{args}}
 
+# Issue #231 decision study: every test and evidence suite that reaches a group fitter, under the
+# relative plateau rule (shipped) and the absolute rule with a step gate, from a pinned worktree under
+# target/ with validation/optimizer_consolidation/plateau_rule_study.patch applied. Changes no
+# production code. On demand (~40 min cold, most of it the build).
+plateau-rule-study *args:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plateau_rule_study.py . {{args}}
+
 schemas:
     cargo run -p mantra-cli -- schema
 
