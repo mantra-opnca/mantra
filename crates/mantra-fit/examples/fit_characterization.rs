@@ -559,6 +559,160 @@ fn eta_only_cases(harness: &mut Harness) {
     });
 }
 
+/// The stopping rules. Short iteration budgets never converge, so without these the gradient test,
+/// each optimizer's plateau rule, the already-converged trace entry and the radius-collapse exit
+/// would go uncharacterized.
+fn stopping_configs() -> [(&'static str, FitConfig); 4] {
+    [
+        (
+            "to-convergence",
+            FitConfig {
+                max_iterations: 200,
+                ..FitConfig::default()
+            },
+        ),
+        (
+            "loose-gradient",
+            FitConfig {
+                max_iterations: 200,
+                gradient_tolerance: 1e-1,
+                ..FitConfig::default()
+            },
+        ),
+        (
+            "already-converged",
+            FitConfig {
+                max_iterations: 5,
+                gradient_tolerance: 1e9,
+                ..FitConfig::default()
+            },
+        ),
+        (
+            "plateau",
+            FitConfig {
+                max_iterations: 200,
+                gradient_tolerance: 1e-12,
+                objective_tolerance: 1e-3,
+                plateau_gradient_multiplier: 1e15,
+                ..FitConfig::default()
+            },
+        ),
+    ]
+}
+
+fn stopping_cases(harness: &mut Harness) {
+    let base = load(
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json",
+    );
+    for (stop, config) in stopping_configs() {
+        for (kind, name) in OPTIMIZERS {
+            harness.record(&format!("stopping/{name}/{stop}"), |policy| {
+                fit_with_optimizer(kind, &base.plan, &base.population, policy, &config)
+            });
+        }
+        harness.record(&format!("stopping/rtr-intrinsic/{stop}"), |policy| {
+            fit_rtr_intrinsic_experimental(&base.plan, &base.population, policy, &config)
+        });
+
+        let occasion = load(
+            "fixtures/one_compartment_oral_iov_formulation.model.json",
+            "fixtures/one_compartment_oral_iov.events.json",
+        );
+        harness.record(&format!("stopping/occasion/{stop}"), |policy| {
+            fit_trust_region_occasion_experimental(
+                &occasion.plan,
+                &occasion.population,
+                policy,
+                &OccasionFitConfig {
+                    fit: config.clone(),
+                    inner: OccasionInnerTreatment::WarmStartWithPredictor,
+                    logdet_gradient:
+                        LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                            step: LOGDET_STEP,
+                        },
+                },
+            )
+        });
+        // The two-subject IOV fixture stalls at the minimum radius; the period-recovery cohort is
+        // the occasion fit that actually reaches its gradient and plateau exits.
+        let period = load(
+            "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+            "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+        );
+        harness.record(&format!("stopping/occasion-period/{stop}"), |policy| {
+            fit_trust_region_occasion_experimental(
+                &period.plan,
+                &period.population,
+                policy,
+                &OccasionFitConfig {
+                    fit: FitConfig {
+                        max_iterations: config.max_iterations.min(60),
+                        ..config.clone()
+                    },
+                    inner: OccasionInnerTreatment::WarmStartWithPredictor,
+                    logdet_gradient:
+                        LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                            step: LOGDET_STEP,
+                        },
+                },
+            )
+        });
+        let group = load(
+            "fixtures/one_compartment_iv_bolus_group_only.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        );
+        harness.record(&format!("stopping/group/{stop}"), |policy| {
+            fit_trust_region_group_experimental(
+                &group.plan,
+                &group.population,
+                policy,
+                &GroupFitConfig {
+                    fit: config.clone(),
+                    logdet_step: LOGDET_STEP,
+                },
+            )
+        });
+        let group_occasion = load(
+            "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        );
+        harness.record(&format!("stopping/group-occasion/{stop}"), |policy| {
+            fit_trust_region_group_occasion_experimental(
+                &group_occasion.plan,
+                &group_occasion.population,
+                policy,
+                &GroupOccasionFitConfig {
+                    fit: config.clone(),
+                    logdet_step: LOGDET_STEP,
+                },
+            )
+        });
+        let chain_population = group_chain::generate_population(0x81_0081_0081_0D51);
+        let chain_plan =
+            group_chain::group_chain_model(4.0, group_chain::TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
+                .compile()
+                .expect("group-chain model compiles");
+        harness.record(&format!("stopping/group-chain/{stop}"), |policy| {
+            fit_trust_region_group_chain_experimental(
+                &chain_plan,
+                &chain_population,
+                &RuntimePolicy {
+                    num_threads: policy.num_threads,
+                    ..group_chain::eta_policy()
+                },
+                &GroupChainFitConfig {
+                    fit: FitConfig {
+                        max_iterations: config.max_iterations.min(40),
+                        ..config.clone()
+                    },
+                    logdet_step: LOGDET_STEP,
+                },
+            )
+        });
+    }
+}
+
 fn occasion_cases(harness: &mut Harness) {
     let occasion = load(
         "fixtures/one_compartment_oral_iov_formulation.model.json",
@@ -801,6 +955,7 @@ fn main() {
         thread_mismatches: Vec::new(),
     };
     eta_only_cases(&mut harness);
+    stopping_cases(&mut harness);
     occasion_cases(&mut harness);
     group_cases(&mut harness);
 

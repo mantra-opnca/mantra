@@ -44,6 +44,7 @@ Not run yet.
 | Group | Fixture | Arms |
 |---|---|---|
 | `base` | `validation/basic` simple oral model, 8 subjects | 8 optimizers at 0, 1 and 6 iterations; intrinsic-Hessian RTR; cross-block-masked RTR; adaptive-curvature RTR |
+| `stopping` | same; the occasion, period, group, group+occasion and group-chain cohorts | every optimizer and latent fitter under four stopping configurations: run to convergence, a loose gradient tolerance, a start that already satisfies the gradient test, and a loose plateau tolerance |
 | `predictor` | same | 8 optimizers under both eta-predictor modes |
 | `fixed-metric` | same | 8 optimizers under both non-default fixed-effect metrics (four are the pinned rejection) |
 | `backend` | same | 8 optimizers under the full-implicit-closure and implicit-adjoint Laplace gradient backends |
@@ -58,6 +59,29 @@ Not run yet.
 | `group`, `group-occasion` | `fixtures/one_compartment_iv_bolus_group_*` | the two single-tier fitters |
 | `group-chain` | `tests/support/group_chain.rs` three-tier cohort | the chain fitter |
 | `uncertainty/*` | fits of the above | eta-only (also with held parameters), occasion, group, group+occasion, group-chain; affine and connection-aware draws with dOFV |
+
+Short iteration budgets never converge, so the `stopping` group is what characterizes the gradient
+test, each optimizer's plateau rule, the already-converged trace entry and R-BFGS's deferred exit. The
+two-subject IOV fixture stalls at the minimum radius under every stopping configuration (which
+characterizes that exit); the period cohort is the occasion fit that reaches the other two.
+
+### The gate fails when the code changes
+
+Each row is one deliberate one-line change to the baseline, rebuilt and run against the unmodified
+outputs. Every one is detected; the ones a single case catches are caught by the `stopping` group.
+
+| Mutation | Cases that differ |
+|---|---:|
+| Descent Armijo budget 20 → 3 trials | 1 of 24 `natural-gradient` cases |
+| BFGS plateau threshold halved | 1 of 24 `bfgs` cases |
+| R-BFGS plateau threshold halved | 1 of 24 `rbfgs` cases |
+| RTR plateau step gate `1e-5` → `1e-9` | 1 of 56 `stopping` cases |
+| Group plateau rule made absolute | 1 of 4 `stopping/group` cases |
+| Group-chain plateau rule made absolute | 2 of 7 `group-chain` cases |
+| Group+occasion plateau rule made absolute | 1 of 7 `group-occasion` cases |
+| Trust-region shrink factor 0.25 → 0.3 | 18 of 21 `group*` cases |
+| `joint_norm` drops the residual block | 21 of 24 `natural-gradient` cases |
+| Group-chain dOFV scale 2 → 2.5 | 2 of 2 `uncertainty/group-chain` cases |
 
 Limits. The `canonicalize` case declares the domain that needs canonicalizing but does not prove a
 step crossed zero, so the reflection itself may not be exercised. Hidden-Markov (Monte Carlo metric),

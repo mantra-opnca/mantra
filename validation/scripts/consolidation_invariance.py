@@ -90,8 +90,8 @@ def sh(cmd, cwd, env=None, capture=False):
 
 def build(tree, target):
     env = dict(os.environ, CARGO_TARGET_DIR=str(target))
-    sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", "--example", "fit_characterization",
-        "-p", "mantra-cli"], tree, env)
+    sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", "-p", "mantra-cli",
+        "--example", "fit_characterization", "--bin", "mantra"], tree, env)
     return target / "release/examples/fit_characterization", target / "release/mantra"
 
 
