@@ -296,6 +296,41 @@ fn absolute_bioavailability_is_informed_only_when_both_routes_are_observed() {
         crossover.state,
         IdentifiabilityState::LocallyIdentifiedAtTestedPoints
     );
+    // Evidence export for `validation/multi_route/README.md` (`just validation` sets the directory).
+    if let Some(directory) = std::env::var_os("MANTRA_MULTI_ROUTE_TABLE_DIR") {
+        let describe = |name: &str, report: &IdentifiabilityReport| {
+            let spectrum = report.points[0].spectrum.as_ref().unwrap();
+            let null_loadings: Vec<Value> = spectrum
+                .directions
+                .iter()
+                .filter(|d| d.class == DirectionClass::Null)
+                .map(|d| {
+                    json!(d
+                        .loadings
+                        .iter()
+                        .map(|l| json!({"parameter": l.parameter, "loading": l.loading}))
+                        .collect::<Vec<_>>())
+                })
+                .collect();
+            json!({
+                "design": name,
+                "state": format!("{:?}", report.state),
+                "null_dimension": spectrum.null_dimension,
+                "numerical_rank": spectrum.numerical_rank,
+                "eigenvalues": spectrum.eigenvalues,
+                "null_directions": null_loadings,
+            })
+        };
+        let table = json!({
+            "issue": 259,
+            "model": "one_compartment_linear routes {iv, extravascular}, route-scoped F",
+            "designs": [describe("iv_only", &iv), describe("oral_only", &oral),
+                        describe("crossover", &crossover)],
+        });
+        let path = std::path::Path::new(&directory).join("identifiability_table.json");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(path, serde_json::to_string_pretty(&table).unwrap() + "\n").unwrap();
+    }
 }
 
 #[test]

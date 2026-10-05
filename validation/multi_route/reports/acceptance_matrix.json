@@ -1,0 +1,275 @@
+{
+  "issue": 259,
+  "rows": [
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "administration: extravascular_first_order",
+      "kernel": "one_compartment_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "administration: iv_bolus",
+      "kernel": "one_compartment_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "administration: infusion",
+      "kernel": "one_compartment_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "routes: {iv, extravascular}",
+      "kernel": "one_compartment_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "routes: {iv}",
+      "kernel": "one_compartment_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "routes: {extravascular}",
+      "kernel": "one_compartment_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "dosing: direct iv_bolus",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": false,
+        "iv_finite": true
+      },
+      "declaration": "dosing: direct infusion",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "dosing: depot (bolus)",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": false,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "dosing: depot (zero-order + bolus)",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "dosing: absorption (k0ka)",
+      "kernel": "mammillary_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: routes {iv, depot}",
+      "kernel": "mammillary_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: routes {iv, absorption}",
+      "kernel": "mammillary_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "legacy (no routes)",
+      "kernel": "transit_absorption_linear",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "routes: {iv}",
+      "kernel": "transit_absorption_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": false,
+        "iv_finite": false
+      },
+      "declaration": "routes: {}",
+      "kernel": "transit_absorption_linear",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: direct",
+      "kernel": "generic_ode",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "dosing: transit",
+      "kernel": "generic_ode",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: routes {iv, direct}",
+      "kernel": "generic_ode",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dosing: routes {iv, transit}",
+      "kernel": "generic_ode",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "dose_compartment",
+      "kernel": "matrix_exponential",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": true,
+        "extravascular_instantaneous": true,
+        "iv_bolus": true,
+        "iv_finite": true
+      },
+      "declaration": "routes: {iv, extravascular}",
+      "kernel": "matrix_exponential",
+      "route_set": true
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "(bolus-only kernel)",
+      "kernel": "one_compartment_michaelis_menten",
+      "route_set": false
+    },
+    {
+      "accepts": {
+        "extravascular_finite": false,
+        "extravascular_instantaneous": false,
+        "iv_bolus": true,
+        "iv_finite": false
+      },
+      "declaration": "(bolus-only kernel)",
+      "kernel": "one_compartment_zero_order_elimination",
+      "route_set": false
+    }
+  ],
+  "shapes": [
+    "iv_bolus",
+    "iv_finite",
+    "extravascular_instantaneous",
+    "extravascular_finite"
+  ]
+}

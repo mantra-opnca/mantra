@@ -281,6 +281,10 @@ validation:
     python3 validation/scripts/plot_derivative_diagnostics.py .
     ./target/release/examples/bounded_variability_declared_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_bounded_variability_declared.py .
+    ./target/release/examples/multi_route_acceptance_matrix
+    ./target/release/examples/multi_route_recovery_evidence
+    MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports cargo test -q --release -p mantra-identifiability --test design_ablations
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_route.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     ./target/release/examples/ift_tensor_contraction_benchmark
     ./target/release/examples/higher_order_dual_scaling

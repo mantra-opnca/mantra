@@ -21,6 +21,17 @@ with a population distribution; a decision is chosen). The model hash in the rep
 on the request. Each candidate is materialised into an ordinary event document, validated by the
 existing `mantra-data` rules, and fingerprinted (`scenario_fingerprint`).
 
+## Comparing dose routes
+
+The route of a dose is a property of the event, so a model that declares a dose-route set
+(`docs/model-ir.md`, "Dose routes") serves intravenous and extravascular scenarios alike, and
+comparing routes is comparing two event scenarios on one model. A route is deliberately not a
+decision kind: it is categorical, so it has no derivative, unlike the continuous `event_amount`,
+`event_time`, `event_lag` and `dose_interval` fields whose decision gradients the sensitivity
+stage computes. Write one scenario template per route and compare the reports (the scenario
+fingerprint differs, the model hash does not). A route the model does not declare is an explicit
+evaluation error for that scenario, never a silent coercion to a declared route.
+
 ## What is implemented (stages 1-6 and the band-DP extension)
 
 * Decision kinds: `event_amount`, `event_time`, `event_lag`, `dose_interval` with **discrete**

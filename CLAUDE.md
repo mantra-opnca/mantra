@@ -66,6 +66,19 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   coordinates through the endpoint's `residual_range`; nothing reads "the" error
   model of a multi-endpoint plan. Per-endpoint metric weighting is an open
   decision gate (`validation/multi_endpoint/README.md`), not implemented.
+- The route of a dose is a property of the *event* (`dose` carries `administration: iv |
+  extravascular`), not of the model (#259). Every route-bearing component can declare the *set* of
+  routes it accepts — `one_compartment_linear`/`transit_absorption_linear`/`matrix_exponential`
+  `routes`, `mammillary_linear`/`generic_ode` `dosing: {mode: "routes"}` — each with its own handler
+  and route-scoped `dose_values` (no precedence against a model-level block); the legacy single-route
+  declarations stay valid with their historical, deliberately asymmetric acceptance. Acceptance is
+  decided in one place, the compiled `RouteTable` (`crates/mantra-model/src/routes.rs`,
+  `RouteTable::admit`; the engine's `dose_route.rs` adapts event/action to a `DoseShape`), never by a
+  per-kernel comparison; an undeclared route or shape is an explicit error, never a coercion. A
+  `generic_ode` carries one constant inflow per compartment through every integrator, derivative order
+  and the checkpointed adjoint. The legacy transit declarations absorb an intravenous bolus through the
+  transit history (a documented conflation, kept); a transit route set routes IV straight into central
+  with a closed-form bolus/infusion response. `validation/multi_route/README.md` is the evidence.
 - Continuous built-in likelihoods, censored contributions, convenience
   discrete/TTE likelihoods, the `distribution` library (31 Stan-named and survival families,
   `docs/likelihood-library.md`, issue #82), and typed custom likelihood

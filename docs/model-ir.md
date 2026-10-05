@@ -616,16 +616,8 @@ one of three mutually exclusive ways a dose is routed and kinetically processed
   `dose_fraction`); depots never target each other (no transit chains).
 - `{"mode": "absorption", "model": ...}` — a closed-form absorption submodel (see
   below) fully owns dose routing and kinetics.
-
-Combining central-direct dosing with a depot, or a depot with an absorption
-submodel, is an explicit, documented capability boundary that the tagged union
-makes inexpressible rather than a runtime-rejected field value. Combining a depot
-*and* an absorption submodel on the same dose ("complex" administration, e.g. one
-depot with Savic transit absorption plus a separate zero-order depot from the same
-dose) is tracked as a future, additive extension — not yet representable.
-
 - `{"mode": "routes", "iv": {...}, "extravascular": {...}}` — a route set chosen per dose
-  event (issue #259), the combination the three single-route modes above cannot express.
+  event (issue #259), the combination the single-route modes above cannot express.
   `iv` sends intravenous doses (a bolus or a finite-duration dose) to `Central`;
   `extravascular` names the handler that owns extravascular doses, either
   `{"kind": "depot", "depots": [...]}` (the `depot` mode's depots, with an optional
@@ -636,6 +628,14 @@ dose) is tracked as a future, additive extension — not yet representable.
   the single-route form it names plus the central intravenous input, so an intravenous-only
   design equals central-direct dosing and an extravascular-only design equals the legacy
   mode exactly; the route set is rejected by v1alpha3/v1alpha4 packages.
+
+Within one dose, central-direct dosing together with a depot, or a depot with an absorption
+submodel, remains an explicit capability boundary that the tagged union makes
+inexpressible rather than a runtime-rejected field value; what a route set adds is
+*per-event* selection among an intravenous route and one extravascular handler. Combining a depot
+*and* an absorption submodel on the same dose ("complex" administration, e.g. one
+depot with Savic transit absorption plus a separate zero-order depot from the same
+dose) is tracked as a future, additive extension — not yet representable.
 
 Production execution (`mantra_engine::mammillary`, `validation/mammillary/README.md`)
 is a closed-form evaluation generic over the same `DualNumber` contract as the

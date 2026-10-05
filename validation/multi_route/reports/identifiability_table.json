@@ -1,0 +1,73 @@
+{
+  "designs": [
+    {
+      "design": "iv_only",
+      "eigenvalues": [
+        12758.943578304368,
+        2228.217394171573,
+        0.0,
+        0.0
+      ],
+      "null_dimension": 2,
+      "null_directions": [
+        [
+          {
+            "loading": 1.0,
+            "parameter": "log_Ka"
+          }
+        ],
+        [
+          {
+            "loading": 1.0,
+            "parameter": "log_F"
+          }
+        ]
+      ],
+      "numerical_rank": 2,
+      "state": "LocallyUnidentifiableUnderDesign"
+    },
+    {
+      "design": "oral_only",
+      "eigenvalues": [
+        7138.280119180768,
+        997.8336892867081,
+        90.67115946608509,
+        -9.29718720783236e-13
+      ],
+      "null_dimension": 1,
+      "null_directions": [
+        [
+          {
+            "loading": 0.5773502691896256,
+            "parameter": "log_CL"
+          },
+          {
+            "loading": 0.5773502691896256,
+            "parameter": "log_V"
+          },
+          {
+            "loading": 0.5773502691896261,
+            "parameter": "log_F"
+          }
+        ]
+      ],
+      "numerical_rank": 3,
+      "state": "LocallyUnidentifiableUnderDesign"
+    },
+    {
+      "design": "crossover",
+      "eigenvalues": [
+        16370.063788706508,
+        3811.2501769696555,
+        2798.332569205214,
+        229.13311341613897
+      ],
+      "null_dimension": 0,
+      "null_directions": [],
+      "numerical_rank": 4,
+      "state": "LocallyIdentifiedAtTestedPoints"
+    }
+  ],
+  "issue": 259,
+  "model": "one_compartment_linear routes {iv, extravascular}, route-scoped F"
+}
