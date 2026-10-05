@@ -124,7 +124,7 @@ fn a_dose_route_the_model_does_not_declare_is_a_failed_point_not_a_coerced_desig
         .error
         .as_ref()
         .unwrap()
-        .contains("bolus event used with extravascular"));
+        .contains("intravenous bolus dose event used with a one_compartment_linear model"));
 }
 
 #[test]

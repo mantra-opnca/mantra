@@ -96,9 +96,9 @@
 use crate::{one_minus_exp_neg_over, Prediction, PredictionRecordState};
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledMammillaryLinear,
-    DepotCompartment, DepotDosing, DoseValueSource, DualNumber, ExecutableModelPlan,
-    MammillaryDosing, ParallelAbsorptionPathway,
+    AbsorptionModel, CompiledComponent, CompiledMammillaryLinear, DepotCompartment, DepotDosing,
+    DoseShape, DoseValueSource, DualNumber, ExecutableModelPlan, MammillaryDosing,
+    ParallelAbsorptionPathway,
 };
 use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -1704,7 +1704,7 @@ fn resolve_history_entry<T: DualNumber>(
     peripherals: &[(T, T)],
 ) -> Result<ResolvedDose<T>> {
     let EventKind::Dose {
-        administration: DoseAdministration::Extravascular,
+        administration,
         amount,
         rate,
         duration,
@@ -1714,9 +1714,22 @@ fn resolve_history_entry<T: DualNumber>(
     } = &record.event
     else {
         return Err(MantraError::Validation(
-            "dose administration is incompatible with the mammillary absorption model".into(),
+            "a non-dose record reached the mammillary absorption-model dose resolver".into(),
         ));
     };
+    if *administration == DoseAdministration::Iv {
+        // The submodel owns the extravascular route; an intravenous dose is admitted only by a
+        // declaration that names an intravenous route, which this kernel mode does not.
+        let shape = if rate.is_some() || duration.is_some() {
+            DoseShape::IvInfusion
+        } else {
+            DoseShape::IvBolus
+        };
+        model.kernel.route_table().admit(shape)?;
+        return Err(MantraError::Unsupported(
+            "the mammillary absorption model does not execute an intravenous dose".into(),
+        ));
+    }
     // Event-supplied quantities carry the decision seed of their (source row, field), or an
     // explicit error when a seed names a field the record does not carry (issue #66).
     let dimension = central_clearance.dimension();
@@ -1856,11 +1869,10 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
             "mammillary::simulate_subject_forward requires a mammillary_linear component".into(),
         ));
     };
-    let (administration, absorption) = match &model.kernel {
+    let absorption = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
-            MammillaryDosing::Direct { route } => (Some(*route), None),
-            MammillaryDosing::Depot { .. } => (None, None),
-            MammillaryDosing::Absorption { model } => (None, Some(model)),
+            MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. } => None,
+            MammillaryDosing::Absorption { model } => Some(model),
         },
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::GenericOde(_)
@@ -1957,8 +1969,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         )
     };
     let (mut bolus_depot_targets, mut zero_order_depot_targets) = depot_targets(&depots);
-    let central_is_zero_order_target =
-        depots.is_empty() && administration == Some(AdministrationRoute::Infusion);
+    let table = model.kernel.route_table();
     let mut predictions = Vec::new();
     let mut dose_histories: Vec<ResolvedDose<T>> = Vec::new();
     if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
@@ -2136,30 +2147,13 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         };
         let record = match slot {
             crate::dose_events::Slot::Action(action) => {
+                crate::dose_route::admit_action(&table, &action)?;
                 match action {
                     crate::dose_events::Action::Bolus { amount } => {
-                        if !depots.is_empty() {
-                            return Err(MantraError::Validation(
-                                "bolus event used with a model that declares depot compartments; \
-use extravascular_dose instead"
-                                    .into(),
-                            ));
-                        }
-                        if administration != Some(AdministrationRoute::IvBolus) {
-                            return Err(MantraError::Validation(
-                                "bolus event used with non-bolus model".into(),
-                            ));
-                        }
                         state.compartments[0] = state.compartments[0].add(&amount);
                     }
                     crate::dose_events::Action::Extravascular { amount, extras } => {
-                        if bolus_depot_targets.is_empty() {
-                            return Err(MantraError::Validation(
-                                "extravascular event used with a model that has no bolus-dosed \
-depot"
-                                    .into(),
-                            ));
-                        }
+                        debug_assert!(!bolus_depot_targets.is_empty());
                         for (index, fraction) in &bolus_depot_targets {
                             let fraction = depot_fraction(*index, fraction, &extras)?;
                             state.depot_amounts[*index] =
@@ -2172,23 +2166,10 @@ depot"
                         extras,
                     } => match event_administration {
                         DoseAdministration::Iv => {
-                            if !central_is_zero_order_target {
-                                return Err(MantraError::Validation(
-                                    "infusion event tagged iv used with a model that has no \
-zero-order central target; use extravascular administration for depot-routed finite doses"
-                                        .into(),
-                                ));
-                            }
                             state.infusion_rate = state.infusion_rate.add(&rate);
                         }
                         DoseAdministration::Extravascular => {
-                            if zero_order_depot_targets.is_empty() {
-                                return Err(MantraError::Validation(
-                                    "extravascular infusion event used with a model that has no \
-zero-order-dosed depot"
-                                        .into(),
-                                ));
-                            }
+                            debug_assert!(!zero_order_depot_targets.is_empty());
                             for (index, fraction) in &zero_order_depot_targets {
                                 let fraction = depot_fraction(*index, fraction, &extras)?;
                                 state.depot_forcing_rate[*index] =
@@ -2331,27 +2312,12 @@ zero-order-dosed depot"
                 }
             }
             EventKind::BolusDose { amount } => {
-                if !depots.is_empty() {
-                    return Err(MantraError::Validation(
-                        "bolus event used with a model that declares depot compartments; use \
-extravascular_dose instead"
-                            .into(),
-                    ));
-                }
-                if administration != Some(AdministrationRoute::IvBolus) {
-                    return Err(MantraError::Validation(
-                        "bolus event used with non-bolus model".into(),
-                    ));
-                }
+                table.admit(DoseShape::IvBolus)?;
                 state.compartments[0] = state.compartments[0].add(&T::constant(amount, dimension));
             }
             EventKind::ExtravascularDose { amount } => {
-                if bolus_depot_targets.is_empty() {
-                    return Err(MantraError::Validation(
-                        "extravascular event used with a model that has no bolus-dosed depot"
-                            .into(),
-                    ));
-                }
+                table.admit(DoseShape::ExtravascularInstantaneous)?;
+                debug_assert!(!bolus_depot_targets.is_empty());
                 for (index, fraction) in &bolus_depot_targets {
                     state.depot_amounts[*index] = state.depot_amounts[*index]
                         .add(&T::constant(amount, dimension).multiply(fraction));
@@ -2362,23 +2328,12 @@ extravascular_dose instead"
                 administration: event_administration,
             } => match event_administration {
                 DoseAdministration::Iv => {
-                    if !central_is_zero_order_target {
-                        return Err(MantraError::Validation(
-                            "infusion event tagged iv used with a model that has no \
-zero-order central target; use extravascular administration for depot-routed finite doses"
-                                .into(),
-                        ));
-                    }
+                    table.admit(DoseShape::IvInfusion)?;
                     state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
                 }
                 DoseAdministration::Extravascular => {
-                    if zero_order_depot_targets.is_empty() {
-                        return Err(MantraError::Validation(
-                            "extravascular infusion event used with a model that has no \
-zero-order-dosed depot"
-                                .into(),
-                        ));
-                    }
+                    table.admit(DoseShape::ExtravascularFinite)?;
+                    debug_assert!(!zero_order_depot_targets.is_empty());
                     for (index, fraction) in &zero_order_depot_targets {
                         state.depot_forcing_rate[*index] = state.depot_forcing_rate[*index]
                             .add(&T::constant(rate, dimension).multiply(fraction));

@@ -1139,9 +1139,9 @@ pub(crate) fn resolve_immediate_bolus<'a, T: DualNumber>(
     scheduler: &mut EventScheduler<'a, T>,
     record: &'a EventRecord,
     amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
-    kernel: &str,
+    table: &mantra_model::RouteTable,
 ) -> Result<T> {
-    resolve_immediate_bolus_in(DoseSite::subject(scheduler), record, amounts, kernel)
+    resolve_immediate_bolus_in(DoseSite::subject(scheduler), record, amounts, table)
 }
 
 /// [`resolve_immediate_bolus`] at `site`.
@@ -1149,18 +1149,19 @@ pub(crate) fn resolve_immediate_bolus_in<'a, T: DualNumber>(
     site: DoseSite<'_, 'a, T>,
     record: &'a EventRecord,
     amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
-    kernel: &str,
+    table: &mantra_model::RouteTable,
 ) -> Result<T> {
+    let kernel = table.kernel;
     let time = EventTime::fixed(record.time);
     match site
         .scheduler
         .resolve_in(site.group, site.context, record, &time, amounts)?
     {
         Some(Action::Bolus { amount }) => Ok(amount),
-        Some(Action::Extravascular { .. }) => Err(MantraError::Validation(format!(
-            "extravascular dose used with a {kernel} model; declare a depot compartment and dose \
-it with bolus/infusion instead"
-        ))),
+        Some(Action::Extravascular { .. }) => Err(crate::dose_route::rejection(
+            table,
+            mantra_model::DoseShape::ExtravascularInstantaneous,
+        )),
         _ => Err(MantraError::Unsupported(format!(
             "model dose_values on a {kernel} model support instantaneous bolus doses without a \
 lag or infusion only (issue #99)"

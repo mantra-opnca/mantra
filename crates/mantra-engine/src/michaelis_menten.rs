@@ -46,7 +46,7 @@
 
 use crate::{Prediction, PredictionRecordState};
 use mantra_data::{EventKind, SubjectEvents};
-use mantra_model::{CompiledComponent, DualNumber, ExecutableModelPlan};
+use mantra_model::{CompiledComponent, DoseShape, DualNumber, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 
 /// Number of Halley iterations `lambert_w0` always runs, deliberately with **no early exit**
@@ -178,6 +178,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, (T, T, T)>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let table = model.kernel.route_table();
     match &model.kernel {
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -253,20 +254,17 @@ one_compartment_michaelis_menten component"
         };
         let record = match slot {
             crate::dose_events::Slot::Action(action) => {
+                crate::dose_route::admit_action(&table, &action)?;
                 match action {
                     crate::dose_events::Action::Bolus { amount } => {
                         central = central.add(&amount);
                     }
-                    crate::dose_events::Action::Extravascular { .. } => {
-                        return Err(MantraError::Validation(
-                            "extravascular dose used with a one_compartment_michaelis_menten component (bolus-only)".into(),
-                        ));
-                    }
-                    crate::dose_events::Action::InfusionStart { .. }
-                    | crate::dose_events::Action::InfusionStop { .. } => {
-                        return Err(MantraError::Validation(
-                            "infusion dose used with a one_compartment_michaelis_menten component (bolus-only)".into(),
-                        ));
+                    _ => {
+                        return Err(crate::dose_route::rejection(
+                            &table,
+                            crate::dose_route::shape_of_action(&action)
+                                .unwrap_or(DoseShape::IvInfusion),
+                        ))
                     }
                 }
                 continue;
@@ -304,23 +302,18 @@ one_compartment_michaelis_menten component"
                 }
             }
             EventKind::BolusDose { amount } => {
+                table.admit(DoseShape::IvBolus)?;
                 central = central.add(&T::constant(amount, dimension));
             }
             EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "extravascular_dose event used with a one_compartment_michaelis_menten \
-component (bolus-only; declare depots on a mammillary_linear component or use generic_ode \
-instead)"
-                        .into(),
+                return Err(crate::dose_route::rejection(
+                    &table,
+                    DoseShape::ExtravascularInstantaneous,
                 ));
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => {
-                return Err(MantraError::Validation(
-                    "infusion event used with a one_compartment_michaelis_menten component \
-(bolus-only — infusion into a Michaelis-Menten-eliminating compartment has no known general \
-closed form; use generic_ode instead)"
-                        .into(),
-                ));
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. } => {
+                return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
             EventKind::Observation { value } => {
                 let ratio = central.divide(&volume);

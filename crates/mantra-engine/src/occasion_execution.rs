@@ -12,11 +12,11 @@
 //! non-occasion-aware evaluation in that case (checked by
 //! `k_zero_reproduces_the_plain_one_compartment_simulation_bit_for_bit` below).
 
-use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
+use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, CompiledResidualEffectBinding, DualNumber,
-    ExecutableModelPlan, ForwardValue, Grading, GradingPolicy, HigherOrderDual, JointJetSeeding,
-    ResidualEffectLevel, SecondOrderDual,
+    CompiledComponent, CompiledResidualEffectBinding, DualNumber, ExecutableModelPlan,
+    ForwardValue, Grading, GradingPolicy, HigherOrderDual, JointJetSeeding, ResidualEffectLevel,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -289,8 +289,8 @@ per occasion group, not per (occasion, period) pair"
     let (eta, kappa_by_group, period_by_group) =
         split_latent(model, schedule, period_schedule, latent)?;
     match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(kernel) => {
-            let administration = kernel.administration;
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let table = model.kernel.route_table();
             // A model with `dose_values` keeps each dose at its nominal time and resolves it from
             // the pre-dose amounts (issue #99); every other model is statically lowered.
             let stream = dose_events::events_for_execution(model, subject)?;
@@ -395,7 +395,7 @@ per occasion group, not per (occasion, period) pair"
                 };
                 let record = match slot {
                     dose_events::Slot::Action(action) => {
-                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        crate::apply_one_compartment_action(&mut state, &table, action)?;
                         continue;
                     }
                     dose_events::Slot::Record(record) => record,
@@ -420,15 +420,11 @@ per occasion group, not per (occasion, period) pair"
                                 value: ratio.value(),
                                 gradient: ratio.gradient_vector(),
                                 side: *side,
-                                state: Some(
-                                    if administration
-                                        == AdministrationRoute::ExtravascularFirstOrder
-                                    {
-                                        vec![state.central.value(), state.gut.value()]
-                                    } else {
-                                        vec![state.central.value()]
-                                    },
-                                ),
+                                state: Some(if table.extravascular.is_some() {
+                                    vec![state.central.value(), state.gut.value()]
+                                } else {
+                                    vec![state.central.value()]
+                                }),
                             });
                         }
                     }
@@ -447,56 +443,16 @@ per occasion group, not per (occasion, period) pair"
                             }
                         }
                     }
-                    EventKind::BolusDose { amount } => {
-                        if administration == AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "bolus event used with extravascular model".into(),
-                            ));
-                        }
-                        state.central = state.central.add(&ForwardValue::constant(*amount, 0));
-                    }
-                    EventKind::ExtravascularDose { amount } => {
-                        if administration != AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "extravascular event used with non-extravascular model".into(),
-                            ));
-                        }
-                        state.gut = state.gut.add(&ForwardValue::constant(*amount, 0));
-                    }
-                    EventKind::InfusionStart {
-                        rate,
-                        administration: event_administration,
-                    } => {
-                        match event_administration {
-                            DoseAdministration::Iv => {
-                                if administration != AdministrationRoute::Infusion {
-                                    return Err(MantraError::Validation(
-                                        "infusion event used with non-infusion model".into(),
-                                    ));
-                                }
-                            }
-                            DoseAdministration::Extravascular => {
-                                return Err(MantraError::Validation(
-                                    "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
-extravascular dose"
-                                        .into(),
-                                ))
-                            }
-                        }
-                        state.infusion_rate =
-                            state.infusion_rate.add(&ForwardValue::constant(*rate, 0));
-                    }
-                    EventKind::InfusionStop { rate, .. } => {
-                        if state.infusion_rate.value() + 1e-12 < *rate {
-                            return Err(MantraError::Validation(
-                                "infusion stop exceeds active rate".into(),
-                            ));
-                        }
-                        state.infusion_rate = ForwardValue::constant(
-                            (state.infusion_rate.value() - rate).max(0.0),
-                            0,
-                        );
+                    EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+                    | EventKind::InfusionStop { .. } => {
+                        crate::apply_one_compartment_static_dose(
+                            &mut state,
+                            &table,
+                            &record.event,
+                            |value| ForwardValue::constant(value, 0),
+                        )?;
                     }
                     EventKind::Observation { value } => {
                         predictions.push(Prediction {
@@ -1091,8 +1047,8 @@ per occasion group, not per (occasion, period) pair"
     // and_group`'s own reasoning for the identical rename).
     let group_vector = group;
     match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(kernel) => {
-            let administration = kernel.administration;
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let table = model.kernel.route_table();
             let stream = dose_events::events_for_execution(model, subject)?;
             if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`: nothing to seed or
@@ -1433,7 +1389,7 @@ per occasion group, not per (occasion, period) pair"
                 };
                 let record = match slot {
                     dose_events::Slot::Action(action) => {
-                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        crate::apply_one_compartment_action(&mut state, &table, action)?;
                         continue;
                     }
                     dose_events::Slot::Record(record) => record,
@@ -1458,15 +1414,11 @@ per occasion group, not per (occasion, period) pair"
                                 value: ratio.value,
                                 gradient: ratio.gradient.clone(),
                                 side: *side,
-                                state: Some(
-                                    if administration
-                                        == AdministrationRoute::ExtravascularFirstOrder
-                                    {
-                                        vec![state.central.value(), state.gut.value()]
-                                    } else {
-                                        vec![state.central.value()]
-                                    },
-                                ),
+                                state: Some(if table.extravascular.is_some() {
+                                    vec![state.central.value(), state.gut.value()]
+                                } else {
+                                    vec![state.central.value()]
+                                }),
                             });
                         }
                     }
@@ -1481,59 +1433,16 @@ per occasion group, not per (occasion, period) pair"
                             }
                         }
                     }
-                    EventKind::BolusDose { amount } => {
-                        if administration == AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "bolus event used with extravascular model".into(),
-                            ));
-                        }
-                        state.central = state
-                            .central
-                            .add(&SecondOrderDual::constant(*amount, width));
-                    }
-                    EventKind::ExtravascularDose { amount } => {
-                        if administration != AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "extravascular event used with non-extravascular model".into(),
-                            ));
-                        }
-                        state.gut = state.gut.add(&SecondOrderDual::constant(*amount, width));
-                    }
-                    EventKind::InfusionStart {
-                        rate,
-                        administration: event_administration,
-                    } => {
-                        match event_administration {
-                            DoseAdministration::Iv => {
-                                if administration != AdministrationRoute::Infusion {
-                                    return Err(MantraError::Validation(
-                                        "infusion event used with non-infusion model".into(),
-                                    ));
-                                }
-                            }
-                            DoseAdministration::Extravascular => {
-                                return Err(MantraError::Validation(
-                                    "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
-extravascular dose"
-                                        .into(),
-                                ))
-                            }
-                        }
-                        state.infusion_rate = state
-                            .infusion_rate
-                            .add(&SecondOrderDual::constant(*rate, width));
-                    }
-                    EventKind::InfusionStop { rate, .. } => {
-                        if state.infusion_rate.value() + 1e-12 < *rate {
-                            return Err(MantraError::Validation(
-                                "infusion stop exceeds active rate".into(),
-                            ));
-                        }
-                        state.infusion_rate = SecondOrderDual::constant(
-                            (state.infusion_rate.value() - rate).max(0.0),
-                            width,
-                        );
+                    EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+                    | EventKind::InfusionStop { .. } => {
+                        crate::apply_one_compartment_static_dose(
+                            &mut state,
+                            &table,
+                            &record.event,
+                            |value| SecondOrderDual::constant(value, width),
+                        )?;
                     }
                     EventKind::Observation { value } => {
                         let ratio = state.central.divide(&v);
@@ -2462,8 +2371,8 @@ fn occasion_aware_directed_third_order_pass(
         )));
     }
     match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(kernel) => {
-            let administration = kernel.administration;
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let table = model.kernel.route_table();
             let stream = dose_events::events_for_execution(model, subject)?;
             if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`.
@@ -2652,7 +2561,7 @@ fn occasion_aware_directed_third_order_pass(
                 };
                 let record = match slot {
                     dose_events::Slot::Action(action) => {
-                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        crate::apply_one_compartment_action(&mut state, &table, action)?;
                         continue;
                     }
                     dose_events::Slot::Record(record) => record,
@@ -2685,53 +2594,16 @@ fn occasion_aware_directed_third_order_pass(
                             }
                         }
                     }
-                    EventKind::BolusDose { amount } => {
-                        if administration == AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "bolus event used with extravascular model".into(),
-                            ));
-                        }
-                        state.central = state.central.add(&constant(*amount));
-                    }
-                    EventKind::ExtravascularDose { amount } => {
-                        if administration != AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "extravascular event used with non-extravascular model".into(),
-                            ));
-                        }
-                        state.gut = state.gut.add(&constant(*amount));
-                    }
-                    EventKind::InfusionStart {
-                        rate,
-                        administration: event_administration,
-                    } => {
-                        match event_administration {
-                            DoseAdministration::Iv => {
-                                if administration != AdministrationRoute::Infusion {
-                                    return Err(MantraError::Validation(
-                                        "infusion event used with non-infusion model".into(),
-                                    ));
-                                }
-                            }
-                            DoseAdministration::Extravascular => {
-                                return Err(MantraError::Validation(
-                                    "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
-extravascular dose"
-                                        .into(),
-                                ))
-                            }
-                        }
-                        state.infusion_rate = state.infusion_rate.add(&constant(*rate));
-                    }
-                    EventKind::InfusionStop { rate, .. } => {
-                        if state.infusion_rate.value() + 1e-12 < *rate {
-                            return Err(MantraError::Validation(
-                                "infusion stop exceeds active rate".into(),
-                            ));
-                        }
-                        state.infusion_rate =
-                            constant((state.infusion_rate.value() - rate).max(0.0));
+                    EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+                    | EventKind::InfusionStop { .. } => {
+                        crate::apply_one_compartment_static_dose(
+                            &mut state,
+                            &table,
+                            &record.event,
+                            constant,
+                        )?;
                     }
                     EventKind::Observation { value } => {
                         let ratio = state.central.divide(&v);
@@ -3916,7 +3788,9 @@ mod tests {
     use super::*;
     use crate::occasions::{build_subject_period_schedule, build_subject_schedule};
     use crate::simulate_subject;
-    use mantra_data::{compile_event_document, load_event_document, DoseTagValue};
+    use mantra_data::{
+        compile_event_document, load_event_document, DoseAdministration, DoseTagValue,
+    };
     use mantra_model::{
         load_model_package, OccasionKey, OccasionRule, OccasionSharing, OccasionTrigger,
         PreBoundaryPolicy,

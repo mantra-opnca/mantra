@@ -23,8 +23,8 @@
 
 use mantra_data::SubjectEvents;
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, CompiledIovLumped, DualNumber, ExecutableModelPlan,
-    GradingPolicy, HigherOrderDual, JointJetSeeding,
+    CompiledComponent, CompiledIovLumped, DualNumber, ExecutableModelPlan, GradingPolicy,
+    HigherOrderDual, JointJetSeeding,
 };
 use mantra_types::{MantraError, Result};
 
@@ -143,8 +143,8 @@ crate::simulate_subject_forward for a model without one"
                 .into(),
         ));
     }
-    let administration = match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
+    let table = match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => model.kernel.route_table(),
         _ => {
             return Err(MantraError::Unsupported(
                 "iov_lumped models are only implemented for the one_compartment_linear kernel \
@@ -207,7 +207,7 @@ crate::simulate_subject_forward for a model without one"
         };
         let record = match slot {
             dose_events::Slot::Action(action) => {
-                crate::apply_one_compartment_action(&mut state, administration, action)?;
+                crate::apply_one_compartment_action(&mut state, &table, action)?;
                 continue;
             }
             dose_events::Slot::Record(record) => record,
@@ -250,53 +250,16 @@ crate::simulate_subject_forward for a model without one"
                     }
                 }
             }
-            mantra_data::EventKind::BolusDose { amount } => {
-                if administration == AdministrationRoute::ExtravascularFirstOrder {
-                    return Err(MantraError::Validation(
-                        "bolus event used with extravascular model".into(),
-                    ));
-                }
-                state.central = state.central.add(&T::constant(*amount, dimension));
-            }
-            mantra_data::EventKind::ExtravascularDose { amount } => {
-                if administration != AdministrationRoute::ExtravascularFirstOrder {
-                    return Err(MantraError::Validation(
-                        "extravascular event used with non-extravascular model".into(),
-                    ));
-                }
-                state.gut = state.gut.add(&T::constant(*amount, dimension));
-            }
-            mantra_data::EventKind::InfusionStart {
-                rate,
-                administration: event_administration,
-            } => {
-                match event_administration {
-                    mantra_data::DoseAdministration::Iv => {
-                        if administration != AdministrationRoute::Infusion {
-                            return Err(MantraError::Validation(
-                                "infusion event used with non-infusion model".into(),
-                            ));
-                        }
-                    }
-                    mantra_data::DoseAdministration::Extravascular => {
-                        return Err(MantraError::Validation(
-                            "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
-extravascular dose"
-                                .into(),
-                        ))
-                    }
-                }
-                state.infusion_rate = state.infusion_rate.add(&T::constant(*rate, dimension));
-            }
-            mantra_data::EventKind::InfusionStop { rate, .. } => {
-                if state.infusion_rate.value() + 1e-12 < *rate {
-                    return Err(MantraError::Validation(
-                        "infusion stop exceeds active rate".into(),
-                    ));
-                }
-                state.infusion_rate =
-                    T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
+            mantra_data::EventKind::BolusDose { .. }
+            | mantra_data::EventKind::ExtravascularDose { .. }
+            | mantra_data::EventKind::InfusionStart { .. }
+            | mantra_data::EventKind::InfusionStop { .. } => {
+                crate::apply_one_compartment_static_dose(
+                    &mut state,
+                    &table,
+                    &record.event,
+                    |value| T::constant(value, dimension),
+                )?;
             }
             mantra_data::EventKind::Observation { value } => {
                 let ratio = state.central.divide(&v);

@@ -5,6 +5,7 @@ pub mod derived_metrics;
 pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
+mod dose_route;
 pub mod eval_counts;
 pub use dose_events::EventScopedValues;
 pub mod group_chain_execution;
@@ -101,12 +102,12 @@ mod hidden_markov_generator;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
-use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, CompiledComponent, CompiledResidualEffectBinding, DualNumber,
-    EtaOptimizerMode, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading,
-    GradingPolicy, HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError,
-    RuntimePolicy, SecondOrderDual, UnidentifiableEtaPolicy,
+    cholesky, CompiledComponent, CompiledResidualEffectBinding, DualNumber, EtaOptimizerMode,
+    ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
+    HigherOrderDual, PopulationMixture, ResidualEffectLevel, ResidualError, RuntimePolicy,
+    SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -491,51 +492,22 @@ struct State<T: DualNumber> {
 
 /// Applies a resolved dose action (issue #99) to a one-compartment state. Shared by every loop of
 /// this kernel — plain, occasion-aware and `iov_lumped` — so a resolved dose changes the state
-/// identically wherever it is executed.
+/// identically wherever it is executed. Whether the dose is accepted is the compiled route
+/// table's decision (issue #259); this function only says where an accepted dose goes.
 pub(crate) fn apply_one_compartment_action<T: DualNumber>(
     state: &mut State<T>,
-    administration: AdministrationRoute,
+    table: &mantra_model::RouteTable,
     action: dose_events::Action<T>,
 ) -> Result<()> {
+    dose_route::admit_action(table, &action)?;
     match action {
         dose_events::Action::Bolus { amount } => {
-            if administration == AdministrationRoute::ExtravascularFirstOrder {
-                return Err(MantraError::Validation(
-                    "bolus event used with extravascular model".into(),
-                ));
-            }
             state.central = state.central.add(&amount);
         }
         dose_events::Action::Extravascular { amount, .. } => {
-            if administration != AdministrationRoute::ExtravascularFirstOrder {
-                return Err(MantraError::Validation(
-                    "extravascular event used with non-extravascular model".into(),
-                ));
-            }
             state.gut = state.gut.add(&amount);
         }
-        dose_events::Action::InfusionStart {
-            rate,
-            administration: event_administration,
-            ..
-        } => {
-            match event_administration {
-                DoseAdministration::Iv => {
-                    if administration != AdministrationRoute::Infusion {
-                        return Err(MantraError::Validation(
-                            "infusion event used with non-infusion model".into(),
-                        ));
-                    }
-                }
-                DoseAdministration::Extravascular => {
-                    return Err(MantraError::Validation(
-                        "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
-instantaneous extravascular dose"
-                            .into(),
-                    ))
-                }
-            }
+        dose_events::Action::InfusionStart { rate, .. } => {
             state.infusion_rate = state.infusion_rate.add(&rate);
         }
         dose_events::Action::InfusionStop { rate, .. } => {
@@ -546,6 +518,41 @@ instantaneous extravascular dose"
             }
             state.infusion_rate = state.infusion_rate.subtract(&rate);
         }
+    }
+    Ok(())
+}
+
+/// The statically lowered counterpart of [`apply_one_compartment_action`], shared by every
+/// one-compartment loop that receives lowered `BolusDose`/`ExtravascularDose`/`InfusionStart`/
+/// `InfusionStop` records (issue #259: five copies of the route checks collapsed into this one).
+/// `constant` builds the derivative-carrying constant of the caller's number type; `event` must be
+/// one of those four dose records.
+pub(crate) fn apply_one_compartment_static_dose<T: DualNumber>(
+    state: &mut State<T>,
+    table: &mantra_model::RouteTable,
+    event: &EventKind,
+    constant: impl Fn(f64) -> T,
+) -> Result<()> {
+    dose_route::admit_event(table, event)?;
+    match event {
+        EventKind::BolusDose { amount } => {
+            state.central = state.central.add(&constant(*amount));
+        }
+        EventKind::ExtravascularDose { amount } => {
+            state.gut = state.gut.add(&constant(*amount));
+        }
+        EventKind::InfusionStart { rate, .. } => {
+            state.infusion_rate = state.infusion_rate.add(&constant(*rate));
+        }
+        EventKind::InfusionStop { rate, .. } => {
+            if state.infusion_rate.value() + 1e-12 < *rate {
+                return Err(MantraError::Validation(
+                    "infusion stop exceeds active rate".into(),
+                ));
+            }
+            state.infusion_rate = constant((state.infusion_rate.value() - rate).max(0.0));
+        }
+        _ => unreachable!("apply_one_compartment_static_dose is called with a dose record"),
     }
     Ok(())
 }
@@ -4274,8 +4281,8 @@ fn simulate_subject_forward<T: DualNumber>(
     // `Observation` of the same endpoint would use. Every existing caller passes `None`.
     mut probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    let administration = match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
+    let table = match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => model.kernel.route_table(),
         CompiledComponent::GenericOde(_)
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
@@ -4346,7 +4353,7 @@ fn simulate_subject_forward<T: DualNumber>(
         };
         let record = match slot {
             dose_events::Slot::Action(action) => {
-                apply_one_compartment_action(&mut state, administration, action)?;
+                apply_one_compartment_action(&mut state, &table, action)?;
                 continue;
             }
             dose_events::Slot::Record(record) => record,
@@ -4391,53 +4398,13 @@ fn simulate_subject_forward<T: DualNumber>(
                     }
                 }
             }
-            EventKind::BolusDose { amount } => {
-                if administration == AdministrationRoute::ExtravascularFirstOrder {
-                    return Err(MantraError::Validation(
-                        "bolus event used with extravascular model".into(),
-                    ));
-                }
-                state.central = state.central.add(&T::constant(amount, dimension));
-            }
-            EventKind::ExtravascularDose { amount } => {
-                if administration != AdministrationRoute::ExtravascularFirstOrder {
-                    return Err(MantraError::Validation(
-                        "extravascular event used with non-extravascular model".into(),
-                    ));
-                }
-                state.gut = state.gut.add(&T::constant(amount, dimension));
-            }
-            EventKind::InfusionStart {
-                rate,
-                administration: event_administration,
-            } => {
-                match event_administration {
-                    DoseAdministration::Iv => {
-                        if administration != AdministrationRoute::Infusion {
-                            return Err(MantraError::Validation(
-                                "infusion event used with non-infusion model".into(),
-                            ));
-                        }
-                    }
-                    DoseAdministration::Extravascular => {
-                        return Err(MantraError::Validation(
-                            "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
-instantaneous extravascular dose"
-                                .into(),
-                        ))
-                    }
-                }
-                state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
-            }
-            EventKind::InfusionStop { rate, .. } => {
-                if state.infusion_rate.value() + 1e-12 < rate {
-                    return Err(MantraError::Validation(
-                        "infusion stop exceeds active rate".into(),
-                    ));
-                }
-                state.infusion_rate =
-                    T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
+            EventKind::BolusDose { .. }
+            | EventKind::ExtravascularDose { .. }
+            | EventKind::InfusionStart { .. }
+            | EventKind::InfusionStop { .. } => {
+                apply_one_compartment_static_dose(&mut state, &table, &record.event, |value| {
+                    T::constant(value, dimension)
+                })?;
             }
             EventKind::Observation { value } => {
                 let ratio = state.central.divide(&v);
@@ -9007,8 +8974,10 @@ pub fn evaluate_population_with_predicted_seed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_data::{compile_events, EventRecord};
-    use mantra_model::{load_model_package, ResidualError, StructuralComponent};
+    use mantra_data::{compile_events, DoseAdministration, EventRecord};
+    use mantra_model::{
+        load_model_package, AdministrationRoute, ResidualError, StructuralComponent,
+    };
 
     /// Issue #190: six subjects whose cold-start Hessian is indefinite (raw `Omega_CL = 0.09`
     /// model on data generated at `Omega_CL = 3.26`). Before damping relaxed on every
@@ -11173,7 +11142,12 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("not supported for one_compartment_linear"));
+        assert!(
+            error.contains(
+                "extravascular finite-duration dose event used with a one_compartment_linear model"
+            ) && error.contains("accepts: intravenous bolus, intravenous finite-duration"),
+            "{error}"
+        );
 
         let error = simulate_subject(
             &model(AdministrationRoute::ExtravascularFirstOrder),
@@ -11183,7 +11157,12 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("not supported for one_compartment_linear"));
+        assert!(
+            error.contains(
+                "extravascular finite-duration dose event used with a one_compartment_linear model"
+            ) && error.contains("accepts: extravascular instantaneous"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -11217,7 +11196,12 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("infusion event used with non-infusion model"));
+        assert!(
+            error.contains(
+                "intravenous finite-duration dose event used with a one_compartment_linear model"
+            ) && error.contains("accepts: extravascular instantaneous"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -11257,7 +11241,12 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("zero-order central target"));
+        assert!(
+            error.contains(
+                "intravenous finite-duration dose event used with a mammillary_linear model"
+            ) && error.contains("accepts: extravascular finite-duration"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -11297,7 +11286,12 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("no zero-order-dosed depot"));
+        assert!(
+            error.contains(
+                "extravascular finite-duration dose event used with a mammillary_linear model"
+            ) && error.contains("accepts: intravenous finite-duration"),
+            "{error}"
+        );
     }
 
     #[test]

@@ -66,7 +66,7 @@ use diffsol::{
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
-    CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan,
+    CompiledGenericOdeDosing, CompiledOdeComponent, DoseShape, DualNumber, ExecutableModelPlan,
     FirstOrderFixed, ForwardValue, GenericOdeSolverMethod, GenericOdeSolverPolicy,
     GenericOdeTolerances, GenericOdeTransitValues, Grading, GradingPolicy, HigherOrderDual,
     SecondOrderDual, SecondOrderFixed, Tensor2, Tensor3, Tensor4,
@@ -3974,6 +3974,7 @@ fn apply_ode_boundary_effect<'a>(
     scheduler: Option<crate::dose_events::DoseSite<'_, 'a, ForwardValue>>,
 ) -> Result<()> {
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let table = model.kernel.route_table();
     match record.event {
         EventKind::Dose { .. } => {
             // Only reached for a model with `dose_values`, whose nominal doses are resolved here
@@ -3991,7 +3992,7 @@ fn apply_ode_boundary_effect<'a>(
                 scheduler,
                 record,
                 &mut || crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments),
-                "generic_ode",
+                &table,
             )?;
             state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             Ok(())
@@ -4038,18 +4039,15 @@ transit_absorption_linear's own rule)"
             state.transit_history.push((record.time, amount));
             Ok(())
         }
-        EventKind::ExtravascularDose { .. } => Err(MantraError::Validation(
-            "extravascular event used with a generic_ode model; declare a depot compartment and \
-dose it with bolus/infusion instead"
-                .into(),
+        EventKind::ExtravascularDose { .. } => Err(crate::dose_route::rejection(
+            &table,
+            DoseShape::ExtravascularInstantaneous,
         )),
-        EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
-            Err(MantraError::Validation(
-                "infusion event used with a transit-dosed generic_ode component (issue #93); \
-transit dosing has no continuous-infusion input — use extravascular/bolus dosing, or a \
-Direct-dosed generic_ode with its own depot compartment instead"
-                    .into(),
-            ))
+        EventKind::InfusionStart { administration, .. }
+        | EventKind::InfusionStop { administration, .. }
+            if is_transit =>
+        {
+            Err(crate::dose_route::finite_dose_error(&table, administration))
         }
         EventKind::InfusionStart { rate, .. } => {
             state.infusion_rate += rate;
@@ -5085,6 +5083,7 @@ covariates"
     // `(d amount, d start)` per decision coordinate; the forcing they induce is time-varying, so
     // the solver evaluates it inside the right-hand side (`transit_tangent_forcing`).
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let table = model.kernel.route_table();
     let transit_shape = if is_transit {
         Some(
             model
@@ -5158,16 +5157,11 @@ or jumps (n = 1) at the dose start, which no smooth tangent equation represents"
                     state.transit_history.push((step.time.value, amount.value));
                     history_tangents.push((amount.derivatives.clone(), d_time));
                 }
-                crate::dose_events::Action::InfusionStart { .. }
-                | crate::dose_events::Action::InfusionStop { .. }
+                crate::dose_events::Action::InfusionStart { administration, .. }
+                | crate::dose_events::Action::InfusionStop { administration, .. }
                     if is_transit =>
                 {
-                    return Err(MantraError::Validation(
-                        "infusion event used with a transit-dosed generic_ode component (issue \
-#93); transit dosing has no continuous-infusion input — use extravascular/bolus dosing, or a \
-Direct-dosed generic_ode with its own depot compartment instead"
-                            .into(),
-                    ));
+                    return Err(crate::dose_route::finite_dose_error(&table, administration));
                 }
                 crate::dose_events::Action::Bolus { amount } => {
                     state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
@@ -5185,10 +5179,9 @@ Direct-dosed generic_ode with its own depot compartment instead"
                     }
                 }
                 crate::dose_events::Action::Extravascular { .. } => {
-                    return Err(MantraError::Validation(
-                        "extravascular dose used with a generic_ode model; declare a depot \
-compartment and dose it with bolus/infusion instead"
-                            .into(),
+                    return Err(crate::dose_route::rejection(
+                        &table,
+                        DoseShape::ExtravascularInstantaneous,
                     ));
                 }
             },
@@ -5613,6 +5606,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // infusion's instantaneous, state-independent jumps). Doses are instead collected into a plain
     // `(time, amount)` history below, alongside the event loop that already walks every record.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let table = model.kernel.route_table();
 
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     let events = &lowered.events;
@@ -5714,11 +5708,13 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             EventKind::BolusDose { amount } if record.time == 0.0 => {
                 y0[dose_index] += *amount;
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
-                return Err(MantraError::Validation(
-                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
-transit dosing has no continuous-infusion input"
-                        .into(),
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. }
+                if is_transit =>
+            {
+                return Err(crate::dose_route::finite_dose_error(
+                    &table,
+                    *administration,
                 ));
             }
             EventKind::InfusionStart { rate, .. } if record.time == 0.0 => {
@@ -7806,6 +7802,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let table = model.kernel.route_table();
     let dimension = fixed
         .values()
         .next()
@@ -7939,7 +7936,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
-                    "generic_ode",
+                    &table,
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
@@ -7985,18 +7982,16 @@ compartment (no compartment names): absorption-history state cannot be partially
                 state.transit_history.push((record.time, amount));
             }
             EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "extravascular event used with a generic_ode model; declare a depot compartment and \
-dose it with bolus/infusion instead"
-                        .into(),
+                return Err(crate::dose_route::rejection(
+                    &table,
+                    DoseShape::ExtravascularInstantaneous,
                 ));
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
-                return Err(MantraError::Validation(
-                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
-transit dosing has no continuous-infusion input"
-                        .into(),
-                ));
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. }
+                if is_transit =>
+            {
+                return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
             EventKind::InfusionStart { rate, .. } => {
                 state.infusion_rate += rate;
@@ -8439,6 +8434,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     // function's only caller) runs before dispatch — that invariant holds here already. Truncated
     // scope itself is genuinely period-aware as of issue #81 Stage 2a phase 5.
     let ode = generic_ode_kernel(model)?;
+    let table = model.kernel.route_table();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let k = schedule.group_count();
@@ -8825,7 +8821,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
-                    "generic_ode",
+                    &table,
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
@@ -8852,10 +8848,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                     state.compartments[dose_index].add(&SecondOrderDual::constant(*amount, width));
             }
             EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "extravascular event used with a generic_ode model; declare a depot compartment \
-and dose it with bolus/infusion instead"
-                        .into(),
+                return Err(crate::dose_route::rejection(
+                    &table,
+                    DoseShape::ExtravascularInstantaneous,
                 ));
             }
             EventKind::InfusionStart { rate, .. } => {
@@ -10089,6 +10084,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
     let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
+    let table = model.kernel.route_table();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
@@ -10229,7 +10225,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
-                    "generic_ode",
+                    &table,
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
@@ -10277,18 +10273,16 @@ compartment (no compartment names): absorption-history state cannot be partially
                 state.transit_history.push((record.time, amount));
             }
             EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "extravascular event used with a generic_ode model; declare a depot compartment and \
-dose it with bolus/infusion instead"
-                        .into(),
+                return Err(crate::dose_route::rejection(
+                    &table,
+                    DoseShape::ExtravascularInstantaneous,
                 ));
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
-                return Err(MantraError::Validation(
-                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
-transit dosing has no continuous-infusion input"
-                        .into(),
-                ));
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. }
+                if is_transit =>
+            {
+                return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
             EventKind::InfusionStart { rate, .. } => {
                 state.infusion_rate += rate;

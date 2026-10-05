@@ -9,11 +9,13 @@ pub mod held;
 mod higher_order_dual;
 pub mod linalg;
 pub mod mbma;
+pub mod routes;
 mod seeding;
 mod skew_normal;
 mod special_functions;
 mod tensor;
 mod unit_check;
+pub use routes::{DoseShape, ExtravascularRoute, IvRoute, RouteOrigin, RouteTable};
 pub use unit_check::UnitReport;
 
 pub use distributions::hidden_markov::{

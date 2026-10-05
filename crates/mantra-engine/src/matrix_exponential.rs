@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 use nalgebra::DMatrix;
 
 use mantra_data::{EventKind, SubjectEvents};
-use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
+use mantra_model::{DoseShape, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
 
 use crate::{Prediction, PredictionRecordState};
@@ -525,6 +525,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     mut occasion: Option<&mut crate::occasions::OccasionDrive<'_, T, SeedMaps<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let table = model.kernel.route_table();
     let kernel = model.matrix_exponential_kernel()?;
     let n = kernel.compartments.len();
     let dim = fixed.values().next().map(|v| v.dimension()).unwrap_or(0);
@@ -661,6 +662,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         };
         let record = match slot {
             crate::dose_events::Slot::Action(action) => {
+                crate::dose_route::admit_action(&table, &action)?;
                 match action {
                     crate::dose_events::Action::Bolus { amount } => {
                         amounts[dose_idx] = amounts[dose_idx].add(&amount);
@@ -672,8 +674,9 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                         infusion_rates[dose_idx] = infusion_rates[dose_idx].subtract(&rate);
                     }
                     crate::dose_events::Action::Extravascular { .. } => {
-                        return Err(MantraError::Validation(
-                            "matrix_exponential components use bolus or infusion events to designated compartments; extravascular_dose is for absorption models".into(),
+                        return Err(crate::dose_route::rejection(
+                            &table,
+                            DoseShape::ExtravascularInstantaneous,
                         ));
                     }
                 }
@@ -713,10 +716,12 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 }
             }
             EventKind::BolusDose { amount } => {
+                table.admit(DoseShape::IvBolus)?;
                 let dose_const = T::constant(*amount, dim);
                 amounts[dose_idx] = amounts[dose_idx].add(&dose_const);
             }
             EventKind::InfusionStart { rate, .. } => {
+                crate::dose_route::admit_event(&table, &record.event)?;
                 let rate_const = T::constant(*rate, dim);
                 infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate_const);
             }
@@ -838,8 +843,9 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 ));
             }
             EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "matrix_exponential components use bolus or infusion events to designated compartments; extravascular_dose is for absorption models".into(),
+                return Err(crate::dose_route::rejection(
+                    &table,
+                    DoseShape::ExtravascularInstantaneous,
                 ));
             }
         }

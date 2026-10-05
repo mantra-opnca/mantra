@@ -216,6 +216,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     // Issue #64 stage 1: see `crate::simulate_subject_forward`'s doc comment on this parameter.
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let table = model.kernel.route_table();
     match &model.kernel {
         CompiledComponent::TransitAbsorptionLinear(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -355,13 +356,12 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 };
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
+                crate::dose_route::admit_event(&table, &record.event)?;
                 historical_doses.push((record.time, amount));
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => {
-                return Err(MantraError::Validation(
-                    "infusion event used with transit_absorption_linear component (use generic_ode instead)"
-                        .into(),
-                ));
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. } => {
+                return Err(crate::dose_route::finite_dose_error(&table, administration));
             }
             EventKind::Observation { value } => {
                 let conc = evaluate_concentration_at_time(
@@ -1021,6 +1021,7 @@ fn simulate_subject_resolving<T: DualNumber>(
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let table = model.kernel.route_table();
     let CompiledComponent::TransitAbsorptionLinear(kernel) = &model.kernel else {
         return Err(MantraError::Unsupported(
             "transit_absorption::simulate_subject_forward requires a transit_absorption_linear component"
@@ -1087,6 +1088,7 @@ fn simulate_subject_resolving<T: DualNumber>(
         let record = match step.slot {
             crate::dose_events::Slot::Deferred(record) => {
                 let EventKind::Dose {
+                    administration,
                     amount,
                     rate,
                     duration,
@@ -1098,11 +1100,12 @@ fn simulate_subject_resolving<T: DualNumber>(
                     unreachable!("only doses are deferred");
                 };
                 if rate.is_some() || duration.is_some() {
-                    return Err(MantraError::Validation(
-                        "infusion event used with transit_absorption_linear component (use generic_ode instead)"
-                            .into(),
+                    return Err(crate::dose_route::finite_dose_error(
+                        &table,
+                        *administration,
                     ));
                 }
+                crate::dose_route::admit_instantaneous(&table, *administration)?;
                 let sources = model.model.dose_values.clone().unwrap_or_default();
                 let mut amounts = || amounts_at(&histories, &baseline);
                 let mut evaluator = DoseEvaluator {
@@ -1227,10 +1230,11 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 None,
                 Some(reason.clone()),
             ),
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => {
-                return Err(MantraError::Validation(
-                    "infusion event used with transit_absorption_linear component (use generic_ode instead)"
-                        .into(),
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. } => {
+                return Err(crate::dose_route::finite_dose_error(
+                    &table,
+                    *administration,
                 ));
             }
             EventKind::Dose { .. }

@@ -167,6 +167,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
     occasion: &mut crate::occasions::OccasionDrive<'_, T, StagedParams<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let table = model.kernel.route_table();
     let stages = stage_count(model)?;
     let events = crate::dose_events::events_for_execution(model, subject)?;
     let mut source = crate::occasions::KernelEvents::new(
@@ -244,19 +245,16 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
         };
         let record = match slot {
             crate::dose_events::Slot::Action(action) => {
+                crate::dose_route::admit_action(&table, &action)?;
                 match action {
                     crate::dose_events::Action::Bolus { amount }
                     | crate::dose_events::Action::Extravascular { amount, .. } => {
                         amounts[disposition] =
                             amounts[disposition].add(&amount.multiply(&params.dose_factor));
                     }
-                    crate::dose_events::Action::InfusionStart { .. }
-                    | crate::dose_events::Action::InfusionStop { .. } => {
-                        return Err(MantraError::Validation(
-                            "infusion event used with transit_absorption_linear component (use \
-generic_ode instead)"
-                                .into(),
-                        ))
+                    crate::dose_events::Action::InfusionStart { administration, .. }
+                    | crate::dose_events::Action::InfusionStop { administration, .. } => {
+                        return Err(crate::dose_route::finite_dose_error(&table, administration))
                     }
                 }
                 continue;
@@ -334,14 +332,15 @@ compartment names): absorption-stage state cannot be partially reset (issue #105
                 amounts = baseline(&initial);
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
+                crate::dose_route::admit_event(&table, &record.event)?;
                 let dose = T::constant(*amount, dimension).multiply(&params.dose_factor);
                 amounts[disposition] = amounts[disposition].add(&dose);
             }
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => {
-                return Err(MantraError::Validation(
-                    "infusion event used with transit_absorption_linear component (use generic_ode \
-instead)"
-                        .into(),
+            EventKind::InfusionStart { administration, .. }
+            | EventKind::InfusionStop { administration, .. } => {
+                return Err(crate::dose_route::finite_dose_error(
+                    &table,
+                    *administration,
                 ));
             }
             EventKind::Observation { value } => {
