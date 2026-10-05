@@ -38,6 +38,7 @@ use std::collections::BTreeMap;
 
 use nalgebra::DMatrix;
 
+use mantra_data::DoseAdministration;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{DoseShape, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
@@ -548,17 +549,29 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
         Ok(k_mat)
     };
 
-    // Determine dose compartment index
-    let dose_idx = kernel
-        .compartments
-        .iter()
-        .position(|c| c == &kernel.dose_compartment)
-        .ok_or_else(|| {
-            MantraError::Validation(format!(
-                "dose compartment {} not found in compartments",
-                kernel.dose_compartment.0
-            ))
-        })?;
+    // The compartment each route's doses land in: intravenous doses (and every dose of the
+    // single-route form) in the dose compartment, extravascular doses of a route set in their own.
+    let index_of = |id: &mantra_model::SemanticId| -> Result<usize> {
+        kernel
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "dose compartment {} not found in compartments",
+                    id.0
+                ))
+            })
+    };
+    let dose_idx = index_of(&kernel.dose_compartment)?;
+    let extravascular_idx = match &kernel.extravascular_compartment {
+        Some(id) => index_of(id)?,
+        None => dose_idx,
+    };
+    let target_of = |administration: DoseAdministration| match administration {
+        DoseAdministration::Iv => dose_idx,
+        DoseAdministration::Extravascular => extravascular_idx,
+    };
 
     // Observed compartment of every endpoint (issue #46); each observation record reads the
     // compartment of the endpoint it names.
@@ -667,17 +680,24 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     crate::dose_events::Action::Bolus { amount } => {
                         amounts[dose_idx] = amounts[dose_idx].add(&amount);
                     }
-                    crate::dose_events::Action::InfusionStart { rate, .. } => {
-                        infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate);
+                    crate::dose_events::Action::Extravascular { amount, .. } => {
+                        amounts[extravascular_idx] = amounts[extravascular_idx].add(&amount);
                     }
-                    crate::dose_events::Action::InfusionStop { rate, .. } => {
-                        infusion_rates[dose_idx] = infusion_rates[dose_idx].subtract(&rate);
+                    crate::dose_events::Action::InfusionStart {
+                        rate,
+                        administration,
+                        ..
+                    } => {
+                        let target = target_of(administration);
+                        infusion_rates[target] = infusion_rates[target].add(&rate);
                     }
-                    crate::dose_events::Action::Extravascular { .. } => {
-                        return Err(crate::dose_route::rejection(
-                            &table,
-                            DoseShape::ExtravascularInstantaneous,
-                        ));
+                    crate::dose_events::Action::InfusionStop {
+                        rate,
+                        administration,
+                        ..
+                    } => {
+                        let target = target_of(administration);
+                        infusion_rates[target] = infusion_rates[target].subtract(&rate);
                     }
                 }
                 continue;
@@ -720,15 +740,23 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                 let dose_const = T::constant(*amount, dim);
                 amounts[dose_idx] = amounts[dose_idx].add(&dose_const);
             }
-            EventKind::InfusionStart { rate, .. } => {
+            EventKind::InfusionStart {
+                rate,
+                administration,
+            } => {
                 crate::dose_route::admit_event(&table, &record.event)?;
+                let target = target_of(*administration);
                 let rate_const = T::constant(*rate, dim);
-                infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate_const);
+                infusion_rates[target] = infusion_rates[target].add(&rate_const);
             }
-            EventKind::InfusionStop { rate, .. } => {
-                let current = infusion_rates[dose_idx].value();
+            EventKind::InfusionStop {
+                rate,
+                administration,
+            } => {
+                let target = target_of(*administration);
+                let current = infusion_rates[target].value();
                 let next = (current - rate).max(0.0);
-                infusion_rates[dose_idx] = T::constant(next, dim);
+                infusion_rates[target] = T::constant(next, dim);
             }
             EventKind::Observation { value } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
@@ -842,11 +870,10 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
                     pred_dual,
                 ));
             }
-            EventKind::ExtravascularDose { .. } => {
-                return Err(crate::dose_route::rejection(
-                    &table,
-                    DoseShape::ExtravascularInstantaneous,
-                ));
+            EventKind::ExtravascularDose { amount } => {
+                table.admit(DoseShape::ExtravascularInstantaneous)?;
+                let dose_const = T::constant(*amount, dim);
+                amounts[extravascular_idx] = amounts[extravascular_idx].add(&dose_const);
             }
         }
     }

@@ -80,6 +80,29 @@ pub enum MammillaryExtravascularRoute {
     Absorption { model: AbsorptionModel },
 }
 
+/// A route that names the compartment its doses land in (issue #259): the declared form of the
+/// `matrix_exponential` and `generic_ode` routes. A bolus adds to the compartment's amount; a
+/// finite-duration dose adds a constant inflow to its balance for the dose's duration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompartmentRouteDeclaration {
+    pub compartment: SemanticId,
+    /// Route-scoped dose-quantity sources (issue #259): applied only to doses of this route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_values: Option<DoseValueSources>,
+}
+
+/// The dose routes a `matrix_exponential` component declares: the alternative to
+/// `dose_compartment`. Each route may land in its own compartment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixExponentialRoutes {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iv: Option<CompartmentRouteDeclaration>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extravascular: Option<CompartmentRouteDeclaration>,
+}
+
 /// The route axis of a dose (issue #259): the event's `administration`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DoseRoute {
@@ -267,6 +290,45 @@ one_compartment_linear; use an iv infusion or an instantaneous extravascular dos
 }
 
 const ONE_COMPARTMENT: &str = "one_compartment_linear";
+const MATRIX_EXPONENTIAL: &str = "matrix_exponential";
+
+impl RouteTable {
+    /// The table of a legacy `matrix_exponential` `dose_compartment`: bolus and finite doses of
+    /// either tag, with an extravascular-tagged finite dose landing in the dose compartment.
+    pub(crate) fn matrix_exponential_legacy() -> Self {
+        Self {
+            kernel: MATRIX_EXPONENTIAL,
+            iv: Some(IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: Some(ExtravascularRoute {
+                instantaneous: false,
+                finite: true,
+            }),
+            origin: RouteOrigin::LegacySingleRoute,
+            hint: None,
+        }
+    }
+
+    /// The table of a declared `matrix_exponential` route set: each declared route accepts bolus
+    /// and finite doses into its own compartment.
+    pub(crate) fn matrix_exponential_declared(routes: &MatrixExponentialRoutes) -> Self {
+        Self {
+            kernel: MATRIX_EXPONENTIAL,
+            iv: routes.iv.as_ref().map(|_| IvRoute {
+                bolus: true,
+                infusion: true,
+            }),
+            extravascular: routes.extravascular.as_ref().map(|_| ExtravascularRoute {
+                instantaneous: true,
+                finite: true,
+            }),
+            origin: RouteOrigin::Declared,
+            hint: None,
+        }
+    }
+}
 const MAMMILLARY: &str = "mammillary_linear";
 
 impl RouteTable {
@@ -413,13 +475,7 @@ extravascular/bolus dosing, or a Direct-dosed generic_ode with its own depot com
                 origin,
                 hint: Some("use generic_ode for a finite-duration dose"),
             },
-            Self::MatrixExponential(_) => RouteTable {
-                kernel: "matrix_exponential",
-                iv: iv(true, true),
-                extravascular: extravascular(false, true),
-                origin,
-                hint: None,
-            },
+            Self::MatrixExponential(kernel) => kernel.routes,
         }
     }
 }

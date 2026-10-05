@@ -511,6 +511,19 @@ block), the per-kernel restrictions below apply to each route's block, and an ev
 records a quantity its route sources from the model is the same explicit conflict as
 before. `validation/multi_route/README.md` carries the crossover recovery evidence.
 
+A `matrix_exponential` component declares its route set the same way, with a compartment
+per route in place of the single `dose_compartment`:
+
+```json
+"routes": {"iv": {"compartment": "CentralParent"}, "extravascular": {"compartment": "Gut"}}
+```
+
+Each declared route accepts a bolus (a jump of the compartment's amount) and a finite-duration
+dose (a constant inflow into the compartment's balance) of its own tag; the single-route
+`dose_compartment` form keeps its historical acceptance (every bolus and finite dose of either
+tag lands in that one compartment, and an instantaneous extravascular dose is an error). The
+two forms are mutually exclusive.
+
 The absorption-rate parameter is evaluated even when a dataset is intravenous-only: the
 depot then stays exactly empty, so the derivative with respect to it is exactly zero. An
 information operator over such a design carries an exact null direction on `log Ka`, which

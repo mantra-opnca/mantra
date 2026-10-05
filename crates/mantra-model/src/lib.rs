@@ -16,9 +16,9 @@ mod special_functions;
 mod tensor;
 mod unit_check;
 pub use routes::{
-    DoseRoute, DoseShape, ExtravascularRoute, IvRoute, IvRouteDeclaration,
-    MammillaryExtravascularRoute, OneCompartmentExtravascularRoute, OneCompartmentRoutes,
-    RouteOrigin, RouteTable,
+    CompartmentRouteDeclaration, DoseRoute, DoseShape, ExtravascularRoute, IvRoute,
+    IvRouteDeclaration, MammillaryExtravascularRoute, MatrixExponentialRoutes,
+    OneCompartmentExtravascularRoute, OneCompartmentRoutes, RouteOrigin, RouteTable,
 };
 pub use unit_check::UnitReport;
 
@@ -1742,7 +1742,14 @@ pub enum StructuralComponent {
         transfers: Vec<LinearTransfer>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         eliminations: Vec<LinearElimination>,
-        dose_compartment: SemanticId,
+        /// The compartment every dose lands in. Exactly one of `dose_compartment` and `routes`
+        /// is declared.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dose_compartment: Option<SemanticId>,
+        /// The dose routes this component accepts, each with its own compartment, chosen per
+        /// dose event (issue #259), instead of one `dose_compartment`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        routes: Option<MatrixExponentialRoutes>,
         /// Declared starting amounts keyed by compartment name (issue #105); see
         /// `InitialValueSource`. Compartments not named start at zero.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -4097,7 +4104,15 @@ pub struct CompiledMatrixExponential {
     pub compartments: Vec<SemanticId>,
     pub transfers: Vec<CompiledLinearTransfer>,
     pub eliminations: Vec<CompiledLinearElimination>,
+    /// The compartment intravenous doses land in — and, for the single-route form, every dose.
+    /// For a route set with no `iv` route it is the extravascular compartment (never used: the
+    /// route table rejects intravenous doses).
     pub dose_compartment: SemanticId,
+    /// The compartment extravascular doses land in; `None` for the single-route form, whose
+    /// extravascular-tagged finite doses land in `dose_compartment`.
+    pub extravascular_compartment: Option<SemanticId>,
+    /// The dose shapes this component accepts (issue #259).
+    pub routes: RouteTable,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15260,6 +15275,7 @@ compartments were declared. Use generic_ode instead, which solves this structure
                 transfers,
                 eliminations,
                 dose_compartment,
+                routes,
                 initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
@@ -15268,6 +15284,48 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         "matrix_exponential component requires at least one compartment".into(),
                     ));
                 }
+                // Exactly one of `dose_compartment` and the route set (issue #259).
+                let (dose_compartment, extravascular_compartment, route_table) =
+                    match (dose_compartment, routes) {
+                        (Some(compartment), None) => (
+                            compartment.clone(),
+                            None,
+                            RouteTable::matrix_exponential_legacy(),
+                        ),
+                        (None, Some(routes)) => {
+                            let Some(primary) =
+                                routes.iv.as_ref().or(routes.extravascular.as_ref())
+                            else {
+                                return Err(MantraError::Validation(
+                                    "matrix_exponential `routes` must declare at least one route \
+(`iv` or `extravascular`); a component with no route accepts no dose"
+                                        .into(),
+                                ));
+                            };
+                            (
+                                primary.compartment.clone(),
+                                routes
+                                    .extravascular
+                                    .as_ref()
+                                    .map(|route| route.compartment.clone()),
+                                RouteTable::matrix_exponential_declared(routes),
+                            )
+                        }
+                        (Some(_), Some(_)) => {
+                            return Err(MantraError::Validation(
+                                "matrix_exponential declares both `dose_compartment` and \
+`routes`; declare exactly one"
+                                    .into(),
+                            ))
+                        }
+                        (None, None) => {
+                            return Err(MantraError::Validation(
+                                "matrix_exponential must declare `dose_compartment` or `routes`"
+                                    .into(),
+                            ))
+                        }
+                    };
+                let dose_compartment = &dose_compartment;
                 let mut comp_set = BTreeSet::new();
                 for comp in compartments {
                     if !comp_set.insert(comp) {
@@ -15277,11 +15335,17 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         )));
                     }
                 }
-                if !comp_set.contains(dose_compartment) {
-                    return Err(MantraError::Validation(format!(
-                        "matrix_exponential dose_compartment {} is not in declared compartments",
-                        dose_compartment.0
-                    )));
+                for target in [Some(dose_compartment), extravascular_compartment.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    if !comp_set.contains(target) {
+                        return Err(MantraError::Validation(format!(
+                            "matrix_exponential dose compartment {} is not in declared \
+compartments",
+                            target.0
+                        )));
+                    }
                 }
                 let mut compiled_transfers = Vec::new();
                 for transfer in transfers {
@@ -15352,6 +15416,8 @@ compartments were declared. Use generic_ode instead, which solves this structure
                     transfers: compiled_transfers,
                     eliminations: compiled_eliminations,
                     dose_compartment: dose_compartment.clone(),
+                    extravascular_compartment: extravascular_compartment.clone(),
+                    routes: route_table,
                 })
             }
         };
@@ -18913,6 +18979,19 @@ impl StructuralComponent {
                     .as_ref()
                     .and_then(|declared| declared.dose_values.as_ref()),
             },
+            Self::MatrixExponential {
+                routes: Some(routes),
+                ..
+            } => match route {
+                DoseRoute::Iv => routes
+                    .iv
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+                DoseRoute::Extravascular => routes
+                    .extravascular
+                    .as_ref()
+                    .and_then(|declared| declared.dose_values.as_ref()),
+            },
             Self::MammillaryLinear {
                 dosing:
                     MammillaryDosing::Routes {
@@ -18942,6 +19021,7 @@ impl StructuralComponent {
             Self::MammillaryLinear { dosing, .. } => {
                 matches!(dosing, MammillaryDosing::Routes { .. })
             }
+            Self::MatrixExponential { routes, .. } => routes.is_some(),
             _ => false,
         }
     }
