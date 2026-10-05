@@ -19,9 +19,7 @@ use crate::population_conditional_nll_closure::{
     population_laplace_nll_implicit_adjoint_gradient_batched_cached,
     population_laplace_nll_implicit_function_theorem_closure, PopulationGradientDecomposition,
 };
-use crate::{
-    factorization_status, parameter_names, zero_matrix, InformationKind, InformationMatrix,
-};
+use crate::{factorization_status, zero_matrix, InformationKind, InformationMatrix};
 
 fn default_samples() -> usize {
     50
@@ -187,7 +185,10 @@ pub fn monte_carlo_expected_fim_with_scores(
         ));
     }
 
-    let p = model.fixed_parameter_ids.len();
+    // The closure's gradient is in the reduced theta layout, whose leading block is the *free*
+    // fixed effects (held ones are dropped, as in `population_conditional_nll_closure`), so the
+    // score is sliced and labelled over the free coordinates only (issue #61).
+    let p = model.free_fixed_parameter_ids().len();
     let sim_config = SimulationConfig {
         seed: config.seed,
         replicates: config.samples,
@@ -251,8 +252,8 @@ pub fn monte_carlo_expected_fim_with_scores(
 
     let information = InformationMatrix {
         kind: InformationKind::MonteCarloExpectedFim,
-        parameters: parameter_names(model),
-        chart: model.fixed_chart_description(),
+        parameters: model.free_fixed_coordinate_labels(),
+        chart: model.free_fixed_chart_description(),
         expectation: format!(
             "Monte Carlo expectation over {} stochastic population data realizations: E_{{Y ~ p(Y|theta)}} [ score score^T ]",
             config.samples
@@ -1122,6 +1123,51 @@ mod tests {
                 assert!(
                     (result.information.values[i][j] - result.information.values[j][i]).abs()
                         < 1e-12
+                );
+            }
+        }
+    }
+
+    /// Issue #61: a held fixed effect drops out of the Monte Carlo expected FIM as a row and a
+    /// column and the score is the *free* leading block of the reduced theta gradient. Under one
+    /// seed the data are the same simulation, so the held run is exactly the submatrix of the
+    /// unheld run. Slicing the score by the full fixed count instead would pull a residual or
+    /// Omega score into the information and fail the equality.
+    #[test]
+    fn held_fixed_effect_gives_the_free_submatrix_of_the_unheld_estimate() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+
+        let (model, population) = test_fixture();
+        let policy = RuntimePolicy::default();
+        let config = MonteCarloInformationConfig {
+            samples: 6,
+            seed: 11,
+        };
+        let full = monte_carlo_expected_fim(&model, &population, &policy, &config).unwrap();
+
+        let held_id = model.fixed_parameter_ids[1].clone();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter { id: held_id }]);
+        let held = resolve_held_parameters(&model.model, &request).unwrap();
+        let held_model = model.with_held_parameters(&held).unwrap();
+        let reduced =
+            monte_carlo_expected_fim_with_scores(&held_model, &population, &policy, &config)
+                .unwrap();
+        let (reduced, scores) = reduced;
+
+        let free = held_model.free_fixed_indices();
+        assert_eq!(free.len(), model.fixed_parameter_ids.len() - 1);
+        assert_eq!(
+            reduced.information.parameters,
+            held_model.free_fixed_coordinate_labels()
+        );
+        assert!(scores.iter().all(|s| s.len() == free.len()));
+        for (a, &i) in free.iter().enumerate() {
+            for (b, &j) in free.iter().enumerate() {
+                let want = full.information.values[i][j];
+                let got = reduced.information.values[a][b];
+                assert!(
+                    (want - got).abs() <= 1e-9 * want.abs().max(1.0),
+                    "entry ({i},{j}): {want} vs {got}"
                 );
             }
         }

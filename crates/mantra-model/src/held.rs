@@ -463,6 +463,13 @@ impl ExecutableModelPlan {
             .collect()
     }
 
+    /// [`Self::fixed_chart_description`] over the free fixed parameters only, so a report over
+    /// `free_fixed_coordinate_labels()` does not describe the chart of a held coordinate it omits
+    /// (issue #61).
+    pub fn free_fixed_chart_description(&self) -> String {
+        self.chart_description(&self.free_fixed_parameter_ids())
+    }
+
     /// `with_fixed_coordinates`, restricted to `free_fixed_parameter_ids()` (issue #199):
     /// `coordinates` must have exactly `free_fixed_parameter_ids().len()` entries, one per free
     /// structural parameter in that order; every held parameter's declared value is left

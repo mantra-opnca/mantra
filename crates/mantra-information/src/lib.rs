@@ -656,7 +656,7 @@ where
             // below still use at their own (still full) `p` — those two are deliberately left
             // untouched here, matching this module's own "not yet extended" scope note.
             parameters: model.free_fixed_coordinate_labels(),
-            chart: model.fixed_chart_description(),
+            chart: model.free_fixed_chart_description(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
             observation_model: observation_model_label(model),

@@ -77,3 +77,34 @@ fn every_direction_class_follows_its_uncertainty_interval() {
         );
     }
 }
+
+#[test]
+fn a_held_fixed_effect_drops_out_of_the_stochastic_operator_and_its_uncertainty() {
+    // Holding Ka leaves a (CL, V) operator: the labels, dimension and per-replicate uncertainty
+    // all follow the free coordinates, and the estimate is the (CL, V) block of the unheld run
+    // under the same seed (same simulated data). Slicing the score by the full fixed count would
+    // fold a residual score into the held operator.
+    let (package, population) = load(MODEL, EVENTS);
+    let full = run(&package, &population, &mc(60, 7));
+    let held = run_holding(&package, &population, &mc(60, 7), &["Ka"]);
+    assert_ne!(held.points[0].status, mantra_types::Status::Failed);
+    let point = &held.points[0];
+    let spectrum = point.spectrum.as_ref().unwrap();
+    assert_eq!(point.coordinate_labels.len(), 2);
+    assert_eq!(spectrum.eigenvalues.len(), 2);
+    assert!(spectrum.directions.iter().all(|d| d.uncertainty.is_some()));
+    // the (CL, V) operator is a principal submatrix of the (CL, V, Ka) one, so by Cauchy
+    // interlacing each held eigenvalue lies between its neighbours of the full spectrum
+    let all = &full.points[0].spectrum.as_ref().unwrap().eigenvalues;
+    let sub = &spectrum.eigenvalues;
+    let mut a = all.clone();
+    a.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    let mut b = sub.clone();
+    b.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    for k in 0..2 {
+        assert!(
+            a[k] - 1e-9 <= b[k] && b[k] <= a[k + 1] + 1e-9,
+            "{a:?} vs {b:?}"
+        );
+    }
+}

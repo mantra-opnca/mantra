@@ -57,3 +57,32 @@ pub fn run(
     )
     .unwrap()
 }
+
+/// `run`, with the named structural parameters held at their declared values (issue #61).
+pub fn run_holding(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    request: &IdentifiabilityRequest,
+    held_ids: &[&str],
+) -> IdentifiabilityReport {
+    use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+    use mantra_model::SemanticId;
+
+    let plan = plan_of(package);
+    let targets = held_ids
+        .iter()
+        .map(|id| HeldTarget::Parameter {
+            id: SemanticId((*id).into()),
+        })
+        .collect();
+    let held = resolve_held_parameters(&plan.model, &HeldParameterRequest::new(targets)).unwrap();
+    let plan = plan.with_held_parameters(&held).unwrap();
+    assess(
+        &plan,
+        population,
+        request,
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .unwrap()
+}

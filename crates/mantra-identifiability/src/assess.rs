@@ -554,12 +554,6 @@ fn evaluate_operator(
             seed,
             interval_half_width_se,
         } => {
-            if !plan.held_fixed_parameter_ids.is_empty() {
-                return Err(MantraError::Unsupported(
-                    "monte_carlo_expected_fim does not yet support held fixed-effect parameters"
-                        .into(),
-                ));
-            }
             let (result, scores) = monte_carlo_expected_fim_with_scores(
                 plan,
                 population,
