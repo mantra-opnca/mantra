@@ -603,10 +603,13 @@ fn evaluate_operator(
             plan,
         ),
         OperatorSpec::AdaptiveGaussHermiteObservedHessian { block } => {
-            let nodes = approximation
+            let spec = approximation
                 .resolve()
-                .quadrature_nodes()
-                .and_then(std::num::NonZeroUsize::new)
+                .agq_spec()
+                .and_then(|spec| {
+                    std::num::NonZeroUsize::new(spec.nodes_per_dimension)
+                        .map(|nodes| (nodes, spec.grid_factor))
+                })
                 .ok_or_else(|| {
                     MantraError::Validation(
                         "adaptive_gauss_hermite_observed_hessian needs a multi-node \
@@ -616,7 +619,8 @@ fn evaluate_operator(
                 })?;
             restrict_hessian_block(
                 dispatch(InformationKind::PopulationAgqNllObservedHessian {
-                    nodes_per_dimension: nodes,
+                    nodes_per_dimension: spec.0,
+                    grid_factor: spec.1,
                 })?,
                 *block,
                 plan,
@@ -990,13 +994,15 @@ fn placeholder_declaration(
         OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. } => request
             .marginal_approximation
             .resolve()
-            .quadrature_nodes()
-            .and_then(std::num::NonZeroUsize::new)
-            .map(
-                |nodes_per_dimension| InformationKind::PopulationAgqNllObservedHessian {
-                    nodes_per_dimension,
-                },
-            )
+            .agq_spec()
+            .and_then(|spec| {
+                std::num::NonZeroUsize::new(spec.nodes_per_dimension).map(|nodes_per_dimension| {
+                    InformationKind::PopulationAgqNllObservedHessian {
+                        nodes_per_dimension,
+                        grid_factor: spec.grid_factor,
+                    }
+                })
+            })
             .unwrap_or(InformationKind::PopulationLaplaceNllObservedHessian),
         OperatorSpec::ConditionalGaussNewton => InformationKind::ConditionalGaussNewton,
         OperatorSpec::ScoreOuterProduct => InformationKind::SubjectScoreOuterProduct,

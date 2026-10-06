@@ -41,8 +41,8 @@ use mantra_engine::{
     reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache,
 };
 use mantra_model::{
-    cholesky, AgqRule, ExecutableModelPlan, GradingPolicy, MarginalApproximationDeclaration,
-    OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
+    cholesky, inverse_transpose_of_lower, AgqRule, AgqSpec, ExecutableModelPlan, GradingPolicy,
+    GridFactor, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -204,6 +204,159 @@ fn cholesky_second_differential(
     mat_mul(lower, &phi(&inner))
 }
 
+/// The adaptive grid's node map `eta_k = eta_hat + A z_k` for one subject, with the exact first and
+/// second theta-differentials of `A` that the gradient and Hessian carry through every node. `A`
+/// depends on the conditional Hessian `H` only, so its differentials are built from `dH` and `d2H`
+/// (the mode jets) and nothing else; the grid factor ([`GridFactor`]) is the one place that decides
+/// how.
+///
+/// - `LowerCholeskyOfInverse`: `A = chol(H^-1)`, `dA = L Phi(L^-1 dSigma L^-T)` with `dSigma = -Sigma dH Sigma`
+///   (the existing derivation, unchanged).
+/// - `InverseTransposeCholesky`: `A = L_H^-T`, so `dA = -A dL_H^T A` with `dL_H = L_H Phi(L_H^-1 dH L_H^-T)`, and
+///   `d2A_ab = -dA_b dL_a^T A - A d2L_H,ab^T A - A dL_a^T dA_b` with
+///   `d2L_H,ab = L_H Phi(L_H^-1 (d2H_ab - dL_a dL_b^T - dL_b dL_a^T) L_H^-T)`.
+struct NodeMap {
+    a: Vec<Vec<f64>>,
+    kind: NodeMapKind,
+}
+
+enum NodeMapKind {
+    LowerOfInverse {
+        sigma: Vec<Vec<f64>>,
+        l_inv: Vec<Vec<f64>>,
+    },
+    TransposeOfCholesky {
+        l_h: Vec<Vec<f64>>,
+        l_h_inv: Vec<Vec<f64>>,
+    },
+}
+
+/// `dA/dtheta_c` for every coordinate, plus (for the transposed factor) `dL_H/dtheta_c`, which its
+/// second differential needs.
+struct NodeMapFirst {
+    d_a: Vec<Vec<Vec<f64>>>,
+    d_l_h: Vec<Vec<Vec<f64>>>,
+}
+
+impl NodeMap {
+    fn new(
+        factor: GridFactor,
+        h_lower: &[Vec<f64>],
+        sigma: &[Vec<f64>],
+        subject: &SubjectId,
+    ) -> Result<Self> {
+        match factor {
+            GridFactor::LowerCholeskyOfInverse => {
+                let a = cholesky(sigma).map_err(|error| {
+                    MantraError::Numerical(format!(
+                        "lower Cholesky factor of the inverse conditional Hessian of subject {}: {error}",
+                        subject.0
+                    ))
+                })?;
+                let l_inv = lower_inverse(&a);
+                Ok(Self {
+                    a,
+                    kind: NodeMapKind::LowerOfInverse {
+                        sigma: sigma.to_vec(),
+                        l_inv,
+                    },
+                })
+            }
+            GridFactor::InverseTransposeCholesky => Ok(Self {
+                a: inverse_transpose_of_lower(h_lower),
+                kind: NodeMapKind::TransposeOfCholesky {
+                    l_h: h_lower.to_vec(),
+                    l_h_inv: lower_inverse(h_lower),
+                },
+            }),
+        }
+    }
+
+    fn matrix(&self) -> &[Vec<f64>] {
+        &self.a
+    }
+
+    fn first(&self, d_h: &[Vec<Vec<f64>>]) -> NodeMapFirst {
+        match &self.kind {
+            NodeMapKind::LowerOfInverse { sigma, l_inv } => {
+                let d_sigma: Vec<Vec<Vec<f64>>> = d_h
+                    .iter()
+                    .map(|dh| {
+                        mat_mul(&mat_mul(sigma, dh), sigma)
+                            .into_iter()
+                            .map(|row| row.into_iter().map(|v| -v).collect::<Vec<f64>>())
+                            .collect()
+                    })
+                    .collect();
+                NodeMapFirst {
+                    d_a: d_sigma
+                        .iter()
+                        .map(|ds| cholesky_differential(&self.a, l_inv, ds))
+                        .collect(),
+                    d_l_h: Vec::new(),
+                }
+            }
+            NodeMapKind::TransposeOfCholesky { l_h, l_h_inv } => {
+                let d_l_h: Vec<Vec<Vec<f64>>> = d_h
+                    .iter()
+                    .map(|dh| cholesky_differential(l_h, l_h_inv, dh))
+                    .collect();
+                let d_a = d_l_h
+                    .iter()
+                    .map(|dl| {
+                        mat_mul(&mat_mul(&self.a, &transpose(dl)), &self.a)
+                            .into_iter()
+                            .map(|row| row.into_iter().map(|v| -v).collect::<Vec<f64>>())
+                            .collect()
+                    })
+                    .collect();
+                NodeMapFirst { d_a, d_l_h }
+            }
+        }
+    }
+
+    /// `d2A/dtheta_a dtheta_b`.
+    fn second(
+        &self,
+        first: &NodeMapFirst,
+        d_h: &[Vec<Vec<f64>>],
+        a: usize,
+        b: usize,
+        d2_h_ab: &[Vec<f64>],
+    ) -> Vec<Vec<f64>> {
+        match &self.kind {
+            NodeMapKind::LowerOfInverse { sigma, l_inv } => {
+                let d2_sigma = inverse_second_differential(sigma, &d_h[a], &d_h[b], d2_h_ab);
+                cholesky_second_differential(
+                    &self.a,
+                    l_inv,
+                    &d2_sigma,
+                    &first.d_a[a],
+                    &first.d_a[b],
+                )
+            }
+            NodeMapKind::TransposeOfCholesky { l_h, l_h_inv } => {
+                let d2_l_h = cholesky_second_differential(
+                    l_h,
+                    l_h_inv,
+                    d2_h_ab,
+                    &first.d_l_h[a],
+                    &first.d_l_h[b],
+                );
+                let (dl_a_t, dl_b_t) = (transpose(&first.d_l_h[a]), transpose(&first.d_l_h[b]));
+                let term_one = mat_mul(&mat_mul(&first.d_a[b], &dl_a_t), &self.a);
+                let term_two = mat_mul(&mat_mul(&self.a, &transpose(&d2_l_h)), &self.a);
+                let term_three = mat_mul(&mat_mul(&self.a, &dl_a_t), &first.d_a[b]);
+                let _ = dl_b_t;
+                mat_add(&mat_add(&term_one, &term_two), &term_three)
+                    .into_iter()
+                    .map(|row| row.into_iter().map(|v| -v).collect())
+                    .collect()
+            }
+        }
+    }
+}
+
 /// The subject closure at a planned grid. The mode, `S`, `H` and `h_lower` come from the exact
 /// implicit-function-theorem closure the Laplace gradient uses; a damped (regularized) anchor
 /// Hessian is refused, because damping would silently change the approximation.
@@ -232,6 +385,7 @@ pub fn subject_agq_closure_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     grid: &QuadratureGrid,
     rule: &AgqRule,
+    factor: GridFactor,
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<SubjectAgqClosure> {
@@ -243,6 +397,7 @@ pub fn subject_agq_closure_cached(
             precomputed,
             grid,
             rule,
+            factor,
             cache,
             with_hessian,
         );
@@ -254,6 +409,7 @@ pub fn subject_agq_closure_cached(
         precomputed,
         grid,
         rule,
+        factor,
         cache,
         with_hessian,
     )?;
@@ -280,6 +436,7 @@ fn subject_agq_closure_without_omega_reads(
     precomputed: &OmegaPrecomputedDerivatives,
     grid: &QuadratureGrid,
     rule: &AgqRule,
+    factor: GridFactor,
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<SubjectAgqClosure> {
@@ -379,34 +536,16 @@ fn subject_agq_closure_without_omega_reads(
     };
 
     let sigma = inverse_spd(&base.h_lower)?;
-    let l = cholesky(&sigma).map_err(|error| {
-        MantraError::Numerical(format!(
-            "lower Cholesky factor of the inverse conditional Hessian of subject {}: {error}",
-            subject.subject.0
-        ))
-    })?;
-    let l_inv = lower_inverse(&l);
-    let d_sigma: Vec<Vec<Vec<f64>>> = d_h
-        .iter()
-        .map(|dh| {
-            mat_mul(&mat_mul(&sigma, dh), &sigma)
-                .into_iter()
-                .map(|row| row.into_iter().map(|v| -v).collect::<Vec<f64>>())
-                .collect()
-        })
-        .collect();
-    let d_l: Vec<Vec<Vec<f64>>> = d_sigma
-        .iter()
-        .map(|ds| cholesky_differential(&l, &l_inv, ds))
-        .collect();
-    // `d2L[a][b]`, symmetric in `(a, b)`.
+    let node_map = NodeMap::new(factor, &base.h_lower, &sigma, &subject.subject)?;
+    let l = node_map.matrix();
+    let first = node_map.first(&d_h);
+    let d_l = &first.d_a;
+    // `d2A[a][b]`, symmetric in `(a, b)`.
     let d2_l: Option<Vec<Vec<Vec<Vec<f64>>>>> = second.as_ref().map(|second| {
         let mut out = vec![vec![Vec::new(); theta_dim]; theta_dim];
         for a in 0..theta_dim {
             for b in 0..=a {
-                let d2_sigma =
-                    inverse_second_differential(&sigma, &d_h[a], &d_h[b], &second.d2_h[a][b]);
-                let value = cholesky_second_differential(&l, &l_inv, &d2_sigma, &d_l[a], &d_l[b]);
+                let value = node_map.second(&first, &d_h, a, b, &second.d2_h[a][b]);
                 out[b][a] = value.clone();
                 out[a][b] = value;
             }
@@ -450,7 +589,7 @@ fn subject_agq_closure_without_omega_reads(
     let mut payload = vec![0.0; payload_len];
     for point in grid.points(std::sync::Arc::new(rule.clone())) {
         let eta_k: Vec<f64> = (0..q)
-            .map(|i| eta_hat[i] + (0..=i).map(|j| l[i][j] * point.z[j]).sum::<f64>())
+            .map(|i| eta_hat[i] + (0..q).map(|j| l[i][j] * point.z[j]).sum::<f64>())
             .collect();
         // The centre of an odd-`n` grid is exactly `eta_hat`: its blocks are the mode's own, which
         // the closure already evaluated. A gradient needs only `Q`, `Q_eta` and `Q_theta` at a node,
@@ -514,7 +653,7 @@ fn subject_agq_closure_without_omega_reads(
             .map(|c| {
                 (0..q)
                     .map(|a| {
-                        sensitivity[a][c] + (0..=a).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>()
+                        sensitivity[a][c] + (0..q).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>()
                     })
                     .collect()
             })
@@ -544,7 +683,7 @@ fn subject_agq_closure_without_omega_reads(
                         value += moved[a][m] * h_moved[b][m];
                         // Q_eta . eta_k,ab with eta_k,ab = d2eta_hat_ab + d2L_ab z_k
                         let second_move = second.d2_eta_hat[a][b][m]
-                            + (0..=m).map(|j| d2_l[a][b][m][j] * point.z[j]).sum::<f64>();
+                            + (0..q).map(|j| d2_l[a][b][m][j] * point.z[j]).sum::<f64>();
                         value += u[m] * second_move;
                     }
                     payload[theta_dim + a * theta_dim + b] = value;
@@ -601,7 +740,7 @@ fn subject_agq_closure_without_omega_reads(
 pub struct PopulationAgqGradient {
     pub gradient: PopulationGradientDecomposition,
     /// The exact realized-data observed negative Hessian of the same finite-`n` objective, named
-    /// `PopulationAgqNllObservedHessian { nodes_per_dimension }`; never reported as Laplace.
+    /// `PopulationAgqNllObservedHessian { nodes_per_dimension, grid_factor }`; never reported as Laplace.
     pub hessian: Option<InformationDecomposition>,
     /// The objective value this gradient differentiates (`sum_i marginal_nll_i`).
     pub objective: f64,
@@ -619,10 +758,10 @@ pub fn population_agq_nll_gradient_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: impl Into<AgqSpec>,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationAgqGradient> {
-    population_agq_nll_closure_cached(model, population, policy, nodes_per_dimension, cache, false)
+    population_agq_nll_closure_cached(model, population, policy, spec.into(), cache, false)
 }
 
 /// [`population_agq_nll_gradient_cached`] plus the exact observed negative Hessian of the same
@@ -631,17 +770,17 @@ pub fn population_agq_nll_observed_hessian_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: impl Into<AgqSpec>,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationAgqGradient> {
-    population_agq_nll_closure_cached(model, population, policy, nodes_per_dimension, cache, true)
+    population_agq_nll_closure_cached(model, population, policy, spec.into(), cache, true)
 }
 
 fn population_agq_nll_closure_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: AgqSpec,
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<PopulationAgqGradient> {
@@ -655,13 +794,16 @@ fn population_agq_nll_closure_cached(
         )));
     }
     let grid = QuadratureGrid::plan(
-        nodes_per_dimension,
+        spec.nodes_per_dimension,
         model.eta_dimension(),
         policy.max_quadrature_points_per_subject,
     )?;
-    let rule = AgqRule::cached(nodes_per_dimension)?;
-    let mut declaration =
-        MarginalApproximationDeclaration::for_grid(&grid, policy.max_quadrature_points_per_subject);
+    let rule = AgqRule::cached(spec.nodes_per_dimension)?;
+    let mut declaration = MarginalApproximationDeclaration::for_grid(
+        &grid,
+        spec.grid_factor,
+        policy.max_quadrature_points_per_subject,
+    );
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
@@ -686,6 +828,7 @@ fn population_agq_nll_closure_cached(
                         &precomputed,
                         &grid,
                         &rule,
+                        spec.grid_factor,
                         cache,
                         with_hessian,
                     ),
@@ -771,12 +914,13 @@ fn population_agq_nll_closure_cached(
     let treatment = format!(
         "AdaptiveGaussHermiteContinuous, {} nodes per dimension over {} random effect(s) \
          ({} nodes per subject), centred at the conditional mode and scaled by the exact \
-         undamped conditional Hessian; differentiates the same finite-n objective, including the \
+         undamped conditional Hessian ({}); differentiates the same finite-n objective, including the \
          response of every node to the conditional mode and to the Hessian's Cholesky scale \
          (issue #252) - no finite differencing and no frozen nodes",
         declaration.nodes_per_dimension,
         declaration.random_effect_dimension,
-        declaration.nodes_per_subject
+        declaration.nodes_per_subject,
+        spec.grid_factor.description()
     );
     let censoring_treatment = "BLQ/M3 likelihood contribution included via the declared \
         conditional likelihood at every node; not separately decomposed by record"
@@ -792,6 +936,7 @@ fn population_agq_nll_closure_cached(
             information: InformationMatrix {
                 kind: InformationKind::PopulationAgqNllObservedHessian {
                     nodes_per_dimension: nodes,
+                    grid_factor: spec.grid_factor,
                 },
                 parameters: names.clone(),
                 chart: chart.clone(),
@@ -877,6 +1022,87 @@ mod tests {
             }
         }
         m
+    }
+
+    /// `A(H)` for a grid factor, from `H` alone: the function whose first and second differentials
+    /// the node map claims to carry.
+    fn factor_of(factor: GridFactor, h: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let l_h = cholesky(h).unwrap();
+        match factor {
+            GridFactor::LowerCholeskyOfInverse => cholesky(&inverse_spd(&l_h).unwrap()).unwrap(),
+            GridFactor::InverseTransposeCholesky => inverse_transpose_of_lower(&l_h),
+        }
+    }
+
+    /// Both factors' first and second differentials against central finite differences of
+    /// `A(H(s, t))` along `H = H0 + s Da + t Db + s t E`, so `d2H_ab = E` and `dH_a = Da`. A wrong
+    /// `dA` (the transposed factor's sign, a missing term of its second differential) fails here
+    /// before any objective is involved.
+    #[test]
+    fn node_map_differentials_match_finite_differences_for_both_factors() {
+        let subject = SubjectId("s".into());
+        for factor in [
+            GridFactor::LowerCholeskyOfInverse,
+            GridFactor::InverseTransposeCholesky,
+        ] {
+            for q in [1usize, 2, 3, 4] {
+                let h0 = spd(0.77, q);
+                let (da, db, e) = (sym(1.3, q), sym(2.9, q), sym(0.6, q));
+                let h_at = |s: f64, t: f64| -> Vec<Vec<f64>> {
+                    (0..q)
+                        .map(|i| {
+                            (0..q)
+                                .map(|j| h0[i][j] + s * da[i][j] + t * db[i][j] + s * t * e[i][j])
+                                .collect()
+                        })
+                        .collect()
+                };
+                let l_h = cholesky(&h0).unwrap();
+                let sigma = inverse_spd(&l_h).unwrap();
+                let map = NodeMap::new(factor, &l_h, &sigma, &subject).unwrap();
+                let reference = factor_of(factor, &h0);
+                for i in 0..q {
+                    for j in 0..q {
+                        assert!((map.matrix()[i][j] - reference[i][j]).abs() < 1e-12);
+                    }
+                }
+                let d_h = vec![da.clone(), db.clone()];
+                let first = map.first(&d_h);
+                let eps = 1e-6;
+                for (c, direction) in [(0usize, (1.0, 0.0)), (1, (0.0, 1.0))] {
+                    let plus = factor_of(factor, &h_at(eps * direction.0, eps * direction.1));
+                    let minus = factor_of(factor, &h_at(-eps * direction.0, -eps * direction.1));
+                    for i in 0..q {
+                        for j in 0..q {
+                            let fd = (plus[i][j] - minus[i][j]) / (2.0 * eps);
+                            assert!(
+                                (first.d_a[c][i][j] - fd).abs() < 1e-7 * fd.abs().max(1.0),
+                                "{factor:?} q={q} dA[{c}][{i}][{j}]: {} vs {fd}",
+                                first.d_a[c][i][j]
+                            );
+                        }
+                    }
+                }
+                let analytic = map.second(&first, &d_h, 0, 1, &e);
+                let eps = 1e-4;
+                let (pp, pm, mp, mm) = (
+                    factor_of(factor, &h_at(eps, eps)),
+                    factor_of(factor, &h_at(eps, -eps)),
+                    factor_of(factor, &h_at(-eps, eps)),
+                    factor_of(factor, &h_at(-eps, -eps)),
+                );
+                for i in 0..q {
+                    for j in 0..q {
+                        let fd = (pp[i][j] - pm[i][j] - mp[i][j] + mm[i][j]) / (4.0 * eps * eps);
+                        assert!(
+                            (analytic[i][j] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                            "{factor:?} q={q} d2A[{i}][{j}]: {} vs {fd}",
+                            analytic[i][j]
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

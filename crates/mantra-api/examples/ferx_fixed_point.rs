@@ -36,8 +36,8 @@ use mantra_information::{
     population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
 };
 use mantra_model::{
-    load_model_package, GenericOdeSolverMethod, GenericOdeSolverPolicy, MarginalApproximation,
-    RuntimePolicy,
+    load_model_package, AgqSpec, GenericOdeSolverMethod, GenericOdeSolverPolicy, GridFactor,
+    MarginalApproximation, RuntimePolicy,
 };
 use serde_json::json;
 
@@ -382,23 +382,32 @@ fn main() {
     // Issue #252: `MANTRA_AGQ_NODES=1,3,5,9` also scores the same point under the adaptive
     // Gauss-Hermite objective at each node count (`1` is the Laplace term itself), so the FeRx
     // `n_agq` ladder has a MANTRA counterpart at the identical parameters and conditional modes.
+    // `MANTRA_AGQ_GRID_FACTOR=inverse_transpose_cholesky` scores the ladder on the FeRx orientation
+    // (`L_H^-T`) instead of the default lower Cholesky factor of `H^-1`.
+    let grid_factor = match std::env::var("MANTRA_AGQ_GRID_FACTOR").ok().as_deref() {
+        None | Some("") | Some("lower_cholesky_of_inverse") => GridFactor::LowerCholeskyOfInverse,
+        Some("inverse_transpose_cholesky") => GridFactor::InverseTransposeCholesky,
+        Some(other) => panic!("unknown MANTRA_AGQ_GRID_FACTOR {other}"),
+    };
     let agq = std::env::var("MANTRA_AGQ_NODES").ok().map(|list| {
         list.split(',')
             .map(|text| {
                 let nodes: usize = text.trim().parse().expect("MANTRA_AGQ_NODES is a comma list of integers");
                 let started = std::time::Instant::now();
-                let approximation = MarginalApproximation::from_nodes(nodes).expect("node count");
+                let spec = AgqSpec::new(nodes, grid_factor);
+                let approximation = MarginalApproximation::from_spec(spec).expect("node count");
                 match evaluate_population_with_approximation(
                     &plan, &population, &policy, approximation, None, None,
                 ) {
                     Ok(evaluated) => {
                         let gradient = (nodes >= 2).then(|| {
-                            population_agq_nll_gradient_cached(&plan, &population, &policy, nodes, None)
+                            population_agq_nll_gradient_cached(&plan, &population, &policy, spec, None)
                                 .map(|g| json!({"parameters": g.gradient.gradient.parameters, "values": g.gradient.gradient.values}))
                                 .map_err(|e| e.to_string())
                         });
                         json!({
                             "nodes_per_dimension": nodes,
+                            "grid_factor": grid_factor.name(),
                             "objective_name": evaluated.objective_name,
                             "objective": evaluated.objective,
                             "evaluated_subjects": evaluated.evaluated_subjects,

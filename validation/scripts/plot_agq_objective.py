@@ -32,6 +32,7 @@ before_fo = json.loads((reports / "agq_benchmark_before_first_order_nodes.json")
 fo_before = json.loads((reports / "agq_first_order_nodes_before.json").read_text())
 fo_after = json.loads((reports / "agq_first_order_nodes_after.json").read_text())
 factor = json.loads((reports / "factor_convention.json").read_text())
+factor_audit = json.loads((reports / "factor_audit.json").read_text())
 share = json.loads((reports / "agq_node_share.json").read_text())
 split = json.loads((reports / "agq_adjoint_cost_split.json").read_text())
 audit = json.loads((root / "validation/ferx/reports/agq_audit.json").read_text())["results"]
@@ -426,6 +427,12 @@ Neither is "more right" at finite `n` (both converge to the oracle), but it mean
 is documented in the declaration (`chart`, `scale`) and is one reason `n` must be reported with every AGQ number. The `mm_oral_ode` rows differ from numpy by
 up to about 1.4e-5: that is the `generic_ode` default solver tolerance (with `MANTRA_ODE_RTOL=1e-10 MANTRA_ODE_ATOL=1e-12` MANTRA's `mm_oral_ode`
 `init` n = 5 error becomes +3.22e-05 against numpy's +3.24e-05, and n = 9 moves from -1.4e-05 to -1.8e-07).
+
+The FeRx orientation is now an option (`--agq-grid-factor inverse-transpose-cholesky`, `grid_factor = inverse_transpose_cholesky` in a request). It is the end-to-end version of the
+numpy check: MANTRA itself, run with the option at the same points and modes, reproduces FeRx's own `n_agq` values to {factor_audit['max_abs_gap_other_factor_vs_ferx']:.1e} nats at most
+(the `generic_ode` solver tolerance; 1e-6 or better on the closed-form kernels) where the default differs by up to {factor_audit['max_abs_gap_default_vs_ferx']:.2f}
+(`reports/factor_audit.json`). Which orientation is closer to the true integral, whether it matters for an estimate, the pre-registered rule for changing the default and what a
+different default would cost are in [`grid_factor.md`](grid_factor.md).
 
 ## Calibration: does a higher node count improve estimates and coverage?
 

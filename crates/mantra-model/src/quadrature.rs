@@ -44,6 +44,129 @@ pub const DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT: usize = 100_000;
 /// error rather than an unvalidated rule.
 pub const MAX_NODES_PER_DIMENSION: usize = 101;
 
+/// Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.
+///
+/// A tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give
+/// different finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the
+/// order of the random effects. The choice is part of the analysis request and of every number's
+/// declaration: compare values, likelihood-ratio statistics and differences of objective values only
+/// at the same `(n, grid factor, eta order)`.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GridFactor {
+    /// `A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).
+    #[default]
+    LowerCholeskyOfInverse,
+    /// `A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the
+    /// convention of FeRx's `ferx-core`.
+    InverseTransposeCholesky,
+}
+
+impl GridFactor {
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::LowerCholeskyOfInverse)
+    }
+
+    /// The wire and CLI name.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::LowerCholeskyOfInverse => "lower_cholesky_of_inverse",
+            Self::InverseTransposeCholesky => "inverse_transpose_cholesky",
+        }
+    }
+
+    /// What `A` is, for a declaration.
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::LowerCholeskyOfInverse => "A A^T = H^-1, A the lower Cholesky factor of H^-1",
+            Self::InverseTransposeCholesky => {
+                "A A^T = H^-1, A = L_H^-T with L_H the lower Cholesky factor of H"
+            }
+        }
+    }
+}
+
+/// The resolved request of a multi-node grid: the node count and the factor that scales it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AgqSpec {
+    pub nodes_per_dimension: usize,
+    pub grid_factor: GridFactor,
+}
+
+impl AgqSpec {
+    pub fn new(nodes_per_dimension: usize, grid_factor: GridFactor) -> Self {
+        Self {
+            nodes_per_dimension,
+            grid_factor,
+        }
+    }
+}
+
+/// Displays the node count alone (the messages that interpolate it say "N nodes per dimension");
+/// use [`AgqSpec::label`] where the factor must be named.
+impl std::fmt::Display for AgqSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.nodes_per_dimension)
+    }
+}
+
+impl AgqSpec {
+    /// `"5 nodes per dimension"`, with the grid factor named when it is not the default.
+    pub fn label(&self) -> String {
+        if self.grid_factor.is_default() {
+            format!("{} nodes per dimension", self.nodes_per_dimension)
+        } else {
+            format!(
+                "{} nodes per dimension, grid factor {}",
+                self.nodes_per_dimension,
+                self.grid_factor.name()
+            )
+        }
+    }
+}
+
+/// A bare node count is the default factor. Entry points take `impl Into<AgqSpec>` so callers that
+/// hold only a node count (tests, examples) stay terse; a caller that holds a
+/// [`MarginalApproximation`] must pass [`MarginalApproximation::agq_spec`], and there is no
+/// accessor that returns the node count alone for that purpose.
+impl From<usize> for AgqSpec {
+    fn from(nodes_per_dimension: usize) -> Self {
+        Self::new(nodes_per_dimension, GridFactor::default())
+    }
+}
+
+/// `L_H^-T` for the lower triangular `L_H` (so `L_H^-T` is upper triangular), by back substitution
+/// on the columns of `L_H^-1`.
+#[allow(clippy::needless_range_loop)]
+pub fn inverse_transpose_of_lower(lower: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let q = lower.len();
+    // `inverse[row][col]` is `L_H^-1`, lower triangular.
+    let mut inverse = vec![vec![0.0; q]; q];
+    for col in 0..q {
+        for row in col..q {
+            let rhs = if row == col { 1.0 } else { 0.0 };
+            let s: f64 = (col..row).map(|k| lower[row][k] * inverse[k][col]).sum();
+            inverse[row][col] = (rhs - s) / lower[row][row];
+        }
+    }
+    (0..q)
+        .map(|i| (0..q).map(|j| inverse[j][i]).collect())
+        .collect()
+}
+
 /// How the subject-level marginal integral of the population objective is approximated.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -54,7 +177,12 @@ pub enum MarginalApproximation {
     /// The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled
     /// by the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random
     /// effect (`n^q` nodes per subject).
-    AdaptiveGaussHermiteContinuous { nodes_per_dimension: NonZeroUsize },
+    AdaptiveGaussHermiteContinuous {
+        nodes_per_dimension: NonZeroUsize,
+        /// Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`].
+        #[serde(default, skip_serializing_if = "GridFactor::is_default")]
+        grid_factor: GridFactor,
+    },
 }
 
 impl MarginalApproximation {
@@ -62,10 +190,16 @@ impl MarginalApproximation {
         matches!(self, Self::LaplaceContinuous)
     }
 
-    /// Builds the request for `nodes` nodes per dimension. `1` resolves to `LaplaceContinuous`, so
-    /// there is exactly one one-node implementation.
+    /// Builds the request for `nodes` nodes per dimension with the default grid factor. `1`
+    /// resolves to `LaplaceContinuous`, so there is exactly one one-node implementation.
     pub fn from_nodes(nodes: usize) -> Result<Self> {
-        let nodes = NonZeroUsize::new(nodes).ok_or_else(|| {
+        Self::from_spec(AgqSpec::new(nodes, GridFactor::default()))
+    }
+
+    /// Builds the request for `spec`. A one-node grid is `LaplaceContinuous` whatever the factor
+    /// (every node is the mode), so the factor is dropped there.
+    pub fn from_spec(spec: AgqSpec) -> Result<Self> {
+        let nodes = NonZeroUsize::new(spec.nodes_per_dimension).ok_or_else(|| {
             MantraError::Validation(
                 "nodes_per_dimension must be at least 1 (AdaptiveGaussHermiteContinuous)".into(),
             )
@@ -78,6 +212,7 @@ impl MarginalApproximation {
         }
         Ok(Self::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: nodes,
+            grid_factor: spec.grid_factor,
         }
         .resolve())
     }
@@ -87,6 +222,7 @@ impl MarginalApproximation {
         match self {
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
+                ..
             } if nodes_per_dimension.get() == 1 => Self::LaplaceContinuous,
             other => other,
         }
@@ -97,7 +233,16 @@ impl MarginalApproximation {
             Self::LaplaceContinuous => 1,
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
+                ..
             } => nodes_per_dimension.get(),
+        }
+    }
+
+    /// The grid factor (the default for `LaplaceContinuous`, where it has no effect).
+    pub fn grid_factor(&self) -> GridFactor {
+        match self {
+            Self::LaplaceContinuous => GridFactor::default(),
+            Self::AdaptiveGaussHermiteContinuous { grid_factor, .. } => *grid_factor,
         }
     }
 
@@ -109,13 +254,16 @@ impl MarginalApproximation {
         }
     }
 
-    /// `Some(n)` only when the resolved approximation is a genuine multi-node grid.
-    pub fn quadrature_nodes(&self) -> Option<usize> {
+    /// `Some(spec)` only when the resolved approximation is a genuine multi-node grid. This is the
+    /// only way a caller holding a request obtains the node count for a closure, so the factor
+    /// cannot be dropped on the way.
+    pub fn agq_spec(&self) -> Option<AgqSpec> {
         match self.resolve() {
             Self::LaplaceContinuous => None,
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
-            } => Some(nodes_per_dimension.get()),
+                grid_factor,
+            } => Some(AgqSpec::new(nodes_per_dimension.get(), grid_factor)),
         }
     }
 }
@@ -132,6 +280,10 @@ pub struct MarginalApproximationDeclaration {
     pub max_quadrature_points_per_subject: usize,
     pub centering_rule: String,
     pub scale: String,
+    /// The grid factor `A` the nodes were scaled by (absent in a declaration written before the
+    /// factor was selectable: the default).
+    #[serde(default, skip_serializing_if = "GridFactor::is_default")]
+    pub grid_factor: GridFactor,
     pub chart: String,
     pub likelihood_normalization: String,
     /// Subjects whose quadrature failed, in canonical subject order. They stay in the denominator
@@ -141,7 +293,7 @@ pub struct MarginalApproximationDeclaration {
 }
 
 impl MarginalApproximationDeclaration {
-    pub fn for_grid(grid: &QuadratureGrid, max_points: usize) -> Self {
+    pub fn for_grid(grid: &QuadratureGrid, grid_factor: GridFactor, max_points: usize) -> Self {
         Self {
             objective_name: ADAPTIVE_GAUSS_HERMITE_NAME.to_string(),
             nodes_per_dimension: grid.nodes_per_dimension(),
@@ -149,9 +301,11 @@ impl MarginalApproximationDeclaration {
             nodes_per_subject: grid.total_points(),
             max_quadrature_points_per_subject: max_points,
             centering_rule: "conditional mode eta_hat (shared with LaplaceContinuous)".to_string(),
-            scale: "exact undamped observed conditional Hessian H = d2Q/d eta2 at eta_hat; \
-                    L L^T = H^-1 (lower Cholesky of H^-1)"
-                .to_string(),
+            scale: format!(
+                "exact undamped observed conditional Hessian H = d2Q/d eta2 at eta_hat; {}",
+                grid_factor.description()
+            ),
+            grid_factor,
             chart: "eta (untransformed Gaussian random effects), tensor product of physicists' \
                     Gauss-Hermite nodes, lexicographic with the last dimension fastest"
                 .to_string(),
@@ -405,8 +559,10 @@ impl OnlineLogSumExp {
 }
 
 #[cfg(test)]
+#[allow(clippy::needless_range_loop)]
 mod tests {
     use super::*;
+    use crate::cholesky;
 
     #[test]
     fn one_node_resolves_to_laplace() {
@@ -416,7 +572,7 @@ mod tests {
         );
         assert!(MarginalApproximation::from_nodes(0).is_err());
         let agq = MarginalApproximation::from_nodes(5).unwrap();
-        assert_eq!(agq.quadrature_nodes(), Some(5));
+        assert_eq!(agq.agq_spec(), Some(AgqSpec::from(5)));
         assert_eq!(agq.objective_name(), ADAPTIVE_GAUSS_HERMITE_NAME);
         assert_ne!(agq.objective_name(), LAPLACE_CONTINUOUS_NAME);
         assert!(MarginalApproximation::from_nodes(MAX_NODES_PER_DIMENSION + 1).is_err());
@@ -428,7 +584,83 @@ mod tests {
         let json = serde_json::to_string(&MarginalApproximation::from_nodes(3).unwrap()).unwrap();
         assert!(json.contains("adaptive_gauss_hermite_continuous"), "{json}");
         let back: MarginalApproximation = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.quadrature_nodes(), Some(3));
+        assert_eq!(back.agq_spec(), Some(AgqSpec::from(3)));
+    }
+
+    /// The factor travels with the node count everywhere a request is read: it is on the wire
+    /// only when it is not the default (so every document written before it existed is unchanged),
+    /// it survives the round trip and `resolve`, and it never survives a one-node request.
+    #[test]
+    fn the_grid_factor_is_on_the_wire_only_when_not_the_default_and_never_at_one_node() {
+        let default = serde_json::to_value(MarginalApproximation::from_nodes(5).unwrap()).unwrap();
+        assert!(default.get("grid_factor").is_none(), "{default}");
+        let ferx =
+            MarginalApproximation::from_spec(AgqSpec::new(5, GridFactor::InverseTransposeCholesky))
+                .unwrap();
+        let json = serde_json::to_value(ferx).unwrap();
+        assert_eq!(json["grid_factor"], "inverse_transpose_cholesky");
+        let back: MarginalApproximation = serde_json::from_value(json).unwrap();
+        assert_eq!(back, ferx);
+        assert_eq!(back.grid_factor(), GridFactor::InverseTransposeCholesky);
+        assert_ne!(ferx, MarginalApproximation::from_nodes(5).unwrap());
+        assert_eq!(
+            ferx.agq_spec(),
+            Some(AgqSpec::new(5, GridFactor::InverseTransposeCholesky))
+        );
+        assert_eq!(
+            MarginalApproximation::from_spec(AgqSpec::new(1, GridFactor::InverseTransposeCholesky))
+                .unwrap(),
+            MarginalApproximation::LaplaceContinuous
+        );
+    }
+
+    /// `L_H^-T` is upper triangular, `A A^T = H^-1`, and it is not the lower Cholesky factor of
+    /// `H^-1` (the two coincide only for a diagonal `H`).
+    #[test]
+    fn the_inverse_transpose_factor_is_an_upper_triangular_square_root_of_the_inverse() {
+        let l_h = vec![
+            vec![2.0, 0.0, 0.0],
+            vec![0.7, 1.5, 0.0],
+            vec![-0.4, 0.3, 1.1],
+        ];
+        let a = inverse_transpose_of_lower(&l_h);
+        for i in 0..3 {
+            for j in 0..i {
+                assert_eq!(a[i][j], 0.0, "strictly lower entries are zero");
+            }
+        }
+        // H = L_H L_H^T, A A^T = H^-1 means H (A A^T) = I.
+        let h: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| (0..3).map(|k| l_h[i][k] * l_h[j][k]).sum())
+                    .collect()
+            })
+            .collect();
+        let aat: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| (0..3).map(|k| a[i][k] * a[j][k]).sum())
+                    .collect()
+            })
+            .collect();
+        for i in 0..3 {
+            for j in 0..3 {
+                let product: f64 = (0..3).map(|k| h[i][k] * aat[k][j]).sum();
+                let expected = if i == j { 1.0 } else { 0.0 };
+                assert!((product - expected).abs() < 1e-12, "[{i}][{j}] = {product}");
+            }
+        }
+        let lower_of_inverse = cholesky(&{
+            // H^-1 = A A^T
+            aat.clone()
+        })
+        .unwrap();
+        assert!(
+            (0..3).any(|i| (0..i).any(|j| (lower_of_inverse[i][j] - a[i][j]).abs() > 1e-6))
+                || (0..3).any(|i| (i + 1..3).any(|j| a[i][j].abs() > 1e-6)),
+            "the two factors differ"
+        );
     }
 
     #[test]

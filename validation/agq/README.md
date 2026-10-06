@@ -167,6 +167,12 @@ is documented in the declaration (`chart`, `scale`) and is one reason `n` must b
 up to about 1.4e-5: that is the `generic_ode` default solver tolerance (with `MANTRA_ODE_RTOL=1e-10 MANTRA_ODE_ATOL=1e-12` MANTRA's `mm_oral_ode`
 `init` n = 5 error becomes +3.22e-05 against numpy's +3.24e-05, and n = 9 moves from -1.4e-05 to -1.8e-07).
 
+The FeRx orientation is now an option (`--agq-grid-factor inverse-transpose-cholesky`, `grid_factor = inverse_transpose_cholesky` in a request). It is the end-to-end version of the
+numpy check: MANTRA itself, run with the option at the same points and modes, reproduces FeRx's own `n_agq` values to 1.4e-05 nats at most
+(the `generic_ode` solver tolerance; 1e-6 or better on the closed-form kernels) where the default differs by up to 0.47
+(`reports/factor_audit.json`). Which orientation is closer to the true integral, whether it matters for an estimate, the pre-registered rule for changing the default and what a
+different default would cost are in [`grid_factor.md`](grid_factor.md).
+
 ## Calibration: does a higher node count improve estimates and coverage?
 
 ![Calibration](assets/calibration.png)

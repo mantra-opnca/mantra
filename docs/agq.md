@@ -29,9 +29,9 @@ At \(n=1\) this is the existing `LaplaceContinuous` subject term, term for term,
 | Artifact | Carries |
 |---|---|
 | `ModelPackage` | nothing: node count is an analysis choice, not scientific-model semantics |
-| `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N` | the request (default `LaplaceContinuous`, serializes to nothing) |
+| `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N [--agq-grid-factor F]` | the request: node count and grid factor (default `LaplaceContinuous`, serializes to nothing; the default factor is omitted from the wire) |
 | `RuntimePolicy::max_quadrature_points_per_subject` / `--max-quadrature-points` | a refusal guard only (default 100 000 nodes per subject); it never reduces `n` |
-| `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
+| `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, grid factor (when not the default), random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
 | `PopulationEvaluation` | `objective_name` and the same declaration; each subject carries its grid byproducts (`quadrature`) |
 
 `SubjectEvaluation::laplace_nll` holds the subject's term *of the declared objective* (the same convention a
@@ -115,8 +115,22 @@ There is no automatic selection. Two tools help you decide, neither is a rule:
   `LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it.
 - Every `SubjectQuadrature` records `log_marginal_gain`, the grid's effective number of nodes and the posterior mass on the outermost shell.
 
-A finite-`n` value depends on the grid orientation (the Cholesky choice, hence the eta ordering). FeRx uses \(L_H^{-\mathsf T}\); the two tools' values differ at
-the same \(n\) and agree at \(n=1\) and in the limit (`validation/agq/README.md`, "Grid orientation"). Always report \(n\) with the number.
+## The grid factor
+
+The grid is \(\eta_k=\hat\eta+\sqrt2\,A x_k\) with \(AA^\mathsf T=H^{-1}\), and two factors satisfy that: the default, the **lower Cholesky factor of \(H^{-1}\)**
+(`lower_cholesky_of_inverse`, lower triangular), and **FeRx's** \(A=L_H^{-\mathsf T}\) with \(H=L_HL_H^\mathsf T\) (`inverse_transpose_cholesky`, upper triangular). A tensor
+Gauss-Hermite grid is not rotation-invariant, so they are different finite-\(n\) objectives that coincide at \(n=1\) (a one-node request is Laplace whatever the factor and drops it)
+and in the limit. Select the second with `mantra fit --agq-nodes N --agq-grid-factor inverse-transpose-cholesky`, or `grid_factor` in the `marginal_approximation` of a
+fit, explore or identifiability request; it is carried in the declaration, the information kind, the report labels and the cache key, and an AGQ fit anchors a request only
+when the request declares the same node count *and* factor.
+
+- With the option MANTRA reproduces FeRx's own `n_agq` values to 1e-6 nats or better on the closed-form kernels (1.4e-5 on the ODE kernel, its solver tolerance), where the default differs by up to
+  0.47 (`validation/agq/grid_factor.md`, "With the option, MANTRA reproduces FeRx").
+- Both factors depend on the order of the random effects. Compare objective values, likelihood-ratio statistics and differences of objective values only at the same
+  \((n,\text{grid factor},\text{eta order})\); a statistic built from one factor's value at one \(n\) and another's at another is not a likelihood ratio of anything. Report \(n\) and the factor with
+  every number. No likelihood-ratio calibration was run for either factor.
+- The default is unchanged. The benchmark that decides whether the other factor deserves to be the default (paired accuracy against the true integral, paired two-effect calibration, a rule fixed
+  before the data) is `validation/agq/grid_factor.md`; it also prices what a different default would cost.
 
 ## Cost
 

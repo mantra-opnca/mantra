@@ -324,8 +324,8 @@ fn attribute_endpoints(
              Gauss-Newton sum over records), projected onto the fixed-effect shadow of the fitted-point \
              operator's null and weak subspaces. It says which endpoints carry information on those \
              directions at the expected-design level, not what the observed Hessian itself attributes.",
-            match request.marginal_approximation.resolve().quadrature_nodes() {
-                Some(nodes) => format!("AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension)"),
+            match request.marginal_approximation.resolve().agq_spec() {
+                Some(nodes) => format!("AdaptiveGaussHermiteContinuous ({})", nodes.label()),
                 None => "Laplace".to_string(),
             }
         ),

@@ -187,7 +187,7 @@ Smallest node count whose worst-subject error is below the tolerance and stays b
 The two value-ladder fixtures of `agq_evidence.json` (skewed, weakly identified; q = 1 with 8 subjects and q = 2 with 6), error against an unwindowed full-domain Simpson
 integral, n = 1..15. `efficiency` is nats removed per added node evaluation per subject.
 
-| fixture | q | n | nodes per subject | worst error (nats) | |total error| | efficiency (nats per node) |
+| fixture | q | n | nodes per subject | worst error (nats) | absolute total error | efficiency (nats per node) |
 |---|---|---|---|---|---|---|
 | one random effect | 1 | 1 | 1 | 3.88e-02 | 6.75e-02 | n/a |
 | one random effect | 1 | 2 | 2 | 2.21e-02 | 6.69e-02 | 1.67e-02 |
@@ -201,6 +201,8 @@ integral, n = 1..15. `efficiency` is nats removed per added node evaluation per 
 | two random effects, dense Omega | 2 | 5 | 25 | 3.19e-03 | 4.16e-03 | 8.86e-04 |
 | two random effects, dense Omega | 2 | 9 | 81 | 1.79e-03 | 2.42e-03 | 2.49e-05 |
 | two random effects, dense Omega | 2 | 15 | 225 | 1.64e-04 | 6.92e-05 | 1.13e-05 |
+
+Convergence rate and the smallest `n` that meets each tolerance (and stays below it), per fixture:
 
 | fixture | q | log-log slope (n >= 3) | smallest n < 0.1 | < 0.01 | < 0.001 | < 0.0001 |
 |---|---|---|---|---|---|---|

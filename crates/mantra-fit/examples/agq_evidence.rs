@@ -18,12 +18,13 @@
 
 #[path = "support/agq_models.rs"]
 mod agq_models;
+#[path = "support/agq_oracle.rs"]
+mod agq_oracle;
 
 use agq_models::{plan, population, Config};
+use agq_oracle::oracle_marginals;
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{
-    conditional_nll, evaluate_population_with_approximation, observation_nll, simulate_subject,
-};
+use mantra_engine::{conditional_nll, evaluate_population_with_approximation};
 use mantra_geometry::laplace_adequacy::analyze_laplace_adequacy;
 use mantra_information::{
     population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
@@ -66,115 +67,6 @@ fn production_total(
 }
 
 // ---- true-integral oracles ----------------------------------------------------------------------
-
-/// `-ln E_z[exp(-g(z))]` for `z ~ N(0, I)` by *unwindowed* composite Simpson over `[-9, 9]^q`,
-/// shifted by the smallest value on a coarse scan for stability. The windowed oracles in
-/// `mantra_reference::marginal_likelihood` size their window from the curvature at the mode and
-/// silently miss the plateau tail of a weakly identified posterior (the data likelihood saturates
-/// as the elimination rate goes to zero), which is exactly the regime this evidence targets, so
-/// the full prior domain is integrated and the result is checked by doubling the panels.
-fn full_domain_neg_log_marginal(
-    dimension: usize,
-    g: &dyn Fn(&[f64]) -> f64,
-    intervals: usize,
-) -> f64 {
-    use mantra_reference::variability::reference_simpson_normal_expectation_on_interval;
-    let (lo, hi) = (-9.0_f64, 9.0_f64);
-    let scan = 41usize;
-    let mut minimum = f64::INFINITY;
-    let mut index = vec![0usize; dimension];
-    loop {
-        let z: Vec<f64> = index
-            .iter()
-            .map(|&i| lo + (hi - lo) * i as f64 / (scan - 1) as f64)
-            .collect();
-        minimum = minimum.min(g(&z));
-        let mut axis = dimension;
-        loop {
-            if axis == 0 {
-                let integral = match dimension {
-                    1 => reference_simpson_normal_expectation_on_interval(
-                        |z| (-(g(&[z]) - minimum)).exp(),
-                        lo,
-                        hi,
-                        intervals,
-                    ),
-                    2 => reference_simpson_normal_expectation_on_interval(
-                        |a| {
-                            reference_simpson_normal_expectation_on_interval(
-                                |b| (-(g(&[a, b]) - minimum)).exp(),
-                                lo,
-                                hi,
-                                intervals,
-                            )
-                        },
-                        lo,
-                        hi,
-                        intervals,
-                    ),
-                    other => panic!("no Simpson oracle for q = {other}"),
-                };
-                return minimum - integral.ln();
-            }
-            axis -= 1;
-            index[axis] += 1;
-            if index[axis] < scan {
-                break;
-            }
-            index[axis] = 0;
-        }
-    }
-}
-
-/// The true `-ln` marginal of every subject at one of two panel counts (the finer is the oracle
-/// value; the pair gives its self-convergence). `g(z)` is the data-only negative log density at
-/// `eta = L z` with `L L^T = Omega`; the prior is the standard-normal weight.
-fn oracle_marginals(
-    plan: &ExecutableModelPlan,
-    people: &SegmentedPopulation,
-    fine: bool,
-) -> Vec<(String, f64)> {
-    let intervals = match (plan.eta_dimension(), fine) {
-        (1, false) => 4000,
-        (1, true) => 8000,
-        (_, false) => 240,
-        (_, true) => 480,
-    };
-    let omega = plan.omega.clone();
-    let q = plan.eta_dimension();
-    let mut lower = vec![vec![0.0; q]; q];
-    for i in 0..q {
-        for j in 0..=i {
-            let sum: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
-            lower[i][j] = if i == j {
-                (omega[i][i] - sum).sqrt()
-            } else {
-                (omega[i][j] - sum) / lower[j][j]
-            };
-        }
-    }
-    people
-        .subjects
-        .iter()
-        .map(|subject| {
-            let data_nll = |eta: &[f64]| -> f64 {
-                simulate_subject(plan, subject, eta, GenericOdeSolverPolicy::default())
-                    .and_then(|predictions| observation_nll(&predictions, plan.primary_residual()))
-                    .unwrap_or(f64::INFINITY)
-            };
-            let g = |z: &[f64]| -> f64 {
-                let eta: Vec<f64> = (0..q)
-                    .map(|a| (0..=a).map(|b| lower[a][b] * z[b]).sum())
-                    .collect();
-                data_nll(&eta)
-            };
-            (
-                subject.subject.0.clone(),
-                full_domain_neg_log_marginal(q, &g, intervals),
-            )
-        })
-        .collect()
-}
 
 fn value_ladder() -> Value {
     let fixtures = [

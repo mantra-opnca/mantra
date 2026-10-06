@@ -27,7 +27,7 @@ pub(crate) fn validate_marginal_approximation(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<()> {
-    let Some(nodes) = config.marginal_approximation.quadrature_nodes() else {
+    let Some(nodes) = config.marginal_approximation.agq_spec() else {
         return Ok(());
     };
     let spec = optimizer.spec();
@@ -55,7 +55,7 @@ pub(crate) fn validate_marginal_approximation(
         )));
     }
     QuadratureGrid::plan(
-        nodes,
+        nodes.nodes_per_dimension,
         initial.eta_dimension(),
         policy.max_quadrature_points_per_subject,
     )?;
@@ -70,7 +70,7 @@ pub(crate) fn reject_for_entry_point(
     approximation: MarginalApproximation,
     entry_point: &str,
 ) -> Result<()> {
-    match approximation.quadrature_nodes() {
+    match approximation.agq_spec() {
         None => Ok(()),
         Some(nodes) => Err(MantraError::Unsupported(format!(
             "{entry_point} does not support AdaptiveGaussHermiteContinuous ({nodes} nodes per \

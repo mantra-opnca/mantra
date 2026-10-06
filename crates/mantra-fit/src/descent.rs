@@ -63,7 +63,7 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
     // not a new derivation — it's not routed through `CLOSURE_CACHE` (that cache is keyed for the
     // non-mixture closure only), so this always recomputes for a mixture plan.
     let hessian_values = if candidate.population_mixture.is_some() {
-        match approximation.quadrature_nodes() {
+        match approximation.agq_spec() {
             // The class-marginalized adaptive Hessian's diagonal (issue #252).
             Some(nodes) => {
                 population_mixture_agq_nll_closure_cached(

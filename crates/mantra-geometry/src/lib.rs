@@ -470,17 +470,34 @@ fn trace(matrix: &[Vec<f64>]) -> f64 {
 /// Mirrors `InformationKind`'s `#[serde(rename_all = "snake_case")]` mapping so provenance
 /// can report which operator actually produced this report instead of a stale constant.
 fn information_kind_label(kind: InformationKind) -> String {
+    // The grid factor is named only when it is not the default, so every label written before the
+    // factor was selectable is unchanged.
+    let factor_suffix = |factor: mantra_model::GridFactor| {
+        if factor.is_default() {
+            String::new()
+        } else {
+            format!("_{}", factor.name())
+        }
+    };
     if let InformationKind::PopulationAgqNllObservedHessian {
         nodes_per_dimension,
+        grid_factor,
     } = kind
     {
-        return format!("population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes");
+        return format!(
+            "population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}",
+            factor_suffix(grid_factor)
+        );
     }
     if let InformationKind::PopulationMixtureAgqNllObservedHessian {
         nodes_per_dimension,
+        grid_factor,
     } = kind
     {
-        return format!("population_mixture_agq_nll_observed_hessian_{nodes_per_dimension}_nodes");
+        return format!(
+            "population_mixture_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}",
+            factor_suffix(grid_factor)
+        );
     }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
@@ -727,8 +744,16 @@ pub(crate) fn objective_approximation(kind: InformationKind) -> MarginalApproxim
     match kind {
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
-        } => MarginalApproximation::from_nodes(nodes_per_dimension.get())
-            .unwrap_or(MarginalApproximation::LaplaceContinuous),
+            grid_factor,
+        }
+        | InformationKind::PopulationMixtureAgqNllObservedHessian {
+            nodes_per_dimension,
+            grid_factor,
+        } => MarginalApproximation::from_spec(mantra_model::AgqSpec::new(
+            nodes_per_dimension.get(),
+            grid_factor,
+        ))
+        .unwrap_or(MarginalApproximation::LaplaceContinuous),
         _ => MarginalApproximation::LaplaceContinuous,
     }
 }
@@ -1776,14 +1801,15 @@ pub fn analyze_geometry(
         }
     };
     let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
-        if let Some(nodes) = approximation.quadrature_nodes() {
+        if let Some(nodes) = approximation.agq_spec() {
             // The STOP-gradient closure differentiates the Laplace objective with the empirical
             // Bayes estimates held fixed; it has no adaptive Gauss-Hermite counterpart, and a
             // Laplace STOP-gradient beside an adaptive information operator would mix objectives.
             return Err(MantraError::Unsupported(format!(
                 "ebe_sensitivity_diagnostic is not supported with PopulationAgqNllObservedHessian \
-                 ({nodes} nodes per dimension): the STOP-gradient it contracts is the \
-                 LaplaceContinuous one (issue #252)"
+                 ({}): the STOP-gradient it contracts is the \
+                 LaplaceContinuous one (issue #252)",
+                nodes.label()
             )));
         }
         if occasion_group_aware {
@@ -1953,10 +1979,8 @@ pub fn analyze_geometry(
             engine: "mantra".into(),
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
-            objective: Some(match approximation.quadrature_nodes() {
-                Some(nodes) => {
-                    format!("AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension)")
-                }
+            objective: Some(match approximation.agq_spec() {
+                Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
                 None => "LaplaceContinuous".to_string(),
             }),
             information_kind: Some(information_kind_label(information.kind)),

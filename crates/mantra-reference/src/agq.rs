@@ -31,6 +31,11 @@ pub enum Variant {
     OmitGaussianCorrection,
     /// Scales the grid by `H` instead of `H^-1` (a factor with `L L^T = H`).
     ScaleByHessian,
+    /// The *correct* integral on the other orientation of the grid: `A = L_H^-T` with `H = L_H
+    /// L_H^T` (upper triangular, the convention of FeRx's `ferx-core`), instead of the lower
+    /// Cholesky factor of `H^-1`. It is not a mutant: both factors satisfy `A A^T = H^-1` and both
+    /// converge to the true integral; at a finite `n` they differ.
+    InverseTransposeCholesky,
     /// Drops the `(q/2) ln(2 pi)` normalization constant.
     DropNormalization,
     /// Skips nodes whose raw one-dimensional Hermite weight is below the threshold (pruning by
@@ -303,6 +308,7 @@ pub fn reference_agq_nll<F: Fn(&[f64]) -> f64>(
     // The scale factor: `L L^T = H^-1` (correct) or `L L^T = H` (the wrong variant).
     let scale = match variant {
         Variant::ScaleByHessian => l_h.clone(),
+        Variant::InverseTransposeCholesky => transpose_of(&gauss_jordan_inverse(&l_h)),
         _ => cholesky_lower(&gauss_jordan_inverse(&hessian))?,
     };
     let rule = hermite_rule(nodes);
@@ -322,7 +328,7 @@ pub fn reference_agq_nll<F: Fn(&[f64]) -> f64>(
                 .map(|a| {
                     mode[a]
                         + std::f64::consts::SQRT_2
-                            * (0..=a).map(|b| scale[a][b] * x[b]).sum::<f64>()
+                            * (0..dimension).map(|b| scale[a][b] * x[b]).sum::<f64>()
                 })
                 .collect();
             let correction = match variant {
@@ -365,17 +371,38 @@ pub struct ReferenceGrid {
     pub dimension: usize,
 }
 
+fn transpose_of(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = matrix.len();
+    (0..n)
+        .map(|i| (0..n).map(|j| matrix[j][i]).collect())
+        .collect()
+}
+
 /// The correct reference grid at `q`'s own mode.
 pub fn reference_agq_grid<F: Fn(&[f64]) -> f64>(
     q: &F,
     start: &[f64],
     nodes: usize,
 ) -> Option<ReferenceGrid> {
+    reference_agq_grid_with(q, start, nodes, Variant::Correct)
+}
+
+/// The reference grid under `variant`'s orientation: `Variant::InverseTransposeCholesky` is the
+/// other (correct) factor, every other variant is the default one.
+pub fn reference_agq_grid_with<F: Fn(&[f64]) -> f64>(
+    q: &F,
+    start: &[f64],
+    nodes: usize,
+    variant: Variant,
+) -> Option<ReferenceGrid> {
     let dimension = start.len();
     let mode = fd_newton_mode(q, start)?;
     let (_, hessian) = fd_gradient_hessian(q, &mode, 2e-4);
     let l_h = cholesky_lower(&hessian)?;
-    let scale = cholesky_lower(&gauss_jordan_inverse(&hessian))?;
+    let scale = match variant {
+        Variant::InverseTransposeCholesky => transpose_of(&gauss_jordan_inverse(&l_h)),
+        _ => cholesky_lower(&gauss_jordan_inverse(&hessian))?,
+    };
     let rule = hermite_rule(nodes);
     let mut etas = Vec::new();
     let mut log_weights = Vec::new();
@@ -388,7 +415,7 @@ pub fn reference_agq_grid<F: Fn(&[f64]) -> f64>(
                 .map(|a| {
                     mode[a]
                         + std::f64::consts::SQRT_2
-                            * (0..=a).map(|b| scale[a][b] * x[b]).sum::<f64>()
+                            * (0..dimension).map(|b| scale[a][b] * x[b]).sum::<f64>()
                 })
                 .collect(),
         );

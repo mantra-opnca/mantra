@@ -209,6 +209,21 @@
         }
       ]
     },
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
     "HessianBlock": {
       "oneOf": [
         {
@@ -242,6 +257,10 @@
         {
           "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
           "properties": {
+            "grid_factor": {
+              "$ref": "#/$defs/GridFactor",
+              "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
+            },
             "kind": {
               "const": "adaptive_gauss_hermite_continuous",
               "type": "string"

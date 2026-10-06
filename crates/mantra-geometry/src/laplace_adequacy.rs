@@ -189,6 +189,9 @@ pub struct LaplaceAdequacyTotals {
 #[serde(deny_unknown_fields)]
 pub struct MeasuredGrid {
     pub nodes_per_dimension: usize,
+    /// The grid factor of the measured grid (absent: the default).
+    #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
+    pub grid_factor: mantra_model::GridFactor,
     pub nodes_per_subject: usize,
     pub agq_objective: f64,
     pub measured_log_marginal_gain: f64,
@@ -329,7 +332,7 @@ pub fn analyze_laplace_adequacy(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    agq_nodes: Option<usize>,
+    agq: Option<impl Into<mantra_model::AgqSpec>>,
 ) -> Result<LaplaceAdequacyReport> {
     const ENTRY: &str = "analyze_laplace_adequacy";
     reject_scope(model, ENTRY)?;
@@ -348,11 +351,11 @@ pub fn analyze_laplace_adequacy(
             Err(failure) => failures.push(failure),
         }
     }
-    let measured = match agq_nodes {
+    let measured = match agq {
         None => None,
-        Some(nodes) => {
-            let approximation = MarginalApproximation::from_nodes(nodes)?;
-            if approximation.quadrature_nodes().is_none() {
+        Some(spec) => {
+            let approximation = MarginalApproximation::from_spec(spec.into())?;
+            if approximation.agq_spec().is_none() {
                 return Err(MantraError::Validation(
                     "agq_nodes must be at least 2 to measure a gain over the one-node Laplace term"
                         .into(),
@@ -385,6 +388,7 @@ pub fn analyze_laplace_adequacy(
                 })?;
             Some(MeasuredGrid {
                 nodes_per_dimension: declaration.nodes_per_dimension,
+                grid_factor: declaration.grid_factor,
                 nodes_per_subject: declaration.nodes_per_subject,
                 agq_objective: evaluation.objective.unwrap_or(f64::NAN),
                 measured_log_marginal_gain: subjects

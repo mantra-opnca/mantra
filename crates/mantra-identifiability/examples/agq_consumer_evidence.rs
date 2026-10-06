@@ -221,6 +221,7 @@ fn kind_for(nodes: usize) -> InformationKind {
     match NonZeroUsize::new(nodes).filter(|n| n.get() > 1) {
         Some(nodes_per_dimension) => InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
+            grid_factor: Default::default(),
         },
         None => InformationKind::PopulationLaplaceNllObservedHessian,
     }

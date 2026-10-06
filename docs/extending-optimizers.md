@@ -87,6 +87,12 @@ sensitivities and the weight coordinates are wanted). `derivatives.rs` and `rtr.
 adaptive branch each; do not branch on the plan shape again in an optimizer.
 `crates/mantra-fit/tests/agq_mixture_fit.rs` is the stationarity gate for the mixture case.
 
+The request is a node count *and* a grid factor (`AgqSpec`, `GridFactor`: the lower Cholesky factor of `H^-1`, or FeRx's `L_H^-T`). Take it from the request with
+`MarginalApproximation::agq_spec()` and pass the `AgqSpec` on; there is deliberately no accessor that returns the node count alone for a request, so a call site cannot drop the
+factor. The closures take `impl Into<AgqSpec>` (a bare count is the default factor, for tests and examples that hold only a count). The factor lives in one place on the derivative side,
+`NodeMap` in `agq_closure.rs` (the matrix and its first and second theta-differentials from `dH`, `d2H`); a new factor is a new `GridFactor` variant and a new `NodeMapKind`, nothing else.
+`crates/mantra-fit/tests/agq_grid_factor_fit.rs` is the fit-level gate for the non-default factor.
+
 ## Stopping and acceptance policy
 
 How a fit decides it is done and which steps it takes is the caller's to declare

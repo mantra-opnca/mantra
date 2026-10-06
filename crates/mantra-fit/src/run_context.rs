@@ -178,12 +178,7 @@ impl<'a> FitRunContext<'a> {
         // Issue #252: a multi-node approximation evaluates the adaptive grid (a mixture class by
         // class, from its own warm start); the default is the historical path, mixture cache
         // included.
-        let evaluation = if self
-            .config
-            .marginal_approximation
-            .quadrature_nodes()
-            .is_some()
-        {
+        let evaluation = if self.config.marginal_approximation.agq_spec().is_some() {
             mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
                 &model,
                 &self.active_population,

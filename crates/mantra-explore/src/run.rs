@@ -91,9 +91,9 @@ pub fn run_exploration_with(
         _ => RadialMetric::ExpectedBlockProduct,
     };
     let approximation = request.marginal_approximation.resolve();
-    let agq_nodes = approximation.quadrature_nodes();
+    let agq_nodes = approximation.agq_spec();
     let objective_name = match agq_nodes {
-        Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+        Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
         None => "LaplaceContinuous".to_string(),
     };
     let field = SurfaceField::new(plan, population, policy, approximation, metric_kind)

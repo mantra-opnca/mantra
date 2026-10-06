@@ -328,9 +328,9 @@ impl IdentifiabilityRequest {
     /// The operator and the declared objective must name the same surface (issue #252): an error
     /// naming both, never a relabelled operator.
     fn validate_objective_pairing(&self) -> Result<()> {
-        let nodes = self.marginal_approximation.resolve().quadrature_nodes();
+        let nodes = self.marginal_approximation.resolve().agq_spec();
         let declared = match nodes {
-            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+            Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
             None => "LaplaceContinuous".to_string(),
         };
         match (&self.operator, nodes) {

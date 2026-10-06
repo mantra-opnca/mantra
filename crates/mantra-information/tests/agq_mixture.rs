@@ -28,8 +28,8 @@ use mantra_information::{
 };
 use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation,
-    RuntimePolicy,
+    load_model_package, AgqSpec, ExecutableModelPlan, GenericOdeSolverPolicy, GridFactor,
+    MarginalApproximation, RuntimePolicy,
 };
 use mantra_reference::agq::{reference_agq_nll, Variant};
 use mantra_types::{SemanticId, SubjectId};
@@ -46,8 +46,23 @@ fn policy() -> RuntimePolicy {
 /// One eta on the elimination rate, a class-dependent typical rate (`mixture_condition`), optional
 /// covariance override of the FAST class, fixed or fitted weights.
 fn plan(override_fast: bool, fitted_weights: bool) -> ExecutableModelPlan {
+    build_plan(override_fast, fitted_weights, false)
+}
+
+/// The same mixture with a second, correlated random effect (the peripheral transfer rate), so the
+/// random-effect dimension is two and the grid factor matters.
+fn plan_two_effects(override_fast: bool, fitted_weights: bool) -> ExecutableModelPlan {
+    build_plan(override_fast, fitted_weights, true)
+}
+
+fn build_plan(override_fast: bool, fitted_weights: bool, two_effects: bool) -> ExecutableModelPlan {
+    let override_matrix: Value = if two_effects {
+        json!([[0.25, 0.05], [0.05, 0.2]])
+    } else {
+        json!([[0.25]])
+    };
     let fast: Value = if override_fast {
-        json!({"id": "FAST", "random_effect_covariance_overrides": {"IIV": [[0.25]]}})
+        json!({"id": "FAST", "random_effect_covariance_overrides": {"IIV": override_matrix}})
     } else {
         json!({"id": "FAST"})
     };
@@ -56,29 +71,50 @@ fn plan(override_fast: bool, fitted_weights: bool) -> ExecutableModelPlan {
     } else {
         json!({"kind": "fixed", "values": [0.4, 0.6]})
     };
+    let mut parameters = vec![
+        json!({"id": "KE_SLOW", "value": 0.07, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}),
+        json!({"id": "KE_FAST", "value": 0.35, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}),
+        json!({"id": "SIGMA", "value": 5.0, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}),
+    ];
+    let random_effects = if two_effects {
+        json!([{"id": "IIV", "effects": ["ETA_KE", "ETA_K12"], "covariance": [[0.15, 0.05], [0.05, 0.2]]}])
+    } else {
+        json!([{"id": "IIV", "effects": ["ETA_KE"], "covariance": [[0.15]]}])
+    };
+    let mut individual = vec![
+        json!({"id": "ke", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [
+        {"op": "mixture_condition", "mixture": "COHORT", "equal_to": "SLOW",
+         "then": {"op": "fixed", "id": "KE_SLOW"},
+         "otherwise": {"op": "fixed", "id": "KE_FAST"}},
+        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KE"}}]}}),
+    ];
+    let component = if two_effects {
+        parameters.push(json!({"id": "K12", "value": 0.25, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"}));
+        individual.push(json!({"id": "k12", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [
+            {"op": "fixed", "id": "K12"},
+            {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K12"}}]}}));
+        json!({
+            "kind": "matrix_exponential", "id": "PK", "compartments": ["Central", "Periph"],
+            "transfers": [{"from": "Central", "to": "Periph", "rate": "k12"}],
+            "eliminations": [{"compartment": "Central", "rate": "ke"}],
+            "dose_compartment": "Central"
+        })
+    } else {
+        json!({
+            "kind": "matrix_exponential", "id": "PK", "compartments": ["Central"], "transfers": [],
+            "eliminations": [{"compartment": "Central", "rate": "ke"}],
+            "dose_compartment": "Central"
+        })
+    };
     load_model_package(
         &serde_json::to_vec(&json!({
             "schema_version": "mantra.model-package/v1alpha5",
             "scientific_model": {
                 "id": "agq-mixture",
-                "parameters": [
-                    {"id": "KE_SLOW", "value": 0.07, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
-                    {"id": "KE_FAST", "value": 0.35, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
-                    {"id": "SIGMA", "value": 5.0, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-                ],
-                "random_effects": [{"id": "IIV", "effects": ["ETA_KE"], "covariance": [[0.15]]}],
-                "individual_parameters": [
-                    {"id": "ke", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [
-                        {"op": "mixture_condition", "mixture": "COHORT", "equal_to": "SLOW",
-                         "then": {"op": "fixed", "id": "KE_SLOW"},
-                         "otherwise": {"op": "fixed", "id": "KE_FAST"}},
-                        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KE"}}]}}
-                ],
-                "components": [{
-                    "kind": "matrix_exponential", "id": "PK", "compartments": ["Central"], "transfers": [],
-                    "eliminations": [{"compartment": "Central", "rate": "ke"}],
-                    "dose_compartment": "Central"
-                }],
+                "parameters": parameters,
+                "random_effects": random_effects,
+                "individual_parameters": individual,
+                "components": [component],
                 "endpoints": [{"id": "DV", "component": "PK",
                                "prediction": {"compartment": {"id": "Central"}},
                                "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}],
@@ -150,7 +186,10 @@ fn plan_at(base: &ExecutableModelPlan, theta: &[f64], phi: Option<&[f64]>) -> Ex
         .unwrap()
         .with_residual_log_coordinates(residual)
         .unwrap();
-    let matrix = SpdPoint::from_coordinates(1, omega).unwrap().matrix.clone();
+    let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)
+        .unwrap()
+        .matrix
+        .clone();
     plan = plan.with_omega(&matrix).unwrap();
     if let Some(phi) = phi {
         let weights = ProbabilitySimplexPoint::from_coordinates(2, phi)
@@ -187,12 +226,16 @@ fn phi_of(base: &ExecutableModelPlan) -> Vec<f64> {
     .unwrap()
 }
 
-fn objective(plan: &ExecutableModelPlan, people: &SegmentedPopulation, nodes: usize) -> f64 {
+fn objective(
+    plan: &ExecutableModelPlan,
+    people: &SegmentedPopulation,
+    spec: impl Into<AgqSpec>,
+) -> f64 {
     evaluate_population_with_approximation(
         plan,
         people,
         &policy(),
-        MarginalApproximation::from_nodes(nodes).unwrap(),
+        MarginalApproximation::from_spec(spec.into()).unwrap(),
         None,
         None,
     )
@@ -204,9 +247,9 @@ fn objective(plan: &ExecutableModelPlan, people: &SegmentedPopulation, nodes: us
 fn closure(
     plan: &ExecutableModelPlan,
     people: &SegmentedPopulation,
-    nodes: usize,
+    spec: impl Into<AgqSpec>,
 ) -> PopulationMixtureClosure {
-    population_mixture_agq_nll_closure_cached(plan, people, &policy(), nodes, None).unwrap()
+    population_mixture_agq_nll_closure_cached(plan, people, &policy(), spec, None).unwrap()
 }
 
 fn assert_close(a: f64, b: f64, tol: f64, what: &str) {
@@ -245,9 +288,10 @@ fn reference_total(
                         )
                         .unwrap_or(f64::INFINITY)
                     };
-                    let nll = reference_agq_nll(&q, &[0.0], nodes, variant)
-                        .expect("reference mode search converges")
-                        .nll;
+                    let nll =
+                        reference_agq_nll(&q, &vec![0.0; plan.eta_dimension()], nodes, variant)
+                            .expect("reference mode search converges")
+                            .nll;
                     weight.ln() - nll
                 })
                 .collect();
@@ -327,7 +371,8 @@ fn one_node_is_the_laplace_mixture_closure_and_the_labels_name_the_objective() {
     assert_eq!(
         adaptive.hessian.information.kind,
         InformationKind::PopulationMixtureAgqNllObservedHessian {
-            nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap()
+            nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
+            grid_factor: Default::default()
         }
     );
     assert!(adaptive
@@ -548,6 +593,94 @@ fn the_gradient_only_mixture_path_equals_the_full_closures_gradient_parts() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/// The class-marginalized objective under the other grid factor (`L_H^-T`): the value matches the
+/// independent reference built on that orientation and differs from the default's, and its exact
+/// gradient (theta and the fitted-weight block) and Hessian are those of its own objective.
+#[test]
+fn the_other_grid_factor_is_integrated_inside_each_class_marginal() {
+    let people = population();
+    let other = |n: usize| AgqSpec::new(n, GridFactor::InverseTransposeCholesky);
+    for override_fast in [false, true] {
+        let model = plan_two_effects(override_fast, true);
+        assert_eq!(model.eta_dimension(), 2);
+        let theta = theta_of(&model);
+        let phi = phi_of(&model);
+        let nodes = 3;
+        let default_value = objective(&model, &people, nodes);
+        let other_value = objective(&model, &people, other(nodes));
+        let reference = reference_total(&model, &people, nodes, Variant::InverseTransposeCholesky);
+        let reference_default = reference_total(&model, &people, nodes, Variant::Correct);
+        assert_close(
+            default_value,
+            reference_default,
+            1e-6,
+            "default value vs its reference",
+        );
+        assert_close(
+            other_value,
+            reference,
+            1e-6,
+            "other-factor value vs its reference",
+        );
+        assert!(
+            (default_value - other_value).abs() > 1e-7,
+            "the two factors must be different objectives ({default_value} vs {other_value})"
+        );
+        let analytic = closure(&model, &people, other(nodes));
+        let h = 1e-5;
+        for i in 0..theta.len() {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[i] += h;
+            minus[i] -= h;
+            let fd = (objective(&plan_at(&model, &plus, Some(&phi)), &people, other(nodes))
+                - objective(&plan_at(&model, &minus, Some(&phi)), &people, other(nodes)))
+                / (2.0 * h);
+            assert_close(
+                analytic.gradient.gradient.values[i],
+                fd,
+                2e-5,
+                &format!("other factor, override {override_fast} theta[{i}]"),
+            );
+        }
+        let weight = analytic.weight.as_ref().expect("fitted weights");
+        let (mut plus, mut minus) = (phi.clone(), phi.clone());
+        plus[0] += h;
+        minus[0] -= h;
+        let fd = (objective(&plan_at(&model, &theta, Some(&plus)), &people, other(nodes))
+            - objective(
+                &plan_at(&model, &theta, Some(&minus)),
+                &people,
+                other(nodes),
+            ))
+            / (2.0 * h);
+        assert_close(weight.gradient[0], fd, 2e-5, "other factor phi[0]");
+        // The Hessian of the same objective: finite differences of its own gradient.
+        let hessian = &analytic.hessian.information.values;
+        let h2 = 1e-4;
+        for j in 0..theta.len() {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[j] += h2;
+            minus[j] -= h2;
+            let gp = closure(&plan_at(&model, &plus, Some(&phi)), &people, other(nodes))
+                .gradient
+                .gradient
+                .values;
+            let gm = closure(&plan_at(&model, &minus, Some(&phi)), &people, other(nodes))
+                .gradient
+                .gradient
+                .values;
+            for i in 0..theta.len() {
+                let fd = (gp[i] - gm[i]) / (2.0 * h2);
+                assert!(
+                    (hessian[i][j] - fd).abs() <= 5e-4 * fd.abs().max(1.0),
+                    "other factor override {override_fast}: hessian[{i}][{j}] {} vs {fd}",
+                    hessian[i][j]
+                );
             }
         }
     }

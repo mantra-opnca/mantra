@@ -47,6 +47,15 @@ agq-evidence:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
 
+# Issue #252: the two grid orientations (`lower_cholesky_of_inverse`, the default, and FeRx's `inverse_transpose_cholesky`): paired accuracy against the true
+# integral on random two-effect regimes (unwindowed Simpson), a paired weak/sparse two-effect calibration (400 datasets x 3 fits), and the pre-registered decision
+# rule applied by validation/scripts/agq_grid_factor.py (needs validation/agq/reports/factor_audit.json, from `just agq-ferx` or agq_factor_audit.py).
+# About 40 minutes (release, all cores). Writes validation/agq/reports/agq_grid_factor.json, validation/agq/grid_factor.md and its figure.
+agq-grid-factor:
+    cargo run -q --release -p mantra-fit --example agq_grid_factor_benchmark -- --replicates 400 validation/agq/reports/agq_grid_factor.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_grid_factor.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
 # Issue #252: parallel efficiency of the adaptive objective against the node count: value/gradient/Hessian at 1, 2, 4, 8 and 14 threads for
 # several (subjects, q, kernel, n) cells, the per-call rayon pool build, and complete rtr/lbfgs fits across threads, each bitwise-compared with
 # its one-thread result (~4 min, release, needs an otherwise idle machine). Writes validation/agq/reports/agq_parallel_scaling.json;
@@ -104,6 +113,7 @@ agq-ferx:
     cd validation/ferx/harness && cargo build --release
     python3 validation/scripts/agq_audit.py .
     python3 validation/scripts/agq_factor_convention.py .
+    python3 validation/scripts/agq_factor_audit.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq.py .
     python3 validation/scripts/write_ferx_readme.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .

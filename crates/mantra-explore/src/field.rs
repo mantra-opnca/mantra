@@ -70,7 +70,7 @@ impl<'a> SurfaceField<'a> {
             )
             .map(Self::Plain);
         }
-        if approximation.resolve().quadrature_nodes().is_some() {
+        if approximation.resolve().agq_spec().is_some() {
             return Err(mantra_types::MantraError::Unsupported(
                 "AdaptiveGaussHermiteContinuous integrates the plain single-level subject \
                  random-effect path only; this plan has occasion/period or group random-effect \

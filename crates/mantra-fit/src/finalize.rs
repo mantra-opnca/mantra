@@ -378,7 +378,7 @@ fn evaluate_closing_population(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<mantra_engine::PopulationEvaluation> {
-    if config.marginal_approximation.quadrature_nodes().is_some() {
+    if config.marginal_approximation.agq_spec().is_some() {
         mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
             model,
             population,

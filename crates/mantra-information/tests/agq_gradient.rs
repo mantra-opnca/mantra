@@ -708,6 +708,7 @@ fn the_dispatcher_names_the_kind_with_its_node_count() {
     let population = two_effect_population();
     let kind = InformationKind::PopulationAgqNllObservedHessian {
         nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
+        grid_factor: Default::default(),
     };
     let decomposition =
         information_decomposition(kind, &plan, &population, &policy(), 1e-4).unwrap();

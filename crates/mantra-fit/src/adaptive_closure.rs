@@ -15,7 +15,7 @@ use mantra_information::{
     population_mixture_agq_nll_closure_with_sensitivities_cached,
     population_mixture_agq_nll_gradient_with_sensitivities_cached, PopulationMixtureWeightBlock,
 };
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{AgqSpec, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::SensitivityRecord;
@@ -68,7 +68,7 @@ pub(crate) fn adaptive_closure(
     candidate: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes: usize,
+    nodes: AgqSpec,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
     needs: ClosureNeeds,

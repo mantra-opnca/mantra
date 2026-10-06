@@ -397,9 +397,9 @@ impl ExplorationRequest {
     /// objective and pair with either.
     fn validate_objective_pairing(&self, evaluand: &EvaluandSpec) -> Result<(), String> {
         let approximation = self.marginal_approximation.resolve();
-        let nodes = approximation.quadrature_nodes();
+        let nodes = approximation.agq_spec();
         let declared = match nodes {
-            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+            Some(n) => format!("AdaptiveGaussHermiteContinuous ({})", n.label()),
             None => "LaplaceContinuous".to_string(),
         };
         let design_metric = match &self.design {

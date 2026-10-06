@@ -52,7 +52,8 @@ use mantra_engine::{
     bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
 };
 use mantra_model::{
-    AgqRule, ExecutableModelPlan, MixtureWeights, PopulationMixture, QuadratureGrid, RuntimePolicy,
+    AgqRule, AgqSpec, ExecutableModelPlan, GridFactor, MixtureWeights, PopulationMixture,
+    QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
@@ -72,7 +73,7 @@ use crate::{
 
 /// The grid and rule of the adaptive Gauss-Hermite objective when each class term is integrated
 /// on one (issue #252); `None` is the one-node Laplace class term.
-type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule)>;
+type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule, GridFactor)>;
 
 pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
     let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
@@ -254,7 +255,7 @@ fn subject_mixture_closure(
                     closure.eta_hessian_damping,
                 )
             }
-            Some((grid, rule)) => {
+            Some((grid, rule, factor)) => {
                 let closure = subject_agq_closure_cached(
                     &class_model,
                     subject,
@@ -262,6 +263,7 @@ fn subject_mixture_closure(
                     &class_precomputed,
                     grid,
                     rule,
+                    factor,
                     Some(&warm_start),
                     with_hessian,
                 )?;
@@ -1091,15 +1093,11 @@ pub fn population_mixture_agq_nll_closure_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: impl Into<AgqSpec>,
     cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationMixtureClosure> {
     let (closure, _, _) = population_mixture_agq_nll_closure_with_sensitivities_cached(
-        model,
-        population,
-        policy,
-        nodes_per_dimension,
-        cache,
+        model, population, policy, spec, cache,
     )?;
     Ok(closure)
 }
@@ -1111,7 +1109,7 @@ pub fn population_mixture_agq_nll_closure_with_sensitivities_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: impl Into<AgqSpec>,
     cache: Option<&MixtureModeCache>,
 ) -> Result<(
     PopulationMixtureClosure,
@@ -1119,36 +1117,33 @@ pub fn population_mixture_agq_nll_closure_with_sensitivities_cached(
     std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
 )> {
     const ENTRY: &str = "population_mixture_agq_nll_closure_with_sensitivities_cached";
+    let spec: AgqSpec = spec.into();
     mantra_engine::reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
     let grid = QuadratureGrid::plan(
-        nodes_per_dimension,
+        spec.nodes_per_dimension,
         model.eta_dimension(),
         policy.max_quadrature_points_per_subject,
     )?;
-    let rule = AgqRule::cached(nodes_per_dimension)?;
+    let rule = AgqRule::cached(spec.nodes_per_dimension)?;
     let (mut closure, sensitivities, eta_hats) = mixture_closure_with_sensitivities(
         model,
         population,
         policy,
         cache,
         ENTRY,
-        Some((&grid, &rule)),
+        Some((&grid, &rule, spec.grid_factor)),
     )?;
-    relabel_as_adaptive(&mut closure, nodes_per_dimension)?;
+    relabel_as_adaptive(&mut closure, spec)?;
     Ok((closure, sensitivities, eta_hats))
 }
 
 /// The assembler labels every closure it builds as the Laplace mixture; an adaptive closure is
 /// relabelled with its own gradient kind and `PopulationMixtureAgqNllObservedHessian`, and its
 /// prose says what it differentiates.
-fn relabel_as_adaptive(
-    closure: &mut PopulationMixtureClosure,
-    nodes_per_dimension: usize,
-) -> Result<()> {
-    let nodes = std::num::NonZeroUsize::new(nodes_per_dimension)
+fn relabel_as_adaptive(closure: &mut PopulationMixtureClosure, spec: AgqSpec) -> Result<()> {
+    let nodes = std::num::NonZeroUsize::new(spec.nodes_per_dimension)
         .ok_or_else(|| MantraError::Validation("nodes_per_dimension must be at least 1".into()))?;
-    let name =
-        format!("AdaptiveGaussHermiteContinuous ({nodes_per_dimension} nodes per dimension)");
+    let name = format!("AdaptiveGaussHermiteContinuous ({})", spec.label());
     closure.gradient.gradient.kind = PopulationGradientKind::PopulationMixtureAgqNllGradient;
     closure.gradient.gradient.expectation = format!(
         "none - exact total derivative of the class-marginalized (population_mixture) {name} NLL \
@@ -1156,6 +1151,7 @@ objective at the realized data and current theta"
     );
     closure.hessian.information.kind = InformationKind::PopulationMixtureAgqNllObservedHessian {
         nodes_per_dimension: nodes,
+        grid_factor: spec.grid_factor,
     };
     closure.hessian.information.expectation = format!(
         "none - exact total derivative (observed curvature) of the class-marginalized \
@@ -1562,7 +1558,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    nodes_per_dimension: usize,
+    spec: impl Into<AgqSpec>,
     cache: Option<&MixtureModeCache>,
 ) -> Result<(
     PopulationMixtureAgqGradient,
@@ -1570,17 +1566,18 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
     std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
 )> {
     const ENTRY: &str = "population_mixture_agq_nll_gradient_with_sensitivities_cached";
+    let spec: AgqSpec = spec.into();
     mantra_engine::reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
     let mixture = model.population_mixture.as_ref().ok_or_else(|| {
         MantraError::Unsupported(format!("{ENTRY} needs a population_mixture-bearing plan"))
     })?;
     let grid = QuadratureGrid::plan(
-        nodes_per_dimension,
+        spec.nodes_per_dimension,
         model.eta_dimension(),
         policy.max_quadrature_points_per_subject,
     )?;
-    let rule = AgqRule::cached(nodes_per_dimension)?;
-    let marginal: Marginal<'_> = Some((&grid, &rule));
+    let rule = AgqRule::cached(spec.nodes_per_dimension)?;
+    let marginal: Marginal<'_> = Some((&grid, &rule, spec.grid_factor));
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
@@ -1626,8 +1623,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
         ..
     } = aggregate_gradient_only(mixture, theta_dim, &parts)?;
 
-    let name =
-        format!("AdaptiveGaussHermiteContinuous ({nodes_per_dimension} nodes per dimension)");
+    let name = format!("AdaptiveGaussHermiteContinuous ({})", spec.label());
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationMixtureAgqNllGradient,

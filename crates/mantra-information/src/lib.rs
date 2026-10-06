@@ -188,6 +188,10 @@ pub enum InformationKind {
     /// expected information, a score outer product or a Riemannian metric.
     PopulationAgqNllObservedHessian {
         nodes_per_dimension: std::num::NonZeroUsize,
+        /// The grid factor the node count is paired with; the curvature of one factor is not the
+        /// curvature of the other at a finite `n`.
+        #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
+        grid_factor: mantra_model::GridFactor,
     },
     IndividualExpectedFimAtEtaZero,
     ConditionalGaussNewton,
@@ -222,6 +226,8 @@ pub enum InformationKind {
     /// reported as Laplace.
     PopulationMixtureAgqNllObservedHessian {
         nodes_per_dimension: std::num::NonZeroUsize,
+        #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
+        grid_factor: mantra_model::GridFactor,
     },
     /// Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]
     /// (issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at
@@ -2573,6 +2579,7 @@ pub fn information_decomposition(
         }
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
+            grid_factor,
         } => {
             // Exact (no finite-difference step involved); `step` only keeps the dispatcher's
             // uniform signature. The node count is part of the kind, so the curvature it returns
@@ -2581,7 +2588,7 @@ pub fn information_decomposition(
                 model,
                 population,
                 policy,
-                nodes_per_dimension.get(),
+                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor),
                 None,
             )?
             .hessian
@@ -2618,6 +2625,7 @@ pub fn information_decomposition(
         }
         InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension,
+            grid_factor,
         } => {
             // The class-marginalized adaptive objective (issue #252): the node count is part of
             // the kind, fitted class weights are trailing coordinates exactly as for the Laplace
@@ -2626,7 +2634,7 @@ pub fn information_decomposition(
                 model,
                 population,
                 policy,
-                nodes_per_dimension.get(),
+                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor),
                 None,
             )?;
             mixture_hessian_with_weight_coordinates(model, population, &closure)

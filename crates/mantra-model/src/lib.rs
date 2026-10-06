@@ -25,9 +25,10 @@ pub use routes::{
 pub use unit_check::UnitReport;
 
 pub use quadrature::{
-    AgqRule, GridPoint, GridPoints, MarginalApproximation, MarginalApproximationDeclaration,
-    OnlineLogSumExp, QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME,
-    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, LAPLACE_CONTINUOUS_NAME, MAX_NODES_PER_DIMENSION,
+    inverse_transpose_of_lower, AgqRule, AgqSpec, GridFactor, GridPoint, GridPoints,
+    MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
+    ADAPTIVE_GAUSS_HERMITE_NAME, DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+    LAPLACE_CONTINUOUS_NAME, MAX_NODES_PER_DIMENSION,
 };
 
 pub use distributions::hidden_markov::{

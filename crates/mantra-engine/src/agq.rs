@@ -24,8 +24,9 @@ use crate::{
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AgqRule, ExecutableModelPlan, MarginalApproximation,
-    MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
+    cholesky, inverse_transpose_of_lower, AgqRule, ExecutableModelPlan, GridFactor,
+    MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -135,6 +136,7 @@ pub(crate) fn evaluate_subject_agq(
     seed: Option<&[f64]>,
     grid: &QuadratureGrid,
     rule: &AgqRule,
+    factor: GridFactor,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let mut evaluation = evaluate_subject_detailed_seeded(model, subject, policy, seed)?;
     let q = evaluation.eta.len();
@@ -208,16 +210,19 @@ pub(crate) fn evaluate_subject_agq(
         debug_assert!(
             (logdet_from_cholesky(&lower_h) - log_det).abs() <= 1e-6 * log_det.abs().max(1.0)
         );
-        cholesky(&inverse).map_err(|err| {
-            subject_failure(
-                subject,
-                EvaluationStage::LaplaceLogDeterminant,
-                SubjectErrorKind::NonPositiveDefiniteHessian,
-                format!("lower Cholesky factor of the inverse conditional Hessian: {err}"),
-                evaluation.iterations,
-                eta_hat.clone(),
-            )
-        })?
+        match factor {
+            GridFactor::LowerCholeskyOfInverse => cholesky(&inverse).map_err(|err| {
+                subject_failure(
+                    subject,
+                    EvaluationStage::LaplaceLogDeterminant,
+                    SubjectErrorKind::NonPositiveDefiniteHessian,
+                    format!("lower Cholesky factor of the inverse conditional Hessian: {err}"),
+                    evaluation.iterations,
+                    eta_hat.clone(),
+                )
+            })?,
+            GridFactor::InverseTransposeCholesky => inverse_transpose_of_lower(&lower_h),
+        }
     };
 
     let n = grid.nodes_per_dimension();
@@ -227,7 +232,7 @@ pub(crate) fn evaluate_subject_agq(
     let mut nodes = 0usize;
     for point in grid.points(std::sync::Arc::new(rule.clone())) {
         let node_eta: Vec<f64> = (0..q)
-            .map(|i| eta_hat[i] + (0..=i).map(|j| scale[i][j] * point.z[j]).sum::<f64>())
+            .map(|i| eta_hat[i] + (0..q).map(|j| scale[i][j] * point.z[j]).sum::<f64>())
             .collect();
         let node_nll = if point.x_norm_sq == 0.0 {
             // The grid centre is exactly `eta_hat` (every `z` is zero); the mode's own value.
@@ -305,6 +310,7 @@ pub(crate) fn evaluate_subject_mixture_agq(
     target_theta: Option<&[f64]>,
     grid: &QuadratureGrid,
     rule: &AgqRule,
+    factor: GridFactor,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let mut classes = Vec::with_capacity(mixture.classes.len());
     for (class, &weight) in mixture.classes.iter().zip(mixture.weights.values()) {
@@ -326,13 +332,19 @@ pub(crate) fn evaluate_subject_mixture_agq(
                     .or_else(|| class_cache.seed_for(&subject.subject).map(<[f64]>::to_vec))
             });
         let class_seed = class_seed.as_deref().or(seed);
-        let evaluation =
-            evaluate_subject_agq(&class_model, subject, policy, class_seed, grid, rule).map_err(
-                |mut failure| {
-                    failure.message = format!("mixture class {}: {}", class.id.0, failure.message);
-                    failure
-                },
-            )?;
+        let evaluation = evaluate_subject_agq(
+            &class_model,
+            subject,
+            policy,
+            class_seed,
+            grid,
+            rule,
+            factor,
+        )
+        .map_err(|mut failure| {
+            failure.message = format!("mixture class {}: {}", class.id.0, failure.message);
+            failure
+        })?;
         classes.push((class.id.clone(), weight, evaluation));
     }
     Ok(crate::combine_mixture_classes(classes))
@@ -378,7 +390,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&crate::MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
-    let Some(nodes) = approximation.quadrature_nodes() else {
+    let Some(spec) = approximation.agq_spec() else {
         policy.generic_ode_solver.tolerances.validate()?;
         return crate::evaluate_population_with_predicted_seed(
             model,
@@ -393,13 +405,16 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     eval_counts::bump_objective();
     reject_adaptive_quadrature_scope(model, policy, "evaluate_population_with_approximation")?;
     let grid = QuadratureGrid::plan(
-        nodes,
+        spec.nodes_per_dimension,
         model.eta_dimension(),
         policy.max_quadrature_points_per_subject,
     )?;
-    let rule = AgqRule::cached(nodes)?;
-    let mut declaration =
-        MarginalApproximationDeclaration::for_grid(&grid, policy.max_quadrature_points_per_subject);
+    let rule = AgqRule::cached(spec.nodes_per_dimension)?;
+    let mut declaration = MarginalApproximationDeclaration::for_grid(
+        &grid,
+        spec.grid_factor,
+        policy.max_quadrature_points_per_subject,
+    );
     let objective_name = declaration.objective_name.clone();
 
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
@@ -455,10 +470,19 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
                             target_theta,
                             &grid,
                             &rule,
+                            spec.grid_factor,
                         );
                     }
                 }
-                evaluate_subject_agq(model, subject, policy, seed.as_deref(), &grid, &rule)
+                evaluate_subject_agq(
+                    model,
+                    subject,
+                    policy,
+                    seed.as_deref(),
+                    &grid,
+                    &rule,
+                    spec.grid_factor,
+                )
             })
             .collect()
     };

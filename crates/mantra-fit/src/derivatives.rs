@@ -44,7 +44,7 @@ pub(crate) fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let (gradient, hessian) = if let Some(nodes) = approximation.quadrature_nodes() {
+    let (gradient, hessian) = if let Some(nodes) = approximation.agq_spec() {
         // The adaptive Gauss-Hermite gradient and observed Hessian of the same finite-`n` objective
         // (issue #252); named as such in their own `kind`, never as the Laplace operators.
         let agq = population_agq_nll_observed_hessian_cached(
@@ -121,7 +121,7 @@ pub(crate) fn full_gradient_sharing_jets(
 ) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
-    if let Some(nodes) = approximation.quadrature_nodes() {
+    if let Some(nodes) = approximation.agq_spec() {
         // Issue #252: the gradient of the adaptive Gauss-Hermite objective itself (class-marginalized
         // for a mixture), so the line search compares AGQ values against an AGQ gradient. Never a
         // Laplace gradient.
@@ -248,7 +248,7 @@ pub(crate) fn full_gradient_with_sensitivities(
 ) -> Result<(JointCoordinates, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
 
-    if let Some(nodes) = approximation.quadrature_nodes() {
+    if let Some(nodes) = approximation.agq_spec() {
         // Issue #252: the same exact mode sensitivity `d eta_hat / d theta` (the adaptive grid is
         // centred at the Laplace mode), from the adaptive closure's own evaluation.
         let closure = adaptive_closure(

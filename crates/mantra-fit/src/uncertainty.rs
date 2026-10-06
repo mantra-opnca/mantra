@@ -557,7 +557,10 @@ fn metric_kind(operator: MetricOperator) -> ExperimentalMetricKind {
 pub(crate) fn fit_marginal_approximation(fit: &FitResult) -> Result<MarginalApproximation> {
     match &fit.marginal_approximation {
         None => Ok(MarginalApproximation::LaplaceContinuous),
-        Some(declaration) => MarginalApproximation::from_nodes(declaration.nodes_per_dimension),
+        Some(declaration) => MarginalApproximation::from_spec(mantra_model::AgqSpec::new(
+            declaration.nodes_per_dimension,
+            declaration.grid_factor,
+        )),
     }
 }
 

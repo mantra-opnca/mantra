@@ -116,22 +116,69 @@ fn require_matching_fit_objective(
         return Ok(());
     };
     let requested = requested.resolve();
-    if requested.quadrature_nodes() == Some(declaration.nodes_per_dimension) {
+    let fitted_spec = model::AgqSpec::new(declaration.nodes_per_dimension, declaration.grid_factor);
+    if requested.agq_spec() == Some(fitted_spec) {
         return Ok(());
     }
+    let factor = if fitted_spec.grid_factor.is_default() {
+        String::new()
+    } else {
+        format!(", grid_factor: {}", fitted_spec.grid_factor.name())
+    };
     anyhow::bail!(
-        "{command}: this fit result optimized {} ({} nodes per dimension), but the request's \
+        "{command}: this fit result optimized {} ({}), but the request's \
          marginal_approximation is {}; declare `marginal_approximation = \
-         {{kind: adaptive_gauss_hermite_continuous, nodes_per_dimension: {}}}` so the surface \
-         explored is the objective that was fitted (issue #252)",
+         {{kind: adaptive_gauss_hermite_continuous, nodes_per_dimension: {}{factor}}}` so the \
+         surface explored is the objective that was fitted (issue #252)",
         declaration.objective_name,
-        declaration.nodes_per_dimension,
-        match requested.quadrature_nodes() {
-            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+        fitted_spec.label(),
+        match requested.agq_spec() {
+            Some(spec) => format!("AdaptiveGaussHermiteContinuous ({})", spec.label()),
             None => "LaplaceContinuous (not declared)".to_string(),
         },
         declaration.nodes_per_dimension
     );
+}
+
+/// `--agq-grid-factor`: which factor `A` with `A A^T = H^-1` scales the adaptive grid.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum GridFactorArg {
+    /// The lower Cholesky factor of `H^-1` (the default).
+    LowerCholeskyOfInverse,
+    /// `L_H^-T` with `H = L_H L_H^T` (the FeRx convention).
+    InverseTransposeCholesky,
+}
+
+impl From<GridFactorArg> for model::GridFactor {
+    fn from(arg: GridFactorArg) -> Self {
+        match arg {
+            GridFactorArg::LowerCholeskyOfInverse => Self::LowerCholeskyOfInverse,
+            GridFactorArg::InverseTransposeCholesky => Self::InverseTransposeCholesky,
+        }
+    }
+}
+
+/// The adaptive grid a `--agq-nodes` / `--agq-grid-factor` pair asks for. A factor without a
+/// multi-node grid has nothing to scale, so it is an error rather than silently ignored.
+fn agq_request(
+    nodes: Option<usize>,
+    factor: Option<GridFactorArg>,
+) -> Result<model::MarginalApproximation> {
+    let approximation = match nodes {
+        None => model::MarginalApproximation::LaplaceContinuous,
+        Some(nodes) => model::MarginalApproximation::from_spec(model::AgqSpec::new(
+            nodes,
+            factor.map(Into::into).unwrap_or_default(),
+        ))
+        .map_err(anyhow::Error::msg)?,
+    };
+    if factor.is_some() && approximation.agq_spec().is_none() {
+        anyhow::bail!(
+            "--agq-grid-factor needs --agq-nodes of at least 2: the one-node grid is the Laplace \
+             objective, whose only node is the mode, so there is no grid to orient"
+        );
+    }
+    Ok(approximation)
 }
 
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
@@ -148,6 +195,13 @@ struct MarginalApproximationArgs {
     /// Plain single-level subject random effects only.
     #[arg(long, value_name = "N")]
     agq_nodes: Option<usize>,
+    /// The factor `A` with `A A^T = H^-1` that scales the adaptive grid (default
+    /// `lower-cholesky-of-inverse`; `inverse-transpose-cholesky` is `L_H^-T`, the convention of
+    /// FeRx). A tensor grid is not rotation-invariant, so the two give different finite-`n` objectives;
+    /// compare objective values and likelihood-ratio statistics only at the same node count, factor
+    /// and random-effect order. Requires `--agq-nodes` of at least 2.
+    #[arg(long, value_enum, value_name = "FACTOR")]
+    agq_grid_factor: Option<GridFactorArg>,
     /// Refuse an adaptive grid larger than this many nodes per subject (default 100000). A refusal
     /// guard only: it never reduces the requested node count.
     #[arg(long, value_name = "N")]
@@ -156,12 +210,7 @@ struct MarginalApproximationArgs {
 
 impl MarginalApproximationArgs {
     fn approximation(&self) -> Result<model::MarginalApproximation> {
-        match self.agq_nodes {
-            None => Ok(model::MarginalApproximation::LaplaceContinuous),
-            Some(nodes) => {
-                model::MarginalApproximation::from_nodes(nodes).map_err(anyhow::Error::msg)
-            }
-        }
+        agq_request(self.agq_nodes, self.agq_grid_factor)
     }
 
     fn max_points(&self) -> usize {
@@ -582,6 +631,10 @@ enum Command {
         /// `ln(L_N / L_1)` beside each prediction (`N >= 2`).
         #[arg(long, value_name = "N")]
         agq_nodes: Option<usize>,
+        /// The grid factor of the measured grid (see `fit --agq-grid-factor`); the prediction
+        /// itself does not depend on it.
+        #[arg(long, value_enum, value_name = "FACTOR")]
+        agq_grid_factor: Option<GridFactorArg>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -3228,6 +3281,7 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             agq_nodes,
+            agq_grid_factor,
             threads,
             capture_failures,
             output,
@@ -3240,11 +3294,23 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
+            let measured = agq_nodes
+                .map(|nodes| {
+                    agq_request(Some(nodes), agq_grid_factor)?;
+                    Ok::<_, anyhow::Error>(model::AgqSpec::new(
+                        nodes,
+                        agq_grid_factor.map(Into::into).unwrap_or_default(),
+                    ))
+                })
+                .transpose()?;
+            if agq_nodes.is_none() && agq_grid_factor.is_some() {
+                anyhow::bail!("--agq-grid-factor needs --agq-nodes of at least 2");
+            }
             let report = geometry::laplace_adequacy::analyze_laplace_adequacy(
                 &plan,
                 &population,
                 &policy,
-                agq_nodes,
+                measured,
             )
             .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;

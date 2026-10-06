@@ -117,6 +117,7 @@ fn request(kind: InformationKind) -> GeometryRequest {
 fn agq_kind(nodes: usize) -> InformationKind {
     InformationKind::PopulationAgqNllObservedHessian {
         nodes_per_dimension: NonZeroUsize::new(nodes).unwrap(),
+        grid_factor: Default::default(),
     }
 }
 

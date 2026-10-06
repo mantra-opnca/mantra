@@ -620,3 +620,175 @@ fn identifiability_assesses_the_declared_adaptive_objective_at_an_agq_fit() {
         "the mismatch must name both node counts: {stderr}"
     );
 }
+
+/// `--agq-grid-factor` (the FeRx orientation `L_H^-T`) reaches the optimizer, is stated in the
+/// result's declaration and in the uncertainty report's objective, changes the fitted objective
+/// (a tensor grid is not rotation-invariant), and is refused where there is no grid to orient.
+#[test]
+fn the_grid_factor_flag_reaches_the_fit_the_declaration_and_the_uncertainty_report() {
+    let dir = scratch("grid-factor");
+    let (default, other) = (dir.join("default.json"), dir.join("other.json"));
+    assert!(fit(&["--agq-nodes", "3"], &default).status.success());
+    let run = fit(
+        &[
+            "--agq-nodes",
+            "3",
+            "--agq-grid-factor",
+            "inverse-transpose-cholesky",
+        ],
+        &other,
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let (default, other) = (json(&default), json(&other));
+    // The default's declaration is unchanged on the wire; the other factor is stated.
+    assert!(default["marginal_approximation"]
+        .get("grid_factor")
+        .is_none());
+    assert_eq!(
+        other["marginal_approximation"]["grid_factor"],
+        "inverse_transpose_cholesky"
+    );
+    assert!(other["marginal_approximation"]["scale"]
+        .as_str()
+        .unwrap()
+        .contains("L_H^-T"));
+    assert_ne!(
+        default["objective"], other["objective"],
+        "a different grid orientation is a different objective at a finite n"
+    );
+    // The uncertainty report is the other factor's observed Hessian and says so.
+    let metric = &other["uncertainty"]["provenance"]["metric"];
+    assert_eq!(metric["kind"], "observed_agq_hessian");
+    assert!(
+        metric["objective"]
+            .as_str()
+            .unwrap()
+            .contains("inverse_transpose_cholesky"),
+        "{metric}"
+    );
+    assert!(!default["uncertainty"]["provenance"]["metric"]["objective"]
+        .as_str()
+        .unwrap()
+        .contains("inverse_transpose_cholesky"));
+
+    // A factor without a multi-node grid has nothing to orient: refused, never ignored.
+    for extra in [
+        vec!["--agq-grid-factor", "inverse-transpose-cholesky"],
+        vec![
+            "--agq-nodes",
+            "1",
+            "--agq-grid-factor",
+            "inverse-transpose-cholesky",
+        ],
+    ] {
+        let run = fit(&extra, &dir.join("refused.json"));
+        assert!(!run.status.success(), "{extra:?}");
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            stderr.contains("--agq-grid-factor") && stderr.contains("--agq-nodes"),
+            "{stderr}"
+        );
+    }
+}
+
+/// An AGQ fit anchors an explore request only when the request declares the same grid, factor
+/// included: the surface of one orientation at the estimate of another is a different objective.
+#[test]
+fn explore_requires_the_fitted_grid_factor_as_well_as_the_node_count() {
+    let dir = scratch("explore-factor");
+    let fit_path = dir.join("agq.json");
+    let fitted = mantra(&[
+        "fit",
+        &format!("{EXPLORE_FIXTURES}/simple.model.json"),
+        &format!("{EXPLORE_FIXTURES}/simple.events.json"),
+        "--agq-nodes",
+        "3",
+        "--agq-grid-factor",
+        "inverse-transpose-cholesky",
+        "--no-uncertainty",
+        "--output",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let model = format!("{EXPLORE_FIXTURES}/simple.model.json");
+    let events = format!("{EXPLORE_FIXTURES}/simple.events.json");
+    let request = |name: &str, factor: Option<&str>| -> PathBuf {
+        let mut approximation = serde_json::json!({
+            "kind": "adaptive_gauss_hermite_continuous",
+            "nodes_per_dimension": 3
+        });
+        if let Some(factor) = factor {
+            approximation["grid_factor"] = factor.into();
+        }
+        let path = dir.join(name);
+        fs::write(
+            &path,
+            serde_json::json!({
+                "schema_version": "mantra.surface-exploration-request/v1alpha1",
+                "anchor": {"kind": "fit_report"},
+                "marginal_approximation": approximation,
+                "axes": [{"coordinate": "log_CL",
+                          "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+                "nuisance_treatment": {"kind": "held_at_anchor"},
+                "evaluands": [{"id": "nll", "kind": "adaptive_gauss_hermite_observed_nll"}],
+                "design": {"kind": "tensor_grid", "points_per_axis": 3},
+                "summaries": []
+            })
+            .to_string(),
+        )
+        .unwrap();
+        path
+    };
+    let run = |request: &Path| {
+        mantra(&[
+            "explore",
+            &model,
+            &events,
+            request.to_str().unwrap(),
+            "--fit-report",
+            fit_path.to_str().unwrap(),
+        ])
+    };
+    // Same node count, default factor: a different surface than the fitted one.
+    let wrong = run(&request("default-factor.json", None));
+    assert!(!wrong.status.success());
+    let stderr = String::from_utf8_lossy(&wrong.stderr);
+    assert!(
+        stderr.contains("grid factor inverse_transpose_cholesky") && stderr.contains("grid_factor"),
+        "the mismatch must name the factor: {stderr}"
+    );
+    // Declaring the fitted factor is accepted, and the surface says which orientation it scored.
+    let right = request("fitted-factor.json", Some("inverse_transpose_cholesky"));
+    let output = dir.join("explore.json");
+    let ok = mantra(&[
+        "explore",
+        &model,
+        &events,
+        right.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    let description = json(&output)["evaluands"][0]["description"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        description.contains("inverse_transpose_cholesky"),
+        "{description}"
+    );
+}

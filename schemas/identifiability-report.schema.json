@@ -570,6 +570,21 @@
       ],
       "type": "object"
     },
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
     "IdentifiabilityState": {
       "oneOf": [
         {
@@ -618,6 +633,10 @@
           "properties": {
             "population_agq_nll_observed_hessian": {
               "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor",
+                  "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
+                },
                 "nodes_per_dimension": {
                   "format": "uint",
                   "minimum": 1,
@@ -661,6 +680,9 @@
           "properties": {
             "population_mixture_agq_nll_observed_hessian": {
               "properties": {
+                "grid_factor": {
+                  "$ref": "#/$defs/GridFactor"
+                },
                 "nodes_per_dimension": {
                   "format": "uint",
                   "minimum": 1,

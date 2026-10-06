@@ -550,7 +550,9 @@ Smallest node count whose worst-subject error is below the tolerance and stays b
 The two value-ladder fixtures of `agq_evidence.json` (skewed, weakly identified; q = 1 with 8 subjects and q = 2 with 6), error against an unwindowed full-domain Simpson
 integral, n = 1..15. `efficiency` is nats removed per added node evaluation per subject.
 
-{md(['fixture', 'q', 'n', 'nodes per subject', 'worst error (nats)', '|total error|', 'efficiency (nats per node)'], ladder_rows)}
+{md(['fixture', 'q', 'n', 'nodes per subject', 'worst error (nats)', 'absolute total error', 'efficiency (nats per node)'], ladder_rows)}
+
+Convergence rate and the smallest `n` that meets each tolerance (and stays below it), per fixture:
 
 {md(['fixture', 'q', 'log-log slope (n >= 3)', 'smallest n < 0.1', '< 0.01', '< 0.001', '< 0.0001'], slope_rows)}
 

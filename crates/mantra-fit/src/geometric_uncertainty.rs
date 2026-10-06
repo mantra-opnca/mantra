@@ -268,7 +268,7 @@ impl<'a> PopulationMetricField<'a> {
         ridge: f64,
     ) -> Result<Self> {
         let approximation = approximation.resolve();
-        let kind = if approximation.quadrature_nodes().is_some() {
+        let kind = if approximation.agq_spec().is_some() {
             mantra_engine::reject_adaptive_quadrature_scope(
                 model,
                 policy,
@@ -512,7 +512,7 @@ impl<'a> PopulationMetricField<'a> {
             {
                 // The class-marginalized observed Hessian of the objective this field declares:
                 // the Laplace mixture's, or (issue #252) the class-marginalized adaptive one.
-                let closure = match self.approximation.quadrature_nodes() {
+                let closure = match self.approximation.agq_spec() {
                     Some(nodes) => mantra_information::population_mixture_agq_nll_closure_cached(
                         &candidate,
                         self.population,
@@ -552,7 +552,7 @@ impl<'a> PopulationMetricField<'a> {
                 dense
             }
             ExperimentalMetricKind::ObservedAgqHessian => {
-                let nodes = self.approximation.quadrature_nodes().ok_or_else(|| {
+                let nodes = self.approximation.agq_spec().ok_or_else(|| {
                     MantraError::Validation(
                         "ObservedAgqHessian needs a multi-node approximation".into(),
                     )
@@ -705,10 +705,13 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     fn approximation_label(&self) -> String {
-        match self.approximation.quadrature_nodes() {
+        match self.approximation.agq_spec() {
             Some(nodes) => format!(
-                "AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension, {} nodes per subject)",
-                nodes.pow(self.model.eta_dimension() as u32)
+                "AdaptiveGaussHermiteContinuous ({}, {} nodes per subject)",
+                nodes.label(),
+                nodes
+                    .nodes_per_dimension
+                    .pow(self.model.eta_dimension() as u32)
             ),
             None => "LaplaceContinuous".to_string(),
         }
@@ -717,7 +720,7 @@ impl<'a> PopulationMetricField<'a> {
     fn expected_metric_objective_label(&self) -> String {
         format!(
             "none: optimization-style metric evaluated around a {} fit",
-            match self.approximation.quadrature_nodes() {
+            match self.approximation.agq_spec() {
                 Some(_) => self.approximation_label(),
                 None => "LaplaceContinuous".to_string(),
             }
