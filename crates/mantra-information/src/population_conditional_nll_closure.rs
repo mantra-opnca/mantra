@@ -102,6 +102,11 @@ pub enum PopulationGradientKind {
     /// [`Self::PopulationMixtureLaplaceNllGradient`], gradient only — this backend never forms a
     /// Hessian (`crate::mixture_information`).
     PopulationMixtureLaplaceNllGradientViaImplicitAdjoint,
+    /// Exact gradient of the adaptive Gauss-Hermite population objective (issue #252): the same
+    /// finite-`n` tensor-grid approximation the value path evaluates, differentiated through the
+    /// conditional mode, the Hessian scale and every node's own derivatives
+    /// (`crate::agq_closure`). Never reported as a Laplace gradient.
+    PopulationAgqNllGradient,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata
@@ -515,7 +520,7 @@ pub struct SubjectJointBlocks {
 /// position; this selects which of those positions this closure keeps. Matches
 /// `theta_parameter_names`'s own free-label order exactly, so a `theta_gradient`/`theta_hessian`
 /// entry and its name always agree.
-fn free_theta_prefix_positions(model: &ExecutableModelPlan) -> Vec<usize> {
+pub(crate) fn free_theta_prefix_positions(model: &ExecutableModelPlan) -> Vec<usize> {
     let p_full = model.fixed_parameter_ids.len();
     let mut positions = model.free_fixed_indices();
     positions.extend(

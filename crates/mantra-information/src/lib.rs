@@ -2,6 +2,11 @@
 
 #![allow(clippy::type_complexity)]
 
+mod agq_closure;
+pub use agq_closure::{
+    population_agq_nll_gradient_cached, subject_agq_closure_cached, PopulationAgqGradient,
+    SubjectAgqClosure,
+};
 mod omega_cell_fold;
 mod third_order_jet_memo;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
