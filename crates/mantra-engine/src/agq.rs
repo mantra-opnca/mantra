@@ -17,10 +17,10 @@
 use crate::{
     classify_subject_error, conditional_nll, conditional_nll_gradient_hessian_internal, covariates,
     eval_counts, evaluate_subject_detailed_seeded, logdet_from_cholesky,
-    reject_group_level_random_effects, reject_iov_lumped,
-    reject_non_subject_residual_effect_bindings, reject_occasion_level_random_effects,
-    solve_cholesky, EvaluationStage, PopulationEvaluation, PopulationStatus, SubjectErrorKind,
-    SubjectEvaluation, SubjectFailure, SubjectModeCache, SubjectPartialState,
+    reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
+    reject_occasion_level_random_effects, solve_cholesky, EvaluationStage, PopulationEvaluation,
+    PopulationStatus, SubjectErrorKind, SubjectEvaluation, SubjectFailure, SubjectModeCache,
+    SubjectPartialState,
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
@@ -66,7 +66,6 @@ pub fn reject_adaptive_quadrature_scope(
     reject_occasion_level_random_effects(model, entry_point)?;
     reject_group_level_random_effects(model, entry_point)?;
     reject_non_subject_residual_effect_bindings(model, entry_point)?;
-    reject_iov_lumped(model, entry_point)?;
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: AdaptiveGaussHermiteContinuous does not support population_mixture \
@@ -81,11 +80,13 @@ pub fn reject_adaptive_quadrature_scope(
              not defined; issue #252)"
         )));
     }
-    if policy.unidentifiable_eta_policy != mantra_model::UnidentifiableEtaPolicy::Ignore {
+    if policy.unidentifiable_eta_policy == mantra_model::UnidentifiableEtaPolicy::ShrinkToPriorMean
+    {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point}: AdaptiveGaussHermiteContinuous requires unidentifiable_eta_policy = \
-             ignore (shrink_to_prior_mean projects onto a subspace and strict_error screens \
-             directions the grid does not model; issue #252)"
+            "{entry_point}: AdaptiveGaussHermiteContinuous does not support \
+             unidentifiable_eta_policy = shrink_to_prior_mean (it evaluates the Laplace \
+             log-determinant at a lifted, non-stationary point and the screening is piecewise in \
+             the parameters, so the grid has no defined derivative contract; issue #252)"
         )));
     }
     Ok(())

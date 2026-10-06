@@ -363,3 +363,34 @@ fn explore_rejects_an_agq_fit_result_by_name() {
         "{stderr}"
     );
 }
+
+#[test]
+fn iov_lumped_fits_under_the_adaptive_objective_and_says_so() {
+    let dir = scratch("iov-lumped");
+    let output = dir.join("iov.json");
+    let run = mantra(&[
+        "fit",
+        "fixtures/one_compartment_oral_iov_lumped.model.json",
+        "fixtures/one_compartment_oral_iov_lumped.events.json",
+        "--agq-nodes",
+        "3",
+        "--no-uncertainty",
+        "--max-iterations",
+        "3",
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+    let declaration = &result["marginal_approximation"];
+    assert_eq!(
+        declaration["objective_name"],
+        "AdaptiveGaussHermiteContinuous"
+    );
+    assert_eq!(declaration["random_effect_dimension"], 5);
+    assert_eq!(declaration["nodes_per_subject"], 243);
+}

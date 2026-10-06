@@ -462,7 +462,6 @@ fn unsupported_scopes_are_explicit_errors_never_one_node_fallbacks() {
     for fixture in [
         "one_compartment_oral_iov_formulation.model.json",
         "one_compartment_oral_bounded_iov.model.json",
-        "one_compartment_oral_iov_lumped.model.json",
         "one_compartment_iv_bolus_group_iov.model.json",
     ] {
         let bytes = std::fs::read(format!(

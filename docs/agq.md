@@ -74,9 +74,19 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
 
 Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects, `population_mixture`,
-held-zero variances, `iov_lumped`, a free `omega`/`sigma` leaf, `unidentifiable_eta_policy` other than `ignore`, a grid over the guard (the error reports
+held-zero variances, a free `omega` cell read (a `sigma` read is differentiated at every node), `unidentifiable_eta_policy = shrink_to_prior_mean` (its
+log-determinant is taken at a lifted, non-stationary point and the screening is piecewise in the parameters), a grid over the guard (the error reports
 the requested and permitted sizes), a non-positive-definite or damped anchor Hessian, and a non-finite node (a typed `quadrature_node` subject failure carrying the
 node's ordinal and coordinates, kept in the denominators).
+
+Accepted since the first release, each held to the plain path's gates (`crates/mantra-information/tests/agq_scope_lifts.rs`: one node is the
+Laplace closure, the gradient and Hessian match finite differences of the same finite-`n` objective, and the objective matches the independent reference):
+
+- `iov_lumped`: the grid runs over the flat, masked eta vector. The grid dimension is `max_groups` plus the other etas, so the node count grows as
+  `n^q` even for a subject that uses fewer occasions; the resource guard sees the real `q`.
+- a `sigma` leaf outside its own likelihood (issue #97): folded onto its residual coordinate inside the engine's joint derivatives, which the grid calls at every node.
+- `unidentifiable_eta_policy = strict_error`: the screening is a gate evaluated once before the mode search, so a subject with an unidentifiable random effect is a typed
+  `UnidentifiableRandomEffect` failure (kept in the denominators) in the value and in the gradient alike.
 
 ## Choosing `n`
 

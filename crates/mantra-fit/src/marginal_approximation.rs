@@ -42,7 +42,7 @@ pub(crate) fn validate_marginal_approximation(
     mantra_engine::reject_adaptive_quadrature_scope(initial, policy, spec.entry_point)?;
     if !initial.free_omega_cell_reads().is_empty() {
         return Err(MantraError::Unsupported(format!(
-            "{}: AdaptiveGaussHermiteContinuous does not yet differentiate through an omega/sigma \
+            "{}: AdaptiveGaussHermiteContinuous does not yet differentiate through an omega cell \
              leaf (issue #97's covariance fold is not wired through the node map; issue #252)",
             spec.entry_point
         )));
