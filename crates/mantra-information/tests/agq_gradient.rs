@@ -771,3 +771,244 @@ fn adaptive_curvature_phase_has_no_agq_analogue() {
         .to_string();
     assert!(error.contains("exact by definition"), "{error}");
 }
+
+// ---- gradient and Hessian against the independent reference's own finite differences ------------
+//
+// The reference (`mantra_reference::agq`) re-solves the conditional mode by finite-difference
+// Newton, builds its own grid and sums it itself; differentiating *its* objective by central
+// differences over the population parameters, re-solving the mode at every perturbed point, gives a
+// gradient and Hessian that share no algorithm with the production derivative path.
+
+use mantra_engine::conditional_nll;
+use mantra_reference::agq::{
+    frozen_grid_nll, reference_agq_grid, reference_agq_nll, ReferenceGrid, Variant,
+};
+
+fn reference_population_nll(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    nodes: usize,
+    variant: Variant,
+) -> f64 {
+    population
+        .subjects
+        .iter()
+        .map(|subject| {
+            let q = |eta: &[f64]| -> f64 {
+                conditional_nll(
+                    plan,
+                    subject,
+                    eta,
+                    mantra_model::GenericOdeSolverPolicy::default(),
+                )
+                .unwrap_or(f64::INFINITY)
+            };
+            reference_agq_nll(&q, &vec![0.0; plan.eta_dimension()], nodes, variant)
+                .expect("reference mode search converges")
+                .nll
+        })
+        .sum()
+}
+
+fn reference_fd_gradient(
+    base: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    nodes: usize,
+    variant: Variant,
+    h: f64,
+) -> Vec<f64> {
+    let theta = theta_of(base);
+    (0..theta.len())
+        .map(|i| {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[i] += h;
+            minus[i] -= h;
+            (reference_population_nll(&plan_at(base, &plus), population, nodes, variant)
+                - reference_population_nll(&plan_at(base, &minus), population, nodes, variant))
+                / (2.0 * h)
+        })
+        .collect()
+}
+
+#[test]
+fn production_gradient_matches_the_independent_reference_finite_differences() {
+    for (label, plan, population, tolerance) in [
+        (
+            "dense Omega, two endpoints",
+            two_effect_plan(),
+            two_effect_population(),
+            5e-4,
+        ),
+        (
+            "generic_ode, dense Omega",
+            ode_plan(),
+            ode_population(),
+            2e-3,
+        ),
+    ] {
+        for nodes in [3usize, 5] {
+            let production =
+                population_agq_nll_gradient_cached(&plan, &population, &policy(), nodes, None)
+                    .unwrap()
+                    .gradient
+                    .gradient
+                    .values;
+            let reference =
+                reference_fd_gradient(&plan, &population, nodes, Variant::Correct, 1e-3);
+            assert_gradient_matches(
+                &production,
+                &reference,
+                tolerance,
+                &format!("{label} n={nodes}"),
+            );
+        }
+    }
+}
+
+/// A production gradient with any of these errors would disagree with the correct reference;
+/// equivalently, each wrong reference's gradient is far from the production gradient. (A dropped
+/// constant has no gradient, so it is distinguished at the value level only.)
+#[test]
+fn wrong_references_have_gradients_far_from_production() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let nodes = 5;
+    let production = population_agq_nll_gradient_cached(&plan, &population, &policy(), nodes, None)
+        .unwrap()
+        .gradient
+        .gradient
+        .values;
+    for variant in [
+        Variant::OmitGaussianCorrection,
+        Variant::ScaleByHessian,
+        Variant::PruneByRawWeight(0.05),
+    ] {
+        let wrong = reference_fd_gradient(&plan, &population, nodes, variant, 1e-3);
+        let worst = production
+            .iter()
+            .zip(&wrong)
+            .map(|(p, w)| (p - w).abs() / w.abs().max(1.0))
+            .fold(0.0_f64, f64::max);
+        assert!(worst > 1e-2, "{variant:?}: worst relative gap {worst}");
+    }
+}
+
+/// Freezing the adaptive nodes at the base point (the grid, its weights and `1/2 ln|H|` held fixed
+/// while the parameters move) is a different function; its finite-difference gradient is far from
+/// the production gradient of the objective whose nodes do move.
+#[test]
+fn a_reference_with_frozen_nodes_has_a_gradient_far_from_production() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let nodes = 5;
+    let production = population_agq_nll_gradient_cached(&plan, &population, &policy(), nodes, None)
+        .unwrap()
+        .gradient
+        .gradient
+        .values;
+    let theta = theta_of(&plan);
+    // One frozen grid per subject at the base point.
+    let grids: Vec<(usize, ReferenceGrid)> = population
+        .subjects
+        .iter()
+        .enumerate()
+        .map(|(index, subject)| {
+            let q = |eta: &[f64]| -> f64 {
+                conditional_nll(
+                    &plan,
+                    subject,
+                    eta,
+                    mantra_model::GenericOdeSolverPolicy::default(),
+                )
+                .unwrap_or(f64::INFINITY)
+            };
+            (
+                index,
+                reference_agq_grid(&q, &vec![0.0; plan.eta_dimension()], nodes).unwrap(),
+            )
+        })
+        .collect();
+    let frozen_objective = |t: &[f64]| -> f64 {
+        let perturbed = plan_at(&plan, t);
+        grids
+            .iter()
+            .map(|(index, grid)| {
+                let subject = &population.subjects[*index];
+                let q = |eta: &[f64]| -> f64 {
+                    conditional_nll(
+                        &perturbed,
+                        subject,
+                        eta,
+                        mantra_model::GenericOdeSolverPolicy::default(),
+                    )
+                    .unwrap_or(f64::INFINITY)
+                };
+                frozen_grid_nll(grid, &q)
+            })
+            .sum()
+    };
+    let h = 1e-3;
+    let frozen: Vec<f64> = (0..theta.len())
+        .map(|i| {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[i] += h;
+            minus[i] -= h;
+            (frozen_objective(&plus) - frozen_objective(&minus)) / (2.0 * h)
+        })
+        .collect();
+    let worst = production
+        .iter()
+        .zip(&frozen)
+        .map(|(p, f)| (p - f).abs() / f.abs().max(1.0))
+        .fold(0.0_f64, f64::max);
+    assert!(
+        worst > 1e-2,
+        "the frozen-node gradient must be distinguishable from production (worst gap {worst})"
+    );
+}
+
+#[test]
+fn production_hessian_matches_the_independent_reference_second_differences() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let nodes = 5;
+    let production = agq_hessian(&plan, &population, nodes);
+    let theta = theta_of(&plan);
+    let h = 2e-3;
+    let value = |t: &[f64]| {
+        reference_population_nll(&plan_at(&plan, t), &population, nodes, Variant::Correct)
+    };
+    let centre = value(&theta);
+    let scale = production
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |m, v| m.max(v.abs()));
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    for &(i, j) in &[
+        (0usize, 0usize),
+        (0, 1),
+        (p, p),
+        (0, p),
+        (p + r, p + r),
+        (0, p + r),
+        (p + r, p + r + 1),
+    ] {
+        let at = |di: f64, dj: f64| {
+            let mut t = theta.clone();
+            t[i] += di;
+            t[j] += dj;
+            value(&t)
+        };
+        let reference = if i == j {
+            (at(h, 0.0) - 2.0 * centre + at(-h, 0.0)) / (h * h)
+        } else {
+            (at(h, h) - at(h, -h) - at(-h, h) + at(-h, -h)) / (4.0 * h * h)
+        };
+        assert!(
+            (production[i][j] - reference).abs() <= 5e-3 * scale.max(1.0),
+            "[{i}][{j}]: production {} vs reference second difference {reference}",
+            production[i][j]
+        );
+    }
+}

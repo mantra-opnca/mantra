@@ -555,6 +555,26 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Per-subject adequacy of the one-node Laplace approximation from the geometry of the
+    /// conditional posterior (issue #252): the first-order Shun-McCullagh correction built from the
+    /// third and fourth derivatives of the conditional objective at each subject's mode, in the
+    /// Hessian-whitened chart, with the value-only `LaplaceSecondOrderCorrectedContinuous`
+    /// objective. `--agq-nodes N` adds the measured adaptive-grid gain beside the prediction. A
+    /// diagnostic, not a bound and not a node-count selector.
+    LaplaceAdequacy {
+        model: PathBuf,
+        events: PathBuf,
+        /// Also evaluate an `N`-node adaptive Gauss-Hermite grid and report the measured
+        /// `ln(L_N / L_1)` beside each prediction (`N >= 2`).
+        #[arg(long, value_name = "N")]
+        agq_nodes: Option<usize>,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Local identifiability assessment of a model and event design (issue #61): classifies the
     /// directions of a *named* information operator as null, weak or informed from a versioned
     /// `mantra.identifiability-request/v1alpha1`, and never states an unqualified "identifiable".
@@ -1099,6 +1119,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<geometry::GeometryReport>(
                 geometry::GEOMETRY_REPORT_SCHEMA,
                 "MANTRA declared information geometry report",
+            )?,
+        ),
+        (
+            "laplace-adequacy-report.schema.json",
+            contract_schema::<geometry::laplace_adequacy::LaplaceAdequacyReport>(
+                geometry::laplace_adequacy::LAPLACE_ADEQUACY_REPORT_SCHEMA,
+                "MANTRA per-subject Laplace-adequacy report (issue #252)",
             )?,
         ),
         (
@@ -3165,6 +3192,31 @@ fn run(cli: Cli) -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
+        }
+        Command::LaplaceAdequacy {
+            model: source,
+            events,
+            agq_nodes,
+            threads,
+            capture_failures,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report = geometry::laplace_adequacy::analyze_laplace_adequacy(
+                &plan,
+                &population,
+                &policy,
+                agq_nodes,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
         }
         Command::Identifiability {
             model: source,

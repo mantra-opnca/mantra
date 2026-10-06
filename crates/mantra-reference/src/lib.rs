@@ -1,5 +1,6 @@
 //! Independent closed-form reference functions used only by validation.
 
+pub mod agq;
 pub mod diagnostics;
 pub mod distributions;
 pub mod generic_ode_transit;

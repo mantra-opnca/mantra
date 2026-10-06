@@ -1,0 +1,356 @@
+{
+  "$defs": {
+    "EvaluationStage": {
+      "oneOf": [
+        {
+          "enum": [
+            "identifiability_check",
+            "conditional_mode_search",
+            "final_hessian",
+            "laplace_log_determinant",
+            "predictions"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "quadrature_node",
+          "description": "One node of an adaptive Gauss-Hermite grid (issue #252). The failure's `partial_state`\ncarries the node's ordinal in `iteration` and its random-effect coordinates in `eta`.",
+          "type": "string"
+        }
+      ]
+    },
+    "LaplaceAdequacyTotals": {
+      "additionalProperties": false,
+      "description": "Totals over the evaluated subjects, with the measured grid beside them when requested.",
+      "properties": {
+        "corrected_objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "laplace_objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "measured": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasuredGrid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predicted_log_marginal_gain": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "evaluated_subjects",
+        "failed_subjects",
+        "laplace_objective",
+        "predicted_log_marginal_gain",
+        "corrected_objective"
+      ],
+      "type": "object"
+    },
+    "MeasuredGrid": {
+      "additionalProperties": false,
+      "description": "The adaptive grid the prediction is compared with.",
+      "properties": {
+        "agq_objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "grid_evaluated_subjects": {
+          "description": "Subjects both the prediction and the grid evaluated; every total above and here is over\nthe subjects each side evaluated, and the sets are reported rather than intersected away.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "measured_log_marginal_gain": {
+          "format": "double",
+          "type": "number"
+        },
+        "nodes_per_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nodes_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "nodes_per_dimension",
+        "nodes_per_subject",
+        "agq_objective",
+        "measured_log_marginal_gain",
+        "grid_evaluated_subjects"
+      ],
+      "type": "object"
+    },
+    "OdeSolverFailureKind": {
+      "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",
+      "enum": [
+        "singular_stage_matrix",
+        "minimum_step_size_reached",
+        "step_budget_exceeded",
+        "nonlinear_solver_diverged",
+        "other"
+      ],
+      "type": "string"
+    },
+    "SubjectErrorKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "unidentifiable_random_effect",
+            "non_positive_definite_hessian",
+            "numerical_divergence",
+            "line_search_failed",
+            "curvature_solve_failed",
+            "prediction_failed",
+            "unsupported",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `generic_ode` ODE solver itself failed (issue #137 phase 3) — distinct from\n`NumericalDivergence`, which covers the *outer* conditional-mode Newton search diverging.\n`kind` carries the specific diffsol-sourced (or MANTRA step-budget) failure family; see\n[`mantra_types::OdeSolverFailureKind`].",
+          "properties": {
+            "ode_solver_failure": {
+              "$ref": "#/$defs/OdeSolverFailureKind"
+            }
+          },
+          "required": [
+            "ode_solver_failure"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SubjectFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "error_kind": {
+          "$ref": "#/$defs/SubjectErrorKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "partial_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectPartialState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/EvaluationStage"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "stage",
+        "error_kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "SubjectLaplaceAdequacy": {
+      "additionalProperties": false,
+      "description": "One subject's adequacy entry.",
+      "properties": {
+        "converged": {
+          "description": "The conditional-mode search converged; the expansion is about this point.",
+          "type": "boolean"
+        },
+        "corrected_laplace_nll": {
+          "description": "`laplace_nll - delta`: the value-only `LaplaceSecondOrderCorrectedContinuous` term.",
+          "format": "double",
+          "type": "number"
+        },
+        "eta_hat": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "kurtosis_term": {
+          "description": "`-1/8` of the kurtosis contraction.",
+          "format": "double",
+          "type": "number"
+        },
+        "kurtosis_trace": {
+          "description": "`Q_ijkl S^ij S^kl`.",
+          "format": "double",
+          "type": "number"
+        },
+        "laplace_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "measured_log_marginal_gain": {
+          "description": "`ln(L_n / L_1)` from the adaptive grid, when one was requested.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predicted_log_marginal_gain": {
+          "description": "`delta`: predicted `ln(L_marginal / L_laplace)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "skewness_full": {
+          "description": "Squared norm of the whitened third-derivative tensor.",
+          "format": "double",
+          "type": "number"
+        },
+        "skewness_full_term": {
+          "format": "double",
+          "type": "number"
+        },
+        "skewness_trace": {
+          "description": "`|v|^2` of the whitened third-derivative trace.",
+          "format": "double",
+          "type": "number"
+        },
+        "skewness_trace_term": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "eta_hat",
+        "converged",
+        "laplace_nll",
+        "kurtosis_trace",
+        "skewness_trace",
+        "skewness_full",
+        "kurtosis_term",
+        "skewness_trace_term",
+        "skewness_full_term",
+        "predicted_log_marginal_gain",
+        "corrected_laplace_nll"
+      ],
+      "type": "object"
+    },
+    "SubjectPartialState": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iteration",
+        "eta"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.laplace-adequacy-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "chart": {
+      "type": "string"
+    },
+    "corrected_objective_name": {
+      "type": "string"
+    },
+    "expansion": {
+      "type": "string"
+    },
+    "failures": {
+      "description": "Subjects that failed evaluation; they stay in the denominators.",
+      "items": {
+        "$ref": "#/$defs/SubjectFailure"
+      },
+      "type": "array"
+    },
+    "interpretation": {
+      "type": "string"
+    },
+    "non_claims": {
+      "type": "string"
+    },
+    "objective_name": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.laplace-adequacy-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectLaplaceAdequacy"
+      },
+      "type": "array"
+    },
+    "tensor_source": {
+      "type": "string"
+    },
+    "totals": {
+      "$ref": "#/$defs/LaplaceAdequacyTotals"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective_name",
+    "corrected_objective_name",
+    "expansion",
+    "chart",
+    "tensor_source",
+    "interpretation",
+    "non_claims",
+    "subjects",
+    "failures",
+    "totals"
+  ],
+  "title": "MANTRA per-subject Laplace-adequacy report (issue #252)",
+  "type": "object"
+}

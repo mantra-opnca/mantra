@@ -1,6 +1,7 @@
 //! Derived geometry diagnostics for explicitly declared information operators.
 
 pub mod curvature;
+pub mod laplace_adequacy;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;

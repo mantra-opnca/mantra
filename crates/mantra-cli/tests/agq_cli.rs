@@ -229,3 +229,58 @@ fn laplace_only_commands_reject_an_agq_fit_result_by_name() {
         "the rejection must come from the AGQ guard and name it: {stderr}"
     );
 }
+
+#[test]
+fn laplace_adequacy_reports_the_prediction_beside_the_measured_grid_gain() {
+    let dir = scratch("adequacy");
+    let output = dir.join("adequacy.json");
+    let run = mantra(&[
+        "laplace-adequacy",
+        MODEL,
+        EVENTS,
+        "--agq-nodes",
+        "5",
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report = json(&output);
+    assert_eq!(
+        report["schema_version"],
+        "mantra.laplace-adequacy-report/v1alpha1"
+    );
+    assert_eq!(report["objective_name"], "LaplaceContinuous");
+    assert_eq!(
+        report["corrected_objective_name"],
+        "LaplaceSecondOrderCorrectedContinuous"
+    );
+    let subjects = report["subjects"].as_array().unwrap();
+    assert!(!subjects.is_empty());
+    for subject in subjects {
+        let predicted = subject["predicted_log_marginal_gain"].as_f64().unwrap();
+        let terms = subject["kurtosis_term"].as_f64().unwrap()
+            + subject["skewness_trace_term"].as_f64().unwrap()
+            + subject["skewness_full_term"].as_f64().unwrap();
+        assert!((predicted - terms).abs() < 1e-12 * predicted.abs().max(1.0));
+        assert!(subject["measured_log_marginal_gain"].is_number());
+        assert!(
+            (subject["corrected_laplace_nll"].as_f64().unwrap()
+                - (subject["laplace_nll"].as_f64().unwrap() - predicted))
+                .abs()
+                < 1e-12
+        );
+    }
+    let measured = &report["totals"]["measured"];
+    assert_eq!(measured["nodes_per_dimension"], 5);
+    assert!(report["non_claims"]
+        .as_str()
+        .unwrap()
+        .contains("value-only"));
+    // One node has no gain to measure over the Laplace term.
+    let run = mantra(&["laplace-adequacy", MODEL, EVENTS, "--agq-nodes", "1"]);
+    assert!(!run.status.success());
+}
