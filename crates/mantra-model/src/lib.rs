@@ -9,6 +9,7 @@ pub mod held;
 mod higher_order_dual;
 pub mod linalg;
 pub mod mbma;
+pub mod quadrature;
 pub mod routes;
 mod seeding;
 mod skew_normal;
@@ -22,6 +23,12 @@ pub use routes::{
     RouteOrigin, RouteTable, TransitExtravascularDeclaration, TransitRoutes,
 };
 pub use unit_check::UnitReport;
+
+pub use quadrature::{
+    AgqRule, GridPoint, GridPoints, MarginalApproximation, MarginalApproximationDeclaration,
+    OnlineLogSumExp, QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME,
+    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, LAPLACE_CONTINUOUS_NAME, MAX_NODES_PER_DIMENSION,
+};
 
 pub use distributions::hidden_markov::{
     HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenState, HiddenTarget,
@@ -22792,6 +22799,14 @@ pub fn default_retry_captured_subjects() -> bool {
     true
 }
 
+pub fn default_max_quadrature_points_per_subject() -> usize {
+    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT
+}
+
+fn is_default_max_quadrature_points_per_subject(value: &usize) -> bool {
+    *value == DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
@@ -22824,6 +22839,15 @@ pub struct RuntimePolicy {
     /// The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`].
     #[serde(default, skip_serializing_if = "RtrCurvature::is_default")]
     pub rtr_curvature: RtrCurvature,
+    /// Resource guard for an adaptive Gauss-Hermite request (issue #252): the largest `n^q` tensor
+    /// grid one subject may evaluate. It only accepts or refuses a requested analysis; it never
+    /// reduces the requested node count, which is part of the analysis request, not of runtime
+    /// policy.
+    #[serde(
+        default = "default_max_quadrature_points_per_subject",
+        skip_serializing_if = "is_default_max_quadrature_points_per_subject"
+    )]
+    pub max_quadrature_points_per_subject: usize,
     /// Set by `rtr`'s adaptive phase on a private copy of the policy; never part of a serialized
     /// policy. See [`LogDetHessianModel`].
     #[serde(skip)]
@@ -22854,6 +22878,7 @@ impl Default for RuntimePolicy {
             generic_ode_solver: GenericOdeSolverPolicy::default(),
             occasion_latent_treatment: OccasionLatentTreatmentMode::default(),
             rtr_curvature: RtrCurvature::default(),
+            max_quadrature_points_per_subject: default_max_quadrature_points_per_subject(),
             logdet_hessian: LogDetHessianModel::default(),
         }
     }
@@ -28749,6 +28774,7 @@ got {a1}"
             generic_ode_solver: GenericOdeSolverPolicy::default(),
             occasion_latent_treatment: OccasionLatentTreatmentMode::JointLaplace,
             rtr_curvature: RtrCurvature::Adaptive,
+            max_quadrature_points_per_subject: 1_000,
             logdet_hessian: LogDetHessianModel::Excluded,
         };
         assert_ne!(
@@ -28801,6 +28827,31 @@ got {a1}"
         // An old policy document without either key still loads as the default.
         let old: RuntimePolicy = serde_json::from_str(&default_json).unwrap();
         assert_eq!(old.rtr_curvature, RtrCurvature::Exact);
+    }
+
+    #[test]
+    fn quadrature_guard_is_omitted_when_default_and_round_trips_when_set() {
+        let default_json = serde_json::to_string(&RuntimePolicy::default()).unwrap();
+        assert!(
+            !default_json.contains("max_quadrature_points_per_subject"),
+            "a default policy must serialize exactly as before the guard existed: {default_json}"
+        );
+        let tight = RuntimePolicy {
+            max_quadrature_points_per_subject: 512,
+            ..RuntimePolicy::default()
+        };
+        let json = serde_json::to_string(&tight).unwrap();
+        assert!(
+            json.contains("\"max_quadrature_points_per_subject\":512"),
+            "{json}"
+        );
+        let back: RuntimePolicy = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.max_quadrature_points_per_subject, 512);
+        let old: RuntimePolicy = serde_json::from_str(&default_json).unwrap();
+        assert_eq!(
+            old.max_quadrature_points_per_subject,
+            DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT
+        );
     }
 
     #[test]
