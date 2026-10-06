@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "schema_version": "mantra.diagnostics-report/v1alpha2",
   "model_id": "nested-period-recovery-truth",
   "model_hash": "32ad1d8a37ca8a9db39a7a413b9ce533fa57241391be86b026276ca9067e56d9",
   "eta_shrinkage": [],

@@ -1,29 +1,29 @@
 {
   "exact_control": {
     "description": "Model linear in eta and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group-hub population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 1.8900436771218665e-12,
+    "max_abs_difference": 2.4726887204451486e-12,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.7621459846850485e-12,
-        "joint_laplace_nll": 87.21097482587487,
+        "difference": 1.7337242752546445e-12,
+        "joint_laplace_nll": 87.21097482587484,
         "omega": 0.2,
         "reference_nll": 87.21097482587311,
         "sigma_group": 0.15
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.8900436771218665e-12,
-        "joint_laplace_nll": 83.68209128702254,
+        "difference": 2.4726887204451486e-12,
+        "joint_laplace_nll": 83.68209128702313,
         "omega": 0.1,
         "reference_nll": 83.68209128702065,
         "sigma_group": 0.3
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 3.979039320256561e-13,
-        "joint_laplace_nll": 90.36838849313521,
+        "difference": 9.805489753489383e-13,
+        "joint_laplace_nll": 90.3683884931358,
         "omega": 0.3,
         "reference_nll": 90.36838849313482,
         "sigma_group": 0.05
@@ -34,12 +34,12 @@
     "converged": 2,
     "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
     "fit_group": {
-      "cl_median": 5.830621809585537,
-      "cl_relative_error": 0.16612436191710742,
-      "group_variance_median": 0.22625860500845824,
-      "group_variance_relative_error": 1.5139845000939804,
-      "subject_variance_median": 0.04302777904634019,
-      "subject_variance_relative_error": 0.07569447615850475
+      "cl_median": 5.830618983224717,
+      "cl_relative_error": 0.16612379664494342,
+      "group_variance_median": 0.22625869827149847,
+      "group_variance_relative_error": 1.513985536349983,
+      "subject_variance_median": 0.043028329605884055,
+      "subject_variance_relative_error": 0.07570824014710135
     },
     "fits": 2,
     "naive_control": {

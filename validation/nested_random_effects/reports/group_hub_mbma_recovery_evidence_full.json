@@ -1,29 +1,29 @@
 {
   "exact_control": {
     "description": "Model linear in eta and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group-hub population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 1.8900436771218665e-12,
+    "max_abs_difference": 2.4726887204451486e-12,
     "max_design_matrix_mismatch": 3.694822225952521e-13,
     "points": [
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.7621459846850485e-12,
-        "joint_laplace_nll": 87.21097482587487,
+        "difference": 1.7337242752546445e-12,
+        "joint_laplace_nll": 87.21097482587484,
         "omega": 0.2,
         "reference_nll": 87.21097482587311,
         "sigma_group": 0.15
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.8900436771218665e-12,
-        "joint_laplace_nll": 83.68209128702254,
+        "difference": 2.4726887204451486e-12,
+        "joint_laplace_nll": 83.68209128702313,
         "omega": 0.1,
         "reference_nll": 83.68209128702065,
         "sigma_group": 0.3
       },
       {
         "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 3.979039320256561e-13,
-        "joint_laplace_nll": 90.36838849313521,
+        "difference": 9.805489753489383e-13,
+        "joint_laplace_nll": 90.3683884931358,
         "omega": 0.3,
         "reference_nll": 90.36838849313482,
         "sigma_group": 0.05
@@ -34,12 +34,12 @@
     "converged": 6,
     "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
     "fit_group": {
-      "cl_median": 5.278006319677727,
-      "cl_relative_error": 0.05560126393554547,
-      "group_variance_median": 0.1355397104559799,
-      "group_variance_relative_error": 0.5059967828442212,
-      "subject_variance_median": 0.0457881745485242,
-      "subject_variance_relative_error": 0.14470436371310497
+      "cl_median": 5.27800156408928,
+      "cl_relative_error": 0.055600312817855976,
+      "group_variance_median": 0.13553978423235377,
+      "group_variance_relative_error": 0.5059976025817087,
+      "subject_variance_median": 0.0457883532070516,
+      "subject_variance_relative_error": 0.14470883017629002
     },
     "fits": 6,
     "naive_control": {
@@ -57,37 +57,37 @@
     "fits": [
       {
         "converged": false,
-        "final_gradient_norm": 4.385352005044449,
-        "ic50": 60.87343612784098,
-        "ic50_relative_error": 0.014557268797349702,
-        "kout": 0.36240976894250454,
-        "kout_relative_error": 0.03545648269287018,
+        "final_gradient_norm": 0.0006903010579496437,
+        "ic50": 60.8697695929906,
+        "ic50_relative_error": 0.014496159883176674,
+        "kout": 0.36246313488742277,
+        "kout_relative_error": 0.03560895682120797,
         "label": "fit-group (trial-nested, bounded at 10 iterations)",
-        "omega_r0_relative_error": 0.008928271342634372,
-        "omega_r0_variance": 0.02290356577607482,
-        "omega_trial_relative_error": -0.21285858816841655,
-        "omega_trial_variance": 0.0061959160222021855,
-        "r0": 98.7562402960546,
-        "r0_relative_error": -0.012437597039454004,
-        "sigma_add": 12.073924808438358,
-        "sigma_add_relative_error": 0.006160400703196493
+        "omega_r0_relative_error": 0.020040217941621474,
+        "omega_r0_variance": 0.023410846039913787,
+        "omega_trial_relative_error": -0.15378499971216278,
+        "omega_trial_variance": 0.007160798267121444,
+        "r0": 98.78021750045684,
+        "r0_relative_error": -0.012197824995431573,
+        "sigma_add": 12.08846654609857,
+        "sigma_add_relative_error": 0.007372212174880784
       },
       {
         "converged": false,
-        "final_gradient_norm": 2.9994801543631406,
-        "ic50": 61.427147103298715,
-        "ic50_relative_error": 0.023785785054978584,
-        "kout": 0.40346974010841596,
-        "kout_relative_error": 0.15277068602404567,
+        "final_gradient_norm": 2.868124090441813,
+        "ic50": 68.91847445554632,
+        "ic50_relative_error": 0.14864124092577194,
+        "kout": 0.5031478454552785,
+        "kout_relative_error": 0.4375652727293671,
         "label": "naive collapsed-trial control",
-        "omega_r0_relative_error": -0.0023841910959363872,
-        "omega_r0_variance": 0.022392839298944454,
+        "omega_r0_relative_error": 0.07004131466048799,
+        "omega_r0_variance": 0.025762239339307772,
         "omega_trial_relative_error": null,
         "omega_trial_variance": null,
-        "r0": 94.5817282692011,
-        "r0_relative_error": -0.05418271730798906,
-        "sigma_add": 12.302678391816762,
-        "sigma_add_relative_error": 0.025223199318063532
+        "r0": 97.188605705366,
+        "r0_relative_error": -0.02811394294633999,
+        "sigma_add": 13.173466017797475,
+        "sigma_add_relative_error": 0.09778883481645624
       }
     ],
     "truth": {
