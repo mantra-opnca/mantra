@@ -52,6 +52,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use crate::adaptive_closure::{adaptive_closure, ClosureNeeds};
 use crate::{CoordinateLayout, ParameterBlockKind};
 use mantra_data::SegmentedPopulation;
 #[cfg(test)]
@@ -59,11 +60,8 @@ use mantra_engine::solve_cholesky;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
-    population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    population_mixture_agq_nll_closure_cached,
-    population_mixture_agq_nll_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
 };
@@ -106,47 +104,26 @@ pub(crate) fn full_gradient_and_hessian(
     let candidate = apply_coordinates(model, base)?;
     if let Some(nodes) = approximation.quadrature_nodes() {
         // Issue #252: the exact gradient and observed Hessian of the adaptive Gauss-Hermite
-        // objective itself; the trust-region model is built from the same finite-`n` function it
-        // is accepted against.
-        if candidate.population_mixture.is_some() {
-            // The class-marginalized adaptive objective: each class integrated on its own grid,
-            // the finite-mixture identity unchanged, the fitted weight block included.
-            let closure = population_mixture_agq_nll_closure_cached(
-                &candidate,
-                population,
-                policy,
-                nodes,
-                mixture_cache,
-            )?;
-            record_unconverged_closure_subjects(&closure.unconverged_subjects);
-            record_failed_closure_subjects(&closure.hessian.failed_subjects);
-            if !base.weights().is_empty() && closure.weight.is_none() {
-                return Err(MantraError::Numerical(
-                    "full_gradient_and_hessian: JointCoordinates carries mixture weight \
-coordinates but the adaptive closure returned no weight block (issue #252)"
-                        .into(),
-                ));
-            }
-            return Ok(chart_gradient_and_hessian(
-                base.layout(),
-                &closure.gradient.gradient.values,
-                &closure.hessian.information.values,
-                closure.weight.as_ref(),
-            ));
-        }
-        let agq = population_agq_nll_observed_hessian_cached(
-            &candidate, population, policy, nodes, cache,
+        // objective itself (class-marginalized for a mixture, fitted weights included); the
+        // trust-region model is built from the same finite-`n` function it is accepted against.
+        let closure = adaptive_closure(
+            &candidate,
+            population,
+            policy,
+            nodes,
+            cache,
+            mixture_cache,
+            ClosureNeeds {
+                hessian: true,
+                weight_coordinates: base.weights().len(),
+                ..ClosureNeeds::default()
+            },
         )?;
-        record_unconverged_closure_subjects(&agq.unconverged_subjects);
-        record_failed_closure_subjects(&agq.failed_subjects);
-        let hessian = agq.hessian.ok_or_else(|| {
-            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
-        })?;
         return Ok(chart_gradient_and_hessian(
             base.layout(),
-            &agq.gradient.gradient.values,
-            &hessian.information.values,
-            None,
+            &closure.theta_gradient,
+            closure.hessian()?,
+            closure.weight.as_ref(),
         ));
     }
     // Issue #175: `w` (the `population_mixture` `MixtureWeights::Fit` simplex block) is always
@@ -260,54 +237,29 @@ fn full_gradient_and_hessian_with_sensitivities(
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
     if let Some(nodes) = approximation.quadrature_nodes() {
-        if candidate.population_mixture.is_some() {
-            let (closure, sensitivities, eta_hat) =
-                population_mixture_agq_nll_closure_with_sensitivities_cached(
-                    &candidate,
-                    population,
-                    policy,
-                    nodes,
-                    mixture_cache,
-                )?;
-            record_unconverged_closure_subjects(&closure.unconverged_subjects);
-            record_failed_closure_subjects(&closure.hessian.failed_subjects);
-            if !base.weights().is_empty() && closure.weight.is_none() {
-                return Err(MantraError::Numerical(
-                    "full_gradient_and_hessian_with_sensitivities: JointCoordinates carries \
-mixture weight coordinates but the adaptive closure returned no weight block (issue #252)"
-                        .into(),
-                ));
-            }
-            let (grad, hess) = chart_gradient_and_hessian(
-                base.layout(),
-                &closure.gradient.gradient.values,
-                &closure.hessian.information.values,
-                closure.weight.as_ref(),
-            );
-            return Ok((
-                grad,
-                hess,
-                SensitivityRecord::Mixture {
-                    sensitivities,
-                    eta_hat,
-                },
-            ));
-        }
-        let agq = population_agq_nll_observed_hessian_cached(
-            &candidate, population, policy, nodes, cache,
+        let closure = adaptive_closure(
+            &candidate,
+            population,
+            policy,
+            nodes,
+            cache,
+            mixture_cache,
+            ClosureNeeds {
+                hessian: true,
+                sensitivities: true,
+                weight_coordinates: base.weights().len(),
+            },
         )?;
-        record_unconverged_closure_subjects(&agq.unconverged_subjects);
-        record_failed_closure_subjects(&agq.failed_subjects);
-        let hessian = agq.hessian.ok_or_else(|| {
-            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
-        })?;
         let (grad, hess) = chart_gradient_and_hessian(
             base.layout(),
-            &agq.gradient.gradient.values,
-            &hessian.information.values,
-            None,
+            &closure.theta_gradient,
+            closure.hessian()?,
+            closure.weight.as_ref(),
         );
-        return Ok((grad, hess, SensitivityRecord::Single(agq.sensitivities)));
+        let record = closure.sensitivities.ok_or_else(|| {
+            MantraError::Numerical("the adaptive closure returned no sensitivities".into())
+        })?;
+        return Ok((grad, hess, record));
     }
     // Issue #175: same reasoning as `full_gradient_and_hessian`'s own `w` — always `0` unless
     // `base` was built with a nonempty `weights` block (only ever true on this mixture branch).

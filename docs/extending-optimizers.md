@@ -80,11 +80,12 @@ vanishes at the fit and the Laplace gradient there does not. Anything that hard-
 evaluation (a finite-difference metric fallback, a closing evaluation, a cache keyed on coordinates
 alone) is a silent objective mix; `CLOSURE_CACHE` is keyed on the approximation for this reason.
 
-A `population_mixture` plan takes the same entry points: the mixture branch of each dispatches to
-`population_mixture_agq_nll_closure_cached` (quadrature inside each class marginal, fitted-weight block
-included) and `crates/mantra-fit/tests/agq_mixture_fit.rs` is the stationarity gate for it. The branch is
-repeated in `derivatives.rs` and `rtr.rs` (with and without sensitivities) beside the Laplace mixture
-branches; a change to one must be made in all of them.
+The choice between the single-class and the class-marginalized adaptive closure (a `population_mixture`
+plan: quadrature inside each class marginal, fitted-weight block included) is made once, in
+`adaptive_closure.rs` (`adaptive_closure`, with `ClosureNeeds` saying whether the Hessian, the mode
+sensitivities and the weight coordinates are wanted). `derivatives.rs` and `rtr.rs` call it from their one
+adaptive branch each; do not branch on the plan shape again in an optimizer.
+`crates/mantra-fit/tests/agq_mixture_fit.rs` is the stationarity gate for the mixture case.
 
 ## Stopping and acceptance policy
 

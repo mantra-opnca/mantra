@@ -1,16 +1,15 @@
 //! The joint gradient of the population objective in the fit's chart, under either gradient
 //! backend, with the mode sensitivities the eta predictor seeds from.
 
+use crate::adaptive_closure::{adaptive_closure, ClosureNeeds};
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::{
-    population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
+    population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    population_mixture_agq_nll_closure_cached,
-    population_mixture_agq_nll_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
@@ -123,33 +122,22 @@ pub(crate) fn full_gradient_sharing_jets(
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
     if let Some(nodes) = approximation.quadrature_nodes() {
-        // Issue #252: the gradient of the adaptive Gauss-Hermite objective itself, so the line
-        // search compares AGQ values against an AGQ gradient. Never a Laplace gradient.
-        if candidate.population_mixture.is_some() {
-            // The class-marginalized adaptive objective, fitted weight block included.
-            let closure = population_mixture_agq_nll_closure_cached(
-                &candidate,
-                population,
-                policy,
-                nodes,
-                mixture_cache,
-            )?;
-            record_unconverged_closure_subjects(&closure.unconverged_subjects);
-            record_failed_closure_subjects(&closure.hessian.failed_subjects);
-            if !base.weights().is_empty() && closure.weight.is_none() {
-                return Err(MantraError::Numerical(
-                    "full_gradient: JointCoordinates carries mixture weight coordinates but the \
-adaptive closure returned no weight block (issue #252)"
-                        .into(),
-                ));
-            }
-            let weight = closure.weight.map(|w| w.gradient).unwrap_or_default();
-            return base.with_theta_order_blocks(&closure.gradient.gradient.values, weight);
-        }
-        let agq = population_agq_nll_gradient_cached(&candidate, population, policy, nodes, cache)?;
-        record_unconverged_closure_subjects(&agq.unconverged_subjects);
-        record_failed_closure_subjects(&agq.failed_subjects);
-        return base.with_theta_order_blocks(&agq.gradient.gradient.values, Vec::new());
+        // Issue #252: the gradient of the adaptive Gauss-Hermite objective itself (class-marginalized
+        // for a mixture), so the line search compares AGQ values against an AGQ gradient. Never a
+        // Laplace gradient.
+        let closure = adaptive_closure(
+            &candidate,
+            population,
+            policy,
+            nodes,
+            cache,
+            mixture_cache,
+            ClosureNeeds {
+                weight_coordinates: base.weights().len(),
+                ..ClosureNeeds::default()
+            },
+        )?;
+        return base.with_theta_order_blocks(&closure.theta_gradient, closure.weight_gradient());
     }
     // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) also support `ImplicitAdjoint` for a
     // `population_mixture` plan now (gradient-only, via `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`
@@ -262,41 +250,26 @@ pub(crate) fn full_gradient_with_sensitivities(
 
     if let Some(nodes) = approximation.quadrature_nodes() {
         // Issue #252: the same exact mode sensitivity `d eta_hat / d theta` (the adaptive grid is
-        // centred at the Laplace mode), from the AGQ gradient's own closure evaluation.
-        if candidate.population_mixture.is_some() {
-            let (closure, sensitivities, eta_hat) =
-                population_mixture_agq_nll_closure_with_sensitivities_cached(
-                    &candidate,
-                    population,
-                    policy,
-                    nodes,
-                    mixture_cache,
-                )?;
-            record_unconverged_closure_subjects(&closure.unconverged_subjects);
-            record_failed_closure_subjects(&closure.hessian.failed_subjects);
-            if !base.weights().is_empty() && closure.weight.is_none() {
-                return Err(MantraError::Numerical(
-                    "full_gradient_with_sensitivities: JointCoordinates carries mixture weight \
-coordinates but the adaptive closure returned no weight block (issue #252)"
-                        .into(),
-                ));
-            }
-            let weight = closure.weight.map(|w| w.gradient).unwrap_or_default();
-            return Ok((
-                base.with_theta_order_blocks(&closure.gradient.gradient.values, weight)?,
-                SensitivityRecord::Mixture {
-                    sensitivities,
-                    eta_hat,
-                },
-            ));
-        }
-        let agq = population_agq_nll_gradient_cached(&candidate, population, policy, nodes, cache)?;
-        record_unconverged_closure_subjects(&agq.unconverged_subjects);
-        record_failed_closure_subjects(&agq.failed_subjects);
-        return Ok((
-            base.with_theta_order_blocks(&agq.gradient.gradient.values, Vec::new())?,
-            SensitivityRecord::Single(agq.sensitivities),
-        ));
+        // centred at the Laplace mode), from the adaptive closure's own evaluation.
+        let closure = adaptive_closure(
+            &candidate,
+            population,
+            policy,
+            nodes,
+            cache,
+            mixture_cache,
+            ClosureNeeds {
+                sensitivities: true,
+                weight_coordinates: base.weights().len(),
+                ..ClosureNeeds::default()
+            },
+        )?;
+        let blocks =
+            base.with_theta_order_blocks(&closure.theta_gradient, closure.weight_gradient())?;
+        let record = closure.sensitivities.ok_or_else(|| {
+            MantraError::Numerical("the adaptive closure returned no sensitivities".into())
+        })?;
+        return Ok((blocks, record));
     }
 
     if candidate.population_mixture.is_some() {

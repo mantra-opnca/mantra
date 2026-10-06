@@ -3,6 +3,7 @@
 //! iteration with a block-diagonal metric.
 
 mod acceptance;
+mod adaptive_closure;
 mod bfgs;
 mod capabilities;
 mod catalog;
