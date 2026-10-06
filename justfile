@@ -58,6 +58,13 @@ agq-benchmark:
     cargo run -q --release -p mantra-fit --example agq_benchmark -- validation/agq/reports/agq_benchmark.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
+# Issue #252 follow-up: `mantra geometry` and `mantra identifiability` on the adaptive Gauss-Hermite objective (operator spectrum,
+# weak-direction and directional probes) against the true marginal integral by unwindowed Simpson; regenerates
+# validation/agq/consumers.md and its figure. On demand (about a minute), kept out of `just validation`.
+agq-consumers:
+    cargo run -q --release -p mantra-identifiability --example agq_consumer_evidence -- validation/agq/reports/agq_consumer_evidence.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_consumers.py .
+
 # Issue #252: MANTRA's AGQ ladder beside FeRx's `n_agq` ladder at the pinned commit, against the independent oracle, plus the grid-orientation check
 # that reproduces each tool's own errors in numpy. On demand like `ferx-fixed-point`: needs the nightly FeRx harness build (native nlopt).
 agq-ferx:

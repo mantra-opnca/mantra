@@ -7,7 +7,8 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::{
-    evaluate_population, simulate_subject_predictions, simulate_subject_with_group, Prediction,
+    evaluate_population_with_approximation, simulate_subject_predictions,
+    simulate_subject_with_group, Prediction,
 };
 use mantra_information::{
     information_decomposition, population_group_chain_laplace_nll_closure,
@@ -17,7 +18,9 @@ use mantra_information::{
     RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    ExecutableModelPlan, GenericOdeSolverPolicy, MarginalApproximation, ModelPackage, RuntimePolicy,
+};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -708,6 +711,19 @@ enum GeometryChart {
     Theta,
 }
 
+/// The marginal approximation the declared information kind differentiates: the probes and the
+/// baseline score exactly that objective, never the Laplace one beside an adaptive operator
+/// (issue #252).
+pub(crate) fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
+    match kind {
+        InformationKind::PopulationAgqNllObservedHessian {
+            nodes_per_dimension,
+        } => MarginalApproximation::from_nodes(nodes_per_dimension.get())
+            .unwrap_or(MarginalApproximation::LaplaceContinuous),
+        _ => MarginalApproximation::LaplaceContinuous,
+    }
+}
+
 fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
     use InformationKind::*;
     match kind {
@@ -723,14 +739,9 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
         | PopulationMixtureLaplaceNllObservedHessian => Ok(GeometryChart::Theta),
         OmegaExpectedInformationLogCholesky => Ok(GeometryChart::OmegaLogCholesky),
         ResidualExpectedInformationLogPositive => Ok(GeometryChart::ResidualLogPositive),
-        PopulationAgqNllObservedHessian { .. } => Err(MantraError::Unsupported(
-            "analyze_geometry does not yet consume PopulationAgqNllObservedHessian: its probes, \
-             contribution reports and objective comparisons evaluate LaplaceContinuous, so \
-             accepting an adaptive Gauss-Hermite kind here would silently mix two objectives \
-             (issue #252, stage 4 decides between consuming the selected objective consistently \
-             and this explicit rejection)"
-                .into(),
-        )),
+        // The adaptive observed Hessian lives on the same theta chart as the Laplace one; the
+        // probes below score the adaptive objective it differentiates (`objective_approximation`).
+        PopulationAgqNllObservedHessian { .. } => Ok(GeometryChart::Theta),
         VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(
             "analyze_geometry does not support VarianceComponentExpectedInformationLogCholesky \
              (its own chart is the occasion/group variance-component coordinates, not one this \
@@ -1103,7 +1114,7 @@ impl GeometryModeCache {
     }
 }
 
-/// The population `LaplaceContinuous` objective, occasion/group-aware (issue #81 axis 1 item C,
+/// The population objective (`LaplaceContinuous`, or the declared adaptive Gauss-Hermite one on a plain plan, issue #252), occasion/group-aware (issue #81 axis 1 item C,
 /// phase C-xiv): dispatches to each family's own already-validated population closure and
 /// extracts `.objective`, mirroring `information_decomposition`'s own dispatch. Single-tier
 /// group-only plans route through `group_population_closure` rather than `group_chain_
@@ -1129,6 +1140,7 @@ fn family_aware_population_objective(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     logdet_step: f64,
     mode_cache: &mut GeometryModeCache,
 ) -> Result<f64> {
@@ -1209,7 +1221,18 @@ fn family_aware_population_objective(
             closure.record_modes(cache);
             Ok(closure.objective)
         }
-        (false, false) => evaluate_population(model, population, policy)?.objective_value(),
+        // The plain subject-level plan scores the declared marginal approximation (issue #252): the
+        // same objective the information operator of this request differentiates. The occasion and
+        // group families have their own joint Laplace objectives and never reach an adaptive kind.
+        (false, false) => evaluate_population_with_approximation(
+            model,
+            population,
+            policy,
+            approximation,
+            None,
+            None,
+        )?
+        .objective_value(),
     }
 }
 
@@ -1224,6 +1247,7 @@ fn probe_branch(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     logdet_step: f64,
     chart: GeometryChart,
     labels: &[String],
@@ -1247,6 +1271,7 @@ fn probe_branch(
         model,
         population,
         policy,
+        approximation,
         logdet_step,
         chart,
         labels,
@@ -1266,6 +1291,7 @@ fn branch_at_coordinates(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     logdet_step: f64,
     chart: GeometryChart,
     labels: &[String],
@@ -1277,6 +1303,7 @@ fn branch_at_coordinates(
             &updated,
             population,
             policy,
+            approximation,
             logdet_step,
             mode_cache,
         )?;
@@ -1357,6 +1384,7 @@ fn build_probe(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     logdet_step: f64,
     chart: GeometryChart,
     labels: &[String],
@@ -1376,6 +1404,7 @@ fn build_probe(
             model,
             population,
             policy,
+            approximation,
             logdet_step,
             chart,
             labels,
@@ -1577,10 +1606,12 @@ pub fn analyze_geometry(
     // Issue #81 axis 1: one cache for the whole run (see `GeometryModeCache::for_model`'s own doc
     // comment for why a chart perturbation never invalidates the variant chosen here).
     let mut mode_cache = GeometryModeCache::for_model(&model);
+    let approximation = objective_approximation(request.information_kind);
     let baseline_objective = family_aware_population_objective(
         &model,
         population,
         policy,
+        approximation,
         request.finite_difference_step,
         &mut mode_cache,
     )?;
@@ -1601,6 +1632,7 @@ pub fn analyze_geometry(
             &model,
             population,
             policy,
+            approximation,
             request.finite_difference_step,
             chart,
             &information.parameters,
@@ -1642,6 +1674,7 @@ pub fn analyze_geometry(
             &model,
             population,
             policy,
+            approximation,
             request.finite_difference_step,
             chart,
             &information.parameters,
@@ -1728,6 +1761,16 @@ pub fn analyze_geometry(
         }
     };
     let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
+        if let Some(nodes) = approximation.quadrature_nodes() {
+            // The STOP-gradient closure differentiates the Laplace objective with the empirical
+            // Bayes estimates held fixed; it has no adaptive Gauss-Hermite counterpart, and a
+            // Laplace STOP-gradient beside an adaptive information operator would mix objectives.
+            return Err(MantraError::Unsupported(format!(
+                "ebe_sensitivity_diagnostic is not supported with PopulationAgqNllObservedHessian \
+                 ({nodes} nodes per dimension): the STOP-gradient it contracts is the \
+                 LaplaceContinuous one (issue #252)"
+            )));
+        }
         if occasion_group_aware {
             // `population_laplace_nll_implicit_adjoint_gradient` is the eta-only STOP-gradient
             // closure with no occasion/group-aware sibling built this phase — an explicit,
@@ -1895,7 +1938,12 @@ pub fn analyze_geometry(
             engine: "mantra".into(),
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
-            objective: Some("LaplaceContinuous".into()),
+            objective: Some(match approximation.quadrature_nodes() {
+                Some(nodes) => {
+                    format!("AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension)")
+                }
+                None => "LaplaceContinuous".to_string(),
+            }),
             information_kind: Some(information_kind_label(information.kind)),
             coordinate_chart: information.chart.clone(),
             deterministic: policy.deterministic,
@@ -2285,9 +2333,15 @@ mod tests {
         let GeometryModeCache::Group(_) = &cache else {
             panic!("expected a single-tier Group cache for this fixture");
         };
-        let cold_objective =
-            family_aware_population_objective(&model, &population, &policy, 1e-4, &mut cache)
-                .unwrap();
+        let cold_objective = family_aware_population_objective(
+            &model,
+            &population,
+            &policy,
+            MarginalApproximation::LaplaceContinuous,
+            1e-4,
+            &mut cache,
+        )
+        .unwrap();
         let GeometryModeCache::Group(group_cache) = &cache else {
             unreachable!()
         };
@@ -2296,9 +2350,15 @@ mod tests {
             "record_modes should have populated the cache after a successful evaluation"
         );
 
-        let warm_objective =
-            family_aware_population_objective(&model, &population, &policy, 1e-4, &mut cache)
-                .unwrap();
+        let warm_objective = family_aware_population_objective(
+            &model,
+            &population,
+            &policy,
+            MarginalApproximation::LaplaceContinuous,
+            1e-4,
+            &mut cache,
+        )
+        .unwrap();
         assert!(
             (cold_objective - warm_objective).abs() < 1e-9,
             "cold={cold_objective} warm={warm_objective}"
@@ -3095,7 +3155,15 @@ mod tests {
         let mut cache = GeometryModeCache::for_model(&model);
         let policy = RuntimePolicy::default();
         let objective_at = |plan: &ExecutableModelPlan, cache: &mut GeometryModeCache| {
-            family_aware_population_objective(plan, &population, &policy, 1e-4, cache).unwrap()
+            family_aware_population_objective(
+                plan,
+                &population,
+                &policy,
+                MarginalApproximation::LaplaceContinuous,
+                1e-4,
+                cache,
+            )
+            .unwrap()
         };
         let before = objective_at(&model, &mut cache);
         let mut moved = baseline.clone();

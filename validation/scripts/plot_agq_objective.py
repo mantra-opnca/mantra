@@ -480,14 +480,17 @@ Laplace fit at the same iteration count, and `n = 9` about 5 times.
 ## Scope and non-claims
 
 Plain single-level subject random effects only. These are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random
-effects; `population_mixture`; held-zero random-effect variances; `iov_lumped`; a free `omega`/`sigma` leaf; `unidentifiable_eta_policy` other than `ignore`;
+effects; `population_mixture`; held-zero random-effect variances; a free `omega` cell read; `unidentifiable_eta_policy = shrink_to_prior_mean`;
 a grid over the declared guard (the error reports the requested and permitted sizes); a non-positive-definite or damped anchor Hessian; a non-finite node (a typed
 `quadrature_node` subject failure carrying the node's ordinal and coordinates, kept in the denominators); the implicit-adjoint gradient backend and
 `rtr_curvature = adaptive`; and `joint-simultaneous`. The `fit-occasion`, `fit-group`, `fit-group-occasion` and group-chain fitters reject a multi-node request by name.
-`mantra identifiability`, `explore` and `explore-sensitivity` reject an AGQ fit result by name (they read `LaplaceContinuous` quantities); `mantra uncertainty`
-and `mantra sir` consume the fit's own declared objective. This is not SAEM, importance sampling, Bayesian sampling, sparse-grid or quasi-Monte Carlo
+`iov_lumped`, a `sigma` leaf and `unidentifiable_eta_policy = strict_error` are integrated (`crates/mantra-information/tests/agq_scope_lifts.rs`).
+`mantra explore` and `mantra identifiability` consume the objective their request declares (a fit result of the adaptive objective may anchor only a request that
+declares its node count; [`../explore/agq.md`](../explore/agq.md), [`consumers.md`](consumers.md)), `mantra geometry` scores its probes by the adaptive objective
+of its information kind (curvature of an observed Hessian stays rejected by name), `mantra explore-sensitivity` accepts the fit and records its objective, and
+`mantra uncertainty` and `mantra sir` consume the fit's own declared objective. This is not SAEM, importance sampling, Bayesian sampling, sparse-grid or quasi-Monte Carlo
 integration, automatic node selection, or any NONMEM/FOCEI compatibility claim. The R bindings have no fit function; `mantra_uncertainty` and `mantra_sir`
-inherit the rejection and the consumption above because they delegate to the same Rust entry points.
+inherit the consumption above because they delegate to the same Rust entry points.
 
 ## Reproduce
 
@@ -496,6 +499,7 @@ just agq-evidence      # agq_evidence.json (~2 min) + figures + this README
 just agq-calibration   # agq_calibration.json ({cal['replicates']} replicates x 2 scenarios x 3 objectives)
 just agq-benchmark     # agq_benchmark.json (~70 s)
 just agq-ferx          # FeRx n_agq ladder, oracle and grid-orientation check (needs the FeRx harness; on demand like ferx-fixed-point)
+just agq-consumers     # geometry and identifiability on the adaptive objective, against the true integral (~1 min; writes consumers.md)
 ```
 
 The unit and integration tests that gate every commit (`just check`): `crates/mantra-model/src/quadrature.rs` (rule, grid, log-sum-exp),

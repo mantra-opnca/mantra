@@ -4,6 +4,7 @@
 //! no scientific choice here is read from a runtime policy, and nothing is defaulted silently
 //! except the documented threshold terms.
 
+use mantra_model::MarginalApproximation;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,13 @@ pub struct IdentifiabilityRequest {
     /// the probe is not run, and the report says so: a local rank result alone cannot exclude it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambiguity_probe: Option<AmbiguityProbeSpec>,
+    /// The marginal objective of a post-fit assessment of an adaptive Gauss-Hermite fit (issue
+    /// #252). Absent is `LaplaceContinuous`. The `adaptive_gauss_hermite_observed_hessian`
+    /// operator needs it (and `laplace_observed_hessian` rejects it), and the post-fit directional
+    /// probes score this objective, so an assessment of one objective cannot be mistaken for
+    /// another's. It is meaningful only in `post_fit` mode.
+    #[serde(default, skip_serializing_if = "MarginalApproximation::is_default")]
+    pub marginal_approximation: MarginalApproximation,
 }
 
 fn default_entanglement_threshold() -> f64 {
@@ -100,6 +108,10 @@ pub enum OperatorSpec {
     /// marginal (Schur-complement) information for the fixed effects: it treats the other
     /// coordinates as known, and the report says so.
     LaplaceObservedHessian { block: HessianBlock },
+    /// Post-fit: the exact observed Hessian of the `AdaptiveGaussHermiteContinuous` objective the
+    /// request's `marginal_approximation` declares (`PopulationAgqNllObservedHessian`), with the
+    /// same block choices and the same caveat as `laplace_observed_hessian`.
+    AdaptiveGaussHermiteObservedHessian { block: HessianBlock },
     /// Post-fit: the conditional Gauss-Newton matrix at the per-subject conditional modes.
     ConditionalGaussNewton,
     /// Post-fit: the subject score outer product (`SubjectScoreOuterProduct`).
@@ -313,6 +325,48 @@ pub struct TimeWindow {
 }
 
 impl IdentifiabilityRequest {
+    /// The operator and the declared objective must name the same surface (issue #252): an error
+    /// naming both, never a relabelled operator.
+    fn validate_objective_pairing(&self) -> Result<()> {
+        let nodes = self.marginal_approximation.resolve().quadrature_nodes();
+        let declared = match nodes {
+            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+            None => "LaplaceContinuous".to_string(),
+        };
+        match (&self.operator, nodes) {
+            (OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. }, None) => {
+                return Err(MantraError::Validation(format!(
+                    "the adaptive_gauss_hermite_observed_hessian operator needs \
+                     marginal_approximation = adaptive_gauss_hermite_continuous with more than \
+                     one node per dimension (the request declares {declared}; one node resolves \
+                     to LaplaceContinuous)"
+                )))
+            }
+            (OperatorSpec::LaplaceObservedHessian { .. }, Some(_)) => {
+                return Err(MantraError::Validation(format!(
+                    "the laplace_observed_hessian operator is the Laplace Hessian, but the \
+                     request's marginal_approximation is {declared}: use \
+                     adaptive_gauss_hermite_observed_hessian"
+                )))
+            }
+            (OperatorSpec::ScoreOuterProduct, Some(_)) => {
+                return Err(MantraError::Validation(format!(
+                    "the score_outer_product operator sums the subjects' LaplaceContinuous scores; \
+                     it has no adaptive Gauss-Hermite counterpart, and the request's \
+                     marginal_approximation is {declared}"
+                )))
+            }
+            _ => {}
+        }
+        if nodes.is_some() && self.mode != AssessmentMode::PostFit {
+            return Err(MantraError::Validation(format!(
+                "marginal_approximation {declared} is the objective of a fitted point: it belongs \
+                 to mode post_fit (a pre-fit design assessment evaluates no marginal objective)"
+            )));
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.schema_version != IDENTIFIABILITY_REQUEST_SCHEMA {
             return Err(MantraError::Validation(format!(
@@ -320,6 +374,7 @@ impl IdentifiabilityRequest {
                 self.schema_version
             )));
         }
+        self.validate_objective_pairing()?;
         for (name, threshold) in [
             ("null", &self.thresholds.null),
             ("weak", &self.thresholds.weak),

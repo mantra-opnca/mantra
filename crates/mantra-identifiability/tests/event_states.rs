@@ -115,6 +115,7 @@ fn a_censored_record_is_refused_unless_the_approximation_is_declared() {
     let accepted = spectrum_of(
         &censored,
         &IdentifiabilityRequest {
+            marginal_approximation: Default::default(),
             censoring: CensoringTreatment::TreatAsObservedDesignApproximation,
             ..request(OperatorSpec::EtaZeroExpectedFim)
         },
@@ -145,6 +146,7 @@ fn a_pre_fit_request_with_a_fitted_point_or_the_reverse_is_an_error() {
     .unwrap_err();
     assert!(error.to_string().contains("post_fit"), "{error}");
     let post = IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         mode: AssessmentMode::PostFit,
         ..request(OperatorSpec::EtaZeroExpectedFim)
     };

@@ -41,6 +41,7 @@ fn case() -> Case {
 
 fn post_fit_request(block: HessianBlock) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         schema_version: IDENTIFIABILITY_REQUEST_SCHEMA.into(),
         mode: AssessmentMode::PostFit,
         operator: OperatorSpec::LaplaceObservedHessian { block },

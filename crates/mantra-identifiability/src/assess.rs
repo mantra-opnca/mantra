@@ -11,7 +11,9 @@ use mantra_information::{
     InformationDecomposition, InformationKind, InformationMatrix, MonteCarloInformationConfig,
     RecordInformationContribution,
 };
-use mantra_model::{ExecutableModelPlan, ExpectedInformationSupport, RuntimePolicy};
+use mantra_model::{
+    ExecutableModelPlan, ExpectedInformationSupport, MarginalApproximation, RuntimePolicy,
+};
 use mantra_types::{Diagnostic, MantraError, Result, Status, SubjectId};
 
 use crate::classify::{analyze_matrix, MatrixAnalysis, StochasticInput};
@@ -225,13 +227,15 @@ fn require_pre_fit_operator(request: &IdentifiabilityRequest) -> Result<()> {
         && matches!(
             request.operator,
             OperatorSpec::LaplaceObservedHessian { .. }
+                | OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. }
                 | OperatorSpec::ConditionalGaussNewton
                 | OperatorSpec::ScoreOuterProduct
         )
     {
         return Err(MantraError::Validation(
-            "laplace_observed_hessian, conditional_gauss_newton and score_outer_product are \
-             realized-data operators; they belong to mode post_fit"
+            "laplace_observed_hessian, adaptive_gauss_hermite_observed_hessian, \
+             conditional_gauss_newton and score_outer_product are realized-data operators; they \
+             belong to mode post_fit"
                 .into(),
         ));
     }
@@ -346,7 +350,13 @@ fn assess_point(
         .collect();
     point.record_counts = record_counts(population);
 
-    let evaluated = match evaluate_operator(&request.operator, &plan, population, policy) {
+    let evaluated = match evaluate_operator(
+        &request.operator,
+        request.marginal_approximation,
+        &plan,
+        population,
+        policy,
+    ) {
         Ok(evaluated) => evaluated,
         Err(error) => {
             let unsupported = matches!(error, MantraError::Unsupported(_));
@@ -515,12 +525,14 @@ fn psd_by_construction(kind: InformationKind) -> bool {
         InformationKind::PopulationObservedHessian
             | InformationKind::PopulationConditionalNllObservedHessian
             | InformationKind::PopulationLaplaceNllObservedHessian
+            | InformationKind::PopulationAgqNllObservedHessian { .. }
             | InformationKind::PopulationMixtureLaplaceNllObservedHessian
     )
 }
 
 fn evaluate_operator(
     operator: &OperatorSpec,
+    approximation: MarginalApproximation,
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -584,32 +596,63 @@ fn evaluate_operator(
         }
         OperatorSpec::ConditionalGaussNewton => dispatch(InformationKind::ConditionalGaussNewton),
         OperatorSpec::ScoreOuterProduct => dispatch(InformationKind::SubjectScoreOuterProduct),
-        OperatorSpec::LaplaceObservedHessian { block } => {
-            let mut evaluated = dispatch(InformationKind::PopulationLaplaceNllObservedHessian)?;
-            if *block == HessianBlock::FixedEffectBlock {
-                let p = plan.free_fixed_parameter_ids().len();
-                let info = &mut evaluated.information;
-                if info.parameters.len() < p {
-                    return Err(MantraError::Numerical(
-                        "the observed Hessian has fewer coordinates than free fixed effects".into(),
-                    ));
-                }
-                info.parameters.truncate(p);
-                info.values = info
-                    .values
-                    .iter()
-                    .take(p)
-                    .map(|row| row[..p].to_vec())
-                    .collect();
-                info.expectation.push_str(
-                    "; restricted to the fixed-effect principal block, which treats the \
-                     residual and covariance coordinates as known (it is not the marginal \
-                     Schur-complement information)",
-                );
-            }
-            Ok(evaluated)
+        OperatorSpec::LaplaceObservedHessian { block } => restrict_hessian_block(
+            dispatch(InformationKind::PopulationLaplaceNllObservedHessian)?,
+            *block,
+            plan,
+        ),
+        OperatorSpec::AdaptiveGaussHermiteObservedHessian { block } => {
+            let nodes = approximation
+                .resolve()
+                .quadrature_nodes()
+                .and_then(std::num::NonZeroUsize::new)
+                .ok_or_else(|| {
+                    MantraError::Validation(
+                        "adaptive_gauss_hermite_observed_hessian needs a multi-node \
+                         marginal_approximation"
+                            .into(),
+                    )
+                })?;
+            restrict_hessian_block(
+                dispatch(InformationKind::PopulationAgqNllObservedHessian {
+                    nodes_per_dimension: nodes,
+                })?,
+                *block,
+                plan,
+            )
         }
     }
+}
+
+/// `FixedEffectBlock` keeps the principal submatrix on the free fixed effects; `FullTheta` is the
+/// operator as evaluated. The caveat is appended to the operator's own expectation statement.
+fn restrict_hessian_block(
+    mut evaluated: Evaluated,
+    block: HessianBlock,
+    plan: &ExecutableModelPlan,
+) -> Result<Evaluated> {
+    if block == HessianBlock::FixedEffectBlock {
+        let p = plan.free_fixed_parameter_ids().len();
+        let info = &mut evaluated.information;
+        if info.parameters.len() < p {
+            return Err(MantraError::Numerical(
+                "the observed Hessian has fewer coordinates than free fixed effects".into(),
+            ));
+        }
+        info.parameters.truncate(p);
+        info.values = info
+            .values
+            .iter()
+            .take(p)
+            .map(|row| row[..p].to_vec())
+            .collect();
+        info.expectation.push_str(
+            "; restricted to the fixed-effect principal block, which treats the \
+             residual and covariance coordinates as known (it is not the marginal \
+             Schur-complement information)",
+        );
+    }
+    Ok(evaluated)
 }
 
 fn endpoint_support(plan: &ExecutableModelPlan) -> Vec<EndpointSupport> {
@@ -943,6 +986,17 @@ fn placeholder_declaration(
         OperatorSpec::LaplaceObservedHessian { .. } => {
             InformationKind::PopulationLaplaceNllObservedHessian
         }
+        OperatorSpec::AdaptiveGaussHermiteObservedHessian { .. } => request
+            .marginal_approximation
+            .resolve()
+            .quadrature_nodes()
+            .and_then(std::num::NonZeroUsize::new)
+            .map(
+                |nodes_per_dimension| InformationKind::PopulationAgqNllObservedHessian {
+                    nodes_per_dimension,
+                },
+            )
+            .unwrap_or(InformationKind::PopulationLaplaceNllObservedHessian),
         OperatorSpec::ConditionalGaussNewton => InformationKind::ConditionalGaussNewton,
         OperatorSpec::ScoreOuterProduct => InformationKind::SubjectScoreOuterProduct,
     };

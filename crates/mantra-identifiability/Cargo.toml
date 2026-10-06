@@ -21,4 +21,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-reference = { path = "../mantra-reference" }
+nalgebra.workspace = true

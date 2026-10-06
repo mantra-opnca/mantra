@@ -20,6 +20,7 @@ const AMOUNT_EVENTS: &str = include_str!(
 
 fn ensemble(count: usize, radius: f64) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         evaluation_points: vec![
             EvaluationPointSpec::Anchor,
             EvaluationPointSpec::SobolEnsemble(EnsembleSpec {
@@ -129,6 +130,7 @@ fn ensemble_points_are_reproducible_and_inside_the_requested_box() {
 fn explicit_points_replace_only_the_named_coordinates() {
     let (package, population) = load(ORAL_MODEL, ORAL_EVENTS);
     let explicit = IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         evaluation_points: vec![EvaluationPointSpec::Explicit {
             label: "slow-absorption".into(),
             coordinates: vec![CoordinateValue {
@@ -144,6 +146,7 @@ fn explicit_points_replace_only_the_named_coordinates() {
     assert!((report.points[0].coordinates[ka] - 0.3_f64.ln()).abs() < 1e-12);
     assert_eq!(report.points[0].source, "explicit:slow-absorption");
     let unknown = IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         evaluation_points: vec![EvaluationPointSpec::Explicit {
             label: "bad".into(),
             coordinates: vec![CoordinateValue {
@@ -169,6 +172,7 @@ fn a_random_effect_on_a_deficient_fixed_effect_is_flagged_structurally() {
     // deficient fixed effect: its variance is not identified separately from that location.
     let (package, population) = load(AMOUNT_MODEL, AMOUNT_EVENTS);
     let flagged = IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         deficient_membership_threshold: 0.4,
         ..request(OperatorSpec::EtaZeroExpectedFim)
     };

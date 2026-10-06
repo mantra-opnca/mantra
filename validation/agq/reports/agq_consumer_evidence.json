@@ -1,0 +1,279 @@
+{
+  "coordinates": [
+    "log_KE",
+    "log_SIGMA",
+    "omega_log_cholesky_0_0"
+  ],
+  "geometry": [
+    {
+      "nodes_per_dimension": 1,
+      "objective": "Laplace (1 node)",
+      "probes": [
+        {
+          "objective_change": -0.2598048821125971,
+          "oracle_change": -0.23895647903679418,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": 0.2677163570322705,
+          "oracle_change": 0.24405548318936,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": -1.1944606983753125,
+          "oracle_change": -1.1172518307914991,
+          "scaling": "UnitInformationDistance"
+        },
+        {
+          "objective_change": 1.4015709347848393,
+          "oracle_change": 1.2630268187245868,
+          "scaling": "UnitInformationDistance"
+        }
+      ],
+      "provenance_objective": "LaplaceContinuous",
+      "spectrum": [
+        8.541755488085858,
+        1.9426479942593808,
+        0.7896285968410528
+      ]
+    },
+    {
+      "nodes_per_dimension": 3,
+      "objective": "adaptive n = 3",
+      "probes": [
+        {
+          "objective_change": -0.2565143565496335,
+          "oracle_change": -0.2434597816874664,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": 0.26341251302190116,
+          "oracle_change": 0.24847383392558697,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": -1.186000306441013,
+          "oracle_change": -1.1395852500552337,
+          "scaling": "UnitInformationDistance"
+        },
+        {
+          "objective_change": 1.3677223987176532,
+          "oracle_change": 1.2831698929952111,
+          "scaling": "UnitInformationDistance"
+        }
+      ],
+      "provenance_objective": "AdaptiveGaussHermiteContinuous (3 nodes per dimension)",
+      "spectrum": [
+        8.542015082300656,
+        2.0142289927438575,
+        0.6883053696607432
+      ]
+    },
+    {
+      "nodes_per_dimension": 5,
+      "objective": "adaptive n = 5",
+      "probes": [
+        {
+          "objective_change": -0.2597052007089289,
+          "oracle_change": -0.25300655474644174,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": 0.2658789905213297,
+          "oracle_change": 0.25788375783837125,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": -1.2072009739065308,
+          "oracle_change": -1.1862089709568764,
+          "scaling": "UnitInformationDistance"
+        },
+        {
+          "objective_change": 1.3723366259681207,
+          "oracle_change": 1.326283248332249,
+          "scaling": "UnitInformationDistance"
+        }
+      ],
+      "provenance_objective": "AdaptiveGaussHermiteContinuous (5 nodes per dimension)",
+      "spectrum": [
+        8.536786456731269,
+        2.110464232669043,
+        0.6156146199311392
+      ]
+    },
+    {
+      "nodes_per_dimension": 9,
+      "objective": "adaptive n = 9",
+      "probes": [
+        {
+          "objective_change": -0.26425388952992535,
+          "oracle_change": -0.2616646866335479,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": 0.2695444600787411,
+          "oracle_change": 0.26644921461763005,
+          "scaling": "FixedChartRadius"
+        },
+        {
+          "objective_change": -1.2356627838704597,
+          "oracle_change": -1.2282168758260141,
+          "scaling": "UnitInformationDistance"
+        },
+        {
+          "objective_change": 1.38185445177848,
+          "oracle_change": 1.3658306726879914,
+          "scaling": "UnitInformationDistance"
+        }
+      ],
+      "provenance_objective": "AdaptiveGaussHermiteContinuous (9 nodes per dimension)",
+      "spectrum": [
+        8.522281999297928,
+        2.18449866546735,
+        0.5267279922785731
+      ]
+    }
+  ],
+  "identifiability": [
+    {
+      "directional_probes": [
+        {
+          "objective_change": 0.03986588289959769,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6682715249982714,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        },
+        {
+          "objective_change": 0.03986588289959769,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6682715249982714,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        }
+      ],
+      "nodes_per_dimension": 1,
+      "objective": "Laplace (1 node)",
+      "operator_kind": "PopulationLaplaceNllObservedHessian",
+      "positive_semidefinite_by_construction": false,
+      "spectrum": [
+        8.541755488085865,
+        1.9426479942593817,
+        0.7896285968410526
+      ]
+    },
+    {
+      "directional_probes": [
+        {
+          "objective_change": 0.037357788948206405,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6700648918296288,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        },
+        {
+          "objective_change": 0.037357788948206405,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6700648918296288,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        }
+      ],
+      "nodes_per_dimension": 3,
+      "objective": "adaptive n = 3",
+      "operator_kind": "PopulationAgqNllObservedHessian { nodes_per_dimension: 3 }",
+      "positive_semidefinite_by_construction": false,
+      "spectrum": [
+        8.54201508230066,
+        2.0142289927438584,
+        0.6883053696607421
+      ]
+    },
+    {
+      "directional_probes": [
+        {
+          "objective_change": 0.034484090511803345,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6718314580014066,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        },
+        {
+          "objective_change": 0.034484090511803345,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6718314580014066,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        }
+      ],
+      "nodes_per_dimension": 5,
+      "objective": "adaptive n = 5",
+      "operator_kind": "PopulationAgqNllObservedHessian { nodes_per_dimension: 5 }",
+      "positive_semidefinite_by_construction": false,
+      "spectrum": [
+        8.536786456731264,
+        2.110464232669042,
+        0.6156146199311385
+      ]
+    },
+    {
+      "directional_probes": [
+        {
+          "objective_change": 0.030761914476446606,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6741999583330092,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        },
+        {
+          "objective_change": 0.030761914476446606,
+          "oracle_change": 0.026038262164057357,
+          "step": -0.3
+        },
+        {
+          "objective_change": 0.6741999583330092,
+          "oracle_change": 0.6769187256466864,
+          "step": 0.3
+        }
+      ],
+      "nodes_per_dimension": 9,
+      "objective": "adaptive n = 9",
+      "operator_kind": "PopulationAgqNllObservedHessian { nodes_per_dimension: 9 }",
+      "positive_semidefinite_by_construction": false,
+      "spectrum": [
+        8.52228199929793,
+        2.184498665467349,
+        0.526727992278573
+      ]
+    }
+  ],
+  "model": "one-eta IV bolus, KE with exp(eta), omega 0.6, 5 sparse subjects",
+  "oracle": "unwindowed composite Simpson over [-9, 9] sigma of the prior, 4000 vs 8000 panels; Hessian by second differences, step 5e-3",
+  "oracle_spectrum": [
+    8.473675820644559,
+    2.2185244969498057,
+    0.4691944020132804
+  ],
+  "schema": "agq-consumer-evidence/v1"
+}

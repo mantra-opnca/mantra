@@ -317,6 +317,7 @@ pub(crate) fn tensorial_metric_support(kind: InformationKind) -> std::result::Re
         PopulationObservedHessian
         | PopulationConditionalNllObservedHessian
         | PopulationLaplaceNllObservedHessian
+        | PopulationAgqNllObservedHessian { .. }
         | PopulationMixtureLaplaceNllObservedHessian => Err(format!(
             "{kind:?} is an observed negative Hessian: away from a stationary point it does not \
              transform as a metric tensor (score term), so intrinsic curvature/geodesics are \
@@ -1030,6 +1031,9 @@ where
             model,
             population,
             policy,
+            // An adaptive kind never reaches the geodesic layer (`tensorial_metric_support`
+            // rejects it by name), so the endpoint is always scored by the Laplace objective.
+            mantra_model::MarginalApproximation::LaplaceContinuous,
             fd_step,
             chart,
             labels,

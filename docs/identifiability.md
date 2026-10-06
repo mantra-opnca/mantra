@@ -42,7 +42,8 @@ Every request names its operator; nothing is defaulted.
 | `monte_carlo_expected_fim` | `MonteCarloExpectedFim` | Stochastic; `samples`, `seed` and the interval rule are declared and reported. |
 | `omega_expected_information`, `residual_expected_information` | the log-Cholesky / log-positive blocks | Separately named blocks, never one unlabeled matrix. |
 | `laplace_observed_hessian` | `PopulationLaplaceNllObservedHessian` | Post-fit. `block` is `full_theta` (every free coordinate) or `fixed_effect_block` (a principal submatrix, **not** the Schur-complement marginal information). |
-| `conditional_gauss_newton`, `score_outer_product` | the corresponding kinds | Post-fit alternatives keep their own names. |
+| `adaptive_gauss_hermite_observed_hessian` | `PopulationAgqNllObservedHessian` | Post-fit (issue #252). The exact observed Hessian of the adaptive Gauss-Hermite objective the request's `marginal_approximation` declares; `block` as for `laplace_observed_hessian`. The directional probes then slice that objective, and an adaptive fit result may anchor only a request that declares its node count. Not positive semidefinite by construction. |
+| `conditional_gauss_newton`, `score_outer_product` | the corresponding kinds | Post-fit alternatives keep their own names. `score_outer_product` sums the subjects' Laplace scores and is rejected under an adaptive declaration. |
 
 Thresholds resolve as `tau = max(absolute, relative x lambda_max)` for `null` and for `weak`
 (defaults `1e-10` and `1e-4` relative). They are calibration choices, and the resolved absolute

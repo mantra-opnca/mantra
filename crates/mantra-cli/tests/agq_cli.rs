@@ -192,7 +192,7 @@ fn unsupported_requests_are_rejected_by_name() {
 }
 
 #[test]
-fn laplace_only_commands_reject_an_agq_fit_result_by_name() {
+fn identifiability_rejects_an_undeclared_objective_at_an_agq_fit_by_name() {
     let dir = scratch("anchor");
     let output = dir.join("agq.json");
     assert!(fit(&["--agq-nodes", "3", "--no-uncertainty"], &output)
@@ -286,25 +286,51 @@ fn laplace_adequacy_reports_the_prediction_beside_the_measured_grid_gain() {
 }
 
 #[test]
-fn geometry_rejects_the_agq_information_kind_by_name() {
+fn geometry_scores_the_adaptive_objective_for_the_adaptive_information_kind() {
     let dir = scratch("geometry-kind");
     let request = dir.join("geometry.request.json");
-    fs::write(
-        &request,
-        serde_json::json!({
-            "schema_version": "mantra.geometry-request/v1alpha2",
-            "information_kind": {"population_agq_nll_observed_hessian": {"nodes_per_dimension": 5}},
-            "finite_difference_step": 1e-4,
-            "rank_relative_tolerance": 1e-10,
-            "ill_condition_threshold": 1e8,
-            "fixed_chart_radius": 0.1,
-            "information_distance": 1.0,
-            "information_scaled_chart_radius_cap": 0.5,
-            "weak_direction_count": 1
-        })
-        .to_string(),
-    )
-    .unwrap();
+    let write = |ebe: bool| {
+        fs::write(
+            &request,
+            serde_json::json!({
+                "schema_version": "mantra.geometry-request/v1alpha2",
+                "information_kind": {"population_agq_nll_observed_hessian": {"nodes_per_dimension": 5}},
+                "finite_difference_step": 1e-4,
+                "rank_relative_tolerance": 1e-10,
+                "ill_condition_threshold": 1e8,
+                "fixed_chart_radius": 0.1,
+                "information_distance": 1.0,
+                "information_scaled_chart_radius_cap": 0.5,
+                "weak_direction_count": 1,
+                "ebe_sensitivity_diagnostic": ebe
+            })
+            .to_string(),
+        )
+        .unwrap();
+    };
+    write(false);
+    let output = dir.join("geometry.json");
+    let run = mantra(&[
+        "geometry",
+        MODEL,
+        EVENTS,
+        "--request",
+        request.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report = json(&output);
+    assert_eq!(
+        report["provenance"]["objective"],
+        "AdaptiveGaussHermiteContinuous (5 nodes per dimension)"
+    );
+    // The Laplace STOP-gradient diagnostic is not an adaptive quantity: rejected by name.
+    write(true);
     let run = mantra(&[
         "geometry",
         MODEL,
@@ -312,14 +338,12 @@ fn geometry_rejects_the_agq_information_kind_by_name() {
         "--request",
         request.to_str().unwrap(),
     ]);
-    assert!(
-        !run.status.success(),
-        "geometry must not accept an AGQ information kind"
-    );
+    assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(
-        stderr.contains("PopulationAgqNllObservedHessian") && stderr.contains("LaplaceContinuous"),
-        "the rejection must name the kind and the objective it would mix with: {stderr}"
+        stderr.contains("PopulationAgqNllObservedHessian")
+            && stderr.contains("ebe_sensitivity_diagnostic"),
+        "{stderr}"
     );
 }
 
@@ -524,4 +548,75 @@ fn explore_sensitivity_accepts_an_agq_fit_and_names_its_objective() {
     assert_eq!(report["anchor_kind"], "fit_report");
     assert_eq!(report["anchor_objective"], "AdaptiveGaussHermiteContinuous");
     assert!(!report["trajectory_rows"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn identifiability_assesses_the_declared_adaptive_objective_at_an_agq_fit() {
+    let dir = scratch("identifiability-agq");
+    let fit_path = dir.join("agq.json");
+    assert!(fit(&["--agq-nodes", "3", "--no-uncertainty"], &fit_path)
+        .status
+        .success());
+    let request = dir.join("identifiability.request.json");
+    let write = |nodes: usize| {
+        fs::write(
+            &request,
+            serde_json::json!({
+                "schema_version": "mantra.identifiability-request/v1alpha1",
+                "mode": "post_fit",
+                "operator": {"kind": "adaptive_gauss_hermite_observed_hessian", "block": "full_theta"},
+                "marginal_approximation": {
+                    "kind": "adaptive_gauss_hermite_continuous",
+                    "nodes_per_dimension": nodes
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+    };
+    write(3);
+    let output = dir.join("identifiability.json");
+    let run = mantra(&[
+        "identifiability",
+        MODEL,
+        EVENTS,
+        "--request",
+        request.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report = json(&output);
+    assert_eq!(
+        report["operator"]["kind"],
+        serde_json::json!({"population_agq_nll_observed_hessian": {"nodes_per_dimension": 3}})
+    );
+    assert_eq!(
+        report["operator"]["positive_semidefinite_by_construction"],
+        false
+    );
+
+    // A different node count than the one that was fitted is a different surface.
+    write(5);
+    let run = mantra(&[
+        "identifiability",
+        MODEL,
+        EVENTS,
+        "--request",
+        request.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("3 nodes per dimension") && stderr.contains("5 nodes per dimension"),
+        "the mismatch must name both node counts: {stderr}"
+    );
 }

@@ -28,6 +28,7 @@ pub fn plan_of(package: &ModelPackage) -> ExecutableModelPlan {
 
 pub fn request(operator: OperatorSpec) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         schema_version: IDENTIFIABILITY_REQUEST_SCHEMA.into(),
         mode: AssessmentMode::PreFitDesign,
         operator,

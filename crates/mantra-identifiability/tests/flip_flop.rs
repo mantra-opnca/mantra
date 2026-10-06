@@ -33,6 +33,7 @@ fn request_with_probe() -> IdentifiabilityRequest {
 
 fn request_with_solver(inner_solver: ProbeSolver) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         ambiguity_probe: Some(AmbiguityProbeSpec {
             inner_solver,
             ..probe_spec()
@@ -244,6 +245,7 @@ fn both_inner_solvers_find_the_two_compartment_partner_and_nothing_outside_the_d
     ];
     for solver in [ProbeSolver::Bfgs, ProbeSolver::LevenbergMarquardt] {
         let request = IdentifiabilityRequest {
+            marginal_approximation: Default::default(),
             ambiguity_probe: Some(AmbiguityProbeSpec {
                 starts: 96,
                 chart_radius: 2.5,

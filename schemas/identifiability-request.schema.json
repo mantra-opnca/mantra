@@ -223,6 +223,43 @@
         }
       ]
     },
+    "MarginalApproximation": {
+      "description": "How the subject-level marginal integral of the population objective is approximated.",
+      "oneOf": [
+        {
+          "description": "The one-node Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` (default).",
+          "properties": {
+            "kind": {
+              "const": "laplace_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
+          "properties": {
+            "kind": {
+              "const": "adaptive_gauss_hermite_continuous",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "OperatorSpec": {
       "description": "The operator is named, not inferred. Each kind maps to exactly one `InformationKind` (or the\nMonte Carlo evaluator) and the report echoes that operator's own metadata.",
       "oneOf": [
@@ -322,6 +359,24 @@
             },
             "kind": {
               "const": "laplace_observed_hessian",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Post-fit: the exact observed Hessian of the `AdaptiveGaussHermiteContinuous` objective the\nrequest's `marginal_approximation` declares (`PopulationAgqNllObservedHessian`), with the\nsame block choices and the same caveat as `laplace_observed_hessian`.",
+          "properties": {
+            "block": {
+              "$ref": "#/$defs/HessianBlock"
+            },
+            "kind": {
+              "const": "adaptive_gauss_hermite_observed_hessian",
               "type": "string"
             }
           },
@@ -514,6 +569,10 @@
       "description": "Loadings with squared magnitude below this are omitted from the per-direction display\n(the complete subspace basis and membership are always reported).",
       "format": "double",
       "type": "number"
+    },
+    "marginal_approximation": {
+      "$ref": "#/$defs/MarginalApproximation",
+      "description": "The marginal objective of a post-fit assessment of an adaptive Gauss-Hermite fit (issue\n#252). Absent is `LaplaceContinuous`. The `adaptive_gauss_hermite_observed_hessian`\noperator needs it (and `laplace_observed_hessian` rejects it), and the post-fit directional\nprobes score this objective, so an assessment of one objective cannot be mistaken for\nanother's. It is meaningful only in `post_fit` mode."
     },
     "mode": {
       "$ref": "#/$defs/AssessmentMode",

@@ -6,7 +6,7 @@
 //! ambiguity, and bound contact alone is never called non-identifiability.
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::evaluate_population;
+use mantra_engine::evaluate_population_with_approximation;
 use mantra_geometry::symmetric_eigen;
 use mantra_information::{information_decomposition, InformationKind};
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
@@ -136,6 +136,8 @@ pub fn assess_post_fit(
     let mut expected_request = request.clone();
     expected_request.mode = AssessmentMode::PreFitDesign;
     expected_request.operator = OperatorSpec::EtaZeroExpectedFim;
+    // The eta-zero design operator evaluates no marginal objective.
+    expected_request.marginal_approximation = Default::default();
     expected_request.evaluation_points = Vec::new();
     expected_request.ambiguity_probe = None;
     let comparison_point = |name: &str, plan: &ExecutableModelPlan| -> DesignComparisonPoint {
@@ -165,7 +167,15 @@ pub fn assess_post_fit(
     );
 
     let directional_probes = match &request.post_fit.directional_probe {
-        Some(spec) => directional_probes(fitted, population, policy, &report, spec, &labels)?,
+        Some(spec) => directional_probes(
+            fitted,
+            population,
+            policy,
+            request.marginal_approximation,
+            &report,
+            spec,
+            &labels,
+        )?,
         None => Vec::new(),
     };
 
@@ -308,12 +318,17 @@ fn attribute_endpoints(
     }
     (
         out,
-        "The observed Laplace Hessian has no additive per-record decomposition. Attribution uses the \
-         eta-zero expected information of the same design at the fitted point (an additive \
-         Gauss-Newton sum over records), projected onto the fixed-effect shadow of the fitted-point \
-         operator's null and weak subspaces. It says which endpoints carry information on those \
-         directions at the expected-design level, not what the observed Hessian itself attributes."
-            .into(),
+        format!(
+            "The observed {} Hessian has no additive per-record decomposition. Attribution uses the \
+             eta-zero expected information of the same design at the fitted point (an additive \
+             Gauss-Newton sum over records), projected onto the fixed-effect shadow of the fitted-point \
+             operator's null and weak subspaces. It says which endpoints carry information on those \
+             directions at the expected-design level, not what the observed Hessian itself attributes.",
+            match request.marginal_approximation.resolve().quadrature_nodes() {
+                Some(nodes) => format!("AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension)"),
+                None => "Laplace".to_string(),
+            }
+        ),
     )
 }
 
@@ -321,6 +336,7 @@ fn directional_probes(
     fitted: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: mantra_model::MarginalApproximation,
     report: &IdentifiabilityReport,
     spec: &crate::request::DirectionalProbeSpec,
     labels: &[String],
@@ -329,7 +345,12 @@ fn directional_probes(
         return Ok(Vec::new());
     };
     let p = labels.len();
-    let base_objective = evaluate_population(fitted, population, policy)?.objective_value()?;
+    // The probes slice the objective the fit optimized: a Laplace slice of an adaptive fit's
+    // ridge would test a different surface than the one the operator describes (issue #252).
+    let objective_at = |plan: &ExecutableModelPlan| {
+        evaluate_population_with_approximation(plan, population, policy, approximation, None, None)
+    };
+    let base_objective = objective_at(fitted)?.objective_value()?;
     let base = fitted.free_fixed_coordinates();
     // weakest first: directions are descending, so walk from the end, null before weak
     let mut order: Vec<&DirectionAssessment> = spectrum
@@ -372,7 +393,7 @@ fn directional_probes(
             let x: Vec<f64> = base.iter().zip(&unit).map(|(b, u)| b + step * u).collect();
             let outcome = fitted
                 .with_free_fixed_coordinates(&x)
-                .and_then(|plan| evaluate_population(&plan, population, policy))
+                .and_then(|plan| objective_at(&plan))
                 .and_then(|evaluation| evaluation.objective_value());
             points.push(match outcome {
                 Ok(objective) => DirectionalProbePoint {

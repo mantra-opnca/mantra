@@ -103,24 +103,7 @@ struct StoppingArgs {
     armijo_max_trials: Option<usize>,
 }
 
-/// A command whose evaluands, probes or curvature are `LaplaceContinuous` rejects a fit result
-/// that optimized another objective, by name, instead of reporting Laplace quantities at an
-/// adaptive Gauss-Hermite estimate without saying so (issue #252).
-fn reject_agq_fit_result(fitted: &fit::FitResult, command: &str) -> Result<()> {
-    if let Some(declaration) = &fitted.marginal_approximation {
-        anyhow::bail!(
-            "{command} reads LaplaceContinuous quantities, but this fit result optimized {} \
-             ({} nodes per dimension); anchoring a Laplace analysis at an adaptive \
-             Gauss-Hermite estimate is not supported (issue #252). Use `mantra uncertainty` or \
-             `mantra sir`, which evaluate the fit's own objective",
-            declaration.objective_name,
-            declaration.nodes_per_dimension
-        );
-    }
-    Ok(())
-}
-
-/// `mantra explore` scores the objective its request declares. A fit result that optimized the
+/// `mantra explore` and `mantra identifiability` score the objective their request declares. A fit result that optimized the
 /// adaptive Gauss-Hermite objective may anchor only a request that declares the same objective
 /// (a different one would report one objective's surface at another's estimate without saying so);
 /// a Laplace fit may anchor either, because the request names the objective it scores (issue #252).
@@ -3289,7 +3272,11 @@ fn run(cli: Cli) -> Result<()> {
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
-                    reject_agq_fit_result(&fitted, "mantra identifiability")?;
+                    require_matching_fit_objective(
+                        &fitted,
+                        request_document.marginal_approximation,
+                        "mantra identifiability",
+                    )?;
                     let (_, fitted_hash, plan) =
                         fit::compile_fitted_plan(&package, &fitted, &population)
                             .map_err(anyhow::Error::msg)?;

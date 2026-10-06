@@ -17,6 +17,7 @@ const EVENTS: &str = include_str!(
 
 fn approximate(operator: OperatorSpec) -> IdentifiabilityRequest {
     IdentifiabilityRequest {
+        marginal_approximation: Default::default(),
         censoring: CensoringTreatment::TreatAsObservedDesignApproximation,
         ..request(operator)
     }

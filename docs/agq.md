@@ -71,8 +71,8 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | `mantra uncertainty`, `mantra sir` | consume the fit's declared objective: `observed_agq_hessian` metric, draws and dOFV scored under the AGQ objective |
 | `mantra explore` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_nll` evaluand and `observed_adaptive_gauss_hermite_hessian` metric); an AGQ fit result may anchor only a request that declares its node count (`validation/explore/agq.md`) |
 | `mantra explore-sensitivity` | accepts an AGQ fit result and records its objective (`anchor_objective`): trajectory and derived-metric sensitivities differentiate the structural prediction and never evaluate a marginal objective |
-| `mantra identifiability` | rejects an AGQ fit result by name (it reads `LaplaceContinuous` quantities) |
-| `mantra geometry` with `PopulationAgqNllObservedHessian` | rejected by name (its probes evaluate Laplace) |
+| `mantra identifiability` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_hessian` operator; the directional probes slice that objective); an AGQ fit result may anchor only a request that declares its node count; `score_outer_product` and a Laplace-named operator are rejected under an adaptive declaration (`validation/agq/consumers.md`) |
+| `mantra geometry` with `PopulationAgqNllObservedHessian` | consumes it: the weak-direction probes score the adaptive objective and the provenance names it; curvature/geodesics (an observed Hessian is not a metric tensor) and the Laplace STOP-gradient EBE diagnostic are rejected by name (`validation/agq/consumers.md`) |
 | implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
 
 Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects, `population_mixture`,
