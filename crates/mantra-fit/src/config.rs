@@ -1,6 +1,7 @@
 //! What a population fit is configured with: the iteration budget and tolerances, and which
 //! operator supplies the fixed-effect block of a Fisher-type metric.
 
+use crate::stopping_policy::StoppingPolicy;
 use mantra_model::cholesky;
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,10 @@ pub struct FitConfig {
     /// rejected (not silently ignored) for any optimizer without that metric block.
     #[serde(default, skip_serializing_if = "FixedEffectMetric::is_default")]
     pub fixed_effect_metric: FixedEffectMetric,
+    /// The form of the stopping and step-acceptance rules (issue #263). The default is every
+    /// fitter's own rule, bit for bit, and serializes to nothing.
+    #[serde(default, skip_serializing_if = "StoppingPolicy::is_default")]
+    pub stopping: StoppingPolicy,
 }
 
 impl Default for FitConfig {
@@ -42,6 +47,7 @@ impl Default for FitConfig {
             finite_difference_step: 1e-4,
             plateau_gradient_multiplier: 100.0,
             fixed_effect_metric: FixedEffectMetric::default(),
+            stopping: StoppingPolicy::default(),
         }
     }
 }

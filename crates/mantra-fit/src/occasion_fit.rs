@@ -236,6 +236,10 @@ pub struct OccasionFitResult {
     /// follow-on (`#[serde(default)]` keeps older bundled `OccasionFitResult` JSON deserializing).
     #[serde(default)]
     pub uncertainty: Option<crate::occasion_uncertainty::OccasionParameterUncertaintyReport>,
+    /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
+    /// when they were every fitter's own, so a default fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopping_policy: Option<crate::StoppingPolicy>,
 }
 
 struct Derivatives {
@@ -620,6 +624,10 @@ pub fn fit_trust_region_occasion_experimental(
 ) -> Result<OccasionFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
+    config.fit.stopping.validate_for(
+        crate::OptimizerFamily::TrustRegion,
+        "fit_trust_region_occasion_experimental",
+    )?;
     if initial.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "fit_trust_region_occasion_experimental needs an occasion-level random-effect block; \
@@ -799,6 +807,7 @@ default; omega/pi fallback step {fallback_step:e})"
         occasion_population_evaluation: current_eval,
         diagnostics,
         uncertainty: None,
+        stopping_policy: config.fit.stopping.recorded(),
     })
 }
 

@@ -103,6 +103,10 @@ pub struct GroupFitResult {
     /// deserializing).
     #[serde(default)]
     pub uncertainty: Option<crate::group_uncertainty::GroupParameterUncertaintyReport>,
+    /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
+    /// when they were every fitter's own, so a default fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopping_policy: Option<crate::StoppingPolicy>,
 }
 
 struct GroupStructure<'a> {
@@ -161,6 +165,10 @@ pub fn fit_trust_region_group_experimental(
 ) -> Result<GroupFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
+    config.fit.stopping.validate_for(
+        crate::OptimizerFamily::TrustRegion,
+        "fit_trust_region_group_experimental",
+    )?;
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_experimental needs a compiled plan with exactly one, \
@@ -219,5 +227,6 @@ this phase, see module doc)"
         group_count: current_closure.group_closures.len(),
         group_closures: current_closure.group_closures,
         uncertainty: None,
+        stopping_policy: config.fit.stopping.recorded(),
     })
 }

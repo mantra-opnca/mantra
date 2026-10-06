@@ -93,6 +93,9 @@ pub fn fit_with_optimizer(
     let policy = &resolved_policy;
     validate_eta_predictor_policy(optimizer, policy)?;
     validate_rtr_curvature_policy(optimizer, initial, policy)?;
+    config
+        .stopping
+        .validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
     let run_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),

@@ -1512,6 +1512,10 @@ pub fn fit_joint_simultaneous_experimental(
         OptimizerKind::JointSimultaneous.spec().entry_point,
         &config.fit,
     )?;
+    config.fit.stopping.validate_for(
+        OptimizerKind::JointSimultaneous.spec().family,
+        OptimizerKind::JointSimultaneous.spec().entry_point,
+    )?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(
             "the population has no subjects".into(),
@@ -1699,9 +1703,9 @@ pub fn fit_joint_simultaneous_experimental(
         }
     };
     let mut lambda = 1e-3_f64;
-    let mut delta = fit.initial_step.max(1.0);
-    let delta_max = 100.0;
-    let delta_min = 1e-12;
+    let (delta_min, delta_max) = fit.stopping.radius_bounds();
+    let mut delta = fit.stopping.starting_radius(fit.initial_step.max(1.0));
+    let acceptance_ratio = fit.stopping.acceptance_ratio();
     let mut delta_before_stall = delta;
     let mut resets_since_last_accept = 0usize;
     let mut metric_damping_max = 0.0_f64;
@@ -1875,7 +1879,7 @@ pub fn fit_joint_simultaneous_experimental(
                     lambda = (lambda * 4.0).min(1e12);
                 } else {
                     rho = Some(ratio);
-                    if ratio > 1e-4 {
+                    if ratio > acceptance_ratio {
                         accepted = true;
                         model = candidate_model;
                         coordinates = candidate_coords;
@@ -1946,8 +1950,16 @@ pub fn fit_joint_simultaneous_experimental(
             converged = true;
             break;
         }
+        let objective_bound = match fit
+            .stopping
+            .plateau_objective
+            .resolve(crate::PlateauObjective::Relative)
+        {
+            crate::PlateauObjective::Absolute => fit.objective_tolerance,
+            _ => fit.objective_tolerance * (1.0 + current.merit.abs()),
+        };
         if accepted
-            && actual.abs() <= fit.objective_tolerance * (1.0 + current.merit.abs())
+            && actual.abs() <= objective_bound
             && grad_norm < fit.gradient_tolerance * fit.plateau_gradient_multiplier
         {
             converged = true;

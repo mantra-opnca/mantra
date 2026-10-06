@@ -116,6 +116,10 @@ pub(crate) fn run_descent(
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
+    config
+        .stopping
+        .validate_for(OptimizerFamily::LineSearch, method.0)?;
+    let line_search = LineSearchPolicy::DESCENT.declared(&config.stopping);
     let mut run = FitRunContext::start(initial, population, policy, config)?;
     let mut converged = false;
     let mut stopped_at_noise_floor = false;
@@ -176,17 +180,11 @@ pub(crate) fn run_descent(
         } else {
             (direction, g_dot_p)
         };
-        let search = armijo_backtrack(
-            &run,
-            &LineSearchPolicy::DESCENT,
-            config.initial_step,
-            g_dot_p,
-            |alpha| {
-                let mut candidate = step_joint(&coordinates, &direction, alpha);
-                canonicalize_fixed_coordinates(&run.model, candidate.fixed_mut());
-                (candidate, ())
-            },
-        );
+        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+            let mut candidate = step_joint(&coordinates, &direction, alpha);
+            canonicalize_fixed_coordinates(&run.model, candidate.fixed_mut());
+            (candidate, ())
+        });
 
         run.push(FitIteration {
             iteration,
@@ -208,7 +206,15 @@ pub(crate) fn run_descent(
             run.record_failures_and_refresh_population(&candidate.evaluation);
             run.evaluation = candidate.evaluation;
 
-            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs())
+            let objective_bound = match config
+                .stopping
+                .plateau_objective
+                .resolve(PlateauObjective::Relative)
+            {
+                PlateauObjective::Absolute => config.objective_tolerance,
+                _ => config.objective_tolerance * (1.0 + current_common_obj.abs()),
+            };
+            if diff <= objective_bound
                 && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
             {
                 converged = true;

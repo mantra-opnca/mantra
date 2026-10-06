@@ -579,5 +579,6 @@ pub(crate) fn finalize_result(
         held,
         laplace_gradient_backend: None,
         stopped_at_noise_floor: false,
+        stopping_policy: config.stopping.recorded(),
     })
 }

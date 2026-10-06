@@ -48,6 +48,7 @@ mod run_context;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod sir;
+mod stopping_policy;
 mod trust_region;
 pub mod uncertainty;
 mod uncertainty_pipeline;
@@ -126,6 +127,10 @@ pub use metric_blocks::{
 };
 pub(crate) use result::*;
 pub use result::{FitIteration, FitResult, IterationRejectionReason};
+pub use stopping_policy::{
+    PlateauObjective, PlateauStepGate, StoppingPolicy, DEFAULT_ACCEPTANCE_RATIO,
+    DEFAULT_PLATEAU_STEP_GATE, DEFAULT_RADIUS_MAX, DEFAULT_RADIUS_MIN,
+};
 
 #[cfg(test)]
 mod tests;

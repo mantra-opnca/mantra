@@ -27,7 +27,7 @@ use crate::run_context::FitRunContext;
 use crate::{
     fixed_effect_metric, omega_expected_information_metric, read_coordinates,
     residual_expected_information_metric, validate_eta_predictor_policy, FitConfig, FitIteration,
-    FitResult, OptimizerKind,
+    FitResult, OptimizerKind, PlateauObjective,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -55,6 +55,11 @@ supported"
         ));
     }
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
+    config.stopping.validate_for(
+        OptimizerKind::Rbfgs.spec().family,
+        OptimizerKind::Rbfgs.spec().entry_point,
+    )?;
+    let line_search = LineSearchPolicy::QUASI_NEWTON.declared(&config.stopping);
     let mut run = FitRunContext::start(initial, population, policy, config)?;
     let mut coordinates = read_coordinates(&run.model)?;
     let mut x_k = coordinates.to_vec();
@@ -120,17 +125,11 @@ supported"
         }
 
         // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
-        let search = armijo_backtrack(
-            &run,
-            &LineSearchPolicy::QUASI_NEWTON,
-            config.initial_step,
-            g_dot_p,
-            |alpha| {
-                let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
-                crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-                (coordinates.with_vec(&candidate_x), candidate_x)
-            },
-        );
+        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+            let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
+            crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
+            (coordinates.with_vec(&candidate_x), candidate_x)
+        });
 
         let (next, next_coords, next_x, accepted_alpha) = match search.accepted {
             Some(step) => (step.trial, step.coordinates, step.point, step.alpha),
@@ -205,10 +204,17 @@ supported"
 
         // Check convergence on common subjects
         let (current_common_obj, cand_common_obj) = run.common_subject_objectives(&next.evaluation);
-        let rel_obj_change =
-            (current_common_obj - cand_common_obj).abs() / (current_common_obj.abs() + 1.0);
+        let objective_change = (current_common_obj - cand_common_obj).abs();
+        let objective_plateau = match config
+            .stopping
+            .plateau_objective
+            .resolve(PlateauObjective::Relative)
+        {
+            PlateauObjective::Absolute => objective_change < config.objective_tolerance,
+            _ => objective_change / (current_common_obj.abs() + 1.0) < config.objective_tolerance,
+        };
         if next_grad_norm < config.gradient_tolerance
-            || (rel_obj_change < config.objective_tolerance
+            || (objective_plateau
                 && next_grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier)
         {
             converged = true;

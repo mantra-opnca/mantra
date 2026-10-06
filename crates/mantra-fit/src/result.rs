@@ -118,6 +118,10 @@ pub struct FitResult {
     /// numerical floor, and omitted from the serialized result then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped_at_noise_floor: bool,
+    /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
+    /// when they were every fitter's own, so a default fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopping_policy: Option<crate::StoppingPolicy>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

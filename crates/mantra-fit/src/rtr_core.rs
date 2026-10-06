@@ -422,6 +422,9 @@ pub fn minimize_on_manifold(
         max_iterations: config.max_iterations,
         gradient_tolerance: config.gradient_tolerance,
         objective_tolerance: config.objective_tolerance,
+        // `RtrCoreConfig` is its own API (it declares its radius bounds itself) and does not take
+        // a `FitConfig`: it runs the historical stopping rules (issue #263).
+        stopping: crate::StoppingPolicy::default(),
         ..FitConfig::default()
     };
     let mut point = start.clone();
@@ -521,7 +524,8 @@ pub fn minimize_on_manifold(
                     } else {
                         -1.0
                     });
-                    accepted = rho.is_some_and(|r| r > 1e-4) && actual > 0.0;
+                    accepted =
+                        rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO) && actual > 0.0;
                     if accepted {
                         trial_state = Some((trial_point, trial_natural, trial));
                     }
@@ -551,6 +555,7 @@ pub fn minimize_on_manifold(
         let plateau = rtr_plateau_converged(
             accepted,
             actual_reduction,
+            pulled.value,
             step_norm,
             grad_norm,
             &fit_config,

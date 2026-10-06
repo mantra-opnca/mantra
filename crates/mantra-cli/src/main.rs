@@ -61,6 +61,63 @@ struct Cli {
     generic_ode_deriv_atol_factor: Option<f64>,
 }
 
+// The declared stopping and step-acceptance rules of a fit (issue #263), shared by every `fit*`
+// command. Every flag defaults to the fitter's own rule, bit for bit; a flag the chosen
+// optimizer does not read is an error, not silently ignored. See `docs/extending-optimizers.md`.
+// A plain comment, not a doc comment: clap would use a doc comment as the `about` of a flattening
+// subcommand that has none of its own (here `fit`), changing the root help.
+#[derive(clap::Args, Debug, Clone)]
+struct StoppingArgs {
+    /// Plateau stop's objective-change test: `historical` (the fitter's own: absolute for the
+    /// trust-region fitters, relative for the others), `absolute` (change < `objective_tolerance`)
+    /// or `relative` (change < `objective_tolerance * (1 + |objective|)`).
+    #[arg(long, default_value = "historical", value_parser = ["historical", "absolute", "relative"])]
+    plateau_objective: String,
+    /// Trust-region plateau's step-length condition: `historical` (step < 1e-5), `none`, or a
+    /// bound. Trust-region fitters (`rtr`, `fit-occasion`, `fit-group`, `fit-group-occasion`) only.
+    #[arg(
+        long,
+        default_value = "historical",
+        value_name = "historical|none|BOUND"
+    )]
+    plateau_step_gate: String,
+    /// Trust-region step acceptance: a step is taken when the actual-to-predicted reduction
+    /// exceeds this (default 1e-4). Must be in [0, 0.25).
+    #[arg(long, value_name = "RATIO")]
+    acceptance_ratio: Option<f64>,
+    /// Smallest trust-region radius (default 1e-12).
+    #[arg(long, value_name = "RADIUS")]
+    radius_min: Option<f64>,
+    /// Largest trust-region radius (default 100).
+    #[arg(long, value_name = "RADIUS")]
+    radius_max: Option<f64>,
+    /// Armijo sufficient-decrease constant of the line-search optimizers (default 1e-4).
+    #[arg(long, value_name = "C1")]
+    armijo_c1: Option<f64>,
+    /// Factor a rejected line-search step is multiplied by (default 0.5).
+    #[arg(long, value_name = "FACTOR")]
+    armijo_backtrack: Option<f64>,
+    /// Trials before a line search gives up (default 20 for natural-gradient, fisher and
+    /// euclidean; 25 for bfgs, lbfgs and rbfgs).
+    #[arg(long, value_name = "N")]
+    armijo_max_trials: Option<usize>,
+}
+
+impl StoppingArgs {
+    fn policy(&self) -> Result<fit::StoppingPolicy> {
+        Ok(fit::StoppingPolicy {
+            plateau_objective: self.plateau_objective.parse().map_err(anyhow::Error::msg)?,
+            plateau_step_gate: self.plateau_step_gate.parse().map_err(anyhow::Error::msg)?,
+            acceptance_ratio: self.acceptance_ratio,
+            radius_min: self.radius_min,
+            radius_max: self.radius_max,
+            armijo_c1: self.armijo_c1,
+            armijo_backtrack: self.armijo_backtrack,
+            armijo_max_trials: self.armijo_max_trials,
+        })
+    }
+}
+
 /// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
 /// `--optimizer` accepts every spelling the library parses (`OptimizerKind::from_str`); the
 /// spellings the catalog does not advertise are accepted but left out of the help text.
@@ -509,6 +566,8 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
         /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
@@ -607,6 +666,8 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
         #[arg(long, default_value = "warm-start-with-predictor", value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
         inner_treatment: String,
         #[arg(long, default_value_t = 1)]
@@ -653,6 +714,8 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
         #[arg(long, default_value_t = 1e-4)]
         logdet_finite_difference_step: f64,
         #[arg(long)]
@@ -686,6 +749,8 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[command(flatten)]
+        stopping: StoppingArgs,
         #[arg(long, default_value_t = 1e-4)]
         logdet_finite_difference_step: f64,
         #[arg(long)]
@@ -3278,6 +3343,7 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             max_iterations,
+            stopping,
             optimizer,
             eta_optimizer,
             laplace_gradient_backend,
@@ -3310,6 +3376,7 @@ fn run(cli: Cli) -> Result<()> {
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
+                stopping: stopping.policy()?,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
@@ -3538,6 +3605,7 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             max_iterations,
+            stopping,
             inner_treatment,
             inexact_inner_max_iterations,
             logdet_finite_difference_step,
@@ -3573,6 +3641,7 @@ fn run(cli: Cli) -> Result<()> {
             let config = fit::occasion_fit::OccasionFitConfig {
                 fit: fit::FitConfig {
                     max_iterations,
+                    stopping: stopping.policy()?,
                     ..fit::FitConfig::default()
                 },
                 inner,
@@ -3711,6 +3780,7 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             max_iterations,
+            stopping,
             logdet_finite_difference_step,
             threads,
             uncertainty_request,
@@ -3743,6 +3813,7 @@ fn run(cli: Cli) -> Result<()> {
                 let config = fit::group_chain_fit::GroupChainFitConfig {
                     fit: fit::FitConfig {
                         max_iterations,
+                        stopping: stopping.policy()?,
                         ..fit::FitConfig::default()
                     },
                     logdet_step: logdet_finite_difference_step,
@@ -3874,6 +3945,7 @@ fn run(cli: Cli) -> Result<()> {
             let config = fit::group_fit::GroupFitConfig {
                 fit: fit::FitConfig {
                     max_iterations,
+                    stopping: stopping.policy()?,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,
@@ -4002,6 +4074,7 @@ fn run(cli: Cli) -> Result<()> {
             model: source,
             events,
             max_iterations,
+            stopping,
             logdet_finite_difference_step,
             threads,
             uncertainty_request,
@@ -4033,6 +4106,7 @@ fn run(cli: Cli) -> Result<()> {
             let config = fit::group_occasion_fit::GroupOccasionFitConfig {
                 fit: fit::FitConfig {
                     max_iterations,
+                    stopping: stopping.policy()?,
                     ..fit::FitConfig::default()
                 },
                 logdet_step: logdet_finite_difference_step,

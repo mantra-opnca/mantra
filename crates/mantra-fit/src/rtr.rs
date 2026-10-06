@@ -75,6 +75,7 @@ use crate::rbfgs::assemble_metric;
 use crate::rbfgs::riemannian_inner_product;
 use crate::run_context::{FitRunContext, Trial};
 use crate::trust_region::{run_trust_region, TrustRegionProblem};
+use crate::PlateauObjective;
 use crate::{
     apply_coordinates, read_coordinates, record_damped_closure_subjects,
     record_failed_closure_subjects, record_sensitivity, record_unconverged_closure_subjects,
@@ -697,8 +698,11 @@ pub(crate) struct RadiusUpdate {
 
 /// The objective-plateau convergence rule shared by `fit_rtr` and
 /// `fit_rtr_intrinsic_experimental`: an accepted step that changed the objective by less than
-/// `objective_tolerance` and moved less than `1e-5` counts as convergence **only if** the metric
-/// gradient norm is also below `gradient_tolerance * plateau_gradient_multiplier` (issue #178).
+/// `objective_tolerance` and moved less than the step gate (`1e-5` unless
+/// `StoppingPolicy::plateau_step_gate` says otherwise) counts as convergence **only if** the
+/// metric gradient norm is also below `gradient_tolerance * plateau_gradient_multiplier` (issue
+/// #178). The change is absolute unless `StoppingPolicy::plateau_objective` declares it relative
+/// to `1 + |objective_before|` (issue #263).
 /// Without the gradient gate, any micro-step accepted after the trust region has been shrunk by a
 /// run of rejections satisfied the rule — the false-plateau pattern issue #114 fixed for the
 /// descent optimizers — and `fit_rtr` reported `converged = true` on
@@ -708,13 +712,26 @@ pub(crate) struct RadiusUpdate {
 pub(crate) fn rtr_plateau_converged(
     step_accepted: bool,
     actual_reduction: f64,
+    objective_before: f64,
     step_norm: f64,
     grad_norm: f64,
     config: &FitConfig,
 ) -> bool {
+    let objective_bound = match config
+        .stopping
+        .plateau_objective
+        .resolve(PlateauObjective::Absolute)
+    {
+        PlateauObjective::Relative => config.objective_tolerance * (1.0 + objective_before.abs()),
+        _ => config.objective_tolerance,
+    };
     step_accepted
-        && actual_reduction.abs() < config.objective_tolerance
-        && step_norm < 1e-5
+        && actual_reduction.abs() < objective_bound
+        && config
+            .stopping
+            .plateau_step_gate
+            .bound()
+            .is_none_or(|bound| step_norm < bound)
         && grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier
 }
 
@@ -1384,6 +1401,7 @@ pub(crate) mod tests {
         assert!(!rtr_plateau_converged(
             true,
             actual_reduction,
+            0.0,
             step_norm,
             2.49,
             &config
@@ -1392,6 +1410,7 @@ pub(crate) mod tests {
         assert!(rtr_plateau_converged(
             true,
             actual_reduction,
+            0.0,
             step_norm,
             1e-4,
             &config
@@ -1401,15 +1420,94 @@ pub(crate) mod tests {
             false,
             actual_reduction,
             0.0,
+            0.0,
             1e-4,
             &config
         ));
         assert!(!rtr_plateau_converged(
             true,
             actual_reduction,
+            0.0,
             1e-3,
             1e-4,
             &config
+        ));
+    }
+
+    /// Issue #263: each declared plateau rule changes the decision it names, on inputs where the
+    /// historical rule says otherwise (fails if a field is ignored).
+    #[test]
+    fn declared_plateau_rules_change_the_decision() {
+        use crate::{PlateauObjective, PlateauStepGate, StoppingPolicy};
+        let with = |stopping: StoppingPolicy| FitConfig {
+            stopping,
+            ..FitConfig::default()
+        };
+        // A step of 1e-3: the historical 1e-5 gate refuses it, a looser or absent gate accepts.
+        let (reduction, before, step, grad) = (0.0, 0.0, 1e-3, 1e-4);
+        let historical = FitConfig::default();
+        assert!(!rtr_plateau_converged(
+            true,
+            reduction,
+            before,
+            step,
+            grad,
+            &historical
+        ));
+        let loose = with(StoppingPolicy {
+            plateau_step_gate: PlateauStepGate::Below(1e-2),
+            ..Default::default()
+        });
+        assert!(rtr_plateau_converged(
+            true, reduction, before, step, grad, &loose
+        ));
+        let off = with(StoppingPolicy {
+            plateau_step_gate: PlateauStepGate::Disabled,
+            ..Default::default()
+        });
+        assert!(rtr_plateau_converged(
+            true, reduction, before, step, grad, &off
+        ));
+        // A tighter gate refuses a step the historical gate accepts.
+        let tight = with(StoppingPolicy {
+            plateau_step_gate: PlateauStepGate::Below(1e-9),
+            ..Default::default()
+        });
+        assert!(rtr_plateau_converged(
+            true,
+            reduction,
+            before,
+            1e-6,
+            grad,
+            &historical
+        ));
+        assert!(!rtr_plateau_converged(
+            true, reduction, before, 1e-6, grad, &tight
+        ));
+        // A reduction of 1e-2 against a 1e-4 tolerance is no plateau absolutely, but it is one
+        // relative to an objective of magnitude 1e3 (bound 1e-4 * 1001 = 0.1).
+        let reduction = 1e-2;
+        assert!(!rtr_plateau_converged(
+            true,
+            reduction,
+            1e3,
+            1e-7,
+            grad,
+            &historical
+        ));
+        let relative = with(StoppingPolicy {
+            plateau_objective: PlateauObjective::Relative,
+            ..Default::default()
+        });
+        assert!(rtr_plateau_converged(
+            true, reduction, 1e3, 1e-7, grad, &relative
+        ));
+        let absolute = with(StoppingPolicy {
+            plateau_objective: PlateauObjective::Absolute,
+            ..Default::default()
+        });
+        assert!(!rtr_plateau_converged(
+            true, reduction, 1e3, 1e-7, grad, &absolute
         ));
     }
 

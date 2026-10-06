@@ -76,6 +76,10 @@ pub struct GroupChainFitResult {
     /// estimated against it.
     #[serde(default)]
     pub uncertainty: Option<crate::group_chain_uncertainty::GroupChainParameterUncertaintyReport>,
+    /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
+    /// when they were every fitter's own, so a default fit's result is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopping_policy: Option<crate::StoppingPolicy>,
 }
 
 struct GroupChainStructure<'a> {
@@ -131,6 +135,10 @@ pub fn fit_trust_region_group_chain_experimental(
 ) -> Result<GroupChainFitResult> {
     // Per-thread counters outlive a fit; start this one's trace from zero.
     mantra_engine::eval_counts::reset();
+    config.fit.stopping.validate_for(
+        crate::OptimizerFamily::TrustRegion,
+        "fit_trust_region_group_chain_experimental",
+    )?;
     mantra_engine::group_membership::require_connected_group_tree(
         initial,
         "fit_trust_region_group_chain_experimental",
@@ -186,5 +194,6 @@ validation/nested_random_effects/README.md)"
         unit_count: current_closure.unit_closures.len(),
         unit_closures: current_closure.unit_closures,
         uncertainty: None,
+        stopping_policy: config.fit.stopping.recorded(),
     })
 }

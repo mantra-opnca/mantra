@@ -316,3 +316,56 @@ fn fits_a_group_level_residual_effect_binding_on_the_second_tier() {
         result.iterations.last()
     );
 }
+
+/// Issue #263: the group-chain fitter runs on the shared trust-region controller, so a declared
+/// radius cap must reach it (the default trace starts at radius 1), the policy is stated in the
+/// result, and an Armijo rule it cannot honor is an error, not ignored.
+#[test]
+fn a_declared_stopping_policy_reaches_the_group_chain_fitter() {
+    use mantra_fit::StoppingPolicy;
+
+    let population = generate_population(0x81_0081_0081_0D51);
+    let start = group_chain_model(4.0, TRUE_V, 0.4, 0.06, 0.04, Some(0.13))
+        .compile()
+        .expect("perturbed-start model compiles");
+    let run = |stopping: StoppingPolicy| {
+        let mut config = fit_config();
+        config.fit.max_iterations = 2;
+        config.fit.stopping = stopping;
+        fit_trust_region_group_chain_experimental(&start, &population, &eta_policy(), &config)
+    };
+    let largest_radius = |result: &mantra_fit::group_chain_fit::GroupChainFitResult| {
+        result
+            .iterations
+            .iter()
+            .filter_map(|entry| entry.trust_region_radius)
+            .fold(0.0, f64::max)
+    };
+
+    let default = run(StoppingPolicy::default()).unwrap();
+    assert_eq!(default.stopping_policy, None);
+    assert!(largest_radius(&default) >= 1.0);
+
+    let capped = StoppingPolicy {
+        radius_max: Some(0.25),
+        ..Default::default()
+    };
+    let result = run(capped.clone()).unwrap();
+    assert_eq!(result.stopping_policy, Some(capped));
+    assert!(
+        largest_radius(&result) <= 0.25,
+        "{}",
+        largest_radius(&result)
+    );
+
+    let error = run(StoppingPolicy {
+        armijo_c1: Some(0.1),
+        ..Default::default()
+    })
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("armijo_c1") && error.contains("#263"),
+        "{error}"
+    );
+}

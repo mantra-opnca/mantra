@@ -1386,6 +1386,7 @@ mod tests {
             held: None,
             laplace_gradient_backend: None,
             stopped_at_noise_floor: false,
+            stopping_policy: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1471,6 +1472,7 @@ mod tests {
             held: held_model.held_parameter_request(),
             laplace_gradient_backend: None,
             stopped_at_noise_floor: false,
+            stopping_policy: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

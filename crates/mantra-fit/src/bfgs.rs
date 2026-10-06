@@ -5,8 +5,8 @@
 
 use crate::line_search::{armijo_backtrack, LineSearchPolicy};
 use crate::run_context::FitRunContext;
-use crate::OptimizerKind;
 use crate::{read_coordinates, validate_eta_predictor_backend, FitConfig, FitIteration, FitResult};
+use crate::{OptimizerFamily, OptimizerKind, PlateauObjective};
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::Result;
@@ -134,6 +134,10 @@ pub(crate) fn run_quasi_newton(
     history_size: usize,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
+    config
+        .stopping
+        .validate_for(OptimizerFamily::LineSearch, method.0)?;
+    let line_search = LineSearchPolicy::QUASI_NEWTON.declared(&config.stopping);
     let mut run = FitRunContext::start(initial, population, policy, config)?;
     let mut converged = false;
     let mut stopped_at_noise_floor = false;
@@ -182,17 +186,11 @@ pub(crate) fn run_quasi_newton(
         };
 
         // Backtracking line search with Armijo condition
-        let search = armijo_backtrack(
-            &run,
-            &LineSearchPolicy::QUASI_NEWTON,
-            config.initial_step,
-            g_dot_p,
-            |alpha| {
-                let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
-                crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
-                (coordinates.with_vec(&candidate_x), candidate_x)
-            },
-        );
+        let search = armijo_backtrack(&run, &line_search, config.initial_step, g_dot_p, |alpha| {
+            let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
+            crate::canonicalize_fixed_coordinates(&run.model, &mut candidate_x);
+            (coordinates.with_vec(&candidate_x), candidate_x)
+        });
 
         run.push(FitIteration {
             iteration,
@@ -211,7 +209,15 @@ pub(crate) fn run_quasi_newton(
             let (current_common_obj, cand_common_obj) =
                 run.common_subject_objectives(&next.evaluation);
             let diff = (current_common_obj - cand_common_obj).abs();
-            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs())
+            let objective_bound = match config
+                .stopping
+                .plateau_objective
+                .resolve(PlateauObjective::Relative)
+            {
+                PlateauObjective::Absolute => config.objective_tolerance,
+                _ => config.objective_tolerance * (1.0 + current_common_obj.abs()),
+            };
+            if diff <= objective_bound
                 && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
             {
                 converged = true;

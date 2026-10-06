@@ -13,7 +13,7 @@ use crate::rtr::{
     CURVATURE_DISAGREEMENT_CEILING,
 };
 use crate::run_context::stamped;
-use crate::{FitConfig, FitIteration, IterationRejectionReason};
+use crate::{FitConfig, FitIteration, IterationRejectionReason, OptimizerFamily};
 use mantra_engine::solve_cholesky;
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::ExecutableModelPlan;
@@ -66,11 +66,16 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
     problem: &mut P,
     config: &FitConfig,
 ) -> Result<bool> {
+    config
+        .stopping
+        .validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
-    let mut delta = config.initial_step.max(1.0);
-    let delta_max = 100.0;
-    let delta_min = 1e-12;
+    let (delta_min, delta_max) = config.stopping.radius_bounds();
+    let mut delta = config
+        .stopping
+        .starting_radius(config.initial_step.max(1.0));
+    let acceptance_ratio = config.stopping.acceptance_ratio();
     let mut delta_before_stall = delta;
     let mut resets_since_last_accept = 0usize;
     let mut converged = grad_norm < config.gradient_tolerance;
@@ -92,6 +97,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         }
 
         let radius_this_iteration = delta;
+        let objective_before = problem.objective();
 
         // Steihaug-Toint tCG stopping tolerance
         let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
@@ -185,7 +191,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
                     };
                     rho = Some(computed_rho);
 
-                    if computed_rho > 1e-4 {
+                    if computed_rho > acceptance_ratio {
                         step_accepted = true;
                         problem.commit(candidate, iteration)?;
                         (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
@@ -255,6 +261,7 @@ pub(crate) fn run_trust_region<P: TrustRegionProblem>(
         let on_plateau = rtr_plateau_converged(
             step_accepted,
             actual_reduction,
+            objective_before,
             step_norm,
             grad_norm,
             config,

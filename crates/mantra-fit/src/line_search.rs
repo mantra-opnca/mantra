@@ -2,9 +2,10 @@
 //! between them is stated as a [`LineSearchPolicy`], not as a second copy of the loop.
 
 use crate::run_context::{FitRunContext, Trial};
-use crate::{JointCoordinates, NoiseFloorStop};
+use crate::{JointCoordinates, NoiseFloorStop, StoppingPolicy};
 
 /// The parts of the search an optimizer chooses.
+#[derive(Clone, Copy)]
 pub(crate) struct LineSearchPolicy {
     /// Trials before the search gives up (the first is the undamped step).
     pub(crate) max_trials: usize,
@@ -26,6 +27,18 @@ impl LineSearchPolicy {
         max_trials: 25,
         ..Self::DESCENT
     };
+}
+
+impl LineSearchPolicy {
+    /// This optimizer's own policy with the caller's declared Armijo rules laid over it
+    /// (issue #263); an unset rule stays the optimizer's.
+    pub(crate) fn declared(self, stopping: &StoppingPolicy) -> Self {
+        Self {
+            max_trials: stopping.armijo_max_trials.unwrap_or(self.max_trials),
+            sufficient_decrease: stopping.armijo_c1.unwrap_or(self.sufficient_decrease),
+            backtrack: stopping.armijo_backtrack.unwrap_or(self.backtrack),
+        }
+    }
 }
 
 /// The accepted candidate: its evaluation, its coordinates, and whatever else the optimizer built

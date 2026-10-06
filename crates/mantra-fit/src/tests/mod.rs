@@ -8,5 +8,6 @@ mod metric;
 mod predictor;
 mod recovery;
 mod stopping;
+mod stopping_policy;
 mod support;
 mod trust_region;
