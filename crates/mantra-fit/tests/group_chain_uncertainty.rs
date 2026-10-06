@@ -17,7 +17,10 @@ use mantra_fit::group_chain_uncertainty::{
 };
 use mantra_fit::uncertainty::{DofvQualificationPolicy, DrawConstruction, UncertaintyDrawRequest};
 use mantra_fit::FitConfig;
-use mantra_model::{load_model_package, ExecutableModelPlan, ResidualEffectBinding, SemanticId};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, Expression, ParameterDomain, ParameterRole,
+    PopulationParameter, ResidualEffectBinding, SemanticId, Unit,
+};
 use mantra_types::Status;
 use serde_json::json;
 
@@ -59,6 +62,84 @@ fn new_supports_a_subject_level_residual_effect_binding() {
             assert!(value.is_finite());
         }
     }
+}
+
+/// The provenance has to name the fixed-effect block the metric was actually built from. `BETA`
+/// multiplies `ETA_CL` inside the clearance exponent, so the `latent = 0` expected block carries
+/// no information on it and the field switches to conditional Gauss-Newton at each unit's joint
+/// mode (issue #81 axis 1 item B).
+///
+/// Fails under: a provenance that says "fixed effects at latent=0" whatever `metric_at` built,
+/// which is what it did before issue #231.
+#[test]
+fn provenance_names_the_fixed_effect_block_the_metric_was_built_from() {
+    let kind =
+        GroupChainExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms;
+    let population = chain_fit::generate_population(3);
+    let policy = chain_fit::eta_policy();
+    let mut model = chain_fit::group_chain_model(
+        chain_fit::TRUE_CL,
+        chain_fit::TRUE_V,
+        chain_fit::TRUE_SIGMA_ADD,
+        chain_fit::TRUE_OMEGA_VAR,
+        chain_fit::TRUE_SIGMA_SITE_VAR,
+        Some(chain_fit::TRUE_SIGMA_STUDY_VAR),
+    );
+
+    let plain = model.compile().unwrap();
+    let field =
+        GroupChainMetricField::new(&plain, &population, &policy, kind, 1e-4, 1e-4, 1e-6).unwrap();
+    assert!(!field.fixed_block_is_conditional().unwrap());
+    let expectation = field.provenance().unwrap().expectation;
+    assert!(
+        expectation.contains("fixed effects at latent=0"),
+        "{expectation}"
+    );
+
+    model.parameters.insert(
+        2,
+        PopulationParameter {
+            id: SemanticId("BETA".into()),
+            value: 0.5,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        },
+    );
+    let Expression::Multiply { args } = &mut model.individual_parameters[0].expression else {
+        panic!("CL_i is CL * exp(sum of effects)");
+    };
+    let Expression::Exp { arg } = &mut args[1] else {
+        panic!("CL_i is CL * exp(sum of effects)");
+    };
+    let Expression::Add { args: effects } = arg.as_mut() else {
+        panic!("CL_i is CL * exp(sum of effects)");
+    };
+    effects.push(Expression::Multiply {
+        args: vec![
+            Expression::Fixed {
+                id: SemanticId("BETA".into()),
+            },
+            Expression::RandomEffect {
+                id: SemanticId("ETA_CL".into()),
+            },
+        ],
+    });
+    let scaled = model.compile().unwrap();
+    let field =
+        GroupChainMetricField::new(&scaled, &population, &policy, kind, 1e-4, 1e-4, 1e-6).unwrap();
+    assert!(field.fixed_block_is_conditional().unwrap());
+    let expectation = field.provenance().unwrap().expectation;
+    assert!(
+        expectation.contains("fixed effects by conditional Gauss-Newton"),
+        "{expectation}"
+    );
+    assert!(
+        !expectation.contains("fixed effects at latent=0"),
+        "{expectation}"
+    );
+    let metric = field.metric_at(&field.coordinates().unwrap()).unwrap();
+    assert!(metric.values()[2][2] > 0.0, "BETA is informed at the modes");
 }
 
 fn package_for(model: &mantra_model::ExecutableModelPlan) -> mantra_model::ModelPackage {

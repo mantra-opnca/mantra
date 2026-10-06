@@ -283,17 +283,51 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<GroupChainMetricProvenance> {
+        if self.model.uses_monte_carlo_information() {
+            return Ok(GroupChainMetricProvenance {
+                kind: self.kind,
+                objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
+                            group-chain joint-Laplace fit"
+                    .into(),
+                expectation: format!(
+                    "Monte Carlo score outer product of the group-chain closure over {} simulated \
+                     population replicates (fixed keyed seed): E[score score^T] estimated \
+                     top-level unit by top-level unit (not subject by subject); the likelihood \
+                     has no usable per-record Fisher weight (a latent chain, or a family with no \
+                     closed form)",
+                    crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES
+                ),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega \
+                        log-Cholesky; one Sigma_tier log-Cholesky block per declared tier"
+                    .into(),
+                random_effect_treatment: "marginalized by the group-chain Laplace closure at each \
+                                          simulated unit's own joint conditional mode"
+                    .into(),
+                block_treatment: "dense over every coordinate (cross-information included); a \
+                                   noisy estimate, not an exact information"
+                    .into(),
+                ridge: self.ridge,
+            });
+        }
+        let fixed_block = if self.fixed_block_is_conditional()? {
+            "blockwise information: fixed effects by conditional Gauss-Newton at each unit's own \
+             joint conditional mode, because the latent=0 expected fixed block is numerically \
+             rank-deficient at the base point (mirroring issues #190/#191)"
+        } else {
+            "blockwise expected information: fixed effects at latent=0 (eta = every hub \
+             coordinate = 0)"
+        };
         Ok(GroupChainMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                         group-chain joint-Laplace fit"
                 .into(),
-            expectation: "blockwise expected information: fixed effects at latent=0 (eta = \
-                          every hub coordinate = 0); Omega at each unit's own joint conditional \
-                          mode, block-diagonal by member; each Sigma_tier at each unit's own \
-                          joint conditional mode, dense across every instance of that tier; \
-                          residual at each unit's own joint conditional mode"
-                .into(),
+            expectation: format!(
+                "{fixed_block}; Omega at each unit's own joint conditional mode, block-diagonal \
+                 by member; each Sigma_tier at each unit's own joint conditional mode, dense \
+                 across every instance of that tier; residual at each unit's own joint \
+                 conditional mode"
+            ),
             chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                     log-Cholesky; one Sigma_tier log-Cholesky block per declared tier"
                 .into(),
