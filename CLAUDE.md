@@ -15,7 +15,10 @@ Roadmap G0 is complete at the baseline recorded in `AGENTS.md`; G1 population
 geometry and commutability is the active release tier. This is still not a claim
 of broad compatibility with NONMEM, FOCEI, or other established modeling
 languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
-objective is named `LaplaceContinuous` deliberately to avoid that claim.
+objective is named `LaplaceContinuous` deliberately to avoid that claim. An opt-in
+`AdaptiveGaussHermiteContinuous { nodes_per_dimension }` objective (issue #252, `docs/agq.md`) is an
+analysis request on `FitConfig`, never part of the model package or runtime policy, and is always named
+and declared; `n = 1` resolves to `LaplaceContinuous`.
 
 ## Scientific constraints
 

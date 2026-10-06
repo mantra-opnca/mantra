@@ -42,7 +42,7 @@ flowchart LR
 | Population model | Expression-defined IIV on structural and dose-input parameters with dense SPD `Omega`; dose-input IOV remains a separate follow-up |
 | Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |
 | Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing, excluded |
-| Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
+| Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation, or the opt-in `AdaptiveGaussHermiteContinuous` ([`docs/agq.md`](docs/agq.md)) |
 | Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
 | Parameter uncertainty | Default geometric inverse-metric/delta covariance and SE/RSE; optional affine or connection-aware draws and optional dOFV qualification |
 | Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |

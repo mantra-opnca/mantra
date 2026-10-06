@@ -62,6 +62,24 @@ in `capabilities.rs` that the dispatcher calls. Generate any list of optimizer n
 text from the catalog (see `catalog::fisher_metric_optimizer_names`). A hand-written list of
 optimizers anywhere else is the thing the catalog replaced.
 
+## Marginal approximation
+
+`FitConfig::marginal_approximation` (issue #252, [`agq.md`](agq.md)) selects the objective an optimizer
+minimizes: the default `LaplaceContinuous`, or `AdaptiveGaussHermiteContinuous { n }`. An optimizer
+supports it only if its objective, its gradient and its curvature all come from the same finite-`n`
+function, and a Laplace gradient must never drive an adaptive line search. The capability is the
+`marginal_approximation` field of its `OptimizerSpec`; `validate_marginal_approximation`
+(`marginal_approximation.rs`) reads it and rejects a request, by name, wherever it is `false`.
+
+A new optimizer routes through `FitRunContext` (`evaluate_trial`, `gradient`) and the
+`derivatives.rs`/`rtr.rs` entry points, each of which takes the `MarginalApproximation` and
+dispatches to the adaptive closure (`mantra_information::population_agq_nll_*`). The test that must
+exist before the field is flipped is `crates/mantra-fit/tests/agq_fit.rs`'s
+`every_routed_optimizer_stationarizes_the_agq_gradient_and_not_the_laplace_one`: the AGQ gradient
+vanishes at the fit and the Laplace gradient there does not. Anything that hard-codes a Laplace
+evaluation (a finite-difference metric fallback, a closing evaluation, a cache keyed on coordinates
+alone) is a silent objective mix; `CLOSURE_CACHE` is keyed on the approximation for this reason.
+
 ## Stopping and acceptance policy
 
 How a fit decides it is done and which steps it takes is the caller's to declare

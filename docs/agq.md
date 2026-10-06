@@ -1,0 +1,104 @@
+# Adaptive Gauss-Hermite marginal approximation
+
+`AdaptiveGaussHermiteContinuous { nodes_per_dimension: n }` is an alternative to the default
+`LaplaceContinuous` population objective for the plain single-level subject random-effect path
+(issue #252). Evidence, with figures, is in [`validation/agq/README.md`](../validation/agq/README.md).
+
+## What it is
+
+For subject \(i\) let \(Q_i(\eta;\theta)\) be the normalized conditional negative log density
+(the Gaussian random-effect prior included), \(\hat\eta_i\) its conditional mode, and
+\(H_i = \nabla^2_{\eta\eta} Q_i(\hat\eta_i)\) the exact, undamped conditional Hessian, with
+\(L_i L_i^\mathsf{T} = H_i^{-1}\) and \(L_i\) the **lower Cholesky factor of \(H_i^{-1}\)**. For the
+physicists' Gauss-Hermite nodes \(x_k\) and probability weights \(p_k = w_k/\sqrt\pi\) the tensor grid is
+
+$$
+\eta_{i,\mathbf k} = \hat\eta_i + \sqrt2\,L_i x_{\mathbf k},\qquad
+g_{\mathbf k} = \ln p_{\mathbf k} + \lVert x_{\mathbf k}\rVert^2 - Q_i(\eta_{i,\mathbf k}),
+$$
+
+$$
+-\log\widetilde L_i^{(n)} = \tfrac12\log|H_i| - \tfrac q2\log(2\pi) - \operatorname{logsumexp}_{\mathbf k}\, g_{\mathbf k}.
+$$
+
+At \(n=1\) this is the existing `LaplaceContinuous` subject term, term for term, and a one-node request
+*resolves to* that path (`MarginalApproximation::resolve`), so there is one one-node implementation.
+
+## Where the choice lives
+
+| Artifact | Carries |
+|---|---|
+| `ModelPackage` | nothing: node count is an analysis choice, not scientific-model semantics |
+| `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N` | the request (default `LaplaceContinuous`, serializes to nothing) |
+| `RuntimePolicy::max_quadrature_points_per_subject` / `--max-quadrature-points` | a refusal guard only (default 100 000 nodes per subject); it never reduces `n` |
+| `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
+| `PopulationEvaluation` | `objective_name` and the same declaration; each subject carries its grid byproducts (`quadrature`) |
+
+`SubjectEvaluation::laplace_nll` holds the subject's term *of the declared objective* (the same convention a
+`population_mixture` evaluation uses for its marginal); the one-node Laplace term at the same mode is
+`quadrature.laplace_nll`. Read `objective_name` for what a number is. It is never reported under the generic label "Laplace" when
+\(n>1\).
+
+## Derivatives
+
+The gradient and observed negative Hessian differentiate the same finite-`n` objective: the conditional mode and the Cholesky scale both move with the
+parameters, so every node moves, and off-mode nodes have \(Q_\eta\neq0\). With \(S=d\hat\eta/d\theta=-H^{-1}Q_{\eta\theta}\),
+\(dH = Q_{\eta\eta\theta} + Q_{\eta\eta\eta}S\), \(d\Sigma=-\Sigma\,dH\,\Sigma\) and \(dL = L\,\Phi(L^{-1}d\Sigma L^{-\mathsf T})\)
+(\(\Phi\): strict lower triangle, halved diagonal), with softmax weights \(w\):
+
+$$
+\frac{\partial\,\mathrm{NLL}_i}{\partial\theta_c} = \tfrac12\operatorname{tr}(\Sigma\,dH_c)
+ + \sum_k w_k\big[Q_{\theta_c}(\eta_k) + Q_\eta(\eta_k)\cdot(S_c + dL_c\,x_k\sqrt2)\big].
+$$
+
+The Hessian adds the second Cholesky differential, the mode's second derivative, the nodes' second-order blocks and the log-sum-exp covariance
+\(-\operatorname{Cov}_w(\partial F)\). Everything is built from derivative jets the exact Laplace closure already uses (third and fourth order of the joint
+`[fixed_log; residual_log; eta]` objective, including `generic_ode`); no new derivative order. Implementation:
+`mantra-information/src/agq_closure.rs`; the shared second-order mode quantities are `mode_second_order` in
+`population_conditional_nll_closure.rs` (the exact Laplace Hessian calls the same function).
+
+Nodes are streamed (lazy lexicographic indices, an online log-sum-exp whose payload is the per-node total derivative), subjects are reduced in canonical
+order, and the node order is fixed, so results are bitwise identical across thread counts and memory does not grow with \(n^q\).
+
+## Which consumers accept it
+
+An optimizer, fit or report either consumes the selected objective consistently or rejects it by name:
+
+| Consumer | AGQ |
+|---|---|
+| `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` | supported: objective, gradient and curvature are the AGQ ones (`OptimizerSpec::marginal_approximation`) |
+| `joint-simultaneous`, `fit-occasion`, `fit-group`, `fit-group-occasion`, group chain | rejected by name |
+| `mantra uncertainty`, `mantra sir` | consume the fit's declared objective: `observed_agq_hessian` metric, draws and dOFV scored under the AGQ objective |
+| `mantra identifiability`, `mantra explore`, `mantra explore-sensitivity` | reject an AGQ fit result by name (they read `LaplaceContinuous` quantities) |
+| `mantra geometry` with `PopulationAgqNllObservedHessian` | rejected by name (its probes evaluate Laplace) |
+| implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
+
+Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects, `population_mixture`,
+held-zero variances, `iov_lumped`, a free `omega`/`sigma` leaf, `unidentifiable_eta_policy` other than `ignore`, a grid over the guard (the error reports
+the requested and permitted sizes), a non-positive-definite or damped anchor Hessian, and a non-finite node (a typed `quadrature_node` subject failure carrying the
+node's ordinal and coordinates, kept in the denominators).
+
+## Choosing `n`
+
+There is no automatic selection. Two tools help you decide, neither is a rule:
+
+- `mantra laplace-adequacy` reports, per subject, the first-order Tierney-Kass-Kadane / Shun-McCullagh correction from the third and fourth derivatives at the
+  mode in the Hessian-whitened chart, and (with `--agq-nodes N`) the measured grid gain beside it. It is a diagnostic: it underestimates and can get a
+  subject's sign wrong as the posterior departs from Gaussian, which the validation README quantifies. Its corrected objective
+  `LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it.
+- Every `SubjectQuadrature` records `log_marginal_gain`, the grid's effective number of nodes and the posterior mass on the outermost shell.
+
+A finite-`n` value depends on the grid orientation (the Cholesky choice, hence the eta ordering). FeRx uses \(L_H^{-\mathsf T}\); the two tools' values differ at
+the same \(n\) and agree at \(n=1\) and in the limit (`validation/agq/README.md`, "Grid orientation"). Always report \(n\) with the number.
+
+## Cost
+
+\(n^q\) node evaluations per subject per objective. In the validation baseline an \(n=5\) fit costs about 2.4 times the Laplace fit and \(n=9\) about 5 times
+at the same iteration count; the gradient costs about 1.8 times the value on a closed-form kernel and about 3 times on `generic_ode`. A higher node count is not a
+free improvement: in the weak/sparse simulation it removes most of the random-effect-variance bias and raises Wald coverage but does not reduce the RMSE, and
+in near-Gaussian data it changes nothing.
+
+## R and other bindings
+
+The R package has no fit function; `mantra_uncertainty` and `mantra_sir` delegate to the same Rust entry points and so inherit the consumption and
+rejections above. `bindings/r` is a separate repository and is unchanged.

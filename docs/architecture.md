@@ -14,6 +14,14 @@ $$
 This name is deliberate: it is not a claim of behavioral equivalence to any
 external FOCE/FOCEI implementation.
 
+The one-node approximation is the default of a declared analysis choice. A caller may instead
+request `AdaptiveGaussHermiteContinuous { nodes_per_dimension: n }` through
+`FitConfig::marginal_approximation` (`mantra fit --agq-nodes N`): an adaptive tensor Gauss-Hermite
+grid at each subject's conditional mode, scaled by the exact conditional Hessian, whose exact
+gradient and observed Hessian differentiate the same finite-\(n\) objective. It is an analysis
+request, not model grammar and not runtime policy, it is named and declared in every report that
+uses it, and `n = 1` resolves to `LaplaceContinuous`. See [`agq.md`](agq.md).
+
 The portable model boundary is the typed
 [`mantra.model-package/v1alpha5` grammar](model-ir.md). Scientific graphs compile to
 resolved executable plans before reaching production simulation, likelihood,

@@ -19,6 +19,7 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 - Lossy model translation is rejected unless a caller explicitly opts in.
 - Estimator failures and failed simulation replicates remain in denominators and reports.
 - Do not claim NONMEM/FOCEI compatibility; the initial objective is `LaplaceContinuous`.
+- A population objective is always reported under its own name: `LaplaceContinuous`, or `AdaptiveGaussHermiteContinuous` with its node count and grid declaration (issue #252). An AGQ value, gradient or curvature is never called Laplace, and a consumer either uses the declared objective consistently or rejects it by name.
 - The model grammar (`mantra.model-package/v1alpha5`) is the executable contract;
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
