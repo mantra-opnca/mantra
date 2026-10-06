@@ -126,7 +126,9 @@ pub fn evaluate_population_group_aware(
         .map(|subject| (&subject.subject, subject))
         .collect();
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
-    let groups: Vec<GroupEvaluation> = ordered
+    // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
+    // worker's error lands first, which would make the reported failure scheduling-dependent.
+    let outcomes: Vec<Result<GroupEvaluation>> = ordered
         .par_iter()
         .map(|(label, subject_ids)| -> Result<GroupEvaluation> {
             let members: Vec<&SubjectEvents> = subject_ids
@@ -154,7 +156,8 @@ pub fn evaluate_population_group_aware(
                 iterations: result.iterations,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect();
+    let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
     if let Some(cache) = record_into {
         for group in &groups {
             cache.record(group.group_label.clone(), group.mode.clone());
@@ -191,7 +194,9 @@ pub fn evaluate_population_group_occasion_aware(
         .map(|subject| (&subject.subject, subject))
         .collect();
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups_by_label.iter().collect();
-    let groups: Vec<GroupOccasionEvaluation> = ordered
+    // Ordered `Vec<Result>` then a serial fold: rayon's parallel `Result` collect keeps whichever
+    // worker's error lands first, which would make the reported failure scheduling-dependent.
+    let outcomes: Vec<Result<GroupOccasionEvaluation>> = ordered
         .par_iter()
         .map(|(label, subject_ids)| -> Result<GroupOccasionEvaluation> {
             let members: Vec<&SubjectEvents> = subject_ids
@@ -225,7 +230,8 @@ pub fn evaluate_population_group_occasion_aware(
                 iterations: result.iterations,
             })
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect();
+    let groups = outcomes.into_iter().collect::<Result<Vec<_>>>()?;
     if let Some(cache) = record_into {
         for group in &groups {
             cache.record(group.group_label.clone(), group.mode.clone());

@@ -535,7 +535,7 @@
       "trust_region_radius": 2.0,
       "rejection_reason": "candidate-evaluation-error",
       "used_curvature_fallback": false,
-      "rejection_detail": "numerical failure: subject subject-02 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subje...",
+      "rejection_detail": "numerical failure: subject subject-01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subje...",
       "evaluations": {
         "objective": 1,
         "trial": 1,

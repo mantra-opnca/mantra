@@ -8821,7 +8821,10 @@ pub fn evaluate_population_with_predicted_seed(
 
     if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
-            ordered_subjects
+            // Collect every outcome in `ordered_subjects` order and fold serially: rayon's own
+            // `collect::<Result<_>>()` keeps whichever worker's error lands first, so the subject a
+            // failed trial names (and the serialized fit trace) would depend on scheduling.
+            let outcomes: Vec<Result<SubjectEvaluation>> = ordered_subjects
                 .par_iter()
                 .map(|subject| {
                     let seed = resolve_seed(&subject.subject);
@@ -8844,7 +8847,8 @@ pub fn evaluate_population_with_predicted_seed(
                     }
                     evaluate_subject_seeded(model, subject, policy, seed.as_deref())
                 })
-                .collect()
+                .collect();
+            outcomes.into_iter().collect()
         };
 
         let subjects = if let Some(threads) = policy.num_threads {
@@ -13314,6 +13318,67 @@ mod tests {
         assert!(eval.population_failure.is_none());
         assert!(eval.is_success());
         assert!(!eval.is_failed());
+    }
+
+    /// Issue #264: without `capture_subject_failures`, a trial that fails in several subjects must
+    /// name the same subject whatever the thread count or scheduling — the first failing subject in
+    /// the engine's canonical (sorted-by-id) order, not whichever worker reported first.
+    #[test]
+    fn evaluate_population_failure_names_first_failing_subject_regardless_of_threads() {
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
+        plan.endpoints[0].residual = ResidualError::LogNormal { sigma_log: 0.1 };
+
+        // "s03".."s14" fail (an observation at the dose time under a log-normal error); the
+        // interleaved healthy subjects keep workers busy so the failures finish out of order.
+        let failing = [3, 4, 6, 8, 9, 11, 12, 14];
+        let mut records = Vec::new();
+        let mut row = 0;
+        for id in 1..=16 {
+            let s = format!("s{id:02}");
+            let (obs_time, obs_order) = if failing.contains(&id) {
+                (0.0, Some(2))
+            } else {
+                (4.0, None)
+            };
+            records.push(record_for_subject(
+                &s,
+                row,
+                0.0,
+                Some(1),
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ));
+            records.push(record_for_subject(
+                &s,
+                row + 1,
+                obs_time,
+                obs_order,
+                EventKind::Observation { value: 2.0 },
+            ));
+            row += 2;
+        }
+        let population = compile_events(&records).unwrap();
+
+        let mut messages = std::collections::BTreeSet::new();
+        for threads in [1, 2, 4, 8] {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            for _ in 0..10 {
+                let error = evaluate_population(&plan, &population, &policy).unwrap_err();
+                messages.insert(error.to_string());
+            }
+        }
+        assert_eq!(
+            messages.len(),
+            1,
+            "the named failing subject varied across threads/runs: {messages:#?}"
+        );
+        let message = messages.into_iter().next().unwrap();
+        assert!(
+            message.contains("subject s03 failed during"),
+            "expected the first failing subject in sorted order, got: {message}"
+        );
     }
 
     #[test]

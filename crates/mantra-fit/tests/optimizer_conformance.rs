@@ -111,6 +111,52 @@ fn every_optimizer_is_bitwise_identical_across_thread_counts() {
     }
 }
 
+/// Issue #264: when a trial point fails in several subjects, the subject its `rejection_detail`
+/// names is the first failing one in canonical order, not whichever worker reported first — so the
+/// trace is identical across thread counts and repeated runs. An initial trust-region radius of 1000
+/// on the eight-subject `basic` fixture rejects a trial on a `LaplaceLogDeterminant` failure; before
+/// the fix a multi-threaded run named `simple-02` in a few percent of runs, so the repeats matter.
+#[test]
+fn a_rejected_trial_names_the_same_subject_at_every_thread_count() {
+    let (plan, population) = simple();
+    let config = FitConfig {
+        max_iterations: 8,
+        initial_step: 1000.0,
+        ..FitConfig::default()
+    };
+    let at = |threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        let result =
+            fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config).unwrap();
+        let details: Vec<Option<String>> = result
+            .iterations
+            .iter()
+            .map(|i| i.rejection_detail.clone())
+            .collect();
+        (details, comparable(result))
+    };
+    let (reference_details, reference) = at(1);
+    let named: Vec<&String> = reference_details
+        .iter()
+        .flatten()
+        .filter(|d| d.contains("subject simple-01 failed during"))
+        .collect();
+    assert!(
+        !named.is_empty(),
+        "the forcing fit no longer rejects a trial on a subject failure: {reference_details:?}"
+    );
+    for threads in [1, 2, 4, 8] {
+        for run in 0..30 {
+            let (details, serialized) = at(threads);
+            assert_eq!(details, reference_details, "{threads} threads, run {run}");
+            assert_eq!(serialized, reference, "{threads} threads, run {run}: fit");
+        }
+    }
+}
+
 /// A subject that fails stays in the denominator: every optimizer that accepts captured failures
 /// reports the same one failed subject out of three in its final evaluation, rather than
 /// returning a clean two-subject fit.
