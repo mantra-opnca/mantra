@@ -1,0 +1,512 @@
+{
+  "identities": {
+    "gradient_max_relative_gap_one_node_closure_vs_laplace_closure": 1.2023049975126773e-11,
+    "observed_hessian_max_relative_gap_one_node_closure_vs_laplace_closure": 2.5763767283466985e-12,
+    "statement": "n = 1 reduces exactly to LaplaceContinuous: the request resolves to the existing path (value bitwise), and the one-node grid closure reproduces the existing exact gradient and observed Hessian",
+    "value_max_abs_gap": 0.0
+  },
+  "laplace_adequacy": {
+    "note": "n = 21 adaptive grid is the measured reference; the prediction is a first-order expansion and degrades as the posterior departs from Gaussian",
+    "regimes": [
+      {
+        "agq_objective_n21": 60.795021335677305,
+        "corrected_objective": 60.79539681939197,
+        "laplace_objective": 60.79895738088538,
+        "measured_total_gain_n21": 0.003936045208087435,
+        "predicted_total_gain": 0.00356056149341812,
+        "random_effect_variance": 0.15,
+        "relative_error_of_predicted_total": 0.09539618952998934,
+        "residual_sd": 6.3639610306789285,
+        "subjects": [
+          {
+            "kurtosis_term": -0.004315519179407879,
+            "measured": -0.0005012225231624257,
+            "predicted": -0.000622303825137245,
+            "skewness_full_term": 0.0014772861417082534,
+            "skewness_trace_term": 0.00221592921256238,
+            "subject": "a"
+          },
+          {
+            "kurtosis_term": 0.0010074037241157726,
+            "measured": 0.0034654342635267454,
+            "predicted": 0.0032954064249938976,
+            "skewness_full_term": 0.0009152010803512499,
+            "skewness_trace_term": 0.0013728016205268748,
+            "subject": "b"
+          },
+          {
+            "kurtosis_term": -0.003376563854580069,
+            "measured": -0.000011943088900068233,
+            "predicted": -7.958716810495476e-6,
+            "skewness_full_term": 0.0013474420551078295,
+            "skewness_trace_term": 0.002021163082661744,
+            "subject": "c"
+          },
+          {
+            "kurtosis_term": -0.0010579626686018921,
+            "measured": 0.0009837765566231838,
+            "predicted": 0.0008954176103719631,
+            "skewness_full_term": 0.0007813521115895421,
+            "skewness_trace_term": 0.001172028167384313,
+            "subject": "d"
+          }
+        ],
+        "subjects_with_wrong_sign": 0
+      },
+      {
+        "agq_objective_n21": 44.780484634653206,
+        "corrected_objective": 44.782078328387975,
+        "laplace_objective": 44.78919945137488,
+        "measured_total_gain_n21": 0.00871481672167107,
+        "predicted_total_gain": 0.007121122986906932,
+        "random_effect_variance": 0.3,
+        "relative_error_of_predicted_total": 0.18287174425609115,
+        "residual_sd": 9.0,
+        "subjects": [
+          {
+            "kurtosis_term": -0.008631038358815749,
+            "measured": -0.0007708087309907796,
+            "predicted": -0.0012446076502744914,
+            "skewness_full_term": 0.002954572283416503,
+            "skewness_trace_term": 0.004431858425124754,
+            "subject": "a"
+          },
+          {
+            "kurtosis_term": 0.0020148074483298116,
+            "measured": 0.007342464901350709,
+            "predicted": 0.006590812850063832,
+            "skewness_full_term": 0.0018304021606936084,
+            "skewness_trace_term": 0.0027456032410404126,
+            "subject": "b"
+          },
+          {
+            "kurtosis_term": -0.0067531277091646994,
+            "measured": -0.000022494023752983594,
+            "predicted": -0.000015917433626336068,
+            "skewness_full_term": 0.0026948841102153454,
+            "skewness_trace_term": 0.004042326165323018,
+            "subject": "c"
+          },
+          {
+            "kurtosis_term": -0.002115925337203785,
+            "measured": 0.0021656545750641243,
+            "predicted": 0.0017908352207439266,
+            "skewness_full_term": 0.0015627042231790846,
+            "skewness_trace_term": 0.002344056334768627,
+            "subject": "d"
+          }
+        ],
+        "subjects_with_wrong_sign": 0
+      },
+      {
+        "agq_objective_n21": 38.14925152918934,
+        "corrected_objective": 38.156372601765554,
+        "laplace_objective": 38.170614847739245,
+        "measured_total_gain_n21": 0.021363318549902033,
+        "predicted_total_gain": 0.014242245973691687,
+        "random_effect_variance": 0.6,
+        "relative_error_of_predicted_total": 0.33333176021208566,
+        "residual_sd": 12.727922061357857,
+        "subjects": [
+          {
+            "kurtosis_term": -0.017262076717631514,
+            "measured": -0.0006385642850705864,
+            "predicted": -0.00248921530054898,
+            "skewness_full_term": 0.0059091445668330135,
+            "skewness_trace_term": 0.00886371685024952,
+            "subject": "a"
+          },
+          {
+            "kurtosis_term": 0.00402961489646309,
+            "measured": 0.016704827705435576,
+            "predicted": 0.01318162569997559,
+            "skewness_full_term": 0.0036608043214049995,
+            "skewness_trace_term": 0.005491206482107499,
+            "subject": "b"
+          },
+          {
+            "kurtosis_term": -0.013506255418303893,
+            "measured": 9.505473377302565e-6,
+            "predicted": -0.000031834867222775044,
+            "skewness_full_term": 0.005389768220432447,
+            "skewness_trace_term": 0.008084652330648671,
+            "subject": "c"
+          },
+          {
+            "kurtosis_term": -0.0042318506744075685,
+            "measured": 0.00528754965615974,
+            "predicted": 0.0035816704414878523,
+            "skewness_full_term": 0.0031254084463581684,
+            "skewness_trace_term": 0.004688112669537252,
+            "subject": "d"
+          }
+        ],
+        "subjects_with_wrong_sign": 0
+      },
+      {
+        "agq_objective_n21": 36.18854077358398,
+        "corrected_objective": 36.21913241509397,
+        "laplace_objective": 36.247616907041355,
+        "measured_total_gain_n21": 0.059076133457375946,
+        "predicted_total_gain": 0.02848449194738337,
+        "random_effect_variance": 1.2,
+        "relative_error_of_predicted_total": 0.5178341864919912,
+        "residual_sd": 18.0,
+        "subjects": [
+          {
+            "kurtosis_term": -0.034524153435262994,
+            "measured": 0.002622105972452715,
+            "predicted": -0.0049784306010979655,
+            "skewness_full_term": 0.011818289133666011,
+            "skewness_trace_term": 0.017727433700499017,
+            "subject": "a"
+          },
+          {
+            "kurtosis_term": 0.008059229792926177,
+            "measured": 0.04023329044588131,
+            "predicted": 0.02636325139995116,
+            "skewness_full_term": 0.007321608642809994,
+            "skewness_trace_term": 0.01098241296421499,
+            "subject": "b"
+          },
+          {
+            "kurtosis_term": -0.027012510836607783,
+            "measured": 0.0005820697794938212,
+            "predicted": -0.00006366973444552927,
+            "skewness_full_term": 0.010779536440864901,
+            "skewness_trace_term": 0.016169304661297353,
+            "subject": "c"
+          },
+          {
+            "kurtosis_term": -0.00846370134881514,
+            "measured": 0.0156386672595481,
+            "predicted": 0.007163340882975706,
+            "skewness_full_term": 0.0062508168927163385,
+            "skewness_trace_term": 0.009376225339074508,
+            "subject": "d"
+          }
+        ],
+        "subjects_with_wrong_sign": 1
+      }
+    ]
+  },
+  "mutants": {
+    "fixture": "two effects, dense Omega, two endpoints, n = 5",
+    "rows": [
+      {
+        "max_abs_subject_value_gap_nats": 0.8785696666537675,
+        "max_relative_gradient_gap": 0.5928205358095417,
+        "mutant": "omit the exp(|x|^2) Gauss-Hermite correction"
+      },
+      {
+        "max_abs_subject_value_gap_nats": 1.4625890036326084,
+        "max_relative_gradient_gap": 0.6131798174430912,
+        "mutant": "scale the grid by H instead of H^-1"
+      },
+      {
+        "max_abs_subject_value_gap_nats": 1.837877068292599,
+        "max_relative_gradient_gap": null,
+        "mutant": "drop the (q/2) ln(2 pi) normalization"
+      },
+      {
+        "max_abs_subject_value_gap_nats": 0.22183217330373495,
+        "max_relative_gradient_gap": 0.5658547029287032,
+        "mutant": "prune nodes by raw Hermite weight (< 0.05)"
+      },
+      {
+        "max_abs_subject_value_gap_nats": 0.0,
+        "max_relative_gradient_gap": 0.20729177156221623,
+        "mutant": "freeze the adaptive nodes at the base point (drop the node response to theta)"
+      }
+    ]
+  },
+  "reference_agreement": [
+    {
+      "endpoints": 1,
+      "fixture": "one effect, one endpoint",
+      "kernel": "matrix_exponential",
+      "q": 1,
+      "rows": [
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 1.0796025126952656e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00009711656537277446,
+            "1e-3": 1.0796025126952656e-6,
+            "3e-3": 8.657718388014371e-6
+          },
+          "max_relative_subject_value_gap": 7.013124730206909e-11,
+          "nodes_per_dimension": 2
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 1.0602311565910405e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00009569550160934225,
+            "1e-3": 1.0602311565910405e-6,
+            "3e-3": 8.534759927893998e-6
+          },
+          "max_relative_subject_value_gap": 1.01826618992615e-10,
+          "nodes_per_dimension": 3
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 9.682463400951829e-7,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00009521265819380059,
+            "1e-3": 9.682463400951829e-7,
+            "3e-3": 8.560418664601632e-6
+          },
+          "max_relative_subject_value_gap": 3.0055392038745258e-12,
+          "nodes_per_dimension": 5
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 9.54416020548641e-7,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00009508963012395292,
+            "1e-3": 9.54416020548641e-7,
+            "3e-3": 8.556872776868518e-6
+          },
+          "max_relative_subject_value_gap": 6.301403583844831e-13,
+          "nodes_per_dimension": 7
+        }
+      ]
+    },
+    {
+      "endpoints": 2,
+      "fixture": "two effects, dense Omega, two endpoints",
+      "kernel": "matrix_exponential",
+      "q": 2,
+      "rows": [
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 6.871685283860353e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0006795941284344113,
+            "1e-3": 6.871685283860353e-6,
+            "3e-3": 0.00006119285136767398
+          },
+          "max_relative_subject_value_gap": 4.788636923783019e-10,
+          "nodes_per_dimension": 2
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 6.950878642042639e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0006678341933009919,
+            "1e-3": 6.950878642042639e-6,
+            "3e-3": 0.00006015066170431819
+          },
+          "max_relative_subject_value_gap": 6.399100813690717e-10,
+          "nodes_per_dimension": 3
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 6.805541210758874e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0006745520411965148,
+            "1e-3": 6.805541210758874e-6,
+            "3e-3": 0.000060751642964606485
+          },
+          "max_relative_subject_value_gap": 1.5122748572945537e-10,
+          "nodes_per_dimension": 5
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 6.810442917018299e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0006795417302992435,
+            "1e-3": 6.810442917018299e-6,
+            "3e-3": 0.00006120181019377466
+          },
+          "max_relative_subject_value_gap": 4.6810218920950654e-11,
+          "nodes_per_dimension": 7
+        }
+      ]
+    },
+    {
+      "endpoints": 2,
+      "fixture": "three effects, dense Omega, two endpoints",
+      "kernel": "matrix_exponential",
+      "q": 3,
+      "rows": [
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 5.131054141682689e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00006585924290741243,
+            "1e-3": 5.131054141682689e-6,
+            "3e-3": 5.4719290460654974e-6
+          },
+          "max_relative_subject_value_gap": 1.4661823366251493e-9,
+          "nodes_per_dimension": 2
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 3.7795568776921584e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00008077822257485101,
+            "1e-3": 3.7795568776921584e-6,
+            "3e-3": 6.794399773413229e-6
+          },
+          "max_relative_subject_value_gap": 1.391280584628204e-9,
+          "nodes_per_dimension": 3
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 1.1792519842609992e-6,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00006629300283086947,
+            "1e-3": 1.1792519842609992e-6,
+            "3e-3": 6.034145253019929e-6
+          },
+          "max_relative_subject_value_gap": 7.269730775465707e-10,
+          "nodes_per_dimension": 5
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 6.267480818777926e-7,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00006457238545085525,
+            "1e-3": 6.267480818777926e-7,
+            "3e-3": 5.776341262630777e-6
+          },
+          "max_relative_subject_value_gap": 1.4020353535259287e-10,
+          "nodes_per_dimension": 7
+        }
+      ]
+    },
+    {
+      "endpoints": 2,
+      "fixture": "generic_ode, two effects, dense Omega",
+      "kernel": "generic_ode",
+      "q": 2,
+      "rows": [
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 0.0001471470351925052,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0002851043848970698,
+            "1e-3": 0.0018935763805125738,
+            "3e-3": 0.0001471470351925052
+          },
+          "max_relative_subject_value_gap": 3.4988805598959705e-8,
+          "nodes_per_dimension": 2
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 0.00036347159070329626,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00036347159070329626,
+            "1e-3": 0.00532644391812942,
+            "3e-3": 0.00042587549548051354
+          },
+          "max_relative_subject_value_gap": 5.2401022979518556e-8,
+          "nodes_per_dimension": 3
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 0.00021854450325475838,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.0003338095728509489,
+            "1e-3": 0.002299376660553132,
+            "3e-3": 0.00021854450325475838
+          },
+          "max_relative_subject_value_gap": 3.040173557604844e-8,
+          "nodes_per_dimension": 5
+        },
+        {
+          "best_max_relative_gradient_gap_vs_reference_fd": 0.00011154264498491884,
+          "max_relative_gradient_gap_vs_reference_fd_by_step": {
+            "1e-2": 0.00031950979646509987,
+            "1e-3": 0.0010960063896022776,
+            "3e-3": 0.00011154264498491884
+          },
+          "max_relative_subject_value_gap": 1.774337739663762e-8,
+          "nodes_per_dimension": 7
+        }
+      ]
+    }
+  ],
+  "schema": "agq-evidence/v1",
+  "value_ladder": [
+    {
+      "fixture": "one random effect (skewed, weakly identified)",
+      "oracle": "unwindowed composite Simpson over the full prior domain [-9, 9]^q on the exact marginal integral (mantra-reference's Simpson primitive), at two panel counts",
+      "oracle_max_subject_self_convergence": 7.105427357601002e-15,
+      "oracle_total": 71.1683472944916,
+      "q": 1,
+      "rows": [
+        {
+          "max_abs_subject_error": 0.038807460645449154,
+          "nodes_per_dimension": 1,
+          "nodes_per_subject": 1,
+          "total_error": 0.06754628864882761
+        },
+        {
+          "max_abs_subject_error": 0.022096384755881715,
+          "nodes_per_dimension": 2,
+          "nodes_per_subject": 2,
+          "total_error": 0.06690197452049063
+        },
+        {
+          "max_abs_subject_error": 0.008525450648523503,
+          "nodes_per_dimension": 3,
+          "nodes_per_subject": 3,
+          "total_error": 0.01475207152202529
+        },
+        {
+          "max_abs_subject_error": 0.002278608378343705,
+          "nodes_per_dimension": 5,
+          "nodes_per_subject": 5,
+          "total_error": 0.004587278251747762
+        },
+        {
+          "max_abs_subject_error": 0.00007769929422352106,
+          "nodes_per_dimension": 9,
+          "nodes_per_subject": 9,
+          "total_error": -0.0001990931762065884
+        },
+        {
+          "max_abs_subject_error": 4.406108887522464e-6,
+          "nodes_per_dimension": 15,
+          "nodes_per_subject": 15,
+          "total_error": -1.1078086288307532e-6
+        }
+      ],
+      "subjects": 8
+    },
+    {
+      "fixture": "two random effects, dense Omega (skewed, weakly identified)",
+      "oracle": "unwindowed composite Simpson over the full prior domain [-9, 9]^q on the exact marginal integral (mantra-reference's Simpson primitive), at two panel counts",
+      "oracle_max_subject_self_convergence": 1.5987211554602254e-14,
+      "oracle_total": 52.76833529294836,
+      "q": 2,
+      "rows": [
+        {
+          "max_abs_subject_error": 0.17916926837476765,
+          "nodes_per_dimension": 1,
+          "nodes_per_subject": 1,
+          "total_error": -0.08878271730342391
+        },
+        {
+          "max_abs_subject_error": 0.09190235472888908,
+          "nodes_per_dimension": 2,
+          "nodes_per_subject": 4,
+          "total_error": 0.42152981707285875
+        },
+        {
+          "max_abs_subject_error": 0.017358342874830512,
+          "nodes_per_dimension": 3,
+          "nodes_per_subject": 9,
+          "total_error": 0.0014541532492202691
+        },
+        {
+          "max_abs_subject_error": 0.003187345224635152,
+          "nodes_per_dimension": 5,
+          "nodes_per_subject": 25,
+          "total_error": -0.004161313381771947
+        },
+        {
+          "max_abs_subject_error": 0.0017944938662353138,
+          "nodes_per_dimension": 9,
+          "nodes_per_subject": 81,
+          "total_error": -0.0024180741387525018
+        },
+        {
+          "max_abs_subject_error": 0.0001635267913915328,
+          "nodes_per_dimension": 15,
+          "nodes_per_subject": 225,
+          "total_error": -0.00006918256690369162
+        }
+      ],
+      "subjects": 6
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "schema_version": "mantra.laplace-adequacy-report/v1alpha1",
+  "objective_name": "LaplaceContinuous",
+  "corrected_objective_name": "LaplaceSecondOrderCorrectedContinuous",
+  "expansion": "first-order (Tierney-Kass-Kadane / Shun-McCullagh) correction to the Laplace approximation of each subject's marginal integral: -1/8 Q_ijkl S^ij S^kl + 1/8 Q_ijk Q_lmn S^ij S^kl S^mn + 1/12 Q_ijk Q_lmn S^il S^jm S^kn, S = H^-1",
+  "chart": "Hessian-whitened conditional-posterior chart z = L^T (eta - eta_hat), L L^T = H^-1; the contractions are invariant to the choice of factor L",
+  "tensor_source": "exact third- and fourth-order derivatives of the normalized conditional objective Q (prior included) over eta at each conditional mode, from the Hessian-graded joint jet the exact Laplace Hessian already builds",
+  "interpretation": "predicted_log_marginal_gain is the predicted ln(L_marginal / L_laplace); the corrected objective is laplace_nll minus it. A diagnostic of where the one-node approximation is least adequate, reported beside the measured adaptive-grid gain when one is requested",
+  "non_claims": "an asymptotic expansion, not a bound: it can mislead far from Gaussian; it does not select a node count; LaplaceSecondOrderCorrectedContinuous is value-only (its gradient needs fifth-order jets) and no fit accepts it; failed subjects stay in the denominators",
+  "subjects": [
+    {
+      "subject": "simple-01",
+      "eta_hat": [
+        0.02910413719165067,
+        0.21204647708589122,
+        -0.07410771169065408
+      ],
+      "converged": true,
+      "laplace_nll": -5.728711511936508,
+      "kurtosis_trace": 0.01574993349065346,
+      "skewness_trace": 0.023191462120956945,
+      "skewness_full": 0.04615572415170749,
+      "kurtosis_term": -0.0019687416863316824,
+      "skewness_trace_term": 0.002898932765119618,
+      "skewness_full_term": 0.003846310345975624,
+      "predicted_log_marginal_gain": 0.00477650142476356,
+      "corrected_laplace_nll": -5.733488013361272,
+      "measured_log_marginal_gain": 0.004794611336251364
+    },
+    {
+      "subject": "simple-02",
+      "eta_hat": [
+        -0.12165986505935755,
+        0.09812337235351459,
+        -0.4756380897841003
+      ],
+      "converged": true,
+      "laplace_nll": -5.044269162027335,
+      "kurtosis_trace": 0.029986460710648935,
+      "skewness_trace": 0.036900570401044885,
+      "skewness_full": 0.07044064689288304,
+      "kurtosis_term": -0.003748307588831117,
+      "skewness_trace_term": 0.004612571300130611,
+      "skewness_full_term": 0.005870053907740254,
+      "predicted_log_marginal_gain": 0.0067343176190397475,
+      "corrected_laplace_nll": -5.051003479646375,
+      "measured_log_marginal_gain": 0.006791415218275532
+    },
+    {
+      "subject": "simple-03",
+      "eta_hat": [
+        -0.10930897837846493,
+        -0.1849107469223975,
+        0.42381043425835757
+      ],
+      "converged": true,
+      "laplace_nll": 0.5430608372586421,
+      "kurtosis_trace": 0.015091276525006178,
+      "skewness_trace": 0.023466042388937625,
+      "skewness_full": 0.03712542114370668,
+      "kurtosis_term": -0.0018864095656257723,
+      "skewness_trace_term": 0.002933255298617203,
+      "skewness_full_term": 0.0030937850953088896,
+      "predicted_log_marginal_gain": 0.00414063082830032,
+      "corrected_laplace_nll": 0.5389202064303418,
+      "measured_log_marginal_gain": 0.004146295927453192
+    },
+    {
+      "subject": "simple-04",
+      "eta_hat": [
+        -0.05564282379412822,
+        -0.09644862526520816,
+        0.24396906163511745
+      ],
+      "converged": true,
+      "laplace_nll": -1.9076258898071674,
+      "kurtosis_trace": 0.011322981642935978,
+      "skewness_trace": 0.02202565891683223,
+      "skewness_full": 0.03695096190044654,
+      "kurtosis_term": -0.0014153727053669973,
+      "skewness_trace_term": 0.002753207364604029,
+      "skewness_full_term": 0.0030792468250372116,
+      "predicted_log_marginal_gain": 0.004417081484274244,
+      "corrected_laplace_nll": -1.9120429712914417,
+      "measured_log_marginal_gain": 0.004427442189097963
+    },
+    {
+      "subject": "simple-05",
+      "eta_hat": [
+        0.0399876122232928,
+        -0.13189679479143585,
+        -0.24082539646430087
+      ],
+      "converged": true,
+      "laplace_nll": -3.187987206901551,
+      "kurtosis_trace": 0.00658417867019781,
+      "skewness_trace": 0.03560855331349887,
+      "skewness_full": 0.05956527531922254,
+      "kurtosis_term": -0.0008230223337747263,
+      "skewness_trace_term": 0.004451069164187358,
+      "skewness_full_term": 0.004963772943268545,
+      "predicted_log_marginal_gain": 0.008591819773681177,
+      "corrected_laplace_nll": -3.1965790266752325,
+      "measured_log_marginal_gain": 0.008692064165608304
+    },
+    {
+      "subject": "simple-06",
+      "eta_hat": [
+        -0.013566848584887749,
+        -0.009745765179787178,
+        0.12524106726075038
+      ],
+      "converged": true,
+      "laplace_nll": -4.572821654255334,
+      "kurtosis_trace": 0.008884897646491183,
+      "skewness_trace": 0.02140928188526951,
+      "skewness_full": 0.036754225963202214,
+      "kurtosis_term": -0.0011106122058113978,
+      "skewness_trace_term": 0.0026761602356586887,
+      "skewness_full_term": 0.0030628521636001846,
+      "predicted_log_marginal_gain": 0.0046284001934474754,
+      "corrected_laplace_nll": -4.577450054448781,
+      "measured_log_marginal_gain": 0.0046419504760919494
+    },
+    {
+      "subject": "simple-07",
+      "eta_hat": [
+        0.16100114229860119,
+        -0.02614007767879901,
+        -0.05998570741759221
+      ],
+      "converged": true,
+      "laplace_nll": -5.194051589853247,
+      "kurtosis_trace": 0.0058976904326944884,
+      "skewness_trace": 0.030803732444502505,
+      "skewness_full": 0.05262574722295117,
+      "kurtosis_term": -0.0007372113040868111,
+      "skewness_trace_term": 0.003850466555562813,
+      "skewness_full_term": 0.004385478935245931,
+      "predicted_log_marginal_gain": 0.007498734186721933,
+      "corrected_laplace_nll": -5.201550324039969,
+      "measured_log_marginal_gain": 0.007572060669705394
+    },
+    {
+      "subject": "simple-08",
+      "eta_hat": [
+        -0.24778302737461055,
+        -0.2544282910839734,
+        -0.1997614009971335
+      ],
+      "converged": true,
+      "laplace_nll": -1.6728091434632737,
+      "kurtosis_trace": 0.008605309377172098,
+      "skewness_trace": 0.023623120539394686,
+      "skewness_full": 0.04453417139613967,
+      "kurtosis_term": -0.0010756636721465122,
+      "skewness_trace_term": 0.0029528900674243358,
+      "skewness_full_term": 0.0037111809496783057,
+      "predicted_log_marginal_gain": 0.00558840734495613,
+      "corrected_laplace_nll": -1.6783975508082298,
+      "measured_log_marginal_gain": 0.005639472245829058
+    }
+  ],
+  "failures": [],
+  "totals": {
+    "evaluated_subjects": 8,
+    "failed_subjects": 0,
+    "laplace_objective": -26.76521532098577,
+    "predicted_log_marginal_gain": 0.046375892855184585,
+    "corrected_objective": -26.81159121384096,
+    "measured": {
+      "nodes_per_dimension": 5,
+      "nodes_per_subject": 125,
+      "agq_objective": -26.811920633214086,
+      "measured_log_marginal_gain": 0.046705312228312756,
+      "grid_evaluated_subjects": 8
+    }
+  }
+}

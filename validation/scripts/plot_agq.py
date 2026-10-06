@@ -25,7 +25,11 @@ for j, pt in enumerate(points):
         xs = [1, 3, 5, 9]
         ys = [abs(fe["laplace_exact_hessian_n1_jitter_removed"])] + [abs(fe[f"agq_exact_hessian_n{k}"]) for k in (3, 5, 9)]
         ax.plot(xs, [max(y, 1e-14) for y in ys], "o-", color=ds.SERIES[i], label=f"{c} (FeRx AGQ)")
-        ax.scatter([1], [abs(r["mantra_total_error"])], marker="x", s=90, color=ds.SERIES[i], zorder=5)
+        ma = r.get("mantra_agq", {})
+        if ma:
+            ax.plot(xs, [max(abs(ma[str(k)]["total_error"]), 1e-14) if "total_error" in ma.get(str(k), {}) else np.nan for k in xs], "s--", color=ds.SERIES[i], mfc="none", label=f"{c} (MANTRA AGQ)")
+        else:
+            ax.scatter([1], [abs(r["mantra_total_error"])], marker="x", s=90, color=ds.SERIES[i], zorder=5)
         ax.axhline(max(r["oracle_convergence_total"], 1e-14), color=ds.SERIES[i], ls=":", lw=1)
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -45,7 +49,7 @@ for j, pt in enumerate(points):
     if j == 0:
         ax.set_ylabel("MANTRA per-subject |Laplace - exact| (nats)")
     ax.grid(axis="y")
-fig.suptitle("AGQ audit: MANTRA one-node Laplace (x) and FeRx 1/3/5/9-node AGQ against an adaptive Gauss-Hermite oracle; dotted = oracle self-convergence floor")
+fig.suptitle("AGQ audit: MANTRA (squares, dashed) and FeRx (circles) 1/3/5/9-node AGQ against an adaptive Gauss-Hermite oracle; dotted = oracle self-convergence floor")
 fig.tight_layout()
 for ext in ("svg", "png"):
     fig.savefig(ferx / f"assets/agq_audit.{ext}", dpi=140)

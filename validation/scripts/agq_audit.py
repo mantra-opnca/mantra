@@ -7,7 +7,8 @@ using many nodes per dimension and checked for convergence by doubling. This ora
 MANTRA or FeRx. It scores MANTRA's one-node Laplace (per subject and total) and FeRx's agq_population_nll at
 1, 3, 5 and 9 nodes (total only: FeRx exposes no per-subject AGQ term) at two parameter points per case:
 the declared `init` point and a `wide` point (omega x 4), where the posterior is far from Gaussian.
-MANTRA has no higher-node AGQ; this audit quantifies the error of its one-node approximation.
+MANTRA's AdaptiveGaussHermiteContinuous (issue #252) is scored at the same points and node counts, so the
+ladder has a MANTRA arm: the same oracle, the same parameters and conditional modes, MANTRA n = 1, 3, 5, 9.
 Writes validation/ferx/reports/agq_audit.json.
 """
 import json
@@ -93,6 +94,7 @@ def log_marginal(q_fn, qdim, nodes, x0):
 
 import os
 import time
+os.environ["MANTRA_AGQ_NODES"] = "1,3,5,9"  # the MANTRA example scores each point under these node counts
 CASES = {"one_cpt_iv_bolus": (2, 48, 72), "warfarin_laplace": (3, 40, 60), "mm_oral_ode": (2, 14, 20)}
 out = []
 for case_name, (qdim, n_lo, n_hi) in CASES.items():
@@ -134,11 +136,25 @@ for case_name, (qdim, n_lo, n_hi) in CASES.items():
         ferx_tot = {o["objective_id"]: o["value"] + 0.5 * n_obs_total * LOG2PI for o in fx["objectives"] if o["objective_id"] != "focei_gauss_newton"}
         ferx_tot["laplace_exact_hessian_n1_jitter_removed"] = next(
             o["value_jitter_removed"] for o in fx["objectives"] if o["objective_id"] == "laplace_exact_hessian_n1") + 0.5 * n_obs_total * LOG2PI
-        out.append({"case": case_name, "point": label, "omega_factor": factor, "sigma_factor": sfactor, "q": qdim, "oracle_nodes": [n_lo, n_hi],
+        exact_by_subject = {s["subject"]: s["nll_exact"] for s in subj}
+        mantra_agq = {}
+        for entry in mt.get("agq") or []:
+            nodes = str(entry["nodes_per_dimension"])
+            if "error" in entry:
+                mantra_agq[nodes] = {"error": entry["error"]}
+                continue
+            errors = {str(s["subject"]): s["nll"] - exact_by_subject[str(s["subject"])] for s in entry["subjects"] if str(s["subject"]) in exact_by_subject}
+            mantra_agq[nodes] = {"objective_name": entry["objective_name"], "nodes_per_subject": entry.get("nodes_per_subject"),
+                                 "total": entry["objective"], "total_error": entry["objective"] - total_hi,
+                                 "max_abs_subject_error": max(abs(v) for v in errors.values()), "evaluated_subjects": entry["evaluated_subjects"],
+                                 "failed_subjects": entry["failed_subjects"], "seconds": entry["seconds"], "subject_errors": errors,
+                                 "mean_effective_nodes": (sum(s["effective_nodes"] for s in entry["subjects"] if s.get("effective_nodes") is not None) / max(1, sum(1 for s in entry["subjects"] if s.get("effective_nodes") is not None))) if nodes != "1" else None}
+        out.append({"case": case_name, "point": label, "mantra_agq": mantra_agq, "omega_factor": factor, "sigma_factor": sfactor, "q": qdim, "oracle_nodes": [n_lo, n_hi],
                     "oracle_total": total_hi, "oracle_convergence_total": abs(total_hi - total_lo),
                     "mantra_laplace_total": mt["objective"], "mantra_total_error": mt["objective"] - total_hi,
                     "ferx_total_error": {k: v - total_hi for k, v in ferx_tot.items()},
                     "max_abs_subject_laplace_error": max(abs(s["laplace_error"]) for s in subj), "subjects": subj})
         print(case_name, label, f"oracle conv {out[-1]['oracle_convergence_total']:.1e}", f"mantra err {out[-1]['mantra_total_error']:.3e}",
+              {n: f"{v['total_error']:.2e}" for n, v in mantra_agq.items() if 'total_error' in v},
               {k: f"{v:.2e}" for k, v in out[-1]["ferx_total_error"].items()}, flush=True)
 (ferx / "reports/agq_audit.json").write_text(json.dumps({"oracle": "adaptive Gauss-Hermite on the exact marginal, nodes doubled-checked", "results": out}, indent=1) + "\n")

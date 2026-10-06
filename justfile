@@ -39,6 +39,36 @@ stopping-policy-evidence:
     cargo run -q --release -p mantra-fit --example stopping_policy_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_stopping_policy.py .
 
+# Issue #252: the adaptive Gauss-Hermite objective's value ladder against a true-integral oracle, production against the independent
+# reference (value, gradient, Hessian), the implementation-error table, the Laplace-adequacy sweep and the n = 1 identities
+# (~2 min, release). Writes validation/agq/reports/agq_evidence.json, the figures and validation/agq/README.md.
+agq-evidence:
+    cargo run -q --release -p mantra-fit --example agq_evidence -- validation/agq/reports/agq_evidence.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
+# Issue #252: weak/sparse and near-Gaussian simulation-estimation, one-node Laplace against the adaptive grid on the same data
+# (400 replicates x 2 scenarios x 3 objectives, a few minutes). On demand; not part of `just validation`.
+agq-calibration:
+    cargo run -q --release -p mantra-fit --example agq_calibration -- --replicates 400 --nodes 5,9 validation/agq/reports/agq_calibration.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
+# Issue #252: cost by axis (subjects, observations, q, nodes, kernel, endpoints, threads), complete fits, bitwise thread invariance and peak
+# memory (~70 s, release). Memory needs /usr/bin/time -l (macOS).
+agq-benchmark:
+    cargo run -q --release -p mantra-fit --example agq_benchmark -- validation/agq/reports/agq_benchmark.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
+# Issue #252: MANTRA's AGQ ladder beside FeRx's `n_agq` ladder at the pinned commit, against the independent oracle, plus the grid-orientation check
+# that reproduces each tool's own errors in numpy. On demand like `ferx-fixed-point`: needs the nightly FeRx harness build (native nlopt).
+agq-ferx:
+    cargo build --release -p mantra-api --example ferx_fixed_point
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/agq_audit.py .
+    python3 validation/scripts/agq_factor_convention.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq.py .
+    python3 validation/scripts/write_ferx_readme.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
 schemas:
     cargo run -p mantra-cli -- schema
 
@@ -615,6 +645,7 @@ ferx-fixed-point:
     python3 validation/scripts/iov_gradient_diagnostic.py .
     python3 validation/scripts/mm_ode_oracle.py .
     python3 validation/scripts/agq_audit.py .
+    python3 validation/scripts/agq_factor_convention.py .
     python3 validation/scripts/bloq_oracle.py .
     python3 validation/scripts/ferx_precision_sweeps.py .
     python3 validation/scripts/summarize_ferx.py .

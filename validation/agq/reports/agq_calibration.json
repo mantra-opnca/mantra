@@ -1,0 +1,383 @@
+{
+  "denominators": "unconditional: failed fits/reports count as a miss and stay in N; successful_only: converged fits with a qualified report",
+  "interval": "95% Wald from each fit's own declared observed-Hessian uncertainty report",
+  "optimizer": "rtr",
+  "replicates": 400,
+  "scenarios": [
+    {
+      "design": {
+        "late_sparse_samples": true,
+        "observations_per_subject": 2,
+        "subjects": 30,
+        "true_ke": 0.25,
+        "true_omega_variance": 0.8,
+        "true_sigma": 18.0
+      },
+      "fits": {
+        "1": {
+          "converged_fits": 391,
+          "failed_or_unqualified": 9,
+          "nodes_per_dimension": 1,
+          "objective": "LaplaceContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.8976982097186701,
+              "coverage_95_successful_only_mc_se": 0.015325632873834002,
+              "coverage_95_unconditional": 0.8775,
+              "coverage_95_unconditional_mc_se": 0.016393119745795798,
+              "relative_bias": -0.010334913907405041,
+              "relative_bias_mc_se": 0.009610505245361249,
+              "relative_rmse": 0.1900734509688523,
+              "successful_fits": 391,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.9207161125319693,
+              "coverage_95_successful_only_mc_se": 0.013663657310159743,
+              "coverage_95_unconditional": 0.9,
+              "coverage_95_unconditional_mc_se": 0.015,
+              "relative_bias": 0.009523935583432477,
+              "relative_bias_mc_se": 0.0071746660719608875,
+              "relative_rmse": 0.14200802904841192,
+              "successful_fits": 391,
+              "truth": 18.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.8107416879795396,
+              "coverage_95_successful_only_mc_se": 0.019809812040330253,
+              "coverage_95_unconditional": 0.7925,
+              "coverage_95_unconditional_mc_se": 0.02027583228871259,
+              "relative_bias": -0.22709132824372333,
+              "relative_bias_mc_se": 0.015761440820427436,
+              "relative_rmse": 0.3852991667399173,
+              "successful_fits": 391,
+              "truth": 0.8
+            }
+          },
+          "qualified_reports": 391,
+          "replicates": 400,
+          "wall_seconds": 4.285139583
+        },
+        "5": {
+          "converged_fits": 399,
+          "failed_or_unqualified": 1,
+          "nodes_per_dimension": 5,
+          "objective": "AdaptiveGaussHermiteContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.9147869674185464,
+              "coverage_95_successful_only_mc_se": 0.013977404936941709,
+              "coverage_95_unconditional": 0.9125,
+              "coverage_95_unconditional_mc_se": 0.014128318194321646,
+              "relative_bias": 0.013902342516107915,
+              "relative_bias_mc_se": 0.010171778780308087,
+              "relative_rmse": 0.20340201174652753,
+              "successful_fits": 399,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.9298245614035088,
+              "coverage_95_successful_only_mc_se": 0.012788117763201788,
+              "coverage_95_unconditional": 0.9275,
+              "coverage_95_unconditional_mc_se": 0.012965699942540704,
+              "relative_bias": -0.0007890822835030365,
+              "relative_bias_mc_se": 0.0065129213023539315,
+              "relative_rmse": 0.12993476793888184,
+              "successful_fits": 399,
+              "truth": 18.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.8947368421052632,
+              "coverage_95_successful_only_mc_se": 0.015363827051424282,
+              "coverage_95_unconditional": 0.8925,
+              "coverage_95_unconditional_mc_se": 0.01548739406743433,
+              "relative_bias": -0.0842502305612578,
+              "relative_bias_mc_se": 0.01777044546140807,
+              "relative_rmse": 0.36439266820914873,
+              "successful_fits": 399,
+              "truth": 0.8
+            }
+          },
+          "qualified_reports": 399,
+          "replicates": 400,
+          "wall_seconds": 4.533186167
+        },
+        "9": {
+          "converged_fits": 400,
+          "failed_or_unqualified": 0,
+          "nodes_per_dimension": 9,
+          "objective": "AdaptiveGaussHermiteContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.9225,
+              "coverage_95_successful_only_mc_se": 0.013369157602481916,
+              "coverage_95_unconditional": 0.9225,
+              "coverage_95_unconditional_mc_se": 0.013369157602481916,
+              "relative_bias": 0.024714000099336664,
+              "relative_bias_mc_se": 0.01056974478110702,
+              "relative_rmse": 0.2125720211863921,
+              "successful_fits": 400,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.92,
+              "coverage_95_successful_only_mc_se": 0.013564659966250532,
+              "coverage_95_unconditional": 0.92,
+              "coverage_95_unconditional_mc_se": 0.013564659966250532,
+              "relative_bias": -0.005393709866936412,
+              "relative_bias_mc_se": 0.006456604346686085,
+              "relative_rmse": 0.1290833073727866,
+              "successful_fits": 400,
+              "truth": 18.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.905,
+              "coverage_95_successful_only_mc_se": 0.014660746911395748,
+              "coverage_95_unconditional": 0.905,
+              "coverage_95_unconditional_mc_se": 0.014660746911395748,
+              "relative_bias": -0.03460452474540655,
+              "relative_bias_mc_se": 0.01963172122579275,
+              "relative_rmse": 0.3936671944288282,
+              "successful_fits": 400,
+              "truth": 0.8
+            }
+          },
+          "qualified_reports": 400,
+          "replicates": 400,
+          "wall_seconds": 4.920984833
+        }
+      },
+      "name": "weak_sparse",
+      "paired_differences_vs_laplace": {
+        "5": {
+          "KE": {
+            "max_abs_relative_difference": 0.11865151314835187,
+            "mean_relative_difference_agq_minus_laplace": 0.025180491332580577,
+            "mean_relative_difference_mc_se": 0.001065748752800533,
+            "pairs": 391
+          },
+          "SIGMA": {
+            "max_abs_relative_difference": 0.09587146569783063,
+            "mean_relative_difference_agq_minus_laplace": -0.011966041564818373,
+            "mean_relative_difference_mc_se": 0.0008419459843340939,
+            "pairs": 391
+          },
+          "omega_variance": {
+            "max_abs_relative_difference": 0.45793583950301503,
+            "mean_relative_difference_agq_minus_laplace": 0.14380045805394842,
+            "mean_relative_difference_mc_se": 0.003661251608378791,
+            "pairs": 391
+          }
+        },
+        "9": {
+          "KE": {
+            "max_abs_relative_difference": 0.2035995081141495,
+            "mean_relative_difference_agq_minus_laplace": 0.0361140214574603,
+            "mean_relative_difference_mc_se": 0.0015348462284685525,
+            "pairs": 391
+          },
+          "SIGMA": {
+            "max_abs_relative_difference": 0.1075324470747135,
+            "mean_relative_difference_agq_minus_laplace": -0.01612632657565224,
+            "mean_relative_difference_mc_se": 0.0009016337766185018,
+            "pairs": 391
+          },
+          "omega_variance": {
+            "max_abs_relative_difference": 0.7799404567524384,
+            "mean_relative_difference_agq_minus_laplace": 0.19429161165552036,
+            "mean_relative_difference_mc_se": 0.005621712244693064,
+            "pairs": 391
+          }
+        }
+      }
+    },
+    {
+      "design": {
+        "late_sparse_samples": false,
+        "observations_per_subject": 8,
+        "subjects": 30,
+        "true_ke": 0.25,
+        "true_omega_variance": 0.05,
+        "true_sigma": 2.0
+      },
+      "fits": {
+        "1": {
+          "converged_fits": 400,
+          "failed_or_unqualified": 0,
+          "nodes_per_dimension": 1,
+          "objective": "LaplaceContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.95,
+              "coverage_95_successful_only_mc_se": 0.010897247358851688,
+              "coverage_95_unconditional": 0.95,
+              "coverage_95_unconditional_mc_se": 0.010897247358851688,
+              "relative_bias": 0.0006053855247835713,
+              "relative_bias_mc_se": 0.0020286656986517578,
+              "relative_rmse": 0.04052708740917882,
+              "successful_fits": 400,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.9625,
+              "coverage_95_successful_only_mc_se": 0.009499177595981663,
+              "coverage_95_unconditional": 0.9625,
+              "coverage_95_unconditional_mc_se": 0.009499177595981663,
+              "relative_bias": -0.0006352367601858361,
+              "relative_bias_mc_se": 0.0022805229410353756,
+              "relative_rmse": 0.04555783900375825,
+              "successful_fits": 400,
+              "truth": 2.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.8975,
+              "coverage_95_successful_only_mc_se": 0.015165235738358969,
+              "coverage_95_unconditional": 0.8975,
+              "coverage_95_unconditional_mc_se": 0.015165235738358969,
+              "relative_bias": -0.029399436116886384,
+              "relative_bias_mc_se": 0.012531564637302945,
+              "relative_rmse": 0.25203835350059833,
+              "successful_fits": 400,
+              "truth": 0.05
+            }
+          },
+          "qualified_reports": 400,
+          "replicates": 400,
+          "wall_seconds": 69.19777775
+        },
+        "5": {
+          "converged_fits": 400,
+          "failed_or_unqualified": 0,
+          "nodes_per_dimension": 5,
+          "objective": "AdaptiveGaussHermiteContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.95,
+              "coverage_95_successful_only_mc_se": 0.010897247358851688,
+              "coverage_95_unconditional": 0.95,
+              "coverage_95_unconditional_mc_se": 0.010897247358851688,
+              "relative_bias": 0.0006058378629383745,
+              "relative_bias_mc_se": 0.002028668860937931,
+              "relative_rmse": 0.04052715732819799,
+              "successful_fits": 400,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.9625,
+              "coverage_95_successful_only_mc_se": 0.009499177595981663,
+              "coverage_95_unconditional": 0.9625,
+              "coverage_95_unconditional_mc_se": 0.009499177595981663,
+              "relative_bias": -0.0005987573439347638,
+              "relative_bias_mc_se": 0.0022807583004673996,
+              "relative_rmse": 0.04556204584950222,
+              "successful_fits": 400,
+              "truth": 2.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.8975,
+              "coverage_95_successful_only_mc_se": 0.015165235738358969,
+              "coverage_95_unconditional": 0.8975,
+              "coverage_95_unconditional_mc_se": 0.015165235738358969,
+              "relative_bias": -0.029377928061111662,
+              "relative_bias_mc_se": 0.01253164052810429,
+              "relative_rmse": 0.2520373511467866,
+              "successful_fits": 400,
+              "truth": 0.05
+            }
+          },
+          "qualified_reports": 400,
+          "replicates": 400,
+          "wall_seconds": 75.102160833
+        },
+        "9": {
+          "converged_fits": 400,
+          "failed_or_unqualified": 0,
+          "nodes_per_dimension": 9,
+          "objective": "AdaptiveGaussHermiteContinuous",
+          "parameters": {
+            "KE": {
+              "coverage_95_successful_only": 0.95,
+              "coverage_95_successful_only_mc_se": 0.010897247358851688,
+              "coverage_95_unconditional": 0.95,
+              "coverage_95_unconditional_mc_se": 0.010897247358851688,
+              "relative_bias": 0.0006058388717473695,
+              "relative_bias_mc_se": 0.0020286688717782993,
+              "relative_rmse": 0.040527157559790604,
+              "successful_fits": 400,
+              "truth": 0.25
+            },
+            "SIGMA": {
+              "coverage_95_successful_only": 0.9625,
+              "coverage_95_successful_only_mc_se": 0.009499177595981663,
+              "coverage_95_unconditional": 0.9625,
+              "coverage_95_unconditional_mc_se": 0.009499177595981663,
+              "relative_bias": -0.0005987130445870579,
+              "relative_bias_mc_se": 0.002280758785141158,
+              "relative_rmse": 0.04556205494787509,
+              "successful_fits": 400,
+              "truth": 2.0
+            },
+            "omega_variance": {
+              "coverage_95_successful_only": 0.8975,
+              "coverage_95_successful_only_mc_se": 0.015165235738358969,
+              "coverage_95_unconditional": 0.8975,
+              "coverage_95_unconditional_mc_se": 0.015165235738358969,
+              "relative_bias": -0.029377889992905956,
+              "relative_bias_mc_se": 0.012531640913425172,
+              "relative_rmse": 0.2520373543538039,
+              "successful_fits": 400,
+              "truth": 0.05
+            }
+          },
+          "qualified_reports": 400,
+          "replicates": 400,
+          "wall_seconds": 75.424198583
+        }
+      },
+      "name": "near_gaussian_control",
+      "paired_differences_vs_laplace": {
+        "5": {
+          "KE": {
+            "max_abs_relative_difference": 9.678226915443844e-7,
+            "mean_relative_difference_agq_minus_laplace": 4.523381548032779e-7,
+            "mean_relative_difference_mc_se": 6.343078420744683e-9,
+            "pairs": 400
+          },
+          "SIGMA": {
+            "max_abs_relative_difference": 0.00005148075538374819,
+            "mean_relative_difference_agq_minus_laplace": 0.00003647941625107176,
+            "mean_relative_difference_mc_se": 2.634370813349049e-7,
+            "pairs": 400
+          },
+          "omega_variance": {
+            "max_abs_relative_difference": 0.000040922880677335405,
+            "mean_relative_difference_agq_minus_laplace": 0.000021508055774740327,
+            "mean_relative_difference_mc_se": 2.5712241657023147e-7,
+            "pairs": 400
+          }
+        },
+        "9": {
+          "KE": {
+            "max_abs_relative_difference": 9.71425631712819e-7,
+            "mean_relative_difference_agq_minus_laplace": 4.5334696379822904e-7,
+            "mean_relative_difference_mc_se": 6.365392660547934e-9,
+            "pairs": 400
+          },
+          "SIGMA": {
+            "max_abs_relative_difference": 0.00005157036068759169,
+            "mean_relative_difference_agq_minus_laplace": 0.000036523715598777984,
+            "mean_relative_difference_mc_se": 2.641071621112547e-7,
+            "pairs": 400
+          },
+          "omega_variance": {
+            "max_abs_relative_difference": 0.000041060765443301506,
+            "mean_relative_difference_agq_minus_laplace": 0.000021546123980471614,
+            "mean_relative_difference_mc_se": 2.580509868546828e-7,
+            "pairs": 400
+          }
+        }
+      }
+    }
+  ],
+  "schema": "agq-calibration/v1"
+}

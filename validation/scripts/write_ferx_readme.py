@@ -96,8 +96,15 @@ bloq_tbl = md(["case", "point", "censored fraction", "MANTRA Q error vs oracle",
 cdf_tbl = md(["z", "Phi exact", "relative error of FeRx Phi (erf, A&S 7.1.26)", "error in -ln Phi (nats)"],
              [[r["z"], f"{r['phi_exact']:.2e}", f"{r['relative_error_phi']:.1e}", f"{r['nll_error_nats']:.1e}"] for r in bq["normal_cdf_replica"]])
 agq = json.loads((ferx / "reports/agq_audit.json").read_text())["results"]
-agq_tbl = md(["case", "point", "q", "oracle floor", "MANTRA n=1", "FeRx n=1 (jitter removed)", "FeRx n=3", "FeRx n=5", "FeRx n=9", "MANTRA worst subject"],
+def _agq_cell(r, nodes):
+    arm = r.get("mantra_agq", {}).get(str(nodes), {})
+    return f"{arm['total_error']:+.2e}" if "total_error" in arm else "n/a"
+
+
+agq_tbl = md(["case", "point", "q", "oracle floor", "MANTRA n=1", "MANTRA n=3", "MANTRA n=5", "MANTRA n=9",
+              "FeRx n=1 (jitter removed)", "FeRx n=3", "FeRx n=5", "FeRx n=9", "MANTRA n=1 worst subject"],
              [[f"`{r['case']}`", r["point"], r["q"], f"{r['oracle_convergence_total']:.0e}", f"{r['mantra_total_error']:+.2e}",
+               _agq_cell(r, 3), _agq_cell(r, 5), _agq_cell(r, 9),
                f"{r['ferx_total_error']['laplace_exact_hessian_n1_jitter_removed']:+.2e}", f"{r['ferx_total_error']['agq_exact_hessian_n3']:+.2e}",
                f"{r['ferx_total_error']['agq_exact_hessian_n5']:+.2e}", f"{r['ferx_total_error']['agq_exact_hessian_n9']:+.2e}",
                f"{r['max_abs_subject_laplace_error']:.1e}"] for r in agq])
@@ -288,18 +295,24 @@ the warfarin cases show how far Gauss-Newton FOCEI and higher-node AGQ sit from 
 
 ![AGQ audit](assets/agq_audit.png)
 
-MANTRA has no higher-node AGQ, so this audit measures what its one-node `LaplaceContinuous` approximation costs. The oracle is an adaptive
-Gauss-Hermite integral of each subject's exact marginal (`agq_audit.py`; node counts doubled, "oracle floor" is the self-convergence of the
-total). Entries are total `-log marginal` minus the oracle, in nats, so a positive value means the approximation overstates the negative
-log-likelihood. Points: `init` (the fixed-point parameters), `wide_omega` (omega x 4) and `weak_data` (omega x 4, sigma x 10: broad,
-non-Gaussian posteriors). FeRx exposes no per-subject AGQ term, so its columns are totals only.
+MANTRA's `AdaptiveGaussHermiteContinuous` (issue #252, `mantra fit --agq-nodes N`) is scored at the same points, parameters and conditional modes as
+FeRx's `n_agq` ladder, against the same independent oracle: an adaptive Gauss-Hermite integral of each subject's exact marginal (`agq_audit.py`;
+node counts doubled, "oracle floor" is the self-convergence of the total). Entries are total `-log marginal` minus the oracle, in nats, so a
+positive value means the approximation overstates the negative log-likelihood. Points: `init` (the fixed-point parameters), `wide_omega`
+(omega x 4) and `weak_data` (omega x 4, sigma x 10: broad, non-Gaussian posteriors). MANTRA n=1 is `LaplaceContinuous` itself. FeRx exposes no
+per-subject AGQ term and no AGQ gradient through the pinned harness, so its columns are totals only; MANTRA's per-subject errors are in the report.
 
 {agq_tbl}
 
 Reading: with informative data the one-node error is a few millinats and barely moves with omega (the posterior width is set by the data); with weak
-data it grows to 0.4-1.8 nats in total (about 0.04-0.2 nats per subject). FeRx's AGQ converges to the oracle monotonically (n=9 within 1e-6 at `init`),
-and its n=1 error equals MANTRA's, which is the like-for-like check. Where an AGQ error is at or below the oracle floor the oracle, not the tool, limits the
-resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
+data it grows to 0.4-1.8 nats in total (about 0.04-0.2 nats per subject). Both tools' AGQ converge to the oracle as n grows, and MANTRA n=1 equals
+FeRx n=1, which is the like-for-like check. At n > 1 the two differ at the *same* node count (MANTRA's error is smaller on the two-effect cases and
+larger on the three-effect `warfarin_laplace`): that is the grid's orientation, not an error in either. A tensor Gauss-Hermite grid is not
+rotation-invariant; MANTRA scales it by the lower Cholesky factor of `H^-1`, FeRx by `L_H^-T` with `L_H` the lower Cholesky factor of `H`
+(`validation/agq/README.md`, "Grid orientation"; `agq_factor_convention.py` reproduces each tool's reported errors to 3-4 digits with that
+factor in an independent numpy implementation). Where an AGQ error is at or below the oracle floor the oracle, not the tool, limits the
+resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`); MANTRA's `mm_oral_ode` AGQ entries below about 3e-5 are at the `generic_ode`
+solver-tolerance floor (default `rtol`), which FeRx's different integrator does not share.
 
 ## Findings (reported, not tuned away)
 

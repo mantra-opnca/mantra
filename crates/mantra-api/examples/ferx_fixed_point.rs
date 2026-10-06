@@ -27,14 +27,17 @@ use mantra_engine::occasion_execution::{
     evaluate_subject_occasion_aware_laplace_detailed,
 };
 use mantra_engine::occasions::build_subject_schedule;
-use mantra_engine::{conditional_nll_gradient_hessian, evaluate_population};
+use mantra_engine::{
+    conditional_nll_gradient_hessian, evaluate_population, evaluate_population_with_approximation,
+};
 use mantra_information::{
-    occasion_model_at_theta, occasion_theta_coordinates,
+    occasion_model_at_theta, occasion_theta_coordinates, population_agq_nll_gradient_cached,
     population_laplace_nll_implicit_adjoint_gradient, population_observed_hessian,
     population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
 };
 use mantra_model::{
-    load_model_package, GenericOdeSolverMethod, GenericOdeSolverPolicy, RuntimePolicy,
+    load_model_package, GenericOdeSolverMethod, GenericOdeSolverPolicy, MarginalApproximation,
+    RuntimePolicy,
 };
 use serde_json::json;
 
@@ -376,6 +379,48 @@ fn main() {
             },
         }));
     }
+    // Issue #252: `MANTRA_AGQ_NODES=1,3,5,9` also scores the same point under the adaptive
+    // Gauss-Hermite objective at each node count (`1` is the Laplace term itself), so the FeRx
+    // `n_agq` ladder has a MANTRA counterpart at the identical parameters and conditional modes.
+    let agq = std::env::var("MANTRA_AGQ_NODES").ok().map(|list| {
+        list.split(',')
+            .map(|text| {
+                let nodes: usize = text.trim().parse().expect("MANTRA_AGQ_NODES is a comma list of integers");
+                let started = std::time::Instant::now();
+                let approximation = MarginalApproximation::from_nodes(nodes).expect("node count");
+                match evaluate_population_with_approximation(
+                    &plan, &population, &policy, approximation, None, None,
+                ) {
+                    Ok(evaluated) => {
+                        let gradient = (nodes >= 2).then(|| {
+                            population_agq_nll_gradient_cached(&plan, &population, &policy, nodes, None)
+                                .map(|g| json!({"parameters": g.gradient.gradient.parameters, "values": g.gradient.gradient.values}))
+                                .map_err(|e| e.to_string())
+                        });
+                        json!({
+                            "nodes_per_dimension": nodes,
+                            "objective_name": evaluated.objective_name,
+                            "objective": evaluated.objective,
+                            "evaluated_subjects": evaluated.evaluated_subjects,
+                            "failed_subjects": evaluated.failed_subjects,
+                            "nodes_per_subject": evaluated.marginal_approximation.as_ref().map(|d| d.nodes_per_subject),
+                            "seconds": started.elapsed().as_secs_f64(),
+                            "subjects": evaluated.subjects.iter().map(|subject| json!({
+                                "subject": subject.subject,
+                                "nll": subject.laplace_nll,
+                                "laplace_nll": subject.quadrature.as_ref().map_or(subject.laplace_nll, |q| q.laplace_nll),
+                                "log_marginal_gain": subject.quadrature.as_ref().map(|q| q.log_marginal_gain),
+                                "effective_nodes": subject.quadrature.as_ref().map(|q| q.effective_nodes),
+                                "outer_shell_mass": subject.quadrature.as_ref().and_then(|q| q.outer_shell_mass),
+                            })).collect::<Vec<_>>(),
+                            "gradient": gradient.map(|r| match r { Ok(v) => v, Err(e) => json!({"unavailable_reason": e}) }),
+                        })
+                    }
+                    Err(error) => json!({"nodes_per_dimension": nodes, "error": error.to_string()}),
+                }
+            })
+            .collect::<Vec<_>>()
+    });
     let gradient = population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy)
         .map(|g| serde_json::to_value(g).unwrap())
         .map_err(|e| e.to_string());
@@ -396,6 +441,7 @@ fn main() {
             "subjects": subjects,
             "population_gradient": unavailable(gradient),
             "observed_negative_hessian": unavailable(observed),
+            "agq": agq,
             "timing": timing,
         }))
         .unwrap()

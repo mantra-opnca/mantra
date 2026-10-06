@@ -199,28 +199,34 @@ the warfarin cases show how far Gauss-Newton FOCEI and higher-node AGQ sit from 
 
 ![AGQ audit](assets/agq_audit.png)
 
-MANTRA has no higher-node AGQ, so this audit measures what its one-node `LaplaceContinuous` approximation costs. The oracle is an adaptive
-Gauss-Hermite integral of each subject's exact marginal (`agq_audit.py`; node counts doubled, "oracle floor" is the self-convergence of the
-total). Entries are total `-log marginal` minus the oracle, in nats, so a positive value means the approximation overstates the negative
-log-likelihood. Points: `init` (the fixed-point parameters), `wide_omega` (omega x 4) and `weak_data` (omega x 4, sigma x 10: broad,
-non-Gaussian posteriors). FeRx exposes no per-subject AGQ term, so its columns are totals only.
+MANTRA's `AdaptiveGaussHermiteContinuous` (issue #252, `mantra fit --agq-nodes N`) is scored at the same points, parameters and conditional modes as
+FeRx's `n_agq` ladder, against the same independent oracle: an adaptive Gauss-Hermite integral of each subject's exact marginal (`agq_audit.py`;
+node counts doubled, "oracle floor" is the self-convergence of the total). Entries are total `-log marginal` minus the oracle, in nats, so a
+positive value means the approximation overstates the negative log-likelihood. Points: `init` (the fixed-point parameters), `wide_omega`
+(omega x 4) and `weak_data` (omega x 4, sigma x 10: broad, non-Gaussian posteriors). MANTRA n=1 is `LaplaceContinuous` itself. FeRx exposes no
+per-subject AGQ term and no AGQ gradient through the pinned harness, so its columns are totals only; MANTRA's per-subject errors are in the report.
 
-| case | point | q | oracle floor | MANTRA n=1 | FeRx n=1 (jitter removed) | FeRx n=3 | FeRx n=5 | FeRx n=9 | MANTRA worst subject |
-|---|---|---|---|---|---|---|---|---|---|
-| `one_cpt_iv_bolus` | init | 2 | 2e-14 | +4.71e-03 | +4.71e-03 | +3.56e-03 | +1.40e-05 | +6.98e-09 | 5.9e-04 |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 5e-15 | +4.72e-03 | +4.72e-03 | +3.57e-03 | +1.41e-05 | +7.01e-09 | 5.9e-04 |
-| `one_cpt_iv_bolus` | weak_data | 2 | 3e-06 | +4.05e-01 | +4.05e-01 | +3.12e-01 | +7.75e-02 | +1.01e-02 | 4.9e-02 |
-| `warfarin_laplace` | init | 3 | 4e-14 | +1.23e-02 | +1.23e-02 | +5.94e-03 | +8.06e-05 | +3.96e-07 | 4.7e-03 |
-| `warfarin_laplace` | wide_omega | 3 | 2e-14 | +1.25e-02 | +1.25e-02 | +6.04e-03 | +8.66e-05 | +4.59e-07 | 4.9e-03 |
-| `warfarin_laplace` | weak_data | 3 | 1e-03 | +9.05e-01 | +9.05e-01 | +5.40e-01 | +1.70e-01 | +3.95e-02 | 2.1e-01 |
-| `mm_oral_ode` | init | 2 | 2e-12 | +2.72e-02 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
-| `mm_oral_ode` | wide_omega | 2 | 3e-12 | +2.72e-02 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
-| `mm_oral_ode` | weak_data | 2 | 1e-02 | +1.75e+00 | +1.75e+00 | +1.23e+00 | +4.72e-01 | +1.16e-01 | 1.1e-01 |
+| case | point | q | oracle floor | MANTRA n=1 | MANTRA n=3 | MANTRA n=5 | MANTRA n=9 | FeRx n=1 (jitter removed) | FeRx n=3 | FeRx n=5 | FeRx n=9 | MANTRA n=1 worst subject |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `one_cpt_iv_bolus` | init | 2 | 2e-14 | +4.71e-03 | +1.59e-03 | +5.55e-06 | +1.66e-09 | +4.71e-03 | +3.56e-03 | +1.40e-05 | +6.98e-09 | 5.9e-04 |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 5e-15 | +4.72e-03 | +1.60e-03 | +5.58e-06 | +1.68e-09 | +4.72e-03 | +3.57e-03 | +1.41e-05 | +7.01e-09 | 5.9e-04 |
+| `one_cpt_iv_bolus` | weak_data | 2 | 3e-06 | +4.05e-01 | +1.86e-01 | +4.28e-02 | +5.48e-03 | +4.05e-01 | +3.12e-01 | +7.75e-02 | +1.01e-02 | 4.9e-02 |
+| `warfarin_laplace` | init | 3 | 4e-14 | +1.23e-02 | +6.85e-03 | +1.01e-04 | +5.85e-07 | +1.23e-02 | +5.94e-03 | +8.06e-05 | +3.96e-07 | 4.7e-03 |
+| `warfarin_laplace` | wide_omega | 3 | 2e-14 | +1.25e-02 | +6.95e-03 | +1.07e-04 | +6.65e-07 | +1.25e-02 | +6.04e-03 | +8.66e-05 | +4.59e-07 | 4.9e-03 |
+| `warfarin_laplace` | weak_data | 3 | 1e-03 | +9.05e-01 | +6.04e-01 | +2.05e-01 | +5.58e-02 | +9.05e-01 | +5.40e-01 | +1.70e-01 | +3.95e-02 | 2.1e-01 |
+| `mm_oral_ode` | init | 2 | 2e-12 | +2.72e-02 | +5.26e-03 | +1.84e-05 | -1.40e-05 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
+| `mm_oral_ode` | wide_omega | 2 | 3e-12 | +2.72e-02 | +5.26e-03 | +1.84e-05 | -1.40e-05 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
+| `mm_oral_ode` | weak_data | 2 | 1e-02 | +1.75e+00 | +7.57e-01 | +2.37e-01 | +5.14e-02 | +1.75e+00 | +1.23e+00 | +4.72e-01 | +1.16e-01 | 1.1e-01 |
 
 Reading: with informative data the one-node error is a few millinats and barely moves with omega (the posterior width is set by the data); with weak
-data it grows to 0.4-1.8 nats in total (about 0.04-0.2 nats per subject). FeRx's AGQ converges to the oracle monotonically (n=9 within 1e-6 at `init`),
-and its n=1 error equals MANTRA's, which is the like-for-like check. Where an AGQ error is at or below the oracle floor the oracle, not the tool, limits the
-resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`).
+data it grows to 0.4-1.8 nats in total (about 0.04-0.2 nats per subject). Both tools' AGQ converge to the oracle as n grows, and MANTRA n=1 equals
+FeRx n=1, which is the like-for-like check. At n > 1 the two differ at the *same* node count (MANTRA's error is smaller on the two-effect cases and
+larger on the three-effect `warfarin_laplace`): that is the grid's orientation, not an error in either. A tensor Gauss-Hermite grid is not
+rotation-invariant; MANTRA scales it by the lower Cholesky factor of `H^-1`, FeRx by `L_H^-T` with `L_H` the lower Cholesky factor of `H`
+(`validation/agq/README.md`, "Grid orientation"; `agq_factor_convention.py` reproduces each tool's reported errors to 3-4 digits with that
+factor in an independent numpy implementation). Where an AGQ error is at or below the oracle floor the oracle, not the tool, limits the
+resolution (`weak_data` for `warfarin_laplace` and `mm_oral_ode`); MANTRA's `mm_oral_ode` AGQ entries below about 3e-5 are at the `generic_ode`
+solver-tolerance floor (default `rtol`), which FeRx's different integrator does not share.
 
 ## Findings (reported, not tuned away)
 

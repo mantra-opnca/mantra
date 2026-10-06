@@ -1432,7 +1432,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 23] = [
+        let cases: [(&str, &[&str]); 24] = [
             (
                 "model-package.schema.json",
                 &[
@@ -1491,6 +1491,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",
                     "validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json",
                 ],
+            ),
+            (
+                "laplace-adequacy-report.schema.json",
+                &["validation/agq/reports/laplace_adequacy_report.json"],
             ),
             (
                 "simulation-report.schema.json",
