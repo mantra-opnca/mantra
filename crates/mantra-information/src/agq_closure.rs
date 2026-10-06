@@ -47,12 +47,13 @@ use mantra_model::{
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
+use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::{
     all_subjects_failed_error, free_theta_prefix_positions, mode_second_order,
-    reject_omega_cell_reads, subject_implicit_function_theorem_closure_with_precomputed_cached,
-    subject_joint_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
-    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
-    SubjectGradientContribution, SubjectSensitivityMap,
+    subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
+    theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
+    SubjectSensitivityMap,
 };
 use crate::{
     add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
@@ -218,8 +219,61 @@ fn cholesky_second_differential(
 /// needing only second-order blocks at the node, and `d2eta_hat`, `d2H` (hence `d2L`) at the mode
 /// from the Hessian-graded fourth-order jet the exact Laplace Hessian already uses. The
 /// log-sum-exp contributes `+ sum w d2F - Cov_w(dF)`.
+///
+/// A plan that reads a free `omega` cell (issue #97) is differentiated with each cell promoted to
+/// a fixed coordinate and folded onto the covariance chart exactly as the Laplace closure does
+/// (`omega_cell_fold`): the adaptive objective is a smooth scalar `G(theta')` of the promoted
+/// coordinates, so the fold is a pure chain rule on its gradient, Hessian and mode sensitivity.
 #[allow(clippy::too_many_arguments)]
 pub fn subject_agq_closure_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    grid: &QuadratureGrid,
+    rule: &AgqRule,
+    cache: Option<&SubjectModeCache>,
+    with_hessian: bool,
+) -> Result<SubjectAgqClosure> {
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return subject_agq_closure_without_omega_reads(
+            model,
+            subject,
+            policy,
+            precomputed,
+            grid,
+            rule,
+            cache,
+            with_hessian,
+        );
+    };
+    let inner = subject_agq_closure_without_omega_reads(
+        &fold.plan,
+        subject,
+        policy,
+        precomputed,
+        grid,
+        rule,
+        cache,
+        with_hessian,
+    )?;
+    let hessian = match &inner.hessian {
+        Some(hessian) => Some(fold.fold_hessian(&inner.gradient, hessian)?),
+        None => None,
+    };
+    Ok(SubjectAgqClosure {
+        eta_hat: inner.eta_hat,
+        marginal_nll: inner.marginal_nll,
+        gradient: fold.fold_vector(&inner.gradient)?,
+        hessian,
+        eta_theta_sensitivity: fold.fold_rows(&inner.eta_theta_sensitivity)?,
+        converged: inner.converged,
+        nodes: inner.nodes,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn subject_agq_closure_without_omega_reads(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -554,7 +608,13 @@ fn population_agq_nll_closure_cached(
 ) -> Result<PopulationAgqGradient> {
     const ENTRY: &str = "population_agq_nll_closure_cached";
     reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
-    reject_omega_cell_reads(model, ENTRY)?;
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{ENTRY}: a population_mixture plan is integrated inside each class and combined by \
+             the finite-mixture identity; use population_mixture_agq_nll_closure_cached \
+             (PopulationMixtureAgqNllObservedHessian), not the single-class closure (issue #252)"
+        )));
+    }
     let grid = QuadratureGrid::plan(
         nodes_per_dimension,
         model.eta_dimension(),

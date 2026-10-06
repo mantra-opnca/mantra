@@ -358,11 +358,12 @@ Laplace fit at the same iteration count, and `n = 9` about 5 times.
 ## Scope and non-claims
 
 Plain single-level subject random effects only. These are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random
-effects; `population_mixture`; held-zero random-effect variances; a free `omega` cell read; `unidentifiable_eta_policy = shrink_to_prior_mean`;
+effects; held-zero random-effect variances; `unidentifiable_eta_policy = shrink_to_prior_mean`;
 a grid over the declared guard (the error reports the requested and permitted sizes); a non-positive-definite or damped anchor Hessian; a non-finite node (a typed
 `quadrature_node` subject failure carrying the node's ordinal and coordinates, kept in the denominators); the implicit-adjoint gradient backend and
 `rtr_curvature = adaptive`; and `joint-simultaneous`. The `fit-occasion`, `fit-group`, `fit-group-occasion` and group-chain fitters reject a multi-node request by name.
-`iov_lumped`, a `sigma` leaf and `unidentifiable_eta_policy = strict_error` are integrated (`crates/mantra-information/tests/agq_scope_lifts.rs`).
+`iov_lumped`, a `sigma` leaf, a free `omega` cell read and `unidentifiable_eta_policy = strict_error` are integrated (`crates/mantra-information/tests/agq_scope_lifts.rs`), and so is
+`population_mixture` (quadrature inside each class marginal; `crates/mantra-information/tests/agq_mixture.rs`, `crates/mantra-fit/tests/agq_mixture_fit.rs`).
 `mantra explore` and `mantra identifiability` consume the objective their request declares (a fit result of the adaptive objective may anchor only a request that
 declares its node count; [`../explore/agq.md`](../explore/agq.md), [`consumers.md`](consumers.md)), `mantra geometry` scores its probes by the adaptive objective
 of its information kind (curvature of an observed Hessian stays rejected by name), `mantra explore-sensitivity` accepts the fit and records its objective, and

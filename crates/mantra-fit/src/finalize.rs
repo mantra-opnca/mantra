@@ -367,8 +367,9 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
 }
 
 /// The closing evaluation of the fitted model under the objective the fit optimized (issue #252):
-/// the adaptive Gauss-Hermite grid for a multi-node request (mixtures are rejected for it), the
-/// historical mixture-aware Laplace evaluation otherwise.
+/// the adaptive Gauss-Hermite grid for a multi-node request (each mixture class integrated on its
+/// own grid, warm-started from its own recorded mode), the historical mixture-aware Laplace
+/// evaluation otherwise.
 fn evaluate_closing_population(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -378,13 +379,14 @@ fn evaluate_closing_population(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<mantra_engine::PopulationEvaluation> {
     if config.marginal_approximation.quadrature_nodes().is_some() {
-        mantra_engine::evaluate_population_with_approximation(
+        mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
             model,
             population,
             policy,
             config.marginal_approximation,
             cache,
             None,
+            mixture_cache,
         )
     } else {
         evaluate_population_with_predicted_seed(

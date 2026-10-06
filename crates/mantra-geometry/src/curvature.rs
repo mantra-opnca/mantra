@@ -318,6 +318,7 @@ pub(crate) fn tensorial_metric_support(kind: InformationKind) -> std::result::Re
         | PopulationConditionalNllObservedHessian
         | PopulationLaplaceNllObservedHessian
         | PopulationAgqNllObservedHessian { .. }
+        | PopulationMixtureAgqNllObservedHessian { .. }
         | PopulationMixtureLaplaceNllObservedHessian => Err(format!(
             "{kind:?} is an observed negative Hessian: away from a stationary point it does not \
              transform as a metric tensor (score term), so intrinsic curvature/geodesics are \

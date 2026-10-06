@@ -1,6 +1,8 @@
 pub mod agq;
 pub use agq::{
-    evaluate_population_with_approximation, reject_adaptive_quadrature_scope, SubjectQuadrature,
+    evaluate_population_with_approximation,
+    evaluate_population_with_approximation_and_mixture_cache, reject_adaptive_quadrature_scope,
+    SubjectQuadrature,
 };
 pub mod block_elimination;
 pub mod composed_latent_treatment;
@@ -8436,6 +8438,16 @@ does not fix the error, it accepts and reports it)",
             )?;
         classes.push((class.id.clone(), weight, evaluation));
     }
+    Ok(combine_mixture_classes(classes))
+}
+
+/// The class-marginalized subject evaluation from each class's own evaluation, whose
+/// `laplace_nll` is that class's term of the *declared* objective (the Laplace term, or the
+/// adaptive Gauss-Hermite term, issue #252): `-logsumexp_k(ln w_k - nll_ik)` is the exact mixture
+/// marginal of whichever per-class term the caller computed.
+pub(crate) fn combine_mixture_classes(
+    classes: Vec<(SemanticId, f64, SubjectEvaluation)>,
+) -> SubjectEvaluation {
     let ln_terms: Vec<f64> = classes
         .iter()
         .map(|(_, weight, evaluation)| weight.ln() - evaluation.laplace_nll)
@@ -8466,11 +8478,14 @@ does not fix the error, it accepts and reports it)",
     let mut outer = map.evaluation.clone();
     outer.laplace_nll = marginal_laplace_nll;
     outer.converged = mixture_classes.iter().all(|c| c.evaluation.converged);
+    // The MAP class's grid byproducts describe that class's marginal, not the mixture's: they stay
+    // on the class evaluations and the subject-level field is left empty.
+    outer.quadrature = None;
     outer.mixture = Some(SubjectMixtureEvaluation {
         map_class: map.class.clone(),
         classes: mixture_classes,
     });
-    Ok(outer)
+    outer
 }
 
 /// Plain-`f64` `logsumexp`, stable against overflow via the max-subtraction trick — the reporting

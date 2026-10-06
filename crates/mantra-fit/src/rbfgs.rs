@@ -387,7 +387,12 @@ pub(crate) fn assemble_metric(
         model.population_mixture.as_ref().map(|m| &m.weights),
         Some(mantra_model::MixtureWeights::Fit { .. })
     ) {
-        crate::mixture_weight_bhhh_metric(model, population, policy)?
+        crate::mixture_weight_bhhh_metric_for(
+            model,
+            population,
+            policy,
+            config.marginal_approximation,
+        )?
     } else {
         Vec::new()
     };

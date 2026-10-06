@@ -476,6 +476,12 @@ fn information_kind_label(kind: InformationKind) -> String {
     {
         return format!("population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes");
     }
+    if let InformationKind::PopulationMixtureAgqNllObservedHessian {
+        nodes_per_dimension,
+    } = kind
+    {
+        return format!("population_mixture_agq_nll_observed_hessian_{nodes_per_dimension}_nodes");
+    }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
@@ -506,7 +512,10 @@ fn information_kind_label(kind: InformationKind) -> String {
         InformationKind::VarianceComponentExpectedInformationLogCholesky => {
             "variance_component_expected_information_log_cholesky"
         }
-        InformationKind::PopulationAgqNllObservedHessian { .. } => unreachable!("handled above"),
+        InformationKind::PopulationAgqNllObservedHessian { .. }
+        | InformationKind::PopulationMixtureAgqNllObservedHessian { .. } => {
+            unreachable!("handled above")
+        }
     };
     label.to_string()
 }
@@ -742,6 +751,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
         // The adaptive observed Hessian lives on the same theta chart as the Laplace one; the
         // probes below score the adaptive objective it differentiates (`objective_approximation`).
         PopulationAgqNllObservedHessian { .. } => Ok(GeometryChart::Theta),
+        PopulationMixtureAgqNllObservedHessian { .. } => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume PopulationMixtureAgqNllObservedHessian: the \
+             per-class attribution and class-weight probes it would need are only validated \
+             for the Laplace mixture (issue #252)"
+                .into(),
+        )),
         VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(
             "analyze_geometry does not support VarianceComponentExpectedInformationLogCholesky \
              (its own chart is the occasion/group variance-component coordinates, not one this \

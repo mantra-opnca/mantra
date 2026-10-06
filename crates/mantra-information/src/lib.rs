@@ -98,7 +98,8 @@ mod mixture_information;
 pub use mixture_information::{
     mask_theta_columns, mask_theta_rows, mask_theta_square, mask_theta_vector,
     mixture_class_omega_override_segment, mixture_hessian_with_weight_coordinates,
-    mixture_weight_coordinate_names,
+    mixture_weight_coordinate_names, population_mixture_agq_nll_closure_cached,
+    population_mixture_agq_nll_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
@@ -212,6 +213,13 @@ pub enum InformationKind {
     /// `MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired
     /// into the fitting coordinates yet).
     PopulationMixtureLaplaceNllObservedHessian,
+    /// The exact observed negative Hessian of the class-marginalized adaptive Gauss-Hermite
+    /// objective of a `population_mixture` plan (issue #252), `n` nodes per dimension inside each
+    /// class marginal. Reduces to `PopulationMixtureLaplaceNllObservedHessian` at `n = 1`; never
+    /// reported as Laplace.
+    PopulationMixtureAgqNllObservedHessian {
+        nodes_per_dimension: std::num::NonZeroUsize,
+    },
     /// Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]
     /// (issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at
     /// `latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching
@@ -2509,7 +2517,11 @@ pub fn information_decomposition(
             "information_decomposition",
         )?;
     }
-    if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
+    if !matches!(
+        kind,
+        InformationKind::PopulationMixtureLaplaceNllObservedHessian
+            | InformationKind::PopulationMixtureAgqNllObservedHessian { .. }
+    ) {
         mantra_engine::reject_population_mixture_for_information(
             model,
             "information_decomposition",
@@ -2598,6 +2610,21 @@ pub fn information_decomposition(
             // are held and add nothing.
             let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
                 model, population, policy, None,
+            )?;
+            mixture_hessian_with_weight_coordinates(model, population, &closure)
+        }
+        InformationKind::PopulationMixtureAgqNllObservedHessian {
+            nodes_per_dimension,
+        } => {
+            // The class-marginalized adaptive objective (issue #252): the node count is part of
+            // the kind, fitted class weights are trailing coordinates exactly as for the Laplace
+            // mixture.
+            let closure = population_mixture_agq_nll_closure_cached(
+                model,
+                population,
+                policy,
+                nodes_per_dimension.get(),
+                None,
             )?;
             mixture_hessian_with_weight_coordinates(model, population, &closure)
         }

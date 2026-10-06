@@ -274,13 +274,6 @@ impl<'a> PopulationMetricField<'a> {
                 policy,
                 "PopulationMetricField",
             )?;
-            if !model.free_omega_cell_reads().is_empty() {
-                return Err(MantraError::Unsupported(
-                    "PopulationMetricField: AdaptiveGaussHermiteContinuous does not yet \
-                     differentiate through an omega/sigma leaf (issue #252)"
-                        .into(),
-                ));
-            }
             match kind {
                 ExperimentalMetricKind::ObservedLaplaceHessian => {
                     ExperimentalMetricKind::ObservedAgqHessian
@@ -514,14 +507,26 @@ impl<'a> PopulationMetricField<'a> {
             // `assemble_metric`, which only has a block-diagonal weight metric (`mixture_weight_bhhh_metric`,
             // no cross terms) available to it.
             ExperimentalMetricKind::ObservedLaplaceHessian
+            | ExperimentalMetricKind::ObservedAgqHessian
                 if candidate.population_mixture.is_some() =>
             {
-                let closure = mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                    &candidate,
-                    self.population,
-                    self.policy,
-                    None,
-                )?;
+                // The class-marginalized observed Hessian of the objective this field declares:
+                // the Laplace mixture's, or (issue #252) the class-marginalized adaptive one.
+                let closure = match self.approximation.quadrature_nodes() {
+                    Some(nodes) => mantra_information::population_mixture_agq_nll_closure_cached(
+                        &candidate,
+                        self.population,
+                        self.policy,
+                        nodes,
+                        None,
+                    )?,
+                    None => mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                        &candidate,
+                        self.population,
+                        self.policy,
+                        None,
+                    )?,
+                };
                 let theta_dim = closure.hessian.information.values.len();
                 let w = closure
                     .weight
@@ -599,10 +604,11 @@ impl<'a> PopulationMetricField<'a> {
                     .as_ref()
                     .is_some_and(|mixture| matches!(mixture.weights, MixtureWeights::Fit { .. }))
                 {
-                    blocks.push(crate::mixture_weight_bhhh_metric(
+                    blocks.push(crate::mixture_weight_bhhh_metric_for(
                         &candidate,
                         self.population,
                         self.policy,
+                        self.approximation,
                     )?);
                 }
                 place_blocks(&blocks)

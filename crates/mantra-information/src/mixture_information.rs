@@ -51,9 +51,12 @@ use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
 };
-use mantra_model::{ExecutableModelPlan, MixtureWeights, PopulationMixture, RuntimePolicy};
+use mantra_model::{
+    AgqRule, ExecutableModelPlan, MixtureWeights, PopulationMixture, QuadratureGrid, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
+use crate::agq_closure::subject_agq_closure_cached;
 use crate::population_conditional_nll_closure::{
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
@@ -66,6 +69,10 @@ use crate::{
     zero_matrix, InformationDecomposition, InformationKind, InformationMatrix,
     SubjectInformationContribution,
 };
+
+/// The grid and rule of the adaptive Gauss-Hermite objective when each class term is integrated
+/// on one (issue #252); `None` is the one-node Laplace class term.
+type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule)>;
 
 pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
     let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
@@ -182,6 +189,7 @@ struct SubjectMixtureClosure {
 /// below) from that class's own last-accepted `eta_hat` instead of cold-starting every outer
 /// iteration (issue #175's `eta_predictor` extension also closes this pre-existing, predictor-
 /// independent inefficiency: this closure previously had no cross-iteration warm start at all).
+#[allow(clippy::too_many_arguments)]
 fn subject_mixture_closure(
     model: &ExecutableModelPlan,
     mixture: &PopulationMixture,
@@ -189,6 +197,7 @@ fn subject_mixture_closure(
     policy: &RuntimePolicy,
     theta_dim: usize,
     cache: Option<&MixtureModeCache>,
+    marginal: Marginal<'_>,
 ) -> Result<SubjectMixtureClosure> {
     let weights = mixture.weights.values();
     let mut nll = Vec::with_capacity(mixture.classes.len());
@@ -214,27 +223,76 @@ fn subject_mixture_closure(
         let mut warm_start = SubjectModeCache::new();
         warm_start.record(subject.subject.clone(), evaluation.eta.clone());
         let class_precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
-        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
-            &class_model,
-            subject,
-            policy,
-            &class_precomputed,
-            Some(&warm_start),
-        )?;
-        if closure.gradient.len() != theta_dim {
+        // The class's term of the declared objective, its exact gradient and curvature, and its
+        // mode sensitivity: the one-node Laplace closure, or (issue #252) the adaptive grid's own
+        // closure through the node map. The finite-mixture algebra below is the same for both: it
+        // only needs a smooth per-class `nll_ik(theta)` with its first two derivatives.
+        let (
+            class_nll,
+            class_gradient_raw,
+            class_hessian_raw,
+            class_sensitivity,
+            closure_converged,
+            closure_damping,
+        ) = match marginal {
+            None => {
+                let closure =
+                    subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+                        &class_model,
+                        subject,
+                        policy,
+                        &class_precomputed,
+                        Some(&warm_start),
+                    )?;
+                (
+                    evaluation.laplace_nll,
+                    closure.gradient,
+                    closure.hessian,
+                    closure.eta_theta_sensitivity,
+                    closure.converged,
+                    closure.eta_hessian_damping,
+                )
+            }
+            Some((grid, rule)) => {
+                let closure = subject_agq_closure_cached(
+                    &class_model,
+                    subject,
+                    policy,
+                    &class_precomputed,
+                    grid,
+                    rule,
+                    Some(&warm_start),
+                    true,
+                )?;
+                let hessian = closure.hessian.ok_or_else(|| {
+                    MantraError::Numerical(
+                        "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                    )
+                })?;
+                (
+                    closure.marginal_nll,
+                    closure.gradient,
+                    hessian,
+                    closure.eta_theta_sensitivity,
+                    closure.converged,
+                    0.0,
+                )
+            }
+        };
+        if class_gradient_raw.len() != theta_dim {
             return Err(MantraError::Numerical(format!(
                 "mixture class {} produced a theta gradient of dimension {}, expected {theta_dim}",
                 class.id.0,
-                closure.gradient.len()
+                class_gradient_raw.len()
             )));
         }
-        converged = converged && evaluation.converged && closure.converged;
-        damping = damping.max(closure.eta_hessian_damping);
-        nll.push(evaluation.laplace_nll);
+        converged = converged && evaluation.converged && closure_converged;
+        damping = damping.max(closure_damping);
+        nll.push(class_nll);
         per_class_eta_hat.push(evaluation.eta.clone());
-        let mut sensitivity = closure.eta_theta_sensitivity.clone();
-        let mut class_gradient = closure.gradient;
-        let mut class_hessian = closure.hessian;
+        let mut sensitivity = class_sensitivity;
+        let mut class_gradient = class_gradient_raw;
+        let mut class_hessian = class_hessian_raw;
         if let Some(segment) = mixture_class_omega_override_segment(model, class) {
             mask_theta_vector(&mut class_gradient, &segment);
             mask_theta_square(&mut class_hessian, &segment);
@@ -402,6 +460,7 @@ fn population_mixture_closure_cached(
     policy: &RuntimePolicy,
     cache: Option<&MixtureModeCache>,
     caller: &str,
+    marginal: Marginal<'_>,
 ) -> Result<(
     PopulationMixtureClosure,
     Vec<(SubjectId, SubjectMixtureClosure)>,
@@ -418,8 +477,9 @@ fn population_mixture_closure_cached(
             .subjects
             .par_iter()
             .map(|subject| {
-                let closure =
-                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache);
+                let closure = subject_mixture_closure(
+                    model, mixture, subject, policy, theta_dim, cache, marginal,
+                );
                 (subject.subject.clone(), closure)
             })
             .collect()
@@ -854,6 +914,7 @@ fn population_mixture_closure_batched_cached(
     policy: &RuntimePolicy,
     cache: Option<&MixtureModeCache>,
     caller: &str,
+    marginal: Marginal<'_>,
 ) -> Result<
     Vec<
         Result<(
@@ -880,8 +941,9 @@ fn population_mixture_closure_batched_cached(
         work.par_iter()
             .map(|&(p_idx, s_idx)| {
                 let subject = &populations[p_idx].subjects[s_idx];
-                let closure =
-                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache);
+                let closure = subject_mixture_closure(
+                    model, mixture, subject, policy, theta_dim, cache, marginal,
+                );
                 (p_idx, subject.subject.clone(), closure)
             })
             .collect()
@@ -941,6 +1003,7 @@ pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
         policy,
         cache,
         "population_mixture_laplace_nll_implicit_function_theorem_closure_cached",
+        None,
     )?;
     Ok(closure)
 }
@@ -966,6 +1029,7 @@ pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_batched_
         policy,
         cache,
         "population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached",
+        None,
     )?
     .into_iter()
     .map(|result| result.map(|(closure, _results)| closure))
@@ -990,20 +1054,120 @@ pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_with_sen
     std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
     std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
 )> {
-    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
-        MantraError::Unsupported(
-            "population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached \
-needs a population_mixture-bearing plan"
-                .into(),
-        )
-    })?;
-    let (closure, results) = population_mixture_closure_cached(
+    mixture_closure_with_sensitivities(
         model,
         population,
         policy,
         cache,
         "population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached",
+        None,
+    )
+}
+
+/// The exact gradient and observed curvature of the class-marginalized adaptive Gauss-Hermite
+/// objective of a `population_mixture` plan (issue #252): `marginal_nll_i = -logsumexp_k(ln w_k -
+/// AGQ_ik)` with `AGQ_ik` class `k`'s own finite-`n` term. The finite-mixture score/Hessian algebra
+/// above is unchanged (it needs only a smooth per-class `nll_ik` and its first two derivatives);
+/// each class's derivatives are the adaptive node map's, so quadrature is inside the class
+/// marginals, where a weighted sum of class integrals is exactly the integral of the mixture
+/// density. The weight block (`MixtureWeights::Fit`) is the same algebra in `-P_ik / w_k`, and the
+/// result is labelled `PopulationMixtureAgqNllObservedHessian`, never Laplace. `nodes_per_dimension
+/// = 1` reproduces the Laplace closure.
+pub fn population_mixture_agq_nll_closure_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes_per_dimension: usize,
+    cache: Option<&MixtureModeCache>,
+) -> Result<PopulationMixtureClosure> {
+    let (closure, _, _) = population_mixture_agq_nll_closure_with_sensitivities_cached(
+        model,
+        population,
+        policy,
+        nodes_per_dimension,
+        cache,
     )?;
+    Ok(closure)
+}
+
+/// [`population_mixture_agq_nll_closure_cached`] plus each class's mode sensitivity and accepted
+/// mode, for the eta predictor (see the Laplace twin).
+#[allow(clippy::type_complexity)]
+pub fn population_mixture_agq_nll_closure_with_sensitivities_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes_per_dimension: usize,
+    cache: Option<&MixtureModeCache>,
+) -> Result<(
+    PopulationMixtureClosure,
+    std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
+    std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
+)> {
+    const ENTRY: &str = "population_mixture_agq_nll_closure_with_sensitivities_cached";
+    mantra_engine::reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
+    let grid = QuadratureGrid::plan(
+        nodes_per_dimension,
+        model.eta_dimension(),
+        policy.max_quadrature_points_per_subject,
+    )?;
+    let rule = AgqRule::cached(nodes_per_dimension)?;
+    let (mut closure, sensitivities, eta_hats) = mixture_closure_with_sensitivities(
+        model,
+        population,
+        policy,
+        cache,
+        ENTRY,
+        Some((&grid, &rule)),
+    )?;
+    relabel_as_adaptive(&mut closure, nodes_per_dimension)?;
+    Ok((closure, sensitivities, eta_hats))
+}
+
+/// The assembler labels every closure it builds as the Laplace mixture; an adaptive closure is
+/// relabelled with its own gradient kind and `PopulationMixtureAgqNllObservedHessian`, and its
+/// prose says what it differentiates.
+fn relabel_as_adaptive(
+    closure: &mut PopulationMixtureClosure,
+    nodes_per_dimension: usize,
+) -> Result<()> {
+    let nodes = std::num::NonZeroUsize::new(nodes_per_dimension)
+        .ok_or_else(|| MantraError::Validation("nodes_per_dimension must be at least 1".into()))?;
+    let name =
+        format!("AdaptiveGaussHermiteContinuous ({nodes_per_dimension} nodes per dimension)");
+    closure.gradient.gradient.kind = PopulationGradientKind::PopulationMixtureAgqNllGradient;
+    closure.gradient.gradient.expectation = format!(
+        "none - exact total derivative of the class-marginalized (population_mixture) {name} NLL \
+objective at the realized data and current theta"
+    );
+    closure.hessian.information.kind = InformationKind::PopulationMixtureAgqNllObservedHessian {
+        nodes_per_dimension: nodes,
+    };
+    closure.hessian.information.expectation = format!(
+        "none - exact total derivative (observed curvature) of the class-marginalized \
+(population_mixture) {name} NLL objective at the realized data and current theta"
+    );
+    Ok(())
+}
+
+#[allow(clippy::type_complexity)]
+fn mixture_closure_with_sensitivities(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&MixtureModeCache>,
+    caller: &str,
+    marginal: Marginal<'_>,
+) -> Result<(
+    PopulationMixtureClosure,
+    std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
+    std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
+)> {
+    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+        MantraError::Unsupported(format!("{caller} needs a population_mixture-bearing plan"))
+    })?;
+    let (closure, results) =
+        population_mixture_closure_cached(model, population, policy, cache, caller, marginal)?;
 
     let mut sensitivities: std::collections::BTreeMap<SemanticId, SubjectSensitivityMap> = mixture
         .classes

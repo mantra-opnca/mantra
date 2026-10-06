@@ -526,6 +526,7 @@ fn psd_by_construction(kind: InformationKind) -> bool {
             | InformationKind::PopulationConditionalNllObservedHessian
             | InformationKind::PopulationLaplaceNllObservedHessian
             | InformationKind::PopulationAgqNllObservedHessian { .. }
+            | InformationKind::PopulationMixtureAgqNllObservedHessian { .. }
             | InformationKind::PopulationMixtureLaplaceNllObservedHessian
     )
 }

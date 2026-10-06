@@ -66,13 +66,6 @@ pub fn reject_adaptive_quadrature_scope(
     reject_occasion_level_random_effects(model, entry_point)?;
     reject_group_level_random_effects(model, entry_point)?;
     reject_non_subject_residual_effect_bindings(model, entry_point)?;
-    if model.population_mixture.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{entry_point}: AdaptiveGaussHermiteContinuous does not support population_mixture \
-             marginalization (it needs a separate derivation of whether quadrature occurs inside \
-             or outside each class marginal; issue #252)"
-        )));
-    }
     if !model.held_zero_omega_indices().is_empty() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: AdaptiveGaussHermiteContinuous does not support held-zero random-effect \
@@ -296,6 +289,55 @@ pub(crate) fn evaluate_subject_agq(
     Ok(evaluation)
 }
 
+/// One subject's class-marginalized adaptive Gauss-Hermite term for a `population_mixture` plan:
+/// each class is bound with its covariance override, searched from its own seed and integrated on
+/// its own grid ([`evaluate_subject_agq`]), then combined exactly as the Laplace mixture is
+/// (`-logsumexp_k(ln w_k - AGQ_ik)`). A class that fails keeps its stage and kind and names the
+/// class in the message.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn evaluate_subject_mixture_agq(
+    model: &ExecutableModelPlan,
+    mixture: &mantra_model::PopulationMixture,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+    mixture_cache: Option<&crate::MixtureModeCache>,
+    target_theta: Option<&[f64]>,
+    grid: &QuadratureGrid,
+    rule: &AgqRule,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let mut classes = Vec::with_capacity(mixture.classes.len());
+    for (class, &weight) in mixture.classes.iter().zip(mixture.weights.values()) {
+        let class_model = crate::bind_mixture_class(model, class).map_err(|err| {
+            subject_failure(
+                subject,
+                EvaluationStage::Predictions,
+                classify_subject_error(&err),
+                format!("mixture class {}: {err}", class.id.0),
+                0,
+                Vec::new(),
+            )
+        })?;
+        let class_seed = mixture_cache
+            .and_then(|cache| cache.class(&class.id))
+            .and_then(|class_cache| {
+                target_theta
+                    .and_then(|theta| class_cache.predicted_seed_for(&subject.subject, theta))
+                    .or_else(|| class_cache.seed_for(&subject.subject).map(<[f64]>::to_vec))
+            });
+        let class_seed = class_seed.as_deref().or(seed);
+        let evaluation =
+            evaluate_subject_agq(&class_model, subject, policy, class_seed, grid, rule).map_err(
+                |mut failure| {
+                    failure.message = format!("mixture class {}: {}", class.id.0, failure.message);
+                    failure
+                },
+            )?;
+        classes.push((class.id.clone(), weight, evaluation));
+    }
+    Ok(crate::combine_mixture_classes(classes))
+}
+
 /// The population objective under `approximation` (issue #252). `LaplaceContinuous` (including
 /// `AdaptiveGaussHermiteContinuous { 1 }`, which resolves to it) is the existing
 /// [`crate::evaluate_population_with_predicted_seed`] path byte for byte; a multi-node request
@@ -310,6 +352,32 @@ pub fn evaluate_population_with_approximation(
     cache: Option<&SubjectModeCache>,
     target_theta: Option<&[f64]>,
 ) -> Result<PopulationEvaluation> {
+    evaluate_population_with_approximation_and_mixture_cache(
+        model,
+        population,
+        policy,
+        approximation,
+        cache,
+        target_theta,
+        None,
+    )
+}
+
+/// [`evaluate_population_with_approximation`] for a `population_mixture` plan with a per-class
+/// warm-start store: each class's conditional mode is searched from its own last-accepted (or
+/// predicted) seed, exactly as the Laplace mixture evaluation does. The grid is evaluated inside
+/// each class (the mixture marginal is `-logsumexp_k(ln w_k - AGQ_ik)`, and a weighted sum of class
+/// integrals is exactly the integral of the mixture density, so quadrature belongs inside the
+/// class marginals).
+pub fn evaluate_population_with_approximation_and_mixture_cache(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    mixture_cache: Option<&crate::MixtureModeCache>,
+) -> Result<PopulationEvaluation> {
     let Some(nodes) = approximation.quadrature_nodes() else {
         policy.generic_ode_solver.tolerances.validate()?;
         return crate::evaluate_population_with_predicted_seed(
@@ -318,7 +386,7 @@ pub fn evaluate_population_with_approximation(
             policy,
             cache,
             target_theta,
-            None,
+            mixture_cache,
         );
     };
     policy.generic_ode_solver.tolerances.validate()?;
@@ -375,6 +443,21 @@ pub fn evaluate_population_with_approximation(
             .par_iter()
             .map(|subject| {
                 let seed = resolve_seed(&subject.subject);
+                if let Some(mixture) = &model.population_mixture {
+                    if model.resolved_mixture_class.is_empty() {
+                        return evaluate_subject_mixture_agq(
+                            model,
+                            mixture,
+                            subject,
+                            policy,
+                            seed.as_deref(),
+                            mixture_cache,
+                            target_theta,
+                            &grid,
+                            &rule,
+                        );
+                    }
+                }
                 evaluate_subject_agq(model, subject, policy, seed.as_deref(), &grid, &rule)
             })
             .collect()

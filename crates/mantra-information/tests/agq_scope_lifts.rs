@@ -442,3 +442,102 @@ fn sigma_leaf_is_differentiated_at_every_node() {
         assert_vectors(&analytic, &fd, 2e-5, &format!("sigma leaf n={nodes}"));
     }
 }
+
+// ---- omega-cell leaf (issue #97's covariance fold) ---------------------------------------------
+
+fn omega_leaf_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let root = format!(
+        "{}/../../validation/omega_sigma_leaves/fixtures",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let (plan, population) =
+        fixture_in(&root, "omega_mean_scale_variance_form", "omega_mean_scale");
+    assert!(
+        !plan.free_omega_cell_reads().is_empty(),
+        "the fixture must read a free omega cell"
+    );
+    (plan, population)
+}
+
+/// An `omega` cell makes the prediction a function of the covariance. The adaptive objective is a
+/// smooth scalar of the promoted cell coordinates, so folding its gradient, Hessian and mode
+/// sensitivity onto the covariance chart (the same chain rule the Laplace closure uses) must give
+/// the derivatives of the same finite-`n` objective.
+#[test]
+fn omega_cell_fold_gives_the_derivatives_of_the_adaptive_objective() {
+    let (plan, population) = omega_leaf_fixture();
+    // One node is the Laplace closure's own folded gradient.
+    let agq = population_agq_nll_gradient_cached(&plan, &population, &policy(), 1, None).unwrap();
+    let (laplace, _) = population_laplace_nll_implicit_function_theorem_closure_cached(
+        &plan,
+        &population,
+        &policy(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        agq.gradient.gradient.parameters,
+        laplace.gradient.parameters
+    );
+    assert_vectors(
+        &agq.gradient.gradient.values,
+        &laplace.gradient.values,
+        1e-8,
+        "omega-cell n=1 vs Laplace closure",
+    );
+    for nodes in [3, 5] {
+        let analytic = gradient(&plan, &population, &policy(), nodes);
+        let fd = fd_gradient(&plan, &population, &policy(), nodes, 1e-5);
+        assert_vectors(&analytic, &fd, 5e-5, &format!("omega cell n={nodes}"));
+    }
+}
+
+#[test]
+fn omega_cell_fold_hessian_matches_finite_differences_of_the_gradient() {
+    let (plan, population) = omega_leaf_fixture();
+    let nodes = 3;
+    let analytic =
+        population_agq_nll_observed_hessian_cached(&plan, &population, &policy(), nodes, None)
+            .unwrap()
+            .hessian
+            .unwrap()
+            .information
+            .values;
+    let theta = theta_of(&plan);
+    let h = 1e-4;
+    for j in 0..theta.len() {
+        let (mut plus, mut minus) = (theta.clone(), theta.clone());
+        plus[j] += h;
+        minus[j] -= h;
+        let gp = gradient(&plan_at(&plan, &plus), &population, &policy(), nodes);
+        let gm = gradient(&plan_at(&plan, &minus), &population, &policy(), nodes);
+        for i in 0..theta.len() {
+            let fd = (gp[i] - gm[i]) / (2.0 * h);
+            let scale = fd
+                .abs()
+                .max(analytic[i][i].abs().sqrt() * analytic[j][j].abs().sqrt())
+                .max(1.0);
+            assert!(
+                (analytic[i][j] - fd).abs() <= 5e-4 * scale,
+                "omega-cell hessian[{i}][{j}] analytic {} vs finite difference {fd}",
+                analytic[i][j]
+            );
+        }
+    }
+}
+
+#[test]
+fn omega_cell_objective_matches_the_independent_reference() {
+    let (plan, population) = omega_leaf_fixture();
+    for nodes in [1, 3] {
+        let production = objective(&plan, &population, &policy(), nodes);
+        let reference = reference_total(&plan, &population, nodes, Variant::Correct);
+        assert!(
+            (production - reference).abs() <= 1e-6 * production.abs().max(1.0),
+            "n={nodes}: production {production} vs independent reference {reference}"
+        );
+    }
+    let production = objective(&plan, &population, &policy(), 3);
+    let wrong = reference_total(&plan, &population, 3, Variant::OmitGaussianCorrection);
+    assert!((production - wrong).abs() > 1e-2, "{production} vs {wrong}");
+}

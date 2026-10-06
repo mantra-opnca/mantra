@@ -10,6 +10,7 @@ use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_metric_cached,
     expected_information_residual_log_positive_metric_cached, monte_carlo_score_information,
+    population_mixture_agq_nll_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     MonteCarloMetricBlocks,
 };
@@ -615,19 +616,29 @@ pub(crate) fn empirical_score_residual_metric(
 /// this is instead an **observed-data** BHHH estimator (no simulation, built entirely from the
 /// realized data's own per-subject scores) — both are legitimate `MonteCarloScore`-family
 /// estimators of the same underlying object, via different mechanisms, and should not be conflated.
-pub(crate) fn mixture_weight_bhhh_metric(
+///
+/// `approximation` (issue #252): the per-subject weight scores are those of the objective that was
+/// fitted (the class-marginalized adaptive Gauss-Hermite term for a multi-node request), never the
+/// Laplace scores beside an adaptive fit.
+pub(crate) fn mixture_weight_bhhh_metric_for(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
 ) -> Result<Vec<Vec<f64>>> {
     if model.population_mixture.is_none() {
         return Err(MantraError::Unsupported(
             "mixture_weight_bhhh_metric needs a population_mixture-bearing plan".into(),
         ));
     }
-    let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-        model, population, policy, None,
-    )?;
+    let closure = match approximation.quadrature_nodes() {
+        Some(nodes) => {
+            population_mixture_agq_nll_closure_cached(model, population, policy, nodes, None)?
+        }
+        None => population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            model, population, policy, None,
+        )?,
+    };
     let weight = closure.weight.ok_or_else(|| {
         MantraError::Numerical(
             "mixture_weight_bhhh_metric: population_mixture plan has no weight block — \

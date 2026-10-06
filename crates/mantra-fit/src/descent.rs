@@ -6,7 +6,10 @@ use crate::run_context::FitRunContext;
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{solve_cholesky, PopulationEvaluation, SubjectModeCache};
-use mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
+use mantra_information::{
+    population_mixture_agq_nll_closure_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+};
 use mantra_model::{cholesky, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -60,12 +63,25 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
     // not a new derivation — it's not routed through `CLOSURE_CACHE` (that cache is keyed for the
     // non-mixture closure only), so this always recomputes for a mixture plan.
     let hessian_values = if candidate.population_mixture.is_some() {
-        population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-            &candidate, population, policy, None,
-        )?
-        .hessian
-        .information
-        .values
+        match approximation.quadrature_nodes() {
+            // The class-marginalized adaptive Hessian's diagonal (issue #252).
+            Some(nodes) => {
+                population_mixture_agq_nll_closure_cached(
+                    &candidate, population, policy, nodes, None,
+                )?
+                .hessian
+                .information
+                .values
+            }
+            None => {
+                population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                    &candidate, population, policy, None,
+                )?
+                .hessian
+                .information
+                .values
+            }
+        }
     } else {
         evaluate_cached_closure(&candidate, population, policy, approximation, base, cache)?
             .1
@@ -315,7 +331,12 @@ pub fn fit_natural_gradient(
             let weight_direction = if gradient.weights().is_empty() {
                 Vec::new()
             } else {
-                let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
+                let weight_metric = mixture_weight_bhhh_metric_for(
+                    model,
+                    active_population,
+                    policy,
+                    config.marginal_approximation,
+                )?;
                 dense_natural_gradient_direction(
                     weight_metric,
                     gradient.weights(),
@@ -448,7 +469,12 @@ pub fn fit_fisher(
             let weight_direction = if gradient.weights().is_empty() {
                 Vec::new()
             } else {
-                let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
+                let weight_metric = mixture_weight_bhhh_metric_for(
+                    model,
+                    active_population,
+                    policy,
+                    config.marginal_approximation,
+                )?;
                 dense_natural_gradient_direction(
                     weight_metric,
                     gradient.weights(),

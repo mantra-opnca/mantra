@@ -11,8 +11,8 @@ use crate::{
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    evaluate_population_with_approximation, evaluate_population_with_predicted_seed,
-    MixtureModeCache, PopulationEvaluation, SubjectFailure, SubjectModeCache,
+    evaluate_population_with_predicted_seed, MixtureModeCache, PopulationEvaluation,
+    SubjectFailure, SubjectModeCache,
 };
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -76,13 +76,14 @@ impl<'a> FitRunContext<'a> {
 
         let mut permanently_excluded = BTreeMap::new();
         let active_population = active_population(population, policy, &permanently_excluded);
-        let evaluation = evaluate_population_with_approximation(
+        let evaluation = mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
             initial,
             &active_population,
             policy,
             config.marginal_approximation,
             Some(&cache),
             None,
+            Some(&mixture_cache),
         )?;
         let objective = evaluation.objective_value()?;
         record_failures(policy, &evaluation, &mut permanently_excluded);
@@ -174,21 +175,23 @@ impl<'a> FitRunContext<'a> {
     ) -> Result<Trial> {
         let model = apply_coordinates(&self.model, coordinates)?;
         mantra_engine::eval_counts::bump_trial();
-        // Issue #252: a multi-node approximation evaluates the adaptive grid (mixtures are rejected
-        // upstream for it); the default is the historical path, mixture cache included.
+        // Issue #252: a multi-node approximation evaluates the adaptive grid (a mixture class by
+        // class, from its own warm start); the default is the historical path, mixture cache
+        // included.
         let evaluation = if self
             .config
             .marginal_approximation
             .quadrature_nodes()
             .is_some()
         {
-            evaluate_population_with_approximation(
+            mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
                 &model,
                 &self.active_population,
                 self.policy,
                 self.config.marginal_approximation,
                 Some(&self.cache),
                 target_theta,
+                Some(&self.mixture_cache),
             )?
         } else {
             evaluate_population_with_predicted_seed(

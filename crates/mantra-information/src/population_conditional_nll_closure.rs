@@ -107,6 +107,10 @@ pub enum PopulationGradientKind {
     /// conditional mode, the Hessian scale and every node's own derivatives
     /// (`crate::agq_closure`). Never reported as a Laplace gradient.
     PopulationAgqNllGradient,
+    /// The exact gradient of the class-marginalized adaptive Gauss-Hermite objective of a
+    /// `population_mixture` plan: `-logsumexp_k(ln w_k - AGQ_ik)` differentiated through each
+    /// class's own node map (issue #252). Never the Laplace mixture gradient.
+    PopulationMixtureAgqNllGradient,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata

@@ -75,8 +75,8 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | `mantra geometry` with `PopulationAgqNllObservedHessian` | consumes it: the weak-direction probes score the adaptive objective and the provenance names it; curvature/geodesics (an observed Hessian is not a metric tensor) and the Laplace STOP-gradient EBE diagnostic are rejected by name (`validation/agq/consumers.md`) |
 | implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
 
-Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects, `population_mixture`,
-held-zero variances, a free `omega` cell read (a `sigma` read is differentiated at every node), `unidentifiable_eta_policy = shrink_to_prior_mean` (its
+Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects,
+held-zero variances, `unidentifiable_eta_policy = shrink_to_prior_mean` (its
 log-determinant is taken at a lifted, non-stationary point and the screening is piecewise in the parameters), a grid over the guard (the error reports
 the requested and permitted sizes), a non-positive-definite or damped anchor Hessian, and a non-finite node (a typed `quadrature_node` subject failure carrying the
 node's ordinal and coordinates, kept in the denominators).
@@ -87,6 +87,14 @@ Laplace closure, the gradient and Hessian match finite differences of the same f
 - `iov_lumped`: the grid runs over the flat, masked eta vector. The grid dimension is `max_groups` plus the other etas, so the node count grows as
   `n^q` even for a subject that uses fewer occasions; the resource guard sees the real `q`.
 - a `sigma` leaf outside its own likelihood (issue #97): folded onto its residual coordinate inside the engine's joint derivatives, which the grid calls at every node.
+- a free `omega` cell read (issue #97): each cell is promoted to a fixed coordinate and the gradient, Hessian and mode sensitivity are folded onto the covariance chart,
+  the same chain rule the Laplace closure uses (the adaptive objective is a smooth scalar of the promoted coordinates).
+- `population_mixture`: quadrature goes *inside* each class marginal, `marginal_nll_i = -logsumexp_k(ln w_k - AGQ_ik)` (a weighted sum of class integrals is exactly the
+  integral of the mixture density), with each class bound with its own covariance override and integrated on its own grid. The finite-mixture score/Hessian algebra is
+  unchanged, since it needs only a smooth per-class term and its first two derivatives; the fitted-weight block is the same `-P_ik / w_k` algebra. The closure is
+  `population_mixture_agq_nll_closure_cached`, labelled `PopulationMixtureAgqNllObservedHessian`, and all seven adaptive optimizers, the eta predictor, `uncertainty` and `sir`
+  consume it (`crates/mantra-fit/tests/agq_mixture_fit.rs`). `mantra geometry` rejects that kind by name (the per-class attribution is validated only for the Laplace mixture),
+  and `explore`/`identifiability` reject a mixture plan under the single-class closure by name. Per-subject grid byproducts live on each class evaluation, not on the mixture subject.
 - `unidentifiable_eta_policy = strict_error`: the screening is a gate evaluated once before the mode search, so a subject with an unidentifiable random effect is a typed
   `UnidentifiableRandomEffect` failure (kept in the denominators) in the value and in the gradient alike.
 
