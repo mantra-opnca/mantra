@@ -260,7 +260,9 @@ below is regenerated under the new fits.
 ## Divergences found between the copies
 
 Mapping the copies before merging them turned up differences that are behavior, not style. The
-refactor keeps each one, as a named per-optimizer policy value. Those marked **defect** are fixed in
+refactor keeps each one, as a named per-optimizer policy value. Issue #263 made the plateau form,
+the trust-region step gate, acceptance ratio and radius bounds and the Armijo constants declarable per call
+(`FitConfig::stopping`, `docs/extending-optimizers.md`); an undeclared policy is every row below, unchanged. Those marked **defect** are fixed in
 their own commits, each with a test that fails before the fix and a declared `--expect` pattern.
 
 | Where | Difference | Disposition |

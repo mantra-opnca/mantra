@@ -12,11 +12,12 @@ unless a crate is named.
 | Policy checks that depend on the optimizer | `capabilities.rs`, `catalog.rs::validate_plan_structure` | eta predictor, RTR curvature, plan-structure rejections |
 | Entry point | `dispatch.rs` | `fit_with_optimizer`: backend resolution, checks, the match on `OptimizerKind` |
 | Run bookkeeping | `run_context.rs` | `FitRunContext`: caches, active population and permanent exclusions, trial evaluation, the trace, the closing `FitResult` |
-| Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy`, the Armijo test, the noise-floor stop |
+| Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy` (and `declared`, which lays a caller's Armijo rules over an optimizer's), the Armijo test, the noise-floor stop |
 | Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, the secant estimate of curvature a closure leaves out; tCG, Cauchy point and radius update |
 | Chart | `coordinates.rs`, `chart.rs` | block layout and order; reading and applying coordinates |
 | Gradient | `derivatives.rs` | the joint gradient under either backend, mode sensitivities |
 | Metric | `metric_blocks.rs`, `metric_assembly.rs` | the per-block Fisher-type metrics; block placement and ridge-Cholesky |
+| Stopping policy | `stopping_policy.rs` | `StoppingPolicy`: the caller's declared plateau form, step gate, acceptance ratio, radius bounds and Armijo constants, their defaults, and the check that rejects a rule an optimizer family never reads |
 | Result | `result.rs`, `finalize.rs` | `FitResult`, `FitIteration`; the closing evaluation and diagnostics |
 
 `joint_simultaneous.rs` and `rtr_core.rs` run different state machines (random effects as
@@ -60,6 +61,32 @@ State it as a field of `OptimizerSpec`, set it for every optimizer, and read it 
 in `capabilities.rs` that the dispatcher calls. Generate any list of optimizer names in the error
 text from the catalog (see `catalog::fisher_metric_optimizer_names`). A hand-written list of
 optimizers anywhere else is the thing the catalog replaced.
+
+## Stopping and acceptance policy
+
+How a fit decides it is done and which steps it takes is the caller's to declare
+(`FitConfig::stopping`, `StoppingPolicy`; issue #263). Every field defaults to "the fitter's own
+rule", so an unspecified policy reproduces every earlier fit byte for byte and serializes to
+nothing; a result states the policy only when one was declared (`stopping_policy`). A rule an
+optimizer family never reads is an error from `StoppingPolicy::validate_for`, never ignored.
+
+A new rule goes in five places, and a literal in a fitter is not one of them:
+
+1. A field on `StoppingPolicy`, with its historical value as a named constant beside it, an
+   accessor that resolves "unset" to the fitter's own value, and a range check in
+   `validate_values`.
+2. The fitter that reads it, through that accessor (`trust_region.rs`, `rtr.rs`,
+   `line_search.rs`, or the plateau test of a line-search fitter). A new fitter calls
+   `validate_for` at its entry point.
+3. `validate_for`, if some optimizer family cannot honor it.
+4. A flag in `StoppingArgs` (`mantra-cli`), which every `fit*` command flattens in.
+5. A test that fails if the field is ignored (`tests/stopping_policy.rs`, `stopping_policy_cli.rs`).
+
+The plateau tests of the line-search fitters and the joint step stay separate on purpose
+(`validation/optimizer_consolidation/README.md`, "Divergences"): `plateau_objective` chooses only
+whether the objective change is absolute or relative, and each family keeps its own comparator and
+gradient norm. `rtr_core` takes no `FitConfig` policy: it declares its own radius bounds and runs
+the historical rules.
 
 ## Changing shared mechanics
 

@@ -33,6 +33,12 @@ consolidation-invariance baseline *args:
 plateau-rule-study *args:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plateau_rule_study.py . {{args}}
 
+# Issue #263: each declared stopping/step-acceptance rule varied alone on validation/basic (seconds).
+# Writes validation/stopping_policy/reports and the README tables.
+stopping-policy-evidence:
+    cargo run -q --release -p mantra-fit --example stopping_policy_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_stopping_policy.py .
+
 schemas:
     cargo run -p mantra-cli -- schema
 
@@ -265,6 +271,8 @@ validation:
     ./target/release/mantra diagnostics validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/diagnostics.json
     ./target/release/examples/multi_endpoint_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_endpoint.py .
+    ./target/release/examples/stopping_policy_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_stopping_policy.py .
     ./target/release/mantra geometry validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/geometry.json
     ./target/release/mantra information validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --kind residual_expected_information_log_positive --output validation/multi_endpoint/reports/information_residual.json
     ./target/release/mantra fit validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --max-iterations 100 --output validation/multi_endpoint/reports/fit.json

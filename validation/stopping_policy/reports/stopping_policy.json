@@ -1,0 +1,415 @@
+{
+  "fixture": "validation/basic/fixtures/simple_initial.model.json",
+  "groups": [
+    {
+      "name": "plateau_objective",
+      "rows": [
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 5,
+          "largest_radius": 4.0,
+          "objective": -32.98410344878127,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "historical",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 5,
+          "largest_radius": 4.0,
+          "objective": -32.98410344878127,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "absolute",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 3,
+          "largest_radius": 4.0,
+          "objective": -32.58797840939529,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "relative",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.021295257507059195,
+          "iterations": 1,
+          "largest_radius": 1.0,
+          "objective": -27.081853760959167,
+          "optimizer": "joint-simultaneous",
+          "rejected_steps": 0,
+          "rule": "historical",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 0.021295257507059195,
+          "iterations": 11,
+          "largest_radius": 16.0,
+          "objective": -32.98426540005006,
+          "optimizer": "joint-simultaneous",
+          "rejected_steps": 2,
+          "rule": "absolute",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.021295257507059195,
+          "iterations": 1,
+          "largest_radius": 1.0,
+          "objective": -27.081853760959167,
+          "optimizer": "joint-simultaneous",
+          "rejected_steps": 0,
+          "rule": "relative",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.5,
+          "iterations": 8,
+          "largest_radius": null,
+          "objective": -32.72697997830064,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "historical",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 0.5,
+          "iterations": 46,
+          "largest_radius": null,
+          "objective": -32.96773385190926,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "absolute",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.5,
+          "iterations": 8,
+          "largest_radius": null,
+          "objective": -32.72697997830064,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "relative",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.015625,
+          "iterations": 17,
+          "largest_radius": null,
+          "objective": -32.97088342277972,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "historical",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 0.015625,
+          "iterations": 19,
+          "largest_radius": null,
+          "objective": -32.9839774405892,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "absolute",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.015625,
+          "iterations": 17,
+          "largest_radius": null,
+          "objective": -32.97088342277972,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "relative",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 1.0,
+          "iterations": 11,
+          "largest_radius": null,
+          "objective": -32.96727237155491,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "historical",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 1.0,
+          "iterations": 13,
+          "largest_radius": null,
+          "objective": -32.97595085931781,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "absolute",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 1.0,
+          "iterations": 11,
+          "largest_radius": null,
+          "objective": -32.96727237155491,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "relative",
+          "stopping_policy_recorded": true
+        }
+      ],
+      "title": "Plateau objective form (plateau is the only stopping rule; rtr has its step gate removed)"
+    },
+    {
+      "name": "plateau_step_gate",
+      "rows": [
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 8,
+          "largest_radius": 4.0,
+          "objective": -32.98432452015217,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "historical (1e-5)",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 6,
+          "largest_radius": 4.0,
+          "objective": -32.98432446425768,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "1e-1",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 6,
+          "largest_radius": 4.0,
+          "objective": -32.98432446425768,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "none",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.9999999999999999,
+          "iterations": 60,
+          "largest_radius": 100.0,
+          "objective": -32.98432452015217,
+          "optimizer": "rtr",
+          "rejected_steps": 52,
+          "rule": "0 (never)",
+          "stopping_policy_recorded": true
+        }
+      ],
+      "title": "Trust-region plateau step gate"
+    },
+    {
+      "name": "trust_region",
+      "rows": [
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 7,
+          "largest_radius": 4.0,
+          "objective": -32.98432451841084,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "default",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 7,
+          "largest_radius": 4.0,
+          "objective": -32.98432451841084,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "acceptance_ratio 0.2",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.49999999999999994,
+          "iterations": 21,
+          "largest_radius": 0.5,
+          "objective": -32.98432451985581,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "radius_max 0.5",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.9999999999999999,
+          "iterations": 7,
+          "largest_radius": 4.0,
+          "objective": -32.98432451841084,
+          "optimizer": "rtr",
+          "rejected_steps": 0,
+          "rule": "radius_max 10",
+          "stopping_policy_recorded": true
+        }
+      ],
+      "title": "Trust-region acceptance ratio and radius bounds"
+    },
+    {
+      "name": "armijo",
+      "rows": [
+        {
+          "converged": false,
+          "first_step": 0.78125,
+          "iterations": 60,
+          "largest_radius": null,
+          "objective": -32.98318893367561,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "default",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": false,
+          "first_step": 0.1953125,
+          "iterations": 60,
+          "largest_radius": null,
+          "objective": -32.98143716417155,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "armijo_c1 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "armijo_backtrack 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "natural-gradient",
+          "rejected_steps": 0,
+          "rule": "armijo_max_trials 1",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 0.01220703125,
+          "iterations": 32,
+          "largest_radius": null,
+          "objective": -32.98432451992004,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "default",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": false,
+          "first_step": 0.000762939453125,
+          "iterations": 60,
+          "largest_radius": null,
+          "objective": -32.98432443087235,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_c1 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_backtrack 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "bfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_max_trials 1",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": true,
+          "first_step": 1.5625,
+          "iterations": 23,
+          "largest_radius": null,
+          "objective": -32.98432389196325,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "default",
+          "stopping_policy_recorded": false
+        },
+        {
+          "converged": false,
+          "first_step": 0.390625,
+          "iterations": 60,
+          "largest_radius": null,
+          "objective": -32.98426297970149,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_c1 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_backtrack 0.9",
+          "stopping_policy_recorded": true
+        },
+        {
+          "converged": false,
+          "first_step": 0.0,
+          "iterations": 1,
+          "largest_radius": null,
+          "objective": -26.76521532098577,
+          "optimizer": "rbfgs",
+          "rejected_steps": 0,
+          "rule": "armijo_max_trials 1",
+          "stopping_policy_recorded": true
+        }
+      ],
+      "title": "Armijo line-search constants (initial step 100)"
+    }
+  ],
+  "issue": 263
+}
