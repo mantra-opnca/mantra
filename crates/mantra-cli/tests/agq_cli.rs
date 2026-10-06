@@ -284,3 +284,82 @@ fn laplace_adequacy_reports_the_prediction_beside_the_measured_grid_gain() {
     let run = mantra(&["laplace-adequacy", MODEL, EVENTS, "--agq-nodes", "1"]);
     assert!(!run.status.success());
 }
+
+#[test]
+fn geometry_rejects_the_agq_information_kind_by_name() {
+    let dir = scratch("geometry-kind");
+    let request = dir.join("geometry.request.json");
+    fs::write(
+        &request,
+        serde_json::json!({
+            "schema_version": "mantra.geometry-request/v1alpha2",
+            "information_kind": {"population_agq_nll_observed_hessian": {"nodes_per_dimension": 5}},
+            "finite_difference_step": 1e-4,
+            "rank_relative_tolerance": 1e-10,
+            "ill_condition_threshold": 1e8,
+            "fixed_chart_radius": 0.1,
+            "information_distance": 1.0,
+            "information_scaled_chart_radius_cap": 0.5,
+            "weak_direction_count": 1
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let run = mantra(&[
+        "geometry",
+        MODEL,
+        EVENTS,
+        "--request",
+        request.to_str().unwrap(),
+    ]);
+    assert!(
+        !run.status.success(),
+        "geometry must not accept an AGQ information kind"
+    );
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("PopulationAgqNllObservedHessian") && stderr.contains("LaplaceContinuous"),
+        "the rejection must name the kind and the objective it would mix with: {stderr}"
+    );
+}
+
+#[test]
+fn explore_rejects_an_agq_fit_result_by_name() {
+    let dir = scratch("explore-anchor");
+    let fit_path = dir.join("agq.json");
+    let explore_fixtures = "validation/explore/fixtures";
+    let model = format!("{explore_fixtures}/simple.model.json");
+    let events = format!("{explore_fixtures}/simple.events.json");
+    let fitted = mantra(&[
+        "fit",
+        &model,
+        &events,
+        "--agq-nodes",
+        "3",
+        "--no-uncertainty",
+        "--output",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let run = mantra(&[
+        "explore",
+        &model,
+        &events,
+        &format!("{explore_fixtures}/radial_observed_chart.request.json"),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(
+        !run.status.success(),
+        "explore must not anchor at an AGQ fit result"
+    );
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("mantra explore") && stderr.contains("AdaptiveGaussHermiteContinuous"),
+        "{stderr}"
+    );
+}
