@@ -1,0 +1,559 @@
+{
+  "audit": [
+    {
+      "case": "one_cpt_iv_bolus",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.001655291,
+          "subjects": 10,
+          "total_error": 0.00470629781460552,
+          "worst": 0.0005861891454337353
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.008366208,
+          "subjects": 10,
+          "total_error": 0.0015940373724792067,
+          "worst": 0.00036707326468032875
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.004377334,
+          "subjects": 10,
+          "total_error": 5.551413084781132e-06,
+          "worst": 1.8333646032431261e-06
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.004571458,
+          "subjects": 10,
+          "total_error": 1.6564714044875473e-09,
+          "worst": 8.667306872212066e-10
+        }
+      ],
+      "point": "init",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 1,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "one_cpt_iv_bolus",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.001608875,
+          "subjects": 10,
+          "total_error": 0.004715214868910245,
+          "worst": 0.0005882918428561368
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.004847917,
+          "subjects": 10,
+          "total_error": 0.001598293067281098,
+          "worst": 0.00036892786908460096
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.003991042,
+          "subjects": 10,
+          "total_error": 5.5843186208548445e-06,
+          "worst": 1.848627437794903e-06
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.004357125,
+          "subjects": 10,
+          "total_error": 1.677613603590089e-09,
+          "worst": 8.793534789219848e-10
+        }
+      ],
+      "point": "wide_omega",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 1,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "one_cpt_iv_bolus",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.001208916,
+          "subjects": 10,
+          "total_error": 0.4052175528908357,
+          "worst": 0.048993031592154956
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.005697625,
+          "subjects": 10,
+          "total_error": 0.1859092319382043,
+          "worst": 0.032731558152328866
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.00374525,
+          "subjects": 10,
+          "total_error": 0.04283390850133273,
+          "worst": 0.009591824083911682
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.00430525,
+          "subjects": 10,
+          "total_error": 0.005483488832641825,
+          "worst": 0.0015957347669841582
+        }
+      ],
+      "point": "weak_data",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": null,
+        "0.001": null,
+        "0.01": 5,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "warfarin_laplace",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.002052166,
+          "subjects": 10,
+          "total_error": 0.012251105516664751,
+          "worst": 0.0047357334615445446
+        },
+        {
+          "n": 3,
+          "nodes": 27,
+          "seconds": 0.009677209,
+          "subjects": 10,
+          "total_error": 0.006851221643321637,
+          "worst": 0.0027279208230748253
+        },
+        {
+          "n": 5,
+          "nodes": 125,
+          "seconds": 0.009608958,
+          "subjects": 10,
+          "total_error": 0.00010071914759457457,
+          "worst": 8.554628636758821e-05
+        },
+        {
+          "n": 9,
+          "nodes": 729,
+          "seconds": 0.039450917,
+          "subjects": 10,
+          "total_error": 5.847141668624545e-07,
+          "worst": 5.75361207566516e-07
+        }
+      ],
+      "point": "init",
+      "q": 3,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 5,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "warfarin_laplace",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.002274625,
+          "subjects": 10,
+          "total_error": 0.012462198207196629,
+          "worst": 0.004928615223756427
+        },
+        {
+          "n": 3,
+          "nodes": 27,
+          "seconds": 0.009101708,
+          "subjects": 10,
+          "total_error": 0.006949698001721849,
+          "worst": 0.0028187459167003936
+        },
+        {
+          "n": 5,
+          "nodes": 125,
+          "seconds": 0.008787125,
+          "subjects": 10,
+          "total_error": 0.00010743835549753555,
+          "worst": 9.220657042341429e-05
+        },
+        {
+          "n": 9,
+          "nodes": 729,
+          "seconds": 0.039884041,
+          "subjects": 10,
+          "total_error": 6.652463326872748e-07,
+          "worst": 6.558602532180657e-07
+        }
+      ],
+      "point": "wide_omega",
+      "q": 3,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 5,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "warfarin_laplace",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.001583084,
+          "subjects": 10,
+          "total_error": 0.9051639195043037,
+          "worst": 0.2081100563633207
+        },
+        {
+          "n": 3,
+          "nodes": 27,
+          "seconds": 0.008807625,
+          "subjects": 10,
+          "total_error": 0.6044936602100108,
+          "worst": 0.15198089984129481
+        },
+        {
+          "n": 5,
+          "nodes": 125,
+          "seconds": 0.009478292,
+          "subjects": 10,
+          "total_error": 0.20475157027223645,
+          "worst": 0.07533577661758173
+        },
+        {
+          "n": 9,
+          "nodes": 729,
+          "seconds": 0.043094583,
+          "subjects": 10,
+          "total_error": 0.055826410627503265,
+          "worst": 0.02181319035250695
+        }
+      ],
+      "point": "weak_data",
+      "q": 3,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": null,
+        "0.001": null,
+        "0.01": null,
+        "0.1": 5
+      }
+    },
+    {
+      "case": "mm_oral_ode",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.027260583,
+          "subjects": 20,
+          "total_error": 0.027198137213417795,
+          "worst": 0.001658384934170698
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.082256375,
+          "subjects": 20,
+          "total_error": 0.005260440720235238,
+          "worst": 0.0003266159710886285
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.141276375,
+          "subjects": 20,
+          "total_error": 1.8369275437635224e-05,
+          "worst": 2.792544428587007e-06
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.349805542,
+          "subjects": 20,
+          "total_error": 1.3989784861223598e-05,
+          "worst": 3.0823088081888272e-06
+        }
+      ],
+      "point": "init",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 3,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "mm_oral_ode",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.02263125,
+          "subjects": 20,
+          "total_error": 0.027207730024315424,
+          "worst": 0.0016588799362509121
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.085720083,
+          "subjects": 20,
+          "total_error": 0.005261742973573291,
+          "worst": 0.00032667043059930734
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.145827541,
+          "subjects": 20,
+          "total_error": 1.8413848351883644e-05,
+          "worst": 2.788603122638733e-06
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.358163834,
+          "subjects": 20,
+          "total_error": 1.3973843522308016e-05,
+          "worst": 3.084748305681728e-06
+        }
+      ],
+      "point": "wide_omega",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": 5,
+        "0.001": 3,
+        "0.01": 1,
+        "0.1": 1
+      }
+    },
+    {
+      "case": "mm_oral_ode",
+      "ladder": [
+        {
+          "n": 1,
+          "nodes": 1,
+          "seconds": 0.025144084,
+          "subjects": 20,
+          "total_error": 1.750473866222194,
+          "worst": 0.11020881646435399
+        },
+        {
+          "n": 3,
+          "nodes": 9,
+          "seconds": 0.076547958,
+          "subjects": 20,
+          "total_error": 0.756566303110958,
+          "worst": 0.05388453271481808
+        },
+        {
+          "n": 5,
+          "nodes": 25,
+          "seconds": 0.146574,
+          "subjects": 20,
+          "total_error": 0.23731208990227515,
+          "worst": 0.020076319088190075
+        },
+        {
+          "n": 9,
+          "nodes": 81,
+          "seconds": 0.34017875,
+          "subjects": 20,
+          "total_error": 0.05139403690418476,
+          "worst": 0.005699179185022274
+        }
+      ],
+      "point": "weak_data",
+      "q": 2,
+      "smallest_n_for_worst_subject_error_below": {
+        "0.0001": null,
+        "0.001": null,
+        "0.01": 9,
+        "0.1": 3
+      }
+    }
+  ],
+  "calibration": [
+    {
+      "fit_cost_multiple": 1.0,
+      "ke_bias": -0.010334913907405041,
+      "ke_rmse": 0.1900734509688523,
+      "n": 1,
+      "omega_bias": -0.22709132824372333,
+      "omega_coverage_unconditional": 0.7925,
+      "omega_rmse": 0.3852991667399173,
+      "scenario": "weak_sparse"
+    },
+    {
+      "fit_cost_multiple": 2.365370416484927,
+      "ke_bias": 0.013902342516107915,
+      "ke_rmse": 0.20340201174652753,
+      "n": 5,
+      "omega_bias": -0.0842502305612578,
+      "omega_coverage_unconditional": 0.8925,
+      "omega_rmse": 0.36439266820914873,
+      "scenario": "weak_sparse"
+    },
+    {
+      "fit_cost_multiple": 5.285843969367051,
+      "ke_bias": 0.024714000099336664,
+      "ke_rmse": 0.2125720211863921,
+      "n": 9,
+      "omega_bias": -0.03460452474540655,
+      "omega_coverage_unconditional": 0.905,
+      "omega_rmse": 0.3936671944288282,
+      "scenario": "weak_sparse"
+    },
+    {
+      "fit_cost_multiple": 1.0,
+      "ke_bias": 0.0006053855247835713,
+      "ke_rmse": 0.04052708740917882,
+      "n": 1,
+      "omega_bias": -0.029399436116886384,
+      "omega_coverage_unconditional": 0.8975,
+      "omega_rmse": 0.25203835350059833,
+      "scenario": "near_gaussian_control"
+    },
+    {
+      "fit_cost_multiple": 2.365370416484927,
+      "ke_bias": 0.0006058378629383745,
+      "ke_rmse": 0.04052715732819799,
+      "n": 5,
+      "omega_bias": -0.029377928061111662,
+      "omega_coverage_unconditional": 0.8975,
+      "omega_rmse": 0.2520373511467866,
+      "scenario": "near_gaussian_control"
+    },
+    {
+      "fit_cost_multiple": 5.285843969367051,
+      "ke_bias": 0.0006058388717473695,
+      "ke_rmse": 0.040527157559790604,
+      "n": 9,
+      "omega_bias": -0.029377889992905956,
+      "omega_coverage_unconditional": 0.8975,
+      "omega_rmse": 0.2520373543538039,
+      "scenario": "near_gaussian_control"
+    }
+  ],
+  "consumers": {
+    "explore_gradient_max_error": {
+      "1": 0.08726426183733649,
+      "5": 0.05793903149599
+    },
+    "explore_hessian_error": {
+      "1": 0.05651732286505684,
+      "3": 0.0486377361568513,
+      "5": 0.03643633569874716,
+      "9": 0.02161087359438696
+    },
+    "explore_slice_max_error": {
+      "1": 0.16735183292540157,
+      "3": 0.10294680701360193,
+      "5": 0.04803828009157485,
+      "9": 0.02115645273135769
+    },
+    "identifiability_probe_mean_error": {
+      "1": 0.0112374106919777,
+      "3": 0.009086680300603334,
+      "5": 0.006766547996512884,
+      "9": 0.003721209813033255
+    },
+    "identifiability_spectrum_max_error": {
+      "1": 0.3204341948277722,
+      "3": 0.21911096764746169,
+      "5": 0.14642021791785814,
+      "9": 0.057533590265292645
+    }
+  },
+  "cost_model": {
+    "gradient": {
+      "fixed_seconds": 0.03595691700413907,
+      "r_squared": 0.9999229814419442,
+      "seconds_per_node_evaluation": 5.0090502448951446e-05
+    },
+    "observed Hessian": {
+      "fixed_seconds": 0.05888442801352095,
+      "r_squared": 0.9999867210794526,
+      "seconds_per_node_evaluation": 0.00010445486077768584
+    },
+    "value": {
+      "fixed_seconds": 0.02558773778187088,
+      "r_squared": 0.9999948040092145,
+      "seconds_per_node_evaluation": 4.940671052359272e-05
+    }
+  },
+  "findings": [
+    "The cost is affine in the node count: gradient seconds = 36.0 ms + 50.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 77% of the gradient at n = 3, 54% at n = 5, 27% at n = 9 and 12% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.",
+    "A node costs 104 us in the observed Hessian against 50 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.73 at n = 3 to 2.03 at n = 15, toward the per-node ratio of 2.09. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.3x at n = 9.",
+    "Accuracy is regime-dependent, not just n-dependent: a worst-subject error below 1e-2 nats needs n <= 5 in 7 of 9 fixture-regime cells and is not reached by n = 9 in 1 (warfarin_laplace weak_data). The cells that need more than n = 5 are all `weak_data` ones: warfarin_laplace weak_data, mm_oral_ode weak_data.",
+    "one random effect (q = 1): the worst-subject error falls as nodes^-4.83 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 3 / 9 / 9.",
+    "two random effects, dense Omega (q = 2): the worst-subject error falls as nodes^-1.34 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 5 / 15 / None.",
+    "The tensor grid pays n^q for the same tolerance: holding the worst-subject error below 1e-2 nats takes n = 3 (3 nodes per subject) at q = 1 and n = 5 (25 nodes per subject) at q = 2 on these fixtures, and the measured q = 3 gradient at n = 5 is 3.1x the q = 2 one.",
+    "weak_sparse: omega^2 coverage 79.2% -> 89.2% (n = 5, 2.4x) -> 90.5% (n = 9, 5.3x); omega^2 bias -22.7% -> -8.4% -> -3.5%; RMSE 0.385 -> 0.364 -> 0.394.",
+    "near_gaussian_control: omega^2 coverage 89.8% -> 89.8% (n = 5, 2.4x) -> 89.8% (n = 9, 5.3x); omega^2 bias -2.9% -> -2.9% -> -2.9%; RMSE 0.252 -> 0.252 -> 0.252."
+  ],
+  "fit_cost_multiples": {
+    "1": 1.0,
+    "3": 1.4626715183182024,
+    "5": 2.365370416484927,
+    "9": 5.285843969367051
+  },
+  "schema": "agq-efficiency/v1",
+  "value_ladders": [
+    {
+      "fixture": "one random effect (skewed, weakly identified)",
+      "log_log_slope_worst_error_vs_nodes_n_ge_3": -4.825204864555333,
+      "q": 1,
+      "smallest_n": {
+        "0.0001": 9,
+        "0.001": 9,
+        "0.01": 3,
+        "0.1": 1
+      }
+    },
+    {
+      "fixture": "two random effects, dense Omega (skewed, weakly identified)",
+      "log_log_slope_worst_error_vs_nodes_n_ge_3": -1.3361768801290146,
+      "q": 2,
+      "smallest_n": {
+        "0.0001": null,
+        "0.001": 15,
+        "0.01": 5,
+        "0.1": 2
+      }
+    }
+  ]
+}

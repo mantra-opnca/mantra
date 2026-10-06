@@ -21,8 +21,10 @@ use mantra_engine::{
 };
 use mantra_information::{
     population_mixture_agq_nll_closure_cached,
+    population_mixture_agq_nll_closure_with_sensitivities_cached,
+    population_mixture_agq_nll_gradient_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached, InformationKind,
-    PopulationMixtureClosure,
+    PopulationGradientKind, PopulationMixtureClosure,
 };
 use mantra_manifolds::{ProbabilitySimplexPoint, SpdPoint};
 use mantra_model::{
@@ -472,4 +474,81 @@ fn the_mixture_cache_changes_the_seed_not_the_value() {
     .objective
     .unwrap();
     assert_eq!(cold.to_bits(), warm.to_bits());
+}
+
+/// The gradient-only entry point (first-order node blocks, no Louis term) returns what the full
+/// closure's gradient parts are: the theta gradient, the fitted-weight gradient with its per-subject
+/// scores, and every class's mode sensitivity and accepted mode.
+#[test]
+fn the_gradient_only_mixture_path_equals_the_full_closures_gradient_parts() {
+    for (override_fast, fitted_weights) in [(false, true), (true, true), (false, false)] {
+        let base = plan(override_fast, fitted_weights);
+        let people = population();
+        for nodes in [3usize, 5] {
+            let (full, full_sensitivities, full_modes) =
+                population_mixture_agq_nll_closure_with_sensitivities_cached(
+                    &base,
+                    &people,
+                    &policy(),
+                    nodes,
+                    None,
+                )
+                .unwrap();
+            let (lean, lean_sensitivities, lean_modes) =
+                population_mixture_agq_nll_gradient_with_sensitivities_cached(
+                    &base,
+                    &people,
+                    &policy(),
+                    nodes,
+                    None,
+                )
+                .unwrap();
+            let label = format!("override={override_fast} fitted={fitted_weights} n={nodes}");
+            assert_eq!(
+                lean.gradient.gradient.kind,
+                PopulationGradientKind::PopulationMixtureAgqNllGradient,
+                "{label}"
+            );
+            assert_eq!(
+                lean.gradient.gradient.parameters, full.gradient.gradient.parameters,
+                "{label}"
+            );
+            for (i, (a, b)) in lean
+                .gradient
+                .gradient
+                .values
+                .iter()
+                .zip(&full.gradient.gradient.values)
+                .enumerate()
+            {
+                assert_close(*a, *b, 1e-10, &format!("{label} theta gradient[{i}]"));
+            }
+            match (&lean.weight, &full.weight) {
+                (Some(lean), Some(full)) => {
+                    for (i, (a, b)) in lean.gradient.iter().zip(&full.gradient).enumerate() {
+                        assert_close(*a, *b, 1e-10, &format!("{label} weight gradient[{i}]"));
+                    }
+                    for (a, b) in lean.subject_scores.iter().zip(&full.subject_scores) {
+                        assert_eq!(a.subject, b.subject, "{label}");
+                        for (x, y) in a.values.iter().zip(&b.values) {
+                            assert_close(*x, *y, 1e-10, &format!("{label} subject score"));
+                        }
+                    }
+                }
+                (None, None) => {}
+                _ => panic!("{label}: weight block present in one result only"),
+            }
+            assert_eq!(lean_modes, full_modes, "{label}: accepted modes");
+            for (class, maps) in &full_sensitivities {
+                for (subject, rows) in maps {
+                    let lean_rows = &lean_sensitivities[class][subject];
+                    for (row, lean_row) in rows.iter().zip(lean_rows) {
+                        for (a, b) in row.iter().zip(lean_row) {
+                            assert_close(*b, *a, 1e-10, &format!("{label} sensitivity"));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

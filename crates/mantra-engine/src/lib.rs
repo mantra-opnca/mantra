@@ -5804,7 +5804,6 @@ pub fn conditional_nll_joint_gradient_hessian(
         };
         observation_nll_val += record_nll;
         for i in 0..coords.len() {
-            gradient[coords[i]] += local_gradient[0] * sensitivity.gradient[i];
             for j in 0..coords.len() {
                 hessian[coords[i]][coords[j]] +=
                     local_hessian[0][0] * sensitivity.gradient[i] * sensitivity.gradient[j]
@@ -5823,9 +5822,23 @@ pub fn conditional_nll_joint_gradient_hessian(
         for binding in &bindings {
             mult[binding.scale_index] = eta[binding.effect_index].exp();
         }
+        add_record_joint_gradient(
+            &mut gradient,
+            &RecordGradientTerms {
+                coords: &coords,
+                structural_gradient: &sensitivity.gradient,
+                local_gradient: &local_gradient,
+                p,
+                r,
+                residual_start,
+                mult: &mult,
+                chart: &chart,
+                bindings: &bindings,
+                residual: &residual,
+            },
+        );
         for la in 0..r_local {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..coords.len() {
                 let cross =
                     local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
@@ -5850,7 +5863,6 @@ pub fn conditional_nll_joint_gradient_hessian(
             let la0 = binding.scale_index;
             let s = residual.scale_value(la0);
             let target = p + r + binding.effect_index;
-            gradient[target] += local_gradient[1 + la0] * s;
             hessian[target][target] +=
                 local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
             for i in 0..coords.len() {
@@ -5930,6 +5942,203 @@ pub fn conditional_nll_joint_gradient_hessian(
         }
     }
     Ok((total_nll, gradient, hessian))
+}
+
+/// One record's first-order terms of the joint `[fixed_log; residual_log; eta]` gradient: its
+/// structural prediction chain (`d nll / d pred` times the prediction's coordinate gradient), the
+/// endpoint's residual-parameter chain (`mult` carries a bound scale's `exp(effect)`; `chart` the
+/// log-chart multiplier) and each Subject-level residual-effect binding's own `eta` coordinate.
+/// Shared by `conditional_nll_joint_gradient_hessian` and `conditional_nll_joint_gradient`, so the
+/// two cannot disagree on the first-order chain rule.
+struct RecordGradientTerms<'a> {
+    coords: &'a [usize],
+    structural_gradient: &'a [f64],
+    local_gradient: &'a [f64],
+    p: usize,
+    r: usize,
+    residual_start: usize,
+    mult: &'a [f64],
+    chart: &'a [(f64, f64, f64, f64)],
+    bindings: &'a [&'a CompiledResidualEffectBinding],
+    residual: &'a ResidualError,
+}
+
+fn add_record_joint_gradient(gradient: &mut [f64], terms: &RecordGradientTerms<'_>) {
+    let RecordGradientTerms {
+        coords,
+        structural_gradient,
+        local_gradient,
+        p,
+        r,
+        residual_start,
+        mult,
+        chart,
+        bindings,
+        residual,
+    } = *terms;
+    for (i, &slot) in coords.iter().enumerate() {
+        gradient[slot] += local_gradient[0] * structural_gradient[i];
+    }
+    for (la, &m) in mult.iter().enumerate() {
+        let a = residual_start + la;
+        gradient[p + a] += local_gradient[1 + la] * m * chart[a].0;
+    }
+    for binding in bindings {
+        let la0 = binding.scale_index;
+        let s = residual.scale_value(la0);
+        gradient[p + r + binding.effect_index] += local_gradient[1 + la0] * s;
+    }
+}
+
+/// Exact gradient of the per-subject conditional-mode objective in the joint
+/// `[fixed_log; residual_log; eta]` coordinate: the first-order sibling of
+/// [`conditional_nll_joint_gradient_hessian`], whose gradient it reproduces. It differentiates the
+/// structural prediction once instead of twice (`simulate_subject_with_sensitivities`, the
+/// first-order kernels every component kind already has, including `generic_ode`'s native
+/// sensitivities), and scores each record with the same `record_nll_joint_derivatives` (a
+/// two-variable `(pred, sigma)` jet; only its gradient is read) and the same
+/// [`add_record_joint_gradient`] chain.
+///
+/// The adaptive Gauss-Hermite gradient reads only `Q`, `Q_eta` and `Q_theta` at an off-mode node
+/// (issue #252), so it calls this rather than paying for the second-order block there.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_joint_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
+    const WHO: &str = "conditional_nll_joint_gradient";
+    reject_occasion_level_random_effects(model, WHO)?;
+    reject_unfolded_omega_reads(model, WHO)?;
+    reject_group_level_random_effects(model, WHO)?;
+    reject_non_subject_residual_effect_bindings(model, WHO)?;
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let n = p + r + q;
+    let chart = model.residual_chart_derivatives();
+    let shadow = model.with_structural_sigma_coordinates();
+    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
+    let coords = structural_coordinates(
+        p,
+        r,
+        q,
+        shadow.as_ref().map_or(&[][..], |s| &s.residual_indices),
+    );
+    if shadow.is_some() {
+        reject_hidden_markov_with_structural_sigma(model, WHO)?;
+    }
+    let sensitivities =
+        joint_first_order_sensitivities(structural_model, subject, eta, generic_ode_solver)?;
+    let mut observation_nll_val = 0.0;
+    let mut gradient = vec![0.0; n];
+    for sensitivity in &sensitivities {
+        let endpoint_idx = sensitivity.prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
+            .collect();
+        let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+        let Some((record_nll, local_gradient, _)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
+        else {
+            continue;
+        };
+        observation_nll_val += record_nll;
+        let residual_start = endpoint.residual_range.start;
+        let mut mult = vec![1.0; endpoint.residual_range.len()];
+        for binding in &bindings {
+            mult[binding.scale_index] = eta[binding.effect_index].exp();
+        }
+        add_record_joint_gradient(
+            &mut gradient,
+            &RecordGradientTerms {
+                coords: &coords,
+                structural_gradient: &sensitivity.gradient,
+                local_gradient: &local_gradient,
+                p,
+                r,
+                residual_start,
+                mult: &mult,
+                chart: &chart,
+                bindings: &bindings,
+                residual: &residual,
+            },
+        );
+    }
+    let rows: Vec<(&Prediction, &[f64])> = sensitivities
+        .iter()
+        .map(|s| (&s.prediction, s.gradient.as_slice()))
+        .collect();
+    let (chain_nll, chain_gradient) = hidden_markov::joint_first_order(model, &rows, p, r, q)?;
+    observation_nll_val += chain_nll;
+    for i in 0..n {
+        gradient[i] += chain_gradient[i];
+    }
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    for (k, o) in omega_inv_eta.into_iter().enumerate() {
+        gradient[p + r + k] += o;
+    }
+    Ok((observation_nll_val + prior_nll, gradient))
+}
+
+/// A prediction with its first-order gradient in the joint `[fixed_log; eta]` coordinate (the
+/// layout [`hidden_markov::JointRow`] and the joint second-order sensitivities use).
+struct JointFirstOrderRow {
+    prediction: Prediction,
+    gradient: Vec<f64>,
+}
+
+/// First-order joint `[fixed_log; eta]` sensitivities of every prediction, dispatching on the
+/// plan as `simulate_subject_with_joint_second_order_sensitivities` does: a plan with
+/// `iov_lumped` declarations takes the masked first-order pass, every other plan the kernels' own
+/// first-order sensitivities.
+fn joint_first_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<JointFirstOrderRow>> {
+    if !model.iov_lumped.is_empty() {
+        return Ok(
+            iov_lumped::simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
+                model, subject, eta,
+            )?
+            .into_iter()
+            .map(JointFirstOrderRow::from)
+            .collect(),
+        );
+    }
+    let rows = simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
+    Ok(rows.into_iter().map(JointFirstOrderRow::from).collect())
+}
+
+impl From<PredictionSensitivity> for JointFirstOrderRow {
+    fn from(row: PredictionSensitivity) -> Self {
+        Self {
+            gradient: row
+                .fixed_log_derivatives
+                .iter()
+                .chain(&row.eta_derivatives)
+                .copied()
+                .collect(),
+            prediction: row.prediction,
+        }
+    }
 }
 
 /// Group-aware sibling of `conditional_nll_joint_gradient_hessian` (issue #81 axis 1 phase

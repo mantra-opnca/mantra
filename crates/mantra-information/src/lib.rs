@@ -27,7 +27,7 @@ pub use population_conditional_nll_closure::{
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
-    subject_laplace_implicit_adjoint_gradient,
+    subject_joint_gradient_blocks_at, subject_laplace_implicit_adjoint_gradient,
     subject_laplace_implicit_adjoint_gradient_with_precomputed,
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure,
@@ -35,8 +35,9 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
     PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectLaplaceAdjointGradient,
-    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
+    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectJointGradientBlocks,
+    SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
+    SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;
@@ -100,13 +101,15 @@ pub use mixture_information::{
     mixture_class_omega_override_segment, mixture_hessian_with_weight_coordinates,
     mixture_weight_coordinate_names, population_mixture_agq_nll_closure_cached,
     population_mixture_agq_nll_closure_with_sensitivities_cached,
+    population_mixture_agq_nll_gradient_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     PopulationMixtureAdjointGradient, PopulationMixtureAdjointWeightBlock,
-    PopulationMixtureClassContribution, PopulationMixtureClosure, PopulationMixtureWeightBlock,
-    SubjectMixtureWeightGradientContribution, SubjectMixtureWeightHessianContribution,
+    PopulationMixtureAgqGradient, PopulationMixtureClassContribution, PopulationMixtureClosure,
+    PopulationMixtureWeightBlock, SubjectMixtureWeightGradientContribution,
+    SubjectMixtureWeightHessianContribution,
 };
 
 mod mixture_hessian_vector;

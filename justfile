@@ -45,6 +45,12 @@ stopping-policy-evidence:
 agq-evidence:
     cargo run -q --release -p mantra-fit --example agq_evidence -- validation/agq/reports/agq_evidence.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
+
+# Issue #252: the efficiency of the adaptive objective against the node count, inferred from the evidence already generated (cost, value
+# ladders, the FeRx audit, calibration, consumers); runs nothing, a second. Writes validation/agq/efficiency.md, its figure and report.
+agq-efficiency:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
 
 # Issue #252: weak/sparse and near-Gaussian simulation-estimation, one-node Laplace against the adaptive grid on the same data
 # (400 replicates x 2 scenarios x 3 objectives, a few minutes). On demand; not part of `just validation`.
@@ -60,10 +66,21 @@ agq-benchmark:
 
 # Issue #252 follow-up (T5): the share of the adaptive gradient spent in per-node second-order blocks, per kernel, q and node count
 # (one thread, medians of five): the upper bound on what an implicit-adjoint form could save. Writes
-# validation/agq/reports/agq_node_share.json; `just agq-evidence` folds it into validation/agq/README.md.
+# validation/agq/reports/agq_node_share.json; `just agq-evidence` folds it into validation/agq/README.md. The committed report is the
+# measurement *before* first-order node blocks (it chose that lever); rerunning it now compares the second-order block time with a
+# gradient that no longer evaluates those blocks.
 agq-node-share:
 	cargo run -q --release -p mantra-fit --example agq_node_share -- validation/agq/reports/agq_node_share.json
 	MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
+# Issue #252 follow-up: the adaptive gradient on identical cells with first-order node blocks (the "after" run, ~15 s, release). The "before" run
+# (validation/agq/reports/agq_first_order_nodes_before.json) is the same example built at the commit before the change, in a git worktree with its
+# *own* CARGO_TARGET_DIR (a shared target directory lets the two builds overwrite each other's artifacts and silently time the wrong code):
+#   git worktree add /tmp/fon-before 9acfe270 && cp crates/mantra-fit/examples/agq_first_order_nodes.rs /tmp/fon-before/crates/mantra-fit/examples/ &&
+#   (cd /tmp/fon-before && CARGO_TARGET_DIR=/tmp/fon-target cargo run -q --release -p mantra-fit --example agq_first_order_nodes -- before <repo>/validation/agq/reports/agq_first_order_nodes_before.json)
+agq-first-order-nodes:
+    cargo run -q --release -p mantra-fit --example agq_first_order_nodes -- after validation/agq/reports/agq_first_order_nodes_after.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
 # Issue #252 follow-up: `mantra geometry` and `mantra identifiability` on the adaptive Gauss-Hermite objective (operator spectrum,
 # weak-direction and directional probes) against the true marginal integral by unwindowed Simpson; regenerates

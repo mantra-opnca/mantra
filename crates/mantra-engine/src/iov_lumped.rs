@@ -615,6 +615,81 @@ pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_
     .collect())
 }
 
+/// Joint `[fixed_log; eta]` first-order sensitivities of every prediction for a model with
+/// `iov_lumped` declarations: the masked analogue of
+/// `crate::simulate_subject_with_sensitivities`, built from [`iov_lumped_forward`]'s generic
+/// per-segment core at `ForwardValue` with the same masking contract as the second-order passes
+/// (an inactive group's eta is a constant, a previously active group's carried-over state
+/// sensitivity is preserved). Unlike [`simulate_subject_with_iov_lumped_sensitivities`], which
+/// repacks the second-order pass, this differentiates once.
+pub fn simulate_subject_with_iov_lumped_joint_first_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<crate::PredictionSensitivity>> {
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
+    let p = model.fixed_parameter_ids.len();
+    let width = p + model.eta_ids.len();
+    let rows = if kernel_loops::covers(model) {
+        kernel_loops::run_lumped(
+            model,
+            subject,
+            |groups| {
+                let (indices, plans) = group_masks(model, groups);
+                let (a, b, c) = (indices.clone(), indices.clone(), indices);
+                Ok(LumpedSeeder {
+                    plans,
+                    maps: Box::new(move |g| model.joint_seeds_masked_first_order(eta, &a[g])),
+                    baseline: Box::new(move |g| {
+                        model.joint_initial_state_masked_first_order(eta, &b[g])
+                    }),
+                    context: Box::new(move |g| {
+                        dose_events::styles::masked_first_order(model, eta, &c[g])
+                    }),
+                    zero: mantra_model::ForwardValue::constant(0.0, width),
+                })
+            },
+            None,
+        )?
+    } else {
+        iov_lumped_forward(
+            model,
+            subject,
+            |group, model| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                let individual = model.joint_individual_values_masked(eta, &masked)?;
+                Ok((
+                    individual.clearance,
+                    individual.volume,
+                    individual.absorption_rate,
+                ))
+            },
+            |group| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                model.joint_initial_state_masked_first_order(eta, &masked)
+            },
+            |group| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                dose_events::styles::masked_first_order(model, eta, &masked)
+            },
+        )?
+    };
+    Ok(rows
+        .into_iter()
+        .map(|(prediction, value)| crate::PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+}
+
 /// First-order-only `fixed_log`/eta sensitivities for a model with one or more `iov_lumped`
 /// declarations (issue #183 round 3): the masked-eta analogue of
 /// `crate::simulate_subject_with_sensitivities`, needed so `mantra-information`'s

@@ -51,9 +51,9 @@ use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::{
     all_subjects_failed_error, free_theta_prefix_positions, mode_second_order,
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
-    theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
-    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
-    SubjectSensitivityMap,
+    subject_joint_gradient_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    SubjectGradientContribution, SubjectJointBlocks, SubjectSensitivityMap,
 };
 use crate::{
     add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
@@ -453,19 +453,57 @@ fn subject_agq_closure_without_omega_reads(
             .map(|i| eta_hat[i] + (0..=i).map(|j| l[i][j] * point.z[j]).sum::<f64>())
             .collect();
         // The centre of an odd-`n` grid is exactly `eta_hat`: its blocks are the mode's own, which
-        // the closure already evaluated.
-        let blocks = if point.x_norm_sq == 0.0 {
-            base.mode_blocks.clone()
+        // the closure already evaluated. A gradient needs only `Q`, `Q_eta` and `Q_theta` at a node,
+        // so a gradient-only call takes the engine's first-order pass; the curvature needs the
+        // second-order blocks.
+        let centre = point.x_norm_sq == 0.0;
+        let (conditional_nll, u, theta_gradient, full): (
+            f64,
+            Vec<f64>,
+            Vec<f64>,
+            Option<SubjectJointBlocks>,
+        ) = if with_hessian {
+            let blocks = if centre {
+                base.mode_blocks.clone()
+            } else {
+                subject_joint_blocks_at(
+                    model,
+                    subject,
+                    &eta_k,
+                    precomputed,
+                    policy.generic_ode_solver,
+                )?
+            };
+            (
+                blocks.conditional_nll,
+                blocks.eta_gradient.clone(),
+                blocks.theta_gradient.clone(),
+                Some(blocks),
+            )
+        } else if centre {
+            let blocks = &base.mode_blocks;
+            (
+                blocks.conditional_nll,
+                blocks.eta_gradient.clone(),
+                blocks.theta_gradient.clone(),
+                None,
+            )
         } else {
-            subject_joint_blocks_at(
+            let blocks = subject_joint_gradient_blocks_at(
                 model,
                 subject,
                 &eta_k,
                 precomputed,
                 policy.generic_ode_solver,
-            )?
+            )?;
+            (
+                blocks.conditional_nll,
+                blocks.eta_gradient,
+                blocks.theta_gradient,
+                None,
+            )
         };
-        if !blocks.conditional_nll.is_finite() {
+        if !conditional_nll.is_finite() {
             return Err(MantraError::Numerical(format!(
                 "non-finite conditional objective at quadrature node {} {:?} of subject {}",
                 point.ordinal, point.index, subject.subject.0
@@ -481,12 +519,13 @@ fn subject_agq_closure_without_omega_reads(
                     .collect()
             })
             .collect();
-        let u = &blocks.eta_gradient;
         let d_f: Vec<f64> = (0..theta_dim)
-            .map(|c| blocks.theta_gradient[c] + (0..q).map(|a| u[a] * moved[c][a]).sum::<f64>())
+            .map(|c| theta_gradient[c] + (0..q).map(|a| u[a] * moved[c][a]).sum::<f64>())
             .collect();
         payload[..theta_dim].copy_from_slice(&d_f);
-        if let (Some(second), Some(d2_l)) = (second.as_ref(), d2_l.as_ref()) {
+        if let (Some(second), Some(d2_l), Some(blocks)) =
+            (second.as_ref(), d2_l.as_ref(), full.as_ref())
+        {
             // `h_moved[c] = Q_eta_eta eta_k,c`, reused across every `(a, b)`.
             let h_moved: Vec<Vec<f64>> = moved
                 .iter()
@@ -514,7 +553,7 @@ fn subject_agq_closure_without_omega_reads(
             }
         }
         lse.push(
-            point.ln_weight + point.x_norm_sq - blocks.conditional_nll,
+            point.ln_weight + point.x_norm_sq - conditional_nll,
             &payload,
         );
         nodes += 1;

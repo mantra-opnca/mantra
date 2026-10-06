@@ -581,6 +581,82 @@ pub fn subject_joint_blocks_at(
     })
 }
 
+/// The first-order part of [`SubjectJointBlocks`]: the conditional objective and its `theta` and
+/// `eta` gradients, without the second-order blocks.
+pub struct SubjectJointGradientBlocks {
+    pub conditional_nll: f64,
+    /// `dQ/d(theta)`, `theta_dim`, in the layout of [`SubjectJointBlocks::theta_gradient`].
+    pub theta_gradient: Vec<f64>,
+    /// `dQ/d(eta)`, `q`.
+    pub eta_gradient: Vec<f64>,
+}
+
+/// [`subject_joint_blocks_at`] restricted to first order, from the engine's first-order joint
+/// pass (`conditional_nll_joint_gradient`) instead of the second-order one. Its three fields equal
+/// the like-named fields of [`subject_joint_blocks_at`] to round-off (to solver tolerance for a
+/// `generic_ode` plan, whose first- and second-order solves take different steps). A free `omega`
+/// cell is folded exactly as there.
+pub fn subject_joint_gradient_blocks_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointGradientBlocks> {
+    let Some(fold) = OmegaCellFold::new(model, precomputed)? else {
+        return joint_gradient_blocks_without_omega_reads(
+            model,
+            subject,
+            eta,
+            precomputed,
+            generic_ode_solver,
+        );
+    };
+    let inner = joint_gradient_blocks_without_omega_reads(
+        &fold.plan,
+        subject,
+        eta,
+        precomputed,
+        generic_ode_solver,
+    )?;
+    Ok(SubjectJointGradientBlocks {
+        conditional_nll: inner.conditional_nll,
+        theta_gradient: fold.fold_vector(&inner.theta_gradient)?,
+        eta_gradient: inner.eta_gradient,
+    })
+}
+
+fn joint_gradient_blocks_without_omega_reads(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointGradientBlocks> {
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
+    let q = eta.len();
+    let (conditional_nll, joint_gradient) =
+        mantra_engine::conditional_nll_joint_gradient(model, subject, eta, generic_ode_solver)?;
+    let (omega_gradient, _) = eta_prior_omega_natural_derivatives(eta, &model.omega)?;
+    let mut theta_gradient = vec![0.0; free_len + precomputed.m];
+    for (out, &full) in free_positions.iter().enumerate() {
+        theta_gradient[out] = joint_gradient[full];
+    }
+    for c in 0..precomputed.m {
+        theta_gradient[free_len + c] = (0..precomputed.omega_rows)
+            .map(|row| omega_gradient[row] * precomputed.omega_jacobian[row][c])
+            .sum();
+    }
+    Ok(SubjectJointGradientBlocks {
+        conditional_nll,
+        theta_gradient,
+        eta_gradient: joint_gradient[p_full + r_full..p_full + r_full + q].to_vec(),
+    })
+}
+
 #[allow(clippy::needless_range_loop)]
 fn joint_blocks_without_omega_reads(
     model: &ExecutableModelPlan,

@@ -170,6 +170,29 @@ impl ExecutableModelPlan {
         self.seed_fixed_and_random_with_group(eta, None)
     }
 
+    /// [`Self::seed_fixed_and_random`] for `iov_lumped`'s masking contract (issue #183): every eta
+    /// index in `masked_indices` is a `ForwardValue` *constant* at value `0.0` — never given a
+    /// coordinate tangent — exactly as `seed_joint_second_order` masks at second order, so an
+    /// inactive occasion group's eta contributes nothing to a segment's first-order gradient while
+    /// the fixed-effect seeding is untouched. Passing `&[]` is `seed_fixed_and_random` exactly.
+    pub fn seed_fixed_and_random_masked(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> (
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    ) {
+        let (fixed, mut random) = self.seed_fixed_and_random(eta);
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        for &index in masked_indices {
+            if let Some(id) = self.eta_ids.get(index) {
+                random.insert(id.clone(), ForwardValue::constant(0.0, dimension));
+            }
+        }
+        (fixed, random)
+    }
+
     /// Group-aware sibling of `seed_fixed_and_random` (issue #81 axis 1, phase 4b-i): identical
     /// `[fixed_log_coordinates(); eta_ids]` seeding, with a subject's resolved group vector (see
     /// `group_dimension`) appended as its own trailing coordinate range when present — the

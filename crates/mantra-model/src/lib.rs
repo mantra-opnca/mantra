@@ -6460,6 +6460,22 @@ fitter never touches"
             .individual_values_forward(&fixed, &random)
     }
 
+    /// First-order (`ForwardValue`) sibling of [`Self::joint_second_order_individual_values_masked`]:
+    /// the joint `[fixed_log; eta]` gradient of each individual parameter with every eta in
+    /// `masked_indices` seeded as a constant at `0.0` and the transform-masked definitions
+    /// (issue #110) in force.
+    pub fn joint_individual_values_masked(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random_masked(eta, masked_indices);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.with_transform_masked_definitions(masked_indices)
+            .individual_values_forward(&fixed, &random)
+    }
+
     /// Occasion-aware sibling of [`Self::joint_second_order_individual_values`] (issue #52 Stage 4):
     /// exact gradient and Hessian of each compiled individual parameter in the *local joint*
     /// `[fixed_log; eta; kappa_local]` coordinate (dimension `p + q + r`) — one occasion group's
@@ -7526,6 +7542,39 @@ fitter never touches"
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
         let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, masked_indices);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// First-order sibling of [`Self::joint_initial_state_masked_second_order`]: the baseline's
+    /// joint `[fixed_log; eta]` gradient, masked etas as constants.
+    pub fn joint_initial_state_masked_first_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) = self.joint_seeds_masked_first_order(eta, masked_indices)?;
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::joint_initial_state_masked_first_order`] evaluates against: joint
+    /// `[fixed_log; eta]` coordinate (dimension `p + q`), masked etas as constants.
+    #[allow(clippy::type_complexity)]
+    pub fn joint_seeds_masked_first_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
+        self.check_eta_kappa_dimensions(eta, &[])?;
+        let (mut fixed, random) = self.seed_fixed_and_random_masked(eta, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }

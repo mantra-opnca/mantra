@@ -1071,6 +1071,22 @@ pub(crate) mod styles {
         )))
     }
 
+    /// The joint `[fixed_log; eta]` first-order context (`ForwardValue`) of an `iov_lumped` group.
+    pub fn masked_first_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        masked: &[usize],
+    ) -> Result<Option<DoseContext<ForwardValue>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = model.joint_seeds_masked_first_order(eta, masked)?;
+        let dimension = dimension_of(&fixed, &random);
+        Ok(Some(DoseContext::new(fixed, random, dimension).with_plan(
+            model.with_transform_masked_definitions(masked),
+        )))
+    }
+
     pub fn masked_higher_order(
         model: &ExecutableModelPlan,
         eta: &[f64],

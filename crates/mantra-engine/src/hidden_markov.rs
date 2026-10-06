@@ -552,6 +552,40 @@ pub(crate) fn joint_second_order(
     Ok((value, gradient, hessian))
 }
 
+/// Value and gradient in the joint `[fixed_log; residual_log; eta]` coordinate of every
+/// hidden-Markov endpoint's forward marginal, from first-order prediction sensitivities (each row
+/// is a prediction with its `[fixed_log; eta]` gradient). Follows `eta_first_order`: the forward
+/// recursion runs on `SecondOrderDual` with the unused Hessian carried as zeros, so the gradient is
+/// exactly `joint_second_order`'s. A plan without a hidden-Markov endpoint returns zeros without
+/// building anything.
+#[allow(clippy::type_complexity)]
+pub(crate) fn joint_first_order(
+    model: &mantra_model::ExecutableModelPlan,
+    rows: &[(&Prediction, &[f64])],
+    p: usize,
+    r: usize,
+    q: usize,
+) -> Result<(f64, Vec<f64>)> {
+    let n = p + r + q;
+    if !model
+        .endpoints
+        .iter()
+        .any(|endpoint| chain(&endpoint.residual).is_some())
+    {
+        return Ok((0.0, vec![0.0; n]));
+    }
+    let joint: Vec<JointRow<'_>> = rows
+        .iter()
+        .map(|&(prediction, gradient)| JointRow {
+            prediction,
+            gradient,
+            hessian: std::borrow::Cow::Owned(mantra_model::FlatSquare::zeros(gradient.len())),
+        })
+        .collect();
+    let (value, gradient, _) = joint_second_order(model, &joint, p, r, q)?;
+    Ok((value, gradient))
+}
+
 /// Directional derivatives, one per entry of `directions` (each of length `p + r + q`, in the
 /// `[fixed_log; residual; eta]` coordinate), of every hidden-Markov endpoint's forward marginal.
 /// The dual dimension is the number of directions: a prediction's gradient is its directional

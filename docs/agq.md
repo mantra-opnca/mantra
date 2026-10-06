@@ -57,6 +57,13 @@ The Hessian adds the second Cholesky differential, the mode's second derivative,
 `mantra-information/src/agq_closure.rs`; the shared second-order mode quantities are `mode_second_order` in
 `population_conditional_nll_closure.rs` (the exact Laplace Hessian calls the same function).
 
+The gradient reads only \(Q\), \(Q_\eta\) and \(Q_\theta\) at an off-mode node, so a gradient-only call (the BFGS family, line searches, the explore gradient field, a
+fitted-weight `population_mixture` gradient) evaluates the engine's first-order joint pass there (`conditional_nll_joint_gradient`: the kernels' own first-order
+sensitivities, the same record chain `conditional_nll_joint_gradient_hessian` uses, `iov_lumped` masking included) instead of the second-order block, and
+a gradient-only mixture call skips the class Hessians and the Louis term. The curvature (`rtr`, the observed-Hessian reports) needs the second-order blocks and is unchanged. The
+gradient is the same to round-off for closed-form kernels and to the solver tolerance for `generic_ode`
+(`crates/mantra-information/tests/agq_first_order_nodes.rs`); the measured saving is 11-52% of the gradient time (`validation/agq/README.md`, "First-order node blocks").
+
 Nodes are streamed (lazy lexicographic indices, an online log-sum-exp whose payload is the per-node total derivative), subjects are reduced in canonical
 order, and the node order is fixed, so results are bitwise identical across thread counts and memory does not grow with \(n^q\).
 
@@ -73,7 +80,7 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | `mantra explore-sensitivity` | accepts an AGQ fit result and records its objective (`anchor_objective`): trajectory and derived-metric sensitivities differentiate the structural prediction and never evaluate a marginal objective |
 | `mantra identifiability` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_hessian` operator; the directional probes slice that objective); an AGQ fit result may anchor only a request that declares its node count; `score_outer_product` and a Laplace-named operator are rejected under an adaptive declaration (`validation/agq/consumers.md`) |
 | `mantra geometry` with `PopulationAgqNllObservedHessian` | consumes it: the weak-direction probes score the adaptive objective and the provenance names it; curvature/geodesics (an observed Hessian is not a metric tensor) and the Laplace STOP-gradient EBE diagnostic are rejected by name (`validation/agq/consumers.md`) |
-| implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name. An adjoint form of the gradient exists but replaces under 0.2% of the gradient's time (per-node blocks and the mode closure dominate), so it is not built; `validation/agq/README.md` has the measurement |
+| implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name. An adjoint form of the gradient exists but replaces under 0.2% of the gradient's time (per-node blocks and the mode closure dominate), so it is not built; the lever that measurement named, first-order node blocks, is built (above). `validation/agq/README.md` has both measurements |
 
 Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects,
 held-zero variances, `unidentifiable_eta_policy = shrink_to_prior_mean` (its
@@ -114,7 +121,7 @@ the same \(n\) and agree at \(n=1\) and in the limit (`validation/agq/README.md`
 ## Cost
 
 \(n^q\) node evaluations per subject per objective. In the validation baseline an \(n=5\) fit costs about 2.4 times the Laplace fit and \(n=9\) about 5 times
-at the same iteration count; the gradient costs about 1.8 times the value on a closed-form kernel and about 3 times on `generic_ode`. A higher node count is not a
+at the same iteration count; the gradient costs about 1.2 times the value on a closed-form kernel and about 2.4 times on `generic_ode` (with first-order node blocks; the observed Hessian about 2.2 and 3.4 times). A higher node count is not a
 free improvement: in the weak/sparse simulation it removes most of the random-effect-variance bias and raises Wald coverage but does not reduce the RMSE, and
 in near-Gaussian data it changes nothing.
 
