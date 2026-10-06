@@ -9,6 +9,9 @@ Infers cost-versus-accuracy from the evidence that already exists; it runs nothi
   validation/agq/reports/agq_calibration.json      statistical accuracy: bias, RMSE, coverage of complete fits at n = 1, 5, 9
   validation/explore/reports/agq_surface_evidence.json, validation/agq/reports/agq_consumer_evidence.json
                                                    what the consumers (explore, geometry, identifiability) gain from n
+  validation/agq/reports/agq_parallel_scaling.json parallel efficiency: a (cell, n, threads) grid of value/gradient/Hessian times,
+                                                   the per-call rayon pool build, and complete fits across threads, each compared
+                                                   bitwise with its one-thread result
 
 Writes validation/agq/efficiency.md, validation/agq/assets/agq_efficiency.png and validation/agq/reports/agq_efficiency.json.
 Every number in the markdown is computed here from those reports, so the document cannot drift from the evidence it cites.
@@ -41,6 +44,7 @@ cal = json.loads((reports / "agq_calibration.json").read_text())
 audit = json.loads((root / "validation/ferx/reports/agq_audit.json").read_text())["results"]
 explore = json.loads((root / "validation/explore/reports/agq_surface_evidence.json").read_text())
 consumers = json.loads((reports / "agq_consumer_evidence.json").read_text())
+par = json.loads((reports / "agq_parallel_scaling.json").read_text())
 before_fo = json.loads((reports / "agq_benchmark_before_first_order_nodes.json").read_text())
 
 TOLERANCES = (1e-1, 1e-2, 1e-3, 1e-4)
@@ -310,8 +314,140 @@ fig.tight_layout()
 fig.savefig(agq / "assets/agq_efficiency.png", dpi=140)
 plt.close(fig)
 
+# ---- 0. parallel efficiency against n ---------------------------------------------------------------------
+OPS = (("value_seconds", "value"), ("gradient_seconds", "gradient"), ("observed_hessian_seconds", "observed Hessian"))
+PTS = [t for t in par["threads"] if t > 1]
+pool_build = {r["threads"]: r["pool_build_seconds"] for r in par["pool_build"]}
+grid = {}
+for r in par["derivative_cells"]:
+    grid.setdefault((r["cell"], r["nodes_per_dimension"]), {})[r["threads"]] = r
+
+
+def amdahl(speedups):
+    """Serial fraction solved per p >= 2 from the measured speed-up, averaged."""
+    values = [(1.0 / sp - 1.0 / p) / (1.0 - 1.0 / p) for p, sp in speedups if p > 1 and sp > 0]
+    return float(np.mean(values)) if values else None
+
+
+par_rows = []
+par_json = []
+for (cell, n), by_t in grid.items():
+    one = by_t[1]
+    subjects = one["subjects"]
+    for key, name in OPS:
+        speedup = {t: one[key] / by_t[t][key] for t in par["threads"]}
+        s_fit = amdahl([(t, speedup[t]) for t in par["threads"]])
+        row = {"cell": cell, "n": n, "q": one["q"], "subjects": subjects, "node_evaluations": one["node_evaluations"], "operation": name,
+               "seconds_one_thread": one[key], "speedup": {str(t): speedup[t] for t in par["threads"]},
+               "efficiency": {str(t): speedup[t] / t for t in par["threads"]}, "amdahl_serial_fraction": s_fit,
+               "balance_bound_speedup": {str(t): subjects / math.ceil(subjects / t) for t in par["threads"]}}
+        par_json.append(row)
+        par_rows.append([cell, n, name, f"{one[key]:.3f}"] + [f"{speedup[t]:.2f} ({speedup[t] / t:.0%})" for t in PTS] + [f"{s_fit:.3f}"])
+out["parallel"] = {"derivative_cells": par_json, "pool_build_seconds": {str(k): v for k, v in pool_build.items()},
+                   "available_parallelism": par["available_parallelism"]}
+invariance = all(all(r["bitwise_equal_to_one_thread"].values()) for r in par["derivative_cells"])
+fit_invariance = all(r["bitwise_equal_to_one_thread"] for r in par["fits"])
+fit_par_rows = []
+fit_json = []
+by_fit = {}
+for r in par["fits"]:
+    by_fit.setdefault((r["optimizer"], r["nodes_per_dimension"]), {})[r["threads"]] = r
+for (optimizer, n), by_t in by_fit.items():
+    one = by_t[1]
+    sp = {t: one["wall_seconds"] / by_t[t]["wall_seconds"] for t in by_t}
+    fit_json.append({"optimizer": optimizer, "n": n, "wall_seconds_one_thread": one["wall_seconds"], "speedup": {str(t): v for t, v in sp.items()},
+                     "iterations": one["iterations"], "amdahl_serial_fraction": amdahl(list(sp.items()))})
+    fit_par_rows.append([optimizer, n, one["iterations"], f"{one['wall_seconds']:.2f}"] +
+                        [f"{sp[t]:.2f} ({sp[t] / t:.0%})" if t in sp else "n/a" for t in (2, 4, 8)] + [f"{amdahl(list(sp.items())):.3f}"])
+out["parallel"]["fits"] = fit_json
+out["parallel"]["bitwise_invariance"] = {"derivative_cells": invariance, "fits": fit_invariance}
+pool_rows = [[t, f"{pool_build[t] * 1e3:.2f} ms"] for t in par["threads"]]
+
+# figure: efficiency against threads and n
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+ax = axes[0]
+base_cell = "q=2 matrix_exponential, 24 subjects"
+for color, n in zip((ds.TEAL, ds.ORANGE, ds.PURPLE, ds.PINK), (3, 5, 9, 15)):
+    by_t = grid[(base_cell, n)]
+    ax.plot(par["threads"], [by_t[1]["gradient_seconds"] / by_t[t]["gradient_seconds"] / t for t in par["threads"]], "o-", color=color, label=f"n = {n}")
+ax.plot(par["threads"], [24 / math.ceil(24 / t) / t for t in par["threads"]], ":", color=ds.TEXT_MUTED, label="balance bound (24 subjects)")
+ax.axvline(10, color=ds.TEXT_MUTED, lw=0.6, ls="--")
+ax.set_xlabel("threads (dashed: 10 performance cores)")
+ax.set_ylabel("parallel efficiency of the gradient")
+ax.set_title("gradient efficiency, 24 subjects, q = 2", fontsize=9)
+ax.set_xscale("log", base=2)
+ax.set_xticks(par["threads"])
+ax.set_xticklabels([str(t) for t in par["threads"]])
+ax.set_ylim(0, 1.05)
+ax.legend(fontsize=7)
+ax.grid(True)
+ax = axes[1]
+markers = {"value": "o", "gradient": "s", "observed Hessian": "^"}
+for color, (cell, key_n) in zip((ds.TEAL, ds.ORANGE, ds.PURPLE, ds.PINK), {c: None for c, _ in grid}.items()):
+    ns = sorted(n for c, n in grid if c == cell)
+    ax.plot(ns, [grid[(cell, n)][1]["gradient_seconds"] / grid[(cell, n)][8]["gradient_seconds"] / 8 for n in ns], "o-", color=color, label=cell)
+ax.set_xscale("log")
+ax.set_xticks([3, 5, 9, 15])
+ax.set_xticklabels(["3", "5", "9", "15"])
+ax.minorticks_off()
+ax.set_xlabel("nodes per dimension n")
+ax.set_ylabel("gradient efficiency at 8 threads")
+ax.set_title("efficiency at 8 threads against n", fontsize=9)
+ax.set_ylim(0, 1.05)
+ax.legend(fontsize=6)
+ax.grid(True)
+ax = axes[2]
+for color, optimizer, ls in ((ds.TEAL, "Rtr", "-"), (ds.ORANGE, "Lbfgs", "--")):
+    for n, marker in zip((3, 5, 9), ("o", "s", "^")):
+        by_t = by_fit[(optimizer, n)]
+        ax.plot(sorted(by_t), [by_t[1]["wall_seconds"] / by_t[t]["wall_seconds"] / t for t in sorted(by_t)], marker + ls, color=color, ms=4, label=f"{optimizer} n={n}")
+ax.set_xlabel("threads")
+ax.set_ylabel("parallel efficiency of a complete fit")
+ax.set_title("fit-level efficiency", fontsize=9)
+ax.set_ylim(0, 1.05)
+ax.set_xscale("log", base=2)
+ax.set_xticks([1, 2, 4, 8])
+ax.set_xticklabels(["1", "2", "4", "8"])
+ax.legend(fontsize=6)
+ax.grid(True)
+fig.tight_layout()
+fig.savefig(agq / "assets/agq_parallel.png", dpi=140)
+plt.close(fig)
+
+parallel_findings = []
+g24 = {n: grid[(base_cell, n)] for n in (3, 5, 9, 15)}
+eff8 = {n: g24[n][1]["gradient_seconds"] / g24[n][8]["gradient_seconds"] / 8 for n in g24}
+eff4 = {n: g24[n][1]["gradient_seconds"] / g24[n][4]["gradient_seconds"] / 4 for n in g24}
+parallel_findings.append(
+    f"Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: " + "; ".join(f"n = {n}: {eff4[n]:.0%} / {eff8[n]:.0%}" for n in g24) +
+    ". Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).")
+cell96 = "q=2 matrix_exponential, 96 subjects"
+if (cell96, 5) in grid:
+    e96 = grid[(cell96, 5)][1]["gradient_seconds"] / grid[(cell96, 5)][8]["gradient_seconds"] / 8
+    e96_9 = grid[(cell96, 9)][1]["gradient_seconds"] / grid[(cell96, 9)][8]["gradient_seconds"] / 8
+    evals = {n: g24[n][1]["node_evaluations"] for n in g24}
+    parallel_findings.append(
+        f"It is not a function of total work alone: at 8 threads the gradient reaches {e96:.0%} with 96 subjects at n = 5 ({grid[(cell96, 5)][1]['node_evaluations']} node evaluations), "
+        f"{eff8[9]:.0%} with 24 subjects at n = 9 ({evals[9]}) and {eff8[15]:.0%} with 24 subjects at n = 15 ({evals[15]}); {e96_9:.0%} with 96 subjects at n = 9. "
+        f"Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.")
+serial = [r["amdahl_serial_fraction"] for r in par_json if r["operation"] == "gradient" and r["cell"] == base_cell]
+parallel_findings.append(
+    f"The fitted Amdahl serial fraction of the gradient falls from {serial[0]:.3f} at n = 3 to {serial[-1]:.3f} at n = 15 (24 subjects). The per-call rayon pool build is not it: it costs "
+    f"{pool_build[8] * 1e3:.2f} ms at 8 threads against a one-thread gradient of {g24[3][1]['gradient_seconds'] * 1e3:.0f} ms at n = 3 "
+    f"({100 * pool_build[8] / g24[3][1]['gradient_seconds']:.1f}%). What the remaining serial-looking time is (allocation contention, task granularity, the ordered reduction, the "
+    f"cores themselves) was not isolated by this measurement.")
+parallel_findings.append(
+    f"The machine has {par['available_parallelism']} logical cores (10 performance, 4 efficiency): past 10 threads the added cores are slower, so the 14-thread rows measure that "
+    f"asymmetry as well as the algorithm. Every objective, gradient and Hessian in the grid is bitwise equal to its one-thread result ({'all' if invariance else 'NOT all'} {len(par['derivative_cells'])} cells), and so is every complete fit "
+    f"({'all' if fit_invariance else 'NOT all'} {len(par['fits'])}).")
+rtr5 = by_fit[("Rtr", 9)]
+parallel_findings.append(
+    f"At the fit level `rtr` at n = 9 reaches {rtr5[1]['wall_seconds'] / rtr5[8]['wall_seconds']:.1f}x on 8 threads ({rtr5[1]['wall_seconds'] / rtr5[8]['wall_seconds'] / 8:.0%}) against "
+    f"{by_fit[('Rtr', 3)][1]['wall_seconds'] / by_fit[('Rtr', 3)][8]['wall_seconds']:.1f}x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches "
+    f"{by_fit[('Lbfgs', 9)][1]['wall_seconds'] / by_fit[('Lbfgs', 9)][8]['wall_seconds']:.1f}x.")
+
 # ---- findings, computed ----------------------------------------------------------------------------------
-findings = []
+findings = list(parallel_findings)
 g = cost_fit["gradient"]
 findings.append(
     f"The cost is affine in the node count: gradient seconds = {g['fixed_seconds'] * 1e3:.1f} ms + {g['seconds_per_node_evaluation'] * 1e6:.1f} us per node evaluation (R^2 = {g['r_squared']:.4f}, q = 2, "
@@ -349,7 +485,7 @@ for scenario in cal["scenarios"]:
             f"RMSE {base['relative_rmse']:.3f} -> {n5['relative_rmse']:.3f} -> {n9['relative_rmse']:.3f}.")
 out["findings"] = findings
 
-text = f"""# Efficiency of the adaptive objective against the node count
+text = f"""# Efficiency of the adaptive objective against the node count: parallelism, cost and accuracy
 
 Generated by `validation/scripts/agq_efficiency.py` (`just agq-efficiency`) from evidence that already exists; it runs nothing. Every number below is computed from
 the committed reports, and the sources differ in fixture, subject count and q, so each table says which one it uses and none pools them silently.
@@ -359,6 +495,24 @@ the committed reports, and the sources differ in fixture, subject count and q, s
 ## Findings (computed)
 
 """ + "\n".join(f"- {f}" for f in findings) + f"""
+
+## 0. Parallel efficiency against n
+
+`RuntimePolicy::num_threads` runs the per-subject work of every objective, gradient and Hessian on a rayon pool (one task per subject, reduced in canonical order, so results are
+bitwise independent of the thread count). `agq_parallel_scaling.rs` measured each cell at 1, 2, 4, 8 and 14 threads; speed-up is `T(1) / T(p)`, efficiency speed-up / `p`, and the
+Amdahl serial fraction is solved from each speed-up and averaged. Cells vary the subject count, `q` and kernel as well as `n`.
+
+![Parallel efficiency](assets/agq_parallel.png)
+
+{md(['cell', 'n', 'operation', 'one thread (s)'] + [f'speed-up at {t} (efficiency)' for t in PTS] + ['Amdahl serial fraction'], par_rows)}
+
+The cost of the pool itself (`num_threads` builds one per call), a constant that every call pays:
+
+{md(['threads', 'pool build (median)'], pool_rows)}
+
+Complete fits (q = 2, 24 subjects, same start, same iteration count at every thread count; `bitwise` equality of the final objective and iteration count with the one-thread fit is checked for every row):
+
+{md(['optimizer', 'n', 'iterations', 'one thread (s)', 'speed-up at 2 (efficiency)', '4', '8', 'Amdahl serial fraction'], fit_par_rows)}
 
 ## 1. What a node costs
 

@@ -47,8 +47,16 @@ agq-evidence:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
 
-# Issue #252: the efficiency of the adaptive objective against the node count, inferred from the evidence already generated (cost, value
-# ladders, the FeRx audit, calibration, consumers); runs nothing, a second. Writes validation/agq/efficiency.md, its figure and report.
+# Issue #252: parallel efficiency of the adaptive objective against the node count: value/gradient/Hessian at 1, 2, 4, 8 and 14 threads for
+# several (subjects, q, kernel, n) cells, the per-call rayon pool build, and complete rtr/lbfgs fits across threads, each bitwise-compared with
+# its one-thread result (~4 min, release, needs an otherwise idle machine). Writes validation/agq/reports/agq_parallel_scaling.json;
+# `just agq-efficiency` folds it into validation/agq/efficiency.md.
+agq-parallel-scaling:
+    cargo run -q --release -p mantra-fit --example agq_parallel_scaling -- validation/agq/reports/agq_parallel_scaling.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
+
+# Issue #252: the efficiency of the adaptive objective against the node count (parallelism, cost, accuracy), computed from the evidence
+# already generated (parallel scaling, cost, value ladders, the FeRx audit, calibration, consumers); runs nothing, a second. Writes validation/agq/efficiency.md, its figure and report.
 agq-efficiency:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/agq_efficiency.py .
 

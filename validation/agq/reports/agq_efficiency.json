@@ -516,6 +516,11 @@
     }
   },
   "findings": [
+    "Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: n = 3: 72% / 50%; n = 5: 79% / 58%; n = 9: 87% / 68%; n = 15: 90% / 78%. Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).",
+    "It is not a function of total work alone: at 8 threads the gradient reaches 80% with 96 subjects at n = 5 (2400 node evaluations), 68% with 24 subjects at n = 9 (1944) and 78% with 24 subjects at n = 15 (5400); 84% with 96 subjects at n = 9. Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.",
+    "The fitted Amdahl serial fraction of the gradient falls from 0.148 at n = 3 to 0.050 at n = 15 (24 subjects). The per-call rayon pool build is not it: it costs 0.10 ms at 8 threads against a one-thread gradient of 47 ms at n = 3 (0.2%). What the remaining serial-looking time is (allocation contention, task granularity, the ordered reduction, the cores themselves) was not isolated by this measurement.",
+    "The machine has 14 logical cores (10 performance, 4 efficiency): past 10 threads the added cores are slower, so the 14-thread rows measure that asymmetry as well as the algorithm. Every objective, gradient and Hessian in the grid is bitwise equal to its one-thread result (all 50 cells), and so is every complete fit (all 24).",
+    "At the fit level `rtr` at n = 9 reaches 5.7x on 8 threads (71%) against 3.9x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches 5.6x.",
     "The cost is affine in the node count: gradient seconds = 36.0 ms + 50.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 77% of the gradient at n = 3, 54% at n = 5, 27% at n = 9 and 12% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.",
     "A node costs 104 us in the observed Hessian against 50 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.73 at n = 3 to 2.03 at n = 15, toward the per-node ratio of 2.09. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.3x at n = 9.",
     "Accuracy is regime-dependent, not just n-dependent: a worst-subject error below 1e-2 nats needs n <= 5 in 7 of 9 fixture-regime cells and is not reached by n = 9 in 1 (warfarin_laplace weak_data). The cells that need more than n = 5 are all `weak_data` ones: warfarin_laplace weak_data, mm_oral_ode weak_data.",
@@ -530,6 +535,1032 @@
     "3": 1.4626715183182024,
     "5": 2.365370416484927,
     "9": 5.285843969367051
+  },
+  "parallel": {
+    "available_parallelism": 14,
+    "bitwise_invariance": {
+      "derivative_cells": true,
+      "fits": true
+    },
+    "derivative_cells": [
+      {
+        "amdahl_serial_fraction": 0.14996255739237555,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.3010507852240387,
+          "2": 0.8735371169646184,
+          "4": 0.71158466499237,
+          "8": 0.502594441188732
+        },
+        "n": 3,
+        "node_evaluations": 216,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.035087292,
+        "speedup": {
+          "1": 1.0,
+          "14": 4.214710993136542,
+          "2": 1.7470742339292369,
+          "4": 2.84633865996948,
+          "8": 4.020755529509856
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.1475266330654875,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.3032221381675395,
+          "2": 0.8781835643760637,
+          "4": 0.7161871190418341,
+          "8": 0.5005633684461299
+        },
+        "n": 3,
+        "node_evaluations": 216,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.0467965,
+        "speedup": {
+          "1": 1.0,
+          "14": 4.245109934345553,
+          "2": 1.7563671287521274,
+          "4": 2.8647484761673363,
+          "8": 4.004506947569039
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.10532705822189609,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.3618262398681003,
+          "2": 0.91345894127514,
+          "4": 0.7879799383249044,
+          "8": 0.5853302033396374
+        },
+        "n": 3,
+        "node_evaluations": 216,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.079851917,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.065567358153404,
+          "2": 1.82691788255028,
+          "4": 3.1519197532996177,
+          "8": 4.682641626717099
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.09550015411404711,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.3605568590305371,
+          "2": 0.9361537741485276,
+          "4": 0.8095686423059316,
+          "8": 0.5907423327064312
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.056225083,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.047796026427519,
+          "2": 1.8723075482970553,
+          "4": 3.2382745692237265,
+          "8": 4.725938661651449
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.10761845071909007,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.3531957584082713,
+          "2": 0.9090543692866468,
+          "4": 0.7918397277953773,
+          "8": 0.583588426550448
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.0674885,
+        "speedup": {
+          "1": 1.0,
+          "14": 4.944740617715798,
+          "2": 1.8181087385732937,
+          "4": 3.167358911181509,
+          "8": 4.668707412403584
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.08299836523747195,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.40616995536078504,
+          "2": 0.9270428554844297,
+          "4": 0.8335508773128769,
+          "8": 0.6579452168709414
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.121971416,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.686379375050991,
+          "2": 1.8540857109688593,
+          "4": 3.3342035092515077,
+          "8": 5.263561734967531
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.06493575376526667,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.47189301510149434,
+          "2": 0.9410790486571581,
+          "4": 0.8673811733448413,
+          "8": 0.7039432023686598
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.1233935,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.606502211420921,
+          "2": 1.8821580973143162,
+          "4": 3.4695246933793653,
+          "8": 5.6315456189492785
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.07150225807183185,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.42529739071434725,
+          "2": 0.9412995020251291,
+          "4": 0.8662746777929708,
+          "8": 0.6767173386651126
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.134706,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.954163470000862,
+          "2": 1.8825990040502583,
+          "4": 3.4650987111718834,
+          "8": 5.413738709320901
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.05399032475615835,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4831170299670929,
+          "2": 0.9541349918278187,
+          "4": 0.8901390887602743,
+          "8": 0.7626802009202139
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.261693625,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.7636384195393005,
+          "2": 1.9082699836556374,
+          "4": 3.560556355041097,
+          "8": 6.1014416073617115
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.052568581818829174,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5145804329112071,
+          "2": 0.941263548083113,
+          "4": 0.8965043585710785,
+          "8": 0.795043557154924
+        },
+        "n": 15,
+        "node_evaluations": 5400,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.293161709,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.2041260607568995,
+          "2": 1.882527096166226,
+          "4": 3.586017434284314,
+          "8": 6.360348457239392
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.04985483400793244,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4759852387794042,
+          "2": 0.9625032461416749,
+          "4": 0.9031370544835273,
+          "8": 0.7811380293460454
+        },
+        "n": 15,
+        "node_evaluations": 5400,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.306588084,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.663793342911658,
+          "2": 1.9250064922833499,
+          "4": 3.6125482179341093,
+          "8": 6.249104234768363
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.04001203380609805,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5623100823337358,
+          "2": 0.9618080533709451,
+          "4": 0.9139831415927256,
+          "8": 0.8308022152879503
+        },
+        "n": 15,
+        "node_evaluations": 5400,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.623096125,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.872341152672302,
+          "2": 1.9236161067418902,
+          "4": 3.6559325663709026,
+          "8": 6.646417722303602
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.038735837002281656,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5548265594220915,
+          "2": 0.9785605018534829,
+          "4": 0.9123209353046372,
+          "8": 0.7843444897190919
+        },
+        "n": 5,
+        "node_evaluations": 2400,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.225021375,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.767571831909281,
+          "2": 1.9571210037069657,
+          "4": 3.649283741218549,
+          "8": 6.274755917752735
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.04650462220370122,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5522865983959714,
+          "2": 0.9536863603765188,
+          "4": 0.8940195086562241,
+          "8": 0.8005880787928347
+        },
+        "n": 5,
+        "node_evaluations": 2400,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.271111416,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.7320123775436,
+          "2": 1.9073727207530375,
+          "4": 3.5760780346248966,
+          "8": 6.404704630342677
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.03631319640772768,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5913735906976163,
+          "2": 0.9699265536365262,
+          "4": 0.9160890785672913,
+          "8": 0.8237661345779427
+        },
+        "n": 5,
+        "node_evaluations": 2400,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.497605542,
+        "speedup": {
+          "1": 1.0,
+          "14": 8.279230269766629,
+          "2": 1.9398531072730525,
+          "4": 3.664356314269165,
+          "8": 6.590129076623541
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.03313848287239225,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.6204007301212504,
+          "2": 0.9654192718783507,
+          "4": 0.9319118972607999,
+          "8": 0.8494747208989639
+        },
+        "n": 9,
+        "node_evaluations": 7776,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.491386583,
+        "speedup": {
+          "1": 1.0,
+          "14": 8.685610221697505,
+          "2": 1.9308385437567015,
+          "4": 3.7276475890431997,
+          "8": 6.795797767191711
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.036562336107037775,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.6098275866967214,
+          "2": 0.9593803419083138,
+          "4": 0.9259064182536731,
+          "8": 0.8360243024547629
+        },
+        "n": 9,
+        "node_evaluations": 7776,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.537922,
+        "speedup": {
+          "1": 1.0,
+          "14": 8.5375862137541,
+          "2": 1.9187606838166276,
+          "4": 3.7036256730146926,
+          "8": 6.688194419638103
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.02764322309873107,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 13.714285714285714,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 matrix_exponential, 96 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.640209142058831,
+          "2": 0.9800081290203388,
+          "4": 0.9332723028679251,
+          "8": 0.8607537673962665
+        },
+        "n": 9,
+        "node_evaluations": 7776,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 1.061786542,
+        "speedup": {
+          "1": 1.0,
+          "14": 8.962927988823633,
+          "2": 1.9600162580406777,
+          "4": 3.7330892114717003,
+          "8": 6.886030139170132
+        },
+        "subjects": 96
+      },
+      {
+        "amdahl_serial_fraction": 0.0895356901647405,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.38726604663292047,
+          "2": 0.9169367838791377,
+          "4": 0.8302898777086043,
+          "8": 0.6476688108114887
+        },
+        "n": 3,
+        "node_evaluations": 648,
+        "operation": "value",
+        "q": 3,
+        "seconds_one_thread": 0.069404625,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.4217246528608865,
+          "2": 1.8338735677582754,
+          "4": 3.321159510834417,
+          "8": 5.18135048649191
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.09635954331686303,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4053754677832577,
+          "2": 0.9054070302571996,
+          "4": 0.7968717435939155,
+          "8": 0.6320661372658316
+        },
+        "n": 3,
+        "node_evaluations": 648,
+        "operation": "gradient",
+        "q": 3,
+        "seconds_one_thread": 0.0865505,
+        "speedup": {
+          "1": 1.0,
+          "14": 5.675256548965608,
+          "2": 1.8108140605143992,
+          "4": 3.187486974375662,
+          "8": 5.056529098126653
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.08432073491610616,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.43994887792978593,
+          "2": 0.9041479209465114,
+          "4": 0.8381650616617257,
+          "8": 0.674353375511952
+        },
+        "n": 3,
+        "node_evaluations": 648,
+        "operation": "observed Hessian",
+        "q": 3,
+        "seconds_one_thread": 0.190131458,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.159284291017003,
+          "2": 1.8082958418930228,
+          "4": 3.3526602466469027,
+          "8": 5.394827004095616
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.05431006779717506,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.49906213633365165,
+          "2": 0.9509334166123167,
+          "4": 0.8820890449581159,
+          "8": 0.7650489337258384
+        },
+        "n": 5,
+        "node_evaluations": 3000,
+        "operation": "value",
+        "q": 3,
+        "seconds_one_thread": 0.196132792,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.986869908671123,
+          "2": 1.9018668332246333,
+          "4": 3.5283561798324636,
+          "8": 6.120391469806707
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.05509375582290807,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4886733945852172,
+          "2": 0.9550610677756546,
+          "4": 0.8804180079367545,
+          "8": 0.7502408843398606
+        },
+        "n": 5,
+        "node_evaluations": 3000,
+        "operation": "gradient",
+        "q": 3,
+        "seconds_one_thread": 0.212429458,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.8414275241930405,
+          "2": 1.9101221355513092,
+          "4": 3.521672031747018,
+          "8": 6.001927074718885
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.07031924906409184,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=3 matrix_exponential, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4575203160903892,
+          "2": 0.9391242969694352,
+          "4": 0.8467436822921396,
+          "8": 0.687562266009813
+        },
+        "n": 5,
+        "node_evaluations": 3000,
+        "operation": "observed Hessian",
+        "q": 3,
+        "seconds_one_thread": 0.510978625,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.405284425265449,
+          "2": 1.8782485939388704,
+          "4": 3.3869747291685584,
+          "8": 5.500498128078504
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.06914566559681669,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4962356791602889,
+          "2": 0.9168690832577703,
+          "4": 0.8619228209437988,
+          "8": 0.7241246025074015
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.099056625,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.947299508244044,
+          "2": 1.8337381665155406,
+          "4": 3.447691283775195,
+          "8": 5.792996820059212
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.055684724934123006,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5406042216194817,
+          "2": 0.9350343660932348,
+          "4": 0.8948155432517494,
+          "8": 0.7457338198197488
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.240716416,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.568459102672744,
+          "2": 1.8700687321864695,
+          "4": 3.5792621730069976,
+          "8": 5.965870558557991
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.05589594016538003,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5729402329365032,
+          "2": 0.9342043910466642,
+          "4": 0.8647325040553844,
+          "8": 0.7658591423517698
+        },
+        "n": 5,
+        "node_evaluations": 600,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.339328959,
+        "speedup": {
+          "1": 1.0,
+          "14": 8.021163261111045,
+          "2": 1.8684087820933284,
+          "4": 3.4589300162215375,
+          "8": 6.126873138814158
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.06511589835520776,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5029462167795501,
+          "2": 0.916973526327224,
+          "4": 0.874546876265647,
+          "8": 0.7561042355816396
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "value",
+        "q": 2,
+        "seconds_one_thread": 0.232128791,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.041247034913701,
+          "2": 1.833947052654448,
+          "4": 3.498187505062588,
+          "8": 6.048833884653117
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.05679691028663108,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.5146680383102663,
+          "2": 0.9287866990688552,
+          "4": 0.8971127787945448,
+          "8": 0.7823337601262366
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "gradient",
+        "q": 2,
+        "seconds_one_thread": 0.623599542,
+        "speedup": {
+          "1": 1.0,
+          "14": 7.205352536343728,
+          "2": 1.8575733981377105,
+          "4": 3.588451115178179,
+          "8": 6.2586700810098925
+        },
+        "subjects": 24
+      },
+      {
+        "amdahl_serial_fraction": 0.06219105498522959,
+        "balance_bound_speedup": {
+          "1": 1.0,
+          "14": 12.0,
+          "2": 2.0,
+          "4": 4.0,
+          "8": 8.0
+        },
+        "cell": "q=2 generic_ode, 24 subjects",
+        "efficiency": {
+          "1": 1.0,
+          "14": 0.4935808334787832,
+          "2": 0.9346059528242765,
+          "4": 0.842383899979667,
+          "8": 0.7920721252368953
+        },
+        "n": 9,
+        "node_evaluations": 1944,
+        "operation": "observed Hessian",
+        "q": 2,
+        "seconds_one_thread": 0.834999,
+        "speedup": {
+          "1": 1.0,
+          "14": 6.910131668702965,
+          "2": 1.869211905648553,
+          "4": 3.369535599918668,
+          "8": 6.336577001895162
+        },
+        "subjects": 24
+      }
+    ],
+    "fits": [
+      {
+        "amdahl_serial_fraction": 0.12487676280902682,
+        "iterations": 9,
+        "n": 3,
+        "optimizer": "Rtr",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.7911185966033032,
+          "4": 3.0211486234734855,
+          "8": 3.9023093636604242
+        },
+        "wall_seconds_one_thread": 1.132718625
+      },
+      {
+        "amdahl_serial_fraction": 0.09716559182786855,
+        "iterations": 9,
+        "n": 5,
+        "optimizer": "Rtr",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.8116153541909994,
+          "4": 3.1961445181856365,
+          "8": 4.635757058769578
+        },
+        "wall_seconds_one_thread": 1.781687166
+      },
+      {
+        "amdahl_serial_fraction": 0.05377110090686096,
+        "iterations": 9,
+        "n": 9,
+        "optimizer": "Rtr",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.8897174052977814,
+          "4": 3.5236786528020025,
+          "8": 5.692879285828461
+        },
+        "wall_seconds_one_thread": 3.991479292
+      },
+      {
+        "amdahl_serial_fraction": 0.13528365472110035,
+        "iterations": 20,
+        "n": 3,
+        "optimizer": "Lbfgs",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.743146382853109,
+          "4": 2.9385231682734325,
+          "8": 4.067857100438034
+        },
+        "wall_seconds_one_thread": 2.416942041
+      },
+      {
+        "amdahl_serial_fraction": 0.09546349991350549,
+        "iterations": 19,
+        "n": 5,
+        "optimizer": "Lbfgs",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.8283006791901766,
+          "4": 3.1294706623036372,
+          "8": 4.710640035100869
+        },
+        "wall_seconds_one_thread": 3.233453584
+      },
+      {
+        "amdahl_serial_fraction": 0.06211273416070854,
+        "iterations": 19,
+        "n": 9,
+        "optimizer": "Lbfgs",
+        "speedup": {
+          "1": 1.0,
+          "2": 1.8731323947414458,
+          "4": 3.404478544930263,
+          "8": 5.625473355631952
+        },
+        "wall_seconds_one_thread": 7.002454458
+      }
+    ],
+    "pool_build_seconds": {
+      "1": 1.8792e-05,
+      "14": 0.000156042,
+      "2": 2.9958e-05,
+      "4": 4.8584e-05,
+      "8": 9.7208e-05
+    }
   },
   "schema": "agq-efficiency/v1",
   "value_ladders": [

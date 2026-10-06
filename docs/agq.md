@@ -125,6 +125,10 @@ at the same iteration count; the gradient costs about 1.2 times the value on a c
 free improvement: in the weak/sparse simulation it removes most of the random-effect-variance bias and raises Wald coverage but does not reduce the RMSE, and
 in near-Gaussian data it changes nothing.
 
+Parallelism is over subjects and the results are bitwise identical at every thread count. Efficiency rises with `n` because each subject task does more work: at 8 threads (24 subjects,
+`q = 2`) the gradient reaches 50% at `n = 3`, 58% at `n = 5`, 68% at `n = 9` and 78% at `n = 15`, and 80-84% with 96 subjects; complete `rtr` fits reach 49%, 58% and 71% at `n = 3, 5, 9`
+(`validation/agq/efficiency.md`).
+
 ## R and other bindings
 
 The R package has no fit function; `mantra_uncertainty` and `mantra_sir` delegate to the same Rust entry points and so inherit the consumption and
