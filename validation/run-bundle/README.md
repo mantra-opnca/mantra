@@ -34,8 +34,8 @@ The canonical run bundle structure produced by `mantra fit ... --bundle <DIR>`:
 <bundle_dir>/
 ├── manifest.json            # Root provenance manifest with cryptographic SHA-256 inventory
 ├── model/
-│   └── package.json         # Executable model package (mantra.model-package/v1alpha4)
-├── events.json              # Canonical event dataset (mantra.events/v1alpha4)
+│   └── package.json         # Executable model package (mantra.model-package/v1alpha5)
+├── events.json              # Canonical event dataset (mantra.events/v1alpha5)
 ├── runtime-policy.json      # Complete runtime policy (threads, failure capture)
 ├── configuration.json       # Optimizer configuration (tolerances, step sizes, iterations)
 ├── estimates.json           # Population parameter estimates, uncertainties, and convergence
@@ -60,19 +60,33 @@ A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundl
 | File Path | Artifact Kind | Content Description |
 |---|---|---|
 | [`golden_bundle/manifest.json`](golden_bundle/manifest.json) | `mantra.run-bundle/v1alpha1` | Root manifest documenting bundle ID, timestamp, toolchain, environment, and SHA-256 inventory. |
-| [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha4`). |
-| [`golden_bundle/events.json`](golden_bundle/events.json) | `canonical_events` | 72 records across 8 subjects (`mantra.events/v1alpha4`). |
-| [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy. |
+| [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha5`). |
+| [`golden_bundle/events.json`](golden_bundle/events.json) | `canonical_events` | 72 records across 8 subjects (`mantra.events/v1alpha5`). |
+| [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy (`laplace_gradient_backend: auto`, `generic_ode_solver` with `second_order: auto` and its tolerances). |
 | [`golden_bundle/configuration.json`](golden_bundle/configuration.json) | `fit_configuration` | FitConfig parameters (30 iterations, gradient tolerance 1e-5, ridge 1e-6). |
 | [`golden_bundle/estimates.json`](golden_bundle/estimates.json) | `fit_estimates` | Converged natural-gradient parameter estimates and observed-information covariance. |
 | [`golden_bundle/subject-results.json`](golden_bundle/subject-results.json) | `population_evaluation` | Per-subject evaluations and individual prediction contributions. |
 | [`golden_bundle/diagnostics.json`](golden_bundle/diagnostics.json) | `population_diagnostics` | EBEs, eta shrinkage, epsilon shrinkage, and residual diagnostic records. |
+| [`golden_bundle/uncertainty-request.json`](golden_bundle/uncertainty-request.json) | `parameter_uncertainty_request` | The declared uncertainty request the fit ran under. |
+| [`golden_bundle/parameter-uncertainty.json`](golden_bundle/parameter-uncertainty.json) | `parameter_uncertainty_report` | Parameter uncertainty report for that request. |
 
-`golden_bundle/` is an unheld run, so it carries none of the conditional artifacts above. For a
+`golden_bundle/` is an unheld run with uncertainty requested, so it carries the two uncertainty artifacts but none of the other conditional ones. For a
 worked example of the `held-request.json` artifact — its manifest entry, its agreement with
 `estimates.json`'s own `held` field, `mantra verify-bundle` passing, and reproducing the held fit
 from the bundle's own copy — see `validation/parameter_holding/README.md`'s "Run bundle artifacts"
 section.
+
+### Drift guard
+
+`verify-bundle` only checks a bundle against its own manifest, so it cannot notice that the committed
+bundle has fallen behind the runtime policy (issue #267). The `mantra-cli` test
+`committed_golden_bundle_matches_a_fresh_fit_under_the_current_policy` refits with the golden
+bundle's own command and compares: `runtime-policy.json`, `configuration.json`,
+`uncertainty-request.json`, the model and the events must match exactly; `estimates.json` and
+`parameter-uncertainty.json` must match in shape and to a relative tolerance of 1e-6; the manifest must
+match except for `bundle_id`, `created_at`, `environment` and the hashes of the tolerance-compared
+files. When it fails, regenerate the bundle with the golden-bundle `mantra fit` step of `just validation`
+(the justfile lines that write `--bundle validation/run-bundle/golden_bundle`) and commit the result.
 
 ---
 
@@ -89,8 +103,8 @@ Expected output:
 ```json
 {
   "valid": true,
-  "bundle_id": "run-20260904173928",
-  "verified_files": 7,
+  "bundle_id": "run-20261006185523",
+  "verified_files": 9,
   "errors": []
 }
 ```

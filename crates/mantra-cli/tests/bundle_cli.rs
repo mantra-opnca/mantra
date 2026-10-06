@@ -293,3 +293,127 @@ fn fit_cli_writes_atomic_run_bundle_with_rtr_optimizer_and_implicit_adjoint_back
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+/// Issue #267: `verify-bundle` only checks a bundle against its own manifest, so the committed
+/// `validation/run-bundle/golden_bundle` drifted behind the runtime policy unnoticed. Refit with
+/// the golden bundle's own command and compare: policy-bound artifacts must match exactly, numeric
+/// artifacts must match in shape and to a relative tolerance, and the manifest must agree on every
+/// field that is not a timestamp, an environment record, or the hash of a tolerance-compared file.
+const GOLDEN_DRIFT_HINT: &str = "validation/run-bundle/golden_bundle is stale; regenerate it with \
+    the golden-bundle `mantra fit` step of `just validation` and commit the result";
+
+fn read_json(path: &std::path::Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// Structural equality with numbers compared at `rel_tol` (plus a tiny absolute floor); returns
+/// the JSON path of the first difference.
+fn json_diff(a: &Value, b: &Value, rel_tol: f64, path: &str) -> Option<String> {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => {
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            let scale = x.abs().max(y.abs());
+            ((x - y).abs() > rel_tol * scale + 1e-12).then(|| format!("{path}: {x} vs {y}"))
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            if x.len() != y.len() {
+                return Some(format!("{path}: length {} vs {}", x.len(), y.len()));
+            }
+            x.iter()
+                .zip(y)
+                .enumerate()
+                .find_map(|(i, (x, y))| json_diff(x, y, rel_tol, &format!("{path}[{i}]")))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            if let Some(key) = x.keys().find(|k| !y.contains_key(*k)) {
+                return Some(format!("{path}.{key}: only in committed bundle"));
+            }
+            if let Some(key) = y.keys().find(|k| !x.contains_key(*k)) {
+                return Some(format!("{path}.{key}: only in fresh bundle"));
+            }
+            x.iter()
+                .find_map(|(k, v)| json_diff(v, &y[k], rel_tol, &format!("{path}.{k}")))
+        }
+        _ => (a != b).then(|| format!("{path}: {a} vs {b}")),
+    }
+}
+
+#[test]
+fn committed_golden_bundle_matches_a_fresh_fit_under_the_current_policy() {
+    let golden = root().join("validation/run-bundle/golden_bundle");
+    let fresh = temporary_bundle_dir("golden-drift");
+    let _ = fs::remove_dir_all(&fresh);
+
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json",
+            "--max-iterations",
+            "30",
+            "--bundle",
+        ])
+        .arg(&fresh)
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    for exact in [
+        "runtime-policy.json",
+        "configuration.json",
+        "uncertainty-request.json",
+        "model/package.json",
+        "events.json",
+    ] {
+        if let Some(d) = json_diff(
+            &read_json(&golden.join(exact)),
+            &read_json(&fresh.join(exact)),
+            0.0,
+            exact,
+        ) {
+            panic!("{exact} differs: {d}\n{GOLDEN_DRIFT_HINT}");
+        }
+    }
+    for numeric in ["estimates.json", "parameter-uncertainty.json"] {
+        if let Some(d) = json_diff(
+            &read_json(&golden.join(numeric)),
+            &read_json(&fresh.join(numeric)),
+            1e-6,
+            numeric,
+        ) {
+            panic!("{numeric} differs: {d}\n{GOLDEN_DRIFT_HINT}");
+        }
+    }
+
+    let (mut g, mut f) = (
+        read_json(&golden.join("manifest.json")),
+        read_json(&fresh.join("manifest.json")),
+    );
+    for manifest in [&mut g, &mut f] {
+        let m = manifest.as_object_mut().unwrap();
+        for key in ["bundle_id", "created_at", "environment"] {
+            m.remove(key);
+        }
+        // Hashes and sizes of tolerance-compared files legitimately vary with float noise.
+        for artifact in m["artifacts"].as_array_mut().unwrap() {
+            if [
+                "estimates",
+                "parameter-uncertainty",
+                "subject-results",
+                "diagnostics",
+            ]
+            .contains(&artifact["name"].as_str().unwrap())
+            {
+                artifact.as_object_mut().unwrap().remove("sha256");
+                artifact.as_object_mut().unwrap().remove("size_bytes");
+            }
+        }
+    }
+    if let Some(d) = json_diff(&g, &f, 0.0, "manifest.json") {
+        panic!("manifest.json differs: {d}\n{GOLDEN_DRIFT_HINT}");
+    }
+
+    let _ = fs::remove_dir_all(&fresh);
+}
