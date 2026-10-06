@@ -516,9 +516,11 @@ The gradient is unchanged to round-off for the closed-form kernels and to the so
 different steps); the saving is largest where the node blocks dominate (large `n`, `q = 3`) and smallest for `generic_ode`, where the ODE solve per node is not
 reduced as much by dropping an order. The regenerated cost tables above use the new gradient; the Hessian columns are unchanged within run-to-run noise
 (the previous tables are `agq_benchmark_before_first_order_nodes.json`). In complete fits, `lbfgs` (gradient-only) takes 3.75 s -> 3.17 s at `n = 5`; `rtr` is unchanged
-(it forms the Hessian every iteration). The `bfgs` row's `converged` flag changed from yes to no with the same trace through iteration 15 and the same
-objective to 1e-12: its last line search at a gradient norm of 3.1e-4 accepted a step of 2.4e-7 before and finds none now, a noise-floor stall that predates the change (90 objective evaluations
-for 17 iterations) and is decided by round-off-level differences in the gradient.
+(it forms the Hessian every iteration). The `bfgs` row's `converged` flag had changed from yes to no with the same trace through iteration 15 and the same
+objective to 1e-12: its last line search at a gradient norm of 3.1e-4 accepted a step of 2.4e-7 before and found none then, a stall that predates the change and was decided by
+round-off-level differences in the gradient. Issue #268 traced it to a first-order bias of the objective from the conditional-mode tolerance (not round-off), and a line search that accepts
+nothing now ends the fit under the plateau gradient bound; the row reads `converged = yes` again, still 17 iterations and about 90 objective evaluations
+(`validation/line_search_noise/README.md`).
 
 ## Findings (reported, not tuned away)
 

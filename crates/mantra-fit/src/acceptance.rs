@@ -56,10 +56,16 @@ impl NoiseFloorStop {
     pub(crate) fn engaged(&self) -> bool {
         self.engaged
     }
+
+    /// Whether every trial so far was a resolved evaluation (finite, no error).
+    pub(crate) fn all_resolved(&self) -> bool {
+        self.resolved
+    }
 }
 
-/// Stamps a finished result with the outer noise-floor stop (issue #254), adding the explicit
-/// boundary diagnostic that says why `converged` is `true` with the gradient still large.
+/// Stamps a finished result with the outer line-search stop (issues #254 and #268), adding the
+/// explicit boundary diagnostic that says why `converged` is `true` with the gradient still above
+/// `gradient_tolerance`.
 pub(crate) fn with_noise_floor_stop(
     mut result: FitResult,
     stopped_at_noise_floor: bool,
@@ -67,10 +73,11 @@ pub(crate) fn with_noise_floor_stop(
     if stopped_at_noise_floor {
         result.stopped_at_noise_floor = true;
         result.boundary_diagnostics.push(
-            "the outer line search stopped at the objective's numerical resolution (generic_ode \
-             solver tolerance): the step it predicted could no longer be told apart from solver \
-             error, so the fit is reported as converged although the gradient norm is above \
-             gradient_tolerance"
+            "the outer line search found no step the objective could resolve (generic_ode solver \
+             tolerance, or the conditional-mode tolerance that biases the objective along a \
+             step by more than the decrease the gradient predicts): it stopped under the same \
+             plateau gradient bound an accepted step is held to, so the fit is reported as \
+             converged although the gradient norm is above gradient_tolerance"
                 .into(),
         );
     }

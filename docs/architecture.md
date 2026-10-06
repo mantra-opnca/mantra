@@ -81,6 +81,16 @@ unaffected (a failed step there costs one solve). A noise-floor stop is never me
 convergence: `fit`'s boundary diagnostics count the subjects separately. Evidence:
 `validation/generic_ode_speed/README.md`.
 
+**Outer line search at the objective's resolution (issues #254, #268).** The outer fitters that backtrack with
+Armijo (`bfgs`, `lbfgs`, `rbfgs` and the descent family) end a fit with `converged = true` and
+`FitResult::stopped_at_noise_floor = true` in two cases: the `generic_ode` floor above, and a search that
+accepted nothing while every trial was a resolved evaluation and the gradient norm is under
+`gradient_tolerance x plateau_gradient_multiplier`, the bound an *accepted* step's plateau test is held to
+(`LineSearchOutcome::stopped_without_step`). The second case exists because the conditional-mode tolerance
+(`eta_tolerance`) biases the objective along a step by more than the decrease a small gradient predicts, on every kernel,
+so whether Armijo accepts such a step decided `converged`. A search with an errored or non-finite trial, or a gradient above
+the bound, stays `converged = false`. Evidence: `validation/line_search_noise/README.md`.
+
 A `generic_ode`-backed model now supports value simulation (any policy), first-order forward
 sensitivities in `[fixed_log; eta]` coordinates (any policy), `DampedNewton` *and* `FisherScoring`
 conditional-mode `eta_hat` estimation, the top-level

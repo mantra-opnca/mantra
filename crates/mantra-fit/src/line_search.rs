@@ -55,9 +55,26 @@ pub(crate) struct LineSearchOutcome<P> {
     /// Issue #254: the search stopped because the decrease Armijo predicts fell below what the
     /// objective can resolve; see [`NoiseFloorStop`].
     pub(crate) at_noise_floor: bool,
+    /// Every trial was a resolved evaluation (a finite objective, no error), so a search that
+    /// accepted nothing failed on the objective's own terms rather than on an evaluation failure.
+    pub(crate) all_resolved: bool,
 }
 
 impl<P> LineSearchOutcome<P> {
+    /// Issue #268: whether a search that took no step ends the fit. The plateau test an accepted
+    /// step must pass is `diff <= objective_bound && norm < gradient_tolerance *
+    /// plateau_gradient_multiplier`; a search that accepted nothing moved the objective by zero,
+    /// so only the gradient bound can still fail. Without it the verdict hangs on whether
+    /// Armijo happens to accept a step the objective cannot resolve (conditional-mode tolerance
+    /// biases the objective along a step by ~1e-8, above the decrease a small gradient predicts).
+    /// A search whose trials errored or went non-finite keeps its explicit non-convergence.
+    pub(crate) fn stopped_without_step(&self, config: &crate::FitConfig, norm: f64) -> bool {
+        self.accepted.is_none()
+            && (self.at_noise_floor
+                || (self.all_resolved
+                    && norm < config.gradient_tolerance * config.plateau_gradient_multiplier))
+    }
+
     /// The step length the trace reports: the accepted one, or zero.
     pub(crate) fn step(&self) -> f64 {
         self.accepted.as_ref().map_or(0.0, |step| step.alpha)
@@ -104,6 +121,7 @@ pub(crate) fn armijo_backtrack<P>(
 
     LineSearchOutcome {
         at_noise_floor: accepted.is_none() && noise_stop.engaged(),
+        all_resolved: noise_stop.all_resolved(),
         accepted,
     }
 }

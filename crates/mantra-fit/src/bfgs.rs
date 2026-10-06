@@ -282,7 +282,7 @@ pub(crate) fn run_quasi_newton(
             run.evaluation = next.evaluation;
             norm = l2_norm(&g_k);
         } else {
-            if search.at_noise_floor {
+            if search.stopped_without_step(config, norm) {
                 converged = true;
                 stopped_at_noise_floor = true;
             }

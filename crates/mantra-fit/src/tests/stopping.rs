@@ -164,3 +164,34 @@ fn noise_floor_stop_engages_only_below_the_floor_after_resolved_trials() {
     );
     assert!(!exact.engaged());
 }
+
+/// Issue #268: a line search that accepted nothing ends the fit under the same gradient bound an
+/// accepted step's plateau test is held to, and only when every trial was a resolved evaluation.
+/// The benchmark stall had `|g| = 3.1e-4` against a bound of `1e-5 x 100`. Fails under: no rule
+/// (the verdict then hangs on whether Armijo accepts an unresolvable step), a rule that drops the
+/// gradient bound (the #114 false positive), and one that swallows an errored trial as a plateau.
+#[test]
+fn a_search_without_a_step_stops_only_under_the_plateau_gradient_bound() {
+    use crate::line_search::LineSearchOutcome;
+    let config = FitConfig::default();
+    let bound = config.gradient_tolerance * config.plateau_gradient_multiplier;
+    let outcome = |all_resolved: bool, at_noise_floor: bool| LineSearchOutcome::<()> {
+        accepted: None,
+        at_noise_floor,
+        all_resolved,
+    };
+
+    assert!(outcome(true, false).stopped_without_step(&config, 3.1e-4));
+    assert!(
+        !outcome(true, false).stopped_without_step(&config, 2.0 * bound),
+        "a failed search with a large gradient is a failure, not a plateau"
+    );
+    assert!(
+        !outcome(false, false).stopped_without_step(&config, 3.1e-4),
+        "an errored or non-finite trial keeps its explicit non-convergence"
+    );
+    assert!(
+        outcome(false, true).stopped_without_step(&config, 1.0),
+        "the generic_ode noise-floor stop is independent of the gradient bound"
+    );
+}

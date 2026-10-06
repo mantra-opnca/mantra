@@ -195,7 +195,7 @@
       "wall_seconds": 3.173242083
     },
     {
-      "converged": false,
+      "converged": true,
       "failed_subjects": 0,
       "gradient_evaluations": 17,
       "iterations": 17,

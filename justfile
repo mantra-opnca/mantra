@@ -39,6 +39,16 @@ stopping-policy-evidence:
     cargo run -q --release -p mantra-fit --example stopping_policy_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_stopping_policy.py .
 
+# Issue #268: why a line-search fit's `converged` verdict flips at the objective noise floor. The noise scan and stall anatomy, the `Bfgs`/`Lbfgs`
+# corpus from round-off-perturbed starts and the `q = 3` fits (about 10 minutes, release). On demand; not part of `just validation`.
+# `rq2_before.json`, `rq4_before.json` and `stall_line_search_trace.json` were measured on the build before the rule and are not regenerated.
+line-search-noise:
+    cargo run -q --release -p mantra-fit --example line_search_noise -- validation/line_search_noise/reports/noise_scan.json
+    cargo run -q --release -p mantra-fit --example line_search_noise -- validation/line_search_noise/reports/rq2_after.json rq2
+    cargo run -q --release -p mantra-fit --example line_search_noise -- validation/line_search_noise/reports/rq4_after.json rq4
+    cargo run -q --release -p mantra-fit --example line_search_noise -- validation/line_search_noise/reports/ravine.json ravine
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/line_search_noise.py .
+
 # Issue #252: the adaptive Gauss-Hermite objective's value ladder against a true-integral oracle, production against the independent
 # reference (value, gradient, Hessian), the implementation-error table, the Laplace-adequacy sweep and the n = 1 identities
 # (~2 min, release). Writes validation/agq/reports/agq_evidence.json, the figures and validation/agq/README.md.

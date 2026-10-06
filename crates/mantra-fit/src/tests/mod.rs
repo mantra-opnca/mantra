@@ -6,6 +6,7 @@ mod dispatch;
 mod held;
 mod metric;
 mod predictor;
+mod q3_gradient_fd;
 mod recovery;
 mod stopping;
 mod stopping_policy;

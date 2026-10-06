@@ -1,0 +1,260 @@
+{
+  "focus_subject": 19,
+  "grid": [
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.81815413202956,
+      "nodes": 1,
+      "objective": 906.7933169941227,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.7447522331586,
+      "nodes": 1,
+      "objective": 906.3508948753872,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 32.80753833522124,
+      "nodes": 1,
+      "objective": 903.6667659761004,
+      "point": "bfgs cap 32"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.837720171069996,
+      "nodes": 3,
+      "objective": 907.8847831848218,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 36.110669718649966,
+      "nodes": 3,
+      "objective": 907.9428323639978,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 33.18217615865537,
+      "nodes": 3,
+      "objective": 905.3995673782273,
+      "point": "bfgs cap 32"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.748311512312334,
+      "nodes": 5,
+      "objective": 906.1888910404241,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 36.067755072770275,
+      "nodes": 5,
+      "objective": 906.2875839345426,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 33.34592941444996,
+      "nodes": 5,
+      "objective": 903.9811204078412,
+      "point": "bfgs cap 32"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.68519328825686,
+      "nodes": 7,
+      "objective": 905.5846969931807,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 36.07337691266548,
+      "nodes": 7,
+      "objective": 905.7382834024104,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 33.48246075539771,
+      "nodes": 7,
+      "objective": 903.4540341028169,
+      "point": "bfgs cap 32"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.653142507610674,
+      "nodes": 9,
+      "objective": 905.4289526247895,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 36.08332479761809,
+      "nodes": 9,
+      "objective": 905.619666002846,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 33.59535131574313,
+      "nodes": 9,
+      "objective": 903.3934290655085,
+      "point": "bfgs cap 32"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 35.6301675983596,
+      "nodes": 13,
+      "objective": 905.3636578431762,
+      "point": "rtr optimum"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 36.05670751385096,
+      "nodes": 13,
+      "objective": 905.5469565221457,
+      "point": "bfgs cap 16"
+    },
+    {
+      "failed_subjects": 0,
+      "focus_subject_nll": 33.76813799285426,
+      "nodes": 13,
+      "objective": 903.5007114566212,
+      "point": "bfgs cap 32"
+    }
+  ],
+  "points": [
+    {
+      "converged": true,
+      "failed_subjects": 0,
+      "focus_log_det_h": 9.238827410043612,
+      "focus_subject": 19,
+      "gradient_norm": 8.24096101948637e-7,
+      "iterations": 9,
+      "label": "rtr optimum",
+      "objective_cold": 907.8847831848218,
+      "objective_in_fit": 907.8847832673309,
+      "omega_eigenvalues": [
+        0.23575215007234224,
+        0.5951026390208789,
+        0.6264731940224457
+      ],
+      "other_subjects_log_det_h": [
+        8.553503333830392,
+        13.995410368435582
+      ],
+      "warm_cold_gap_focus": 9.110569010317704e-8
+    },
+    {
+      "converged": false,
+      "failed_subjects": 0,
+      "focus_log_det_h": 8.030526170475733,
+      "focus_subject": 19,
+      "gradient_norm": 8.224900547248911,
+      "iterations": 16,
+      "label": "bfgs cap 16",
+      "objective_cold": 907.9428323639978,
+      "objective_in_fit": 907.9428320116463,
+      "omega_eigenvalues": [
+        0.21518094755957334,
+        0.5522165311918177,
+        0.6872763372905791
+      ],
+      "other_subjects_log_det_h": [
+        8.399687006221326,
+        13.989879660028928
+      ],
+      "warm_cold_gap_focus": -1.1333109739553038e-7
+    },
+    {
+      "converged": false,
+      "failed_subjects": 0,
+      "focus_log_det_h": 5.215789696584078,
+      "focus_subject": 19,
+      "gradient_norm": 266.38130851652795,
+      "iterations": 20,
+      "label": "bfgs cap 20",
+      "objective_cold": 907.1175550749807,
+      "objective_in_fit": 907.117542076665,
+      "omega_eigenvalues": [
+        0.19801140762315525,
+        0.5530342357532064,
+        0.8855889208821348
+      ],
+      "other_subjects_log_det_h": [
+        8.084835855197412,
+        13.993333134840288
+      ],
+      "warm_cold_gap_focus": -0.000012849554067884128
+    },
+    {
+      "converged": false,
+      "failed_subjects": 0,
+      "focus_log_det_h": 3.9284521820304326,
+      "focus_subject": 19,
+      "gradient_norm": 2862.87739054838,
+      "iterations": 24,
+      "label": "bfgs cap 24",
+      "objective_cold": 906.3598652732857,
+      "objective_in_fit": 906.3593511108703,
+      "omega_eigenvalues": [
+        0.2041399113421632,
+        0.5523820651896206,
+        0.8527459771758739
+      ],
+      "other_subjects_log_det_h": [
+        8.084066498638318,
+        13.983740300345884
+      ],
+      "warm_cold_gap_focus": -0.0005141784778501801
+    },
+    {
+      "converged": false,
+      "failed_subjects": 0,
+      "focus_log_det_h": 3.004375212259262,
+      "focus_subject": 19,
+      "gradient_norm": 5227.845421922297,
+      "iterations": 28,
+      "label": "bfgs cap 28",
+      "objective_cold": 905.9058879898047,
+      "objective_in_fit": 905.9058543942325,
+      "omega_eigenvalues": [
+        0.20559663510548407,
+        0.5608617967417584,
+        0.8752229180505794
+      ],
+      "other_subjects_log_det_h": [
+        8.075299482782324,
+        13.98506966238106
+      ],
+      "warm_cold_gap_focus": -0.00003342216166402068
+    },
+    {
+      "converged": false,
+      "failed_subjects": 0,
+      "focus_log_det_h": 1.943442142587302,
+      "focus_subject": 19,
+      "gradient_norm": 85963193.91505167,
+      "iterations": 32,
+      "label": "bfgs cap 32",
+      "objective_cold": 905.3995673782273,
+      "objective_in_fit": 903.9625968299258,
+      "omega_eigenvalues": [
+        0.20750756299150297,
+        0.5656425903717108,
+        0.8836835652907871
+      ],
+      "other_subjects_log_det_h": [
+        8.052015622869165,
+        13.974142572325963
+      ],
+      "warm_cold_gap_focus": -1.4369708978059705
+    }
+  ],
+  "schema": "mantra.line-search-noise-ravine/v1"
+}

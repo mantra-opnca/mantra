@@ -239,7 +239,7 @@ pub(crate) fn run_descent(
                 break;
             }
         } else {
-            if search.at_noise_floor {
+            if search.stopped_without_step(config, norm) {
                 converged = true;
                 stopped_at_noise_floor = true;
             }

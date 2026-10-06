@@ -12,7 +12,7 @@ unless a crate is named.
 | Policy checks that depend on the optimizer | `capabilities.rs`, `catalog.rs::validate_plan_structure` | eta predictor, RTR curvature, plan-structure rejections |
 | Entry point | `dispatch.rs` | `fit_with_optimizer`: backend resolution, checks, the match on `OptimizerKind` |
 | Run bookkeeping | `run_context.rs` | `FitRunContext`: caches, active population and permanent exclusions, trial evaluation, the trace, the closing `FitResult` |
-| Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy` (and `declared`, which lays a caller's Armijo rules over an optimizer's), the Armijo test, the noise-floor stop |
+| Line search | `line_search.rs`, `acceptance.rs` | `armijo_backtrack`, `LineSearchPolicy` (and `declared`, which lays a caller's Armijo rules over an optimizer's), the Armijo test, the noise-floor stop, `LineSearchOutcome::stopped_without_step` (a search that accepted nothing ends the fit under the plateau gradient bound, issue #268) |
 | Trust region | `trust_region.rs`, `rtr.rs` | `run_trust_region`, `TrustRegionProblem`, the secant estimate of curvature a closure leaves out; tCG, Cauchy point and radius update |
 | Chart | `coordinates.rs`, `chart.rs` | block layout and order; reading and applying coordinates |
 | Gradient | `derivatives.rs` | the joint gradient under either backend, mode sensitivities |

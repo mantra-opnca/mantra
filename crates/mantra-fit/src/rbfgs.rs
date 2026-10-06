@@ -141,7 +141,7 @@ supported"
                     step: 0.0,
                     ..Default::default()
                 });
-                if search.at_noise_floor {
+                if search.stopped_without_step(config, grad_norm) {
                     converged = true;
                     stopped_at_noise_floor = true;
                 }

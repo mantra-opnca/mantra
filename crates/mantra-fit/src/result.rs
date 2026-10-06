@@ -112,10 +112,13 @@ pub struct FitResult {
     /// directly rather than through `fit_with_optimizer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laplace_gradient_backend: Option<LaplaceGradientBackend>,
-    /// The outer line search stopped because no further step could be told apart from
-    /// `generic_ode` solver error (issue #254); `converged` is then `true` and
-    /// `boundary_diagnostics` says so. Always `false` off `generic_ode`, whose objective has no
-    /// numerical floor, and omitted from the serialized result then.
+    /// The outer line search ended the fit because no further step could be told apart from the
+    /// objective's own error (issues #254 and #268): `generic_ode` solver error, or a search that
+    /// accepted nothing with every trial resolved and the gradient norm under
+    /// `gradient_tolerance x plateau_gradient_multiplier` (the conditional-mode tolerance biases
+    /// the objective along a step on any kernel). `converged` is then `true` and
+    /// `boundary_diagnostics` says so. `false` for every other fit, and omitted from the
+    /// serialized result then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped_at_noise_floor: bool,
     /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
