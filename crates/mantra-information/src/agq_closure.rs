@@ -37,8 +37,8 @@ use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
-    conditional_nll_joint_third_order_derivatives, reject_adaptive_quadrature_scope,
-    solve_cholesky, SubjectModeCache,
+    conditional_nll_joint_higher_order_derivatives, conditional_nll_joint_third_order_derivatives,
+    reject_adaptive_quadrature_scope, solve_cholesky, SubjectModeCache,
 };
 use mantra_model::{
     cholesky, AgqRule, ExecutableModelPlan, GradingPolicy, MarginalApproximationDeclaration,
@@ -48,11 +48,15 @@ use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
 use crate::population_conditional_nll_closure::{
-    all_subjects_failed_error, free_theta_prefix_positions, reject_omega_cell_reads,
-    subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
-    theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
-    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
-    SubjectSensitivityMap,
+    all_subjects_failed_error, free_theta_prefix_positions, mode_second_order,
+    reject_omega_cell_reads, subject_implicit_function_theorem_closure_with_precomputed_cached,
+    subject_joint_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    SubjectGradientContribution, SubjectSensitivityMap,
+};
+use crate::{
+    add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
+    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
 };
 
 /// `(1, k)` entry map of a lower-triangular `Phi`: strict lower triangle kept, diagonal halved,
@@ -131,13 +135,17 @@ fn inverse_spd(h_lower: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
         .collect())
 }
 
-/// One subject's adaptive Gauss-Hermite marginal term and its exact `theta`-gradient.
+/// One subject's adaptive Gauss-Hermite marginal term, its exact `theta`-gradient and, on request,
+/// its exact observed curvature.
 pub struct SubjectAgqClosure {
     pub eta_hat: Vec<f64>,
     /// The subject's AGQ term `1/2 ln|H| - q/2 ln 2 pi - LSE_k g_k`.
     pub marginal_nll: f64,
     /// `d marginal_nll / d theta`, `[free fixed_log; free residual_log; omega_log_cholesky]`.
     pub gradient: Vec<f64>,
+    /// `d^2 marginal_nll / d theta^2` (the exact realized-data observed curvature of this
+    /// subject's AGQ term), when requested.
+    pub hessian: Option<Vec<Vec<f64>>>,
     /// `d eta_hat / d theta`, `q x theta_dim`.
     pub eta_theta_sensitivity: Vec<Vec<f64>>,
     /// The conditional-mode search converged (the envelope assumption behind `S` holds).
@@ -145,9 +153,72 @@ pub struct SubjectAgqClosure {
     pub nodes: usize,
 }
 
+/// `Sigma (dH_b Sigma dH_a + dH_a Sigma dH_b) Sigma - Sigma d2H_ab Sigma`: the second differential
+/// of `Sigma = H^-1` in directions `a, b`.
+fn inverse_second_differential(
+    sigma: &[Vec<f64>],
+    d_h_a: &[Vec<f64>],
+    d_h_b: &[Vec<f64>],
+    d2_h_ab: &[Vec<f64>],
+) -> Vec<Vec<f64>> {
+    let sa = mat_mul(sigma, d_h_a);
+    let sb = mat_mul(sigma, d_h_b);
+    let cross = mat_add(&mat_mul(&sb, &sa), &mat_mul(&sa, &sb));
+    let direct = mat_mul(sigma, d2_h_ab);
+    mat_mul(&mat_sub(&cross, &direct), sigma)
+}
+
+fn mat_add(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    a.iter()
+        .zip(b)
+        .map(|(ra, rb)| ra.iter().zip(rb).map(|(x, y)| x + y).collect())
+        .collect()
+}
+
+fn mat_sub(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    a.iter()
+        .zip(b)
+        .map(|(ra, rb)| ra.iter().zip(rb).map(|(x, y)| x - y).collect())
+        .collect()
+}
+
+/// Exact second differential of the lower Cholesky factor. Differentiating `Sigma = L L^T` twice,
+/// `d2Sigma_ab = d2L_ab L^T + L d2L_ab^T + dL_a dL_b^T + dL_b dL_a^T`, so
+/// `d2L_ab = L Phi(L^-1 (d2Sigma_ab - dL_a dL_b^T - dL_b dL_a^T) L^-T)`.
+fn cholesky_second_differential(
+    lower: &[Vec<f64>],
+    lower_inv: &[Vec<f64>],
+    d2_sigma_ab: &[Vec<f64>],
+    d_l_a: &[Vec<f64>],
+    d_l_b: &[Vec<f64>],
+) -> Vec<Vec<f64>> {
+    let outer = mat_add(
+        &mat_mul(d_l_a, &transpose(d_l_b)),
+        &mat_mul(d_l_b, &transpose(d_l_a)),
+    );
+    let inner = mat_mul(
+        &mat_mul(lower_inv, &mat_sub(d2_sigma_ab, &outer)),
+        &transpose(lower_inv),
+    );
+    mat_mul(lower, &phi(&inner))
+}
+
 /// The subject closure at a planned grid. The mode, `S`, `H` and `h_lower` come from the exact
 /// implicit-function-theorem closure the Laplace gradient uses; a damped (regularized) anchor
 /// Hessian is refused, because damping would silently change the approximation.
+///
+/// With `with_hessian`, the exact curvature of the same finite-`n` objective is assembled too. The
+/// node total second derivative `d^2 F_k / d theta_a d theta_b` of `F_k = Q(eta_k(theta), theta)` is
+///
+/// ```text
+/// Q_ab + Q_a^eta . eta_k,b + Q_b^eta . eta_k,a + eta_k,a^T Q_eta_eta eta_k,b + Q_eta . eta_k,ab
+/// eta_k,ab = d2eta_hat_ab + d2L_ab z_k
+/// ```
+///
+/// needing only second-order blocks at the node, and `d2eta_hat`, `d2H` (hence `d2L`) at the mode
+/// from the Hessian-graded fourth-order jet the exact Laplace Hessian already uses. The
+/// log-sum-exp contributes `+ sum w d2F - Cov_w(dF)`.
+#[allow(clippy::too_many_arguments)]
 pub fn subject_agq_closure_cached(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -156,7 +227,16 @@ pub fn subject_agq_closure_cached(
     grid: &QuadratureGrid,
     rule: &AgqRule,
     cache: Option<&SubjectModeCache>,
+    with_hessian: bool,
 ) -> Result<SubjectAgqClosure> {
+    if with_hessian && policy.logdet_hessian != mantra_model::LogDetHessianModel::Exact {
+        return Err(MantraError::Unsupported(
+            "the adaptive Gauss-Hermite observed Hessian is exact by definition; the adaptive \
+             curvature phase of rtr (which drops the log-determinant's second derivative) has no \
+             AGQ analogue (issue #252)"
+                .into(),
+        ));
+    }
     let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
         model,
         subject,
@@ -190,14 +270,25 @@ pub fn subject_agq_closure_cached(
     let eta_pos = |k: usize| p_full + r_full + k;
     let sensitivity = &base.eta_theta_sensitivity;
 
-    // `dH/dtheta_c` total derivative along the mode path, from the third-order jet at the mode.
-    let higher = conditional_nll_joint_third_order_derivatives(
-        model,
-        subject,
-        &eta_hat,
-        GradingPolicy::Gradient,
-        policy.generic_ode_solver,
-    )?;
+    // The mode jet: third-order is enough for the gradient; the Hessian needs the fourth-order jet
+    // (Hessian-graded, so slots with more than two theta indices are never built).
+    let higher = if with_hessian {
+        conditional_nll_joint_higher_order_derivatives(
+            model,
+            subject,
+            &eta_hat,
+            GradingPolicy::Hessian,
+            policy.generic_ode_solver,
+        )?
+    } else {
+        conditional_nll_joint_third_order_derivatives(
+            model,
+            subject,
+            &eta_hat,
+            GradingPolicy::Gradient,
+            policy.generic_ode_solver,
+        )?
+    };
     let d_h: Vec<Vec<Vec<f64>>> = (0..theta_dim)
         .map(|c| {
             let mut matrix = vec![vec![0.0; q]; q];
@@ -220,6 +311,18 @@ pub fn subject_agq_closure_cached(
             matrix
         })
         .collect();
+    let second = if with_hessian {
+        Some(mode_second_order(
+            model,
+            &higher,
+            precomputed,
+            &eta_hat,
+            sensitivity,
+            &base.h_lower,
+        )?)
+    } else {
+        None
+    };
 
     let sigma = inverse_spd(&base.h_lower)?;
     let l = cholesky(&sigma).map_err(|error| {
@@ -229,33 +332,68 @@ pub fn subject_agq_closure_cached(
         ))
     })?;
     let l_inv = lower_inverse(&l);
-    let d_l: Vec<Vec<Vec<f64>>> = d_h
+    let d_sigma: Vec<Vec<Vec<f64>>> = d_h
         .iter()
         .map(|dh| {
-            let neg = mat_mul(&mat_mul(&sigma, dh), &sigma)
+            mat_mul(&mat_mul(&sigma, dh), &sigma)
                 .into_iter()
                 .map(|row| row.into_iter().map(|v| -v).collect::<Vec<f64>>())
-                .collect::<Vec<_>>();
-            cholesky_differential(&l, &l_inv, &neg)
+                .collect()
         })
         .collect();
-    let half_logdet: f64 = (0..q).map(|i| base.h_lower[i][i].ln()).sum();
-    let half_logdet_gradient: Vec<f64> = d_h
+    let d_l: Vec<Vec<Vec<f64>>> = d_sigma
         .iter()
-        .map(|dh| {
-            let mut trace = 0.0;
-            for k in 0..q {
-                for m in 0..q {
-                    trace += sigma[k][m] * dh[m][k];
-                }
-            }
-            0.5 * trace
-        })
+        .map(|ds| cholesky_differential(&l, &l_inv, ds))
         .collect();
+    // `d2L[a][b]`, symmetric in `(a, b)`.
+    let d2_l: Option<Vec<Vec<Vec<Vec<f64>>>>> = second.as_ref().map(|second| {
+        let mut out = vec![vec![Vec::new(); theta_dim]; theta_dim];
+        for a in 0..theta_dim {
+            for b in 0..=a {
+                let d2_sigma =
+                    inverse_second_differential(&sigma, &d_h[a], &d_h[b], &second.d2_h[a][b]);
+                let value = cholesky_second_differential(&l, &l_inv, &d2_sigma, &d_l[a], &d_l[b]);
+                out[b][a] = value.clone();
+                out[a][b] = value;
+            }
+        }
+        out
+    });
 
-    let mut lse = OnlineLogSumExp::new(theta_dim);
+    let half_logdet: f64 = (0..q).map(|i| base.h_lower[i][i].ln()).sum();
+    let trace_of = |x: &[Vec<f64>], y: &[Vec<f64>]| -> f64 {
+        let mut trace = 0.0;
+        for k in 0..q {
+            for m in 0..q {
+                trace += x[k][m] * y[m][k];
+            }
+        }
+        trace
+    };
+    let half_logdet_gradient: Vec<f64> = d_h.iter().map(|dh| 0.5 * trace_of(&sigma, dh)).collect();
+    let half_logdet_hessian: Option<Vec<Vec<f64>>> = second.as_ref().map(|second| {
+        let sd: Vec<Vec<Vec<f64>>> = d_h.iter().map(|dh| mat_mul(&sigma, dh)).collect();
+        (0..theta_dim)
+            .map(|a| {
+                (0..theta_dim)
+                    .map(|b| {
+                        0.5 * (trace_of(&sigma, &second.d2_h[a][b]) - trace_of(&sd[a], &sd[b]))
+                    })
+                    .collect()
+            })
+            .collect()
+    });
+
+    // Payload per node: `[dF (P) | d2F (P x P) | dF dF^T (P x P)]`, folded by softmax weight.
+    let tt = theta_dim * theta_dim;
+    let payload_len = if with_hessian {
+        theta_dim + 2 * tt
+    } else {
+        theta_dim
+    };
+    let mut lse = OnlineLogSumExp::new(payload_len);
     let mut nodes = 0usize;
-    let mut payload = vec![0.0; theta_dim];
+    let mut payload = vec![0.0; payload_len];
     for point in grid.points(std::sync::Arc::new(rule.clone())) {
         let eta_k: Vec<f64> = (0..q)
             .map(|i| eta_hat[i] + (0..=i).map(|j| l[i][j] * point.z[j]).sum::<f64>())
@@ -273,15 +411,47 @@ pub fn subject_agq_closure_cached(
                 point.ordinal, point.index, subject.subject.0
             )));
         }
-        for c in 0..theta_dim {
-            // d eta_k / d theta_c = S[:, c] + dL_c z_k
-            let mut total = blocks.theta_gradient[c];
-            for a in 0..q {
-                let moved =
-                    sensitivity[a][c] + (0..=a).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>();
-                total += blocks.eta_gradient[a] * moved;
+        // `moved[c][a] = d eta_k[a] / d theta_c = S[a][c] + (dL_c z_k)[a]`
+        let moved: Vec<Vec<f64>> = (0..theta_dim)
+            .map(|c| {
+                (0..q)
+                    .map(|a| {
+                        sensitivity[a][c] + (0..=a).map(|b| d_l[c][a][b] * point.z[b]).sum::<f64>()
+                    })
+                    .collect()
+            })
+            .collect();
+        let u = &blocks.eta_gradient;
+        let d_f: Vec<f64> = (0..theta_dim)
+            .map(|c| blocks.theta_gradient[c] + (0..q).map(|a| u[a] * moved[c][a]).sum::<f64>())
+            .collect();
+        payload[..theta_dim].copy_from_slice(&d_f);
+        if let (Some(second), Some(d2_l)) = (second.as_ref(), d2_l.as_ref()) {
+            // `h_moved[c] = Q_eta_eta eta_k,c`, reused across every `(a, b)`.
+            let h_moved: Vec<Vec<f64>> = moved
+                .iter()
+                .map(|v| {
+                    (0..q)
+                        .map(|a| (0..q).map(|b| blocks.eta_hessian[a][b] * v[b]).sum())
+                        .collect()
+                })
+                .collect();
+            for a in 0..theta_dim {
+                for b in 0..theta_dim {
+                    let mut value = blocks.theta_hessian[a][b];
+                    for m in 0..q {
+                        value +=
+                            blocks.cross[a][m] * moved[b][m] + blocks.cross[b][m] * moved[a][m];
+                        value += moved[a][m] * h_moved[b][m];
+                        // Q_eta . eta_k,ab with eta_k,ab = d2eta_hat_ab + d2L_ab z_k
+                        let second_move = second.d2_eta_hat[a][b][m]
+                            + (0..=m).map(|j| d2_l[a][b][m][j] * point.z[j]).sum::<f64>();
+                        value += u[m] * second_move;
+                    }
+                    payload[theta_dim + a * theta_dim + b] = value;
+                    payload[theta_dim + tt + a * theta_dim + b] = d_f[a] * d_f[b];
+                }
             }
-            payload[c] = total;
         }
         lse.push(
             point.ln_weight + point.x_norm_sq - blocks.conditional_nll,
@@ -293,22 +463,47 @@ pub fn subject_agq_closure_cached(
     let gradient: Vec<f64> = (0..theta_dim)
         .map(|c| half_logdet_gradient[c] + weighted[c])
         .collect();
+    let hessian = half_logdet_hessian.map(|half| {
+        let mut out = vec![vec![0.0; theta_dim]; theta_dim];
+        for a in 0..theta_dim {
+            for b in 0..theta_dim {
+                let mean_d2f = weighted[theta_dim + a * theta_dim + b];
+                let mean_outer = weighted[theta_dim + tt + a * theta_dim + b];
+                let covariance = mean_outer - weighted[a] * weighted[b];
+                out[a][b] = half[a][b] + mean_d2f - covariance;
+            }
+        }
+        // Symmetrize against rounding (the exact curvature is symmetric by Clairaut).
+        for a in 0..theta_dim {
+            for b in (a + 1)..theta_dim {
+                let mean = 0.5 * (out[a][b] + out[b][a]);
+                out[a][b] = mean;
+                out[b][a] = mean;
+            }
+        }
+        out
+    });
     Ok(SubjectAgqClosure {
         eta_hat,
         marginal_nll: half_logdet
             - 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln()
             - lse.log_sum_exp(),
         gradient,
+        hessian,
         eta_theta_sensitivity: base.eta_theta_sensitivity,
         converged: base.converged,
         nodes,
     })
 }
 
-/// The population gradient of the adaptive Gauss-Hermite objective, with the declaration of the
-/// approximation it differentiates and the subjects whose mode did not converge or which failed.
+/// The population gradient (and, on request, observed curvature) of the adaptive Gauss-Hermite
+/// objective, with the declaration of the approximation it differentiates and the subjects whose
+/// mode did not converge or which failed.
 pub struct PopulationAgqGradient {
     pub gradient: PopulationGradientDecomposition,
+    /// The exact realized-data observed negative Hessian of the same finite-`n` objective, named
+    /// `PopulationAgqNllObservedHessian { nodes_per_dimension }`; never reported as Laplace.
+    pub hessian: Option<InformationDecomposition>,
     /// The objective value this gradient differentiates (`sum_i marginal_nll_i`).
     pub objective: f64,
     pub declaration: MarginalApproximationDeclaration,
@@ -328,7 +523,30 @@ pub fn population_agq_nll_gradient_cached(
     nodes_per_dimension: usize,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationAgqGradient> {
-    const ENTRY: &str = "population_agq_nll_gradient_cached";
+    population_agq_nll_closure_cached(model, population, policy, nodes_per_dimension, cache, false)
+}
+
+/// [`population_agq_nll_gradient_cached`] plus the exact observed negative Hessian of the same
+/// finite-`n` objective (differentiated through the adaptive node map to second order).
+pub fn population_agq_nll_observed_hessian_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes_per_dimension: usize,
+    cache: Option<&SubjectModeCache>,
+) -> Result<PopulationAgqGradient> {
+    population_agq_nll_closure_cached(model, population, policy, nodes_per_dimension, cache, true)
+}
+
+fn population_agq_nll_closure_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes_per_dimension: usize,
+    cache: Option<&SubjectModeCache>,
+    with_hessian: bool,
+) -> Result<PopulationAgqGradient> {
+    const ENTRY: &str = "population_agq_nll_closure_cached";
     reject_adaptive_quadrature_scope(model, policy, ENTRY)?;
     reject_omega_cell_reads(model, ENTRY)?;
     let grid = QuadratureGrid::plan(
@@ -364,6 +582,7 @@ pub fn population_agq_nll_gradient_cached(
                         &grid,
                         &rule,
                         cache,
+                        with_hessian,
                     ),
                 )
             })
@@ -390,7 +609,7 @@ pub fn population_agq_nll_gradient_cached(
             Err(error) if policy.capture_subject_failures => failures.push((id, error)),
             Err(error) => {
                 return Err(MantraError::Numerical(format!(
-                    "subject {} failed during the adaptive Gauss-Hermite gradient: {error}",
+                    "subject {} failed during the adaptive Gauss-Hermite closure: {error}",
                     id.0
                 )))
             }
@@ -398,7 +617,7 @@ pub fn population_agq_nll_gradient_cached(
     }
     if successes.is_empty() {
         return Err(all_subjects_failed_error(
-            "adaptive Gauss-Hermite gradient",
+            "adaptive Gauss-Hermite closure",
             total,
             failures,
         ));
@@ -406,8 +625,11 @@ pub fn population_agq_nll_gradient_cached(
     declaration.failed_subjects = failures.iter().map(|(id, _)| id.0.clone()).collect();
 
     let mut values = vec![0.0; theta_dim];
+    let mut hessian_values = zero_matrix(theta_dim);
     let mut objective = 0.0;
     let mut subjects = Vec::with_capacity(successes.len());
+    let mut hessian_subjects = Vec::new();
+    let mut record_contributions = Vec::new();
     let mut sensitivities = BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
     for (id, closure) in successes {
@@ -418,45 +640,94 @@ pub fn population_agq_nll_gradient_cached(
         if !closure.converged {
             unconverged_subjects.push(id.clone());
         }
+        if let Some(hessian) = &closure.hessian {
+            add_matrix(&mut hessian_values, hessian);
+            hessian_subjects.push(SubjectInformationContribution {
+                subject: id.clone(),
+                values: hessian.clone(),
+                damping: 0.0,
+            });
+            if let Some(subject) = population.subjects.iter().find(|s| s.subject == id) {
+                record_contributions.extend(subject_only_record_contributions(
+                    subject,
+                    theta_dim,
+                    "the adaptive Gauss-Hermite closure stops at subject granularity; record-level attribution is not defined for a profiled, node-summed objective",
+                ));
+            }
+        }
         subjects.push(SubjectGradientContribution {
             subject: id.clone(),
             values: closure.gradient,
         });
         sensitivities.insert(id, closure.eta_theta_sensitivity);
     }
+    let chart =
+        "log-positive (fixed effects, residual parameters); log-cholesky (Omega)".to_string();
+    let treatment = format!(
+        "AdaptiveGaussHermiteContinuous, {} nodes per dimension over {} random effect(s) \
+         ({} nodes per subject), centred at the conditional mode and scaled by the exact \
+         undamped conditional Hessian; differentiates the same finite-n objective, including the \
+         response of every node to the conditional mode and to the Hessian's Cholesky scale \
+         (issue #252) - no finite differencing and no frozen nodes",
+        declaration.nodes_per_dimension,
+        declaration.random_effect_dimension,
+        declaration.nodes_per_subject
+    );
+    let censoring_treatment = "BLQ/M3 likelihood contribution included via the declared \
+        conditional likelihood at every node; not separately decomposed by record"
+        .to_string();
+    let missing_treatment =
+        "excluded from the likelihood at every node; not separately decomposed by record"
+            .to_string();
+    let hessian = if with_hessian {
+        let nodes = std::num::NonZeroUsize::new(declaration.nodes_per_dimension)
+            .expect("a planned grid has at least one node per dimension");
+        let status = factorization_status(&hessian_values);
+        Some(InformationDecomposition {
+            information: InformationMatrix {
+                kind: InformationKind::PopulationAgqNllObservedHessian {
+                    nodes_per_dimension: nodes,
+                },
+                parameters: names.clone(),
+                chart: chart.clone(),
+                expectation: "none - exact total second derivative (observed curvature) of the \
+                    adaptive Gauss-Hermite population objective at the realized data and current \
+                    theta; not an expected information, score outer product or Riemannian metric"
+                    .to_string(),
+                random_effect_treatment: treatment.clone(),
+                observation_model: crate::observation_model_label(model),
+                censoring_treatment: censoring_treatment.clone(),
+                missing_treatment: missing_treatment.clone(),
+                regularization: 0.0,
+                factorization_status: status,
+                values: hessian_values,
+            },
+            subjects: hessian_subjects,
+            records: record_contributions,
+            failed_subjects: failures.iter().map(|(id, _)| id.clone()).collect(),
+        })
+    } else {
+        None
+    };
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationAgqNllGradient,
             parameters: names,
-            chart: "log-positive (fixed effects, residual parameters); log-cholesky (Omega)"
-                .to_string(),
+            chart,
             expectation: "none - exact total derivative of the adaptive Gauss-Hermite population \
                 objective at the realized data and current theta"
                 .to_string(),
-            random_effect_treatment: format!(
-                "AdaptiveGaussHermiteContinuous, {} nodes per dimension over {} random effect(s) \
-                 ({} nodes per subject), centred at the conditional mode and scaled by the exact \
-                 undamped conditional Hessian; the gradient differentiates the same finite-n \
-                 objective, including the response of every node to the conditional mode and to \
-                 the Hessian's Cholesky scale (issue #252) - no finite differencing and no frozen \
-                 nodes",
-                declaration.nodes_per_dimension,
-                declaration.random_effect_dimension,
-                declaration.nodes_per_subject
-            ),
+            random_effect_treatment: treatment,
             observation_model: crate::observation_model_label(model),
-            censoring_treatment: "BLQ/M3 likelihood contribution included via the declared \
-                conditional likelihood at every node; not separately decomposed by record"
-                .to_string(),
-            missing_treatment:
-                "excluded from the likelihood at every node; not separately decomposed by record"
-                    .to_string(),
+            censoring_treatment,
+            missing_treatment,
             values,
         },
         subjects,
     };
     Ok(PopulationAgqGradient {
         gradient,
+        hessian,
         objective,
         declaration,
         sensitivities,

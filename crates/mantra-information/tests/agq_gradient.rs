@@ -12,6 +12,8 @@
 //! The non-Gaussian cases are the ones that discriminate: on an exactly Gaussian posterior the
 //! node-motion terms vanish and a frozen-node mutant would pass.
 
+#![allow(clippy::needless_range_loop)]
+
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
@@ -522,4 +524,250 @@ fn censored_and_missing_records_keep_their_states_at_every_node() {
         (with_value - without_value).abs() > 1e-3,
         "{with_value} vs {without_value}"
     );
+}
+
+// ---- stage 3: the exact observed negative Hessian of the same finite-n objective ---------------
+
+use mantra_information::{
+    information_decomposition, population_agq_nll_observed_hessian_cached, InformationKind,
+};
+
+fn agq_hessian(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    nodes: usize,
+) -> Vec<Vec<f64>> {
+    population_agq_nll_observed_hessian_cached(plan, population, &policy(), nodes, None)
+        .unwrap()
+        .hessian
+        .unwrap()
+        .information
+        .values
+}
+
+fn agq_gradient_at(
+    base: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    theta: &[f64],
+    nodes: usize,
+) -> Vec<f64> {
+    population_agq_nll_gradient_cached(&plan_at(base, theta), population, &policy(), nodes, None)
+        .unwrap()
+        .gradient
+        .gradient
+        .values
+}
+
+/// Central differences of the analytic AGQ gradient (itself validated against finite differences
+/// of the objective above): `H[i][j] ~ (g_i(theta + h e_j) - g_i(theta - h e_j)) / 2h`.
+fn fd_hessian_of_gradient(
+    base: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    nodes: usize,
+    h: f64,
+) -> Vec<Vec<f64>> {
+    let theta = theta_of(base);
+    let dim = theta.len();
+    let mut out = vec![vec![0.0; dim]; dim];
+    for j in 0..dim {
+        let mut plus = theta.clone();
+        plus[j] += h;
+        let mut minus = theta.clone();
+        minus[j] -= h;
+        let (gp, gm) = (
+            agq_gradient_at(base, population, &plus, nodes),
+            agq_gradient_at(base, population, &minus, nodes),
+        );
+        for i in 0..dim {
+            out[i][j] = (gp[i] - gm[i]) / (2.0 * h);
+        }
+    }
+    out
+}
+
+fn assert_matrix_matches(analytic: &[Vec<f64>], fd: &[Vec<f64>], tolerance: f64, label: &str) {
+    for i in 0..analytic.len() {
+        for j in 0..analytic.len() {
+            // Compare against the larger of the entry and the row/column scale so a genuinely
+            // near-zero entry is not held to a relative tolerance of itself.
+            let scale = fd[i][j]
+                .abs()
+                .max(fd[j][j].abs().sqrt() * fd[i][i].abs().sqrt())
+                .max(1.0);
+            assert!(
+                (analytic[i][j] - fd[i][j]).abs() <= tolerance * scale,
+                "{label}: hessian[{i}][{j}] analytic {} vs finite difference {}",
+                analytic[i][j],
+                fd[i][j]
+            );
+        }
+    }
+}
+
+#[test]
+fn one_node_hessian_reproduces_the_laplace_observed_hessian() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let agq = agq_hessian(&plan, &population, 1);
+    let (_, laplace) = population_laplace_nll_implicit_function_theorem_closure_cached(
+        &plan,
+        &population,
+        &policy(),
+        None,
+    )
+    .unwrap();
+    for i in 0..agq.len() {
+        for j in 0..agq.len() {
+            let l = laplace.information.values[i][j];
+            assert!(
+                (agq[i][j] - l).abs() <= 1e-7 * l.abs().max(1.0),
+                "n=1 hessian[{i}][{j}]: {} vs Laplace closure {l}",
+                agq[i][j]
+            );
+        }
+    }
+}
+
+#[test]
+fn hessian_matches_finite_differences_of_the_gradient_at_every_node_count() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    for nodes in [3usize, 5, 7] {
+        let analytic = agq_hessian(&plan, &population, nodes);
+        let fd = fd_hessian_of_gradient(&plan, &population, nodes, 1e-4);
+        assert_matrix_matches(&analytic, &fd, 5e-5, &format!("n={nodes}"));
+        for i in 0..analytic.len() {
+            for j in 0..i {
+                assert_eq!(
+                    analytic[i][j].to_bits(),
+                    analytic[j][i].to_bits(),
+                    "symmetric"
+                );
+            }
+        }
+    }
+}
+
+/// An independent second check that does not go through the analytic gradient at all: the second
+/// central difference of the objective on a few entries (looser, as second differences of a
+/// solved-mode objective carry the mode search's noise).
+#[test]
+fn hessian_matches_second_differences_of_the_objective() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let nodes = 5;
+    let analytic = agq_hessian(&plan, &population, nodes);
+    let theta = theta_of(&plan);
+    let value = |t: &[f64]| objective(&plan_at(&plan, t), &population, nodes);
+    let h = 2e-3;
+    let dim = theta.len();
+    // A fixed effect, a residual scale and an Omega coordinate, diagonal and crossed.
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    for &(i, j) in &[
+        (0, 0),
+        (0, 1),
+        (p, p),
+        (0, p),
+        (p + r, p + r),
+        (0, p + r),
+        (p + r, p + r + 1),
+    ] {
+        assert!(i < dim && j < dim);
+        let at = |di: f64, dj: f64| {
+            let mut t = theta.clone();
+            t[i] += di;
+            t[j] += dj;
+            value(&t)
+        };
+        let fd = if i == j {
+            (at(h, 0.0) - 2.0 * at(0.0, 0.0) + at(-h, 0.0)) / (h * h)
+        } else {
+            (at(h, h) - at(h, -h) - at(-h, h) + at(-h, -h)) / (4.0 * h * h)
+        };
+        assert!(
+            (analytic[i][j] - fd).abs() <= 2e-3 * fd.abs().max(1.0),
+            "second difference [{i}][{j}]: analytic {} vs {fd}",
+            analytic[i][j]
+        );
+    }
+}
+
+#[test]
+fn generic_ode_hessian_matches_finite_differences_of_the_gradient() {
+    let plan = ode_plan();
+    let population = ode_population();
+    let analytic = agq_hessian(&plan, &population, 5);
+    let fd = fd_hessian_of_gradient(&plan, &population, 5, 2e-4);
+    assert_matrix_matches(&analytic, &fd, 2e-3, "generic_ode n=5");
+}
+
+#[test]
+fn the_dispatcher_names_the_kind_with_its_node_count() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let kind = InformationKind::PopulationAgqNllObservedHessian {
+        nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
+    };
+    let decomposition =
+        information_decomposition(kind, &plan, &population, &policy(), 1e-4).unwrap();
+    assert_eq!(decomposition.information.kind, kind);
+    assert!(decomposition
+        .information
+        .random_effect_treatment
+        .contains("5 nodes per dimension"));
+    assert_eq!(
+        decomposition.information.values,
+        agq_hessian(&plan, &population, 5)
+    );
+    assert_ne!(
+        kind,
+        InformationKind::PopulationLaplaceNllObservedHessian,
+        "an AGQ curvature is never the Laplace one"
+    );
+    let json = serde_json::to_string(&kind).unwrap();
+    assert!(
+        json.contains("population_agq_nll_observed_hessian") && json.contains('5'),
+        "{json}"
+    );
+}
+
+#[test]
+fn hessian_is_bitwise_identical_across_thread_counts() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let run = |threads: usize| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..policy()
+        };
+        population_agq_nll_observed_hessian_cached(&plan, &population, &policy, 5, None)
+            .unwrap()
+            .hessian
+            .unwrap()
+            .information
+            .values
+    };
+    let one = run(1);
+    for threads in [2, 4] {
+        let other = run(threads);
+        for (a, b) in one.iter().flatten().zip(other.iter().flatten()) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+    }
+}
+
+#[test]
+fn adaptive_curvature_phase_has_no_agq_analogue() {
+    let plan = two_effect_plan();
+    let population = two_effect_population();
+    let excluded = RuntimePolicy {
+        logdet_hessian: mantra_model::LogDetHessianModel::Excluded,
+        ..policy()
+    };
+    let error = population_agq_nll_observed_hessian_cached(&plan, &population, &excluded, 3, None)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("exact by definition"), "{error}");
 }

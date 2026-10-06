@@ -1676,71 +1676,14 @@ fn laplace_closure_without_omega_reads(
 
     let mut total_hessian = base.hessian.clone();
     if exact_logdet_hessian {
-        // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
-        // identity once more (see this function's own doc comment for the term-by-term derivation).
-        let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
-        for a in 0..theta_dim {
-            for b in 0..=a {
-                let mut rhs = vec![0.0; q];
-                for k in 0..q {
-                    // T1: direct 1-eta + 2-theta term.
-                    let t1 = if !is_omega(a) && !is_omega(b) {
-                        higher.d3[[eta_pos(k), free_positions[a], free_positions[b]]]
-                    } else if is_omega(a) && is_omega(b) {
-                        let co_a = a - free_len;
-                        let co_b = b - free_len;
-                        let mut value = 0.0;
-                        for l in 0..q {
-                            value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
-                        }
-                        value
-                    } else {
-                        0.0
-                    };
-                    // T2: 2-eta + theta_a term, contracted over n with S[n][b].
-                    let t2: f64 = (0..q)
-                        .map(|nn| {
-                            let raw = if !is_omega(a) {
-                                higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
-                            } else {
-                                let co_a = a - free_len;
-                                precomputed.d1_omega_inv[co_a][k][nn]
-                            };
-                            raw * base.eta_theta_sensitivity[nn][b]
-                        })
-                        .sum();
-                    // T3: 2-eta + theta_b term, contracted over m with S[m][a].
-                    let t3: f64 = (0..q)
-                        .map(|mm| {
-                            let raw = if !is_omega(b) {
-                                higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
-                            } else {
-                                let co_b = b - free_len;
-                                precomputed.d1_omega_inv[co_b][k][mm]
-                            };
-                            raw * base.eta_theta_sensitivity[mm][a]
-                        })
-                        .sum();
-                    // T4: 3-eta term (always data-only: the eta-prior's 3rd eta-derivative is zero).
-                    let t4: f64 = (0..q)
-                        .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
-                        .map(|(mm, nn)| {
-                            higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
-                                * base.eta_theta_sensitivity[mm][a]
-                                * base.eta_theta_sensitivity[nn][b]
-                        })
-                        .sum();
-                    rhs[k] = t1 + t2 + t3 + t4;
-                }
-                let solved = solve_cholesky(h_lower, &rhs)?;
-                for (k, value) in solved.into_iter().enumerate() {
-                    d2_eta_hat[a][b][k] = -value;
-                }
-                if a != b {
-                    d2_eta_hat[b][a] = d2_eta_hat[a][b].clone();
-                }
-            }
-        }
+        let second = mode_second_order(
+            model,
+            &higher,
+            precomputed,
+            &eta_hat,
+            &base.eta_theta_sensitivity,
+            h_lower,
+        )?;
 
         // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
         // rather than solving 2 * theta_dim^2 times inside the nested loop.
@@ -1760,58 +1703,7 @@ fn laplace_closure_without_omega_reads(
         // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
         for a in 0..theta_dim {
             for b in 0..=a {
-                let mut d2_g = vec![vec![0.0; q]; q];
-                for k in 0..q {
-                    for l in 0..q {
-                        let direct2 = if !is_omega(a) && !is_omega(b) {
-                            higher.d4
-                                [[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
-                        } else if is_omega(a) && is_omega(b) {
-                            let co_a = a - free_len;
-                            let co_b = b - free_len;
-                            precomputed.d2_omega_inv[co_a][co_b][k][l]
-                        } else {
-                            0.0
-                        };
-                        let term2: f64 = if !is_omega(a) {
-                            (0..q)
-                                .map(|nn| {
-                                    higher.d4
-                                        [[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
-                                        * base.eta_theta_sensitivity[nn][b]
-                                })
-                                .sum()
-                        } else {
-                            0.0
-                        };
-                        let term3: f64 = if !is_omega(b) {
-                            (0..q)
-                                .map(|mm| {
-                                    higher.d4
-                                        [[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
-                                        * base.eta_theta_sensitivity[mm][a]
-                                })
-                                .sum()
-                        } else {
-                            0.0
-                        };
-                        let term4: f64 = (0..q)
-                            .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
-                            .map(|(mm, nn)| {
-                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
-                                    * base.eta_theta_sensitivity[mm][a]
-                                    * base.eta_theta_sensitivity[nn][b]
-                            })
-                            .sum();
-                        let term5: f64 = (0..q)
-                            .map(|mm| {
-                                higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]]
-                                    * d2_eta_hat[a][b][mm]
-                            })
-                            .sum();
-                        d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
-                    }
-                }
+                let d2_g = &second.d2_h[a][b];
                 let mut trace_xbxa = 0.0;
                 for k in 0..q {
                     for l in 0..q {
@@ -1852,6 +1744,164 @@ fn laplace_closure_without_omega_reads(
         eta_theta_sensitivity: base.eta_theta_sensitivity,
         eta_hessian_damping: base.eta_hessian_damping,
     })
+}
+
+/// Second-order mode quantities shared by every exact observed-curvature closure built on the
+/// single-level conditional objective (the `LaplaceContinuous` Hessian and the adaptive
+/// Gauss-Hermite Hessian, issue #252): the mode's second derivative `d2_eta_hat[a][b]` (a
+/// `q`-vector) and the total second derivative of the conditional Hessian
+/// `d2_h[a][b] = d^2 H / d theta_a d theta_b` (a `q x q` matrix, through the implicit
+/// `eta_hat(theta)` path), both symmetric in `(a, b)`. Needs the Hessian-graded fourth-order jet
+/// at the mode and the first-order mode sensitivity `sensitivity` (`q x theta_dim`).
+pub(crate) struct ModeSecondOrder {
+    pub d2_eta_hat: Vec<Vec<Vec<f64>>>,
+    pub d2_h: Vec<Vec<Vec<Vec<f64>>>>,
+}
+
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn mode_second_order(
+    model: &ExecutableModelPlan,
+    higher: &HigherOrderDual,
+    precomputed: &OmegaPrecomputedDerivatives,
+    eta_hat: &[f64],
+    sensitivity: &[Vec<f64>],
+    h_lower: &[Vec<f64>],
+) -> Result<ModeSecondOrder> {
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
+    let q = eta_hat.len();
+    let theta_dim = free_len + precomputed.m;
+    let eta_pos = |k: usize| p_full + r_full + k;
+    let is_omega = |c: usize| c >= free_len;
+
+    // `d²(eta_hat)/d(theta_a)/d(theta_b)`, solved by differentiating the implicit-function-theorem
+    // identity once more (see `subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`'s
+    // own doc comment for the term-by-term derivation).
+    let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
+    for a in 0..theta_dim {
+        for b in 0..=a {
+            let mut rhs = vec![0.0; q];
+            for k in 0..q {
+                // T1: direct 1-eta + 2-theta term.
+                let t1 = if !is_omega(a) && !is_omega(b) {
+                    higher.d3[[eta_pos(k), free_positions[a], free_positions[b]]]
+                } else if is_omega(a) && is_omega(b) {
+                    let co_a = a - free_len;
+                    let co_b = b - free_len;
+                    let mut value = 0.0;
+                    for l in 0..q {
+                        value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
+                    }
+                    value
+                } else {
+                    0.0
+                };
+                // T2: 2-eta + theta_a term, contracted over n with S[n][b].
+                let t2: f64 = (0..q)
+                    .map(|nn| {
+                        let raw = if !is_omega(a) {
+                            higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
+                        } else {
+                            let co_a = a - free_len;
+                            precomputed.d1_omega_inv[co_a][k][nn]
+                        };
+                        raw * sensitivity[nn][b]
+                    })
+                    .sum();
+                // T3: 2-eta + theta_b term, contracted over m with S[m][a].
+                let t3: f64 = (0..q)
+                    .map(|mm| {
+                        let raw = if !is_omega(b) {
+                            higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
+                        } else {
+                            let co_b = b - free_len;
+                            precomputed.d1_omega_inv[co_b][k][mm]
+                        };
+                        raw * sensitivity[mm][a]
+                    })
+                    .sum();
+                // T4: 3-eta term (always data-only: the eta-prior's 3rd eta-derivative is zero).
+                let t4: f64 = (0..q)
+                    .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
+                    .map(|(mm, nn)| {
+                        higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
+                            * sensitivity[mm][a]
+                            * sensitivity[nn][b]
+                    })
+                    .sum();
+                rhs[k] = t1 + t2 + t3 + t4;
+            }
+            let solved = solve_cholesky(h_lower, &rhs)?;
+            for (k, value) in solved.into_iter().enumerate() {
+                d2_eta_hat[a][b][k] = -value;
+            }
+            if a != b {
+                d2_eta_hat[b][a] = d2_eta_hat[a][b].clone();
+            }
+        }
+    }
+
+    // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
+    let mut d2_h = vec![vec![vec![vec![0.0; q]; q]; theta_dim]; theta_dim];
+    for a in 0..theta_dim {
+        for b in 0..=a {
+            let mut d2_g = vec![vec![0.0; q]; q];
+            for k in 0..q {
+                for l in 0..q {
+                    let direct2 = if !is_omega(a) && !is_omega(b) {
+                        higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
+                    } else if is_omega(a) && is_omega(b) {
+                        let co_a = a - free_len;
+                        let co_b = b - free_len;
+                        precomputed.d2_omega_inv[co_a][co_b][k][l]
+                    } else {
+                        0.0
+                    };
+                    let term2: f64 = if !is_omega(a) {
+                        (0..q)
+                            .map(|nn| {
+                                higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
+                                    * sensitivity[nn][b]
+                            })
+                            .sum()
+                    } else {
+                        0.0
+                    };
+                    let term3: f64 = if !is_omega(b) {
+                        (0..q)
+                            .map(|mm| {
+                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
+                                    * sensitivity[mm][a]
+                            })
+                            .sum()
+                    } else {
+                        0.0
+                    };
+                    let term4: f64 = (0..q)
+                        .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
+                        .map(|(mm, nn)| {
+                            higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
+                                * sensitivity[mm][a]
+                                * sensitivity[nn][b]
+                        })
+                        .sum();
+                    let term5: f64 = (0..q)
+                        .map(|mm| {
+                            higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * d2_eta_hat[a][b][mm]
+                        })
+                        .sum();
+                    d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
+                }
+            }
+            if a != b {
+                d2_h[b][a] = d2_g.clone();
+            }
+            d2_h[a][b] = d2_g;
+        }
+    }
+    Ok(ModeSecondOrder { d2_eta_hat, d2_h })
 }
 
 pub fn subject_laplace_implicit_function_theorem_closure(

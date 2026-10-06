@@ -465,8 +465,14 @@ fn trace(matrix: &[Vec<f64>]) -> f64 {
 
 /// Mirrors `InformationKind`'s `#[serde(rename_all = "snake_case")]` mapping so provenance
 /// can report which operator actually produced this report instead of a stale constant.
-fn information_kind_label(kind: InformationKind) -> &'static str {
-    match kind {
+fn information_kind_label(kind: InformationKind) -> String {
+    if let InformationKind::PopulationAgqNllObservedHessian {
+        nodes_per_dimension,
+    } = kind
+    {
+        return format!("population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes");
+    }
+    let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
         InformationKind::PopulationObservedHessian => "population_observed_hessian",
@@ -496,7 +502,9 @@ fn information_kind_label(kind: InformationKind) -> &'static str {
         InformationKind::VarianceComponentExpectedInformationLogCholesky => {
             "variance_component_expected_information_log_cholesky"
         }
-    }
+        InformationKind::PopulationAgqNllObservedHessian { .. } => unreachable!("handled above"),
+    };
+    label.to_string()
 }
 
 fn projection(
@@ -714,6 +722,14 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
         | PopulationMixtureLaplaceNllObservedHessian => Ok(GeometryChart::Theta),
         OmegaExpectedInformationLogCholesky => Ok(GeometryChart::OmegaLogCholesky),
         ResidualExpectedInformationLogPositive => Ok(GeometryChart::ResidualLogPositive),
+        PopulationAgqNllObservedHessian { .. } => Err(MantraError::Unsupported(
+            "analyze_geometry does not yet consume PopulationAgqNllObservedHessian: its probes, \
+             contribution reports and objective comparisons evaluate LaplaceContinuous, so \
+             accepting an adaptive Gauss-Hermite kind here would silently mix two objectives \
+             (issue #252, stage 4 decides between consuming the selected objective consistently \
+             and this explicit rejection)"
+                .into(),
+        )),
         VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(
             "analyze_geometry does not support VarianceComponentExpectedInformationLogCholesky \
              (its own chart is the occasion/group variance-component coordinates, not one this \
@@ -1879,7 +1895,7 @@ pub fn analyze_geometry(
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
             objective: Some("LaplaceContinuous".into()),
-            information_kind: Some(information_kind_label(information.kind).into()),
+            information_kind: Some(information_kind_label(information.kind)),
             coordinate_chart: information.chart.clone(),
             deterministic: policy.deterministic,
         },

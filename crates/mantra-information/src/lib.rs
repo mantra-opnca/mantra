@@ -4,8 +4,8 @@
 
 mod agq_closure;
 pub use agq_closure::{
-    population_agq_nll_gradient_cached, subject_agq_closure_cached, PopulationAgqGradient,
-    SubjectAgqClosure,
+    population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
+    subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
 mod omega_cell_fold;
 mod third_order_jet_memo;
@@ -176,6 +176,15 @@ fn subject_sensitivities(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InformationKind {
+    /// Exact realized-data observed negative Hessian of the adaptive Gauss-Hermite population
+    /// objective (issue #252): the second derivative of the same finite-`n` tensor-grid
+    /// approximation the value path evaluates, through the conditional mode, the Hessian scale
+    /// and every node. Named by its node count so a curvature is never confused with the
+    /// `PopulationLaplaceNllObservedHessian` (the `n = 1` case of the same operator), with an
+    /// expected information, a score outer product or a Riemannian metric.
+    PopulationAgqNllObservedHessian {
+        nodes_per_dimension: std::num::NonZeroUsize,
+    },
     IndividualExpectedFimAtEtaZero,
     ConditionalGaussNewton,
     PopulationObservedHessian,
@@ -2546,6 +2555,26 @@ pub fn information_decomposition(
                 )?
                 .1,
             )
+        }
+        InformationKind::PopulationAgqNllObservedHessian {
+            nodes_per_dimension,
+        } => {
+            // Exact (no finite-difference step involved); `step` only keeps the dispatcher's
+            // uniform signature. The node count is part of the kind, so the curvature it returns
+            // is always the one of the approximation it names (issue #252).
+            population_agq_nll_observed_hessian_cached(
+                model,
+                population,
+                policy,
+                nodes_per_dimension.get(),
+                None,
+            )?
+            .hessian
+            .ok_or_else(|| {
+                mantra_types::MantraError::Numerical(
+                    "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                )
+            })
         }
         InformationKind::MonteCarloExpectedFim => {
             let res = monte_carlo_expected_fim(

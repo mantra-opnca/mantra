@@ -849,6 +849,29 @@
           "type": "string"
         },
         {
+          "additionalProperties": false,
+          "description": "Exact realized-data observed negative Hessian of the adaptive Gauss-Hermite population\nobjective (issue #252): the second derivative of the same finite-`n` tensor-grid\napproximation the value path evaluates, through the conditional mode, the Hessian scale\nand every node. Named by its node count so a curvature is never confused with the\n`PopulationLaplaceNllObservedHessian` (the `n = 1` case of the same operator), with an\nexpected information, a score outer product or a Riemannian metric.",
+          "properties": {
+            "population_agq_nll_observed_hessian": {
+              "properties": {
+                "nodes_per_dimension": {
+                  "format": "uint",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes_per_dimension"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "population_agq_nll_observed_hessian"
+          ],
+          "type": "object"
+        },
+        {
           "const": "population_conditional_nll_observed_hessian",
           "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
           "type": "string"
