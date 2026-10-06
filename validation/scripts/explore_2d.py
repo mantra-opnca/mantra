@@ -62,7 +62,7 @@ def run(req):
     bundle, out = TMP / f"{req.stem}.bundle", TMP / f"{req.stem}.report.json"
     mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", req, "--bundle", bundle, "--output", out)
     mantra("verify-bundle", bundle)
-    return json.loads(out.read_text()), [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    return json.loads(out.read_text()), [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 
 
 prof_rep, prof = run(request("profiled", "two_axis_profile.request.json"))

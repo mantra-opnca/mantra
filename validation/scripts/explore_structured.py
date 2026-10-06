@@ -81,7 +81,7 @@ def explore(nuisance, points, summaries):
     mantra("explore", model, events_path, path, "--output", out, "--bundle", TMP / f"bundle-{nuisance['kind']}",
            "--overwrite")
     report = json.loads(out.read_text())
-    table = [json.loads(l) for l in (TMP / f"bundle-{nuisance['kind']}" / "points.ndjson").read_text().splitlines()]
+    table = [json.loads(l) for l in (TMP / f"bundle-{nuisance['kind']}" / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     return report, table
 
 

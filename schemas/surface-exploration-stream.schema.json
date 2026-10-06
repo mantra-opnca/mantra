@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
+    "MarginalApproximation": {
+      "description": "How the subject-level marginal integral of the population objective is approximated.",
+      "oneOf": [
+        {
+          "description": "The one-node Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` (default).",
+          "properties": {
+            "kind": {
+              "const": "laplace_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
+          "properties": {
+            "grid_factor": {
+              "$ref": "#/$defs/GridFactor",
+              "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
+            },
+            "kind": {
+              "const": "adaptive_gauss_hermite_continuous",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StreamHeader": {
+      "additionalProperties": false,
+      "description": "What a point stream was produced under, written as its first line (`{\"stream_header\": ...}`).\n\nA resumed stream is only meaningful beside the points it was scored with: the same request, the\nsame objective (`marginal_approximation`, node count and grid factor) and the same anchor. The\nheader records each so `--resume` can refuse a stream from a different one, naming both sides,\nrather than splice points scored under different objectives into one surface.",
+      "properties": {
+        "anchor_coordinates": {
+          "description": "The anchor's chart coordinates: held nuisance coordinates take their values from here.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "anchor_kind": {
+          "type": "string"
+        },
+        "marginal_approximation": {
+          "$ref": "#/$defs/MarginalApproximation",
+          "description": "The objective declaration the nll evaluand scores, resolved (`n = 1` is\n`LaplaceContinuous`)."
+        },
+        "request_sha256": {
+          "description": "SHA-256 of the *parsed* request re-serialised canonically, so reformatting the request file\ndoes not matter but any change to its content does.",
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_sha256",
+        "marginal_approximation",
+        "anchor_kind",
+        "anchor_coordinates"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.surface-exploration-stream/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One NDJSON line carrying the header, so it is distinguishable from a point row.",
+  "properties": {
+    "stream_header": {
+      "$ref": "#/$defs/StreamHeader"
+    }
+  },
+  "required": [
+    "stream_header"
+  ],
+  "title": "MANTRA surface-exploration point-stream header line (first NDJSON line, issue #266)",
+  "type": "object"
+}

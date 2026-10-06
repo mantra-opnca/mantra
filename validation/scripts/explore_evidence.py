@@ -50,11 +50,11 @@ bundle = TMP / "cl_profile.bundle"
 mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", FIX / "cl_profile.request.json",
        "--bundle", bundle, "--overwrite", "--output", REP / "cl_profile.report.json")
 mantra("verify-bundle", bundle)
-profile_pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+profile_pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 bundle_h = TMP / "cl_held.bundle"
 mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", FIX / "cl_held.request.json",
        "--bundle", bundle_h, "--overwrite", "--output", REP / "cl_held.report.json")
-held_pts = [json.loads(l) for l in (bundle_h / "points.ndjson").read_text().splitlines()]
+held_pts = [json.loads(l) for l in (bundle_h / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 
 # Independent cross-check: hold CL (issue #199) at the grid value and fit everything else.
 model = json.loads((FIX / "simple.model.json").read_text())
@@ -116,7 +116,7 @@ mat = explore("cl_materialized.request.json", "cl_materialized.report.json")
 mat_bundle = TMP / "cl_mat.bundle"
 mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", mat_path,
        "--bundle", mat_bundle, "--overwrite", "--output", REP / "cl_materialized.report.json")
-mat_pts = [json.loads(l) for l in (mat_bundle / "points.ndjson").read_text().splitlines()]
+mat_pts = [json.loads(l) for l in (mat_bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 mat_diff = mat_pts[mat_k]["value"] - profile_pts[mat_k]["value"]
 mat_over = min(m["value"] - p["value"] for m, p in zip(mat_pts, profile_pts))
 assert abs(mat_diff) < 1e-9, f"materialized slice vs profile at its own point: {mat_diff}"

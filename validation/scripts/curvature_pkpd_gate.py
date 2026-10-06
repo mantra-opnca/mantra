@@ -142,7 +142,7 @@ def scenario(tmp, s, ic50):
     bundle = tmp / f"{tag}.bundle"
     run("explore", mpath, epath, rpath, "--bundle", bundle, "--overwrite", "--output", out)
     rep = json.loads(out.read_text())
-    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     pts.sort(key=lambda p: p["axis_values"][0])
     vals = [p["value"] for p in pts]
     mid = vals[len(vals) // 2]

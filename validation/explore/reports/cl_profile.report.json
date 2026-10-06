@@ -130,6 +130,6 @@
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
     "rows": 13,
-    "sha256": "c763ae9682b28267da381c968fcee305701f43cacd6e48742596fcda40bc7496"
+    "sha256": "c999c706334659e23088cc5db1f6d913b81dcb44a7df73bb06346056146f4816"
   }
 }

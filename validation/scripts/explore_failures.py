@@ -57,7 +57,7 @@ for args in (["explore", FIX / "simple.model.json", FIX / "simple.events.json", 
               "--bundle", bundle, "--output", out], ["verify-bundle", bundle]):
     subprocess.run([str(BIN), *map(str, args)], check=True, cwd=ROOT, capture_output=True)
 report = json.loads(out.read_text())
-pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 den = report["denominators"]
 proj = report["summaries"][0]["axes"][0]["cells"]
 

@@ -164,7 +164,7 @@ def run_arm(name, copies, k_reps, half):
                 row[f"{kind}_error"] = proc.stderr.strip()[-200:]
                 continue
             rep_json = json.loads((w / f"{kind}.report.json").read_text())
-            pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+            pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
             if kind == "profiled":
                 d = rep_json["denominators"]
                 row["profile_failed"], row["profile_not_converged"] = d["failed"], d["profile_not_converged"]

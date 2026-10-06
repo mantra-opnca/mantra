@@ -48,7 +48,7 @@ def explore(name, axes, design, summaries, nuisance="held_at_anchor"):
     bundle, out = TMP / f"{name}.bundle", TMP / f"{name}.report.json"
     mantra("explore", MODEL, EVENTS, path, "--bundle", bundle, "--overwrite", "--output", out)
     mantra("verify-bundle", bundle)
-    return json.loads(out.read_text()), [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    return json.loads(out.read_text()), [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 
 
 def axis(c, lo=-0.2, hi=0.2):

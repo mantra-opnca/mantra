@@ -71,7 +71,7 @@ def explore(path, name, fit):
            "--output", out)
     mantra("verify-bundle", bundle)
     report = json.loads(out.read_text())
-    points = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    points = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     return report, points
 
 

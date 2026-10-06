@@ -3,6 +3,7 @@
 //! slice that pretended to be a profile) would fail these comparisons.
 
 use mantra_explore::*;
+use mantra_model::{GridFactor, MarginalApproximation};
 
 // f(x, y, z) = 0.5 [x y z] H [x y z]^T with a strong x-y correlation; z is an uncorrelated nuisance.
 const H: [[f64; 3]; 3] = [[2.0, 1.8, 0.0], [1.8, 2.0, 0.0], [0.0, 0.0, 3.0]];
@@ -236,8 +237,9 @@ fn point_table_hash_matches_the_table_and_requests_are_validated() {
         vec![0.0; 3],
     )
     .unwrap();
-    let table = point_table_ndjson(&out.points).unwrap();
-    assert_eq!(table.lines().count(), out.report.point_table.rows);
+    let table = point_table_ndjson(&out.header, &out.points).unwrap();
+    // The header line, then one row per point.
+    assert_eq!(table.lines().count(), out.report.point_table.rows + 1);
     let mut bad = request(
         NuisanceTreatment::HeldAtAnchor,
         5,
@@ -380,7 +382,7 @@ fn sobol_values_are_bitwise_thread_count_invariant() {
         &quad,
         &ExploreOptions {
             threads: Some(1),
-            resume: vec![],
+            ..Default::default()
         },
     )
     .unwrap();
@@ -389,7 +391,7 @@ fn sobol_values_are_bitwise_thread_count_invariant() {
         &quad,
         &ExploreOptions {
             threads: Some(6),
-            resume: vec![],
+            ..Default::default()
         },
     )
     .unwrap();
@@ -417,6 +419,7 @@ fn sobol_resume_reuses_verified_points_and_rejects_foreign_ones() {
         &ExploreOptions {
             threads: None,
             resume: half,
+            resume_header: Some(full.header.clone()),
         },
     )
     .unwrap();
@@ -439,10 +442,101 @@ fn sobol_resume_reuses_verified_points_and_rejects_foreign_ones() {
         &ExploreOptions {
             threads: None,
             resume: other.points[..4].to_vec(),
+            // The header of the *other* request is refused before any point is looked at.
+            resume_header: Some(other.header.clone()),
+        },
+    )
+    .unwrap_err();
+    assert!(err.contains("request hash"), "{err}");
+    // Even with this request's own header, foreign points do not splice in.
+    let err = run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: None,
+            resume: other.points[..4].to_vec(),
+            resume_header: Some(full.header.clone()),
         },
     )
     .unwrap_err();
     assert!(err.contains("does not match"), "{err}");
+}
+
+// Issue #266: the stream header pins the objective, request and anchor a checkpoint was scored under.
+#[test]
+fn resume_refuses_a_header_for_another_objective_request_or_anchor() {
+    let req = sobol_request(5, 1, 5, 2);
+    let full = run_with(&req, &quad, &ExploreOptions::default()).unwrap();
+    let points = full.points[..8].to_vec();
+    let attempt = |header: Option<StreamHeader>| {
+        run_with(
+            &req,
+            &quad,
+            &ExploreOptions {
+                threads: None,
+                resume: points.clone(),
+                resume_header: header,
+            },
+        )
+    };
+    assert!(attempt(Some(full.header.clone())).is_ok());
+
+    // A Laplace stream under an adaptive objective, and under another grid factor: both named.
+    let adaptive = |grid_factor| MarginalApproximation::AdaptiveGaussHermiteContinuous {
+        nodes_per_dimension: std::num::NonZeroUsize::new(3).unwrap(),
+        grid_factor,
+    };
+    let mut header = full.header.clone();
+    header.marginal_approximation = adaptive(GridFactor::default());
+    let err = attempt(Some(header.clone())).unwrap_err();
+    assert!(
+        err.contains("objective (marginal_approximation)")
+            && err.contains("adaptive_gauss_hermite_continuous")
+            && err.contains("laplace_continuous"),
+        "{err}"
+    );
+    // The same node count under a different grid factor is a different objective.
+    let mut a = full.header.clone();
+    a.marginal_approximation = adaptive(GridFactor::default());
+    let mut b = a.clone();
+    b.marginal_approximation = adaptive(GridFactor::InverseTransposeCholesky);
+    let err = b.check_matches(&a).unwrap_err();
+    assert!(err.contains("inverse_transpose_cholesky"), "{err}");
+
+    // An edited request, a different anchor kind, different anchor coordinates.
+    let mut header = full.header.clone();
+    header.request_sha256 = "0".repeat(64);
+    assert!(attempt(Some(header)).unwrap_err().contains("request hash"));
+    let mut header = full.header.clone();
+    header.anchor_kind = "fit_report".into();
+    assert!(attempt(Some(header)).unwrap_err().contains("anchor kind"));
+    let mut header = full.header.clone();
+    header.anchor_coordinates[0] = 0.5;
+    assert!(attempt(Some(header))
+        .unwrap_err()
+        .contains("anchor coordinates"));
+
+    // Points with no header cannot be attributed to anything.
+    assert!(attempt(None).unwrap_err().contains("has no header"));
+
+    // The header is the first line of the table and round-trips through the stream parser.
+    let table = point_table_ndjson(&full.header, &full.points).unwrap();
+    let (parsed, rows) = parse_point_stream(&table).unwrap();
+    assert_eq!(parsed.as_ref(), Some(&full.header));
+    assert_eq!(rows, full.points);
+    // A header anywhere but the first line is malformed.
+    let mut lines: Vec<&str> = table.lines().collect();
+    lines.swap(0, 1);
+    assert!(parse_point_stream(&lines.join("\n")).is_err());
+
+    // Reformatting the request does not change its canonical hash; changing it does.
+    let other = run_with(
+        &sobol_request(5, 1, 6, 2),
+        &quad,
+        &ExploreOptions::default(),
+    )
+    .unwrap();
+    assert_ne!(full.header.request_sha256, other.header.request_sha256);
 }
 
 #[test]

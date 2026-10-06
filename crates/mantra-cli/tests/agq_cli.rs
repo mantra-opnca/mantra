@@ -514,6 +514,97 @@ fn explore_scores_the_declared_adaptive_objective_at_an_agq_fit() {
     );
 }
 
+// Issue #266: `--resume` continues only a stream scored under this request's objective, request and
+// anchor; points from a different objective are never spliced into one surface.
+#[test]
+fn explore_resume_refuses_a_stream_from_another_objective_or_request() {
+    let dir = scratch("explore-resume");
+    let model = format!("{EXPLORE_FIXTURES}/simple.model.json");
+    let events = format!("{EXPLORE_FIXTURES}/simple.events.json");
+    let run = |request: &Path, bundle: &str, resume: Option<&Path>| {
+        let mut args = vec![
+            "explore",
+            model.as_str(),
+            events.as_str(),
+            request.to_str().unwrap(),
+            "--bundle",
+        ];
+        let bundle = dir.join(bundle);
+        args.push(bundle.to_str().unwrap());
+        if let Some(path) = resume {
+            args.push("--resume");
+            args.push(path.to_str().unwrap());
+        }
+        mantra(&args)
+    };
+    // An adaptive request anchored at the model's own values, with an optional grid factor.
+    let adaptive = |name: &str, nodes: usize, grid_factor: Option<&str>| {
+        let path = dir.join(name);
+        let mut approximation = serde_json::json!({
+            "kind": "adaptive_gauss_hermite_continuous",
+            "nodes_per_dimension": nodes
+        });
+        if let Some(factor) = grid_factor {
+            approximation["grid_factor"] = factor.into();
+        }
+        fs::write(
+            &path,
+            serde_json::json!({
+                "schema_version": "mantra.surface-exploration-request/v1alpha1",
+                "anchor": {"kind": "model"},
+                "marginal_approximation": approximation,
+                "axes": [{"coordinate": "log_CL",
+                          "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+                "nuisance_treatment": {"kind": "held_at_anchor"},
+                "evaluands": [{"id": "nll", "kind": "adaptive_gauss_hermite_observed_nll"}],
+                "design": {"kind": "tensor_grid", "points_per_axis": 3},
+                "summaries": []
+            })
+            .to_string(),
+        )
+        .unwrap();
+        path
+    };
+    let laplace = root().join(EXPLORE_FIXTURES).join("cl_held.request.json");
+    let stderr = |output: &Output| String::from_utf8_lossy(&output.stderr).into_owned();
+
+    // A Laplace stream resumed under an adaptive request names both objectives.
+    let first = run(&laplace, "laplace-bundle", None);
+    assert!(first.status.success(), "{}", stderr(&first));
+    let laplace_stream = dir.join("laplace-bundle/points.ndjson");
+    let three = adaptive("three.json", 3, None);
+    let refused = run(&three, "x1", Some(&laplace_stream));
+    assert!(!refused.status.success());
+    let message = stderr(&refused);
+    assert!(
+        message.contains("objective (marginal_approximation)")
+            && message.contains("laplace_continuous")
+            && message.contains("adaptive_gauss_hermite_continuous"),
+        "{message}"
+    );
+
+    // An adaptive stream resumes under the identical request, but not under another grid factor
+    // or node count, and the objective line says which.
+    let first = run(&three, "adaptive-bundle", None);
+    assert!(first.status.success(), "{}", stderr(&first));
+    let adaptive_stream = dir.join("adaptive-bundle/points.ndjson");
+    let resumed = run(&three, "x2", Some(&adaptive_stream));
+    assert!(resumed.status.success(), "{}", stderr(&resumed));
+    let factor = adaptive("factor.json", 3, Some("inverse_transpose_cholesky"));
+    let refused = run(&factor, "x3", Some(&adaptive_stream));
+    assert!(!refused.status.success());
+    let message = stderr(&refused);
+    assert!(
+        message.contains("objective (marginal_approximation)")
+            && message.contains("inverse_transpose_cholesky"),
+        "{message}"
+    );
+    let five = adaptive("five.json", 5, None);
+    let refused = run(&five, "x4", Some(&adaptive_stream));
+    assert!(!refused.status.success());
+    assert!(stderr(&refused).contains("objective (marginal_approximation)"));
+}
+
 #[test]
 fn explore_sensitivity_accepts_an_agq_fit_and_names_its_objective() {
     let dir = scratch("sensitivity-agq");

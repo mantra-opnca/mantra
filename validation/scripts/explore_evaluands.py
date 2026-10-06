@@ -64,7 +64,7 @@ def explore(name, evaluand, axes, design, summaries=(), nuisance=None, at_fit=Fa
     extra = ["--fit-report", FIT] if at_fit else []
     mantra("explore", MODEL, EVENTS, path, *extra, "--bundle", bundle, "--output", out)
     mantra("verify-bundle", bundle)
-    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     return json.loads(out.read_text()), pts
 
 

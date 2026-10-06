@@ -102,7 +102,7 @@ def run(model, req):
     bundle, out = TMP / f"{req.stem}.bundle", TMP / f"{req.stem}.report.json"
     mantra("explore", model, events, req, "--bundle", bundle, "--output", out)
     mantra("verify-bundle", bundle, capture=True)
-    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    pts = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     return json.loads(out.read_text()), pts
 
 

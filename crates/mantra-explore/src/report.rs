@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SURFACE_EXPLORATION_REPORT_SCHEMA: &str = "mantra.surface-exploration-report/v1alpha1";
 pub const POINT_TABLE_SCHEMA: &str = "mantra.surface-exploration-point/v1alpha1";
+pub const POINT_STREAM_HEADER_SCHEMA: &str = "mantra.surface-exploration-stream/v1alpha1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -14,6 +15,112 @@ pub struct Lineage {
     pub request_sha256: String,
     pub runtime_policy_sha256: String,
     pub engine_version: String,
+}
+
+/// What a point stream was produced under, written as its first line (`{"stream_header": ...}`).
+///
+/// A resumed stream is only meaningful beside the points it was scored with: the same request, the
+/// same objective (`marginal_approximation`, node count and grid factor) and the same anchor. The
+/// header records each so `--resume` can refuse a stream from a different one, naming both sides,
+/// rather than splice points scored under different objectives into one surface.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StreamHeader {
+    pub schema_version: String,
+    /// SHA-256 of the *parsed* request re-serialised canonically, so reformatting the request file
+    /// does not matter but any change to its content does.
+    pub request_sha256: String,
+    /// The objective declaration the nll evaluand scores, resolved (`n = 1` is
+    /// `LaplaceContinuous`).
+    pub marginal_approximation: mantra_model::MarginalApproximation,
+    pub anchor_kind: String,
+    /// The anchor's chart coordinates: held nuisance coordinates take their values from here.
+    pub anchor_coordinates: Vec<f64>,
+}
+
+impl StreamHeader {
+    /// `Ok(())` when `self` (the stream's) records what `current` (this run's) does, otherwise the
+    /// mismatching fields, each naming both values.
+    pub fn check_matches(&self, current: &StreamHeader) -> Result<(), String> {
+        let mut differences = Vec::new();
+        if self.schema_version != current.schema_version {
+            differences.push(format!(
+                "stream schema {:?} vs {:?}",
+                self.schema_version, current.schema_version
+            ));
+        }
+        if self.marginal_approximation != current.marginal_approximation {
+            differences.push(format!(
+                "objective (marginal_approximation) {} in the stream vs {} in this request",
+                serde_json::to_string(&self.marginal_approximation).unwrap_or_default(),
+                serde_json::to_string(&current.marginal_approximation).unwrap_or_default()
+            ));
+        }
+        if self.request_sha256 != current.request_sha256 {
+            differences.push(format!(
+                "request hash {} in the stream vs {} for this request",
+                self.request_sha256, current.request_sha256
+            ));
+        }
+        if self.anchor_kind != current.anchor_kind {
+            differences.push(format!(
+                "anchor kind {:?} in the stream vs {:?}",
+                self.anchor_kind, current.anchor_kind
+            ));
+        }
+        if self.anchor_coordinates.len() != current.anchor_coordinates.len()
+            || self
+                .anchor_coordinates
+                .iter()
+                .zip(&current.anchor_coordinates)
+                .any(|(a, b)| a.to_bits() != b.to_bits())
+        {
+            differences.push("anchor coordinates differ (a different model or fit report)".into());
+        }
+        if differences.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "the resume stream was not produced by this request and anchor: {}",
+                differences.join("; ")
+            ))
+        }
+    }
+}
+
+/// One NDJSON line carrying the header, so it is distinguishable from a point row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StreamHeaderLine {
+    pub stream_header: StreamHeader,
+}
+
+/// Parses a point stream: the header line (absent for a stream written before headers existed) and
+/// its point rows.
+pub fn parse_point_stream(text: &str) -> Result<(Option<StreamHeader>, Vec<PointRecord>), String> {
+    let mut header = None;
+    let mut points = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        if line.trim_start().starts_with("{\"stream_header\"") {
+            let parsed: StreamHeaderLine =
+                serde_json::from_str(line).map_err(|e| format!("line {}: {e}", index + 1))?;
+            if index != 0 || header.replace(parsed.stream_header).is_some() {
+                return Err(format!(
+                    "line {}: a stream header must be the first line, exactly once",
+                    index + 1
+                ));
+            }
+        } else {
+            points.push(
+                serde_json::from_str::<PointRecord>(line)
+                    .map_err(|e| format!("line {}: {e}", index + 1))?,
+            );
+        }
+    }
+    Ok((header, points))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

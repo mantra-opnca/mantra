@@ -6,8 +6,10 @@ structural-identifiability proof. Model, events, request and runtime policy are 
 the request changes neither the model hash nor the fitted-data objective.
 
 Artifacts: `mantra.surface-exploration-request/v1alpha1`, `mantra.surface-exploration-report/v1alpha1`
-and an NDJSON point table (`mantra.surface-exploration-point/v1alpha1` rows) that is a separately
-hashed bundle artifact; the report carries only its row count and SHA-256.
+and an NDJSON point table that is a separately hashed bundle artifact; the report carries only its row
+count and SHA-256. The table's first line is a stream header (`mantra.surface-exploration-stream/v1alpha1`:
+the canonical request hash, the resolved `marginal_approximation` declaration with its node count and grid
+factor, and the anchor kind and coordinates); every other line is a `mantra.surface-exploration-point/v1alpha1` row.
 
 ## Worked examples
 
@@ -104,9 +106,13 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 * **Scheduling.** Points are independent: each starts from the anchor (no neighbour warm start) and is
   evaluated in parallel, collected by stable id, so results are bitwise thread-count invariant.
   `--threads` is a runtime option, not part of the request.
-* **Checkpoint/resume.** `mantra explore --resume points.ndjson` reuses earlier records after
-  verifying each against the point the design regenerates (bitwise axis values); any mismatch or
-  duplicate is an error. Failed records are reused too, so a resume never silently retries and
+* **Checkpoint/resume.** `mantra explore --resume points.ndjson` reuses earlier records. The stream
+  header must equal this run's (issue #266): a stream from another request, objective (a Laplace stream under
+  an adaptive request, another node count or grid factor) or anchor is refused with the differing fields
+  named on both sides, and a stream with points but no header is refused because the axis values alone cannot
+  say which objective scored a point. The request hash is over the parsed request, so reformatting the file
+  is fine and any content change (including adding a summary) is not. Each record is then verified against
+  the point the design regenerates (bitwise axis values); any mismatch or duplicate is an error. Failed records are reused too, so a resume never silently retries and
   re-denominates.
 * `profile_confidence_set` still requires a tensor grid.
 

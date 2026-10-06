@@ -185,7 +185,7 @@ def explore(request, tag):
            "--bundle", bundle, "--overwrite", "--output", TMP / f"{tag}.report.json")
     mantra("verify-bundle", bundle)
     report = json.loads((TMP / f"{tag}.report.json").read_text())
-    points = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines()]
+    points = [json.loads(l) for l in (bundle / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     return report, points
 
 
@@ -227,7 +227,7 @@ req1.write_text(json.dumps(one_axis))
 bundle1 = TMP / "one_axis.bundle"
 mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", req1, "--bundle", bundle1,
        "--overwrite", "--output", TMP / "one_axis.report.json")
-pts1 = [json.loads(l) for l in (bundle1 / "points.ndjson").read_text().splitlines()]
+pts1 = [json.loads(l) for l in (bundle1 / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
 fd_rows, worst_fd = [], 0.0
 H = 1e-4
 for p in pts1:
@@ -241,7 +241,7 @@ for p in pts1:
     out = TMP / "stencil.bundle"
     mantra("explore", FIX / "simple.model.json", FIX / "simple.events.json", rq, "--bundle", out,
            "--overwrite", "--output", TMP / "stencil.report.json")
-    v = [json.loads(l)["value"] for l in (out / "points.ndjson").read_text().splitlines()]
+    v = [json.loads(l)["value"] for l in (out / "points.ndjson").read_text().splitlines() if "stream_header" not in l]
     fd = (v[2] - v[0]) / (2 * H)
     adj = p["axis_gradient"][0]
     rel = abs(adj - fd) / max(1.0, abs(fd))

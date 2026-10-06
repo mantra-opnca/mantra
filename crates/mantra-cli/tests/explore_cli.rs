@@ -60,8 +60,10 @@ fn held_slice_bundle_verifies_and_denominators_add_up() {
             .split(|b| *b == b'\n')
             .filter(|l| !l.is_empty())
             .count(),
-        13
+        // The stream header, then one row per point.
+        14
     );
+    assert!(String::from_utf8_lossy(&table).starts_with("{\"stream_header\""));
     assert_eq!(
         report["point_table"]["sha256"].as_str().unwrap().len(),
         64,
@@ -124,16 +126,28 @@ fn sobol_design_is_thread_invariant_and_resumes_from_a_partial_table() {
     );
 
     // A checkpoint whose points do not belong to this request is refused.
-    let mut forged: Value = serde_json::from_str(table.lines().next().unwrap()).unwrap();
+    let header = table.lines().next().unwrap();
+    let mut forged: Value = serde_json::from_str(table.lines().nth(1).unwrap()).unwrap();
     forged["axis_values"][0] = Value::from(123.0);
     let bad = dir.join("bad.ndjson");
-    fs::write(&bad, format!("{forged}\n")).unwrap();
+    fs::write(&bad, format!("{header}\n{forged}\n")).unwrap();
     let output = explore(
         "sobol_held.request.json",
         &["--resume", bad.to_str().unwrap()],
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("does not match"));
+
+    // Points with no header cannot be attributed to a request and objective: refused.
+    let headerless = dir.join("headerless.ndjson");
+    let rows: String = table.lines().skip(1).map(|l| format!("{l}\n")).collect();
+    fs::write(&headerless, rows).unwrap();
+    let output = explore(
+        "sobol_held.request.json",
+        &["--resume", headerless.to_str().unwrap()],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("has no header"));
     let _ = fs::remove_dir_all(dir);
 }
 

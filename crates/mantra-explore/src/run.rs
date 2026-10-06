@@ -17,6 +17,8 @@ type ProfileRun = (Vec<f64>, f64, f64, usize, usize, bool, bool);
 #[derive(Debug, Clone)]
 pub struct Exploration {
     pub report: ExplorationReport,
+    /// What this run's point stream was produced under (its first line, see [`StreamHeader`]).
+    pub header: StreamHeader,
     pub points: Vec<PointRecord>,
 }
 
@@ -317,10 +319,15 @@ fn chart_of_label(label: &str) -> String {
 /// `resume` is a checkpoint: records from an earlier run of the *same* request. Each is verified
 /// against the point the design regenerates for its id (bitwise-equal axis values) and is rejected
 /// otherwise, so a checkpoint from a different request, seed or range cannot be spliced in.
+///
+/// The checkpoint also carries the header its stream was written under. It must equal this run's
+/// (same request, objective and anchor); a checkpoint with points but no header cannot be verified
+/// and is refused, since the axis values alone cannot tell which objective scored a point.
 #[derive(Debug, Clone, Default)]
 pub struct ExploreOptions {
     pub threads: Option<usize>,
     pub resume: Vec<PointRecord>,
+    pub resume_header: Option<StreamHeader>,
 }
 
 pub fn explore_surface(
@@ -730,6 +737,25 @@ pub fn explore_surface_with(
              gradient exists only for a plan without occasion/period or group random-effect levels"
                 .into(),
         );
+    }
+
+    let header = StreamHeader {
+        schema_version: POINT_STREAM_HEADER_SCHEMA.into(),
+        request_sha256: canonical_request_sha256(request)?,
+        marginal_approximation: request.marginal_approximation.resolve(),
+        anchor_kind: ctx.anchor_kind.clone(),
+        anchor_coordinates: ctx.anchor.clone(),
+    };
+    match &options.resume_header {
+        Some(recorded) => recorded.check_matches(&header)?,
+        None if !options.resume.is_empty() => {
+            return Err(
+                "the resume stream has no header, so the request, objective and anchor that \
+                 produced it cannot be verified; re-run it to write one"
+                    .into(),
+            )
+        }
+        None => {}
     }
 
     let mut checkpoint: std::collections::HashMap<usize, &PointRecord> = Default::default();
@@ -1177,7 +1203,7 @@ pub fn explore_surface_with(
         }
     }
 
-    let ndjson = point_table_ndjson(&points)?;
+    let ndjson = point_table_ndjson(&header, &points)?;
     let report = ExplorationReport {
         schema_version: SURFACE_EXPLORATION_REPORT_SCHEMA.into(),
         lineage,
@@ -1219,11 +1245,27 @@ pub fn explore_surface_with(
             sha256: format!("{:x}", Sha256::digest(ndjson.as_bytes())),
         },
     };
-    Ok(Exploration { report, points })
+    Ok(Exploration {
+        report,
+        header,
+        points,
+    })
 }
 
-pub fn point_table_ndjson(points: &[PointRecord]) -> Result<String, String> {
-    let mut out = String::new();
+/// SHA-256 of the request's canonical JSON (sorted keys), independent of the file's formatting.
+fn canonical_request_sha256(request: &ExplorationRequest) -> Result<String, String> {
+    let value = serde_json::to_value(request).map_err(|e| e.to_string())?;
+    let bytes = serde_json_canonicalizer::to_vec(&value).map_err(|e| e.to_string())?;
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
+}
+
+/// The point table as NDJSON: the header line, then one row per point.
+pub fn point_table_ndjson(header: &StreamHeader, points: &[PointRecord]) -> Result<String, String> {
+    let mut out = serde_json::to_string(&StreamHeaderLine {
+        stream_header: header.clone(),
+    })
+    .map_err(|e| e.to_string())?;
+    out.push('\n');
     for p in points {
         out.push_str(&serde_json::to_string(p).map_err(|e| e.to_string())?);
         out.push('\n');

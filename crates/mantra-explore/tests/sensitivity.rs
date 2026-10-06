@@ -287,6 +287,7 @@ fn saltelli_design_is_thread_invariant_and_resumable() {
         None,
         &ExploreOptions {
             resume: half,
+            resume_header: Some(a.header.clone()),
             ..Default::default()
         },
     )

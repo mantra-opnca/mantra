@@ -485,8 +485,9 @@ enum Command {
         fit_report: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
-        /// A `points.ndjson` from an earlier run of the same request: its points are verified
-        /// against the design and reused, only the missing ones are evaluated.
+        /// A `points.ndjson` from an earlier run of the same request: its header must record this
+        /// request, objective and anchor, and its points are verified against the design and
+        /// reused; only the missing ones are evaluated.
         #[arg(long)]
         resume: Option<PathBuf>,
         #[arg(long)]
@@ -1264,6 +1265,13 @@ certificates",
             contract_schema::<explore::PointRecord>(
                 explore::POINT_TABLE_SCHEMA,
                 "MANTRA surface-exploration point-table row (NDJSON, issue #65)",
+            )?,
+        ),
+        (
+            "surface-exploration-stream.schema.json",
+            contract_schema::<explore::StreamHeaderLine>(
+                explore::POINT_STREAM_HEADER_SCHEMA,
+                "MANTRA surface-exploration point-stream header line (first NDJSON line, issue #266)",
             )?,
         ),
         (
@@ -2562,14 +2570,11 @@ fn run(cli: Cli) -> Result<()> {
                 runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
             };
-            let resumed = match &resume {
-                Some(path) => fs::read_to_string(path)?
-                    .lines()
-                    .filter(|l| !l.trim().is_empty())
-                    .map(serde_json::from_str::<explore::PointRecord>)
-                    .collect::<Result<Vec<_>, _>>()
+            let (resume_header, resumed) = match &resume {
+                Some(path) => explore::parse_point_stream(&fs::read_to_string(path)?)
+                    .map_err(anyhow::Error::msg)
                     .with_context(|| format!("parse {}", path.display()))?,
-                None => Vec::new(),
+                None => (None, Vec::new()),
             };
             let exploration = explore::run_exploration_with(
                 &plan,
@@ -2580,6 +2585,7 @@ fn run(cli: Cli) -> Result<()> {
                 &explore::ExploreOptions {
                     threads,
                     resume: resumed,
+                    resume_header,
                 },
             )
             .map_err(anyhow::Error::msg)?;
@@ -2595,8 +2601,8 @@ fn run(cli: Cli) -> Result<()> {
                 } else {
                     bundle::RunBundleStatus::Partial
                 };
-                let points =
-                    explore::point_table_ndjson(&exploration.points).map_err(anyhow::Error::msg)?;
+                let points = explore::point_table_ndjson(&exploration.header, &exploration.points)
+                    .map_err(anyhow::Error::msg)?;
                 let manifest = bundle::RunBundleBuilder::new(
                     format!(
                         "run-{}",
