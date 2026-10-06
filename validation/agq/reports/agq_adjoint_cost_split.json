@@ -1,0 +1,51 @@
+{
+  "note": "one thread, mean of five gradient calls, temporary wall-clock instrumentation of subject_agq_closure_cached (mode closure, mode third-order jet, per-parameter d_h/dSigma/dL algebra, per-node joint blocks, per-node payload accumulation); instrumentation not committed",
+  "rows": [
+    {
+      "case": "q2 me n3",
+      "mode_closure": 0.0267313336,
+      "mode_jet": 0.010297609000000001,
+      "node_blocks": 0.021276026400000002,
+      "node_payload": 0.0000317134,
+      "per_theta_algebra": 0.000082467,
+      "total_seconds": 0.058718950000000006
+    },
+    {
+      "case": "q2 me n5",
+      "mode_closure": 0.0265190496,
+      "mode_jet": 0.0102311156,
+      "node_blocks": 0.0652763088,
+      "node_payload": 0.00008806060000000001,
+      "per_theta_algebra": 0.0000840164,
+      "total_seconds": 0.1026542
+    },
+    {
+      "case": "q2 me n9",
+      "mode_closure": 0.0260630742,
+      "mode_jet": 0.0101853336,
+      "node_blocks": 0.20795812920000004,
+      "node_payload": 0.00026417560000000005,
+      "per_theta_algebra": 0.00007759020000000001,
+      "total_seconds": 0.2454999082
+    },
+    {
+      "case": "q3 me n5",
+      "mode_closure": 0.034942632200000004,
+      "mode_jet": 0.0164229252,
+      "node_blocks": 0.4059804738,
+      "node_payload": 0.0006422706,
+      "per_theta_algebra": 0.0001913422,
+      "total_seconds": 0.4600311666
+    },
+    {
+      "case": "q2 ode n5",
+      "mode_closure": 0.046349541200000004,
+      "mode_jet": 0.0265600414,
+      "node_blocks": 0.2166823366,
+      "node_payload": 0.0000899122,
+      "per_theta_algebra": 0.0000840842,
+      "total_seconds": 0.2903137584
+    }
+  ],
+  "schema": "agq-adjoint-cost-split/v1"
+}

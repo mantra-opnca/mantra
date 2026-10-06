@@ -73,7 +73,7 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | `mantra explore-sensitivity` | accepts an AGQ fit result and records its objective (`anchor_objective`): trajectory and derived-metric sensitivities differentiate the structural prediction and never evaluate a marginal objective |
 | `mantra identifiability` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_hessian` operator; the directional probes slice that objective); an AGQ fit result may anchor only a request that declares its node count; `score_outer_product` and a Laplace-named operator are rejected under an adaptive declaration (`validation/agq/consumers.md`) |
 | `mantra geometry` with `PopulationAgqNllObservedHessian` | consumes it: the weak-direction probes score the adaptive objective and the provenance names it; curvature/geodesics (an observed Hessian is not a metric tensor) and the Laplace STOP-gradient EBE diagnostic are rejected by name (`validation/agq/consumers.md`) |
-| implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
+| implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name. An adjoint form of the gradient exists but replaces under 0.2% of the gradient's time (per-node blocks and the mode closure dominate), so it is not built; `validation/agq/README.md` has the measurement |
 
 Unsupported scopes are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random effects,
 held-zero variances, `unidentifiable_eta_policy = shrink_to_prior_mean` (its

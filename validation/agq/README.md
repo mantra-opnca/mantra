@@ -355,6 +355,39 @@ Laplace fit at the same iteration count, and `n = 9` about 5 times.
 - **A higher node count is not a free improvement.** Coverage and bias of the random-effect variance improve in the weak/sparse regime; RMSE does not, the fixed
   effect gets a small positive bias, and the cost grows as `n^q`. In the near-Gaussian regime there is nothing to gain.
 
+## Why the implicit-adjoint gradient stays rejected
+
+The adaptive gradient is linear in the mode sensitivity `S`, so an implicit-adjoint form exists: one solve `lambda = H^-1 psi` with
+`psi_m = a_m + <G, T_m>` (`a = sum_k w_k Q_eta(eta_k)`, `T_m = dH/d eta_m`, `G = 1/2 Sigma + sym(-L P L^T)`, `P` the lower triangle with halved diagonal of
+`L^T sqrt(2) sum_k w_k Q_eta(eta_k) z_k^T`) replaces the `p` per-parameter node moves with one `q x q` accumulation. It would not remove the dominant cost. Each
+non-centre node evaluates a second-order joint block (`subject_joint_blocks_at`), and the table gives that share of the adaptive gradient (`agq_node_share.rs`, one
+thread, medians of five; regenerate with `just agq-node-share`):
+
+| case | nodes per dimension | adaptive gradient (ms) | per-node blocks | everything else (upper bound on what an adjoint could save) |
+|---|---|---|---|---|
+| baseline q=2 matrix_exponential | 3 | 57.8 | 36% | 64% |
+| baseline q=2 matrix_exponential | 5 | 100.0 | 62% | 38% |
+| baseline q=2 matrix_exponential | 9 | 240.7 | 84% | 16% |
+| q=3 matrix_exponential | 5 | 450.1 | 84% | 16% |
+| q=2 generic_ode | 5 | 289.1 | 76% | 24% |
+
+That upper bound is loose, because "everything else" includes the mode closure and its third-order jet, which an adjoint still needs. The part an adjoint *does* replace is the
+per-parameter algebra (`d_h`, `dSigma`, `dL` for every parameter) and the per-node payload accumulation. Wall-clock instrumentation of `subject_agq_closure_cached`
+(one thread, mean of five gradient calls; `agq_adjoint_cost_split.json`, a one-off measurement, the instrumentation is not committed) splits the time as follows:
+
+| case | mode closure | mode third-order jet | per-parameter algebra (adjoint replaces) | per-node blocks | per-node payload (adjoint replaces) |
+|---|---|---|---|---|---|
+| q2 me n3 | 45.5% | 17.5% | 0.1% | 36.2% | 0.1% |
+| q2 me n5 | 25.8% | 10.0% | 0.1% | 63.6% | 0.1% |
+| q2 me n9 | 10.6% | 4.1% | 0.0% | 84.7% | 0.1% |
+| q3 me n5 | 7.6% | 3.6% | 0.0% | 88.3% | 0.1% |
+| q2 ode n5 | 16.0% | 9.1% | 0.0% | 74.6% | 0.0% |
+
+The two parts an adjoint replaces are each at most 0.1% of the gradient, so it cannot speed up a fit measurably; it was not built (new derivative surface for no gain),
+and it would still reject `rtr`'s matrix-free Hessian action and mixtures. The lever the table points at is the node blocks themselves: a gradient-only path needs only first-order
+`[theta; eta]` derivatives at each node, and no first-order joint-derivative entry point exists in the engine today (the joint jets start at order 3 and the joint
+Hessian at order 2). `laplace_gradient_backend = implicit_adjoint` and `rtr_curvature = adaptive` remain rejected by name.
+
 ## Scope and non-claims
 
 Plain single-level subject random effects only. These are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random
@@ -378,6 +411,7 @@ just agq-evidence      # agq_evidence.json (~2 min) + figures + this README
 just agq-calibration   # agq_calibration.json (400 replicates x 2 scenarios x 3 objectives)
 just agq-benchmark     # agq_benchmark.json (~70 s)
 just agq-ferx          # FeRx n_agq ladder, oracle and grid-orientation check (needs the FeRx harness; on demand like ferx-fixed-point)
+just agq-node-share     # the node-block share of the adaptive gradient (~1 min; why the implicit-adjoint form is not built)
 just agq-consumers     # geometry and identifiability on the adaptive objective, against the true integral (~1 min; writes consumers.md)
 ```
 

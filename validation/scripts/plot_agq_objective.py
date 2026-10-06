@@ -28,6 +28,8 @@ cal = json.loads((reports / "agq_calibration.json").read_text())
 bench = json.loads((reports / "agq_benchmark.json").read_text())
 before = json.loads((reports / "agq_benchmark_before_centre_node_reuse.json").read_text())
 factor = json.loads((reports / "factor_convention.json").read_text())
+share = json.loads((reports / "agq_node_share.json").read_text())
+split = json.loads((reports / "agq_adjoint_cost_split.json").read_text())
 audit = json.loads((root / "validation/ferx/reports/agq_audit.json").read_text())["results"]
 
 
@@ -198,6 +200,8 @@ for f in ev["reference_agreement"]:
         by = r["max_relative_gradient_gap_vs_reference_fd_by_step"]
         agreement_rows.append([f["fixture"], r["nodes_per_dimension"], f"{r['max_relative_subject_value_gap']:.1e}",
                                " / ".join(f"{by[k]:.1e}" for k in ("1e-2", "3e-3", "1e-3")), f"{r['best_max_relative_gradient_gap_vs_reference_fd']:.1e}"])
+share_rows = [[r['label'], str(r['nodes_per_dimension']), f"{r['gradient_seconds'] * 1e3:.1f}", f"{100 * r['node_block_share']:.0f}%", f"{100 * (1 - r['node_block_share']):.0f}%"] for r in share["rows"]]
+split_rows = [[r['case']] + [f"{100 * r[k] / r['total_seconds']:.1f}%" for k in ['mode_closure', 'mode_jet', 'per_theta_algebra', 'node_blocks', 'node_payload']] for r in split["rows"]]
 mutant_rows = [[r["mutant"], f"{r['max_abs_subject_value_gap_nats']:.2e}", "n/a (a constant has no gradient)" if r["max_relative_gradient_gap"] is None else f"{r['max_relative_gradient_gap']:.2e}"] for r in ev["mutants"]["rows"]]
 adequacy_rows = [[f"{g['random_effect_variance']:.2f}", f"{g['residual_sd']:.1f}", sci(g["predicted_total_gain"], 3), sci(g["measured_total_gain_n21"], 3),
                   f"{g['relative_error_of_predicted_total'] * 100:.1f}%", g["subjects_with_wrong_sign"],
@@ -477,6 +481,27 @@ Laplace fit at the same iteration count, and `n = 9` about 5 times.
 - **A higher node count is not a free improvement.** Coverage and bias of the random-effect variance improve in the weak/sparse regime; RMSE does not, the fixed
   effect gets a small positive bias, and the cost grows as `n^q`. In the near-Gaussian regime there is nothing to gain.
 
+## Why the implicit-adjoint gradient stays rejected
+
+The adaptive gradient is linear in the mode sensitivity `S`, so an implicit-adjoint form exists: one solve `lambda = H^-1 psi` with
+`psi_m = a_m + <G, T_m>` (`a = sum_k w_k Q_eta(eta_k)`, `T_m = dH/d eta_m`, `G = 1/2 Sigma + sym(-L P L^T)`, `P` the lower triangle with halved diagonal of
+`L^T sqrt(2) sum_k w_k Q_eta(eta_k) z_k^T`) replaces the `p` per-parameter node moves with one `q x q` accumulation. It would not remove the dominant cost. Each
+non-centre node evaluates a second-order joint block (`subject_joint_blocks_at`), and the table gives that share of the adaptive gradient (`agq_node_share.rs`, one
+thread, medians of five; regenerate with `just agq-node-share`):
+
+{md(['case', 'nodes per dimension', 'adaptive gradient (ms)', 'per-node blocks', 'everything else (upper bound on what an adjoint could save)'], share_rows)}
+
+That upper bound is loose, because "everything else" includes the mode closure and its third-order jet, which an adjoint still needs. The part an adjoint *does* replace is the
+per-parameter algebra (`d_h`, `dSigma`, `dL` for every parameter) and the per-node payload accumulation. Wall-clock instrumentation of `subject_agq_closure_cached`
+(one thread, mean of five gradient calls; `agq_adjoint_cost_split.json`, a one-off measurement, the instrumentation is not committed) splits the time as follows:
+
+{md(['case', 'mode closure', 'mode third-order jet', 'per-parameter algebra (adjoint replaces)', 'per-node blocks', 'per-node payload (adjoint replaces)'], split_rows)}
+
+The two parts an adjoint replaces are each at most 0.1% of the gradient, so it cannot speed up a fit measurably; it was not built (new derivative surface for no gain),
+and it would still reject `rtr`'s matrix-free Hessian action and mixtures. The lever the table points at is the node blocks themselves: a gradient-only path needs only first-order
+`[theta; eta]` derivatives at each node, and no first-order joint-derivative entry point exists in the engine today (the joint jets start at order 3 and the joint
+Hessian at order 2). `laplace_gradient_backend = implicit_adjoint` and `rtr_curvature = adaptive` remain rejected by name.
+
 ## Scope and non-claims
 
 Plain single-level subject random effects only. These are explicit errors, never one-node fallbacks: occasion, group, group+occasion and nested random
@@ -500,6 +525,7 @@ just agq-evidence      # agq_evidence.json (~2 min) + figures + this README
 just agq-calibration   # agq_calibration.json ({cal['replicates']} replicates x 2 scenarios x 3 objectives)
 just agq-benchmark     # agq_benchmark.json (~70 s)
 just agq-ferx          # FeRx n_agq ladder, oracle and grid-orientation check (needs the FeRx harness; on demand like ferx-fixed-point)
+just agq-node-share     # the node-block share of the adaptive gradient (~1 min; why the implicit-adjoint form is not built)
 just agq-consumers     # geometry and identifiability on the adaptive objective, against the true integral (~1 min; writes consumers.md)
 ```
 

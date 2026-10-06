@@ -58,6 +58,13 @@ agq-benchmark:
     cargo run -q --release -p mantra-fit --example agq_benchmark -- validation/agq/reports/agq_benchmark.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
+# Issue #252 follow-up (T5): the share of the adaptive gradient spent in per-node second-order blocks, per kernel, q and node count
+# (one thread, medians of five): the upper bound on what an implicit-adjoint form could save. Writes
+# validation/agq/reports/agq_node_share.json; `just agq-evidence` folds it into validation/agq/README.md.
+agq-node-share:
+	cargo run -q --release -p mantra-fit --example agq_node_share -- validation/agq/reports/agq_node_share.json
+	MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
+
 # Issue #252 follow-up: `mantra geometry` and `mantra identifiability` on the adaptive Gauss-Hermite objective (operator spectrum,
 # weak-direction and directional probes) against the true marginal integral by unwindowed Simpson; regenerates
 # validation/agq/consumers.md and its figure. On demand (about a minute), kept out of `just validation`.
