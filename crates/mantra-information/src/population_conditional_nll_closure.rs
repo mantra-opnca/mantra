@@ -218,6 +218,10 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     /// factor — callers must check this rather than trusting it unconditionally, the same way
     /// `converged` already must be checked (issue #154).
     pub eta_hessian_damping: f64,
+    /// The subject's joint `(theta, eta)` derivative blocks at `eta_hat`, retained so a consumer
+    /// that needs the mode's own blocks (the adaptive Gauss-Hermite grid's centre node, issue #252)
+    /// does not evaluate them a second time.
+    pub mode_blocks: SubjectJointBlocks,
 }
 
 /// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
@@ -1056,6 +1060,13 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     };
     let q = eta_hat.len();
 
+    let mode_blocks = subject_joint_blocks_at(
+        model,
+        subject,
+        &eta_hat,
+        precomputed,
+        policy.generic_ode_solver,
+    )?;
     let SubjectJointBlocks {
         theta_gradient: gradient,
         theta_hessian: hessian,
@@ -1063,13 +1074,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         eta_hessian: eta_eta,
         joint_hessian,
         ..
-    } = subject_joint_blocks_at(
-        model,
-        subject,
-        &eta_hat,
-        precomputed,
-        policy.generic_ode_solver,
-    )?;
+    } = mode_blocks.clone();
     let theta_dim = gradient.len();
     // One-shot damping (issue #143): this Cholesky runs once per closure evaluation at an
     // already-fixed `eta_hat`, not across iterations of a search, so there is no persistent
@@ -1118,6 +1123,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         h_lower: eta_eta_lower,
         converged,
         eta_hessian_damping,
+        mode_blocks,
     })
 }
 

@@ -398,13 +398,19 @@ pub fn subject_agq_closure_cached(
         let eta_k: Vec<f64> = (0..q)
             .map(|i| eta_hat[i] + (0..=i).map(|j| l[i][j] * point.z[j]).sum::<f64>())
             .collect();
-        let blocks = subject_joint_blocks_at(
-            model,
-            subject,
-            &eta_k,
-            precomputed,
-            policy.generic_ode_solver,
-        )?;
+        // The centre of an odd-`n` grid is exactly `eta_hat`: its blocks are the mode's own, which
+        // the closure already evaluated.
+        let blocks = if point.x_norm_sq == 0.0 {
+            base.mode_blocks.clone()
+        } else {
+            subject_joint_blocks_at(
+                model,
+                subject,
+                &eta_k,
+                precomputed,
+                policy.generic_ode_solver,
+            )?
+        };
         if !blocks.conditional_nll.is_finite() {
             return Err(MantraError::Numerical(format!(
                 "non-finite conditional objective at quadrature node {} {:?} of subject {}",
