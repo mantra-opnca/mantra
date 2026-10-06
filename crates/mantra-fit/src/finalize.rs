@@ -9,6 +9,7 @@ use mantra_engine::{
 };
 use mantra_information::population_observed_hessian_decomposition;
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
+use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -102,8 +103,15 @@ pub(crate) fn omega_uncertainty(
     policy: &RuntimePolicy,
 ) -> Result<Vec<LegacyParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
-    let curvature =
-        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, None)?;
+    let curvature = block_diagonal_curvature(
+        model,
+        population,
+        policy,
+        MarginalApproximation::LaplaceContinuous,
+        &coordinates,
+        Block::Omega,
+        None,
+    )?;
     let mut coordinate_variances = Vec::with_capacity(curvature.len());
     for (index, value) in curvature.iter().enumerate() {
         let variance = 1.0 / value;
@@ -162,6 +170,7 @@ pub(crate) fn residual_uncertainty(
         model,
         population,
         policy,
+        MarginalApproximation::LaplaceContinuous,
         &coordinates,
         Block::Residual,
         None,
@@ -357,6 +366,38 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
     Ok(diagnostics)
 }
 
+/// The closing evaluation of the fitted model under the objective the fit optimized (issue #252):
+/// the adaptive Gauss-Hermite grid for a multi-node request (mixtures are rejected for it), the
+/// historical mixture-aware Laplace evaluation otherwise.
+fn evaluate_closing_population(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<mantra_engine::PopulationEvaluation> {
+    if config.marginal_approximation.quadrature_nodes().is_some() {
+        mantra_engine::evaluate_population_with_approximation(
+            model,
+            population,
+            policy,
+            config.marginal_approximation,
+            cache,
+            None,
+        )
+    } else {
+        evaluate_population_with_predicted_seed(
+            model,
+            population,
+            policy,
+            cache,
+            None,
+            mixture_cache,
+        )
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_result(
     method: (&str, &str),
@@ -384,31 +425,24 @@ pub(crate) fn finalize_result(
         || policy.retry_captured_subjects
         || permanently_excluded.is_empty()
     {
-        let eval = evaluate_population_with_predicted_seed(
-            &model,
-            population,
-            policy,
-            cache,
-            None,
-            mixture_cache,
-        )?;
+        let eval =
+            evaluate_closing_population(&model, population, policy, config, cache, mixture_cache)?;
         (population.clone(), eval)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
-        let mut eval = evaluate_population_with_predicted_seed(
-            &model,
-            &active,
-            policy,
-            cache,
-            None,
-            mixture_cache,
-        )?;
+        let mut eval =
+            evaluate_closing_population(&model, &active, policy, config, cache, mixture_cache)?;
         eval.total_subjects = population.subjects.len();
         for failure in permanently_excluded.values() {
             eval.failures.push(failure.clone());
         }
         eval.failures.sort_by(|a, b| a.subject.cmp(&b.subject));
         eval.failed_subjects = eval.failures.len();
+        if let Some(declaration) = eval.marginal_approximation.as_deref_mut() {
+            // A permanently excluded subject stays in the denominator of the declaration too.
+            declaration.failed_subjects =
+                eval.failures.iter().map(|f| f.subject.0.clone()).collect();
+        }
         if !eval.failures.is_empty() {
             eval.status = mantra_engine::PopulationStatus::Failed;
         }
@@ -566,6 +600,10 @@ pub(crate) fn finalize_result(
     .ok();
     let held = model.held_parameter_request();
     Ok(FitResult {
+        marginal_approximation: population_evaluation
+            .marginal_approximation
+            .as_deref()
+            .cloned(),
         optimizer: method.0.into(),
         metric,
         objective: population_evaluation.objective_value()?,

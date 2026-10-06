@@ -105,6 +105,10 @@ pub struct OptimizerSpec {
     /// Whether `RtrCurvature::Adaptive` applies (issue #256): only an optimizer that builds a
     /// trust-region Hessian from the closure has curvature to approximate.
     pub adaptive_curvature: bool,
+    /// Whether the optimizer's objective, gradient and curvature are routed through
+    /// `FitConfig::marginal_approximation` (issue #252). An optimizer that is not routed rejects a
+    /// non-default approximation by name instead of silently optimizing `LaplaceContinuous`.
+    pub marginal_approximation: bool,
 }
 
 /// One entry per [`OptimizerKind`], in declaration order.
@@ -121,6 +125,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Fisher,
@@ -134,6 +139,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Euclidean,
@@ -147,6 +153,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Bfgs,
@@ -160,6 +167,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Lbfgs,
@@ -173,6 +181,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rbfgs,
@@ -186,6 +195,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::AdjointOnGenericOde,
         adaptive_curvature: false,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::Rtr,
@@ -205,6 +215,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: true,
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: true,
+        marginal_approximation: true,
     },
     OptimizerSpec {
         kind: OptimizerKind::JointSimultaneous,
@@ -218,6 +229,7 @@ static CATALOG: [OptimizerSpec; 8] = [
         eta_predictor: false,
         auto_gradient_backend: AutoGradientBackend::Closure,
         adaptive_curvature: false,
+        marginal_approximation: false,
     },
 ];
 

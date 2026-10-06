@@ -1,0 +1,231 @@
+//! The adaptive Gauss-Hermite request on the command line (issue #252): `mantra fit --agq-nodes N`
+//! reaches the fitter, is stated in the result and the run bundle, flows into the default
+//! uncertainty report, and is rejected rather than ignored where a command cannot honor it.
+
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+const MODEL: &str = "validation/basic/fixtures/simple_initial.model.json";
+const EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+
+fn mantra(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mantra-agq-cli-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn fit(extra: &[&str], output: &Path) -> Output {
+    let mut args = vec![
+        "fit",
+        MODEL,
+        EVENTS,
+        "--max-iterations",
+        "30",
+        "--output",
+        output.to_str().unwrap(),
+    ];
+    args.extend_from_slice(extra);
+    mantra(&args)
+}
+
+fn json(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn omitting_the_flag_or_asking_for_one_node_is_the_laplace_fit_byte_for_byte() {
+    let dir = scratch("one-node");
+    let (default, one) = (dir.join("default.json"), dir.join("one.json"));
+    assert!(fit(&[], &default).status.success());
+    assert!(fit(&["--agq-nodes", "1"], &one).status.success());
+    assert_eq!(fs::read(&default).unwrap(), fs::read(&one).unwrap());
+    let result = json(&default);
+    assert_eq!(
+        result["population_evaluation"]["objective_name"],
+        "LaplaceContinuous"
+    );
+    assert!(result.get("marginal_approximation").is_none());
+}
+
+/// Fails under: the flag not reaching `FitConfig` (the objective keeps the Laplace name), a result
+/// that does not declare the approximation, an uncertainty report still labelled Laplace, or the
+/// bundle's recorded configuration/policy omitting the choice.
+#[test]
+fn agq_nodes_reach_the_fitter_the_result_the_uncertainty_report_and_the_bundle() {
+    let dir = scratch("agq");
+    let output = dir.join("agq.json");
+    let bundle = dir.join("bundle");
+    let run = fit(
+        &[
+            "--agq-nodes",
+            "3",
+            "--max-quadrature-points",
+            "5000",
+            "--bundle",
+            bundle.to_str().unwrap(),
+        ],
+        &output,
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let result = json(&output);
+    assert_eq!(
+        result["population_evaluation"]["objective_name"],
+        "AdaptiveGaussHermiteContinuous"
+    );
+    let declaration = &result["marginal_approximation"];
+    assert_eq!(
+        declaration["objective_name"],
+        "AdaptiveGaussHermiteContinuous"
+    );
+    assert_eq!(declaration["nodes_per_dimension"], 3);
+    assert_eq!(declaration["max_quadrature_points_per_subject"], 5000);
+    assert_eq!(
+        declaration["nodes_per_subject"].as_u64().unwrap(),
+        3u64.pow(declaration["random_effect_dimension"].as_u64().unwrap() as u32)
+    );
+    assert!(result["converged"].as_bool().unwrap());
+    // Every subject carries its grid byproducts.
+    for subject in result["population_evaluation"]["subjects"]
+        .as_array()
+        .unwrap()
+    {
+        assert!(subject["quadrature"]["effective_nodes"].as_f64().unwrap() >= 1.0);
+    }
+    // The default uncertainty report is the AGQ one.
+    let metric = &result["uncertainty"]["provenance"]["metric"];
+    assert_eq!(metric["kind"], "observed_agq_hessian");
+    assert!(metric["objective"]
+        .as_str()
+        .unwrap()
+        .contains("AdaptiveGaussHermiteContinuous"));
+    // The bundle records the request and the policy guard.
+    let recorded = fs::read_dir(&bundle)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect::<Vec<_>>();
+    let configuration = recorded
+        .iter()
+        .find(|path| path.file_name().unwrap() == "configuration.json")
+        .unwrap_or_else(|| panic!("configuration.json missing from {recorded:?}"));
+    let configuration = json(&configuration.clone());
+    assert_eq!(
+        configuration["marginal_approximation"]["kind"],
+        "adaptive_gauss_hermite_continuous"
+    );
+    assert_eq!(
+        configuration["marginal_approximation"]["adaptive_gauss_hermite_continuous"]
+            ["nodes_per_dimension"]
+            .as_u64()
+            .or_else(|| configuration["marginal_approximation"]["nodes_per_dimension"].as_u64()),
+        Some(3)
+    );
+    let policy = recorded
+        .iter()
+        .find(|path| path.file_name().unwrap() == "runtime-policy.json")
+        .unwrap();
+    assert_eq!(
+        json(&policy.clone())["max_quadrature_points_per_subject"],
+        5000
+    );
+}
+
+#[test]
+fn a_grid_over_the_guard_is_refused_with_both_sizes_and_never_reduced() {
+    let dir = scratch("guard");
+    let run = fit(
+        &["--agq-nodes", "5", "--max-quadrature-points", "100"],
+        &dir.join("out.json"),
+    );
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("125") && stderr.contains("100"),
+        "requested and permitted sizes must both be reported: {stderr}"
+    );
+}
+
+#[test]
+fn unsupported_requests_are_rejected_by_name() {
+    let dir = scratch("reject");
+    // An optimizer that is not routed through the adaptive grid.
+    let run = fit(
+        &["--agq-nodes", "3", "--optimizer", "joint-simultaneous"],
+        &dir.join("joint.json"),
+    );
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("AdaptiveGaussHermiteContinuous"));
+    // A command without the flag does not silently ignore it.
+    for command in ["fit-occasion", "fit-group", "fit-group-occasion"] {
+        let run = mantra(&[command, MODEL, EVENTS, "--agq-nodes", "3"]);
+        assert!(
+            !run.status.success(),
+            "{command} must not accept --agq-nodes"
+        );
+        assert!(
+            String::from_utf8_lossy(&run.stderr).contains("--agq-nodes"),
+            "{command}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+    // Zero nodes is not a request.
+    let run = fit(&["--agq-nodes", "0"], &dir.join("zero.json"));
+    assert!(!run.status.success());
+}
+
+#[test]
+fn laplace_only_commands_reject_an_agq_fit_result_by_name() {
+    let dir = scratch("anchor");
+    let output = dir.join("agq.json");
+    assert!(fit(&["--agq-nodes", "3", "--no-uncertainty"], &output)
+        .status
+        .success());
+    let request = dir.join("identifiability.request.json");
+    fs::write(
+        &request,
+        serde_json::json!({
+            "schema_version": "mantra.identifiability-request/v1alpha1",
+            "mode": "post_fit",
+            "operator": {"kind": "eta_zero_expected_fim"}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let run = mantra(&[
+        "identifiability",
+        MODEL,
+        EVENTS,
+        "--request",
+        request.to_str().unwrap(),
+        "--fit-report",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        !run.status.success(),
+        "identifiability must not accept an AGQ fit result silently"
+    );
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("mantra identifiability")
+            && stderr.contains("AdaptiveGaussHermiteContinuous"),
+        "the rejection must come from the AGQ guard and name it: {stderr}"
+    );
+}

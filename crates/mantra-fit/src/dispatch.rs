@@ -85,7 +85,14 @@ pub fn fit_with_optimizer(
     // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
-    let resolved_backend = resolve_gradient_backend(initial, optimizer, policy);
+    let resolved_backend = if config.marginal_approximation.quadrature_nodes().is_some()
+        && policy.laplace_gradient_backend == LaplaceGradientBackend::Auto
+    {
+        // The adaptive Gauss-Hermite gradient is the full implicit closure through the node map.
+        LaplaceGradientBackend::FullImplicitClosure
+    } else {
+        resolve_gradient_backend(initial, optimizer, policy)
+    };
     let resolved_policy = RuntimePolicy {
         laplace_gradient_backend: resolved_backend,
         ..policy.clone()
@@ -96,6 +103,9 @@ pub fn fit_with_optimizer(
     config
         .stopping
         .validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;
+    crate::marginal_approximation::validate_marginal_approximation(
+        optimizer, initial, policy, config,
+    )?;
     let run_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),

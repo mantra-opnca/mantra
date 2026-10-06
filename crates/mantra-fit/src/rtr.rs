@@ -59,12 +59,14 @@ use mantra_engine::solve_cholesky;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
+    population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
 };
 use mantra_manifolds::MatrixFreeOperator;
+use mantra_model::MarginalApproximation;
 use mantra_model::{
     EtaPredictorMode, ExecutableModelPlan, LogDetHessianModel, RtrCurvature, RuntimePolicy,
 };
@@ -93,12 +95,32 @@ pub(crate) fn full_gradient_and_hessian(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
+    if let Some(nodes) = approximation.quadrature_nodes() {
+        // Issue #252: the exact gradient and observed Hessian of the adaptive Gauss-Hermite
+        // objective itself; the trust-region model is built from the same finite-`n` function it
+        // is accepted against.
+        let agq = population_agq_nll_observed_hessian_cached(
+            &candidate, population, policy, nodes, cache,
+        )?;
+        record_unconverged_closure_subjects(&agq.unconverged_subjects);
+        record_failed_closure_subjects(&agq.failed_subjects);
+        let hessian = agq.hessian.ok_or_else(|| {
+            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
+        })?;
+        return Ok(chart_gradient_and_hessian(
+            base.layout(),
+            &agq.gradient.gradient.values,
+            &hessian.information.values,
+            None,
+        ));
+    }
     // Issue #175: `w` (the `population_mixture` `MixtureWeights::Fit` simplex block) is always
     // `0` unless `base` itself was built with a nonempty `weights` — i.e. only ever nonzero on
     // this exact mixture branch, since every other `JointCoordinates` producer in this crate
@@ -203,11 +225,29 @@ fn full_gradient_and_hessian_with_sensitivities(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
+    if let Some(nodes) = approximation.quadrature_nodes() {
+        let agq = population_agq_nll_observed_hessian_cached(
+            &candidate, population, policy, nodes, cache,
+        )?;
+        record_unconverged_closure_subjects(&agq.unconverged_subjects);
+        record_failed_closure_subjects(&agq.failed_subjects);
+        let hessian = agq.hessian.ok_or_else(|| {
+            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
+        })?;
+        let (grad, hess) = chart_gradient_and_hessian(
+            base.layout(),
+            &agq.gradient.gradient.values,
+            &hessian.information.values,
+            None,
+        );
+        return Ok((grad, hess, SensitivityRecord::Single(agq.sensitivities)));
+    }
     // Issue #175: same reasoning as `full_gradient_and_hessian`'s own `w` — always `0` unless
     // `base` was built with a nonempty `weights` block (only ever true on this mixture branch).
     let w = base.weights().len();
@@ -390,15 +430,33 @@ fn full_gradient_and_hessian_action(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(Vec<f64>, RtrHessianAction)> {
+    if approximation.quadrature_nodes().is_some()
+        && policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint
+    {
+        return Err(MantraError::Unsupported(
+            "the matrix-free implicit-adjoint Hessian action is the Laplace one; \
+             AdaptiveGaussHermiteContinuous builds the dense exact Hessian of the node-summed \
+             objective (issue #252)"
+                .into(),
+        ));
+    }
     match policy.laplace_gradient_backend {
         mantra_model::LaplaceGradientBackend::Auto
         | mantra_model::LaplaceGradientBackend::FullImplicitClosure => {
-            let (grad, hess) =
-                full_gradient_and_hessian(model, population, policy, base, cache, mixture_cache)?;
+            let (grad, hess) = full_gradient_and_hessian(
+                model,
+                population,
+                policy,
+                approximation,
+                base,
+                cache,
+                mixture_cache,
+            )?;
             Ok((grad, RtrHessianAction::Dense(hess)))
         }
         mantra_model::LaplaceGradientBackend::ImplicitAdjoint => {
@@ -411,6 +469,7 @@ fn full_gradient_and_hessian_action(
                 model,
                 population,
                 policy,
+                approximation,
                 base,
                 cache,
                 mixture_cache,
@@ -983,6 +1042,7 @@ impl<'a> RtrProblem<'a> {
                 &run.model,
                 &run.active_population,
                 &self.curvature_policy,
+                run.config.marginal_approximation,
                 &self.coordinates,
                 Some(&run.cache),
                 Some(&run.mixture_cache),
@@ -1007,6 +1067,7 @@ impl<'a> RtrProblem<'a> {
             &run.model,
             &run.active_population,
             &self.curvature_policy,
+            run.config.marginal_approximation,
             &self.coordinates,
             Some(&run.cache),
             Some(&run.mixture_cache),
@@ -1295,6 +1356,7 @@ pub(crate) mod tests {
             &model,
             &population,
             &dense_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -1304,6 +1366,7 @@ pub(crate) mod tests {
             &model,
             &population,
             &adjoint_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -2319,6 +2382,7 @@ near the degenerate shared starting point {midpoint}"
             &initial,
             &population,
             &dense_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -2328,6 +2392,7 @@ near the degenerate shared starting point {midpoint}"
             &initial,
             &population,
             &adjoint_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -2407,6 +2472,7 @@ near the degenerate shared starting point {midpoint}"
             &initial,
             &population,
             &dense_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -2416,6 +2482,7 @@ near the degenerate shared starting point {midpoint}"
             &initial,
             &population,
             &adjoint_policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,
@@ -2485,13 +2552,21 @@ near the degenerate shared starting point {midpoint}"
             ..RuntimePolicy::default()
         };
 
-        let (dense_grad, dense_hess) =
-            full_gradient_and_hessian(&initial, &population, &policy, &coordinates, None, None)
-                .unwrap();
+        let (dense_grad, dense_hess) = full_gradient_and_hessian(
+            &initial,
+            &population,
+            &policy,
+            MarginalApproximation::LaplaceContinuous,
+            &coordinates,
+            None,
+            None,
+        )
+        .unwrap();
         let (sens_grad, sens_hess, _sensitivities) = full_gradient_and_hessian_with_sensitivities(
             &initial,
             &population,
             &policy,
+            MarginalApproximation::LaplaceContinuous,
             &coordinates,
             None,
             None,

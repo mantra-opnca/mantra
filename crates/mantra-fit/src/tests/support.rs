@@ -3,6 +3,7 @@
 use crate::*;
 use mantra_data::{compile_events, EventKind, EventRecord};
 use mantra_engine::PopulationEvaluation;
+use mantra_model::MarginalApproximation;
 use mantra_model::{
     load_model_package, AdministrationRoute, GenericOdeDosing, ObservationLikelihood,
     StructuralComponent,
@@ -198,8 +199,16 @@ pub(super) fn independently_recomputed_gradient_norm(
         fitted_sigma_add,
     );
     let coordinates = read_coordinates(&reconstructed).unwrap();
-    let true_gradient =
-        full_gradient(&reconstructed, population, policy, &coordinates, None, None).unwrap();
+    let true_gradient = full_gradient(
+        &reconstructed,
+        population,
+        policy,
+        MarginalApproximation::LaplaceContinuous,
+        &coordinates,
+        None,
+        None,
+    )
+    .unwrap();
     joint_norm(&true_gradient)
 }
 

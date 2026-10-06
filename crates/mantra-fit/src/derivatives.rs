@@ -5,6 +5,7 @@ use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::{
+    population_agq_nll_gradient_cached, population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
@@ -13,13 +14,16 @@ use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     SubjectSensitivityMap,
 };
-use mantra_model::{ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
+use mantra_model::{
+    ExecutableModelPlan, LaplaceGradientBackend, MarginalApproximation, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
 pub(crate) fn evaluate_cached_closure(
     candidate: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
 ) -> Result<(
@@ -27,9 +31,10 @@ pub(crate) fn evaluate_cached_closure(
     mantra_information::InformationDecomposition,
 )> {
     let flat = base.to_vec();
+    let approximation = approximation.resolve();
     let cached = CLOSURE_CACHE.with(|c| {
-        if let Some((cached_coords, grad, hess)) = &*c.borrow() {
-            if cached_coords == &flat {
+        if let Some((cached_coords, cached_approximation, grad, hess)) = &*c.borrow() {
+            if cached_coords == &flat && *cached_approximation == approximation {
                 return Some((grad.clone(), hess.clone()));
             }
         }
@@ -38,15 +43,30 @@ pub(crate) fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let (gradient, hessian, unconverged_subjects, damped_subjects) =
-        population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
-            candidate, population, policy, cache,
+    let (gradient, hessian) = if let Some(nodes) = approximation.quadrature_nodes() {
+        // The adaptive Gauss-Hermite gradient and observed Hessian of the same finite-`n` objective
+        // (issue #252); named as such in their own `kind`, never as the Laplace operators.
+        let agq = population_agq_nll_observed_hessian_cached(
+            candidate, population, policy, nodes, cache,
         )?;
-    record_unconverged_closure_subjects(&unconverged_subjects);
-    record_damped_closure_subjects(&damped_subjects);
-    record_failed_closure_subjects(&hessian.failed_subjects);
+        record_unconverged_closure_subjects(&agq.unconverged_subjects);
+        record_failed_closure_subjects(&agq.failed_subjects);
+        let hessian = agq.hessian.ok_or_else(|| {
+            MantraError::Numerical("the adaptive Gauss-Hermite closure returned no Hessian".into())
+        })?;
+        (agq.gradient, hessian)
+    } else {
+        let (gradient, hessian, unconverged_subjects, damped_subjects) =
+            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                candidate, population, policy, cache,
+            )?;
+        record_unconverged_closure_subjects(&unconverged_subjects);
+        record_damped_closure_subjects(&damped_subjects);
+        record_failed_closure_subjects(&hessian.failed_subjects);
+        (gradient, hessian)
+    };
     CLOSURE_CACHE.with(|c| {
-        *c.borrow_mut() = Some((flat, gradient.clone(), hessian.clone()));
+        *c.borrow_mut() = Some((flat, approximation, gradient.clone(), hessian.clone()));
     });
     Ok((gradient, hessian))
 }
@@ -67,20 +87,32 @@ pub(crate) fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<JointCoordinates> {
-    full_gradient_sharing_jets(model, population, policy, base, cache, mixture_cache, None)
+    full_gradient_sharing_jets(
+        model,
+        population,
+        policy,
+        approximation,
+        base,
+        cache,
+        mixture_cache,
+        None,
+    )
 }
 
 /// [`full_gradient`] whose `ImplicitAdjoint` (non-mixture) branch shares each subject's
 /// third-order jet through `jets` with a Hessian-vector operator built at the same point
 /// (issue #254). `jets` must be scoped to the point `base` describes.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn full_gradient_sharing_jets(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
@@ -88,6 +120,14 @@ pub(crate) fn full_gradient_sharing_jets(
 ) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
+    if let Some(nodes) = approximation.quadrature_nodes() {
+        // Issue #252: the gradient of the adaptive Gauss-Hermite objective itself, so the line
+        // search compares AGQ values against an AGQ gradient. Never a Laplace gradient.
+        let agq = population_agq_nll_gradient_cached(&candidate, population, policy, nodes, cache)?;
+        record_unconverged_closure_subjects(&agq.unconverged_subjects);
+        record_failed_closure_subjects(&agq.failed_subjects);
+        return base.with_theta_order_blocks(&agq.gradient.gradient.values, Vec::new());
+    }
     // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) also support `ImplicitAdjoint` for a
     // `population_mixture` plan now (gradient-only, via `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`
     // — no Hessian, since this backend never forms one); `Rtr`'s own guard still restricts it to
@@ -129,8 +169,14 @@ pub(crate) fn full_gradient_sharing_jets(
     } else {
         let theta = match policy.laplace_gradient_backend {
             LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {
-                let (gradient_decomposition, _) =
-                    evaluate_cached_closure(&candidate, population, policy, base, cache)?;
+                let (gradient_decomposition, _) = evaluate_cached_closure(
+                    &candidate,
+                    population,
+                    policy,
+                    MarginalApproximation::LaplaceContinuous,
+                    base,
+                    cache,
+                )?;
                 gradient_decomposition.gradient.values
             }
             LaplaceGradientBackend::ImplicitAdjoint => {
@@ -184,11 +230,24 @@ pub(crate) fn full_gradient_with_sensitivities(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<(JointCoordinates, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
+
+    if let Some(nodes) = approximation.quadrature_nodes() {
+        // Issue #252: the same exact mode sensitivity `d eta_hat / d theta` (the adaptive grid is
+        // centred at the Laplace mode), from the AGQ gradient's own closure evaluation.
+        let agq = population_agq_nll_gradient_cached(&candidate, population, policy, nodes, cache)?;
+        record_unconverged_closure_subjects(&agq.unconverged_subjects);
+        record_failed_closure_subjects(&agq.failed_subjects);
+        return Ok((
+            base.with_theta_order_blocks(&agq.gradient.gradient.values, Vec::new())?,
+            SensitivityRecord::Single(agq.sensitivities),
+        ));
+    }
 
     if candidate.population_mixture.is_some() {
         let (closure, sensitivities, eta_hat) =
@@ -232,6 +291,7 @@ coordinates but the closure returned no weight block (issue #175)"
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((
             flat,
+            MarginalApproximation::LaplaceContinuous,
             gradient_decomposition.clone(),
             hessian_decomposition.clone(),
         ));

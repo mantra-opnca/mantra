@@ -228,6 +228,7 @@ impl<'a> IntrinsicProblem<'a> {
             &run.model,
             &run.active_population,
             run.policy,
+            run.config.marginal_approximation,
             &self.coordinates,
             Some(&run.cache),
             None,

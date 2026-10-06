@@ -139,6 +139,10 @@ pub fn fit_trust_region_group_chain_experimental(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_chain_experimental",
     )?;
+    crate::marginal_approximation::reject_for_entry_point(
+        config.fit.marginal_approximation,
+        "fit_trust_region_group_chain_experimental",
+    )?;
     mantra_engine::group_membership::require_connected_group_tree(
         initial,
         "fit_trust_region_group_chain_experimental",

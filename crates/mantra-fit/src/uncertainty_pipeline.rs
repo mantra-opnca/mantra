@@ -349,12 +349,19 @@ pub(crate) fn sampling_stream(draw_request: Option<&UncertaintyDrawRequest>) -> 
 }
 
 pub(crate) fn d_ofv_assessment(enabled: bool) -> String {
+    d_ofv_assessment_for(enabled, "LaplaceContinuous")
+}
+
+/// [`d_ofv_assessment`] for a fit whose declared objective is `objective` (issue #252): the draws
+/// are scored under the objective the fit optimized, and the report says which.
+pub(crate) fn d_ofv_assessment_for(enabled: bool, objective: &str) -> String {
     if enabled {
-        "enabled: every successful draw is evaluated under LaplaceContinuous and compared with \
-         the fitted objective"
-            .into()
+        format!(
+            "enabled: every successful draw is evaluated under {objective} and compared with the \
+             fitted objective"
+        )
     } else {
-        "disabled: no per-draw LaplaceContinuous objective evaluations".into()
+        format!("disabled: no per-draw {objective} objective evaluations")
     }
 }
 

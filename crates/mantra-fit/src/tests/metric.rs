@@ -217,8 +217,15 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
     };
 
     let policy = RuntimePolicy::default();
-    let values =
-        omega_expected_information_metric(&model, &population, &policy, 1e-4, None).unwrap();
+    let values = omega_expected_information_metric(
+        &model,
+        &population,
+        &policy,
+        mantra_model::MarginalApproximation::LaplaceContinuous,
+        1e-4,
+        None,
+    )
+    .unwrap();
     assert!(
         !expected_information_metric_is_degenerate(&values),
         "expected the empirical-score fallback to produce a non-degenerate Omega metric, got \

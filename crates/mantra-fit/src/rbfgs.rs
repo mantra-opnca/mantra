@@ -359,9 +359,22 @@ pub(crate) fn assemble_metric(
     mantra_engine::eval_counts::bump_metric();
     let step = config.finite_difference_step;
     let fixed_metric = fixed_effect_metric(model, population, policy, config, evaluation)?;
-    let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;
-    let residual_metric =
-        residual_expected_information_metric(model, population, policy, step, cache)?;
+    let omega_metric = omega_expected_information_metric(
+        model,
+        population,
+        policy,
+        config.marginal_approximation,
+        step,
+        cache,
+    )?;
+    let residual_metric = residual_expected_information_metric(
+        model,
+        population,
+        policy,
+        config.marginal_approximation,
+        step,
+        cache,
+    )?;
     // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block has no closed-form
     // Fisher-type expected-information derivation (no exact `E[score score^T]` exists for a K-way
     // class marginal in general — the same reason the plan is already declared

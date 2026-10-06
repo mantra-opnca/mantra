@@ -14,6 +14,7 @@ use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
 };
+use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,10 @@ use crate::{fixed_effect_metric_is_degenerate, FixedEffectMetric};
 pub enum ExperimentalMetricKind {
     ExpectedBlockProduct,
     ObservedLaplaceHessian,
+    /// The realized-data observed Hessian of the adaptive Gauss-Hermite population objective
+    /// (issue #252). Never the Laplace curvature: a field built for an AGQ fit reports this kind,
+    /// and its provenance names the node count.
+    ObservedAgqHessian,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -210,6 +215,9 @@ pub struct PopulationMetricField<'a> {
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     kind: ExperimentalMetricKind,
+    /// The marginal approximation of the fit this field is built around (issue #252): the
+    /// objective `laplace_nll_at` evaluates and the curvature `ObservedAgqHessian` differentiates.
+    approximation: MarginalApproximation,
     finite_difference_step: f64,
     ridge: f64,
     /// `ExpectedBlockProduct`'s fixed-effect block source (issue #190), resolved once at the
@@ -232,6 +240,56 @@ impl<'a> PopulationMetricField<'a> {
         finite_difference_step: f64,
         ridge: f64,
     ) -> Result<Self> {
+        Self::new_with_approximation(
+            model,
+            population,
+            policy,
+            MarginalApproximation::LaplaceContinuous,
+            kind,
+            finite_difference_step,
+            ridge,
+        )
+    }
+
+    /// [`Self::new`] for a fit whose objective is `approximation` (issue #252). A multi-node
+    /// approximation turns the observed-Hessian request into `ObservedAgqHessian`, so a curvature
+    /// of the adaptive objective is never reported under the Laplace name; the expected-information
+    /// metric is unchanged (a declared metric, independent of the objective's resolution) and its
+    /// provenance names the fit's objective. Scopes the adaptive grid does not integrate are
+    /// explicit errors here.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_approximation(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        approximation: MarginalApproximation,
+        kind: ExperimentalMetricKind,
+        finite_difference_step: f64,
+        ridge: f64,
+    ) -> Result<Self> {
+        let approximation = approximation.resolve();
+        let kind = if approximation.quadrature_nodes().is_some() {
+            mantra_engine::reject_adaptive_quadrature_scope(
+                model,
+                policy,
+                "PopulationMetricField",
+            )?;
+            if !model.free_omega_cell_reads().is_empty() {
+                return Err(MantraError::Unsupported(
+                    "PopulationMetricField: AdaptiveGaussHermiteContinuous does not yet \
+                     differentiate through an omega/sigma leaf (issue #252)"
+                        .into(),
+                ));
+            }
+            match kind {
+                ExperimentalMetricKind::ObservedLaplaceHessian => {
+                    ExperimentalMetricKind::ObservedAgqHessian
+                }
+                other => other,
+            }
+        } else {
+            kind
+        };
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
                 "metric finite-difference step must be finite and positive".into(),
@@ -247,6 +305,7 @@ impl<'a> PopulationMetricField<'a> {
             population,
             policy,
             kind,
+            approximation,
             finite_difference_step,
             ridge,
             fixed_block: std::sync::OnceLock::new(),
@@ -259,7 +318,8 @@ impl<'a> PopulationMetricField<'a> {
             return Ok(*resolved);
         }
         let resolved = match self.kind {
-            ExperimentalMetricKind::ObservedLaplaceHessian => FixedEffectMetric::EtaZeroExpected,
+            ExperimentalMetricKind::ObservedLaplaceHessian
+            | ExperimentalMetricKind::ObservedAgqHessian => FixedEffectMetric::EtaZeroExpected,
             // Issue #175: a `population_mixture` plan's fixed block routes through the Monte
             // Carlo score metric instead (`metric_at`'s own mixture branch below) — the eta=0
             // expected-FIM/degeneracy decision this resolves doesn't apply, and evaluating
@@ -344,7 +404,7 @@ impl<'a> PopulationMetricField<'a> {
             {
                 ExperimentalMetricProvenance {
                     kind: self.kind,
-                    objective: "none: optimization-style metric evaluated around a LaplaceContinuous fit".into(),
+                    objective: self.expected_metric_objective_label(),
                     expectation: "blockwise Monte Carlo score-outer-product expected information (issue #175): fixed/Omega/residual via the simulated-replicate score outer product `monte_carlo_score_information` already uses for this plan's own fitting metric; mixture weight block (MixtureWeights::Fit only) via the observed-data BHHH/empirical-score estimator (mixture_weight_bhhh_metric) — no closed-form expected information exists for a K-way class marginal in general".into(),
                     chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; mixture weight simplex additive-log-ratio".into(),
                     random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric".into(),
@@ -354,7 +414,7 @@ impl<'a> PopulationMetricField<'a> {
             }
             ExperimentalMetricKind::ExpectedBlockProduct => ExperimentalMetricProvenance {
                 kind: self.kind,
-                objective: "none: optimization-style metric evaluated around a LaplaceContinuous fit".into(),
+                objective: self.expected_metric_objective_label(),
                 expectation: match self.fixed_block()? {
                     FixedEffectMetric::ConditionalGaussNewton => "blockwise information: fixed effects by conditional Gauss-Newton at each subject's conditional eta mode, because the eta=0 expected-FIM fixed block is numerically rank-deficient at the base point (issue #190); Omega and residual expected information at conditional eta modes".into(),
                     _ => "blockwise expected information: fixed effects at eta=0; Omega and residual at conditional eta modes".into(),
@@ -362,6 +422,18 @@ impl<'a> PopulationMetricField<'a> {
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
                 random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric".into(),
                 block_treatment: "block diagonal across fixed, residual, and Omega; within-block dense".into(),
+                ridge: self.ridge,
+            },
+            ExperimentalMetricKind::ObservedAgqHessian => ExperimentalMetricProvenance {
+                kind: self.kind,
+                objective: self.approximation_label(),
+                expectation: "none: realized-data observed Hessian of the adaptive Gauss-Hermite objective".into(),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
+                random_effect_treatment: format!(
+                    "{}; conditional eta modes profiled per subject, every node differentiated through the conditional mode and the Hessian's Cholesky scale (issue #252)",
+                    self.approximation_label()
+                ),
+                block_treatment: "full dense cross-block curvature".into(),
                 ridge: self.ridge,
             },
             ExperimentalMetricKind::ObservedLaplaceHessian => ExperimentalMetricProvenance {
@@ -474,6 +546,28 @@ impl<'a> PopulationMetricField<'a> {
                 }
                 dense
             }
+            ExperimentalMetricKind::ObservedAgqHessian => {
+                let nodes = self.approximation.quadrature_nodes().ok_or_else(|| {
+                    MantraError::Validation(
+                        "ObservedAgqHessian needs a multi-node approximation".into(),
+                    )
+                })?;
+                mantra_information::population_agq_nll_observed_hessian_cached(
+                    &candidate,
+                    self.population,
+                    self.policy,
+                    nodes,
+                    None,
+                )?
+                .hessian
+                .ok_or_else(|| {
+                    MantraError::Numerical(
+                        "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                    )
+                })?
+                .information
+                .values
+            }
             ExperimentalMetricKind::ObservedLaplaceHessian => {
                 population_laplace_nll_implicit_function_theorem_closure(
                     &candidate,
@@ -578,13 +672,50 @@ impl<'a> PopulationMetricField<'a> {
         levi_civita_connection(&self.metric_jet(derivative_step)?)
     }
 
+    /// The population objective at `coordinates` under this field's declared marginal
+    /// approximation. The name is historical (every metric field implements it for the pipelines
+    /// that draw and compare objective values): for an adaptive Gauss-Hermite fit it is the AGQ
+    /// objective, never the Laplace one (issue #252).
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
-        evaluate_population(
+        mantra_engine::evaluate_population_with_approximation(
             &self.apply_coordinates(coordinates)?,
             self.population,
             self.policy,
+            self.approximation,
+            None,
+            None,
         )?
         .objective_value()
+    }
+
+    /// The marginal approximation this field's objective and observed curvature use.
+    pub fn marginal_approximation(&self) -> MarginalApproximation {
+        self.approximation
+    }
+
+    /// The name of the objective this field's values and observed curvature belong to.
+    pub(crate) fn objective_label(&self) -> String {
+        self.approximation_label()
+    }
+
+    fn approximation_label(&self) -> String {
+        match self.approximation.quadrature_nodes() {
+            Some(nodes) => format!(
+                "AdaptiveGaussHermiteContinuous ({nodes} nodes per dimension, {} nodes per subject)",
+                nodes.pow(self.model.eta_dimension() as u32)
+            ),
+            None => "LaplaceContinuous".to_string(),
+        }
+    }
+
+    fn expected_metric_objective_label(&self) -> String {
+        format!(
+            "none: optimization-style metric evaluated around a {} fit",
+            match self.approximation.quadrature_nodes() {
+                Some(_) => self.approximation_label(),
+                None => "LaplaceContinuous".to_string(),
+            }
+        )
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<NaturalParameterDescriptor>> {

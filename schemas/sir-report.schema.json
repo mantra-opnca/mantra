@@ -208,11 +208,20 @@
       ]
     },
     "ExperimentalMetricKind": {
-      "enum": [
-        "expected_block_product",
-        "observed_laplace_hessian"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "expected_block_product",
+            "observed_laplace_hessian"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observed_agq_hessian",
+          "description": "The realized-data observed Hessian of the adaptive Gauss-Hermite population objective\n(issue #252). Never the Laplace curvature: a field built for an AGQ fit reports this kind,\nand its provenance names the node count.",
+          "type": "string"
+        }
+      ]
     },
     "ExperimentalMetricProvenance": {
       "additionalProperties": false,

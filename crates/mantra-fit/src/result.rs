@@ -122,6 +122,13 @@ pub struct FitResult {
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopping_policy: Option<crate::StoppingPolicy>,
+    /// The declaration of the marginal approximation this fit optimized (issue #252): objective
+    /// name, nodes per dimension, random-effect dimension, nodes per subject, centering rule,
+    /// scale, chart, normalization and failed subjects. Omitted for the default
+    /// `LaplaceContinuous`, so a default fit's result is unchanged; present for every
+    /// `AdaptiveGaussHermiteContinuous` fit, so no AGQ number is ever reported as "Laplace".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marginal_approximation: Option<mantra_model::MarginalApproximationDeclaration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

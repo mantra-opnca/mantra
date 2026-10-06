@@ -2,7 +2,7 @@
 //! operator supplies the fixed-effect block of a Fisher-type metric.
 
 use crate::stopping_policy::StoppingPolicy;
-use mantra_model::cholesky;
+use mantra_model::{cholesky, MarginalApproximation};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,12 @@ pub struct FitConfig {
     /// fitter's own rule, bit for bit, and serializes to nothing.
     #[serde(default, skip_serializing_if = "StoppingPolicy::is_default")]
     pub stopping: StoppingPolicy,
+    /// How each subject's marginal integral is approximated (issue #252). An analysis request, not
+    /// model grammar and not runtime policy: the node count changes the approximated objective, not
+    /// merely how it is executed. The default is `LaplaceContinuous`, bit for bit, and serializes
+    /// to nothing; `AdaptiveGaussHermiteContinuous { 1 }` resolves to it.
+    #[serde(default, skip_serializing_if = "MarginalApproximation::is_default")]
+    pub marginal_approximation: MarginalApproximation,
 }
 
 impl Default for FitConfig {
@@ -48,6 +54,7 @@ impl Default for FitConfig {
             plateau_gradient_multiplier: 100.0,
             fixed_effect_metric: FixedEffectMetric::default(),
             stopping: StoppingPolicy::default(),
+            marginal_approximation: MarginalApproximation::default(),
         }
     }
 }

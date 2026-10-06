@@ -20,6 +20,7 @@ use mantra_engine::{
 };
 use mantra_information::population_observed_hessian_decomposition;
 use mantra_manifolds::SpdPoint;
+use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, Status};
 use schemars::JsonSchema;
@@ -484,11 +485,27 @@ pub fn simulate_population_with_parameter_uncertainty(
     })?;
 
     let omega_curvature = checked_positive_curvature(
-        block_diagonal_curvature(model, population, policy, &base, Block::Omega, None)?,
+        block_diagonal_curvature(
+            model,
+            population,
+            policy,
+            MarginalApproximation::LaplaceContinuous,
+            &base,
+            Block::Omega,
+            None,
+        )?,
         "Omega log-Cholesky",
     )?;
     let residual_curvature = checked_positive_curvature(
-        block_diagonal_curvature(model, population, policy, &base, Block::Residual, None)?,
+        block_diagonal_curvature(
+            model,
+            population,
+            policy,
+            MarginalApproximation::LaplaceContinuous,
+            &base,
+            Block::Residual,
+            None,
+        )?,
         "residual log-positive",
     )?;
 
@@ -704,12 +721,26 @@ mod tests {
         .information
         .values;
         let lower = cholesky(&hessian).unwrap();
-        let omega_curvature =
-            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Omega, None)
-                .unwrap();
-        let residual_curvature =
-            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Residual, None)
-                .unwrap();
+        let omega_curvature = block_diagonal_curvature(
+            &plan,
+            &population,
+            &policy,
+            MarginalApproximation::LaplaceContinuous,
+            &base,
+            Block::Omega,
+            None,
+        )
+        .unwrap();
+        let residual_curvature = block_diagonal_curvature(
+            &plan,
+            &population,
+            &policy,
+            MarginalApproximation::LaplaceContinuous,
+            &base,
+            Block::Residual,
+            None,
+        )
+        .unwrap();
         let mut rng0 = KeyedRng::new(
             config.simulation.seed,
             None,

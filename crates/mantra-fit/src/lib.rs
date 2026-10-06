@@ -36,6 +36,7 @@ pub mod intrinsic_hessian;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;
+mod marginal_approximation;
 mod metric_assembly;
 mod metric_blocks;
 pub mod occasion_fit;

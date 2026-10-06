@@ -11,13 +11,14 @@ use crate::geometric_uncertainty::{
     ParameterDerivation, ParameterPoint, PopulationMetricField,
 };
 use crate::uncertainty_pipeline::{
-    d_ofv_assessment, draw_approximation, draw_qualification, escalate_ridge, matrix_summaries,
+    d_ofv_assessment_for, draw_approximation, draw_qualification, escalate_ridge, matrix_summaries,
     qualified, sampling_stream, simulate_draws, unqualified_diagnostics, COVARIANCE_APPROXIMATION,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::SubjectFailure;
 use mantra_manifolds::MetricTensor;
+use mantra_model::MarginalApproximation;
 use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 use schemars::JsonSchema;
@@ -550,16 +551,28 @@ fn metric_kind(operator: MetricOperator) -> ExperimentalMetricKind {
     }
 }
 
+/// The marginal approximation a fit optimized (issue #252), read back from its declaration: the
+/// uncertainty family evaluates curvature and objective values under the same approximation, or it
+/// would report Laplace numbers for an adaptive Gauss-Hermite estimate.
+pub(crate) fn fit_marginal_approximation(fit: &FitResult) -> Result<MarginalApproximation> {
+    match &fit.marginal_approximation {
+        None => Ok(MarginalApproximation::LaplaceContinuous),
+        Some(declaration) => MarginalApproximation::from_nodes(declaration.nodes_per_dimension),
+    }
+}
+
 fn regularized_field_and_metric<'a>(
     model: &'a mantra_model::ExecutableModelPlan,
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
+    approximation: MarginalApproximation,
     request: &ParameterUncertaintyRequest,
 ) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
     regularized_field_and_metric_for(
         model,
         population,
         policy,
+        approximation,
         metric_kind(request.metric_operator),
         request.finite_difference_step,
         &request.regularization,
@@ -570,15 +583,17 @@ pub(crate) fn regularized_field_and_metric_for<'a>(
     model: &'a mantra_model::ExecutableModelPlan,
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
+    approximation: MarginalApproximation,
     kind: ExperimentalMetricKind,
     finite_difference_step: f64,
     regularization: &MetricRegularizationPolicy,
 ) -> Result<(PopulationMetricField<'a>, MetricTensor, f64)> {
     escalate_ridge(regularization, |ridge| {
-        PopulationMetricField::new(
+        PopulationMetricField::new_with_approximation(
             model,
             population,
             policy,
+            approximation,
             kind,
             finite_difference_step,
             ridge,
@@ -1056,8 +1071,13 @@ pub fn estimate_parameter_uncertainty(
     request.validate()?;
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
-    let (field, metric, effective_ridge) =
-        regularized_field_and_metric(&model, population, policy, request)?;
+    let (field, metric, effective_ridge) = regularized_field_and_metric(
+        &model,
+        population,
+        policy,
+        fit_marginal_approximation(fit)?,
+        request,
+    )?;
     let coordinates = field.coordinates()?;
     let fitted_point = field.parameter_point_at(&coordinates)?;
     let parameters = field.natural_parameter_descriptors()?;
@@ -1146,7 +1166,10 @@ pub fn estimate_parameter_uncertainty(
             draw_construction: request.draws.as_ref().map(|draws| draws.construction),
             draw_approximation: draw_approximation(request.draws.as_ref()),
             sampling_stream: sampling_stream(request.draws.as_ref()),
-            d_ofv_assessment: d_ofv_assessment(request.d_ofv.is_some()),
+            d_ofv_assessment: d_ofv_assessment_for(
+                request.d_ofv.is_some(),
+                &field.objective_label(),
+            ),
             effective_relative_ridge: effective_ridge,
         },
         counts,
@@ -1373,6 +1396,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&model, &population, &policy).unwrap();
         let fit = FitResult {
+            marginal_approximation: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),
@@ -1459,6 +1483,7 @@ mod tests {
         let population_evaluation =
             mantra_engine::evaluate_population(&held_model, &population, &policy).unwrap();
         let fit = FitResult {
+            marginal_approximation: None,
             optimizer: "test_fixture_not_a_real_fit".into(),
             metric: "n/a".into(),
             model: package.scientific_model.clone(),

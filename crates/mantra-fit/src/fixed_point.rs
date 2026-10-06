@@ -18,7 +18,7 @@ use crate::{
     read_coordinates, residual_expected_information_metric, FitConfig,
 };
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, solve_cholesky, SubjectModeCache};
+use mantra_engine::{solve_cholesky, SubjectModeCache};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::Serialize;
@@ -90,12 +90,20 @@ pub fn fixed_point_direction_experimental(
     kind: FixedPointMetric,
 ) -> Result<FixedPointReport> {
     let cache = SubjectModeCache::new();
-    let evaluation = evaluate_population_with_cache(initial, population, policy, Some(&cache))?;
+    let evaluation = mantra_engine::evaluate_population_with_approximation(
+        initial,
+        population,
+        policy,
+        config.marginal_approximation,
+        Some(&cache),
+        None,
+    )?;
     let coordinates = read_coordinates(initial)?;
     let gradient = full_gradient(
         initial,
         population,
         policy,
+        config.marginal_approximation,
         &coordinates,
         Some(&cache),
         None,
@@ -127,6 +135,7 @@ pub fn fixed_point_direction_experimental(
                 initial,
                 population,
                 policy,
+                config.marginal_approximation,
                 &coordinates,
                 Some(&cache),
             )?;
@@ -146,12 +155,19 @@ pub fn fixed_point_direction_experimental(
             )
         }
         FixedPointMetric::Fisher => {
-            let omega_metric =
-                omega_expected_information_metric(initial, population, policy, step, Some(&cache))?;
+            let omega_metric = omega_expected_information_metric(
+                initial,
+                population,
+                policy,
+                config.marginal_approximation,
+                step,
+                Some(&cache),
+            )?;
             let residual_metric = residual_expected_information_metric(
                 initial,
                 population,
                 policy,
+                config.marginal_approximation,
                 step,
                 Some(&cache),
             )?;

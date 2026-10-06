@@ -3,7 +3,9 @@
 
 use crate::*;
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
+use mantra_engine::{
+    evaluate_population_with_approximation, PopulationEvaluation, SubjectModeCache,
+};
 use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_metric_cached,
@@ -11,11 +13,21 @@ use mantra_information::{
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     MonteCarloMetricBlocks,
 };
+use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+
+/// One memoized closure result: the exact coordinates, the marginal approximation it was computed
+/// under, and the gradient and Hessian decompositions (see `CLOSURE_CACHE`).
+pub(crate) type ClosureCacheEntry = (
+    Vec<f64>,
+    mantra_model::MarginalApproximation,
+    mantra_information::PopulationGradientDecomposition,
+    mantra_information::InformationDecomposition,
+);
 
 thread_local! {
     /// Exact-coordinate memo for `population_laplace_nll_implicit_function_theorem_closure`'s
@@ -28,8 +40,10 @@ thread_local! {
     /// (15.3s -> 21.3s) when this memo was first replaced by warm-starting alone, because the
     /// second call's tensor work was no longer free, only cheaper. Keep both: this memo removes
     /// the redundant call entirely on a hit; `SubjectModeCache` warm-starts the miss path (a
-    /// genuinely new coordinate) instead of restarting the eta search from zero.
-    pub(crate) static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
+    /// genuinely new coordinate) instead of restarting the eta search from zero. The key carries the
+    /// marginal approximation (issue #252): a Laplace gradient is never served to an adaptive
+    /// Gauss-Hermite request at the same coordinate, or the reverse.
+    pub(crate) static CLOSURE_CACHE: RefCell<Option<ClosureCacheEntry>> = const { RefCell::new(None) };
 
     /// Subjects whose conditional-mode search did not converge in *any* IFT closure/implicit-adjoint
     /// evaluation performed during the current `fit_*` call, across every outer iteration — not
@@ -357,6 +371,7 @@ pub(crate) fn omega_expected_information_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
@@ -383,7 +398,7 @@ pub(crate) fn omega_expected_information_metric(
         }
     });
     if switched {
-        empirical_score_omega_metric(model, population, policy, step, cache)
+        empirical_score_omega_metric(model, population, policy, approximation, step, cache)
     } else {
         Ok(info.values)
     }
@@ -397,6 +412,7 @@ pub(crate) fn empirical_score_omega_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
@@ -410,8 +426,22 @@ pub(crate) fn empirical_score_omega_metric(
         minus[b] -= step;
         let model_plus = model.with_omega(&omega_from_free_coordinates(model, &plus)?)?;
         let model_minus = model.with_omega(&omega_from_free_coordinates(model, &minus)?)?;
-        let nll_plus = evaluate_population_with_cache(&model_plus, population, policy, cache)?;
-        let nll_minus = evaluate_population_with_cache(&model_minus, population, policy, cache)?;
+        let nll_plus = evaluate_population_with_approximation(
+            &model_plus,
+            population,
+            policy,
+            approximation,
+            cache,
+            None,
+        )?;
+        let nll_minus = evaluate_population_with_approximation(
+            &model_minus,
+            population,
+            policy,
+            approximation,
+            cache,
+            None,
+        )?;
         let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
             .subjects
             .iter()
@@ -478,6 +508,7 @@ pub(crate) fn residual_expected_information_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
@@ -501,7 +532,7 @@ pub(crate) fn residual_expected_information_metric(
         }
     });
     if switched {
-        empirical_score_residual_metric(model, population, policy, step, cache)
+        empirical_score_residual_metric(model, population, policy, approximation, step, cache)
     } else {
         Ok(info.values)
     }
@@ -511,6 +542,7 @@ pub(crate) fn empirical_score_residual_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
@@ -524,17 +556,21 @@ pub(crate) fn empirical_score_residual_metric(
         let mut minus = coordinates.clone();
         plus[b] += step;
         minus[b] -= step;
-        let nll_plus = evaluate_population_with_cache(
+        let nll_plus = evaluate_population_with_approximation(
             &model.with_free_residual_log_coordinates(&plus)?,
             population,
             policy,
+            approximation,
             cache,
+            None,
         )?;
-        let nll_minus = evaluate_population_with_cache(
+        let nll_minus = evaluate_population_with_approximation(
             &model.with_free_residual_log_coordinates(&minus)?,
             population,
             policy,
+            approximation,
             cache,
+            None,
         )?;
         let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
             .subjects

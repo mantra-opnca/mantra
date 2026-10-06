@@ -169,6 +169,10 @@ pub fn fit_trust_region_group_experimental(
         crate::OptimizerFamily::TrustRegion,
         "fit_trust_region_group_experimental",
     )?;
+    crate::marginal_approximation::reject_for_entry_point(
+        config.fit.marginal_approximation,
+        "fit_trust_region_group_experimental",
+    )?;
     if initial.group_chain.len() != 1 || initial.group_chain[0].parent.is_some() {
         return Err(MantraError::Validation(
             "fit_trust_region_group_experimental needs a compiled plan with exactly one, \

@@ -7,7 +7,7 @@ use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{solve_cholesky, PopulationEvaluation, SubjectModeCache};
 use mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{cholesky, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -22,13 +22,14 @@ pub(crate) fn block_diagonal_curvature(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     block: Block,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<f64>> {
     let candidate = apply_coordinates(model, base)?;
     let (_, hessian_decomposition) =
-        evaluate_cached_closure(&candidate, population, policy, base, cache)?;
+        evaluate_cached_closure(&candidate, population, policy, approximation, base, cache)?;
     let hessian = &hessian_decomposition.information.values;
     Ok(base
         .layout()
@@ -48,6 +49,7 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<f64>, Vec<f64>)> {
@@ -65,7 +67,7 @@ pub(crate) fn omega_and_residual_diagonal_curvature(
         .information
         .values
     } else {
-        evaluate_cached_closure(&candidate, population, policy, base, cache)?
+        evaluate_cached_closure(&candidate, population, policy, approximation, base, cache)?
             .1
             .information
             .values
@@ -291,6 +293,7 @@ pub fn fit_natural_gradient(
                 model,
                 active_population,
                 policy,
+                config.marginal_approximation,
                 coordinates,
                 Some(cache),
             )?;
@@ -414,6 +417,7 @@ pub fn fit_fisher(
                 model,
                 active_population,
                 policy,
+                config.marginal_approximation,
                 step,
                 Some(cache),
             )?;
@@ -426,6 +430,7 @@ pub fn fit_fisher(
                 model,
                 active_population,
                 policy,
+                config.marginal_approximation,
                 step,
                 Some(cache),
             )?;

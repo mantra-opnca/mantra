@@ -11,10 +11,10 @@ use crate::{
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    evaluate_population_with_cache, evaluate_population_with_predicted_seed, MixtureModeCache,
-    PopulationEvaluation, SubjectFailure, SubjectModeCache,
+    evaluate_population_with_approximation, evaluate_population_with_predicted_seed,
+    MixtureModeCache, PopulationEvaluation, SubjectFailure, SubjectModeCache,
 };
-use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -76,8 +76,14 @@ impl<'a> FitRunContext<'a> {
 
         let mut permanently_excluded = BTreeMap::new();
         let active_population = active_population(population, policy, &permanently_excluded);
-        let evaluation =
-            evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
+        let evaluation = evaluate_population_with_approximation(
+            initial,
+            &active_population,
+            policy,
+            config.marginal_approximation,
+            Some(&cache),
+            None,
+        )?;
         let objective = evaluation.objective_value()?;
         record_failures(policy, &evaluation, &mut permanently_excluded);
         if evaluation.evaluated_subjects < omega_dimension {
@@ -112,6 +118,7 @@ impl<'a> FitRunContext<'a> {
             &self.model,
             &self.active_population,
             self.policy,
+            self.config.marginal_approximation,
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
@@ -128,6 +135,7 @@ impl<'a> FitRunContext<'a> {
             model,
             &self.active_population,
             self.policy,
+            self.config.marginal_approximation,
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
@@ -166,14 +174,32 @@ impl<'a> FitRunContext<'a> {
     ) -> Result<Trial> {
         let model = apply_coordinates(&self.model, coordinates)?;
         mantra_engine::eval_counts::bump_trial();
-        let evaluation = evaluate_population_with_predicted_seed(
-            &model,
-            &self.active_population,
-            self.policy,
-            Some(&self.cache),
-            target_theta,
-            Some(&self.mixture_cache),
-        )?;
+        // Issue #252: a multi-node approximation evaluates the adaptive grid (mixtures are rejected
+        // upstream for it); the default is the historical path, mixture cache included.
+        let evaluation = if self
+            .config
+            .marginal_approximation
+            .quadrature_nodes()
+            .is_some()
+        {
+            evaluate_population_with_approximation(
+                &model,
+                &self.active_population,
+                self.policy,
+                self.config.marginal_approximation,
+                Some(&self.cache),
+                target_theta,
+            )?
+        } else {
+            evaluate_population_with_predicted_seed(
+                &model,
+                &self.active_population,
+                self.policy,
+                Some(&self.cache),
+                target_theta,
+                Some(&self.mixture_cache),
+            )?
+        };
         let objective = evaluation.objective_value()?;
         Ok(Trial {
             model,
@@ -331,6 +357,7 @@ fn gradient_recording_sensitivities(
     model: &ExecutableModelPlan,
     active_population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
     coordinates: &JointCoordinates,
     cache: &mut SubjectModeCache,
     mixture_cache: &mut MixtureModeCache,
@@ -340,6 +367,7 @@ fn gradient_recording_sensitivities(
             model,
             active_population,
             policy,
+            approximation,
             coordinates,
             Some(cache),
             Some(mixture_cache),
@@ -357,6 +385,7 @@ fn gradient_recording_sensitivities(
             model,
             active_population,
             policy,
+            approximation,
             coordinates,
             Some(cache),
             Some(mixture_cache),

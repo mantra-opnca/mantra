@@ -103,6 +103,59 @@ struct StoppingArgs {
     armijo_max_trials: Option<usize>,
 }
 
+/// A command whose evaluands, probes or curvature are `LaplaceContinuous` rejects a fit result
+/// that optimized another objective, by name, instead of reporting Laplace quantities at an
+/// adaptive Gauss-Hermite estimate without saying so (issue #252).
+fn reject_agq_fit_result(fitted: &fit::FitResult, command: &str) -> Result<()> {
+    if let Some(declaration) = &fitted.marginal_approximation {
+        anyhow::bail!(
+            "{command} reads LaplaceContinuous quantities, but this fit result optimized {} \
+             ({} nodes per dimension); anchoring a Laplace analysis at an adaptive \
+             Gauss-Hermite estimate is not supported (issue #252). Use `mantra uncertainty` or \
+             `mantra sir`, which evaluate the fit's own objective",
+            declaration.objective_name,
+            declaration.nodes_per_dimension
+        );
+    }
+    Ok(())
+}
+
+// The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
+// `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
+// (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
+// `--agq-nodes 1` resolves to it. Only `fit` accepts them: the occasion, group and group-chain
+// fitters integrate hierarchical latent spaces the adaptive grid does not cover. A plain comment
+// (not a doc comment) so clap does not use it as the `about` of the flattening `fit` subcommand.
+#[derive(clap::Args, Debug, Clone, Default)]
+struct MarginalApproximationArgs {
+    /// Adaptive Gauss-Hermite nodes per random-effect dimension: fit `AdaptiveGaussHermiteContinuous`
+    /// (`n^q` nodes per subject, centred at each subject's conditional mode and scaled by its exact
+    /// conditional Hessian) instead of `LaplaceContinuous`. `1` is the Laplace objective itself.
+    /// Plain single-level subject random effects only.
+    #[arg(long, value_name = "N")]
+    agq_nodes: Option<usize>,
+    /// Refuse an adaptive grid larger than this many nodes per subject (default 100000). A refusal
+    /// guard only: it never reduces the requested node count.
+    #[arg(long, value_name = "N")]
+    max_quadrature_points: Option<usize>,
+}
+
+impl MarginalApproximationArgs {
+    fn approximation(&self) -> Result<model::MarginalApproximation> {
+        match self.agq_nodes {
+            None => Ok(model::MarginalApproximation::LaplaceContinuous),
+            Some(nodes) => {
+                model::MarginalApproximation::from_nodes(nodes).map_err(anyhow::Error::msg)
+            }
+        }
+    }
+
+    fn max_points(&self) -> usize {
+        self.max_quadrature_points
+            .unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT)
+    }
+}
+
 impl StoppingArgs {
     fn policy(&self) -> Result<fit::StoppingPolicy> {
         Ok(fit::StoppingPolicy {
@@ -182,6 +235,9 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
     })
 }
 
+// `Fit` carries every optimizer, stopping and marginal-approximation flag inline (clap's derive
+// cannot box a flattened argument group), so it is the large variant by construction.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 enum Command {
     BindData {
@@ -568,6 +624,8 @@ enum Command {
         max_iterations: usize,
         #[command(flatten)]
         stopping: StoppingArgs,
+        #[command(flatten)]
+        marginal: MarginalApproximationArgs,
         /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
         /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
         /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
@@ -2372,6 +2430,7 @@ fn run(cli: Cli) -> Result<()> {
             match (&exploration_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
+                    reject_agq_fit_result(&fitted, "mantra explore")?;
                     package.scientific_model = fitted.model;
                 }
                 (explore::AnchorSpec::FitReport, None) => {
@@ -2497,6 +2556,7 @@ fn run(cli: Cli) -> Result<()> {
             let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
+                    reject_agq_fit_result(&fitted, "mantra explore-sensitivity")?;
                     package.scientific_model = fitted.model;
                     "fit_report"
                 }
@@ -3129,6 +3189,7 @@ fn run(cli: Cli) -> Result<()> {
             let (plan, fitted_model_hash) = match (request_document.mode, &fit_report) {
                 (identifiability::AssessmentMode::PostFit, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
+                    reject_agq_fit_result(&fitted, "mantra identifiability")?;
                     let (_, fitted_hash, plan) =
                         fit::compile_fitted_plan(&package, &fitted, &population)
                             .map_err(anyhow::Error::msg)?;
@@ -3344,6 +3405,7 @@ fn run(cli: Cli) -> Result<()> {
             events,
             max_iterations,
             stopping,
+            marginal,
             optimizer,
             eta_optimizer,
             laplace_gradient_backend,
@@ -3377,6 +3439,7 @@ fn run(cli: Cli) -> Result<()> {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
                 stopping: stopping.policy()?,
+                marginal_approximation: marginal.approximation()?,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
@@ -3401,6 +3464,7 @@ fn run(cli: Cli) -> Result<()> {
                 )?,
                 identifiability_threshold,
                 generic_ode_solver,
+                max_quadrature_points_per_subject: marginal.max_points(),
                 ..model::RuntimePolicy::default()
             };
             let mut result =
