@@ -224,6 +224,7 @@ pub(super) fn generic_ode_fixture() -> (ExecutableModelPlan, mantra_data::Segmen
 
 pub(super) fn converged_population_evaluation() -> PopulationEvaluation {
     PopulationEvaluation {
+        marginal_approximation: None,
         objective_name: "test".into(),
         status: mantra_engine::PopulationStatus::Converged,
         objective: Some(0.0),

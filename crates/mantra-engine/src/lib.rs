@@ -1,3 +1,7 @@
+pub mod agq;
+pub use agq::{
+    evaluate_population_with_approximation, reject_adaptive_quadrature_scope, SubjectQuadrature,
+};
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod covariates;
@@ -287,6 +291,9 @@ pub enum EvaluationStage {
     FinalHessian,
     LaplaceLogDeterminant,
     Predictions,
+    /// One node of an adaptive Gauss-Hermite grid (issue #252). The failure's `partial_state`
+    /// carries the node's ordinal in `iteration` and its random-effect coordinates in `eta`.
+    QuadratureNode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -333,6 +340,12 @@ pub struct SubjectEvaluation {
     pub subject: SubjectId,
     pub eta: Vec<f64>,
     pub conditional_nll: f64,
+    /// This subject's term of the population objective under the evaluation's declared marginal
+    /// approximation. It is the Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` unless
+    /// `quadrature` is present, in which case it is the adaptive Gauss-Hermite marginal (issue
+    /// #252; the same convention a `population_mixture` evaluation uses for its marginal) and the
+    /// one-node Laplace term is `quadrature.laplace_nll`. The field name is historical: read
+    /// `PopulationEvaluation::objective_name` / `marginal_approximation` for what it is.
     pub laplace_nll: f64,
     pub hessian_log_determinant: f64,
     pub iterations: usize,
@@ -355,6 +368,10 @@ pub struct SubjectEvaluation {
     /// case.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mixture: Option<SubjectMixtureEvaluation>,
+    /// Present only for an adaptive Gauss-Hermite evaluation (issue #252): the grid byproducts
+    /// behind `laplace_nll`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quadrature: Option<agq::SubjectQuadrature>,
 }
 
 /// A subject's evaluation under a `population_mixture` (issue #175): every declared class's own
@@ -407,6 +424,11 @@ pub struct PopulationEvaluation {
     pub failures: Vec<SubjectFailure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_failure: Option<String>,
+    /// Present only when the objective is not the default `LaplaceContinuous` (issue #252): the
+    /// full declaration of the marginal approximation behind `objective`, including failed
+    /// subjects. A number from a multi-node grid is never reported without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marginal_approximation: Option<Box<mantra_model::MarginalApproximationDeclaration>>,
     /// Identity of the model and events this evaluation was produced from. The engine leaves it
     /// `None`; the CLI stamps it so downstream consumers (`mantra outputs`, #100) can refuse an
     /// evaluation from a different model or scenario.
@@ -7823,6 +7845,7 @@ fn evaluate_subject_detailed_inner(
         let laplace =
             carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
         return Ok(SubjectEvaluation {
+            quadrature: None,
             subject: subject.subject.clone(),
             eta,
             conditional_nll: carrier.conditional_nll,
@@ -8059,6 +8082,7 @@ fn evaluate_subject_detailed_inner(
             carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
 
         return Ok(SubjectEvaluation {
+            quadrature: None,
             subject: subject.subject.clone(),
             eta,
             conditional_nll: carrier.conditional_nll,
@@ -8258,6 +8282,7 @@ fn evaluate_subject_detailed_inner(
     let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
 
     Ok(SubjectEvaluation {
+        quadrature: None,
         subject: subject.subject.clone(),
         eta,
         conditional_nll: carrier.conditional_nll,
@@ -8801,6 +8826,7 @@ pub fn evaluate_population_with_predicted_seed(
     if total_subjects == 0 {
         if policy.capture_subject_failures {
             return Ok(PopulationEvaluation {
+                marginal_approximation: None,
                 objective_name: "LaplaceContinuous".into(),
                 status: PopulationStatus::Failed,
                 objective: None,
@@ -8878,6 +8904,7 @@ pub fn evaluate_population_with_predicted_seed(
         };
 
         return Ok(PopulationEvaluation {
+            marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status,
             objective: Some(objective),
@@ -8938,6 +8965,7 @@ pub fn evaluate_population_with_predicted_seed(
 
     if evaluated_subjects == 0 {
         return Ok(PopulationEvaluation {
+            marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status: PopulationStatus::Failed,
             objective: None,
@@ -8962,6 +8990,7 @@ pub fn evaluate_population_with_predicted_seed(
     };
 
     Ok(PopulationEvaluation {
+        marginal_approximation: None,
         objective_name: "LaplaceContinuous".into(),
         status,
         objective: Some(objective),

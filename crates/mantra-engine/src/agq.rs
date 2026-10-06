@@ -1,0 +1,460 @@
+//! Adaptive Gauss-Hermite population marginal objective, value path (issue #252).
+//!
+//! `AdaptiveGaussHermiteContinuous { n }` approximates each subject's marginal integral
+//! `int exp(-Q_i(eta; theta)) d eta` on a tensor grid centred at the conditional mode `eta_hat`
+//! and scaled by the exact, undamped conditional Hessian `H` (`L L^T = H^-1`). Mode search, the
+//! Hessian and the normalized `Q` (the prior's normalization included) are the ones
+//! `LaplaceContinuous` uses; only the final reduction differs, and at `n = 1` the grid is the one
+//! point `eta_hat` with weight 1, which this module never reaches (`n = 1` resolves to the
+//! existing Laplace path upstream, so there is one one-node implementation).
+//!
+//! See `mantra_model::quadrature` for the node/weight convention and the subject-term formula.
+//! The node sum is evaluated in log space with an online log-sum-exp, grid points are generated
+//! lazily, and nodes are visited in a fixed lexicographic order inside the subject task, so the
+//! result is bitwise identical across thread counts (subjects are reduced serially in canonical
+//! order by the caller).
+
+use crate::{
+    classify_subject_error, conditional_nll, conditional_nll_gradient_hessian_internal, covariates,
+    eval_counts, evaluate_subject_detailed_seeded, logdet_from_cholesky,
+    reject_group_level_random_effects, reject_iov_lumped,
+    reject_non_subject_residual_effect_bindings, reject_occasion_level_random_effects,
+    solve_cholesky, EvaluationStage, PopulationEvaluation, PopulationStatus, SubjectErrorKind,
+    SubjectEvaluation, SubjectFailure, SubjectModeCache, SubjectPartialState,
+};
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_model::{
+    cholesky, AgqRule, ExecutableModelPlan, MarginalApproximation,
+    MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
+};
+use mantra_types::{MantraError, Result, SubjectId};
+use rayon::prelude::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::f64::consts::PI;
+
+/// Grid byproducts of one subject's adaptive Gauss-Hermite evaluation. They cost nothing beyond
+/// the node values already computed, and tell a reader whether the grid resolved the posterior.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectQuadrature {
+    pub nodes_per_dimension: usize,
+    /// Nodes this subject evaluated (`n^q`, or 1 when `q = 0`).
+    pub nodes: usize,
+    /// The one-node Laplace term at the same mode, `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi`.
+    pub laplace_nll: f64,
+    /// `ln(L_n / L_1) = laplace_nll - marginal_nll`: how much the grid moved this subject's
+    /// log-marginal away from the Laplace value (positive when the grid finds more mass).
+    pub log_marginal_gain: f64,
+    /// Effective number of nodes `1 / sum_k w_k^2` of the posterior node weights
+    /// `w = softmax(ln p + |x|^2 - Q)`. Near 1 means a single node carries the integral.
+    pub effective_nodes: f64,
+    /// Posterior node-weight mass on the outermost grid shell (any coordinate at the first or last
+    /// 1-D node). Present only for `n >= 3`; for `n <= 2` every node is on the shell. Large mass
+    /// here says the grid is truncating the posterior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_shell_mass: Option<f64>,
+}
+
+/// Refuses every scope the first production release does not integrate (issue #252): each is an
+/// explicit error, never a silent one-node fallback.
+pub fn reject_adaptive_quadrature_scope(
+    model: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    entry_point: &str,
+) -> Result<()> {
+    reject_occasion_level_random_effects(model, entry_point)?;
+    reject_group_level_random_effects(model, entry_point)?;
+    reject_non_subject_residual_effect_bindings(model, entry_point)?;
+    reject_iov_lumped(model, entry_point)?;
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: AdaptiveGaussHermiteContinuous does not support population_mixture \
+             marginalization (it needs a separate derivation of whether quadrature occurs inside \
+             or outside each class marginal; issue #252)"
+        )));
+    }
+    if !model.held_zero_omega_indices().is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: AdaptiveGaussHermiteContinuous does not support held-zero random-effect \
+             variances (the grid would integrate a reduced subspace whose derivative contract is \
+             not defined; issue #252)"
+        )));
+    }
+    if policy.unidentifiable_eta_policy != mantra_model::UnidentifiableEtaPolicy::Ignore {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: AdaptiveGaussHermiteContinuous requires unidentifiable_eta_policy = \
+             ignore (shrink_to_prior_mean projects onto a subspace and strict_error screens \
+             directions the grid does not model; issue #252)"
+        )));
+    }
+    Ok(())
+}
+
+fn subject_failure(
+    subject: &SubjectEvents,
+    stage: EvaluationStage,
+    kind: SubjectErrorKind,
+    message: String,
+    iteration: usize,
+    eta: Vec<f64>,
+) -> SubjectFailure {
+    SubjectFailure {
+        subject: subject.subject.clone(),
+        stage,
+        error_kind: kind,
+        message,
+        partial_state: Some(SubjectPartialState {
+            iteration,
+            eta,
+            gradient_norm: None,
+        }),
+    }
+}
+
+/// `H^-1` from the lower Cholesky factor of `H`, symmetrized against rounding.
+fn inverse_from_cholesky(lower: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let q = lower.len();
+    let mut columns = Vec::with_capacity(q);
+    for j in 0..q {
+        let mut unit = vec![0.0; q];
+        unit[j] = 1.0;
+        columns.push(solve_cholesky(lower, &unit)?);
+    }
+    // `columns[j][i]` is `(H^-1)[i][j]`; average it with its mirror entry.
+    Ok((0..q)
+        .map(|i| {
+            (0..q)
+                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
+                .collect()
+        })
+        .collect())
+}
+
+/// One subject's adaptive Gauss-Hermite marginal. The returned evaluation has the Laplace mode,
+/// Hessian and diagnostics, with `laplace_nll` replaced by the grid marginal and `quadrature`
+/// carrying the byproducts (including the one-node Laplace term).
+pub(crate) fn evaluate_subject_agq(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+    grid: &QuadratureGrid,
+    rule: &AgqRule,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let mut evaluation = evaluate_subject_detailed_seeded(model, subject, policy, seed)?;
+    let q = evaluation.eta.len();
+    let eta_hat = evaluation.eta.clone();
+
+    let bound;
+    let model = match covariates::bind_subject_covariates(model, subject) {
+        Ok(Some(plan)) => {
+            bound = plan;
+            &bound
+        }
+        Ok(None) => model,
+        Err(err) => {
+            return Err(subject_failure(
+                subject,
+                EvaluationStage::Predictions,
+                classify_subject_error(&err),
+                err.to_string(),
+                0,
+                eta_hat,
+            ))
+        }
+    };
+
+    let laplace_nll = evaluation.laplace_nll;
+    let log_det = evaluation.hessian_log_determinant;
+    let conditional_at_mode = evaluation.conditional_nll;
+
+    // `q = 0` is the ordinary conditional likelihood: one effective grid point, no scaling.
+    let scale = if q == 0 {
+        Vec::new()
+    } else {
+        let carrier = conditional_nll_gradient_hessian_internal(
+            model,
+            subject,
+            &eta_hat,
+            policy.generic_ode_solver,
+        )
+        .map_err(|err| {
+            subject_failure(
+                subject,
+                EvaluationStage::FinalHessian,
+                classify_subject_error(&err),
+                err.to_string(),
+                evaluation.iterations,
+                eta_hat.clone(),
+            )
+        })?;
+        // The undamped Hessian that defines `LaplaceContinuous`; a failed factorization is a typed
+        // subject failure, never regularized.
+        let lower_h = cholesky(&carrier.hessian).map_err(|err| {
+            subject_failure(
+                subject,
+                EvaluationStage::LaplaceLogDeterminant,
+                SubjectErrorKind::NonPositiveDefiniteHessian,
+                err.to_string(),
+                evaluation.iterations,
+                eta_hat.clone(),
+            )
+        })?;
+        let inverse = inverse_from_cholesky(&lower_h).map_err(|err| {
+            subject_failure(
+                subject,
+                EvaluationStage::LaplaceLogDeterminant,
+                SubjectErrorKind::NonPositiveDefiniteHessian,
+                err.to_string(),
+                evaluation.iterations,
+                eta_hat.clone(),
+            )
+        })?;
+        debug_assert!(
+            (logdet_from_cholesky(&lower_h) - log_det).abs() <= 1e-6 * log_det.abs().max(1.0)
+        );
+        cholesky(&inverse).map_err(|err| {
+            subject_failure(
+                subject,
+                EvaluationStage::LaplaceLogDeterminant,
+                SubjectErrorKind::NonPositiveDefiniteHessian,
+                format!("lower Cholesky factor of the inverse conditional Hessian: {err}"),
+                evaluation.iterations,
+                eta_hat.clone(),
+            )
+        })?
+    };
+
+    let n = grid.nodes_per_dimension();
+    let mut value = OnlineLogSumExp::new(0);
+    let mut squared = OnlineLogSumExp::new(0);
+    let mut outer = OnlineLogSumExp::new(0);
+    let mut nodes = 0usize;
+    for point in grid.points(std::sync::Arc::new(rule.clone())) {
+        let node_eta: Vec<f64> = (0..q)
+            .map(|i| eta_hat[i] + (0..=i).map(|j| scale[i][j] * point.z[j]).sum::<f64>())
+            .collect();
+        let node_nll = if point.x_norm_sq == 0.0 {
+            // The grid centre is exactly `eta_hat` (every `z` is zero); the mode's own value.
+            conditional_at_mode
+        } else {
+            match conditional_nll(model, subject, &node_eta, policy.generic_ode_solver) {
+                Ok(v) => v,
+                Err(err) => {
+                    return Err(subject_failure(
+                        subject,
+                        EvaluationStage::QuadratureNode,
+                        classify_subject_error(&err),
+                        format!("node {} {:?}: {err}", point.ordinal, point.index),
+                        point.ordinal,
+                        node_eta,
+                    ))
+                }
+            }
+        };
+        if !node_nll.is_finite() {
+            return Err(subject_failure(
+                subject,
+                EvaluationStage::QuadratureNode,
+                SubjectErrorKind::NumericalDivergence,
+                format!(
+                    "non-finite conditional objective {node_nll} at quadrature node {} {:?}",
+                    point.ordinal, point.index
+                ),
+                point.ordinal,
+                node_eta,
+            ));
+        }
+        let g = point.ln_weight + point.x_norm_sq - node_nll;
+        value.push(g, &[]);
+        squared.push(2.0 * g, &[]);
+        if n >= 3 && point.index.iter().any(|&i| i == 0 || i + 1 == n) {
+            outer.push(g, &[]);
+        }
+        nodes += 1;
+    }
+
+    let log_sum = value.log_sum_exp();
+    let marginal_nll = 0.5 * log_det - 0.5 * q as f64 * (2.0 * PI).ln() - log_sum;
+    let effective_nodes = (2.0 * log_sum - squared.log_sum_exp()).exp();
+    let outer_shell_mass = if q > 0 && n >= 3 {
+        Some((outer.log_sum_exp() - log_sum).exp())
+    } else {
+        None
+    };
+    evaluation.laplace_nll = marginal_nll;
+    evaluation.quadrature = Some(SubjectQuadrature {
+        nodes_per_dimension: n,
+        nodes,
+        laplace_nll,
+        log_marginal_gain: laplace_nll - marginal_nll,
+        effective_nodes,
+        outer_shell_mass,
+    });
+    Ok(evaluation)
+}
+
+/// The population objective under `approximation` (issue #252). `LaplaceContinuous` (including
+/// `AdaptiveGaussHermiteContinuous { 1 }`, which resolves to it) is the existing
+/// [`crate::evaluate_population_with_predicted_seed`] path byte for byte; a multi-node request
+/// evaluates the adaptive grid for every subject and reports under its own objective name with the
+/// full declaration. Subjects are evaluated in parallel and reduced serially in canonical subject
+/// order.
+pub fn evaluate_population_with_approximation(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+) -> Result<PopulationEvaluation> {
+    let Some(nodes) = approximation.quadrature_nodes() else {
+        policy.generic_ode_solver.tolerances.validate()?;
+        return crate::evaluate_population_with_predicted_seed(
+            model,
+            population,
+            policy,
+            cache,
+            target_theta,
+            None,
+        );
+    };
+    policy.generic_ode_solver.tolerances.validate()?;
+    eval_counts::bump_objective();
+    reject_adaptive_quadrature_scope(model, policy, "evaluate_population_with_approximation")?;
+    let grid = QuadratureGrid::plan(
+        nodes,
+        model.eta_dimension(),
+        policy.max_quadrature_points_per_subject,
+    )?;
+    let rule = AgqRule::cached(nodes)?;
+    let mut declaration =
+        MarginalApproximationDeclaration::for_grid(&grid, policy.max_quadrature_points_per_subject);
+    let objective_name = declaration.objective_name.clone();
+
+    let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
+        if let Some(theta) = target_theta {
+            if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
+                return Some(seed);
+            }
+        }
+        cache
+            .and_then(|c| c.seed_for(subject_id))
+            .map(<[f64]>::to_vec)
+    };
+
+    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+    let total_subjects = ordered_subjects.len();
+
+    if total_subjects == 0 {
+        if policy.capture_subject_failures {
+            return Ok(PopulationEvaluation {
+                objective_name,
+                status: PopulationStatus::Failed,
+                objective: None,
+                total_subjects: 0,
+                evaluated_subjects: 0,
+                failed_subjects: 0,
+                subjects: Vec::new(),
+                failures: Vec::new(),
+                population_failure: Some("population contains zero subjects".into()),
+                marginal_approximation: Some(Box::new(declaration)),
+                source: None,
+            });
+        }
+        return Err(MantraError::Validation(
+            "population contains zero subjects".into(),
+        ));
+    }
+
+    let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
+        ordered_subjects
+            .par_iter()
+            .map(|subject| {
+                let seed = resolve_seed(&subject.subject);
+                evaluate_subject_agq(model, subject, policy, seed.as_deref(), &grid, &rule)
+            })
+            .collect()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    let mut subjects = Vec::new();
+    let mut failures = Vec::new();
+    let mut objective = 0.0;
+    let mut unconverged = 0;
+    for result in results {
+        match result {
+            Ok(evaluation) => {
+                objective += evaluation.laplace_nll;
+                if !evaluation.converged {
+                    unconverged += 1;
+                }
+                subjects.push(evaluation);
+            }
+            Err(failure) => {
+                if !policy.capture_subject_failures {
+                    // Canonical order: the first failing subject is the one named, independent of
+                    // scheduling (every outcome was collected before this fold).
+                    return Err(MantraError::Numerical(format!(
+                        "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+                        failure.subject.0, failure.stage, failure.message
+                    )));
+                }
+                failures.push(failure);
+            }
+        }
+    }
+    declaration.failed_subjects = failures.iter().map(|f| f.subject.0.clone()).collect();
+
+    let evaluated_subjects = subjects.len();
+    let failed_subjects = unconverged + failures.len();
+    if evaluated_subjects == 0 {
+        return Ok(PopulationEvaluation {
+            objective_name,
+            status: PopulationStatus::Failed,
+            objective: None,
+            total_subjects,
+            evaluated_subjects: 0,
+            failed_subjects,
+            subjects,
+            failures,
+            population_failure: Some(format!(
+                "all {total_subjects} subjects in the population failed numerical evaluation"
+            )),
+            marginal_approximation: Some(Box::new(declaration)),
+            source: None,
+        });
+    }
+    let status = if !failures.is_empty() {
+        PopulationStatus::PartialSuccess
+    } else if unconverged > 0 {
+        PopulationStatus::Unconverged
+    } else {
+        PopulationStatus::Converged
+    };
+    Ok(PopulationEvaluation {
+        objective_name,
+        status,
+        objective: Some(objective),
+        total_subjects,
+        evaluated_subjects,
+        failed_subjects,
+        subjects,
+        failures,
+        population_failure: None,
+        marginal_approximation: Some(Box::new(declaration)),
+        source: None,
+    })
+}

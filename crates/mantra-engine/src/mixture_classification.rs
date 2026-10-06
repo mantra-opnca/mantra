@@ -93,6 +93,7 @@ mod tests {
         // checks `model.population_mixture` before touching anything else, so a default-shaped
         // evaluation is enough to exercise the rejection path.
         let evaluation = PopulationEvaluation {
+            marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status: crate::PopulationStatus::Converged,
             objective: Some(0.0),

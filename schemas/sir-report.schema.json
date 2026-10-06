@@ -189,14 +189,23 @@
       ]
     },
     "EvaluationStage": {
-      "enum": [
-        "identifiability_check",
-        "conditional_mode_search",
-        "final_hessian",
-        "laplace_log_determinant",
-        "predictions"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "identifiability_check",
+            "conditional_mode_search",
+            "final_hessian",
+            "laplace_log_determinant",
+            "predictions"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "quadrature_node",
+          "description": "One node of an adaptive Gauss-Hermite grid (issue #252). The failure's `partial_state`\ncarries the node's ordinal in `iteration` and its random-effect coordinates in `eta`.",
+          "type": "string"
+        }
+      ]
     },
     "ExperimentalMetricKind": {
       "enum": [
