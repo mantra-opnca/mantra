@@ -10,10 +10,12 @@ use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 
 /// `-ln E_z[exp(-g(z))]` for `z ~ N(0, I)` by *unwindowed* composite Simpson over `[-9, 9]^q`,
 /// shifted by the smallest value on a coarse scan for stability. The windowed oracles in
-/// `mantra_reference::marginal_likelihood` size their window from the curvature at the mode and
-/// silently miss the plateau tail of a weakly identified posterior (the data likelihood saturates
-/// as the elimination rate goes to zero), which is exactly the regime this evidence targets, so
-/// the full prior domain is integrated and the result is checked by doubling the panels.
+/// `mantra_reference::marginal_likelihood` size their window from the curvature at the mode; they
+/// missed the plateau tail of a weakly identified posterior (the data likelihood saturates as the
+/// elimination rate goes to zero) until issue #265 added their tail check, and they remain a
+/// mode-centred audit. This evidence targets exactly that regime, so it keeps the independent
+/// full-prior-domain integral (no window, no mode location) and checks it by doubling the panels;
+/// the fixed windowed 1D oracle agrees with it to ~1e-14 on the one-effect fixture.
 pub fn full_domain_neg_log_marginal(
     dimension: usize,
     g: &dyn Fn(&[f64]) -> f64,

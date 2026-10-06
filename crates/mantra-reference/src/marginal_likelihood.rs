@@ -26,6 +26,15 @@
 //! curvature is not usable (a flat/ridge-like direction, where a wide window is the conservative
 //! choice) — so the window degrades gracefully rather than needing the caller to already know how
 //! informative the data is relative to the prior.
+//!
+//! **Tail check (issue #265).** A curvature window is only as good as the posterior is Gaussian. A
+//! weakly identified posterior — one whose data likelihood saturates away from the mode, as when an
+//! elimination rate goes to zero — has a plateau tail the window never covers, and widening
+//! `truncation` does not help because the window is sized from the mode's curvature. Each axis
+//! therefore also probes the mass outside its window ([`axis_segments`]) and, when it is not
+//! negligible, integrates the excluded tails with their own panels. A well-identified subject takes
+//! the unchanged single-window path. The probe is mode-centred and one-dimensional per axis, so a
+//! separate narrow secondary mode off the slice through the mode is still not found.
 
 use crate::variability::reference_simpson_normal_expectation_on_interval;
 
@@ -101,6 +110,77 @@ fn adaptive_window<F: Fn(f64) -> f64>(
     let lo = (mode - half_width).max(-truncation);
     let hi = (mode + half_width).min(truncation);
     (lo, hi)
+}
+
+/// Scan resolution of the tail probe: points per excluded side (the window itself gets twice as
+/// many) for [`axis_segments`].
+const TAIL_SCAN_POINTS: usize = 64;
+
+/// Excluded-to-window mass ratio above which [`axis_segments`] integrates the excluded tails. A
+/// relative mass error of this size moves the log-marginal by about as many nats, far below any
+/// audit this oracle supports; a Gaussian posterior's tails beyond `adaptive_window`'s 12 standard
+/// deviations are ~1e-30 of the window mass, so a well-identified subject never trips it.
+const TAIL_RELATIVE_TOLERANCE: f64 = 1e-9;
+
+/// Coarse trapezoid estimate of `∫ phi(z) exp(-(g(z) - baseline)) dz` over `[lo, hi]` — a probe of
+/// where the posterior mass is, not a quadrature that is ever reported. A non-finite `g` (other than
+/// `+inf`, which is zero mass) propagates as `NaN`, which [`axis_segments`] reads as "not negligible".
+fn weighted_mass_estimate<F: Fn(f64) -> f64>(
+    g: &F,
+    baseline: f64,
+    lo: f64,
+    hi: f64,
+    points: usize,
+) -> f64 {
+    if hi <= lo {
+        return 0.0;
+    }
+    let h = (hi - lo) / points as f64;
+    let node = |i: usize| {
+        let z = lo + i as f64 * h;
+        (-(g(z) - baseline)).exp() * crate::variability::reference_normal_pdf(z)
+    };
+    let interior: f64 = (1..points).map(node).sum();
+    h * (0.5 * (node(0) + node(points)) + interior)
+}
+
+/// Integration segments along one axis: the curvature `window` alone when the posterior's mass
+/// outside it is negligible, otherwise the window plus the two excluded tails of `[-truncation,
+/// truncation]`, each integrated with its own panels.
+///
+/// The curvature window (`adaptive_window`, `marginal_windows_3d`) is exact for a near-Gaussian
+/// posterior and silently misses a *plateau tail* — a weakly identified posterior whose data
+/// likelihood saturates away from the mode (an elimination rate going to zero), where the mass
+/// beyond `mode ± 12/sqrt(curvature)` is not small (issue #265). `slice` is the objective along
+/// this axis through the located mode, so the probe is one-dimensional at any dimension. The
+/// segmentation keeps the narrow main peak on its fine window while giving a broad tail panels of
+/// its own. Documented limit: a separate *narrow* secondary mode outside the window and off the slice
+/// is not found; this is a mode-centred audit, not a global integrator.
+fn axis_segments<F: Fn(f64) -> f64>(
+    slice: &F,
+    baseline: f64,
+    window: (f64, f64),
+    truncation: f64,
+) -> Vec<(f64, f64)> {
+    let (lo, hi) = window;
+    let inside = weighted_mass_estimate(slice, baseline, lo, hi, 2 * TAIL_SCAN_POINTS);
+    let outside = weighted_mass_estimate(slice, baseline, -truncation, lo, TAIL_SCAN_POINTS)
+        + weighted_mass_estimate(slice, baseline, hi, truncation, TAIL_SCAN_POINTS);
+    if outside <= TAIL_RELATIVE_TOLERANCE * inside {
+        return vec![window];
+    }
+    [(-truncation, lo), (lo, hi), (hi, truncation)]
+        .into_iter()
+        .filter(|&(a, b)| b > a)
+        .collect()
+}
+
+/// `∫ f(z) phi(z) dz` over the union of `segments`, composite Simpson with `intervals` panels each.
+fn integrate_segments<F: Fn(f64) -> f64>(f: F, segments: &[(f64, f64)], intervals: usize) -> f64 {
+    segments
+        .iter()
+        .map(|&(lo, hi)| reference_simpson_normal_expectation_on_interval(&f, lo, hi, intervals))
+        .sum()
 }
 
 /// Tier 0's exact closed form for the normal-normal random-intercept model
@@ -216,13 +296,10 @@ pub fn reference_gaussian_marginal_loglik(
 /// likelihood is much tighter than the prior.
 fn log_expectation_of_negated<F: Fn(f64) -> f64>(g: F, truncation: f64, intervals: usize) -> f64 {
     let (mode, baseline) = golden_section_minimize(&g, -truncation, truncation, 60);
-    let (lo, hi) = adaptive_window(&g, mode, baseline, truncation);
-    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
-        |z| (-(g(z) - baseline)).exp(),
-        lo,
-        hi,
-        intervals,
-    );
+    let window = adaptive_window(&g, mode, baseline, truncation);
+    let segments = axis_segments(&g, baseline, window, truncation);
+    let shifted_expectation =
+        integrate_segments(|z| (-(g(z) - baseline)).exp(), &segments, intervals);
     -baseline + shifted_expectation.ln()
 }
 
@@ -290,20 +367,24 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
         baseline = new_baseline;
     }
 
-    let (z1_lo, z1_hi) = adaptive_window(&|z| g(z, z2), z1, baseline, truncation);
-    let (z2_lo, z2_hi) = adaptive_window(&|z| g(z1, z), z2, baseline, truncation);
+    let slice1 = |z: f64| g(z, z2);
+    let slice2 = |z: f64| g(z1, z);
+    let segments1 = axis_segments(
+        &slice1,
+        baseline,
+        adaptive_window(&slice1, z1, baseline, truncation),
+        truncation,
+    );
+    let segments2 = axis_segments(
+        &slice2,
+        baseline,
+        adaptive_window(&slice2, z2, baseline, truncation),
+        truncation,
+    );
 
-    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
-        |z1| {
-            reference_simpson_normal_expectation_on_interval(
-                |z2| (-(g(z1, z2) - baseline)).exp(),
-                z2_lo,
-                z2_hi,
-                intervals,
-            )
-        },
-        z1_lo,
-        z1_hi,
+    let shifted_expectation = integrate_segments(
+        |z1| integrate_segments(|z2| (-(g(z1, z2) - baseline)).exp(), &segments2, intervals),
+        &segments1,
         intervals,
     );
 
@@ -426,26 +507,28 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
     // conditional width along an axis is much narrower than the range the other coordinates'
     // mass actually sweeps that axis through, and a conditional-width window silently truncates it.
     let windows = marginal_windows_3d(&g, z, baseline, truncation);
-    let [(z1_lo, z1_hi), (z2_lo, z2_hi), (z3_lo, z3_hi)] = windows;
+    let slice1 = |v: f64| g(v, z[1], z[2]);
+    let slice2 = |v: f64| g(z[0], v, z[2]);
+    let slice3 = |v: f64| g(z[0], z[1], v);
+    let segments1 = axis_segments(&slice1, baseline, windows[0], truncation);
+    let segments2 = axis_segments(&slice2, baseline, windows[1], truncation);
+    let segments3 = axis_segments(&slice3, baseline, windows[2], truncation);
 
-    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
+    let shifted_expectation = integrate_segments(
         |z1| {
-            reference_simpson_normal_expectation_on_interval(
+            integrate_segments(
                 |z2| {
-                    reference_simpson_normal_expectation_on_interval(
+                    integrate_segments(
                         |z3| (-(g(z1, z2, z3) - baseline)).exp(),
-                        z3_lo,
-                        z3_hi,
+                        &segments3,
                         intervals,
                     )
                 },
-                z2_lo,
-                z2_hi,
+                &segments2,
                 intervals,
             )
         },
-        z1_lo,
-        z1_hi,
+        &segments1,
         intervals,
     );
 
@@ -756,5 +839,103 @@ mod tests {
             (three_d - closed_form).abs() < 1e-4,
             "three_d={three_d}, closed_form={closed_form}"
         );
+    }
+
+    /// Brute-force `log ∫ exp(-g(z)) phi(z) dz` over `[-9, 9]` on a dense grid, with no window and no
+    /// mode location: the truth the windowed oracle is judged against.
+    fn brute_force_log_marginal(g: impl Fn(f64) -> f64, panels: usize) -> f64 {
+        let minimum = (0..=2000)
+            .map(|i| g(-9.0 + 18.0 * i as f64 / 2000.0))
+            .fold(f64::INFINITY, f64::min);
+        let integral = reference_simpson_normal_expectation_on_interval(
+            |z| (-(g(z) - minimum)).exp(),
+            -9.0,
+            9.0,
+            panels,
+        );
+        -minimum + integral.ln()
+    }
+
+    /// The pre-#265 oracle, kept here only as the control that proves the regression tests below
+    /// target the defect: one curvature window per axis, no tail check.
+    fn curvature_window_only_1d(g: impl Fn(f64) -> f64, truncation: f64, intervals: usize) -> f64 {
+        let (mode, baseline) = golden_section_minimize(&g, -truncation, truncation, 60);
+        let (lo, hi) = adaptive_window(&g, mode, baseline, truncation);
+        let shifted = reference_simpson_normal_expectation_on_interval(
+            |z| (-(g(z) - baseline)).exp(),
+            lo,
+            hi,
+            intervals,
+        );
+        -baseline + shifted.ln()
+    }
+
+    /// One-compartment IV bolus with `k = k0 exp(eta)` and sparse, noisy observations: as eta goes to
+    /// minus infinity the elimination rate goes to zero, the predictions saturate at the dose
+    /// concentration, and the data likelihood flattens into a plateau the posterior carries mass on.
+    fn weakly_identified_nll(eta: f64) -> f64 {
+        let (concentration, k0, sigma) = (100.0_f64, 0.01_f64, 25.0_f64);
+        let observations = [(2.0_f64, 90.0_f64), (8.0, 70.0)];
+        observations
+            .iter()
+            .map(|&(t, y)| {
+                let prediction = concentration * (-k0 * eta.exp() * t).exp();
+                0.5 * ((y - prediction) / sigma).powi(2)
+            })
+            .sum()
+    }
+
+    #[test]
+    fn marginal_loglik_1d_integrates_the_plateau_tail_of_a_weakly_identified_posterior() {
+        // omega = 12 (log-rate SD) makes the posterior in z-units narrow (a ~0.1 wide peak) beside a
+        // plateau carrying a large share of the prior mass: curvature-window-only is 0.37 nats off.
+        let omega = 12.0;
+        let g = |z: f64| weakly_identified_nll(omega * z);
+        let truth = brute_force_log_marginal(g, 200_000);
+        let doubled = brute_force_log_marginal(g, 400_000);
+        assert!((truth - doubled).abs() < 1e-8, "truth not converged");
+
+        // The control: the curvature window alone misses the tail by a clearly visible amount.
+        let windowed_only = curvature_window_only_1d(g, 9.0, 600);
+        assert!(
+            (windowed_only - truth).abs() > 0.1,
+            "control no longer exhibits the defect: windowed={windowed_only}, truth={truth}"
+        );
+
+        let oracle = reference_marginal_loglik_1d(weakly_identified_nll, omega, 9.0, 600);
+        assert!(
+            (oracle - truth).abs() < 1e-4,
+            "oracle={oracle}, truth={truth}, windowed_only={windowed_only}"
+        );
+    }
+
+    #[test]
+    fn marginal_loglik_2d_integrates_the_plateau_tail_of_a_weakly_identified_axis() {
+        // A weakly identified axis beside a well identified Gaussian one, uncorrelated, so the exact
+        // 2D marginal is the sum of the two 1D marginals (Fubini).
+        let (omega1, omega2, sigma2, y2) = (12.0_f64, 0.8_f64, 0.4_f64, 0.5_f64);
+        let nll2 = |eta: f64| 0.5 * ((y2 - eta) / sigma2).powi(2);
+        let truth = brute_force_log_marginal(|z| weakly_identified_nll(omega1 * z), 200_000)
+            + brute_force_log_marginal(|z| nll2(omega2 * z), 200_000);
+        let oracle = reference_marginal_loglik_2d(
+            |a, b| weakly_identified_nll(a) + nll2(b),
+            [[omega1, 0.0], [0.0, omega2]],
+            9.0,
+            400,
+        );
+        assert!(
+            (oracle - truth).abs() < 1e-3,
+            "oracle={oracle}, truth={truth}"
+        );
+    }
+
+    #[test]
+    fn a_well_identified_axis_keeps_the_single_curvature_window() {
+        // The tail probe must not fire for a Gaussian posterior (its tails are ~1e-30 of the mass),
+        // so the segmentation is the one window and the result is unchanged.
+        let g = |z: f64| 0.5 * ((1.3 - 0.6 * z) / 0.4).powi(2);
+        let (mode, baseline) = golden_section_minimize(&g, -8.0, 8.0, 60);
+        let window = adaptive_window(&g, mode, baseline, 8.0);
+        assert_eq!(axis_segments(&g, baseline, window, 8.0), vec![window]);
     }
 }

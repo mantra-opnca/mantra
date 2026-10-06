@@ -201,6 +201,17 @@ that later work. Tier 0's audit is an *exact* closed form (compound-symmetry mul
 normal via the matrix-determinant lemma), not quadrature at all, since Tier 0's own gate demands
 machine-precision agreement, a strictly stronger claim than adaptive-quadrature agreement.
 
+**Plateau tails (issue #265).** The 1D/2D oracles size each axis's Simpson window from the curvature
+at the conditional mode, which is exact for a near-Gaussian posterior and missed the plateau tail of
+a weakly identified one (data likelihood saturating as a rate goes to zero): on the `agq_evidence`
+one-effect fixture it was off by up to 0.66 nats on 3 of 8 subjects. Each axis now also probes the
+mass outside its window and integrates the excluded tails with their own panels when it is not
+negligible (relative 1e-9); a well-identified subject keeps the single window unchanged. Audit of this
+ladder: the probe never fired on any tier at 4 and 20 replicates (instrumented run), so every
+reported Laplace-vs-quadrature value is bit-identical before and after, and no result relied on the
+defect. The probe is mode-centred and one-dimensional per axis, so a separate narrow secondary mode
+off the slice through the mode is still not found.
+
 ## Tier 6: the identifiability ridge is fixed (#113); still not a full calibration claim (#133)
 
 Tier 6's `generic_ode` Michaelis-Menten component surfaced three distinct, filed problems.
