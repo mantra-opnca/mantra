@@ -1,17 +1,38 @@
 {
  "issue": 231,
- "baseline": "15c4d727cbcb51b924a8c5776b6cbf334a008cea",
- "head": "15c4d727cbcb51b924a8c5776b6cbf334a008cea",
+ "baseline": "396331aa15dc009e73f3e08fc9bf48e801683bb8",
+ "head": "1773f84326bacb5aa9148af6801bdb2719dfa751",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 255,
- "identical": 235,
+ "identical": 208,
  "expected_differences": [
+  "backend/rbfgs/full-implicit-closure",
+  "backend/rbfgs/implicit-adjoint",
+  "base/rbfgs/iterations-1",
+  "base/rbfgs/iterations-6",
+  "base/rtr-intrinsic",
+  "canonicalize/rbfgs",
   "cli/fit-group",
   "cli/fit-group-occasion",
+  "cli/fit/unadvertised-alias",
+  "cli/help/fit",
+  "cli/help/root",
+  "failures/rbfgs/no-retry",
+  "failures/rbfgs/retry",
+  "fixed-metric/rbfgs/conditional-gauss-newton",
+  "fixed-metric/rbfgs/eta-zero",
+  "generic-ode/rbfgs",
   "group-chain/fit",
   "group-occasion/fit",
   "group/fit",
+  "held/rbfgs",
+  "iov-lumped/rbfgs",
+  "mixture/rbfgs/fit-weights",
+  "mixture/rbfgs/fit-weights-predictor",
+  "mixture/rbfgs/fixed-weights",
+  "predictor/rbfgs/accepted-step",
+  "predictor/rbfgs/accepted-step-and-line-search",
   "stopping/group-chain/loose-gradient",
   "stopping/group-chain/plateau",
   "stopping/group-chain/to-convergence",
@@ -21,6 +42,12 @@
   "stopping/group/loose-gradient",
   "stopping/group/plateau",
   "stopping/group/to-convergence",
+  "stopping/rbfgs/loose-gradient",
+  "stopping/rbfgs/plateau",
+  "stopping/rbfgs/to-convergence",
+  "stopping/rtr-intrinsic/loose-gradient",
+  "stopping/rtr-intrinsic/plateau",
+  "stopping/rtr-intrinsic/to-convergence",
   "uncertainty/group-chain/affine",
   "uncertainty/group-chain/connection-aware",
   "uncertainty/group-occasion/affine",
@@ -29,12 +56,11 @@
   "uncertainty/group/connection-aware"
  ],
  "expected_patterns": [
-  "group/*",
-  "group-occasion/*",
-  "group-chain/*",
-  "stopping/*group*",
-  "uncertainty/group*",
-  "cli/fit-group*"
+  "*rbfgs*",
+  "*rtr-intrinsic*",
+  "*group*",
+  "cli/help/*",
+  "cli/fit/unadvertised-alias"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -89,11 +115,11 @@
    "new": "fc62283af18bc0c597af59c7575844c46d5067f96e98db6dfdd3dae6b17e3b25"
   },
   "backend/rbfgs/full-implicit-closure": {
-   "baseline": "4e33f51c698fbc3a170c840d8b4b2088257ec6f27c46a0b9efc1b9975435d526",
+   "baseline": "5793dd45f3758bfdbdfb021e023f5fa3cd2ea7a83c64e3acf21db66ebce78661",
    "new": "4e33f51c698fbc3a170c840d8b4b2088257ec6f27c46a0b9efc1b9975435d526"
   },
   "backend/rbfgs/implicit-adjoint": {
-   "baseline": "a72d3d7021db05825c9b8514b583bdf32cf6ee329fb279eb946bc08f328e0555",
+   "baseline": "44a2cb02f1b76a641b3404aa49240f30641f969cab8ee634bc32d8954f44c3d6",
    "new": "a72d3d7021db05825c9b8514b583bdf32cf6ee329fb279eb946bc08f328e0555"
   },
   "backend/rtr/full-implicit-closure": {
@@ -181,11 +207,11 @@
    "new": "04913e43678174e597c2ddc02c8f08bb9b9f9358a16143262b97b5c603d3bfad"
   },
   "base/rbfgs/iterations-1": {
-   "baseline": "657797d4fcf1a49534d498738093dee29d4a8a74d1bd311a843f754b87b1773b",
+   "baseline": "267ca8c6dec0a378b469d578ff829259014e95cb91001856cb090dc6f34d88c7",
    "new": "657797d4fcf1a49534d498738093dee29d4a8a74d1bd311a843f754b87b1773b"
   },
   "base/rbfgs/iterations-6": {
-   "baseline": "7a00d526b6627500081defd5c0d7cb86481004191054b5c7ba0c10d15bf7c43a",
+   "baseline": "053e8ead970f9f399719b5f99d41832adf3e0735a29ce1668426d222322c26bf",
    "new": "7a00d526b6627500081defd5c0d7cb86481004191054b5c7ba0c10d15bf7c43a"
   },
   "base/rtr-block-diagonal-masked": {
@@ -193,7 +219,7 @@
    "new": "b405c220eafa1664dce24aa6c8d7e5a4d3f58e9952fc39ab4952a4f30bc72cc4"
   },
   "base/rtr-intrinsic": {
-   "baseline": "6e122480646004d201c31cb4224c44802c9c37ad58667eeecd2fc5f8c6596b0b",
+   "baseline": "f0a760dba0e9a2a5db79868b0ef669d54b3169bc1a69687dc7d64a4385deea10",
    "new": "6e122480646004d201c31cb4224c44802c9c37ad58667eeecd2fc5f8c6596b0b"
   },
   "base/rtr/adaptive-curvature": {
@@ -237,7 +263,7 @@
    "new": "079c30fbc9ac7057f9a3d828b41dbd357e5e3ec639c7c9a15b61b5cd60e15258"
   },
   "canonicalize/rbfgs": {
-   "baseline": "1d59f554262c8bd09af5cac8986f863c9b0660f44d4796844999183b8e9de381",
+   "baseline": "3784d92ed71e70c82846a28e4dac00ac447ca699bfe109d7da624d319f60b69a",
    "new": "1d59f554262c8bd09af5cac8986f863c9b0660f44d4796844999183b8e9de381"
   },
   "canonicalize/rtr": {
@@ -277,7 +303,7 @@
    "new": "f26e0496ad298d862c822bd68fd2cf7f1099175765f36071e35a130019e8eb5c"
   },
   "cli/fit/unadvertised-alias": {
-   "baseline": "e61f1d9ce5dac19b0953db007436610936724b862658f8566de42ddc3cd4d10f",
+   "baseline": "9dcd07c381cc26ed4e154916d349a8b5d81b8bd253d2332617bee3a5ef7bec65",
    "new": "e61f1d9ce5dac19b0953db007436610936724b862658f8566de42ddc3cd4d10f"
   },
   "cli/fit/unknown-optimizer": {
@@ -285,7 +311,7 @@
    "new": "759385f27edec9318c932ea892033b921976fd8a4eee34f31df4663dc60eec00"
   },
   "cli/help/fit": {
-   "baseline": "2d0aaf7034fc20974ae062cf751a2a99304fda25e1a928662bf034fff443abb3",
+   "baseline": "66776c83066ef3473bb42e3aa10fd18eb583306ba1dff98508544057623bc5d3",
    "new": "2d0aaf7034fc20974ae062cf751a2a99304fda25e1a928662bf034fff443abb3"
   },
   "cli/help/fit-group": {
@@ -301,7 +327,7 @@
    "new": "3dffad42eda9123bab3d5a3921b32572b2927cdf69a91d65d5865cacf6e9f35f"
   },
   "cli/help/root": {
-   "baseline": "548e662def38d00325bd0b3e52e9ddf5638d4ef8bb8702cd889f355e660c2711",
+   "baseline": "7560d9e400e86b524eaf1d0f1c289986a255d2038d1b2ebb3a534c3882cc6e2a",
    "new": "548e662def38d00325bd0b3e52e9ddf5638d4ef8bb8702cd889f355e660c2711"
   },
   "cli/help/sir": {
@@ -385,11 +411,11 @@
    "new": "cf0c0f37aea63b1bcaf9d964c0bdae380bb8219eb36b4e4c14b333acac6b67e2"
   },
   "failures/rbfgs/no-retry": {
-   "baseline": "1cebd12e6aea4dfee735f3a2d755eb4854f398dda1448dc90f4e87c5b88d5f47",
+   "baseline": "99b03846c87498053faa9ce0a6680de1faac92e4e8764f4d003cdb2be3887404",
    "new": "1cebd12e6aea4dfee735f3a2d755eb4854f398dda1448dc90f4e87c5b88d5f47"
   },
   "failures/rbfgs/retry": {
-   "baseline": "e52a26196610c3b7f05e7c2223ab38f011f8f5d5e261f3f45906f0ecd452d9e0",
+   "baseline": "93562d7d3654494d00e3c37f1b5dfbfc7d3f6a43ceeb98a1df610a4fd06570d6",
    "new": "e52a26196610c3b7f05e7c2223ab38f011f8f5d5e261f3f45906f0ecd452d9e0"
   },
   "failures/rbfgs/uncaptured": {
@@ -457,11 +483,11 @@
    "new": "68d9640eb52a137f1d3a695fdfecc881249c30ed0ae4f51bd293e2de6610a7bf"
   },
   "fixed-metric/rbfgs/conditional-gauss-newton": {
-   "baseline": "c194d3773b976f36a4399a44871e786fe1f53a59c5c35bbdf30885f18f64cf15",
+   "baseline": "ddf3724b5d6d7f119850e183992e98661634939b722a35cd71dc1c600f2c9f82",
    "new": "c194d3773b976f36a4399a44871e786fe1f53a59c5c35bbdf30885f18f64cf15"
   },
   "fixed-metric/rbfgs/eta-zero": {
-   "baseline": "4e33f51c698fbc3a170c840d8b4b2088257ec6f27c46a0b9efc1b9975435d526",
+   "baseline": "5793dd45f3758bfdbdfb021e023f5fa3cd2ea7a83c64e3acf21db66ebce78661",
    "new": "4e33f51c698fbc3a170c840d8b4b2088257ec6f27c46a0b9efc1b9975435d526"
   },
   "fixed-metric/rtr/conditional-gauss-newton": {
@@ -497,7 +523,7 @@
    "new": "26eb4a1728f5cc112335190c5780b149cac4e364899e4a268c44dd2df34170ed"
   },
   "generic-ode/rbfgs": {
-   "baseline": "8aff18f430c54d7b5957e9a9d8c8886b0fd0dfc5b3bf5974286a1a504d6fa081",
+   "baseline": "987a55fdc831e0cd1aa3bb2a041d142f64f3b52e4bde8a2ecb90a701f3402256",
    "new": "8aff18f430c54d7b5957e9a9d8c8886b0fd0dfc5b3bf5974286a1a504d6fa081"
   },
   "generic-ode/rtr": {
@@ -541,7 +567,7 @@
    "new": "458ce8a41cb3ff0b0e13d544f653a929cd23939349bf865bab90f3934235b61c"
   },
   "held/rbfgs": {
-   "baseline": "6e1deed191fb65040e655175c77e429f00842ac442ac5fccbc1b73c3b26a4a67",
+   "baseline": "1d1173030a0c505762641e55781f4d3490b2f9835f8a4bf7926c13f1880de391",
    "new": "6e1deed191fb65040e655175c77e429f00842ac442ac5fccbc1b73c3b26a4a67"
   },
   "held/rtr": {
@@ -573,7 +599,7 @@
    "new": "41a964db87773dcdd273dd1bc631ff486cf5af42a1d542ac256e17c3902a42e5"
   },
   "iov-lumped/rbfgs": {
-   "baseline": "5b2815bbc3fc641e12c9644afddfe0f15523d0e59e5f303726197641bc66c975",
+   "baseline": "d96c9799b1a775db37cf8cee59f973916c182961e9293607ae92f328f0403545",
    "new": "5b2815bbc3fc641e12c9644afddfe0f15523d0e59e5f303726197641bc66c975"
   },
   "iov-lumped/rtr": {
@@ -653,15 +679,15 @@
    "new": "f6e085d3b256e07c233e1f329a63db671c60f35cb98d495ec140ffb17910162a"
   },
   "mixture/rbfgs/fit-weights": {
-   "baseline": "fc676d231a10dafa20a76c7a13ac107fce66986adb3376cc91800a6d5ec9a013",
+   "baseline": "71f6136ad6344e3cca4b6098abdddc58b27e913352e849f9c33f03f1079d5077",
    "new": "fc676d231a10dafa20a76c7a13ac107fce66986adb3376cc91800a6d5ec9a013"
   },
   "mixture/rbfgs/fit-weights-predictor": {
-   "baseline": "3b4f989b2014f005da4cc631af6f49241f756e053a62bb64dcb682bb5ff87cdb",
+   "baseline": "efcc4e2ba0c645cc69eb1b71848a6758d27fbddfe33d33477007acac23776b52",
    "new": "3b4f989b2014f005da4cc631af6f49241f756e053a62bb64dcb682bb5ff87cdb"
   },
   "mixture/rbfgs/fixed-weights": {
-   "baseline": "52fca846d38d25ba29bd57c7c35bef90f7fbf0e50d1f3e5b6d128c440b389675",
+   "baseline": "8bc7d61a073829216b611b96c745e604d8644ae828e6aa46ea8eac7203e3fefc",
    "new": "52fca846d38d25ba29bd57c7c35bef90f7fbf0e50d1f3e5b6d128c440b389675"
   },
   "mixture/rtr/fit-weights": {
@@ -745,11 +771,11 @@
    "new": "229a93d1a071c83c10bfd28c13eaa76cc6357d610e306758e2d0b5a06dd662c1"
   },
   "predictor/rbfgs/accepted-step": {
-   "baseline": "8b85cb393ebc412c4a8aa58434a5efae98f9981763933fdf852fc056b760a732",
+   "baseline": "cd8ce42add5a5dbc0d818f2f703bd420ef970ff37147250ac6e59e4cc86df86e",
    "new": "8b85cb393ebc412c4a8aa58434a5efae98f9981763933fdf852fc056b760a732"
   },
   "predictor/rbfgs/accepted-step-and-line-search": {
-   "baseline": "817944c708ed6de41378dfbfa946e457ab48b25cc2844ef168ac90d89f00202c",
+   "baseline": "28585eae60debd02727ea2a6172e86ce3f1269ae98015e3ea827e74d67328ded",
    "new": "817944c708ed6de41378dfbfa946e457ab48b25cc2844ef168ac90d89f00202c"
   },
   "predictor/rtr/accepted-step": {
@@ -973,15 +999,15 @@
    "new": "c60c0f135eb756b47690aaac3fe05678edce35fd46421ce7dcf94d8eea5c513b"
   },
   "stopping/rbfgs/loose-gradient": {
-   "baseline": "4f728bab18c5d43e6d4cd10f07fa1b4189bef02ea35166023069db17eee8310f",
+   "baseline": "317c68e8f2b5fc3c6cae4336a7a765a63fdda39ba6b3ea354eb85a6d29f5fe0e",
    "new": "4f728bab18c5d43e6d4cd10f07fa1b4189bef02ea35166023069db17eee8310f"
   },
   "stopping/rbfgs/plateau": {
-   "baseline": "dca886092cd8f8ab6a0f9336b40f375d8ed90b5b28e25bd9ab23553b5432093d",
+   "baseline": "da1e2d8754ef72ff5da2b9ea2cb228d5d5d4262ce360c3b0e533b56b5991bbe2",
    "new": "dca886092cd8f8ab6a0f9336b40f375d8ed90b5b28e25bd9ab23553b5432093d"
   },
   "stopping/rbfgs/to-convergence": {
-   "baseline": "a2eab98c20d2be9533bf064a1ab95e92184f3aefcf181a495fbf6d7df607529a",
+   "baseline": "90327aa5a4dc9b04f8f1b8d61f1e9318154ee37113c07a85fe990f796a3fc285",
    "new": "a2eab98c20d2be9533bf064a1ab95e92184f3aefcf181a495fbf6d7df607529a"
   },
   "stopping/rtr-intrinsic/already-converged": {
@@ -989,15 +1015,15 @@
    "new": "1fdcfafc7bfaa71f32742d2b4d0659aedeca23cdf622665de69a5cdec971364d"
   },
   "stopping/rtr-intrinsic/loose-gradient": {
-   "baseline": "3919cd60ae69f7fa35d2128de965a53f428fb0cd7f4277795fd4dd375644e428",
+   "baseline": "08b3791b750e3f9f8edc2852dde3c05dd7441b0f4ac9ac659f3c8c56bdcc3ee7",
    "new": "3919cd60ae69f7fa35d2128de965a53f428fb0cd7f4277795fd4dd375644e428"
   },
   "stopping/rtr-intrinsic/plateau": {
-   "baseline": "f0400dbc6adc20e63a013f58cb193d12fdd8eb704e1269715a96fbbb9392e910",
+   "baseline": "98c6984263b1ff02d4a120ee0dce8b5f2eb63c99f02655053c56895fd023c86c",
    "new": "f0400dbc6adc20e63a013f58cb193d12fdd8eb704e1269715a96fbbb9392e910"
   },
   "stopping/rtr-intrinsic/to-convergence": {
-   "baseline": "417e219197a8da8576313d247f1f60471e017ac67def57b1d520c44dfdf88104",
+   "baseline": "f3d4b52da5b4aec0041d668d4a3bf49625ed0acc0b3fa1184fc4937676c978db",
    "new": "417e219197a8da8576313d247f1f60471e017ac67def57b1d520c44dfdf88104"
   },
   "stopping/rtr/already-converged": {
@@ -1033,7 +1059,7 @@
    "new": "a8090b0971d544957945b5af5a7d1fbdf0384148c93ccbfa9970defbfab71309"
   },
   "uncertainty/group-chain/connection-aware": {
-   "baseline": "a2e44d908fb59e9f761447b446f20444e5113f35c4f21a9eaedd6f5da1c66d42",
+   "baseline": "d2bcd2d191eb717190a097dfd97910f68f4c8dd5409f70891f0e280cba0b82b0",
    "new": "1faecf29aaee8ca5c5ece6e1fa35cdfbb41a96cf5245f0e19cae4ab86f4f2c48"
   },
   "uncertainty/group-occasion/affine": {

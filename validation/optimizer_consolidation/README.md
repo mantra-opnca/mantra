@@ -36,37 +36,47 @@ declared pattern matches nothing, so a fix that silently does nothing is caught 
 ### Latest run
 
 <!-- invariance-table:begin -->
-Baseline `15c4d727cb` against dirty working tree on `15c4d727cb`: **235 of 255 cases byte-identical**; declared intentional differences: 20.
+Baseline `396331aa15` against dirty working tree on `1773f84326`: **208 of 255 cases byte-identical**; declared intentional differences: 47.
 
 | Case group | Cases | Identical | Differing |
 |---|---:|---:|---:|
-| `backend` | 16 | 16 | 0 |
-| `base` | 27 | 27 | 0 |
-| `canonicalize` | 8 | 8 | 0 |
-| `cli/fit` | 7 | 7 | 0 |
+| `backend` | 16 | 14 | 2 |
+| `base` | 27 | 24 | 3 |
+| `canonicalize` | 8 | 7 | 1 |
+| `cli/fit` | 7 | 6 | 1 |
 | `cli/fit-group` | 1 | 0 | 1 |
 | `cli/fit-group-occasion` | 1 | 0 | 1 |
 | `cli/fit-occasion` | 1 | 1 | 0 |
-| `cli/help` | 7 | 7 | 0 |
-| `failures` | 24 | 24 | 0 |
-| `fixed-metric` | 16 | 16 | 0 |
-| `generic-ode` | 8 | 8 | 0 |
+| `cli/help` | 7 | 5 | 2 |
+| `failures` | 24 | 22 | 2 |
+| `fixed-metric` | 16 | 14 | 2 |
+| `generic-ode` | 8 | 7 | 1 |
 | `group` | 1 | 0 | 1 |
 | `group-chain` | 1 | 0 | 1 |
 | `group-occasion` | 1 | 0 | 1 |
-| `held` | 8 | 8 | 0 |
-| `iov-lumped` | 8 | 8 | 0 |
-| `mixture` | 24 | 24 | 0 |
+| `held` | 8 | 7 | 1 |
+| `iov-lumped` | 8 | 7 | 1 |
+| `mixture` | 24 | 21 | 3 |
 | `occasion` | 5 | 5 | 0 |
-| `predictor` | 16 | 16 | 0 |
+| `predictor` | 16 | 14 | 2 |
 | `rejected-occasion` | 8 | 8 | 0 |
-| `stopping` | 56 | 47 | 9 |
+| `stopping` | 56 | 41 | 15 |
 | `uncertainty/eta-only` | 3 | 3 | 0 |
 | `uncertainty/group` | 2 | 0 | 2 |
 | `uncertainty/group-chain` | 2 | 0 | 2 |
 | `uncertainty/group-occasion` | 2 | 0 | 2 |
 | `uncertainty/occasion` | 2 | 2 | 0 |
 <!-- invariance-table:end -->
+
+This last run is the whole of issue #231 against the commit that introduced the harness, so the
+47 differing cases are every intentional change at once:
+
+| Cases | What differs | Commit |
+|---:|---|---|
+| 24 | R-BFGS (20) and intrinsic-Hessian RTR (4): `evaluations.trial` in the iteration trace, and nothing else | `c1a57233` |
+| 20 | group, group+occasion and group-chain fits, the uncertainty reports computed at those fits, and the `fit-group` / `fit-group-occasion` CLI cases: the log-determinant curvature estimate and the shared plateau rule | `0fab6436` |
+| 2 | `--help` text: the `optimizers` subcommand and the corrected `fit` flag descriptions | `79b7b3d2`, `1e866fb8` |
+| 1 | a library optimizer spelling the CLI used to reject is now accepted | `1e866fb8` |
 
 ### What the cases exercise
 
