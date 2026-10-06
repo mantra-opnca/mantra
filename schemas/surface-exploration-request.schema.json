@@ -530,6 +530,11 @@
           "type": "string"
         },
         {
+          "const": "adaptive_gauss_hermite_observed_nll",
+          "description": "Observed-data `AdaptiveGaussHermiteContinuous` population negative log likelihood\n(`marginal_approximation` names the node count), conditional modes re-solved per point.",
+          "type": "string"
+        },
+        {
           "const": "metric_log_determinant",
           "description": "`log det` of the declared metric matrix at the point (a D-optimality functional). Not\ninvariant to reparameterization: the model's chart is stated in the report. A metric that\nis not positive definite at a point is an `evaluation_failed` row, not a clamped value.",
           "type": "string"
@@ -651,6 +656,43 @@
           "const": "ode_output_integral",
           "description": "diffsol's own error-controlled output integration (`integrate_out`, `out_atol` =\n`absolute_tolerance`, `out_rtol` = `relative_tolerance`) of the endpoint compartment,\nper segment between event boundaries. `generic_ode` with a diffsol-backed solver only;\nany other kernel, solver or metric is an explicit `Unsupported`. Not available for the\nnoisy `observed_outcome` trajectory (no continuous trajectory to integrate).",
           "type": "string"
+        }
+      ]
+    },
+    "MarginalApproximation": {
+      "description": "How the subject-level marginal integral of the population objective is approximated.",
+      "oneOf": [
+        {
+          "description": "The one-node Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` (default).",
+          "properties": {
+            "kind": {
+              "const": "laplace_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
+          "properties": {
+            "kind": {
+              "const": "adaptive_gauss_hermite_continuous",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1258,6 +1300,11 @@
           "const": "observed_laplace_hessian",
           "description": "The exact observed Hessian of the `LaplaceContinuous` objective (implicit function\ntheorem). It is the surface's own curvature, so `q -> 1` as `r -> 0` at a stationary\nanchor: an independent check of the audit itself on a real model.",
           "type": "string"
+        },
+        {
+          "const": "observed_adaptive_gauss_hermite_hessian",
+          "description": "The exact observed Hessian of the `AdaptiveGaussHermiteContinuous` objective the request\ndeclares: the curvature of the same finite-`n` surface the evaluand scores.",
+          "type": "string"
         }
       ]
     },
@@ -1705,6 +1752,10 @@
         "$ref": "#/$defs/EvaluandSpec"
       },
       "type": "array"
+    },
+    "marginal_approximation": {
+      "$ref": "#/$defs/MarginalApproximation",
+      "description": "The marginal objective the negative-log-likelihood evaluand scores (issue #252). Absent is\n`LaplaceContinuous`. An adaptive Gauss-Hermite request pairs with the\n`adaptive_gauss_hermite_observed_nll` evaluand and the\n`observed_adaptive_gauss_hermite_hessian` metric, never the Laplace-named ones, and the\nchoice is part of the request (so of its hash): an exploration of one objective cannot be\nmistaken for another's."
     },
     "nuisance_treatment": {
       "$ref": "#/$defs/NuisanceTreatment"

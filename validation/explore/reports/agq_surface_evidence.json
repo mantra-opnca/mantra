@@ -1,0 +1,297 @@
+{
+  "curvature": {
+    "adaptive_hessian": [
+      {
+        "hessian": 7.86064091116859,
+        "nodes_per_dimension": 3
+      },
+      {
+        "hessian": 7.848439510710486,
+        "nodes_per_dimension": 5
+      },
+      {
+        "hessian": 7.833614048606126,
+        "nodes_per_dimension": 9
+      }
+    ],
+    "laplace_hessian": 7.868520497876796,
+    "log_KE": -1.6094379124341003,
+    "oracle_second_difference": 7.812003175011739
+  },
+  "gradient": [
+    {
+      "explore_gradient": 1.2502696585407231,
+      "log_KE": -1.3174763362498425,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": 1.1938071526884642
+    },
+    {
+      "explore_gradient": -3.0483409687385596,
+      "log_KE": -1.863796314095839,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": -3.0722393973547923
+    },
+    {
+      "explore_gradient": 1.809688606681853,
+      "log_KE": -1.246411429961904,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": 1.7469836239136782
+    },
+    {
+      "explore_gradient": -4.548888725681436,
+      "log_KE": -2.0547159417176086,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": -4.56516315729516
+    },
+    {
+      "explore_gradient": 0.004890783933151122,
+      "log_KE": -1.4756951267474734,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": -0.039758576200199514
+    },
+    {
+      "explore_gradient": -2.116718602698317,
+      "log_KE": -1.745332855975016,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": -2.1460357424274434
+    },
+    {
+      "explore_gradient": 3.5557516561664815,
+      "log_KE": -1.0245994739809476,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": 3.468487394329145
+    },
+    {
+      "explore_gradient": -5.218785342482874,
+      "log_KE": -2.1400032272206087,
+      "nodes_per_dimension": 1,
+      "objective": "LaplaceContinuous",
+      "oracle_gradient": -5.231974570971687
+    },
+    {
+      "explore_gradient": 1.22908688917264,
+      "log_KE": -1.3174763362498425,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": 1.1938071526884642
+    },
+    {
+      "explore_gradient": -3.0582814029258594,
+      "log_KE": -1.863796314095839,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": -3.0722393973547923
+    },
+    {
+      "explore_gradient": 1.7867139875077471,
+      "log_KE": -1.246411429961904,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": 1.7469836239136782
+    },
+    {
+      "explore_gradient": -4.555543573676208,
+      "log_KE": -2.0547159417176086,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": -4.56516315729516
+    },
+    {
+      "explore_gradient": -0.012634538371218085,
+      "log_KE": -1.4756951267474734,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": -0.039758576200199514
+    },
+    {
+      "explore_gradient": -2.128815132454558,
+      "log_KE": -1.745332855975016,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": -2.1460357424274434
+    },
+    {
+      "explore_gradient": 3.526426425825135,
+      "log_KE": -1.0245994739809476,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": 3.468487394329145
+    },
+    {
+      "explore_gradient": -5.224022498231493,
+      "log_KE": -2.1400032272206087,
+      "nodes_per_dimension": 5,
+      "objective": "AdaptiveGaussHermiteContinuous",
+      "oracle_gradient": -5.231974570971687
+    }
+  ],
+  "model": "one-eta IV bolus, KE with exp(eta), omega 0.6, 5 sparse subjects",
+  "oracle": "unwindowed composite Simpson over [-9, 9] sigma of the prior, 4000 vs 8000 panels",
+  "schema": "agq-surface-evidence/v1",
+  "slice": {
+    "axis": "log_KE",
+    "coordinates": [
+      -2.2094379124341,
+      -2.1494379124341,
+      -2.0894379124341,
+      -2.0294379124341,
+      -1.9694379124341002,
+      -1.9094379124341003,
+      -1.8494379124341003,
+      -1.7894379124341002,
+      -1.7294379124341002,
+      -1.6694379124341003,
+      -1.6094379124341003,
+      -1.5494379124341002,
+      -1.4894379124341004,
+      -1.4294379124341003,
+      -1.3694379124341003,
+      -1.3094379124341002,
+      -1.2494379124341004,
+      -1.1894379124341004,
+      -1.1294379124341005,
+      -1.0694379124341005,
+      -1.0094379124341004
+    ],
+    "oracle": [
+      25.541738898894252,
+      25.20932479656352,
+      24.905053043760596,
+      24.628928089172582,
+      24.38095289077737,
+      24.161128872362845,
+      23.969455865136702,
+      23.805932033080566,
+      23.67055378083625,
+      23.563315642111384,
+      23.484210146716162,
+      23.43322766348598,
+      23.410356216313005,
+      23.415581269795464,
+      23.448885480420778,
+      23.510248408880223,
+      23.59964618797791,
+      23.717051140361562,
+      23.862431339053224,
+      24.0357501031657,
+      24.23696542028131
+    ],
+    "surfaces": [
+      {
+        "nodes_per_dimension": 1,
+        "objective": "LaplaceContinuous",
+        "values": [
+          25.660174226498413,
+          25.328468993146345,
+          25.02503256065704,
+          24.749873782729857,
+          24.50300087278068,
+          24.28442142179533,
+          24.094142413678284,
+          23.932170238124417,
+          23.79851070121402,
+          23.693169033601883,
+          23.616149896797054,
+          23.567457386833368,
+          23.547095036055453,
+          23.555065813365772,
+          23.59137211833626,
+          23.656015779696656,
+          23.748998048610257,
+          23.870319583909094,
+          24.01998044285935,
+          24.19798006497695,
+          24.404317253206713
+        ]
+      },
+      {
+        "nodes_per_dimension": 3,
+        "objective": "AdaptiveGaussHermiteContinuous",
+        "values": [
+          25.60462324855144,
+          25.272731467334204,
+          24.969085028253893,
+          24.6936925798237,
+          24.446562048709,
+          24.227700657052676,
+          24.03711493656945,
+          23.874810739518367,
+          23.7407932466322,
+          23.635066972043916,
+          23.557635765223047,
+          23.508502809892235,
+          23.48767061987104,
+          23.495141031794866,
+          23.530915194281565,
+          23.594993554171253,
+          23.687375838502355,
+          23.808061032754292,
+          23.957047354875797,
+          24.13433222453995,
+          24.339912227294914
+        ]
+      },
+      {
+        "nodes_per_dimension": 5,
+        "objective": "AdaptiveGaussHermiteContinuous",
+        "values": [
+          25.559401852986433,
+          25.227421322744505,
+          24.92365024181605,
+          24.64809688667275,
+          24.400768690988237,
+          24.181672260402436,
+          23.9908133830779,
+          23.82819703612278,
+          23.693827387907326,
+          23.5877077962501,
+          23.50984080240103,
+          23.460228120695874,
+          23.43887062370338,
+          23.445768322657884,
+          23.48092034266375,
+          23.54432489291283,
+          23.635979230493824,
+          23.755879618142572,
+          23.904021274834616,
+          24.080398318557858,
+          24.285003700372886
+        ]
+      },
+      {
+        "nodes_per_dimension": 9,
+        "objective": "AdaptiveGaussHermiteContinuous",
+        "values": [
+          25.545584964909978,
+          25.21341044114358,
+          24.90940991769156,
+          24.633590666552042,
+          24.385958899982292,
+          24.166519775981072,
+          23.9752773971627,
+          23.812234802958898,
+          23.67739395499468,
+          23.57075571539084,
+          23.49231981764807,
+          23.44208482966312,
+          23.420048108314017,
+          23.42620574521954,
+          23.460552501137,
+          23.523081732124517,
+          23.61378530113461,
+          23.7326534771911,
+          23.879674819429237,
+          24.05483604418697,
+          24.25812187301267
+        ]
+      }
+    ]
+  }
+}

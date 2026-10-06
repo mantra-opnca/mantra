@@ -69,7 +69,9 @@ An optimizer, fit or report either consumes the selected objective consistently 
 | `rtr`, `bfgs`, `lbfgs`, `rbfgs`, `natural-gradient`, `fisher`, `euclidean` | supported: objective, gradient and curvature are the AGQ ones (`OptimizerSpec::marginal_approximation`) |
 | `joint-simultaneous`, `fit-occasion`, `fit-group`, `fit-group-occasion`, group chain | rejected by name |
 | `mantra uncertainty`, `mantra sir` | consume the fit's declared objective: `observed_agq_hessian` metric, draws and dOFV scored under the AGQ objective |
-| `mantra identifiability`, `mantra explore`, `mantra explore-sensitivity` | reject an AGQ fit result by name (they read `LaplaceContinuous` quantities) |
+| `mantra explore` | consumes the objective its request declares (`marginal_approximation`, the `adaptive_gauss_hermite_observed_nll` evaluand and `observed_adaptive_gauss_hermite_hessian` metric); an AGQ fit result may anchor only a request that declares its node count (`validation/explore/agq.md`) |
+| `mantra explore-sensitivity` | accepts an AGQ fit result and records its objective (`anchor_objective`): trajectory and derived-metric sensitivities differentiate the structural prediction and never evaluate a marginal objective |
+| `mantra identifiability` | rejects an AGQ fit result by name (it reads `LaplaceContinuous` quantities) |
 | `mantra geometry` with `PopulationAgqNllObservedHessian` | rejected by name (its probes evaluate Laplace) |
 | implicit-adjoint gradient backend, `rtr_curvature = adaptive` | rejected by name (no AGQ analogue) |
 

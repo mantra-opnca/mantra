@@ -5,7 +5,9 @@ use crate::request::*;
 use crate::sensitivity::{aggregate, failure_indicator, mean_variance, pick_freeze};
 use crate::sobol::ScrambledSobol;
 use mantra_data::SegmentedPopulation;
-use mantra_information::population_laplace_nll_implicit_adjoint_gradient_cached;
+use mantra_information::{
+    population_agq_nll_gradient_cached, population_laplace_nll_implicit_adjoint_gradient_cached,
+};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use sha2::{Digest, Sha256};
 
@@ -31,6 +33,9 @@ pub struct SurfaceContext<'a> {
     pub anchor: Vec<f64>,
     pub charts: Vec<String>,
     pub evaluand_description: String,
+    /// The objective the chart `gradient` differentiates, named in the `gradient_activity`
+    /// summary. `None` is the plain-structure `LaplaceContinuous` implicit-adjoint gradient.
+    pub gradient_objective: Option<String>,
     pub random_effect_treatment: String,
     pub objective: &'a Scalar<'a>,
     pub natural: &'a Vector<'a>,
@@ -77,19 +82,28 @@ pub fn run_exploration_with(
             _,
             _,
             DesignSpec::FisherRadial {
-                metric: RadialMetric::ObservedLaplaceHessian,
+                metric:
+                    metric @ (RadialMetric::ObservedLaplaceHessian
+                    | RadialMetric::ObservedAdaptiveGaussHermiteHessian),
                 ..
             },
-        ) => RadialMetric::ObservedLaplaceHessian,
+        ) => *metric,
         _ => RadialMetric::ExpectedBlockProduct,
     };
-    let field =
-        SurfaceField::new(plan, population, policy, metric_kind).map_err(|e| e.to_string())?;
+    let approximation = request.marginal_approximation.resolve();
+    let agq_nodes = approximation.quadrature_nodes();
+    let objective_name = match agq_nodes {
+        Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+        None => "LaplaceContinuous".to_string(),
+    };
+    let field = SurfaceField::new(plan, population, policy, approximation, metric_kind)
+        .map_err(|e| e.to_string())?;
     let structured = !field.is_plain();
     let metric_description = match (metric_kind, structured) {
-        (RadialMetric::ObservedLaplaceHessian, _) => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates",
-        (RadialMetric::ExpectedBlockProduct, false) => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates",
-        (RadialMetric::ExpectedBlockProduct, true) => "expected block product with variance-component cross terms (the structure's own blockwise expected information, dense across Omega, the occasion/period/group covariances and the residual) in the model's chart coordinates",
+        (RadialMetric::ObservedLaplaceHessian, _) => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates".to_string(),
+        (RadialMetric::ObservedAdaptiveGaussHermiteHessian, _) => format!("exact observed Hessian of the {objective_name} objective (implicit function theorem through the adaptive node map) in the model's chart coordinates"),
+        (RadialMetric::ExpectedBlockProduct, false) => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates".to_string(),
+        (RadialMetric::ExpectedBlockProduct, true) => "expected block product with variance-component cross terms (the structure's own blockwise expected information, dense across Omega, the occasion/period/group covariances and the residual) in the model's chart coordinates".to_string(),
     };
     let labels = field.parameter_names().map_err(|e| e.to_string())?;
     let anchor = field.coordinates().map_err(|e| e.to_string())?;
@@ -97,7 +111,8 @@ pub fn run_exploration_with(
     let model_hash = lineage.model_sha256.clone();
     let objective = |c: &[f64]| -> Result<f64, String> {
         match evaluand.kind {
-            EvaluandKind::LaplaceContinuousObservedNll => {
+            EvaluandKind::LaplaceContinuousObservedNll
+            | EvaluandKind::AdaptiveGaussHermiteObservedNll => {
                 field.laplace_nll_at(c).map_err(|e| e.to_string())
             }
             EvaluandKind::MetricLogDeterminant | EvaluandKind::MetricMinEigenvalue => {
@@ -154,20 +169,29 @@ pub fn run_exploration_with(
     let natural = |c: &[f64]| field.natural_values_at(c).map_err(|e| e.to_string());
     let gradient = |c: &[f64]| -> Result<Vec<f64>, String> {
         let candidate = field.apply_coordinates(c).map_err(|e| e.to_string())?;
-        let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
-            &candidate, population, policy, None,
-        )
-        .map_err(|e| e.to_string())?;
-        if !adjoint.failed_subjects.is_empty() {
-            return Err(format!(
-                "adjoint gradient failed for subjects {:?}",
-                adjoint.failed_subjects
-            ));
+        let (failed, g) = match agq_nodes {
+            // The adaptive objective's own exact chart gradient (the closure through the node
+            // map), never the Laplace adjoint evaluated at an adaptive surface.
+            Some(nodes) => {
+                let agq =
+                    population_agq_nll_gradient_cached(&candidate, population, policy, nodes, None)
+                        .map_err(|e| e.to_string())?;
+                (agq.failed_subjects, agq.gradient.gradient.values)
+            }
+            None => {
+                let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
+                    &candidate, population, policy, None,
+                )
+                .map_err(|e| e.to_string())?;
+                (adjoint.failed_subjects, adjoint.gradient.gradient.values)
+            }
+        };
+        if !failed.is_empty() {
+            return Err(format!("gradient failed for subjects {failed:?}"));
         }
-        let g = adjoint.gradient.gradient.values;
         if g.len() != c.len() {
             return Err(format!(
-                "adjoint gradient has {} coordinates but the chart has {}",
+                "gradient has {} coordinates but the chart has {}",
                 g.len(),
                 c.len()
             ));
@@ -197,10 +221,16 @@ pub fn run_exploration_with(
         natural_parameter_names: natural_names,
         anchor,
         charts,
+        gradient_objective: agq_nodes.map(|_| objective_name.clone()),
         evaluand_description: match evaluand.kind {
             EvaluandKind::LaplaceContinuousObservedNll => "observed-data LaplaceContinuous population negative log likelihood; \
                 subject conditional modes re-solved for every point under the runtime policy"
                 .to_string(),
+            EvaluandKind::AdaptiveGaussHermiteObservedNll => format!(
+                "observed-data {objective_name} population negative log likelihood (the \
+                 declared finite-n marginal, not the one-node Laplace term); subject conditional \
+                 modes re-solved for every point under the runtime policy"
+            ),
             EvaluandKind::MetricLogDeterminant => format!(
                 "log-determinant of the full-dimension {metric_description}; not invariant to \
                  reparameterization (a chart change shifts it by the log-Jacobian), so it is only \
@@ -225,12 +255,21 @@ pub fn run_exploration_with(
             (EvaluandKind::LaplaceContinuousObservedNll, _) => "conditional eta modes solved per subject at each candidate \
                  (no reuse of anchor modes); Laplace log-determinant included exactly"
                 .to_string(),
+            (EvaluandKind::AdaptiveGaussHermiteObservedNll, _) => format!(
+                "conditional eta modes solved per subject at each candidate (no reuse of anchor \
+                 modes); the adaptive grid is centred at each mode and scaled by the exact \
+                 undamped conditional Hessian ({objective_name})"
+            ),
             (EvaluandKind::DerivedMetric, _) => {
                 "none: eta fixed at exactly zero for every point (typical realisation)".to_string()
             }
             (_, RadialMetric::ObservedLaplaceHessian) => "observed information: conditional eta modes \
                  solved per subject at each candidate, Hessian of the Laplace objective"
                 .to_string(),
+            (_, RadialMetric::ObservedAdaptiveGaussHermiteHessian) => format!(
+                "observed information: conditional eta modes solved per subject at each \
+                 candidate, Hessian of the {objective_name} objective"
+            ),
             (_, RadialMetric::ExpectedBlockProduct) => "fixed-effect block expected at eta = 0 (declared \
                  expected information); random-effect block observed at conditional modes solved per \
                  subject at each candidate"
@@ -242,7 +281,7 @@ pub fn run_exploration_with(
         // none, so `gradient_activity` is reported as unavailable rather than computed another way.
         gradient: (evaluand.kind.is_nll() && !structured).then_some(&gradient as &Vector),
         metric: evaluand.kind.is_nll().then_some(&metric as &crate::radial::MetricFn),
-        metric_description: metric_description.into(),
+        metric_description,
     };
     explore_surface_with(request, &context, lineage, options)
 }
@@ -1091,6 +1130,7 @@ pub fn explore_surface_with(
                     &axes,
                     &points,
                     profile.is_some(),
+                    ctx.gradient_objective.as_deref(),
                 )?));
             }
             SummarySpec::Projections { evaluand, bins } => {
@@ -1271,6 +1311,7 @@ fn gradient_activity(
     axes: &[ResolvedAxis],
     points: &[PointRecord],
     profiled: bool,
+    objective: Option<&str>,
 ) -> Result<GradientActivityResult, String> {
     let d = axes.len();
     // An envelope gradient is only the profile's gradient at a nuisance optimum: a point that did
@@ -1309,16 +1350,27 @@ fn gradient_activity(
     Ok(GradientActivityResult {
         evaluand: evaluand.into(),
         measure: "scrambled Sobol' points, independent uniform on the chart box".into(),
-        gradient: if profiled {
-            "axis components of the exact implicit-adjoint chart gradient of the observed \
+        gradient: match (objective, profiled) {
+            (None, true) => "axis components of the exact implicit-adjoint chart gradient of the observed \
              LaplaceContinuous objective at each point's profiled nuisance optimum: by the envelope \
              theorem the gradient of the profile (a point whose nuisance optimization did not \
              converge is excluded)"
-        } else {
-            "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
+                .to_string(),
+            (None, false) => "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
              objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
-        }
-        .into(),
+                .to_string(),
+            (Some(name), true) => format!(
+                "axis components of the exact chart gradient of the observed {name} objective \
+                 (the implicit closure through the adaptive node map) at each point's profiled \
+                 nuisance optimum: by the envelope theorem the gradient of the profile (a point \
+                 whose nuisance optimization did not converge is excluded)"
+            ),
+            (Some(name), false) => format!(
+                "exact chart gradient of the observed {name} objective (the implicit closure \
+                 through the adaptive node map) at held-at-anchor nuisance coordinates, \
+                 restricted to the scanned axes"
+            ),
+        },
         points_not_converged: not_converged,
         coordinates: axes.iter().map(|a| a.coordinate.clone()).collect(),
         points_total: points.len(),

@@ -120,6 +120,37 @@ fn reject_agq_fit_result(fitted: &fit::FitResult, command: &str) -> Result<()> {
     Ok(())
 }
 
+/// `mantra explore` scores the objective its request declares. A fit result that optimized the
+/// adaptive Gauss-Hermite objective may anchor only a request that declares the same objective
+/// (a different one would report one objective's surface at another's estimate without saying so);
+/// a Laplace fit may anchor either, because the request names the objective it scores (issue #252).
+fn require_matching_fit_objective(
+    fitted: &fit::FitResult,
+    requested: model::MarginalApproximation,
+    command: &str,
+) -> Result<()> {
+    let Some(declaration) = &fitted.marginal_approximation else {
+        return Ok(());
+    };
+    let requested = requested.resolve();
+    if requested.quadrature_nodes() == Some(declaration.nodes_per_dimension) {
+        return Ok(());
+    }
+    anyhow::bail!(
+        "{command}: this fit result optimized {} ({} nodes per dimension), but the request's \
+         marginal_approximation is {}; declare `marginal_approximation = \
+         {{kind: adaptive_gauss_hermite_continuous, nodes_per_dimension: {}}}` so the surface \
+         explored is the objective that was fitted (issue #252)",
+        declaration.objective_name,
+        declaration.nodes_per_dimension,
+        match requested.quadrature_nodes() {
+            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+            None => "LaplaceContinuous (not declared)".to_string(),
+        },
+        declaration.nodes_per_dimension
+    );
+}
+
 // The marginal approximation of a plain `fit` (issue #252): an analysis request, so it is a
 // `FitConfig` choice (`--agq-nodes`), while its resource guard is runtime policy
 // (`--max-quadrature-points`). Omitting both is today's `LaplaceContinuous` fit, bit for bit;
@@ -2461,7 +2492,11 @@ fn run(cli: Cli) -> Result<()> {
             match (&exploration_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
-                    reject_agq_fit_result(&fitted, "mantra explore")?;
+                    require_matching_fit_objective(
+                        &fitted,
+                        exploration_request.marginal_approximation,
+                        "mantra explore",
+                    )?;
                     package.scientific_model = fitted.model;
                 }
                 (explore::AnchorSpec::FitReport, None) => {
@@ -2584,10 +2619,18 @@ fn run(cli: Cli) -> Result<()> {
             let sensitivity_request: explore::SensitivityRequest =
                 serde_json::from_slice(&request_bytes)
                     .with_context(|| format!("parse {}", request.display()))?;
+            let mut anchor_objective: Option<String> = None;
             let anchor_kind = match (&sensitivity_request.anchor, &fit_report) {
                 (explore::AnchorSpec::FitReport, Some(path)) => {
                     let fitted: fit::FitResult = read_json(path)?;
-                    reject_agq_fit_result(&fitted, "mantra explore-sensitivity")?;
+                    // Output-trace and derived-metric sensitivities differentiate the structural
+                    // prediction at the anchor's fixed values; they never evaluate a marginal
+                    // objective, so an adaptive fit's estimate anchors them as any estimate does.
+                    // The report names the objective the estimate came from.
+                    anchor_objective = fitted
+                        .marginal_approximation
+                        .as_ref()
+                        .map(|d| d.objective_name.clone());
                     package.scientific_model = fitted.model;
                     "fit_report"
                 }
@@ -2616,7 +2659,7 @@ fn run(cli: Cli) -> Result<()> {
                 runtime_policy_sha256: bundle::compute_sha256(&policy_bytes),
                 engine_version: env!("CARGO_PKG_VERSION").to_string(),
             };
-            let report = explore::run_sensitivity(
+            let mut report = explore::run_sensitivity(
                 &plan,
                 &population,
                 &sensitivity_request,
@@ -2625,6 +2668,7 @@ fn run(cli: Cli) -> Result<()> {
                 anchor_kind,
             )
             .map_err(anyhow::Error::msg)?;
+            report.anchor_objective = anchor_objective;
             write_json(&report, output.as_deref())?;
         }
         Command::EvaluatePopulation {

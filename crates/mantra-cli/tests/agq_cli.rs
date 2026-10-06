@@ -324,7 +324,7 @@ fn geometry_rejects_the_agq_information_kind_by_name() {
 }
 
 #[test]
-fn explore_rejects_an_agq_fit_result_by_name() {
+fn explore_rejects_an_undeclared_objective_at_an_agq_fit_by_name() {
     let dir = scratch("explore-anchor");
     let fit_path = dir.join("agq.json");
     let explore_fixtures = "validation/explore/fixtures";
@@ -393,4 +393,135 @@ fn iov_lumped_fits_under_the_adaptive_objective_and_says_so() {
     );
     assert_eq!(declaration["random_effect_dimension"], 5);
     assert_eq!(declaration["nodes_per_subject"], 243);
+}
+
+const EXPLORE_FIXTURES: &str = "validation/explore/fixtures";
+
+fn agq_fit_for_explore(dir: &Path, nodes: &str) -> PathBuf {
+    let fit_path = dir.join("agq.json");
+    let fitted = mantra(&[
+        "fit",
+        &format!("{EXPLORE_FIXTURES}/simple.model.json"),
+        &format!("{EXPLORE_FIXTURES}/simple.events.json"),
+        "--agq-nodes",
+        nodes,
+        "--no-uncertainty",
+        "--output",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    fit_path
+}
+
+fn explore_request(dir: &Path, name: &str, nodes: usize, evaluand: &str) -> PathBuf {
+    let path = dir.join(name);
+    fs::write(
+        &path,
+        serde_json::json!({
+            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "anchor": {"kind": "fit_report"},
+            "marginal_approximation": {
+                "kind": "adaptive_gauss_hermite_continuous",
+                "nodes_per_dimension": nodes
+            },
+            "axes": [{"coordinate": "log_CL",
+                      "range": {"kind": "chart_offset_from_anchor", "min": -0.1, "max": 0.1}}],
+            "nuisance_treatment": {"kind": "held_at_anchor"},
+            "evaluands": [{"id": "nll", "kind": evaluand}],
+            "design": {"kind": "tensor_grid", "points_per_axis": 3},
+            "summaries": []
+        })
+        .to_string(),
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn explore_scores_the_declared_adaptive_objective_at_an_agq_fit() {
+    let dir = scratch("explore-agq");
+    let fit_path = agq_fit_for_explore(&dir, "3");
+    let model = format!("{EXPLORE_FIXTURES}/simple.model.json");
+    let events = format!("{EXPLORE_FIXTURES}/simple.events.json");
+    let report_path = dir.join("explore.json");
+    let request = explore_request(&dir, "ok.json", 3, "adaptive_gauss_hermite_observed_nll");
+    let run = mantra(&[
+        "explore",
+        &model,
+        &events,
+        request.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+        "--output",
+        report_path.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report = json(&report_path);
+    let description = report["evaluands"][0]["description"].as_str().unwrap();
+    assert!(
+        description.contains("AdaptiveGaussHermiteContinuous (3 nodes per dimension)"),
+        "{description}"
+    );
+    assert_eq!(report["denominators"]["failed"], 0);
+
+    // A different node count is a different surface than the one that was fitted.
+    let other = explore_request(&dir, "other.json", 5, "adaptive_gauss_hermite_observed_nll");
+    let run = mantra(&[
+        "explore",
+        &model,
+        &events,
+        other.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+    ]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("3 nodes per dimension") && stderr.contains("5 nodes per dimension"),
+        "the mismatch must name both node counts: {stderr}"
+    );
+}
+
+#[test]
+fn explore_sensitivity_accepts_an_agq_fit_and_names_its_objective() {
+    let dir = scratch("sensitivity-agq");
+    let fit_path = agq_fit_for_explore(&dir, "3");
+    let request_path = dir.join("sensitivity.request.json");
+    let mut request: serde_json::Value = serde_json::from_slice(
+        &fs::read(format!(
+            "../../{EXPLORE_FIXTURES}/sensitivity_trajectory.request.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    request["anchor"] = serde_json::json!({"kind": "fit_report"});
+    fs::write(&request_path, request.to_string()).unwrap();
+    let report_path = dir.join("sensitivity.json");
+    let run = mantra(&[
+        "explore-sensitivity",
+        &format!("{EXPLORE_FIXTURES}/simple.model.json"),
+        &format!("{EXPLORE_FIXTURES}/simple.events.json"),
+        request_path.to_str().unwrap(),
+        "--fit-report",
+        fit_path.to_str().unwrap(),
+        "--output",
+        report_path.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let report = json(&report_path);
+    assert_eq!(report["anchor_kind"], "fit_report");
+    assert_eq!(report["anchor_objective"], "AdaptiveGaussHermiteContinuous");
+    assert!(!report["trajectory_rows"].as_array().unwrap().is_empty());
 }

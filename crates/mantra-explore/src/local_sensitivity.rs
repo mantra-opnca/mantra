@@ -101,6 +101,11 @@ pub struct SensitivityReport {
     pub schema_version: String,
     pub lineage: Lineage,
     pub anchor_kind: String,
+    /// The objective the anchor estimate was fitted under, when the anchor is a fit result that
+    /// declares a non-default one (issue #252). These sensitivities do not depend on it: they
+    /// differentiate the structural prediction at the anchor's values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor_objective: Option<String>,
     pub definition: SensitivityDefinition,
     pub chart: SensitivityChart,
     /// One sentence stating exactly what every number is.
@@ -400,6 +405,7 @@ pub fn run_sensitivity(
         },
         lineage: lineage.clone(),
         anchor_kind: anchor_kind.into(),
+        anchor_objective: None,
         definition: request.definition.clone(),
         chart: request.chart,
         parameters: resolved.names.clone(),

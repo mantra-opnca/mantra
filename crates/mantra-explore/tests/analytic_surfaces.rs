@@ -40,6 +40,7 @@ fn run(
         anchor,
         charts: vec!["identity".into(); 3],
         evaluand_description: "analytic quadratic".into(),
+        gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective,
         natural: &natural,
@@ -57,6 +58,7 @@ fn request(
 ) -> ExplorationRequest {
     ExplorationRequest {
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
+        marginal_approximation: Default::default(),
         anchor: AnchorSpec::Model,
         axes: vec![AxisSpec {
             coordinate: "x".into(),
@@ -319,6 +321,7 @@ fn run_with(
         anchor: vec![0.0; 3],
         charts: vec!["identity".into(); 3],
         evaluand_description: "analytic".into(),
+        gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective,
         natural: &natural,
@@ -942,6 +945,7 @@ fn gradient_activity_of_a_profile_is_the_envelope_gradient_not_the_held_one() {
             anchor: vec![0.0; 3],
             charts: vec!["identity".into(); 3],
             evaluand_description: "analytic".into(),
+            gradient_objective: None,
             random_effect_treatment: "none".into(),
             objective: &quad,
             natural: &natural,

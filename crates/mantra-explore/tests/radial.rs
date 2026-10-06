@@ -28,6 +28,7 @@ fn request(
 ) -> ExplorationRequest {
     ExplorationRequest {
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
+        marginal_approximation: Default::default(),
         anchor: AnchorSpec::Model,
         axes: labels
             .iter()
@@ -71,6 +72,7 @@ fn run(
         anchor: vec![0.0; labels.len()],
         charts: charts.iter().map(|s| (*s).into()).collect(),
         evaluand_description: "analytic".into(),
+        gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective: f,
         natural: &natural,

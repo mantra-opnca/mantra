@@ -56,7 +56,7 @@ Stage 2 (scrambled Sobol' designs, replicates, thread invariance, checkpoint/res
 indices, gradient activity and DGSM bounds): [`sensitivity.md`](sensitivity.md). Stage 4 (Fisher-radial audit,
 reparameterization ablation, geodesic arm): [`radial.md`](radial.md). Stage 5 (binned axis and pair
 projections for plotting): [`projections.md`](projections.md). Confounded-ridge NLME fixture:
-[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Non-NLL evaluands: [`evaluands.md`](evaluands.md). Profiled activity, Sobol' sets and bootstrap: [`followups.md`](followups.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md).
+[`confounded.md`](confounded.md). Failure denominators on a real model: [`failures.md`](failures.md). Two-axis profile: [`two_axis.md`](two_axis.md). Independent profile optimizer: [`profile_oracle.md`](profile_oracle.md). Non-NLL evaluands: [`evaluands.md`](evaluands.md). Profiled activity, Sobol' sets and bootstrap: [`followups.md`](followups.md). Coverage simulation (on demand, `just explore-coverage`): [`coverage.md`](coverage.md). Adaptive Gauss-Hermite surface (on demand, `just explore-agq`): [`agq.md`](agq.md).
 
 ## Evidence index
 

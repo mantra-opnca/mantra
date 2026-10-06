@@ -380,6 +380,13 @@
     "anchor_kind": {
       "type": "string"
     },
+    "anchor_objective": {
+      "description": "The objective the anchor estimate was fitted under, when the anchor is a fit result that\ndeclares a non-default one (issue #252). These sensitivities do not depend on it: they\ndifferentiate the structural prediction at the anchor's values.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "chart": {
       "$ref": "#/$defs/SensitivityChart"
     },

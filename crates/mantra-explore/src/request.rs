@@ -2,6 +2,7 @@
 //! artifact naming *which surface* is scanned, over *which coordinates*, with *which treatment of
 //! every other coordinate*. It changes neither the model hash nor the fitted-data objective.
 
+use mantra_model::MarginalApproximation;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,14 @@ pub struct ExplorationRequest {
     pub design: DesignSpec,
     #[serde(default)]
     pub summaries: Vec<SummarySpec>,
+    /// The marginal objective the negative-log-likelihood evaluand scores (issue #252). Absent is
+    /// `LaplaceContinuous`. An adaptive Gauss-Hermite request pairs with the
+    /// `adaptive_gauss_hermite_observed_nll` evaluand and the
+    /// `observed_adaptive_gauss_hermite_hessian` metric, never the Laplace-named ones, and the
+    /// choice is part of the request (so of its hash): an exploration of one objective cannot be
+    /// mistaken for another's.
+    #[serde(default, skip_serializing_if = "MarginalApproximation::is_default")]
+    pub marginal_approximation: MarginalApproximation,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -192,6 +201,9 @@ pub enum EvaluandKind {
     /// Observed-data `LaplaceContinuous` population negative log likelihood, conditional modes
     /// re-solved per point under the runtime policy.
     LaplaceContinuousObservedNll,
+    /// Observed-data `AdaptiveGaussHermiteContinuous` population negative log likelihood
+    /// (`marginal_approximation` names the node count), conditional modes re-solved per point.
+    AdaptiveGaussHermiteObservedNll,
     /// `log det` of the declared metric matrix at the point (a D-optimality functional). Not
     /// invariant to reparameterization: the model's chart is stated in the report. A metric that
     /// is not positive definite at a point is an `evaluation_failed` row, not a clamped value.
@@ -206,7 +218,10 @@ pub enum EvaluandKind {
 
 impl EvaluandKind {
     pub fn is_nll(self) -> bool {
-        matches!(self, Self::LaplaceContinuousObservedNll)
+        matches!(
+            self,
+            Self::LaplaceContinuousObservedNll | Self::AdaptiveGaussHermiteObservedNll
+        )
     }
 }
 
@@ -295,6 +310,9 @@ pub enum RadialMetric {
     /// theorem). It is the surface's own curvature, so `q -> 1` as `r -> 0` at a stationary
     /// anchor: an independent check of the audit itself on a real model.
     ObservedLaplaceHessian,
+    /// The exact observed Hessian of the `AdaptiveGaussHermiteContinuous` objective the request
+    /// declares: the curvature of the same finite-`n` surface the evaluand scores.
+    ObservedAdaptiveGaussHermiteHessian,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -373,6 +391,58 @@ impl SummarySpec {
 }
 
 impl ExplorationRequest {
+    /// The Laplace-named and adaptive-named evaluands and metrics each belong to exactly one
+    /// declared objective; a mismatch is an error naming both, never a relabelled surface (issue
+    /// #252). The expected-block-product metric and derived metrics do not read the marginal
+    /// objective and pair with either.
+    fn validate_objective_pairing(&self, evaluand: &EvaluandSpec) -> Result<(), String> {
+        let approximation = self.marginal_approximation.resolve();
+        let nodes = approximation.quadrature_nodes();
+        let declared = match nodes {
+            Some(n) => format!("AdaptiveGaussHermiteContinuous ({n} nodes per dimension)"),
+            None => "LaplaceContinuous".to_string(),
+        };
+        let design_metric = match &self.design {
+            DesignSpec::FisherRadial { metric, .. } => Some(*metric),
+            _ => None,
+        };
+        for (what, metric) in [
+            ("the evaluand's metric", evaluand.metric),
+            ("the fisher_radial design's metric", design_metric),
+        ] {
+            match (metric, nodes) {
+                (Some(RadialMetric::ObservedLaplaceHessian), Some(_)) => {
+                    return Err(format!(
+                        "{what} is observed_laplace_hessian, but the request's \
+                         marginal_approximation is {declared}: use \
+                         observed_adaptive_gauss_hermite_hessian for the curvature of that surface"
+                    ))
+                }
+                (Some(RadialMetric::ObservedAdaptiveGaussHermiteHessian), None) => {
+                    return Err(format!(
+                        "{what} is observed_adaptive_gauss_hermite_hessian, which needs \
+                         marginal_approximation = adaptive_gauss_hermite_continuous with more \
+                         than one node per dimension (the request declares {declared})"
+                    ))
+                }
+                _ => {}
+            }
+        }
+        match (evaluand.kind, nodes) {
+            (EvaluandKind::LaplaceContinuousObservedNll, Some(_)) => Err(format!(
+                "the laplace_continuous_observed_nll evaluand scores LaplaceContinuous, but the \
+                 request's marginal_approximation is {declared}: use \
+                 adaptive_gauss_hermite_observed_nll"
+            )),
+            (EvaluandKind::AdaptiveGaussHermiteObservedNll, None) => Err(format!(
+                "the adaptive_gauss_hermite_observed_nll evaluand needs marginal_approximation = \
+                 adaptive_gauss_hermite_continuous with more than one node per dimension (the \
+                 request declares {declared}; one node resolves to LaplaceContinuous)"
+            )),
+            _ => Ok(()),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != SURFACE_EXPLORATION_REQUEST_SCHEMA {
             return Err(format!(
@@ -435,10 +505,11 @@ impl ExplorationRequest {
         }
         let evaluand = &self.evaluands[0];
         match evaluand.kind {
-            EvaluandKind::LaplaceContinuousObservedNll => {
+            EvaluandKind::LaplaceContinuousObservedNll
+            | EvaluandKind::AdaptiveGaussHermiteObservedNll => {
                 if evaluand.metric.is_some() || evaluand.derived_metric.is_some() {
                     return Err(
-                        "laplace_continuous_observed_nll takes no `metric` or `derived_metric`"
+                        "an observed negative log likelihood evaluand takes no `metric` or `derived_metric`"
                             .into(),
                     );
                 }
@@ -475,6 +546,7 @@ impl ExplorationRequest {
                 }
             }
         }
+        self.validate_objective_pairing(evaluand)?;
         if !evaluand.kind.is_nll() {
             // Everything below is defined by the negative log likelihood: profiling minimizes it,
             // Wilks sets calibrate its drop, the adjoint gradient and the radial audit are its own.

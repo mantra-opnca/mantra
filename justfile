@@ -218,6 +218,13 @@ explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_sensitivity_curves.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_structured.py .
 
+# Issue #252 follow-up: `mantra explore` on the adaptive Gauss-Hermite surface (slice, gradient_activity and the
+# Fisher-radial observed Hessian) against the true marginal integral by unwindowed Simpson; regenerates
+# validation/explore/agq.md and its figure. On demand (about a minute), kept out of `just explore`.
+explore-agq:
+    cargo run -q --release -p mantra-explore --example agq_surface_evidence -- validation/explore/reports/agq_surface_evidence.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_agq.py .
+
 # Issue #65 item 11: simulation linking profile/radial diagnostics to interval coverage (K = 30 replicates x two
 # subject counts, fit + profile + radial audit each, ~4 min). On demand rather than in `just explore`/`just
 # validation`, which stay quick; regenerates validation/explore/coverage.md and its figure.

@@ -22,7 +22,7 @@ use mantra_fit::geometric_uncertainty_group_occasion::{
 use mantra_fit::geometric_uncertainty_occasion::{
     OccasionExperimentalMetricKind, OccasionMetricField,
 };
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::Result;
 
 use crate::request::RadialMetric;
@@ -43,17 +43,22 @@ impl<'a> SurfaceField<'a> {
         plan: &'a ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
+        approximation: MarginalApproximation,
         metric_kind: RadialMetric,
     ) -> Result<Self> {
         let has_group = !plan.group_chain.is_empty();
         let has_occasion = plan.occasion_block.is_some();
         if !has_group && !has_occasion {
-            return PopulationMetricField::new(
+            // A multi-node approximation turns the observed-Hessian metric into the adaptive
+            // Gauss-Hermite one inside the field; the request validated the pairing.
+            return PopulationMetricField::new_with_approximation(
                 plan,
                 population,
                 policy,
+                approximation,
                 match metric_kind {
-                    RadialMetric::ObservedLaplaceHessian => {
+                    RadialMetric::ObservedLaplaceHessian
+                    | RadialMetric::ObservedAdaptiveGaussHermiteHessian => {
                         ExperimentalMetricKind::ObservedLaplaceHessian
                     }
                     RadialMetric::ExpectedBlockProduct => {
@@ -65,7 +70,19 @@ impl<'a> SurfaceField<'a> {
             )
             .map(Self::Plain);
         }
-        if metric_kind == RadialMetric::ObservedLaplaceHessian {
+        if approximation.resolve().quadrature_nodes().is_some() {
+            return Err(mantra_types::MantraError::Unsupported(
+                "AdaptiveGaussHermiteContinuous integrates the plain single-level subject \
+                 random-effect path only; this plan has occasion/period or group random-effect \
+                 levels, which are scored by their own joint Laplace objective (issue #252)"
+                    .into(),
+            ));
+        }
+        if matches!(
+            metric_kind,
+            RadialMetric::ObservedLaplaceHessian
+                | RadialMetric::ObservedAdaptiveGaussHermiteHessian
+        ) {
             return Err(mantra_types::MantraError::Unsupported(
                 "the observed Laplace Hessian metric is available only for a plan without \
                  occasion/period or group random-effect levels; this plan's structured metric is \

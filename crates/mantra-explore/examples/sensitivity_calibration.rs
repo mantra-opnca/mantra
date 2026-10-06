@@ -36,6 +36,7 @@ fn main() {
         anchor: vec![0.0; d],
         charts: vec!["identity".into(); d],
         evaluand_description: "analytic".into(),
+        gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective: &f,
         natural: &natural,
@@ -47,6 +48,7 @@ fn main() {
     for seed in 0..seeds {
         let request = ExplorationRequest {
             schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
+            marginal_approximation: Default::default(),
             anchor: AnchorSpec::Model,
             axes: labels
                 .iter()

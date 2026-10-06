@@ -17,6 +17,7 @@ fn lineage() -> Lineage {
 fn request(bins: usize, design: DesignSpec) -> ExplorationRequest {
     ExplorationRequest {
         schema_version: SURFACE_EXPLORATION_REQUEST_SCHEMA.into(),
+        marginal_approximation: Default::default(),
         anchor: AnchorSpec::Model,
         axes: (0..2)
             .map(|i| AxisSpec {
@@ -59,6 +60,7 @@ fn run(request: &ExplorationRequest) -> Exploration {
         anchor: vec![0.0; 2],
         charts: vec!["identity".into(); 2],
         evaluand_description: "analytic".into(),
+        gradient_objective: None,
         random_effect_treatment: "none".into(),
         objective: &f,
         natural: &natural,

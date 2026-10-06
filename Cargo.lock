@@ -1329,6 +1329,7 @@ dependencies = [
  "mantra-fit",
  "mantra-information",
  "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "nalgebra 0.33.3",
  "rayon",

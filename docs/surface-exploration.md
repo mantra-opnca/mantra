@@ -139,6 +139,15 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   range (a range is rejected). `directions` is `coordinate_axes` (`e_i / sqrt(G_ii)`) or `metric_eigenvectors`
   (`u_k / sqrt(lambda_k)`). The center point (radius 0) is evaluated like every other point, so a profiled audit
   has its own profiled `f0`.
+* **Objective (issue #252).** A request may declare `marginal_approximation = {kind:
+  adaptive_gauss_hermite_continuous, nodes_per_dimension: n}` (default: absent, `LaplaceContinuous`; one node resolves to
+  it). The declaration is part of the request, so of its hash. It pairs with `adaptive_gauss_hermite_observed_nll` (the
+  finite-`n` marginal, never the Laplace term under another name) and the `observed_adaptive_gauss_hermite_hessian` metric;
+  the Laplace-named evaluand and metric under an adaptive declaration, and the reverse, are errors naming both.
+  `gradient_activity` then uses the adaptive objective's own exact chart gradient. A fit result that optimized the adaptive
+  objective may anchor only a request that declares the same node count. Structured (occasion/period/group) plans reject the
+  adaptive request by name. The expected block product and derived metrics do not read the marginal objective and pair
+  with either. Evidence: [`validation/explore/agq.md`](../validation/explore/agq.md).
 * **Metric.** `expected_block_product` (the fitters' metric, default) or `observed_laplace_hessian` (exact IFT
   Hessian of the objective). `held_at_anchor` restricts it to the axes' sub-block; `profiled` uses the Schur
   complement over the profiled coordinates (the report also carries the plain block). Other metric kinds do not
