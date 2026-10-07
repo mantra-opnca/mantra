@@ -2041,7 +2041,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             };
 
         if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -2077,7 +2077,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -2318,7 +2318,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         };
 
         if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -2353,7 +2353,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -2540,7 +2540,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
             .collect::<Vec<_>>()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {
@@ -2690,7 +2690,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
             .collect::<Vec<_>>()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {

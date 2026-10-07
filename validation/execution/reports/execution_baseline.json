@@ -1,0 +1,751 @@
+{
+  "calibrated_ceiling": [
+    {
+      "equal_split_speedup": 1.0,
+      "equal_split_time_s": 0.14508425,
+      "equal_split_time_samples_s": [
+        0.145224333,
+        0.14508425,
+        0.143802208
+      ],
+      "shared_queue_time_s": 0.149786834,
+      "shared_queue_time_samples_s": [
+        0.160435833,
+        0.145161041,
+        0.149786834
+      ],
+      "speedup": 1.0,
+      "threads": 1
+    },
+    {
+      "equal_split_speedup": 1.9940887747869567,
+      "equal_split_time_s": 0.145514334,
+      "equal_split_time_samples_s": [
+        0.145608792,
+        0.145207625,
+        0.145514334
+      ],
+      "shared_queue_time_s": 0.145818,
+      "shared_queue_time_samples_s": [
+        0.145860375,
+        0.145818,
+        0.145068833
+      ],
+      "speedup": 2.054435446926991,
+      "threads": 2
+    },
+    {
+      "equal_split_speedup": 3.91573904609286,
+      "equal_split_time_s": 0.14820625,
+      "equal_split_time_samples_s": [
+        0.14820625,
+        0.14757625,
+        0.148500666
+      ],
+      "shared_queue_time_s": 0.147965666,
+      "shared_queue_time_samples_s": [
+        0.14781425,
+        0.147965666,
+        0.148182833
+      ],
+      "speedup": 4.0492321779567435,
+      "threads": 4
+    },
+    {
+      "equal_split_speedup": 7.723979322510052,
+      "equal_split_time_s": 0.150268916,
+      "equal_split_time_samples_s": [
+        0.149794375,
+        0.150268916,
+        0.150742958
+      ],
+      "shared_queue_time_s": 0.1497865,
+      "shared_queue_time_samples_s": [
+        0.1497865,
+        0.149727958,
+        0.150359917
+      ],
+      "speedup": 8.000017838723785,
+      "threads": 8
+    },
+    {
+      "equal_split_speedup": 9.739567512230325,
+      "equal_split_time_s": 0.20854925,
+      "equal_split_time_samples_s": [
+        0.204668458,
+        0.20854925,
+        0.220138708
+      ],
+      "shared_queue_time_s": 0.19325675,
+      "shared_queue_time_samples_s": [
+        0.194322959,
+        0.19285875,
+        0.19325675
+      ],
+      "speedup": 10.850931085201424,
+      "threads": 14
+    }
+  ],
+  "cohorts": [
+    {
+      "bitwise_identical_across_threads": true,
+      "cohort_build_time_s": 0.008988875,
+      "counters": [
+        {
+          "closure": {
+            "conditional_mode_iterations": 2178,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 2178,
+              "conditional_nll_joint_calls": 300,
+              "conditional_nll_joint_higher_calls": 300,
+              "conditional_nll_value_calls": 3819,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 6597,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9765708200212992,
+              "line_search_first_trial_accepted": 1834,
+              "line_search_later_trial_accepted": 44,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 1941,
+              "line_searches": 1878,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 300
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 2178,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 2178,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 3819,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 5997,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9765708200212992,
+              "line_search_first_trial_accepted": 1834,
+              "line_search_later_trial_accepted": 44,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 1941,
+              "line_searches": 1878,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 300
+          },
+          "threads": 1
+        },
+        {
+          "closure": {
+            "conditional_mode_iterations": 2178,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 2178,
+              "conditional_nll_joint_calls": 300,
+              "conditional_nll_joint_higher_calls": 300,
+              "conditional_nll_value_calls": 3819,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 6597,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9765708200212992,
+              "line_search_first_trial_accepted": 1834,
+              "line_search_later_trial_accepted": 44,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 1941,
+              "line_searches": 1878,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 300
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 2178,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 2178,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 3819,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 5997,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9765708200212992,
+              "line_search_first_trial_accepted": 1834,
+              "line_search_later_trial_accepted": 44,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 1941,
+              "line_searches": 1878,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 300
+          },
+          "threads": 14
+        }
+      ],
+      "lpt_ceiling": [
+        {
+          "speedup_ceiling": 0.9999999999999997,
+          "threads": 1
+        },
+        {
+          "speedup_ceiling": 1.999971618641941,
+          "threads": 2
+        },
+        {
+          "speedup_ceiling": 3.997311097591586,
+          "threads": 4
+        },
+        {
+          "speedup_ceiling": 7.943164923528402,
+          "threads": 8
+        },
+        {
+          "speedup_ceiling": 13.806264712757613,
+          "threads": 14
+        }
+      ],
+      "records": 56394,
+      "subject_evaluation_cost_s": {
+        "max": 0.002294458,
+        "median": 0.001193375,
+        "min": 0.000627167,
+        "total": 0.37256321300000006
+      },
+      "subjects": 300,
+      "sweep": [
+        {
+          "closure_time_s": 1.77019375,
+          "closure_time_samples_s": [
+            1.7980355000000001,
+            1.77019375,
+            1.7692569169999999
+          ],
+          "evaluation_time_s": 0.370340625,
+          "evaluation_time_samples_s": [
+            0.370340625,
+            0.367811541,
+            0.3727735
+          ],
+          "threads": 1
+        },
+        {
+          "closure_time_s": 0.97592825,
+          "closure_time_samples_s": [
+            0.975321167,
+            0.97592825,
+            0.976603833
+          ],
+          "evaluation_time_s": 0.209477875,
+          "evaluation_time_samples_s": [
+            0.209200375,
+            0.211750417,
+            0.209477875
+          ],
+          "threads": 2
+        },
+        {
+          "closure_time_s": 0.530312959,
+          "closure_time_samples_s": [
+            0.530312959,
+            0.496586583,
+            0.534703375
+          ],
+          "evaluation_time_s": 0.110153167,
+          "evaluation_time_samples_s": [
+            0.107980333,
+            0.110153167,
+            0.11145125
+          ],
+          "threads": 4
+        },
+        {
+          "closure_time_s": 0.265367666,
+          "closure_time_samples_s": [
+            0.265367666,
+            0.262329458,
+            0.278025833
+          ],
+          "evaluation_time_s": 0.055579041,
+          "evaluation_time_samples_s": [
+            0.056990667,
+            0.055579041,
+            0.054665458
+          ],
+          "threads": 8
+        },
+        {
+          "closure_time_s": 0.192310416,
+          "closure_time_samples_s": [
+            0.190262375,
+            0.192310416,
+            0.19292625
+          ],
+          "evaluation_time_s": 0.042075042,
+          "evaluation_time_samples_s": [
+            0.042075042,
+            0.042024541,
+            0.042388042
+          ],
+          "threads": 14
+        }
+      ],
+      "unit_costs_s": {
+        "build_pool_at_widest": 0.000198584,
+        "clone_plan": 1.417e-6,
+        "lower_one_subject_event_stream": 5.375e-6
+      }
+    },
+    {
+      "bitwise_identical_across_threads": true,
+      "cohort_build_time_s": 0.031209084,
+      "counters": [
+        {
+          "closure": {
+            "conditional_mode_iterations": 7275,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 7275,
+              "conditional_nll_joint_calls": 1000,
+              "conditional_nll_joint_higher_calls": 1000,
+              "conditional_nll_value_calls": 12786,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 22061,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9756175298804781,
+              "line_search_first_trial_accepted": 6122,
+              "line_search_later_trial_accepted": 153,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 6511,
+              "line_searches": 6275,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 1000
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 7275,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 7275,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 12786,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 20061,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9756175298804781,
+              "line_search_first_trial_accepted": 6122,
+              "line_search_later_trial_accepted": 153,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 6511,
+              "line_searches": 6275,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 1000
+          },
+          "threads": 1
+        },
+        {
+          "closure": {
+            "conditional_mode_iterations": 7275,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 7275,
+              "conditional_nll_joint_calls": 1000,
+              "conditional_nll_joint_higher_calls": 1000,
+              "conditional_nll_value_calls": 12786,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 22061,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9756175298804781,
+              "line_search_first_trial_accepted": 6122,
+              "line_search_later_trial_accepted": 153,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 6511,
+              "line_searches": 6275,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 1000
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 7275,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 7275,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 12786,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 20061,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9756175298804781,
+              "line_search_first_trial_accepted": 6122,
+              "line_search_later_trial_accepted": 153,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 6511,
+              "line_searches": 6275,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 1000
+          },
+          "threads": 14
+        }
+      ],
+      "lpt_ceiling": [
+        {
+          "speedup_ceiling": 0.9999999999999997,
+          "threads": 1
+        },
+        {
+          "speedup_ceiling": 1.9997845335599325,
+          "threads": 2
+        },
+        {
+          "speedup_ceiling": 3.9987002621109884,
+          "threads": 4
+        },
+        {
+          "speedup_ceiling": 7.997362064682042,
+          "threads": 8
+        },
+        {
+          "speedup_ceiling": 13.950051567617972,
+          "threads": 14
+        }
+      ],
+      "records": 187982,
+      "subject_evaluation_cost_s": {
+        "max": 0.002320333,
+        "median": 0.00118725,
+        "min": 0.000454333,
+        "total": 1.2239659459999996
+      },
+      "subjects": 1000,
+      "sweep": [
+        {
+          "closure_time_s": 5.909994083,
+          "closure_time_samples_s": [
+            5.9271952500000005,
+            5.89254675,
+            5.909994083
+          ],
+          "evaluation_time_s": 1.227879375,
+          "evaluation_time_samples_s": [
+            1.227879375,
+            1.228138458,
+            1.223780667
+          ],
+          "threads": 1
+        },
+        {
+          "closure_time_s": 3.240720833,
+          "closure_time_samples_s": [
+            3.240720833,
+            3.224932208,
+            3.24121025
+          ],
+          "evaluation_time_s": 0.700630417,
+          "evaluation_time_samples_s": [
+            0.700630417,
+            0.695448166,
+            0.701866375
+          ],
+          "threads": 2
+        },
+        {
+          "closure_time_s": 1.621817625,
+          "closure_time_samples_s": [
+            1.621817625,
+            1.733983375,
+            1.606853791
+          ],
+          "evaluation_time_s": 0.323526375,
+          "evaluation_time_samples_s": [
+            0.354868458,
+            0.323526375,
+            0.321015708
+          ],
+          "threads": 4
+        },
+        {
+          "closure_time_s": 0.934664625,
+          "closure_time_samples_s": [
+            0.846624,
+            0.934664625,
+            0.946265125
+          ],
+          "evaluation_time_s": 0.183524291,
+          "evaluation_time_samples_s": [
+            0.183524291,
+            0.177104583,
+            0.192738792
+          ],
+          "threads": 8
+        },
+        {
+          "closure_time_s": 0.61895875,
+          "closure_time_samples_s": [
+            0.619213333,
+            0.617862208,
+            0.61895875
+          ],
+          "evaluation_time_s": 0.138150917,
+          "evaluation_time_samples_s": [
+            0.137112167,
+            0.138150917,
+            0.152476084
+          ],
+          "threads": 14
+        }
+      ],
+      "unit_costs_s": {
+        "build_pool_at_widest": 0.000199625,
+        "clone_plan": 1.375e-6,
+        "lower_one_subject_event_stream": 5.5e-6
+      }
+    },
+    {
+      "bitwise_identical_across_threads": true,
+      "cohort_build_time_s": 0.393667875,
+      "counters": [
+        {
+          "closure": {
+            "conditional_mode_iterations": 73225,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 73225,
+              "conditional_nll_joint_calls": 10000,
+              "conditional_nll_joint_higher_calls": 10000,
+              "conditional_nll_value_calls": 128413,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 221638,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9794226967180704,
+              "line_search_first_trial_accepted": 61924,
+              "line_search_later_trial_accepted": 1301,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 65188,
+              "line_searches": 63225,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 10000
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 73225,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 73225,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 128413,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 201638,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9794226967180704,
+              "line_search_first_trial_accepted": 61924,
+              "line_search_later_trial_accepted": 1301,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 65188,
+              "line_searches": 63225,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 10000
+          },
+          "threads": 1
+        },
+        {
+          "closure": {
+            "conditional_mode_iterations": 73225,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 73225,
+              "conditional_nll_joint_calls": 10000,
+              "conditional_nll_joint_higher_calls": 10000,
+              "conditional_nll_value_calls": 128413,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 221638,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9794226967180704,
+              "line_search_first_trial_accepted": 61924,
+              "line_search_later_trial_accepted": 1301,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 65188,
+              "line_searches": 63225,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 10000
+          },
+          "evaluation": {
+            "conditional_mode_iterations": 73225,
+            "execution": {
+              "conditional_nll_gradient_calls": 0,
+              "conditional_nll_hessian_calls": 73225,
+              "conditional_nll_joint_calls": 0,
+              "conditional_nll_joint_higher_calls": 0,
+              "conditional_nll_value_calls": 128413,
+              "covariate_plan_binds": 0,
+              "event_stream_lowerings": 201638,
+              "line_search_exhausted": 0,
+              "line_search_first_trial_acceptance": 0.9794226967180704,
+              "line_search_first_trial_accepted": 61924,
+              "line_search_later_trial_accepted": 1301,
+              "line_search_noise_steps": 0,
+              "line_search_trials": 65188,
+              "line_searches": 63225,
+              "mixture_class_plan_binds": 0,
+              "pool_builds": 1
+            },
+            "subject_evaluations": 10000
+          },
+          "threads": 14
+        }
+      ],
+      "lpt_ceiling": [
+        {
+          "speedup_ceiling": 1.0000000000000009,
+          "threads": 1
+        },
+        {
+          "speedup_ceiling": 1.9999342710367465,
+          "threads": 2
+        },
+        {
+          "speedup_ceiling": 3.999665813630749,
+          "threads": 4
+        },
+        {
+          "speedup_ceiling": 7.998397621413005,
+          "threads": 8
+        },
+        {
+          "speedup_ceiling": 13.99553847616467,
+          "threads": 14
+        }
+      ],
+      "records": 1880016,
+      "subject_evaluation_cost_s": {
+        "max": 0.058621875,
+        "median": 0.001195583,
+        "min": 0.000410708,
+        "total": 12.452609308000033
+      },
+      "subjects": 10000,
+      "sweep": [
+        {
+          "closure_time_s": 58.772858042,
+          "closure_time_samples_s": [
+            59.452969834,
+            58.772858042,
+            58.612750292
+          ],
+          "evaluation_time_s": 12.38958775,
+          "evaluation_time_samples_s": [
+            12.38958775,
+            12.423872958,
+            12.362791667
+          ],
+          "threads": 1
+        },
+        {
+          "closure_time_s": 32.374339708,
+          "closure_time_samples_s": [
+            32.296268084,
+            32.374339708,
+            32.425548167
+          ],
+          "evaluation_time_s": 7.108732584,
+          "evaluation_time_samples_s": [
+            7.071602417,
+            7.112308,
+            7.108732584
+          ],
+          "threads": 2
+        },
+        {
+          "closure_time_s": 17.471470875,
+          "closure_time_samples_s": [
+            17.472128208,
+            17.454597917,
+            17.471470875
+          ],
+          "evaluation_time_s": 3.6370890830000002,
+          "evaluation_time_samples_s": [
+            3.637521375,
+            3.2734910409999998,
+            3.6370890830000002
+          ],
+          "threads": 4
+        },
+        {
+          "closure_time_s": 8.480618167,
+          "closure_time_samples_s": [
+            8.4900905,
+            8.455478583,
+            8.480618167
+          ],
+          "evaluation_time_s": 1.765947417,
+          "evaluation_time_samples_s": [
+            1.927446167,
+            1.752663125,
+            1.765947417
+          ],
+          "threads": 8
+        },
+        {
+          "closure_time_s": 6.2761005,
+          "closure_time_samples_s": [
+            6.2761005,
+            6.296585125,
+            6.202415875
+          ],
+          "evaluation_time_s": 1.367901292,
+          "evaluation_time_samples_s": [
+            1.367901292,
+            1.369255958,
+            1.362179959
+          ],
+          "threads": 14
+        }
+      ],
+      "unit_costs_s": {
+        "build_pool_at_widest": 0.000211458,
+        "clone_plan": 1.375e-6,
+        "lower_one_subject_event_stream": 5.625e-6
+      }
+    }
+  ],
+  "description": "Execution baseline before the execution layer and prepared population: thread scaling, execution counters, unit costs and ceilings on seeded cohorts of the #16 pooled design.",
+  "issue": 17,
+  "logical_cores": 14,
+  "model": "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+  "repetitions": 3,
+  "seed": 20261006,
+  "small_population_pool_cost": [
+    {
+      "ambient_pool_time_s": 0.001182209,
+      "requested_1_time_s": 0.007399209,
+      "requested_widest_time_s": 0.002566292,
+      "subjects": 60,
+      "widest_threads": 14,
+      "workload": "covariate model, 60 subjects"
+    },
+    {
+      "ambient_pool_time_s": 0.000396042,
+      "requested_1_time_s": 0.00086125,
+      "requested_widest_time_s": 0.000872125,
+      "subjects": 2,
+      "widest_threads": 14,
+      "workload": "two-class mixture, oral fixture"
+    }
+  ]
+}

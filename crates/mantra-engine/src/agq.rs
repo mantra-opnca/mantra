@@ -487,7 +487,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
             .collect()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = crate::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {

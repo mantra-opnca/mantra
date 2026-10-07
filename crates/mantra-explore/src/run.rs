@@ -1098,7 +1098,7 @@ pub fn explore_surface_with(
         };
         // Always a dedicated pool: the adjoint gradient and the Laplace objective are deep
         // call chains that overflow a default 2 MiB worker stack in debug builds.
-        rayon::ThreadPoolBuilder::new()
+        mantra_engine::telemetry::counted_pool_builder()
             .num_threads(options.threads.map_or(0, |n| n.max(1)))
             .stack_size(64 << 20)
             .build()

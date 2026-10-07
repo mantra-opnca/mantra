@@ -139,6 +139,7 @@ pub fn bind_subject_covariates(
     {
         return Ok(None);
     }
+    crate::telemetry::record_covariate_plan_bind();
     let mut bound = model.clone();
     if model.uses_covariates()
         || model.uses_has_covariate_occurred()

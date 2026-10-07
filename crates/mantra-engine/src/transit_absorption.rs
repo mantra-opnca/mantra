@@ -285,6 +285,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         time: 0.0,
     };
 
+    crate::telemetry::record_event_stream_lowering();
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     for record in &lowered.events {
         if record.time < current_time {

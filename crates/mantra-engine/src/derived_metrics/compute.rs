@@ -787,7 +787,7 @@ fn run(
     };
     let execute = || -> Vec<Result<RealisationResult>> { tasks.par_iter().map(evaluate).collect() };
     let outcomes = if let Some(threads) = policy.num_threads {
-        rayon::ThreadPoolBuilder::new()
+        crate::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|error| {

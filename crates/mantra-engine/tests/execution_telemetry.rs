@@ -1,0 +1,128 @@
+//! The execution counters of `mantra_engine::telemetry` (issue #17, stage 0).
+//!
+//! Telemetry is process-global, so this file holds exactly one test: an integration test binary is
+//! its own process, and a single test in it cannot be counted into by another.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::{evaluate_population, telemetry};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+
+fn root() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn plan(relative: &str) -> ExecutableModelPlan {
+    load_model_package(&std::fs::read(root().join(relative)).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn population(relative: &str) -> SegmentedPopulation {
+    let loaded = load_event_document(&std::fs::read(root().join(relative)).unwrap()).unwrap();
+    compile_event_document(&loaded.document).unwrap()
+}
+
+fn counted(operation: impl FnOnce()) -> telemetry::ExecutionTelemetry {
+    telemetry::reset();
+    telemetry::enable();
+    operation();
+    telemetry::disable();
+    telemetry::execution_snapshot()
+}
+
+#[test]
+fn execution_counters_count_what_an_evaluation_repeats() {
+    let oral = plan("fixtures/one_compartment_oral.model.json");
+    let oral_population = population("fixtures/one_compartment_oral.events.json");
+    let subjects = oral_population.subjects.len() as u64;
+    let pooled = RuntimePolicy {
+        num_threads: Some(2),
+        ..RuntimePolicy::default()
+    };
+
+    // Off by default: an evaluation leaves every counter at zero.
+    telemetry::reset();
+    evaluate_population(&oral, &oral_population, &pooled).unwrap();
+    let silent = telemetry::execution_snapshot();
+    assert_eq!(silent.pool_builds, 0);
+    assert_eq!(silent.event_stream_lowerings, 0);
+    assert_eq!(silent.conditional_nll_hessian_calls, 0);
+    assert_eq!(silent.line_searches, 0);
+
+    // A requested thread count builds exactly one pool per population evaluation; the ambient
+    // pool builds none.
+    let with_pool = counted(|| {
+        evaluate_population(&oral, &oral_population, &pooled).unwrap();
+    });
+    assert_eq!(with_pool.pool_builds, 1);
+    let ambient = counted(|| {
+        evaluate_population(&oral, &oral_population, &RuntimePolicy::default()).unwrap();
+    });
+    assert_eq!(ambient.pool_builds, 0);
+
+    // The counts are a property of the evaluation, not of how it was scheduled.
+    let without_pools = telemetry::ExecutionTelemetry {
+        pool_builds: 0,
+        ..with_pool.clone()
+    };
+    assert_eq!(without_pools, ambient);
+
+    // Every conditional-mode search runs at least one Hessian-carrying iteration, and every
+    // subject-level evaluation of the conditional objective lowers the subject's event stream
+    // again: that repetition is what a prepared population removes.
+    assert!(with_pool.conditional_nll_hessian_calls >= subjects);
+    assert!(
+        with_pool.event_stream_lowerings
+            >= with_pool.conditional_nll_value_calls + with_pool.conditional_nll_hessian_calls
+    );
+    assert!(with_pool.event_stream_lowerings > subjects);
+
+    // Line-search bookkeeping closes: every search ends in exactly one of four ways, each search
+    // that was not a noise step evaluated the objective at its starting point, and each trial
+    // evaluated it once more.
+    assert_eq!(
+        with_pool.line_searches,
+        with_pool.line_search_noise_steps
+            + with_pool.line_search_first_trial_accepted
+            + with_pool.line_search_later_trial_accepted
+            + with_pool.line_search_exhausted
+    );
+    assert!(with_pool.line_search_trials >= with_pool.line_search_first_trial_accepted);
+    assert_eq!(
+        with_pool.conditional_nll_value_calls,
+        with_pool.line_searches + with_pool.line_search_trials
+    );
+    assert_eq!(with_pool.covariate_plan_binds, 0);
+    assert_eq!(with_pool.mixture_class_plan_binds, 0);
+
+    // A covariate model clones the whole plan to bind the subject on every value-only evaluation
+    // of that subject, which is every line-search trial.
+    let covariate = plan("validation/covariates/fixtures/initial_covariate.model.json");
+    let covariate_population = population("validation/covariates/fixtures/population.events.json");
+    let bound = counted(|| {
+        evaluate_population(&covariate, &covariate_population, &pooled).unwrap();
+    });
+    assert!(bound.conditional_nll_value_calls > covariate_population.subjects.len() as u64);
+    assert!(bound.covariate_plan_binds >= bound.conditional_nll_value_calls);
+    assert_eq!(
+        bound.event_stream_lowerings,
+        bound.conditional_nll_value_calls + bound.conditional_nll_hessian_calls
+    );
+
+    // A mixture model binds one plan per class per subject evaluation.
+    let mixture = plan("validation/population_mixture/fixtures/two_class_recovery.model.json");
+    let classes = counted(|| {
+        evaluate_population(&mixture, &oral_population, &pooled).unwrap();
+    });
+    assert_eq!(classes.mixture_class_plan_binds, 2 * subjects);
+
+    // `reset` clears them.
+    telemetry::reset();
+    assert_eq!(
+        telemetry::execution_snapshot().event_stream_lowerings,
+        0,
+        "reset must clear the execution counters"
+    );
+}

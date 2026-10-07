@@ -5,7 +5,7 @@ Validates that:
 1. Multi-threaded execution produces bitwise identical objectives to single-core execution (diff == 0.0).
 2. Median wall times fit Amdahl's law with parallel fraction p >= 0.95.
 3. Scaling efficiency satisfies threshold bounds across all evaluated thread counts.
-4. Universal optimizer parallelization: all 7 optimizers achieve expected parallel acceleration.
+4. Universal optimizer parallelization: every optimizer row of the report reaches the speed-up floor.
 
 Saves report to `validation/parallel/reports/parallel_verification_summary.json`.
 """

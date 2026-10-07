@@ -935,7 +935,7 @@ pub fn population_observed_hessian_decomposition(
                     .collect()
             };
             if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -962,7 +962,7 @@ pub fn population_observed_hessian_decomposition(
                 .collect()
         };
             let results = if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -1092,7 +1092,7 @@ pub fn subject_score_outer_product_decomposition(
                     .collect()
             };
             if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -1119,7 +1119,7 @@ pub fn subject_score_outer_product_decomposition(
                 .collect()
         };
             let results = if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -1549,7 +1549,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
             };
 
         if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1614,7 +1614,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1858,7 +1858,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
             };
 
         if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1928,7 +1928,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {

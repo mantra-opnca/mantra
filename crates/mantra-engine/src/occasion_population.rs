@@ -788,7 +788,7 @@ mod tests {
             .unwrap()
             .estimated_carry_over_error_nats;
         let run = |threads: usize| {
-            rayon::ThreadPoolBuilder::new()
+            crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .unwrap()
@@ -814,7 +814,7 @@ mod tests {
         let plan = oral_ka_iov_plan(0.3);
         let cohort = cohort();
         let run = |threads: usize| {
-            rayon::ThreadPoolBuilder::new()
+            crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .unwrap()
@@ -835,7 +835,7 @@ mod tests {
         let plan = oral_ka_iov_period_plan(0.3, 0.2);
         let cohort = cohort();
         let run = |threads: usize| {
-            rayon::ThreadPoolBuilder::new()
+            crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .unwrap()

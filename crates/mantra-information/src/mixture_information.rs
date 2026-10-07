@@ -501,7 +501,7 @@ fn population_mixture_closure_cached(
             .collect()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|error| {
@@ -965,7 +965,7 @@ fn population_mixture_closure_batched_cached(
             .collect()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|error| {
@@ -1372,7 +1372,7 @@ population_mixture-bearing plan"
             .collect()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|error| {
@@ -1594,7 +1594,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
             .collect()
     };
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|error| {

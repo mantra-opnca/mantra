@@ -788,7 +788,7 @@ impl PopulationLaplaceHessianVectorOperator {
                     .collect()
             };
             let subjects = if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -822,7 +822,7 @@ impl PopulationLaplaceHessianVectorOperator {
                         .collect()
                 };
             let attempted = if let Some(threads) = policy.num_threads {
-                let pool = rayon::ThreadPoolBuilder::new()
+                let pool = mantra_engine::telemetry::counted_pool_builder()
                     .num_threads(threads)
                     .build()
                     .map_err(|e| {
@@ -867,7 +867,7 @@ impl PopulationLaplaceHessianVectorOperator {
     /// an ambient pool a caller may or may not have already installed (issue #160).
     fn run_scoped<T: Send>(&self, build: impl FnOnce() -> Result<T> + Send) -> Result<T> {
         if let Some(threads) = self.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {

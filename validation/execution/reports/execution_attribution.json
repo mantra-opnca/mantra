@@ -1,0 +1,1395 @@
+{
+  "description": "Where single-thread time goes, by sampling (pprof, 1 kHz, profiling profile). Sampling varies run to run: shares are evidence of which kind of work dominates, not exact numbers.",
+  "issue": 17,
+  "rule": "A structural frame (plan binding, event lowering and scheduling, covariate-use guards) anywhere in the stack claims the sample; otherwise the innermost frame naming a category decides, a MANTRA frame naming none is `other`, and a thread-pool frame reached before any MANTRA frame is pool build, wake and teardown.",
+  "workloads": [
+    {
+      "categories": [
+        {
+          "category": "jet arithmetic",
+          "samples": 457,
+          "share": 0.38274706867671693,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::SecondOrderDual>",
+              "samples": 260
+            },
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::ForwardValue>",
+              "samples": 83
+            },
+            {
+              "frame": "<f64>::exp",
+              "samples": 49
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_forward::<mantra_model::SecondOrderDual>",
+              "samples": 19
+            },
+            {
+              "frame": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+              "samples": 7
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_forward::<mantra_model::ForwardValue>",
+              "samples": 7
+            }
+          ]
+        },
+        {
+          "category": "allocation and copying",
+          "samples": 253,
+          "share": 0.211892797319933,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 129
+            },
+            {
+              "frame": "alloc::alloc::alloc_zeroed",
+              "samples": 67
+            },
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 50
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+              "samples": 2
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<f64>",
+              "samples": 2
+            },
+            {
+              "frame": "<<mantra_model::SecondOrderDual as core::clone::Clone>::clone as core::ops::function::FnOnce<(&mantra_model::SecondOrderDual,)>>::call_once",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "other",
+          "samples": 221,
+          "share": 0.18509212730318259,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::dose_route::admit_event::{closure#0}",
+              "samples": 4
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_data::EventRecord>",
+              "samples": 3
+            },
+            {
+              "frame": "core::ptr::write::<core::result::Result<mantra_engine::SubjectEvaluation, mantra_types::MantraError>>",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::vec::Vec<mantra_engine::SubjectEvaluation> as alloc::vec::spec_from_iter::SpecFromIter<mantra_engine::SubjectEvaluation, core::iter::adapters::GenericShunt<alloc::vec::into_iter::IntoIter<core::result::Result<mantra_engine::SubjectEvaluation, mantra_types::MantraError>>, core::result::Result<core::convert::Infallible, mantra_types::MantraError>>>>::from_iter",
+              "samples": 2
+            },
+            {
+              "frame": "mantra_engine::conditional_nll",
+              "samples": 2
+            },
+            {
+              "frame": "<mantra_model::ExecutableModelPlan>::seed_eta_second_order::{closure#0}",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "event lowering and scheduling",
+          "samples": 200,
+          "share": 0.16750418760469013,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 57
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::build",
+              "samples": 27
+            },
+            {
+              "frame": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+              "samples": 24
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::pop",
+              "samples": 21
+            },
+            {
+              "frame": "mantra_data::lower_doses_where::<mantra_data::lower_doses_for_execution::{closure#0}>",
+              "samples": 13
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, mantra_data::declared_values::DoseTagValue> as core::ops::drop::Drop>::drop",
+              "samples": 12
+            }
+          ]
+        },
+        {
+          "category": "plan binding",
+          "samples": 44,
+          "share": 0.03685092127303183,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 13
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>",
+              "samples": 11
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 6
+            },
+            {
+              "frame": "<alloc::collections::btree::map::entry::VacantEntry<alloc::string::String, serde_json::value::Value>>::insert_entry",
+              "samples": 3
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<u8>",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_model::Expression as serde_core::ser::Serialize>::serialize::<serde_json::value::ser::Serializer>",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "thread pool build, wake and teardown",
+          "samples": 7,
+          "share": 0.005862646566164154,
+          "top_innermost_frames": [
+            {
+              "frame": "_pthread_mutex_destroy",
+              "samples": 7
+            }
+          ]
+        },
+        {
+          "category": "ordered maps and identifiers",
+          "samples": 6,
+          "share": 0.005025125628140704,
+          "top_innermost_frames": [
+            {
+              "frame": "<u8 as core::slice::cmp::SliceOrd>::compare",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::ForwardValue> as core::ops::drop::Drop>::drop",
+              "samples": 1
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual> as core::ops::drop::Drop>::drop",
+              "samples": 1
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::ForwardValue>>",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "likelihood",
+          "samples": 2,
+          "share": 0.0016750418760469012,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::observation_nll",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::observation_nll_for_plan_with_eta",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "mode search and linear algebra",
+          "samples": 2,
+          "share": 0.0016750418760469012,
+          "top_innermost_frames": [
+            {
+              "frame": "<f64>::ln",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::damped_newton_eta_search::<mantra_engine::evaluate_subject_detailed_inner::{closure#9}, mantra_engine::evaluate_subject_detailed_inner::{closure#12}, mantra_engine::evaluate_subject_detailed_inner::{closure#11}>",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "covariate-use guards",
+          "samples": 1,
+          "share": 0.0008375209380234506,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "structural kernel",
+          "samples": 1,
+          "share": 0.0008375209380234506,
+          "top_innermost_frames": [
+            {
+              "frame": "__kernelrpc_mach_vm_allocate_trap",
+              "samples": 1
+            }
+          ]
+        }
+      ],
+      "repetitions": 10,
+      "samples": 1194,
+      "single_run_time_s": 0.426259458,
+      "workload": "pooled design, 300 subjects: evaluation"
+    },
+    {
+      "categories": [
+        {
+          "category": "jet arithmetic",
+          "samples": 903,
+          "share": 0.5289982425307557,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply_owned",
+              "samples": 125
+            },
+            {
+              "frame": "mantra_model::tensor::colex_rank_offset::{closure#0}",
+              "samples": 122
+            },
+            {
+              "frame": "mantra_model::tensor::colex_rank::{closure#0}",
+              "samples": 113
+            },
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::SecondOrderDual>",
+              "samples": 84
+            },
+            {
+              "frame": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::divide_owned",
+              "samples": 73
+            },
+            {
+              "frame": "<mantra_model::tensor::Grading>::offset",
+              "samples": 63
+            }
+          ]
+        },
+        {
+          "category": "allocation and copying",
+          "samples": 418,
+          "share": 0.2448740480374927,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 316
+            },
+            {
+              "frame": "alloc::alloc::alloc_zeroed",
+              "samples": 41
+            },
+            {
+              "frame": "<mantra_model::higher_order_dual::HigherOrderDual as core::clone::Clone>::clone",
+              "samples": 28
+            },
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 24
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "samples": 4
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+              "samples": 3
+            }
+          ]
+        },
+        {
+          "category": "other",
+          "samples": 309,
+          "share": 0.18101933216168717,
+          "top_innermost_frames": [
+            {
+              "frame": "core::ptr::drop_glue::<mantra_information::RecordInformationContribution>",
+              "samples": 5
+            },
+            {
+              "frame": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+              "samples": 2
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_data::EventRecord>",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::dose_route::admit_event::{closure#0}",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "event lowering and scheduling",
+          "samples": 51,
+          "share": 0.029876977152899824,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+              "samples": 9
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<core::cmp::Reverse<mantra_engine::dose_events::Entry<mantra_model::higher_order_dual::HigherOrderDual>>>",
+              "samples": 8
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::build",
+              "samples": 5
+            },
+            {
+              "frame": "_open$NOCANCEL",
+              "samples": 4
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::pop",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::higher_order_dual::HigherOrderDual>>::pop",
+              "samples": 3
+            }
+          ]
+        },
+        {
+          "category": "closure assembly",
+          "samples": 9,
+          "share": 0.005272407732864675,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_information::population_conditional_nll_closure::mode_second_order::{closure#9}",
+              "samples": 4
+            },
+            {
+              "frame": "<core::iter::adapters::flatten::FlattenCompat<_, _> as core::iter::traits::iterator::Iterator>::fold::flatten::<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_information::population_conditional_nll_closure::mode_second_order::{closure#8}::{closure#0}>, f64, core::iter::adapters::map::map_fold<(usize, usize), f64, f64, mantra_information::population_conditional_nll_closure::mode_second_order::{closure#9}, <f64 as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::iter::adapters::flatten::FlatMap<core::ops::range::Range<usize>, core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_information::population_conditional_nll_closure::mode_second_order::{closure#8}::{closure#0}>, mantra_information::population_conditional_nll_closure::mode_second_order::{closure#8}>, mantra_information::population_conditional_nll_closure::mode_second_order::{closure#9}>>::{closure#0}>::{closure#0}>::{closure#0}",
+              "samples": 1
+            },
+            {
+              "frame": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+              "samples": 1
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<f64>>>",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_information::population_conditional_nll_closure::mode_second_order::{closure#10}",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_information::population_conditional_nll_closure::mode_second_order::{closure#5}",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "plan binding",
+          "samples": 8,
+          "share": 0.0046865846514352666,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 2
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 2
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>",
+              "samples": 2
+            },
+            {
+              "frame": "<serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<str>",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_model::collect_expression_references",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "ordered maps and identifiers",
+          "samples": 5,
+          "share": 0.0029291154071470417,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::dying_next",
+              "samples": 1
+            },
+            {
+              "frame": "<alloc::collections::btree::map::entry::OccupiedEntry<mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST>>::remove_kv",
+              "samples": 1
+            },
+            {
+              "frame": "<alloc::collections::btree::map::entry::VacantEntry<mantra_types::SemanticId, mantra_model::ForwardValue>>::insert_entry",
+              "samples": 1
+            },
+            {
+              "frame": "<alloc::collections::btree::set::BTreeSet<mantra_types::SemanticId>>::insert",
+              "samples": 1
+            },
+            {
+              "frame": "<u8 as core::slice::cmp::SliceOrd>::compare",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "thread pool build, wake and teardown",
+          "samples": 2,
+          "share": 0.0011716461628588166,
+          "top_innermost_frames": [
+            {
+              "frame": "_pthread_mutex_destroy",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "likelihood",
+          "samples": 1,
+          "share": 0.0005858230814294083,
+          "top_innermost_frames": [
+            {
+              "frame": "<f64>::ln",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "mode search and linear algebra",
+          "samples": 1,
+          "share": 0.0005858230814294083,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::omega_reduced_cholesky",
+              "samples": 1
+            }
+          ]
+        }
+      ],
+      "repetitions": 3,
+      "samples": 1707,
+      "single_run_time_s": 1.801225834,
+      "workload": "pooled design, 300 subjects: closure"
+    },
+    {
+      "categories": [
+        {
+          "category": "plan binding",
+          "samples": 513,
+          "share": 0.39370683039140447,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 153
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>",
+              "samples": 39
+            },
+            {
+              "frame": "core::ptr::drop_glue::<serde_json::value::Value>",
+              "samples": 37
+            },
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 28
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<u8>",
+              "samples": 26
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 22
+            }
+          ]
+        },
+        {
+          "category": "thread pool build, wake and teardown",
+          "samples": 382,
+          "share": 0.29316960859554875,
+          "top_innermost_frames": [
+            {
+              "frame": "_pthread_mutex_destroy",
+              "samples": 381
+            },
+            {
+              "frame": "__pthread_jit_write_protect_bulk_image_load_callback",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "allocation and copying",
+          "samples": 138,
+          "share": 0.10590943975441289,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 50
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 33
+            },
+            {
+              "frame": "alloc::alloc::alloc_zeroed",
+              "samples": 27
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "samples": 9
+            },
+            {
+              "frame": "<mantra_types::SubjectId as core::clone::Clone>::clone",
+              "samples": 4
+            },
+            {
+              "frame": "alloc::alloc::realloc_nonnull",
+              "samples": 4
+            }
+          ]
+        },
+        {
+          "category": "jet arithmetic",
+          "samples": 104,
+          "share": 0.07981580966999233,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::SecondOrderDual>",
+              "samples": 32
+            },
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::ForwardValue>",
+              "samples": 18
+            },
+            {
+              "frame": "<f64>::exp",
+              "samples": 12
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_forward::<mantra_model::ForwardValue>",
+              "samples": 7
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_forward::<mantra_model::SecondOrderDual>",
+              "samples": 6
+            },
+            {
+              "frame": "mantra_model::evaluate_expression_forward::<mantra_model::SecondOrderDual>::{closure#4}",
+              "samples": 5
+            }
+          ]
+        },
+        {
+          "category": "other",
+          "samples": 72,
+          "share": 0.05525709900230238,
+          "top_innermost_frames": [
+            {
+              "frame": "core::ptr::drop_glue::<mantra_model::ExecutableModelPlan>",
+              "samples": 7
+            },
+            {
+              "frame": "mantra_engine::conditional_nll_gradient_hessian_internal",
+              "samples": 6
+            },
+            {
+              "frame": "core::ptr::drop_glue::<[mantra_engine::PredictionSecondOrderSensitivity]>",
+              "samples": 5
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::boxed::Box<mantra_model::Expression>>",
+              "samples": 4
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_engine::Prediction>",
+              "samples": 4
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_model::Endpoint>",
+              "samples": 4
+            }
+          ]
+        },
+        {
+          "category": "event lowering and scheduling",
+          "samples": 46,
+          "share": 0.035303146584804296,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::pop",
+              "samples": 8
+            },
+            {
+              "frame": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+              "samples": 7
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::build",
+              "samples": 7
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 7
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::SecondOrderDual>>::settle",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_types::SubjectId as core::clone::Clone>::clone",
+              "samples": 3
+            }
+          ]
+        },
+        {
+          "category": "ordered maps and identifiers",
+          "samples": 28,
+          "share": 0.021488871834228703,
+          "top_innermost_frames": [
+            {
+              "frame": "<u8 as core::slice::cmp::SliceOrd>::compare",
+              "samples": 7
+            },
+            {
+              "frame": "<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::ForwardValue>>::bulk_build_from_sorted_iter::<alloc::vec::Vec<(mantra_types::SemanticId, mantra_model::ForwardValue)>>",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::collections::btree::map::entry::OccupiedEntry<mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST>>::remove_kv",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::Expression> as core::ops::drop::Drop>::drop",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::dying_next",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST> as core::ops::drop::Drop>::drop",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "likelihood",
+          "samples": 8,
+          "share": 0.0061396776669224865,
+          "top_innermost_frames": [
+            {
+              "frame": "<f64>::ln",
+              "samples": 3
+            },
+            {
+              "frame": "mantra_engine::record_nll_derivatives",
+              "samples": 2
+            },
+            {
+              "frame": "mantra_engine::likelihood_derivatives::observed_nll_derivatives",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::observation_nll",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::observation_nll_for_plan_with_eta",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "structural kernel",
+          "samples": 5,
+          "share": 0.003837298541826554,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_engine::OneCompartmentLinearDispatch as mantra_engine::KernelDispatch>::simulate_subject_with_second_order_sensitivities",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_engine::OneCompartmentLinearDispatch as mantra_engine::KernelDispatch>::simulate_subject",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "covariate-use guards",
+          "samples": 3,
+          "share": 0.0023023791250959325,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 3
+            }
+          ]
+        },
+        {
+          "category": "mode search and linear algebra",
+          "samples": 3,
+          "share": 0.0023023791250959325,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as alloc::vec::spec_from_iter::SpecFromIter<alloc::vec::Vec<f64>, core::iter::adapters::map::Map<core::slice::iter::Iter<usize>, mantra_engine::omega_reduced_cholesky::{closure#1}>>>::from_iter",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::omega_reduced_cholesky",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::solve_cholesky",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "expression evaluation",
+          "samples": 1,
+          "share": 0.0007674597083653108,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_model::ExecutableModelPlan>::individual_values",
+              "samples": 1
+            }
+          ]
+        }
+      ],
+      "repetitions": 505,
+      "samples": 1303,
+      "single_run_time_s": 0.00792875,
+      "workload": "covariate model, 60 subjects: evaluation"
+    },
+    {
+      "categories": [
+        {
+          "category": "plan binding",
+          "samples": 262,
+          "share": 0.2591493570722057,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 64
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>",
+              "samples": 25
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<u8>",
+              "samples": 19
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 18
+            },
+            {
+              "frame": "core::ptr::drop_glue::<serde_json::value::Value>",
+              "samples": 18
+            },
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 10
+            }
+          ]
+        },
+        {
+          "category": "jet arithmetic",
+          "samples": 251,
+          "share": 0.24826904055390703,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_model::tensor::colex_rank::{closure#0}",
+              "samples": 28
+            },
+            {
+              "frame": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply_owned",
+              "samples": 23
+            },
+            {
+              "frame": "<mantra_model::tensor::Grading>::offset",
+              "samples": 21
+            },
+            {
+              "frame": "core::ptr::copy::<(mantra_model::tensor::LeibnizPlanKey, alloc::rc::Rc<mantra_model::tensor::LeibnizPlan>)>",
+              "samples": 21
+            },
+            {
+              "frame": "<mantra_model::tensor::Grading>::offset::{closure#0}",
+              "samples": 18
+            },
+            {
+              "frame": "mantra_model::tensor::colex_rank_offset::{closure#0}",
+              "samples": 15
+            }
+          ]
+        },
+        {
+          "category": "thread pool build, wake and teardown",
+          "samples": 189,
+          "share": 0.18694362017804153,
+          "top_innermost_frames": [
+            {
+              "frame": "_pthread_mutex_destroy",
+              "samples": 188
+            },
+            {
+              "frame": "_pthread_attr_setguardsize",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "allocation and copying",
+          "samples": 161,
+          "share": 0.15924826904055392,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 56
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 47
+            },
+            {
+              "frame": "alloc::alloc::alloc_zeroed",
+              "samples": 18
+            },
+            {
+              "frame": "<mantra_model::higher_order_dual::HigherOrderDual as core::clone::Clone>::clone",
+              "samples": 12
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "samples": 9
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<f64>",
+              "samples": 5
+            }
+          ]
+        },
+        {
+          "category": "other",
+          "samples": 70,
+          "share": 0.06923837784371908,
+          "top_innermost_frames": [
+            {
+              "frame": "core::ptr::drop_glue::<mantra_model::ExecutableModelPlan>",
+              "samples": 5
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::boxed::Box<mantra_model::Expression>>",
+              "samples": 4
+            },
+            {
+              "frame": "mantra_engine::conditional_nll_gradient_hessian_internal",
+              "samples": 4
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_model::StructuralComponent>",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::vec::Vec<usize> as alloc::vec::spec_from_iter::SpecFromIter<usize, core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::ops::range::Range<usize>, core::iter::adapters::map::Map<core::slice::iter::Iter<usize>, mantra_engine::structural_coordinates::{closure#0}>>, core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_engine::structural_coordinates::{closure#1}>>>>::from_iter",
+              "samples": 1
+            },
+            {
+              "frame": "<core::result::Result<core::option::Option<mantra_information::omega_cell_fold::OmegaCellFold>, mantra_types::MantraError> as core::ops::try_trait::Try>::branch",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "event lowering and scheduling",
+          "samples": 26,
+          "share": 0.025717111770524232,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::pop",
+              "samples": 4
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::settle",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::SecondOrderDual>>::build",
+              "samples": 3
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+              "samples": 2
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::SecondOrderDual>>::pop",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "likelihood",
+          "samples": 16,
+          "share": 0.01582591493570722,
+          "top_innermost_frames": [
+            {
+              "frame": "<f64>::ln",
+              "samples": 5
+            },
+            {
+              "frame": "mantra_engine::higher_order_likelihood::gaussian_dual",
+              "samples": 3
+            },
+            {
+              "frame": "mantra_engine::higher_order_likelihood::variance_dual",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_model::ExecutableModelPlan>::residual_parameter_ids::{closure#0}",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::higher_order_likelihood::observed_nll_dual",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::likelihood_derivatives::variance_joint_derivatives",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "ordered maps and identifiers",
+          "samples": 16,
+          "share": 0.01582591493570722,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, f64> as core::ops::drop::Drop>::drop",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::Expression>>::dying_next",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::dying_next",
+              "samples": 2
+            },
+            {
+              "frame": "<u8 as core::slice::cmp::SliceOrd>::compare",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::bulk_build_from_sorted_iter::<alloc::vec::Vec<(mantra_types::SemanticId, mantra_model::SecondOrderDual)>>",
+              "samples": 1
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::Expression> as core::ops::drop::Drop>::drop",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "closure assembly",
+          "samples": 8,
+          "share": 0.00791295746785361,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_information::population_conditional_nll_closure::laplace_closure_without_omega_reads",
+              "samples": 2
+            },
+            {
+              "frame": "<&mut &mantra_information::population_conditional_nll_closure::population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&mantra_data::SubjectEvents,)>>::call_once",
+              "samples": 1
+            },
+            {
+              "frame": "<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_information::population_conditional_nll_closure::laplace_closure_without_omega_reads::{closure#4}> as core::iter::traits::iterator::Iterator>::for_each::<<alloc::vec::Vec<f64>>::extend_trusted<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_information::population_conditional_nll_closure::laplace_closure_without_omega_reads::{closure#4}>>::{closure#0}>",
+              "samples": 1
+            },
+            {
+              "frame": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+              "samples": 1
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<f64>>>",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_information::population_conditional_nll_closure::mode_second_order",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "structural kernel",
+          "samples": 6,
+          "share": 0.005934718100890208,
+          "top_innermost_frames": [
+            {
+              "frame": "__kernelrpc_mach_vm_allocate_trap",
+              "samples": 4
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_predictions",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::simulate_subject_with_second_order_sensitivities",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "covariate-use guards",
+          "samples": 4,
+          "share": 0.003956478733926805,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "mode search and linear algebra",
+          "samples": 2,
+          "share": 0.0019782393669634025,
+          "top_innermost_frames": [
+            {
+              "frame": "<f64>::ln",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::damped_newton_eta_search::<mantra_engine::evaluate_subject_detailed_inner::{closure#9}, mantra_engine::evaluate_subject_detailed_inner::{closure#12}, mantra_engine::evaluate_subject_detailed_inner::{closure#11}>",
+              "samples": 1
+            }
+          ]
+        }
+      ],
+      "repetitions": 227,
+      "samples": 1011,
+      "single_run_time_s": 0.017630084,
+      "workload": "covariate model, 60 subjects: closure"
+    },
+    {
+      "categories": [
+        {
+          "category": "thread pool build, wake and teardown",
+          "samples": 1683,
+          "share": 0.6128914785142024,
+          "top_innermost_frames": [
+            {
+              "frame": "_pthread_mutex_destroy",
+              "samples": 1350
+            },
+            {
+              "frame": "_pthread_attr_setguardsize",
+              "samples": 153
+            },
+            {
+              "frame": "__pthread_jit_write_protect_bulk_image_load_callback",
+              "samples": 70
+            },
+            {
+              "frame": "_mach_msg_destroy",
+              "samples": 24
+            },
+            {
+              "frame": "__pthread_workqueue_override_reset",
+              "samples": 21
+            },
+            {
+              "frame": "__pthread_cond_wait",
+              "samples": 20
+            }
+          ]
+        },
+        {
+          "category": "jet arithmetic",
+          "samples": 619,
+          "share": 0.22541879096868173,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_model::evaluate_expression_forward::<mantra_model::SecondOrderDual>::{closure#4}",
+              "samples": 563
+            },
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::SecondOrderDual>",
+              "samples": 31
+            },
+            {
+              "frame": "mantra_engine::propagate_to::<mantra_model::ForwardValue>",
+              "samples": 7
+            },
+            {
+              "frame": "<f64>::exp",
+              "samples": 5
+            },
+            {
+              "frame": "mantra_model::evaluate_expression_forward::<mantra_model::ForwardValue>::{closure#4}",
+              "samples": 4
+            },
+            {
+              "frame": "<alloc::vec::Vec<mantra_engine::Prediction> as alloc::vec::spec_from_iter::SpecFromIter<mantra_engine::Prediction, core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<(mantra_engine::Prediction, mantra_model::ForwardValue)>, <mantra_engine::OneCompartmentLinearDispatch as mantra_engine::KernelDispatch>::simulate_subject::{closure#1}>>>::from_iter",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "plan binding",
+          "samples": 204,
+          "share": 0.07428987618353969,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 59
+            },
+            {
+              "frame": "core::ptr::drop_glue::<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>",
+              "samples": 35
+            },
+            {
+              "frame": "core::ptr::drop_glue::<serde_json::value::Value>",
+              "samples": 18
+            },
+            {
+              "frame": "mantra_model::collect_expression_references",
+              "samples": 17
+            },
+            {
+              "frame": "core::ptr::copy_nonoverlapping::<u8>",
+              "samples": 10
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 9
+            }
+          ]
+        },
+        {
+          "category": "other",
+          "samples": 96,
+          "share": 0.03495994173343044,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::evaluate_subject_seeded_mixture",
+              "samples": 53
+            },
+            {
+              "frame": "mantra_model::special_functions::ln_ndtr_with_mills",
+              "samples": 12
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_engine::PredictionJointSecondOrderSensitivity>",
+              "samples": 4
+            },
+            {
+              "frame": "core::ptr::drop_glue::<[mantra_engine::PredictionSecondOrderSensitivity]>",
+              "samples": 2
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_data::SubjectEvents>",
+              "samples": 2
+            },
+            {
+              "frame": "core::ptr::drop_glue::<mantra_model::RandomEffectBlock>",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "allocation and copying",
+          "samples": 87,
+          "share": 0.03168244719592134,
+          "top_innermost_frames": [
+            {
+              "frame": "alloc::alloc::dealloc_nonnull",
+              "samples": 33
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 32
+            },
+            {
+              "frame": "alloc::alloc::alloc_zeroed",
+              "samples": 13
+            },
+            {
+              "frame": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "samples": 2
+            },
+            {
+              "frame": "<mantra_types::SemanticId as core::clone::Clone>::clone",
+              "samples": 2
+            },
+            {
+              "frame": "<<mantra_model::SecondOrderDual as core::clone::Clone>::clone as core::ops::function::FnOnce<(&mantra_model::SecondOrderDual,)>>::call_once",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "structural kernel",
+          "samples": 18,
+          "share": 0.0065549890750182084,
+          "top_innermost_frames": [
+            {
+              "frame": "__kernelrpc_mach_vm_allocate_trap",
+              "samples": 16
+            },
+            {
+              "frame": "<mantra_engine::OneCompartmentLinearDispatch as mantra_engine::KernelDispatch>::simulate_subject",
+              "samples": 2
+            }
+          ]
+        },
+        {
+          "category": "event lowering and scheduling",
+          "samples": 16,
+          "share": 0.005826656955571741,
+          "top_innermost_frames": [
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::settle",
+              "samples": 5
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::build",
+              "samples": 3
+            },
+            {
+              "frame": "alloc::alloc::alloc",
+              "samples": 3
+            },
+            {
+              "frame": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+              "samples": 2
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::ForwardValue>>::pop",
+              "samples": 1
+            },
+            {
+              "frame": "<mantra_engine::dose_events::EventScheduler<mantra_model::SecondOrderDual>>::build",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "ordered maps and identifiers",
+          "samples": 15,
+          "share": 0.005462490895848507,
+          "top_innermost_frames": [
+            {
+              "frame": "<u8 as core::slice::cmp::SliceOrd>::compare",
+              "samples": 4
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::dying_next",
+              "samples": 3
+            },
+            {
+              "frame": "<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::ForwardValue>>::bulk_build_from_sorted_iter::<alloc::vec::Vec<(mantra_types::SemanticId, mantra_model::ForwardValue)>>",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual> as core::ops::drop::Drop>::drop",
+              "samples": 2
+            },
+            {
+              "frame": "<u8 as core::slice::cmp::SlicePartialEq<u8>>::equal_same_length",
+              "samples": 2
+            },
+            {
+              "frame": "<alloc::collections::btree::set::BTreeSet<mantra_types::SemanticId>>::insert",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "likelihood",
+          "samples": 4,
+          "share": 0.0014566642388929353,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::observation_nll",
+              "samples": 2
+            },
+            {
+              "frame": "<f64>::ln",
+              "samples": 1
+            },
+            {
+              "frame": "mantra_engine::observation_nll_for_plan_with_eta",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "mode search and linear algebra",
+          "samples": 3,
+          "share": 0.0010924981791697013,
+          "top_innermost_frames": [
+            {
+              "frame": "mantra_engine::damped_newton_eta_search::<mantra_engine::evaluate_subject_detailed_inner::{closure#9}, mantra_engine::evaluate_subject_detailed_inner::{closure#12}, mantra_engine::evaluate_subject_detailed_inner::{closure#11}>",
+              "samples": 2
+            },
+            {
+              "frame": "mantra_engine::solve_cholesky",
+              "samples": 1
+            }
+          ]
+        },
+        {
+          "category": "covariate-use guards",
+          "samples": 1,
+          "share": 0.0003641660597232338,
+          "top_innermost_frames": [
+            {
+              "frame": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+              "samples": 1
+            }
+          ]
+        }
+      ],
+      "repetitions": 3972,
+      "samples": 2746,
+      "single_run_time_s": 0.001007167,
+      "workload": "two-class mixture: evaluation"
+    }
+  ]
+}

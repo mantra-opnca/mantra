@@ -1,0 +1,306 @@
+# Execution: the pathway to hyper-parallel evaluation (issue #17)
+
+Issue #17 asks whether MANTRA's data structure allows a more creative parallel engine than handing
+whole subjects to worker threads, and whether the algorithms are ready for the accelerator work
+planned in later tiers (#88, #58). This layer holds the evidence for that work, stage by stage. It
+adds no GPU code and makes no accelerator claim.
+
+| Stage | Delivers | Status |
+|---|---|---|
+| 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
+| 1 | One execution layer over named axes | not started |
+| 2 | Plan/binding split, prepared population | not started |
+| 3 | Lane kernels for the closed-form families | not started |
+| 4 | `matrix_exponential` lanes | not started |
+| 5 | `generic_ode` lanes, behind a predeclared go/no-go | not started |
+| 6 | Relaxed numerical mode | not started |
+| 7 | Scaling evidence and the batch-operation contract | not started |
+
+Everything measured below was measured on one machine: 14 logical cores (10 performance, 4
+efficiency), Apple Silicon. Timings are medians with raw samples in the reports and are not portable
+guarantees.
+
+## 1. The invariance gate
+
+Restructuring how work is scheduled, stored and batched must not change a bit of any strict-mode
+result. `just execution-invariance <rev>` builds a baseline commit and the working tree and compares
+every case byte for byte. A JSON number is printed as the shortest text that reads back to the same
+double, so byte equality of a report is bit equality of every number in it. The cases are
+
+- the `fit_characterization` example of issue #231: every optimizer, the occasion, group,
+  group-and-occasion and group-chain fitters and their uncertainty reports, each at 1 and 4 threads;
+- every `./target/release/mantra` line of the `validation` recipe, harvested from the justfile so
+  the two cannot drift, run on the ambient pool as that recipe runs it; and
+- the commands that recipe reaches only through examples: adaptive Gauss-Hermite fits, surface
+  exploration, decisions, sampling design, derived metrics, declared outputs, identifiability,
+  mixture classification, state decoding and captured subject failures, at 1 and 4 threads where
+  the command takes `--threads`.
+
+A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
+reassociation and requires the gate to notice.
+
+<!-- generated:invariance:begin -->
+Baseline `7b3da8ae5e` against a dirty working tree on `7b3da8ae5e`: **345 of 345 cases byte-identical**.
+
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+
+| Case group | Cases | Differ under the control |
+|---|---:|---:|
+| `agq` | 6 | 0 |
+| `backend` | 16 | 16 |
+| `base` | 27 | 25 |
+| `canonicalize` | 8 | 6 |
+| `classify` | 1 | 0 |
+| `decode` | 1 | 0 |
+| `design` | 4 | 0 |
+| `design-sampling` | 2 | 0 |
+| `explore` | 6 | 6 |
+| `failures` | 29 | 0 |
+| `fixed-metric` | 16 | 8 |
+| `generic-ode` | 8 | 3 |
+| `group` | 1 | 0 |
+| `group-chain` | 1 | 0 |
+| `group-occasion` | 1 | 0 |
+| `held` | 8 | 7 |
+| `identifiability` | 4 | 0 |
+| `iov-lumped` | 8 | 0 |
+| `metrics` | 2 | 0 |
+| `mixture` | 25 | 21 |
+| `occasion` | 5 | 0 |
+| `outputs` | 2 | 0 |
+| `predictor` | 16 | 14 |
+| `recipe/bind-data` | 2 | 0 |
+| `recipe/diagnostics` | 5 | 0 |
+| `recipe/evaluate-population` | 12 | 1 |
+| `recipe/fit` | 7 | 7 |
+| `recipe/fit-occasion` | 2 | 0 |
+| `recipe/geometry` | 11 | 1 |
+| `recipe/information` | 3 | 0 |
+| `recipe/inspect-model` | 1 | 0 |
+| `recipe/inspect-occasions` | 2 | 0 |
+| `recipe/simulate` | 20 | 0 |
+| `recipe/sir` | 2 | 2 |
+| `recipe/uncertainty` | 5 | 1 |
+| `recipe/verify-bundle` | 1 | 0 |
+| `rejected-occasion` | 8 | 0 |
+| `stopping` | 56 | 33 |
+| `uncertainty/eta-only` | 3 | 2 |
+| `uncertainty/group` | 2 | 0 |
+| `uncertainty/group-chain` | 2 | 0 |
+| `uncertainty/group-occasion` | 2 | 0 |
+| `uncertainty/occasion` | 2 | 0 |
+<!-- generated:invariance:end -->
+
+## 2. Shape census: how often do subjects line up?
+
+Batched execution across subjects needs subjects whose lowered event streams agree. The census
+(`execution_shape_census`, part of `just validation`) measures that for every checked-in event
+fixture at three levels. Dose amounts and observed values are lane data at every level and never
+part of a signature.
+
+<!-- generated:census-summary:begin -->
+146 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 76 with at least 8 subjects. Over those 76, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+
+| Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
+|---|---|---:|---:|---:|---:|
+| exact | same times, kinds and endpoints | 99% | 99% | 99% | 69 of 76 |
+| topology | same kinds and endpoints | 100% | 99% | 99% | 71 of 76 |
+| length | same lowered record count | 100% | 100% | 100% | 76 of 76 |
+<!-- generated:census-summary:end -->
+
+![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
+
+The six largest fixtures. "Sorted-pack padding" is the cost of ignoring buckets altogether: sort
+subjects by record count, group four at a time and pad every lane to the longest in its group.
+
+<!-- generated:census-large:begin -->
+| Fixture | Subjects | Lowered records | Records per subject | Exact buckets (largest) | Topology buckets (largest) | Length buckets (largest) | Laned at 4, exact | Laned at 4, length | Sorted-pack padding at 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `validation/large_scale/fixtures/sparse_multidose_study.events.json` | 300 | 56401 | 183 to 200 | 251 (50) | 152 (100) | 5 (100) | 16% | 99% | 0.1% |
+| `validation/pediatric_ads/fixtures/full/virtual_population.events.json` | 30000 | 30000 | 1 to 1 | 1 (30000) | 1 (30000) | 1 (30000) | 100% | 100% | 0.0% |
+| `validation/categorical_covariates/fixtures/population_form.events.json` | 60 | 1800 | 30 to 30 | 1 (60) | 1 (60) | 1 (60) | 100% | 100% | 0.0% |
+| `validation/observed_lag_likelihoods/fixtures/seizure_clustering.events.json` | 60 | 1560 | 26 to 26 | 2 (30) | 2 (30) | 1 (60) | 93% | 100% | 0.0% |
+| `validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_0p09.events.json` | 150 | 1350 | 9 to 9 | 1 (150) | 1 (150) | 1 (150) | 99% | 99% | 0.0% |
+| `validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_3p26.events.json` | 150 | 1350 | 9 to 9 | 1 (150) | 1 (150) | 1 (150) | 99% | 99% | 0.0% |
+<!-- generated:census-large:end -->
+
+## 3. Baseline: scaling, counters and ceilings
+
+`just execution-baseline` runs seeded in-memory cohorts of 300, 1,000 and 10,000 subjects on the
+#16 pooled design (one sixth intensive sampling, one third jittered troughs, one half sparse
+opportunistic samples, 181 daily doses each) under the #16 model (one-compartment oral, three
+random effects, combined error). "Closure" is one exact population gradient and observed Hessian.
+
+### What this machine can deliver
+
+The calibrated ceiling is what an ideally parallel compute-bound task reaches here: `T` threads
+pull small units of one fixed arithmetic task from a shared counter until `T` times the
+single-thread work is done. It falls below `T` on the widest row because four of the fourteen cores
+are efficiency cores. The last row hands every thread the same share up front instead, so the run
+lasts as long as the slowest core needs: the gap between the two rows is the cost of not balancing
+load across unequal cores.
+
+<!-- generated:baseline-ceiling:begin -->
+| Threads | 1 | 2 | 4 | 8 | 14 |
+|---|---:|---:|---:|---:|---:|
+| Ceiling: work pulled from a shared queue | 1.00x | 2.05x | 4.05x | 8.00x | 10.85x |
+| Ceiling per thread | 100% | 103% | 101% | 100% | 78% |
+| Equal share handed to every thread | 1.00x | 1.99x | 3.92x | 7.72x | 9.74x |
+<!-- generated:baseline-ceiling:end -->
+
+### Thread scaling
+
+The scheduling ceiling is the longest-processing-time bound from measured per-subject evaluation
+costs: the best any scheduler can do while a subject stays an indivisible task. Results are
+bitwise identical across thread counts in every row; the run fails otherwise.
+
+<!-- generated:baseline-scaling:begin -->
+| Subjects | Threads | Evaluation (s) | Speed-up | Closure (s) | Speed-up | Closure efficiency | Closure efficiency against the ceiling | Scheduling ceiling |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 1 | 0.370 | 1.00x | 1.770 | 1.00x | 100% | 100% | 1.00x |
+| 300 | 2 | 0.209 | 1.77x | 0.976 | 1.81x | 91% | 88% | 2.00x |
+| 300 | 4 | 0.110 | 3.36x | 0.530 | 3.34x | 83% | 82% | 4.00x |
+| 300 | 8 | 0.056 | 6.66x | 0.265 | 6.67x | 83% | 83% | 7.94x |
+| 300 | 14 | 0.042 | 8.80x | 0.192 | 9.20x | 66% | 85% | 13.81x |
+| 1,000 | 1 | 1.228 | 1.00x | 5.910 | 1.00x | 100% | 100% | 1.00x |
+| 1,000 | 2 | 0.701 | 1.75x | 3.241 | 1.82x | 91% | 89% | 2.00x |
+| 1,000 | 4 | 0.324 | 3.80x | 1.622 | 3.64x | 91% | 90% | 4.00x |
+| 1,000 | 8 | 0.184 | 6.69x | 0.935 | 6.32x | 79% | 79% | 8.00x |
+| 1,000 | 14 | 0.138 | 8.89x | 0.619 | 9.55x | 68% | 88% | 13.95x |
+| 10,000 | 1 | 12.390 | 1.00x | 58.773 | 1.00x | 100% | 100% | 1.00x |
+| 10,000 | 2 | 7.109 | 1.74x | 32.374 | 1.82x | 91% | 88% | 2.00x |
+| 10,000 | 4 | 3.637 | 3.41x | 17.471 | 3.36x | 84% | 83% | 4.00x |
+| 10,000 | 8 | 1.766 | 7.02x | 8.481 | 6.93x | 87% | 87% | 8.00x |
+| 10,000 | 14 | 1.368 | 9.06x | 6.276 | 9.36x | 67% | 86% | 14.00x |
+<!-- generated:baseline-scaling:end -->
+
+![Speed-up against the calibrated ceiling](assets/baseline_scaling.svg)
+
+### A pool per call, on a small population
+
+A requested thread count builds a pool inside every population-level call and tears it down
+afterwards. On a large population that is noise. On a small one, where an evaluation takes a few
+milliseconds and a fit makes thousands of them, it is not. Median wall time of one evaluation over
+400 calls:
+
+<!-- generated:baseline-small:begin -->
+| Workload | Subjects | Ambient pool (ms) | Requested 1 thread (ms) | Requested widest (ms) | Widest against ambient |
+|---|---:|---:|---:|---:|---:|
+| covariate model, 60 subjects | 60 | 1.18 | 7.40 | 2.57 | 2.17x |
+| two-class mixture, oral fixture | 2 | 0.40 | 0.86 | 0.87 | 2.20x |
+<!-- generated:baseline-small:end -->
+
+### What one evaluation repeats
+
+Counters from `mantra_engine::telemetry::execution_snapshot`, one thread. They are identical at
+the widest thread count; the script fails if they are not.
+
+<!-- generated:baseline-counters:begin -->
+| Subjects | Operation | Pools built | Event-stream lowerings per subject | Mode iterations per subject | Value calls per subject | Hessian calls per subject | Joint-derivative calls per subject | Line searches accepted at the first trial |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 300 | evaluation | 1 | 20.0 | 7.3 | 12.7 | 7.3 | 0.0 | 98% of 1,878 |
+| 300 | closure | 1 | 22.0 | 7.3 | 12.7 | 7.3 | 2.0 | 98% of 1,878 |
+| 1,000 | evaluation | 1 | 20.1 | 7.3 | 12.8 | 7.3 | 0.0 | 98% of 6,275 |
+| 1,000 | closure | 1 | 22.1 | 7.3 | 12.8 | 7.3 | 2.0 | 98% of 6,275 |
+| 10,000 | evaluation | 1 | 20.2 | 7.3 | 12.8 | 7.3 | 0.0 | 98% of 63,225 |
+| 10,000 | closure | 1 | 22.2 | 7.3 | 12.8 | 7.3 | 2.0 | 98% of 63,225 |
+<!-- generated:baseline-counters:end -->
+
+### Unit cost times count
+
+The measured cost of lowering one subject's event stream, times how often it happens.
+
+<!-- generated:baseline-overheads:begin -->
+| Subjects | Operation | One-thread time (s) | One lowering (microseconds) | Lowerings | Lowering total (s) | Share of the one-thread time | Pool builds total (ms) |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 300 | evaluation | 0.370 | 5.4 | 5,997 | 0.032 | 9% | 0.20 |
+| 300 | closure | 1.770 | 5.4 | 6,597 | 0.035 | 2% | 0.20 |
+| 1,000 | evaluation | 1.228 | 5.5 | 20,061 | 0.110 | 9% | 0.20 |
+| 1,000 | closure | 5.910 | 5.5 | 22,061 | 0.121 | 2% | 0.20 |
+| 10,000 | evaluation | 12.390 | 5.6 | 201,638 | 1.134 | 9% | 0.21 |
+| 10,000 | closure | 58.773 | 5.6 | 221,638 | 1.247 | 2% | 0.21 |
+<!-- generated:baseline-overheads:end -->
+
+### Where single-thread time goes
+
+Sampled with `pprof` at 1 kHz under the `profiling` profile. A structural frame (plan binding,
+event lowering and scheduling, covariate-use guards) anywhere in the stack claims the sample,
+because that work is repeated per call whatever it was doing inside; otherwise the innermost frame
+that names a category decides. Sampling varies from run to run: read the shares as which kind of
+work dominates, not as exact numbers.
+
+<!-- generated:attribution:begin -->
+| Workload | Samples | jet arithmetic | thread pool build, wake and teardown | plan binding | allocation and copying | other | event lowering and scheduling | ordered maps and identifiers | likelihood | structural kernel | closure assembly | mode search and linear algebra | covariate-use guards | expression evaluation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| pooled design, 300 subjects: evaluation | 1,194 | 38% | 1% | 4% | 21% | 19% | 17% | 1% | 0% | 0% | 0% | 0% | 0% | 0% |
+| pooled design, 300 subjects: closure | 1,707 | 53% | 0% | 0% | 24% | 18% | 3% | 0% | 0% | 0% | 1% | 0% | 0% | 0% |
+| covariate model, 60 subjects: evaluation | 1,303 | 8% | 29% | 39% | 11% | 6% | 4% | 2% | 1% | 0% | 0% | 0% | 0% | 0% |
+| covariate model, 60 subjects: closure | 1,011 | 25% | 19% | 26% | 16% | 7% | 3% | 2% | 2% | 1% | 1% | 0% | 0% | 0% |
+| two-class mixture: evaluation | 2,746 | 23% | 61% | 7% | 3% | 3% | 1% | 1% | 0% | 1% | 0% | 0% | 0% | 0% |
+<!-- generated:attribution:end -->
+
+![Attribution of single-thread samples](assets/attribution.svg)
+
+### Memory
+
+Peak incremental live Rust heap, one thread, from a separate allocator-instrumented build.
+
+<!-- generated:memory:begin -->
+| Subjects | Records | Population in memory (MiB) | Per record (bytes) | Evaluation peak (MiB) | Closure peak (MiB) | Closure peak per subject (KiB) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 56,394 | 24.6 | 458 | 0.6 | 91.2 | 311 |
+| 1,000 | 187,982 | 82.0 | 458 | 1.7 | 303.5 | 311 |
+| 10,000 | 1,880,016 | 820.0 | 457 | 16.5 | 3035.4 | 311 |
+<!-- generated:memory:end -->
+
+## 4. What stage 0 found
+
+Each line is computed from the reports above by `execution_evidence.py`.
+
+<!-- generated:findings:begin -->
+1. **Scaling is lost early, not only at the widest row.** The closure runs 9.2x to 9.5x faster on 14 threads, which is 85 to 88% of the 10.9x this machine can deliver. On two threads it already reaches only 88 to 89% of the ceiling.
+2. **Subject granularity is not the limit at these sizes.** The scheduling ceiling at 14 threads is 13.8x or better in every cohort, well above what is achieved.
+3. **Trial steps are not worth batching.** 98% of conditional-mode line searches accept their first trial, so evaluating several trial steps at once would mostly compute steps that are thrown away.
+4. **Every evaluation repeats the same preparation.** A subject's event stream is lowered and re-sorted 20 times per population evaluation.
+5. **Binding a covariate model by cloning the plan is expensive.** It takes 26 to 39% of the sampled time on the covariate model, against 0 to 4% on the covariate-free pooled design.
+6. **Heap allocation is a large share of the arithmetic itself.** 21 to 24% of the sampled time on the pooled design is allocation and copying, beside 38 to 53% in the derivative arithmetic it serves.
+7. **A pool per call is costly on small populations.** One evaluation with a requested pool of 14 threads takes 217 to 220% of the time the same evaluation takes on the ambient pool of the same width.
+8. **The population is held in a wasteful form.** It occupies 457 bytes per event record (820 MiB at 10,000 subjects), and one closure peaks at 3.0 GiB there.
+9. **Exact shape buckets do not survive realistic sampling, length buckets do.** On the #16 cohort 16% of subjects fill whole four-lane groups under an exact match and 99% under a length match; sorting by length and padding costs 0.1% extra steps.
+<!-- generated:findings:end -->
+
+What these do and do not show:
+
+- Findings 4 to 8 size the work a shared plan, a prepared population and a single execution layer
+  remove. They are measured on one closed-form model family and two small fixtures; the
+  `generic_ode` path is not profiled here and has its own predeclared gate in stage 5.
+- Finding 1 does not say why efficiency is lost on two threads. Allocator contention is a
+  candidate, given finding 6, but nothing here separates it from other shared-resource effects.
+- The attribution is sampled and varies between runs. The scaling, counter and memory tables are
+  deterministic in everything but wall time.
+
+## 5. A defect found on the way
+
+Building the gate turned up a crash in delivered code: `mantra design-sampling` with a
+simulation-estimation request aborted with a stack overflow when `--threads` was at least 2. Each
+replicate fit fanned out into thread pools from a worker of the pool that held the other
+replicates, and a rayon worker that waits on nested work keeps executing its own pool's queued
+jobs, so the next replicate fit started on top of the waiting one; the backtrace showed 124 fits
+nested on one worker stack. Replicates now run on independent workers, each with a private pool
+holding its share of the thread budget (`mantra-design/src/sampling/simest.rs`,
+`map_replicates`), and its unit tests include the shared-pool arrangement as a control that still
+nests. The report is bitwise unchanged at every thread count.
+
+The same arrangement, an outer parallel loop whose tasks fan out again, exists in SIR candidate
+draws, surface-exploration points and decision candidate scans. None crashed on its fixture, and
+two of them run on enlarged stacks, which delays the nesting rather than preventing it. Stage 1's
+execution layer replaces all three, and "an outer task's wait never runs another outer task" is a
+requirement on it.
+
+## Regenerating
+
+```sh
+just execution-invariance <baseline-rev> --control   # the gate and its control
+just execution-baseline                              # timings, counters, attribution, memory
+just validation                                      # the shape census, checks, tables and plots
+```

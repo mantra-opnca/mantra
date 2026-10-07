@@ -154,6 +154,23 @@ static PREDICTOR_SEED_FALLBACK_UNAVAILABLE: AtomicU64 = AtomicU64::new(0);
 static NATIVE_SENS_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 
+// Issue #17, stage 0: counts of the per-call structural work a population evaluation repeats today,
+// so the execution-layer and prepared-population work has a measured baseline to be compared with.
+// Flat counters, read by [`execution_snapshot`]; kept out of [`TelemetrySnapshot`] so the
+// `--solver-telemetry` document does not change shape.
+static POOL_BUILDS: AtomicU64 = AtomicU64::new(0);
+static COVARIATE_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
+static MIXTURE_CLASS_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
+static EVENT_STREAM_LOWERINGS: AtomicU64 = AtomicU64::new(0);
+static CONDITIONAL_NLL_CALLS: [AtomicU64; CONDITIONAL_ORDER_COUNT] =
+    [ZERO_COUNTER; CONDITIONAL_ORDER_COUNT];
+static LINE_SEARCHES: AtomicU64 = AtomicU64::new(0);
+static LINE_SEARCH_NOISE_STEPS: AtomicU64 = AtomicU64::new(0);
+static LINE_SEARCH_FIRST_TRIAL_ACCEPTED: AtomicU64 = AtomicU64::new(0);
+static LINE_SEARCH_LATER_TRIAL_ACCEPTED: AtomicU64 = AtomicU64::new(0);
+static LINE_SEARCH_EXHAUSTED: AtomicU64 = AtomicU64::new(0);
+static LINE_SEARCH_TRIALS: AtomicU64 = AtomicU64::new(0);
+
 /// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
@@ -197,6 +214,183 @@ pub fn reset() {
     PREDICTOR_SEED_FALLBACK_UNAVAILABLE.store(0, Ordering::Relaxed);
     NATIVE_SENS_CLOSURE_CALLS.store(0, Ordering::Relaxed);
     DIRECTIONAL_JAC_CLOSURE_CALLS.store(0, Ordering::Relaxed);
+    for counter in [
+        &POOL_BUILDS,
+        &COVARIATE_PLAN_BINDS,
+        &MIXTURE_CLASS_PLAN_BINDS,
+        &EVENT_STREAM_LOWERINGS,
+        &LINE_SEARCHES,
+        &LINE_SEARCH_NOISE_STEPS,
+        &LINE_SEARCH_FIRST_TRIAL_ACCEPTED,
+        &LINE_SEARCH_LATER_TRIAL_ACCEPTED,
+        &LINE_SEARCH_EXHAUSTED,
+        &LINE_SEARCH_TRIALS,
+    ] {
+        counter.store(0, Ordering::Relaxed);
+    }
+    for counter in &CONDITIONAL_NLL_CALLS {
+        counter.store(0, Ordering::Relaxed);
+    }
+}
+
+/// Which derivative order one subject-level conditional-objective call carried (issue #17).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConditionalOrder {
+    /// The value alone: every line-search trial and every adaptive Gauss-Hermite value node.
+    Value,
+    /// Value and eta-gradient.
+    Gradient,
+    /// Value, eta-gradient and eta-Hessian: one per conditional-mode Newton iteration.
+    Hessian,
+    /// The joint `[fixed; residual; eta]` gradient or gradient and Hessian.
+    Joint,
+    /// The joint third- and fourth-order derivatives behind the Laplace closure.
+    JointHigher,
+}
+
+const CONDITIONAL_ORDER_COUNT: usize = 5;
+
+impl ConditionalOrder {
+    fn index(self) -> usize {
+        match self {
+            ConditionalOrder::Value => 0,
+            ConditionalOrder::Gradient => 1,
+            ConditionalOrder::Hessian => 2,
+            ConditionalOrder::Joint => 3,
+            ConditionalOrder::JointHigher => 4,
+        }
+    }
+}
+
+/// A `rayon::ThreadPoolBuilder`, counted when recording is on. Every per-call pool in the
+/// workspace is built through this so the number of pools one evaluation or fit builds is a
+/// measured quantity rather than an estimate.
+pub fn counted_pool_builder() -> rayon::ThreadPoolBuilder {
+    if is_enabled() {
+        POOL_BUILDS.fetch_add(1, Ordering::Relaxed);
+    }
+    rayon::ThreadPoolBuilder::new()
+}
+
+/// Records one whole-plan clone made to bind a subject's covariates.
+pub fn record_covariate_plan_bind() {
+    if is_enabled() {
+        COVARIATE_PLAN_BINDS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records one plan bound to a `population_mixture` class (a clone, or a recompile when the class
+/// overrides the random-effect covariance).
+pub fn record_mixture_class_plan_bind() {
+    if is_enabled() {
+        MIXTURE_CLASS_PLAN_BINDS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records one lowering of a subject's event stream for execution: the per-simulation clone, sort
+/// and scheduler build a prepared population would do once.
+pub fn record_event_stream_lowering() {
+    if is_enabled() {
+        EVENT_STREAM_LOWERINGS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records one subject-level conditional-objective call of the given order.
+pub fn record_conditional_nll_call(order: ConditionalOrder) {
+    if is_enabled() {
+        CONDITIONAL_NLL_CALLS[order.index()].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// How one conditional-mode backtracking line search ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineSearchEnd {
+    /// The full step was taken unevaluated because the predicted decrease was under the noise floor.
+    NoiseStep,
+    /// A trial was accepted; `trials` counts the objective evaluations made, the accepted one included.
+    Accepted { trials: u64 },
+    /// No trial was accepted.
+    Exhausted { trials: u64 },
+}
+
+/// Records one conditional-mode line search. A search accepted on its first trial is the case in
+/// which evaluating several trial steps at once would have been wasted work.
+pub fn record_line_search(end: LineSearchEnd) {
+    if !is_enabled() {
+        return;
+    }
+    LINE_SEARCHES.fetch_add(1, Ordering::Relaxed);
+    match end {
+        LineSearchEnd::NoiseStep => {
+            LINE_SEARCH_NOISE_STEPS.fetch_add(1, Ordering::Relaxed);
+        }
+        LineSearchEnd::Accepted { trials } => {
+            LINE_SEARCH_TRIALS.fetch_add(trials, Ordering::Relaxed);
+            if trials == 1 {
+                LINE_SEARCH_FIRST_TRIAL_ACCEPTED.fetch_add(1, Ordering::Relaxed);
+            } else {
+                LINE_SEARCH_LATER_TRIAL_ACCEPTED.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        LineSearchEnd::Exhausted { trials } => {
+            LINE_SEARCH_TRIALS.fetch_add(trials, Ordering::Relaxed);
+            LINE_SEARCH_EXHAUSTED.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+/// A point-in-time read of the execution counters (issue #17).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ExecutionTelemetry {
+    /// Thread pools built.
+    pub pool_builds: u64,
+    /// Whole-plan clones made to bind a subject's covariates.
+    pub covariate_plan_binds: u64,
+    /// Plans bound to a mixture class.
+    pub mixture_class_plan_binds: u64,
+    /// Subject event streams lowered for execution.
+    pub event_stream_lowerings: u64,
+    pub conditional_nll_value_calls: u64,
+    pub conditional_nll_gradient_calls: u64,
+    pub conditional_nll_hessian_calls: u64,
+    pub conditional_nll_joint_calls: u64,
+    pub conditional_nll_joint_higher_calls: u64,
+    pub line_searches: u64,
+    pub line_search_noise_steps: u64,
+    pub line_search_first_trial_accepted: u64,
+    pub line_search_later_trial_accepted: u64,
+    pub line_search_exhausted: u64,
+    /// Objective evaluations made by line-search trials.
+    pub line_search_trials: u64,
+    /// `line_search_first_trial_accepted / (line_searches - line_search_noise_steps)`.
+    pub line_search_first_trial_acceptance: f64,
+}
+
+/// Reads the execution counters.
+pub fn execution_snapshot() -> ExecutionTelemetry {
+    let load = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+    let calls = |order: ConditionalOrder| load(&CONDITIONAL_NLL_CALLS[order.index()]);
+    let line_searches = load(&LINE_SEARCHES);
+    let noise_steps = load(&LINE_SEARCH_NOISE_STEPS);
+    let first = load(&LINE_SEARCH_FIRST_TRIAL_ACCEPTED);
+    ExecutionTelemetry {
+        pool_builds: load(&POOL_BUILDS),
+        covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
+        mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
+        event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),
+        conditional_nll_value_calls: calls(ConditionalOrder::Value),
+        conditional_nll_gradient_calls: calls(ConditionalOrder::Gradient),
+        conditional_nll_hessian_calls: calls(ConditionalOrder::Hessian),
+        conditional_nll_joint_calls: calls(ConditionalOrder::Joint),
+        conditional_nll_joint_higher_calls: calls(ConditionalOrder::JointHigher),
+        line_searches,
+        line_search_noise_steps: noise_steps,
+        line_search_first_trial_accepted: first,
+        line_search_later_trial_accepted: load(&LINE_SEARCH_LATER_TRIAL_ACCEPTED),
+        line_search_exhausted: load(&LINE_SEARCH_EXHAUSTED),
+        line_search_trials: load(&LINE_SEARCH_TRIALS),
+        line_search_first_trial_acceptance: ratio(first, line_searches - noise_steps),
+    }
 }
 
 /// Records one call of diffsol's native per-direction `sens` closure inside `solve_ode_segment`

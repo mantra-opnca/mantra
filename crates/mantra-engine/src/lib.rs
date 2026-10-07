@@ -4331,6 +4331,7 @@ fn simulate_subject_forward<T: DualNumber>(
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps each unified dose at its nominal time and resolves it from
     // the pre-dose amounts (issue #99); every other model is lowered statically as before.
+    crate::telemetry::record_event_stream_lowering();
     let events = if dose_events::resolves_doses_at_execution(model) {
         mantra_data::nominal_events_for_execution(subject)
     } else {
@@ -5121,6 +5122,7 @@ pub fn conditional_nll(
     reject_occasion_level_random_effects(model, "conditional_nll")?;
     reject_group_level_random_effects(model, "conditional_nll")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll")?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Value);
     // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
     // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed
     // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
@@ -5216,6 +5218,7 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Hessian);
     let q = eta.len();
     let sensitivities =
         simulate_subject_with_second_order_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -5741,6 +5744,7 @@ pub fn conditional_nll_joint_gradient_hessian(
     reject_unfolded_omega_reads(model, "conditional_nll_joint_gradient_hessian")?;
     reject_group_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_gradient_hessian")?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -6013,6 +6017,7 @@ pub fn conditional_nll_joint_gradient(
     reject_unfolded_omega_reads(model, WHO)?;
     reject_group_level_random_effects(model, WHO)?;
     reject_non_subject_residual_effect_bindings(model, WHO)?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -6619,6 +6624,7 @@ fn conditional_nll_joint_derivatives_through_order(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     reject_unfolded_omega_reads(model, "conditional_nll_joint_derivatives")?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::JointHigher);
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -6763,6 +6769,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     // theta-degree 1); a caller needing that combination should use the dense `Hessian`-graded
     // `conditional_nll_joint_higher_order_derivatives` path instead.
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_hessian_vector_jet")?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::JointHigher);
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -6970,6 +6977,7 @@ pub fn conditional_nll_gradient(
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
     reject_group_level_random_effects(model, "conditional_nll_gradient")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_gradient")?;
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Gradient);
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
@@ -7229,6 +7237,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
     let current = objective(eta)?;
     let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
     if directional_derivative.abs() < noise_floor(current) {
+        telemetry::record_line_search(telemetry::LineSearchEnd::NoiseStep);
         let candidate: Vec<f64> = eta.iter().zip(direction).map(|(x, d)| x - d).collect();
         return Ok(Some(LineSearchOutcome {
             point: candidate,
@@ -7238,7 +7247,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
         }));
     }
     let mut alpha = 1.0;
-    for _ in 0..20 {
+    for trial in 1..=20 {
         let candidate: Vec<f64> = eta
             .iter()
             .zip(direction)
@@ -7248,6 +7257,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
             if cand_obj.is_finite()
                 && cand_obj <= current - armijo_c1 * alpha * directional_derivative
             {
+                telemetry::record_line_search(telemetry::LineSearchEnd::Accepted { trials: trial });
                 return Ok(Some(LineSearchOutcome {
                     point: candidate,
                     starting_objective: current,
@@ -7258,6 +7268,7 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
         }
         alpha *= 0.5;
     }
+    telemetry::record_line_search(telemetry::LineSearchEnd::Exhausted { trials: 20 });
     Ok(None)
 }
 
@@ -8570,6 +8581,7 @@ pub fn bind_mixture_class(
     model: &ExecutableModelPlan,
     class: &mantra_model::MixtureClass,
 ) -> Result<ExecutableModelPlan> {
+    telemetry::record_mixture_class_plan_bind();
     let subject_block_id = model
         .model
         .random_effects
@@ -9102,7 +9114,7 @@ pub fn evaluate_population_with_predicted_seed(
         };
 
         let subjects = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -9153,7 +9165,7 @@ pub fn evaluate_population_with_predicted_seed(
     };
 
     let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = crate::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {

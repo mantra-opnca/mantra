@@ -139,7 +139,7 @@ pub fn fit_with_optimizer(
         })
     };
     if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {

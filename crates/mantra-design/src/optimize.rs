@@ -749,7 +749,7 @@ its curvature."
             // Independent points, evaluated in parallel and collected by stable index. A dedicated
             // pool keeps the deep evaluator call chains off the default worker stack.
             use rayon::prelude::*;
-            rayon::ThreadPoolBuilder::new()
+            mantra_engine::telemetry::counted_pool_builder()
                 .stack_size(64 << 20)
                 .build()
                 .map_err(|e| MantraError::Numerical(e.to_string()))?

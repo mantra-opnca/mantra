@@ -444,7 +444,7 @@ pub fn population_group_occasion_laplace_nll_closure(
             .collect::<Vec<Result<GroupOccasionLaplaceClosure>>>()
     };
     let group_closures = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {
@@ -615,7 +615,7 @@ pub fn population_group_occasion_laplace_nll_closure_batched(
             .collect::<Vec<(usize, Result<GroupOccasionLaplaceClosure>)>>()
     };
     let group_closures = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = mantra_engine::telemetry::counted_pool_builder()
             .num_threads(threads)
             .build()
             .map_err(|e| {

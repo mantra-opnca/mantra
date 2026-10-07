@@ -980,6 +980,7 @@ pub fn lower_for_execution(
         .zip(schedule.record_group.iter())
         .map(|(record, &group)| (record.source_row, group))
         .collect();
+    crate::telemetry::record_event_stream_lowering();
     let lowered = lower_doses_for_execution(subject)?;
     let mut events = Vec::with_capacity(lowered.events.len());
     let mut record_group = Vec::with_capacity(lowered.events.len());

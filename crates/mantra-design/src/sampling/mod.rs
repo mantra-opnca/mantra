@@ -114,7 +114,7 @@ pub fn run_experimental_design(
 ) -> Result<ExperimentalDesignReport> {
     match policy.num_threads {
         None => run_inner(package, template, request, policy),
-        Some(n) => rayon::ThreadPoolBuilder::new()
+        Some(n) => mantra_engine::telemetry::counted_pool_builder()
             .num_threads(n.max(1))
             .build()
             .map_err(|e| MantraError::Numerical(format!("thread pool: {e}")))?

@@ -349,7 +349,7 @@ plan"
                 .collect()
         };
         let subjects = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|error| {
@@ -512,7 +512,7 @@ impl MatrixFreeOperator for PopulationMixtureLaplaceHessianVectorOperator {
                 .collect()
         };
         let contributions: Vec<Vec<f64>> = if let Some(threads) = self.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = mantra_engine::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|error| {

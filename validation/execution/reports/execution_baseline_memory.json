@@ -1,0 +1,72 @@
+{
+  "cohorts": [
+    {
+      "closure": {
+        "baseline_live_bytes": 14770541,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 95584550,
+        "peak_live_bytes": 110355091
+      },
+      "evaluation": {
+        "baseline_live_bytes": 14762615,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 602260,
+        "peak_live_bytes": 15364875
+      },
+      "population": {
+        "baseline_live_bytes": 49349,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 25829152,
+        "peak_live_bytes": 25878501
+      },
+      "records": 56394,
+      "subjects": 300
+    },
+    {
+      "closure": {
+        "baseline_live_bytes": 49111553,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 318250946,
+        "peak_live_bytes": 367362499
+      },
+      "evaluation": {
+        "baseline_live_bytes": 49106451,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 1801338,
+        "peak_live_bytes": 50907789
+      },
+      "population": {
+        "baseline_live_bytes": 63905,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 86011592,
+        "peak_live_bytes": 86075497
+      },
+      "records": 187982,
+      "subjects": 1000
+    },
+    {
+      "closure": {
+        "baseline_live_bytes": 490494817,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3182853764,
+        "peak_live_bytes": 3673348581
+      },
+      "evaluation": {
+        "baseline_live_bytes": 490494091,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 17283392,
+        "peak_live_bytes": 507777483
+      },
+      "population": {
+        "baseline_live_bytes": 73205,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 859786272,
+        "peak_live_bytes": 859859477
+      },
+      "records": 1880016,
+      "subjects": 10000
+    }
+  ],
+  "description": "Peak incremental Rust heap of building the cohort and of one single-thread evaluation and closure.",
+  "issue": 17
+}

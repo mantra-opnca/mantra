@@ -1166,7 +1166,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
             };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1208,7 +1208,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1424,7 +1424,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {
@@ -1465,7 +1465,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         };
 
         let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
+            let pool = crate::telemetry::counted_pool_builder()
                 .num_threads(threads)
                 .build()
                 .map_err(|e| {

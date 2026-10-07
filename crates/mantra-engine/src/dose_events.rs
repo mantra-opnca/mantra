@@ -283,6 +283,7 @@ pub(crate) fn events_for_execution(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<SubjectEvents> {
+    crate::telemetry::record_event_stream_lowering();
     if resolves_doses_at_execution(model) {
         Ok(mantra_data::nominal_events_for_execution(subject))
     } else {

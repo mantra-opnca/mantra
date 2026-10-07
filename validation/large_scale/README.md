@@ -54,42 +54,32 @@ To test optimizer resilience against adverse initialization on non-convex NLME l
 
 ### Optimization Trajectories
 
-Across all 5 regimes, MANTRA's `natural-gradient` optimizer demonstrates monotonic objective decrease ($\Delta \text{NLL} > 0$), rapid gradient norm decay, and parameter recovery toward truth:
+Each regime is fitted with `natural-gradient` on every available thread for a fixed two-iteration
+budget, so the final objectives are trajectory snapshots, not optima:
 
-```
-Regime: 'near_truth'
-  Fitting Natural Gradient (14T Parallel)... (NLL 1218.38 -> 1156.04, ΔNLL: 62.35)
-  Recovered: CL=1.209 (truth 1.00), V=9.18 (truth 10.0), Ka=0.732 (truth 0.80)
+<!-- generated:trajectories:begin -->
+| Regime | Initial NLL | Final NLL | Reduction | Iterations | CL (truth 1.0) | V (truth 10.0) | Ka (truth 0.8) | Wall clock at 14 threads (s) |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.64 |
+| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 1.30 |
+| `underestimated_0_1x` | 35545.25 | 3361.47 | 32183.78 | 2 | 0.100 | 6.14 | 0.466 | 0.93 |
+| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 1.49 |
+| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.82 |
+<!-- generated:trajectories:end -->
 
-Regime: 'overestimated_10x'
-  Fitting Natural Gradient (14T Parallel)... (NLL 5636.39 -> 5520.52, ΔNLL: 115.87)
-  Recovered: CL=8.700 (truth 1.00), V=140.20 (truth 10.0), Ka=0.174 (truth 0.80)
-
-Regime: 'underestimated_0_1x'
-  Fitting Natural Gradient (14T Parallel)... (NLL 35545.25 -> 3361.47, ΔNLL: 32183.78)
-  Recovered: CL=0.100 (truth 1.00), V=6.14 (truth 10.0), Ka=0.466 (truth 0.80)
-
-Regime: 'anisotropic_misleading'
-  Fitting Natural Gradient (14T Parallel)... (NLL 4342.79 -> 2324.03, ΔNLL: 2018.76)
-  Recovered: CL=4.884 (truth 1.00), V=1.96 (truth 10.0), Ka=0.148 (truth 0.80)
-
-Regime: 'extreme_omega'
-  Fitting Natural Gradient (14T Parallel)... (NLL 2475.75 -> 1539.51, ΔNLL: 936.24)
-  Recovered: CL=1.003 (truth 1.00), V=10.09 (truth 10.0), Ka=0.816 (truth 0.80)
-```
-
-The #190 damped-Newton fix rerun measured 14-thread wall clocks of 3.3 s (`near_truth`), 5.5 s (`overestimated_10x`), 4.6 s (`underestimated_0_1x`), 4.3 s (`anisotropic_misleading`), 3.5 s (`extreme_omega`).
-These machine-specific timings are recorded in `reports/large_scale_validation_benchmark.json` and are not portable guarantees.
-The previous run (before the fix) took 8.9, 13.4, 30.9, 36.5, and 9.9 s, consistent with conditional-mode
-solves that used to hit the 200-iteration cap now converging in roughly ten iterations.
+The wall clocks are machine-specific and are not portable guarantees. Before the #190 damped-Newton
+fix the same five fits took 8.9, 13.4, 30.9, 36.5 and 9.9 s, because conditional-mode solves that
+now converge in roughly ten iterations used to hit the 200-iteration cap.
 
 ### Memory Characterization
 
-A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of
-**0.57 MiB** for population evaluation and **89.90 MiB** for the exact full
-`LaplaceContinuous` gradient/observed-Hessian closure. Its timings are discarded because allocation
-accounting adds overhead. The metric excludes thread stacks, native-library allocations, allocator
-bookkeeping, and process RSS; raw baseline, peak, and incremental byte counts are in the report.
+<!-- generated:memory:begin -->
+A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of **0.60 MiB** for population evaluation and **91.06 MiB** for the exact full `LaplaceContinuous` gradient/observed-Hessian closure.
+<!-- generated:memory:end -->
+
+Its timings are discarded because allocation accounting adds overhead. The metric excludes thread
+stacks, native-library allocations, allocator bookkeeping, and process RSS; raw baseline, peak, and
+incremental byte counts are in the report.
 
 ### Accounting for Subject Failures and Denominator Integrity
 
@@ -130,6 +120,7 @@ mantra bind-data validation/large_scale/fixtures/sparse_multidose_study.binding.
 # Execute validation and benchmark suite
 cargo run --release -p mantra-fit --example large_scale_sparse_multidose_validation
 
-# Generate visual diagnostics
+# Generate visual diagnostics and re-render this README's measured tables
 python3 validation/scripts/plot_parallel_scaling.py
+python3 validation/scripts/render_parallel_readmes.py .
 ```

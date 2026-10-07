@@ -1890,6 +1890,7 @@ pub(crate) fn simulate_subject_forward_with_occasion<T: DualNumber>(
     };
     let table = model.kernel.route_table();
     let lowered = if absorption.is_some() {
+        crate::telemetry::record_event_stream_lowering();
         // Absorption histories consume the unified dose record directly; series events carry no
         // state action and are consumed by occasion rules, exactly as in lowered execution.
         let nominal = mantra_data::SubjectEvents {

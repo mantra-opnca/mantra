@@ -274,7 +274,7 @@ pub fn compute_output_traces(
         })
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = crate::telemetry::counted_pool_builder()
             .num_threads(inputs.threads)
             .build()
             .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;
@@ -385,7 +385,7 @@ pub fn compute_output_trace_sensitivities(
         })
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
-        let pool = rayon::ThreadPoolBuilder::new()
+        let pool = crate::telemetry::counted_pool_builder()
             .num_threads(inputs.threads)
             .build()
             .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;

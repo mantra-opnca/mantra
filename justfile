@@ -128,6 +128,24 @@ agq-ferx:
     python3 validation/scripts/write_ferx_readme.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_agq_objective.py .
 
+# Issue #17: every execution path (the #231 fit cases, every CLI line of the `validation` recipe, and the
+# commands that recipe reaches only through examples, at 1 and 4 threads) at `baseline` against the working
+# tree, byte for byte. A restructuring commit must be all-identical; an intentional-change commit names the
+# cases it alters with `--expect`. `--control` also rebuilds the baseline with a reversed subject fold and
+# requires the gate to notice. See validation/execution/README.md. On demand (~10 min cold, ~3 min warm).
+execution-invariance baseline *args:
+    python3 validation/scripts/execution_invariance.py . {{baseline}} {{args}}
+
+# Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /
+# 10,000-subject cohorts; a sampled attribution of single-thread time; peak heap; then the README's tables
+# and plots. On demand (~15 min): the timing rows need an otherwise idle machine.
+execution-baseline:
+    cargo run -q --release -p mantra-fit --example execution_baseline
+    cargo run -q --profile profiling -p mantra-fit --example execution_baseline -- --attribution
+    cargo run -q --release -p mantra-fit --features memory-benchmark --example execution_baseline
+    cargo run -q --release -p mantra-engine --example execution_shape_census
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 schemas:
     cargo run -p mantra-cli -- schema
 
@@ -586,6 +604,9 @@ validation:
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
+    python3 validation/scripts/render_parallel_readmes.py . --check
+    ./target/release/examples/execution_shape_census
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
     ./target/release/examples/population_mixture_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
@@ -693,6 +714,7 @@ validation-large-scale:
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
+    python3 validation/scripts/render_parallel_readmes.py .
 
 # Issue #110's truth-recovery study: three shash-generated scenarios (skew+kurtosis, kurtosis-only,
 # skew-only), each fitting a plain identity model plus one or two declared-transform variants
