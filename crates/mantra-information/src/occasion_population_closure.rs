@@ -61,8 +61,8 @@ use crate::population_conditional_nll_closure::{
     PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
 };
 use crate::{
-    add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
-    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
+    add_matrix, factorization_status, zero_matrix, InformationKind, InformationMatrix,
+    SubjectInformationContribution,
 };
 
 /// How the gradient of each subject's `0.5 log det H_xx,i` Laplace term is obtained (issue #52
@@ -176,8 +176,10 @@ pub struct OccasionPopulationClosure {
     pub objective: Option<f64>,
     /// The full `laplace_nll` gradient: exact conditional term plus the declared log-det candidate.
     pub gradient: PopulationGradientDecomposition,
-    /// The conditional term's exact curvature only (see the module doc).
-    pub conditional_hessian: InformationDecomposition,
+    /// The conditional term's exact curvature only (see the module doc). Subject-level numbers:
+    /// this closure is what a fit calls per iteration and is never a report, so it enumerates no
+    /// per-record entries (issue #17).
+    pub conditional_hessian: crate::SubjectLevelInformation,
     pub unconverged_subjects: Vec<SubjectId>,
     pub damped_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectOccasionLaplaceClosure>,
@@ -738,7 +740,6 @@ fn assemble_occasion_population_closure(
     let mut hessian_values = zero_matrix(theta_dim);
     let mut gradient_subjects = Vec::with_capacity(subjects.len());
     let mut hessian_subjects = Vec::with_capacity(subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
     for closure in &subjects {
@@ -763,17 +764,6 @@ fn assemble_occasion_population_closure(
             values: closure.conditional_hessian.clone(),
             damping: closure.latent_hessian_damping,
         });
-        if let Some(subject) = population
-            .subjects
-            .iter()
-            .find(|s| s.subject == closure.subject)
-        {
-            record_contributions.extend(subject_only_record_contributions(
-                subject,
-                theta_dim,
-                "occasion-aware implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-            ));
-        }
     }
 
     let logdet_treatment = match settings.logdet_gradient {
@@ -848,7 +838,7 @@ fn assemble_occasion_population_closure(
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
-    let conditional_hessian = InformationDecomposition {
+    let conditional_hessian = crate::SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationConditionalNllObservedHessian,
             parameters: names.to_vec(),
@@ -865,7 +855,6 @@ fn assemble_occasion_population_closure(
             values: hessian_values,
         },
         subjects: hessian_subjects,
-        records: record_contributions,
         failed_subjects: failed_subjects.clone(),
     };
     Ok(OccasionPopulationClosure {

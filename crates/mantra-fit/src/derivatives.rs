@@ -8,8 +8,7 @@ use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::{
     population_agq_nll_observed_hessian_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
-    population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
-    population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
@@ -29,7 +28,7 @@ pub(crate) fn evaluate_cached_closure(
     cache: Option<&SubjectModeCache>,
 ) -> Result<(
     mantra_information::PopulationGradientDecomposition,
-    mantra_information::InformationDecomposition,
+    mantra_information::SubjectLevelInformation,
 )> {
     let flat = base.to_vec();
     let approximation = approximation.resolve();
@@ -57,8 +56,8 @@ pub(crate) fn evaluate_cached_closure(
         })?;
         (agq.gradient, hessian)
     } else {
-        let (gradient, hessian, unconverged_subjects, damped_subjects) =
-            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+        let (gradient, hessian, _sensitivities, unconverged_subjects, damped_subjects) =
+            population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
                 candidate, population, policy, cache,
             )?;
         record_unconverged_closure_subjects(&unconverged_subjects);
@@ -305,7 +304,7 @@ coordinates but the closure returned no weight block (issue #175)"
         sensitivities,
         unconverged_subjects,
         damped_subjects,
-    ) = population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+    ) = population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
         &candidate, population, policy, cache,
     )?;
     record_unconverged_closure_subjects(&unconverged_subjects);

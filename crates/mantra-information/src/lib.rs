@@ -23,6 +23,7 @@ pub use population_conditional_nll_closure::{
     population_laplace_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_function_theorem_closure_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
+    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
@@ -34,11 +35,11 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure,
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
-    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
-    PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectJointGradientBlocks,
-    SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
-    SubjectSensitivityMap,
+    LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, PopulationLaplaceAdjointGradient,
+    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
+    SubjectJointGradientBlocks, SubjectLaplaceAdjointGradient,
+    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;
@@ -341,6 +342,60 @@ pub struct InformationDecomposition {
     pub failed_subjects: Vec<SubjectId>,
 }
 
+/// An operator's matrix with the contribution of each subject it covered, before the per-record
+/// entries of a report are enumerated (issue #17).
+///
+/// An operator that attributes nothing below the subject still reports every source record,
+/// classified and carrying an explicit zero, so that no record is silently dropped. Those entries
+/// are a constant enumeration of the population. A report needs them; an optimizer that calls
+/// the operator once per iteration for its numbers would build them only to free them, on one
+/// thread, however many threads computed the numbers. So an operator computes this, and a report
+/// is made from it by [`Self::with_record_entries`]. Not a wire type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubjectLevelInformation {
+    pub information: InformationMatrix,
+    pub subjects: Vec<SubjectInformationContribution>,
+    /// As [`InformationDecomposition::failed_subjects`].
+    pub failed_subjects: Vec<SubjectId>,
+}
+
+impl SubjectLevelInformation {
+    /// The report of this operator on `population`: every source record of every subject that
+    /// contributed, in population order, under `treatment`. The one place the per-record entries
+    /// of a subject-level operator are enumerated. `population` is the one the operator ran on.
+    pub fn with_record_entries(
+        self,
+        population: &SegmentedPopulation,
+        treatment: &'static str,
+    ) -> InformationDecomposition {
+        let records = subject_level_record_entries(
+            population,
+            self.subjects
+                .iter()
+                .map(|contribution| &contribution.subject),
+            self.information.values.len(),
+            treatment,
+        );
+        InformationDecomposition {
+            information: self.information,
+            subjects: self.subjects,
+            records,
+            failed_subjects: self.failed_subjects,
+        }
+    }
+}
+
+impl From<InformationDecomposition> for SubjectLevelInformation {
+    /// The numbers of a report, its per-record entries let go.
+    fn from(report: InformationDecomposition) -> Self {
+        SubjectLevelInformation {
+            information: report.information,
+            subjects: report.subjects,
+            failed_subjects: report.failed_subjects,
+        }
+    }
+}
+
 pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
     model.fixed_log_coordinates()
 }
@@ -438,11 +493,15 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
     p: usize,
     predictions: &[(mantra_engine::Prediction, Vec<f64>)],
     treatment: &str,
+    records: RecordMatrices,
 ) -> (Vec<Vec<f64>>, Vec<RecordInformationContribution>) {
+    let report = records == RecordMatrices::Report;
     let mut subject_values = zero_matrix(p);
-    let mut sub_records = Vec::with_capacity(subject.events.len());
+    let mut sub_records = Vec::with_capacity(if report { subject.events.len() } else { 0 });
+    // A scored record's matrix: every cell is written before it is read.
+    let mut record_values = zero_matrix(p);
     for record in &subject.events {
-        let mut record_values = zero_matrix(p);
+        let mut scored = false;
         let (record_state, included) = classify_record_state(&record.event);
         if let Some((prediction, gradient)) = predictions
             .iter()
@@ -466,7 +525,11 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
                     }
                 }
                 add_matrix(&mut subject_values, &record_values);
+                scored = true;
             }
+        }
+        if !report {
+            continue;
         }
         sub_records.push(RecordInformationContribution {
             subject: subject.subject.clone(),
@@ -476,9 +539,14 @@ pub(crate) fn fixed_effect_subject_record_decomposition(
             record_state: record_state.into(),
             included,
             treatment: treatment.into(),
-            values: record_values,
+            values: if scored {
+                record_values.clone()
+            } else {
+                zero_matrix(p)
+            },
         });
     }
+    mantra_engine::telemetry::record_report_entries(sub_records.len());
     (subject_values, sub_records)
 }
 
@@ -534,19 +602,46 @@ struct WeightedJacobianLabels {
     missing_treatment: &'static str,
 }
 
+/// The report of a [`weighted_jacobian`] run that kept its per-record matrices.
+fn weighted_jacobian_report(
+    (numbers, records): (SubjectLevelInformation, Vec<RecordInformationContribution>),
+) -> InformationDecomposition {
+    mantra_engine::telemetry::record_report_entries(records.len());
+    InformationDecomposition {
+        information: numbers.information,
+        subjects: numbers.subjects,
+        records,
+        failed_subjects: numbers.failed_subjects,
+    }
+}
+
+/// Whether [`weighted_jacobian`] keeps each record's own matrix. This operator does attribute
+/// below the subject, so its report carries a real matrix per record; a caller that wants the
+/// operator's matrix (a fit's metric, every iteration) keeps none (issue #17).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RecordMatrices {
+    Report,
+    Skip,
+}
+
 /// Shared Fisher-weighted-Jacobian construction for `IndividualExpectedFimAtEtaZero` and
 /// `ConditionalGaussNewton`: both sum, over included records, `weight * jacobian ⊗ jacobian`
 /// where the Jacobian is the derivative of the prediction with respect to the fixed effects
 /// at a fixed (not re-optimized) eta. The two kinds differ only in which eta is held fixed
 /// per subject, which `eta_at` selects.
-fn weighted_jacobian_decomposition<F>(
+///
+/// Returns the operator's numbers, and its per-record entries when `records` asks for them (empty
+/// otherwise). One arithmetic for both: a record's matrix is formed in a scratch matrix and added
+/// to its subject's, and a report copies the scratch out.
+fn weighted_jacobian<F>(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     step: f64,
     eta_at: F,
     labels: WeightedJacobianLabels,
     generic_ode_solver: GenericOdeSolverPolicy,
-) -> Result<InformationDecomposition>
+    records: RecordMatrices,
+) -> Result<(SubjectLevelInformation, Vec<RecordInformationContribution>)>
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
 {
@@ -566,7 +661,9 @@ where
     let p = free_indices.len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
+    let report = records == RecordMatrices::Report;
+    let mut record_contributions =
+        Vec::with_capacity(if report { population.total_records } else { 0 });
 
     let subject_results: Result<Vec<_>> = mantra_exec::try_map(
         mantra_exec::Axis::Subject,
@@ -592,9 +689,10 @@ where
                 .map(|sensitivity| &sensitivity.prediction)
                 .collect();
             let mut subject_values = zero_matrix(p);
-            let mut sub_records = Vec::with_capacity(subject.events.len());
+            let mut sub_records = Vec::with_capacity(if report { subject.events.len() } else { 0 });
+            // An included record's matrix: every cell is written before it is read.
+            let mut record_values = zero_matrix(p);
             for record in &subject.events {
-                let mut record_values = zero_matrix(p);
                 let (record_state, included) = classify_record_state(&record.event);
                 let treatment = match &record.event {
                     EventKind::Observation { .. } => labels.included_observed_treatment,
@@ -643,6 +741,9 @@ where
                     }
                     add_matrix(&mut subject_values, &record_values);
                 }
+                if !report {
+                    continue;
+                }
                 sub_records.push(RecordInformationContribution {
                     subject: subject.subject.clone(),
                     source_row: record.source_row,
@@ -660,7 +761,11 @@ where
                         }
                         _ => treatment.into(),
                     },
-                    values: record_values,
+                    values: if included {
+                        record_values.clone()
+                    } else {
+                        zero_matrix(p)
+                    },
                 });
             }
             Ok((subject_values, sub_records))
@@ -678,7 +783,7 @@ where
         });
         record_contributions.extend(sub_records);
     }
-    Ok(InformationDecomposition {
+    let numbers = SubjectLevelInformation {
         information: InformationMatrix {
             kind: labels.kind,
             // Issue #199: this operator's own `p`/Jacobian selection above is already free-only
@@ -700,9 +805,9 @@ where
             values,
         },
         subjects: subject_contributions,
-        records: record_contributions,
         failed_subjects: Vec::new(),
-    })
+    };
+    Ok((numbers, record_contributions))
 }
 
 pub fn expected_fim_eta_zero_decomposition(
@@ -711,6 +816,23 @@ pub fn expected_fim_eta_zero_decomposition(
     step: f64,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationDecomposition> {
+    expected_fim_eta_zero_with(
+        model,
+        population,
+        step,
+        generic_ode_solver,
+        RecordMatrices::Report,
+    )
+    .map(weighted_jacobian_report)
+}
+
+fn expected_fim_eta_zero_with(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    records: RecordMatrices,
+) -> Result<(SubjectLevelInformation, Vec<RecordInformationContribution>)> {
     let labels = WeightedJacobianLabels {
         kind: InformationKind::IndividualExpectedFimAtEtaZero,
         expectation: "continuous observation model at eta=0",
@@ -720,13 +842,14 @@ pub fn expected_fim_eta_zero_decomposition(
             "uncensored continuous-outcome design approximation; LLOQ ignored",
         missing_treatment: "excluded from expected information",
     };
-    weighted_jacobian_decomposition(
+    weighted_jacobian(
         model,
         population,
         step,
         |_subject: &SubjectEvents| Ok(vec![0.0; model.eta_dimension()]),
         labels,
         generic_ode_solver,
+        records,
     )
 }
 
@@ -736,10 +859,15 @@ pub fn expected_fim_eta_zero(
     step: f64,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationMatrix> {
-    Ok(
-        expected_fim_eta_zero_decomposition(model, population, step, generic_ode_solver)?
-            .information,
-    )
+    Ok(expected_fim_eta_zero_with(
+        model,
+        population,
+        step,
+        generic_ode_solver,
+        RecordMatrices::Skip,
+    )?
+    .0
+    .information)
 }
 
 /// FOCE-style, data-informed Gauss-Newton approximation: identical construction to the
@@ -757,17 +885,19 @@ pub fn conditional_gauss_newton_decomposition(
     // One region for everything below, so a leaf axis mapped by a callee that takes no
     // policy runs on the requested threads and not on the ambient pool.
     mantra_exec::scope(policy.num_threads, || {
-        conditional_gauss_newton_decomposition_in_region(model, population, policy, step)
+        conditional_gauss_newton_in_region(model, population, policy, step, RecordMatrices::Report)
     })?
+    .map(weighted_jacobian_report)
 }
 
 /// [`conditional_gauss_newton_decomposition`], inside the region it opened.
-fn conditional_gauss_newton_decomposition_in_region(
+fn conditional_gauss_newton_in_region(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
-) -> Result<InformationDecomposition> {
+    records: RecordMatrices,
+) -> Result<(SubjectLevelInformation, Vec<RecordInformationContribution>)> {
     let labels = WeightedJacobianLabels {
         kind: InformationKind::ConditionalGaussNewton,
         expectation: "continuous observation model at each subject's conditional mode",
@@ -778,13 +908,14 @@ fn conditional_gauss_newton_decomposition_in_region(
             "uncensored continuous-outcome design approximation; LLOQ ignored",
         missing_treatment: "excluded from Gauss-Newton information",
     };
-    weighted_jacobian_decomposition(
+    weighted_jacobian(
         model,
         population,
         step,
         |subject: &SubjectEvents| Ok(evaluate_subject(model, subject, policy)?.eta),
         labels,
         policy.generic_ode_solver,
+        records,
     )
 }
 
@@ -794,7 +925,12 @@ pub fn conditional_gauss_newton(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationMatrix> {
-    Ok(conditional_gauss_newton_decomposition(model, population, policy, step)?.information)
+    // One region, as the decomposition opens.
+    Ok(mantra_exec::scope(policy.num_threads, || {
+        conditional_gauss_newton_in_region(model, population, policy, step, RecordMatrices::Skip)
+    })??
+    .0
+    .information)
 }
 
 /// [`conditional_gauss_newton_decomposition`] linearized at caller-supplied conditional modes
@@ -812,6 +948,46 @@ pub fn conditional_gauss_newton_at_modes_decomposition(
     step: f64,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationDecomposition> {
+    conditional_gauss_newton_at_modes_with(
+        model,
+        population,
+        modes,
+        step,
+        generic_ode_solver,
+        RecordMatrices::Report,
+    )
+    .map(weighted_jacobian_report)
+}
+
+/// The matrix of [`conditional_gauss_newton_at_modes_decomposition`], without its report's
+/// per-record matrices: what a fit's metric and an uncertainty field ask for at every point.
+pub fn conditional_gauss_newton_at_modes(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    modes: &std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<InformationMatrix> {
+    Ok(conditional_gauss_newton_at_modes_with(
+        model,
+        population,
+        modes,
+        step,
+        generic_ode_solver,
+        RecordMatrices::Skip,
+    )?
+    .0
+    .information)
+}
+
+fn conditional_gauss_newton_at_modes_with(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    modes: &std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    records: RecordMatrices,
+) -> Result<(SubjectLevelInformation, Vec<RecordInformationContribution>)> {
     let labels = WeightedJacobianLabels {
         kind: InformationKind::ConditionalGaussNewton,
         expectation: "continuous observation model at each subject's supplied conditional mode",
@@ -823,7 +999,7 @@ pub fn conditional_gauss_newton_at_modes_decomposition(
         missing_treatment: "excluded from Gauss-Newton information",
     };
     let eta_dimension = model.eta_dimension();
-    weighted_jacobian_decomposition(
+    weighted_jacobian(
         model,
         population,
         step,
@@ -847,6 +1023,7 @@ pub fn conditional_gauss_newton_at_modes_decomposition(
         },
         labels,
         generic_ode_solver,
+        records,
     )
 }
 
@@ -886,6 +1063,32 @@ pub(crate) fn subject_only_record_contributions(
             }
         })
         .collect()
+}
+
+/// [`subject_only_record_contributions`] for the subjects named by `contributed`, which must be
+/// in population order (a failed subject contributes nothing and is not among them).
+pub(crate) fn subject_level_record_entries<'a>(
+    population: &SegmentedPopulation,
+    contributed: impl Iterator<Item = &'a SubjectId>,
+    dimension: usize,
+    treatment: &'static str,
+) -> Vec<RecordInformationContribution> {
+    let mut contributed = contributed.peekable();
+    let mut records = Vec::with_capacity(population.total_records);
+    for subject in &population.subjects {
+        if contributed.peek() == Some(&&subject.subject) {
+            contributed.next();
+            records.extend(subject_only_record_contributions(
+                subject, dimension, treatment,
+            ));
+        }
+    }
+    assert!(
+        contributed.next().is_none(),
+        "a contributing subject is not in the population, or not in population order"
+    );
+    mantra_engine::telemetry::record_report_entries(records.len());
+    records
 }
 
 /// The fixed-effect `p x p` sub-block of `subject_laplace_implicit_function_theorem_closure`'s
@@ -933,7 +1136,6 @@ pub fn population_observed_hessian_decomposition(
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
 
     let (subject_results, failed_subjects) =
         subject_axis::map_subjects(population, policy, "observed Hessian", |subject| {
@@ -947,13 +1149,8 @@ pub fn population_observed_hessian_decomposition(
             values: subject_values.clone(),
             damping: 0.0,
         });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            p,
-            "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
-        ));
     }
-    Ok(InformationDecomposition {
+    Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationObservedHessian,
             parameters: parameter_names(model),
@@ -971,9 +1168,12 @@ pub fn population_observed_hessian_decomposition(
             values,
         },
         subjects: subject_contributions,
-        records: record_contributions,
         failed_subjects,
-    })
+    }
+    .with_record_entries(
+        population,
+        "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+    ))
 }
 
 pub fn population_observed_hessian(
@@ -1027,7 +1227,6 @@ pub fn subject_score_outer_product_decomposition(
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
 
     let (subject_scores, failed_subjects) =
         subject_axis::map_subjects(population, policy, "score outer product", |subject| {
@@ -1047,13 +1246,8 @@ pub fn subject_score_outer_product_decomposition(
             values: subject_values,
             damping: 0.0,
         });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            p,
-            "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
-        ));
     }
-    Ok(InformationDecomposition {
+    Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::SubjectScoreOuterProduct,
             parameters: parameter_names(model),
@@ -1071,9 +1265,12 @@ pub fn subject_score_outer_product_decomposition(
             values,
         },
         subjects: subject_contributions,
-        records: record_contributions,
         failed_subjects,
-    })
+    }
+    .with_record_entries(
+        population,
+        "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+    ))
 }
 
 pub fn subject_score_outer_product(
@@ -1331,9 +1528,14 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
-    expected_information_omega_log_cholesky_decomposition_impl(
+    Ok(expected_information_omega_log_cholesky_decomposition_impl(
         model, population, policy, step, cache, true,
-    )
+    )?
+    .with_record_entries(
+        population,
+        "Omega expected-information decomposition stops at subject granularity; record-level \
+         attribution is not defined for a linearized-covariance trace quantity",
+    ))
 }
 
 /// `strict` rejects a plan whose expressions read the covariance through an `omega` leaf or a
@@ -1349,7 +1551,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
     step: f64,
     cache: Option<&SubjectModeCache>,
     strict: bool,
-) -> Result<InformationDecomposition> {
+) -> Result<SubjectLevelInformation> {
     if strict {
         mantra_engine::reject_population_mixture_for_information(
             model,
@@ -1422,22 +1624,14 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                 values: subject_values,
                 damping,
             };
-            let recs = subject_only_record_contributions(
-                            subject,
-                            dimension,
-                            "Omega expected-information decomposition stops at subject granularity; record-level \
-                             attribution is not defined for a linearized-covariance trace quantity",
-                        );
-            Ok((contrib, recs))
+            Ok(contrib)
         },
     )?;
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
-    for (_, (subject_contrib, recs)) in subject_results {
+    for (_, subject_contrib) in subject_results {
         add_matrix(&mut values, &subject_contrib.values);
         subject_contributions.push(subject_contrib);
-        record_contributions.extend(recs);
     }
     let regularization = subject_contributions
         .iter()
@@ -1448,7 +1642,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
         .iter()
         .map(|&i| model.eta_ids[i].clone())
         .collect();
-    Ok(InformationDecomposition {
+    Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::OmegaExpectedInformationLogCholesky,
             parameters: omega_coordinate_names(&free_eta_ids),
@@ -1465,7 +1659,6 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
             values,
         },
         subjects: subject_contributions,
-        records: record_contributions,
         failed_subjects,
     })
 }
@@ -1551,8 +1744,15 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
-    expected_information_residual_log_positive_decomposition_impl(
-        model, population, policy, step, cache, true,
+    Ok(
+        expected_information_residual_log_positive_decomposition_impl(
+            model, population, policy, step, cache, true,
+        )?
+        .with_record_entries(
+            population,
+            "residual-error expected-information decomposition stops at subject granularity; \
+         record-level attribution is not defined for a linearized-covariance trace quantity",
+        ),
     )
 }
 
@@ -1570,7 +1770,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
     step: f64,
     cache: Option<&SubjectModeCache>,
     strict: bool,
-) -> Result<InformationDecomposition> {
+) -> Result<SubjectLevelInformation> {
     if strict {
         mantra_engine::reject_population_mixture_for_information(
             model,
@@ -1598,10 +1798,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
     // One subject's contribution, the same whichever way a failure is then treated.
-    let subject_contribution = |subject: &SubjectEvents| -> Result<(
-        SubjectInformationContribution,
-        Vec<RecordInformationContribution>,
-    )> {
+    let subject_contribution = |subject: &SubjectEvents| -> Result<SubjectInformationContribution> {
         let linearization =
             subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
         // Only the endpoint that owns a coordinate changes with it; every other record's plus
@@ -1635,13 +1832,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
             values: subject_values,
             damping,
         };
-        let recs = subject_only_record_contributions(
-            subject,
-            dimension,
-            "residual-error expected-information decomposition stops at subject granularity; \
-             record-level attribution is not defined for a linearized-covariance trace quantity",
-        );
-        Ok((contrib, recs))
+        Ok(contrib)
     };
     let (subject_results, failed_subjects) = subject_axis::map_subjects(
         population,
@@ -1651,17 +1842,15 @@ fn expected_information_residual_log_positive_decomposition_impl(
     )?;
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
-    for (_, (subject_contrib, recs)) in subject_results {
+    for (_, subject_contrib) in subject_results {
         add_matrix(&mut values, &subject_contrib.values);
         subject_contributions.push(subject_contrib);
-        record_contributions.extend(recs);
     }
     let regularization = subject_contributions
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
-    Ok(InformationDecomposition {
+    Ok(SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::ResidualExpectedInformationLogPositive,
             parameters: model
@@ -1682,7 +1871,6 @@ fn expected_information_residual_log_positive_decomposition_impl(
             values,
         },
         subjects: subject_contributions,
-        records: record_contributions,
         failed_subjects,
     })
 }
@@ -1814,11 +2002,18 @@ fn fixed_effect_expected_fim_decomposition(
         (true, false) => {
             if at_conditional_modes {
                 occasion_information::occasion_fixed_information_at_conditional_modes_decomposition(
-                    model, population, policy, None,
+                    model,
+                    population,
+                    policy,
+                    None,
+                    crate::RecordMatrices::Report,
                 )?
             } else {
                 occasion_information::occasion_fixed_information_at_zero_decomposition(
-                    model, population, policy,
+                    model,
+                    population,
+                    policy,
+                    crate::RecordMatrices::Report,
                 )?
             }
         }
@@ -1831,31 +2026,44 @@ fn fixed_effect_expected_fim_decomposition(
             if single_tier {
                 if at_conditional_modes {
                     group_information::group_fixed_information_at_conditional_modes_decomposition(
-                        model, population, policy, None,
+                        model,
+                        population,
+                        policy,
+                        None,
+                        crate::RecordMatrices::Report,
                     )?
                 } else {
                     group_information::group_fixed_information_at_zero_decomposition(
-                        model, population, policy,
+                        model,
+                        population,
+                        policy,
+                        crate::RecordMatrices::Report,
                     )?
                 }
             } else if at_conditional_modes {
                 group_chain_information::group_chain_fixed_information_at_conditional_modes_decomposition(
-                    model, population, policy, None,
-                )?
+                    model, population, policy, None, crate::RecordMatrices::Report,
+)?
             } else {
                 group_chain_information::group_chain_fixed_information_at_zero_decomposition(
-                    model, population, policy,
+                    model,
+                    population,
+                    policy,
+                    crate::RecordMatrices::Report,
                 )?
             }
         }
         (true, true) => {
             if at_conditional_modes {
                 group_occasion_information::group_occasion_fixed_information_at_conditional_modes_decomposition(
-                    model, population, policy, None,
-                )?
+                    model, population, policy, None, crate::RecordMatrices::Report,
+)?
             } else {
                 group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
-                    model, population, policy,
+                    model,
+                    population,
+                    policy,
+                    crate::RecordMatrices::Report,
                 )?
             }
         }
@@ -2301,6 +2509,7 @@ fn information_decomposition_in_region(
                 None,
             )?
             .hessian
+            .map(|hessian| hessian.with_record_entries(population, agq_closure::RECORD_TREATMENT))
             .ok_or_else(|| {
                 mantra_types::MantraError::Numerical(
                     "the adaptive Gauss-Hermite closure returned no Hessian".into(),
@@ -2400,6 +2609,88 @@ mod tests {
         .unwrap()
         .document;
         mantra_data::compile_event_document(&document).unwrap()
+    }
+
+    /// The per-record entries of a subject-level operator are the per-subject enumeration each
+    /// operator used to carry, for exactly the subjects that contributed, in population order:
+    /// every source record once, classified, with a zero matrix of the operator's dimension. A
+    /// subject that did not contribute (a captured failure) has no entry.
+    #[test]
+    fn record_entries_enumerate_every_record_of_the_contributing_subjects_once() {
+        let population = one_compartment_oral_population();
+        assert!(population.subjects.len() >= 2);
+        let ids: Vec<&SubjectId> = population.subjects.iter().map(|s| &s.subject).collect();
+
+        let all = subject_level_record_entries(&population, ids.iter().copied(), 3, "stops here");
+        let per_subject: Vec<RecordInformationContribution> = population
+            .subjects
+            .iter()
+            .flat_map(|subject| subject_only_record_contributions(subject, 3, "stops here"))
+            .collect();
+        assert_eq!(all, per_subject);
+        assert_eq!(all.len(), population.total_records);
+        assert!(all.iter().all(|record| record.values == zero_matrix(3)));
+
+        let last = *ids.last().unwrap();
+        let only_last = subject_level_record_entries(&population, std::iter::once(last), 2, "t");
+        assert!(!only_last.is_empty());
+        assert!(only_last.iter().all(|record| &record.subject == last));
+        assert_eq!(
+            only_last.len(),
+            population.subjects.last().unwrap().events.len()
+        );
+    }
+
+    /// The control of the walk above: subjects named out of population order are not silently
+    /// left without entries.
+    #[test]
+    #[should_panic(expected = "not in population order")]
+    fn record_entries_refuse_subjects_out_of_population_order() {
+        let population = one_compartment_oral_population();
+        let reversed: Vec<&SubjectId> = population
+            .subjects
+            .iter()
+            .rev()
+            .map(|s| &s.subject)
+            .collect();
+        subject_level_record_entries(&population, reversed.into_iter(), 2, "t");
+    }
+
+    /// A closure's report is its numbers with the entries enumerated: the same matrix, the same
+    /// per-subject contributions, and one entry per source record at the matrix's dimension.
+    #[test]
+    fn a_closure_report_is_its_subject_level_numbers_with_the_record_entries() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = one_compartment_oral_population();
+        let policy = RuntimePolicy::default();
+        let (gradient, numbers, _, _, _) =
+            population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+                &model,
+                &population,
+                &policy,
+                None,
+            )
+            .unwrap();
+        let (report_gradient, report) =
+            population_laplace_nll_implicit_function_theorem_closure(&model, &population, &policy)
+                .unwrap();
+        assert_eq!(report_gradient, gradient);
+        assert_eq!(report.information, numbers.information);
+        assert_eq!(report.subjects, numbers.subjects);
+        assert_eq!(report.failed_subjects, numbers.failed_subjects);
+        assert_eq!(report.records.len(), population.total_records);
+        let dimension = numbers.information.values.len();
+        assert!(report
+            .records
+            .iter()
+            .all(|record| record.values == zero_matrix(dimension)));
+        assert_eq!(SubjectLevelInformation::from(report), numbers);
     }
 
     /// Targets the exact fix in `subject_linearization`: before issue #81 axis 3 phase 6, this
@@ -3657,6 +3948,7 @@ mod tests {
                 &model,
                 &population,
                 &RuntimePolicy::default(),
+                crate::RecordMatrices::Report,
             )
             .unwrap()
             .0;
@@ -3681,6 +3973,7 @@ mod tests {
                     &population,
                     &policy,
                     None,
+                    crate::RecordMatrices::Report,
                 )
                 .unwrap()
                 .0;
@@ -3706,6 +3999,7 @@ mod tests {
                     &model,
                     &population,
                     &RuntimePolicy::default(),
+                    crate::RecordMatrices::Report,
                 )
                 .unwrap()
                 .0;
@@ -3728,6 +4022,7 @@ mod tests {
                     &model,
                     &population,
                     &RuntimePolicy::default(),
+                    crate::RecordMatrices::Report,
                 )
                 .unwrap()
                 .0;

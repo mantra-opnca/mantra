@@ -47,8 +47,8 @@ use serde::{Deserialize, Serialize};
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{
-    add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
-    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
+    add_matrix, factorization_status, zero_matrix, InformationDecomposition, InformationKind,
+    InformationMatrix, SubjectInformationContribution,
 };
 
 /// Builds the "all subjects failed" error for a population-level closure, from each failed
@@ -2007,6 +2007,10 @@ pub fn subject_laplace_implicit_function_theorem_closure(
 /// Laplace objective, summed additively across subjects (same separability `PopulationObservedHessian`
 /// relies on). See the module doc for what's deliberately excluded (the Laplace log-determinant
 /// term) and why.
+/// What a record's entry says in the report of a closure: these operators attribute nothing below
+/// the subject.
+const CLOSURE_RECORD_TREATMENT: &str = "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian";
+
 pub fn population_conditional_nll_implicit_function_theorem_closure(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -2019,7 +2023,6 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     let mut hessian_values = zero_matrix(theta_dim);
     let mut gradient_subjects = Vec::with_capacity(population.subjects.len());
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
@@ -2051,11 +2054,6 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             values: closure.hessian.clone(),
             damping: closure.eta_hessian_damping,
         });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            theta_dim,
-            "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-        ));
     }
 
     let random_effect_treatment_gradient = "conditional mode differentiated exactly via the \
@@ -2100,7 +2098,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
-    let hessian = InformationDecomposition {
+    let hessian = crate::SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationConditionalNllObservedHessian,
             parameters: names,
@@ -2117,9 +2115,9 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             values: hessian_values,
         },
         subjects: hessian_subjects,
-        records: record_contributions,
         failed_subjects,
-    };
+    }
+    .with_record_entries(population, CLOSURE_RECORD_TREATMENT);
     Ok((gradient, hessian))
 }
 
@@ -2180,6 +2178,18 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached_with_unco
     Ok((gradient, hessian, unconverged_subjects, damped_subjects))
 }
 
+/// What [`population_laplace_nll_implicit_function_theorem_closure_subject_level_cached`]
+/// returns: the gradient, the Hessian with its per-subject contributions, each subject's
+/// `d(eta_hat)/d(theta)`, the subjects whose mode search did not converge and the subjects whose
+/// `eta`-`eta` Hessian was damped.
+pub type LaplaceClosureSubjectLevel = (
+    PopulationGradientDecomposition,
+    crate::SubjectLevelInformation,
+    SubjectSensitivityMap,
+    Vec<SubjectId>,
+    Vec<SubjectId>,
+);
+
 /// Per-subject `d(eta_hat)/d(theta)` sensitivity (`q x theta_dim`, `[fixed_log; residual_log;
 /// omega_log_cholesky]` column order), as returned by
 /// [`population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`] for
@@ -2207,6 +2217,29 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     Vec<SubjectId>,
     Vec<SubjectId>,
 )> {
+    let (gradient, hessian, sensitivities, unconverged_subjects, damped_subjects) =
+        population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+            model, population, policy, cache,
+        )?;
+    Ok((
+        gradient,
+        hessian.with_record_entries(population, CLOSURE_RECORD_TREATMENT),
+        sensitivities,
+        unconverged_subjects,
+        damped_subjects,
+    ))
+}
+
+/// The numbers of
+/// [`population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`] without
+/// the per-record entries of its report (issue #17): what an optimizer calls once per iteration.
+/// The report is this with [`crate::SubjectLevelInformation::with_record_entries`].
+pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<LaplaceClosureSubjectLevel> {
     mantra_engine::reject_population_mixture_for_laplace_derivatives(
         model,
         "population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached",
@@ -2218,20 +2251,14 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     let mut hessian_values = zero_matrix(theta_dim);
     let mut gradient_subjects = Vec::with_capacity(population.subjects.len());
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
-    type SubjectClosureWithRecords = (
-        SubjectId,
-        SubjectLaplaceImplicitFunctionTheoremClosure,
-        Vec<crate::RecordInformationContribution>,
-    );
     let (subject_closures, failed_subjects) = crate::subject_axis::map_subjects(
         population,
         policy,
         "implicit-function-theorem closure",
-        |subject| -> Result<SubjectClosureWithRecords> {
+        |subject| -> Result<(SubjectId, SubjectLaplaceImplicitFunctionTheoremClosure)> {
             let closure =
                 subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
                     model,
@@ -2240,19 +2267,14 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                     &omega_precomputed,
                     cache,
                 )?;
-            let records = subject_only_record_contributions(
-                subject,
-                theta_dim,
-                "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-            );
-            Ok((subject.subject.clone(), closure, records))
+            Ok((subject.subject.clone(), closure))
         },
     )?;
 
     let mut sensitivities = std::collections::BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
-    for (_, (subject, closure, records)) in subject_closures {
+    for (_, (subject, closure)) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
@@ -2273,7 +2295,6 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             damping: closure.eta_hessian_damping,
         });
         sensitivities.insert(subject, closure.eta_theta_sensitivity);
-        record_contributions.extend(records);
     }
 
     let random_effect_treatment_gradient = "conditional mode differentiated exactly: the \
@@ -2318,7 +2339,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
-    let hessian = InformationDecomposition {
+    let hessian = crate::SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationLaplaceNllObservedHessian,
             parameters: names,
@@ -2335,7 +2356,6 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             values: hessian_values,
         },
         subjects: hessian_subjects,
-        records: record_contributions,
         failed_subjects,
     };
     Ok((

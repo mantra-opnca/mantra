@@ -163,11 +163,13 @@ execution-prepared-timing baseline:
     python3 validation/scripts/execution_attribution.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
-# Issue #17 stage 2: the same fits against the commit before the sum plan of the higher-order derivative
-# tensors (`just execution-jet-sum-timing <that-commit>`), so that one step is measured on its own.
-# On demand (~10 min); needs an otherwise idle machine.
-execution-jet-sum-timing baseline:
-    python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_jet_sum_timing.json
+# Issue #17 stage 2: the same fits against the commit before one step, so that the step is measured on
+# its own: `just execution-step-timing <commit-before> jet_sum` (the sum plan of the higher-order
+# derivative tensors) or `... record_entries` (an operator's numbers apart from its report). Writes
+# validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
+# machine.
+execution-step-timing baseline step:
+    python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /

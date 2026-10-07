@@ -6,7 +6,7 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{diagnostics::standard_normal_quantile, evaluate_population, KeyedRng};
 use mantra_information::{
-    conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
+    conditional_gauss_newton_at_modes, expected_fim_eta_zero,
     expected_information_omega_log_cholesky, expected_information_residual_log_positive,
     population_laplace_nll_implicit_function_theorem_closure,
 };
@@ -633,7 +633,7 @@ impl<'a> PopulationMetricField<'a> {
                             .population
                             .filter_subjects(|subject| modes.contains_key(&subject.subject));
                         mantra_exec::scope(self.policy.num_threads, || {
-                            conditional_gauss_newton_at_modes_decomposition(
+                            conditional_gauss_newton_at_modes(
                                 &candidate,
                                 &with_modes,
                                 &modes,
@@ -641,7 +641,6 @@ impl<'a> PopulationMetricField<'a> {
                                 self.policy.generic_ode_solver,
                             )
                         })??
-                        .information
                         .values
                     }
                     _ => {

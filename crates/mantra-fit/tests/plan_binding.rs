@@ -148,6 +148,26 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         assert_eq!(snapshot.thread_requests_not_honoured, 0, "{snapshot:?}");
     }
 
+    // None of these fits enumerated a per-record report entry: a fit reads an operator's numbers.
+    // Each closure, metric block and occasion closure used to build one zero matrix per source
+    // record per call and free them on the calling thread. The report of the same closure, asked
+    // for once, enumerates every record of the population, which is what the counter counts.
+    for snapshot in [&numeric, &categorical, &plain, &occasion] {
+        assert_eq!(snapshot.record_report_entries, 0, "{snapshot:?}");
+    }
+    let (_, report) = counted(|| {
+        mantra_information::population_laplace_nll_implicit_function_theorem_closure(
+            &plain_plan,
+            &plain_population,
+            &policy,
+        )
+        .unwrap()
+    });
+    assert_eq!(
+        report.record_report_entries,
+        plain_population.total_records as u64
+    );
+
     // The counts are deterministic, so the README's table is this test's own output: written
     // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
     let row = |workload: &str, population: &SegmentedPopulation, snapshot: &ExecutionTelemetry| {

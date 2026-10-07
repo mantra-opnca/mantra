@@ -55,8 +55,8 @@ use crate::population_conditional_nll_closure::{
     SubjectGradientContribution, SubjectJointBlocks, SubjectSensitivityMap,
 };
 use crate::{
-    add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
-    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
+    add_matrix, factorization_status, zero_matrix, InformationKind, InformationMatrix,
+    SubjectInformationContribution,
 };
 
 /// `(1, k)` entry map of a lower-triangular `Phi`: strict lower triangle kept, diagonal halved,
@@ -733,6 +733,9 @@ fn subject_agq_closure_without_omega_reads(
     })
 }
 
+/// What a record's entry says in the report of the adaptive Gauss-Hermite observed Hessian.
+pub(crate) const RECORD_TREATMENT: &str = "the adaptive Gauss-Hermite closure stops at subject granularity; record-level attribution is not defined for a profiled, node-summed objective";
+
 /// The population gradient (and, on request, observed curvature) of the adaptive Gauss-Hermite
 /// objective, with the declaration of the approximation it differentiates and the subjects whose
 /// mode did not converge or which failed.
@@ -740,7 +743,7 @@ pub struct PopulationAgqGradient {
     pub gradient: PopulationGradientDecomposition,
     /// The exact realized-data observed negative Hessian of the same finite-`n` objective, named
     /// `PopulationAgqNllObservedHessian { nodes_per_dimension, grid_factor }`; never reported as Laplace.
-    pub hessian: Option<InformationDecomposition>,
+    pub hessian: Option<crate::SubjectLevelInformation>,
     /// The objective value this gradient differentiates (`sum_i marginal_nll_i`).
     pub objective: f64,
     pub declaration: MarginalApproximationDeclaration,
@@ -854,7 +857,6 @@ fn population_agq_nll_closure_cached(
     let mut objective = 0.0;
     let mut subjects = Vec::with_capacity(successes.len());
     let mut hessian_subjects = Vec::new();
-    let mut record_contributions = Vec::new();
     let mut sensitivities = BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
     for (id, closure) in successes {
@@ -872,13 +874,6 @@ fn population_agq_nll_closure_cached(
                 values: hessian.clone(),
                 damping: 0.0,
             });
-            if let Some(subject) = population.subjects.iter().find(|s| s.subject == id) {
-                record_contributions.extend(subject_only_record_contributions(
-                    subject,
-                    theta_dim,
-                    "the adaptive Gauss-Hermite closure stops at subject granularity; record-level attribution is not defined for a profiled, node-summed objective",
-                ));
-            }
         }
         subjects.push(SubjectGradientContribution {
             subject: id.clone(),
@@ -909,7 +904,7 @@ fn population_agq_nll_closure_cached(
         let nodes = std::num::NonZeroUsize::new(declaration.nodes_per_dimension)
             .expect("a planned grid has at least one node per dimension");
         let status = factorization_status(&hessian_values);
-        Some(InformationDecomposition {
+        Some(crate::SubjectLevelInformation {
             information: InformationMatrix {
                 kind: InformationKind::PopulationAgqNllObservedHessian {
                     nodes_per_dimension: nodes,
@@ -930,7 +925,6 @@ fn population_agq_nll_closure_cached(
                 values: hessian_values,
             },
             subjects: hessian_subjects,
-            records: record_contributions,
             failed_subjects: failed.clone(),
         })
     } else {

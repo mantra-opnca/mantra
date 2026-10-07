@@ -223,7 +223,13 @@ pub fn group_chain_fixed_information_at_zero(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(group_chain_fixed_information_at_zero_decomposition(model, population, policy)?.0)
+    Ok(group_chain_fixed_information_at_zero_decomposition(
+        model,
+        population,
+        policy,
+        crate::RecordMatrices::Skip,
+    )?
+    .0)
 }
 
 /// [`group_chain_fixed_information_at_zero`], additionally capturing per-subject/per-record
@@ -233,6 +239,7 @@ pub(crate) fn group_chain_fixed_information_at_zero_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    records: crate::RecordMatrices,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -271,6 +278,7 @@ pub(crate) fn group_chain_fixed_information_at_zero_decomposition(
             "fixed-effect Gauss-Newton block at latent = 0 (eta = every hub coordinate = 0); \
              sampling time retained, LLOQ ignored under uncensored continuous-outcome design \
              approximation",
+            records,
         );
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
@@ -305,7 +313,11 @@ pub fn group_chain_fixed_information_at_conditional_modes(
 ) -> Result<Vec<Vec<f64>>> {
     Ok(
         group_chain_fixed_information_at_conditional_modes_decomposition(
-            model, population, policy, cache,
+            model,
+            population,
+            policy,
+            cache,
+            crate::RecordMatrices::Skip,
         )?
         .0,
     )
@@ -321,6 +333,7 @@ pub(crate) fn group_chain_fixed_information_at_conditional_modes_decomposition(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     cache: Option<&mantra_engine::group_chain_execution::GroupChainModeCache>,
+    records: crate::RecordMatrices,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -330,7 +343,7 @@ pub(crate) fn group_chain_fixed_information_at_conditional_modes_decomposition(
     // policy runs on the requested threads and not on the ambient pool.
     mantra_exec::scope(policy.num_threads, || {
         group_chain_fixed_information_at_conditional_modes_decomposition_in_region(
-            model, population, policy, cache,
+            model, population, policy, cache, records,
         )
     })?
 }
@@ -342,6 +355,7 @@ fn group_chain_fixed_information_at_conditional_modes_decomposition_in_region(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     cache: Option<&mantra_engine::group_chain_execution::GroupChainModeCache>,
+    records: crate::RecordMatrices,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -433,6 +447,7 @@ fixed-effect metric instead"
                         "fixed-effect Gauss-Newton block at this unit's own joint [hub; \
                          eta_1..eta_m] conditional mode; sampling time retained, LLOQ ignored \
                          under uncensored continuous-outcome design approximation",
+                        records,
                     );
                 member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
@@ -1518,6 +1533,7 @@ mod tests {
                 &model,
                 &population,
                 &RuntimePolicy::default(),
+                crate::RecordMatrices::Report,
             )
             .unwrap();
         assert_eq!(at_zero, at_zero_decomposed);
@@ -1543,6 +1559,7 @@ mod tests {
                 &population,
                 &policy,
                 None,
+                crate::RecordMatrices::Report,
             )
             .unwrap();
         assert_eq!(at_modes, at_modes_decomposed);

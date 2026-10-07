@@ -166,6 +166,7 @@ static PLAN_COMPILES_AT_RESET: AtomicU64 = AtomicU64::new(0);
 static PLAN_DATA_READ_SCANS_AT_RESET: AtomicU64 = AtomicU64::new(0);
 static MIXTURE_CLASS_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
 static EVENT_STREAM_LOWERINGS: AtomicU64 = AtomicU64::new(0);
+static RECORD_REPORT_ENTRIES: AtomicU64 = AtomicU64::new(0);
 static CONDITIONAL_NLL_CALLS: [AtomicU64; CONDITIONAL_ORDER_COUNT] =
     [ZERO_COUNTER; CONDITIONAL_ORDER_COUNT];
 static LINE_SEARCHES: AtomicU64 = AtomicU64::new(0);
@@ -228,6 +229,7 @@ pub fn reset() {
         &COVARIATE_PLAN_BINDS,
         &MIXTURE_CLASS_PLAN_BINDS,
         &EVENT_STREAM_LOWERINGS,
+        &RECORD_REPORT_ENTRIES,
         &LINE_SEARCHES,
         &LINE_SEARCH_NOISE_STEPS,
         &LINE_SEARCH_FIRST_TRIAL_ACCEPTED,
@@ -291,6 +293,15 @@ pub fn record_mixture_class_plan_bind() {
 pub fn record_event_stream_lowering() {
     if is_enabled() {
         EVENT_STREAM_LOWERINGS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records `entries` per-record report entries enumerated for a subject-level operator: one
+/// classified source record with its explicit zero matrix each. A report enumerates them; an
+/// optimizer's own calls should enumerate none.
+pub fn record_report_entries(entries: usize) {
+    if is_enabled() {
+        RECORD_REPORT_ENTRIES.fetch_add(entries as u64, Ordering::Relaxed);
     }
 }
 
@@ -381,6 +392,9 @@ pub struct ExecutionTelemetry {
     pub mixture_class_plan_binds: u64,
     /// Subject event streams lowered for execution.
     pub event_stream_lowerings: u64,
+    /// Per-record report entries enumerated for subject-level operators (`mantra-information`).
+    /// A fit should enumerate none: it reads an operator's numbers, not its report.
+    pub record_report_entries: u64,
     pub conditional_nll_value_calls: u64,
     pub conditional_nll_gradient_calls: u64,
     pub conditional_nll_hessian_calls: u64,
@@ -425,6 +439,7 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
             .saturating_sub(load(&PLAN_DATA_READ_SCANS_AT_RESET)),
         mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
         event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),
+        record_report_entries: load(&RECORD_REPORT_ENTRIES),
         conditional_nll_value_calls: calls(ConditionalOrder::Value),
         conditional_nll_gradient_calls: calls(ConditionalOrder::Gradient),
         conditional_nll_hessian_calls: calls(ConditionalOrder::Hessian),

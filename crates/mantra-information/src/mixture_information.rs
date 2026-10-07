@@ -64,9 +64,8 @@ use crate::population_conditional_nll_closure::{
     SubjectSensitivityMap,
 };
 use crate::{
-    add_matrix, factorization_status, observation_model_label, subject_only_record_contributions,
-    zero_matrix, InformationDecomposition, InformationKind, InformationMatrix,
-    SubjectInformationContribution,
+    add_matrix, factorization_status, observation_model_label, zero_matrix,
+    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
 };
 
 /// The grid and rule of the adaptive Gauss-Hermite objective when each class term is integrated
@@ -435,7 +434,7 @@ pub struct SubjectMixtureWeightHessianContribution {
 #[derive(Debug, Clone)]
 pub struct PopulationMixtureClosure {
     pub gradient: PopulationGradientDecomposition,
-    pub hessian: InformationDecomposition,
+    pub hessian: crate::SubjectLevelInformation,
     pub unconverged_subjects: Vec<SubjectId>,
     pub damped_subjects: Vec<SubjectId>,
     pub weight: Option<PopulationMixtureWeightBlock>,
@@ -596,7 +595,10 @@ pub fn mixture_hessian_with_weight_coordinates(
     closure: &PopulationMixtureClosure,
 ) -> Result<InformationDecomposition> {
     let Some(weight) = &closure.weight else {
-        return Ok(closure.hessian.clone());
+        return Ok(closure
+            .hessian
+            .clone()
+            .with_record_entries(population, MIXTURE_RECORD_TREATMENT));
     };
     let theta_dim = closure.hessian.information.values.len();
     let names = mixture_weight_coordinate_names(model);
@@ -651,26 +653,16 @@ class responsibilities",
             }
         })
         .collect();
-    let records = population
-        .subjects
-        .iter()
-        .flat_map(|subject| {
-            subject_only_record_contributions(
-                subject,
-                theta_dim + free_dim,
-                "class-marginalized implicit-function-theorem closure stops at subject \
-granularity; record-level attribution is not defined for a profiled, class-marginalized \
-objective's gradient/Hessian",
-            )
-        })
-        .collect();
-    Ok(InformationDecomposition {
+    Ok(crate::SubjectLevelInformation {
         information,
         subjects,
-        records,
         failed_subjects: closure.hessian.failed_subjects.clone(),
-    })
+    }
+    .with_record_entries(population, MIXTURE_RECORD_TREATMENT))
 }
+
+/// What a record's entry says in the report of a class-marginalized closure.
+const MIXTURE_RECORD_TREATMENT: &str = "class-marginalized implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled, class-marginalized objective's gradient/Hessian";
 
 /// Shared post-dispatch assembly for [`population_mixture_closure_cached`] and its batched
 /// sibling [`population_mixture_closure_batched_cached`] (issue #229): identical to that
@@ -692,7 +684,6 @@ fn assemble_population_mixture_closure(
     let mut hessian_values = zero_matrix(theta_dim);
     let mut gradient_subjects = Vec::with_capacity(results.len());
     let mut hessian_subjects = Vec::with_capacity(results.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
     // Natural (pre-simplex-chart) weight-space sums, additive across subjects exactly like the
@@ -756,13 +747,6 @@ fn assemble_population_mixture_closure(
         if closure.damping > 0.0 {
             damped_subjects.push(subject_id.clone());
         }
-        record_contributions.extend(subject_only_record_contributions(
-            subject_events,
-            theta_dim,
-            "class-marginalized implicit-function-theorem closure stops at subject granularity; \
-record-level attribution is not defined for a profiled, class-marginalized objective's \
-gradient/Hessian",
-        ));
     }
 
     let random_effect_treatment = "each class's own conditional mode differentiated exactly via \
@@ -800,7 +784,7 @@ Laplace NLL objective at the realized data and current theta"
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
-    let hessian = InformationDecomposition {
+    let hessian = crate::SubjectLevelInformation {
         information: InformationMatrix {
             kind: InformationKind::PopulationMixtureLaplaceNllObservedHessian,
             parameters: names.to_vec(),
@@ -818,7 +802,6 @@ theta"
             values: hessian_values,
         },
         subjects: hessian_subjects,
-        records: record_contributions,
         failed_subjects: Vec::new(),
     };
 

@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `ee949bae64`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `611fd14983`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -771,6 +771,88 @@ Baseline `27c9e5af36` against a dirty working tree on `27c9e5af36`, 14 logical c
 <!-- generated:jet-sum-timing:end -->
 
 ![Wall time of fits before and after the sum plan](assets/execution_jet_sum_timing.svg)
+
+### An operator's numbers apart from its report
+
+After the sum plan the closure of the 300-subject cohort was faster at every thread count, and
+the parallel-scaling verifier of `validation/parallel` failed: the fitted parallel fraction fell
+from 0.962 to 0.9496, under its 0.95 floor. The fitted serial time had not grown (0.067 s to
+0.062 s); the parallel part had shrunk around it. Sampling the closure on eight threads showed
+what that serial time was: for 5.6% of the wall time the calling thread worked alone while the
+eight workers slept, and what it did was free per-record report entries.
+
+- **What the entries are.** An information report names every source record, so that none is
+  silently dropped. An operator that attributes nothing below the subject (the closures, the
+  observed Hessian, the score outer product, the Omega and residual expected-information blocks)
+  reports each record with an explicit zero matrix; an operator that does attribute by record
+  (the `eta = 0` expected FIM, the Gauss-Newton operators, the occasion and group fixed-effect
+  blocks) reports each with its own matrix. That is one or more allocations per record, 56,394
+  records in this cohort, on every call.
+- **Who paid for them.** A fit calls these operators at every iteration for a matrix and a
+  gradient. It built every entry, in two places copied them into its closure cache, and freed
+  them on the calling thread, whatever number of threads had computed the numbers.
+- **What changed.** An operator computes `SubjectLevelInformation`: its matrix and each subject's
+  contribution. A report is that with `with_record_entries`, the one place the zero entries of a
+  subject-level operator are enumerated (nine operator sites carried their own copy of the loop).
+  The two functions that form per-record matrices (`weighted_jacobian` and
+  `fixed_effect_subject_record_decomposition`, eleven operators between them) take whether a
+  report wants them; a record's matrix is formed in a scratch matrix and added to its subject's
+  either way, so there is one arithmetic and a report copies the scratch out. A fit calls the
+  numbers; its closure cache holds numbers.
+- **What did not change.** Every report: the gate of section 1 compares the information,
+  geometry and identifiability reports among its 349 cases, identical outside the seven
+  differences that section declares.
+- **Where a device backend attaches.** This is the split a batched or device backend needs
+  anyway: the backend returns numeric buffers, and the host assembles a report from them when a
+  report is asked for.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| The entries of a subject-level operator are every source record of the contributing subjects once, in population order, with a zero matrix of the operator's dimension; a subject that did not contribute has none | `mantra-information`: `record_entries_enumerate_every_record_of_the_contributing_subjects_once` | the per-subject enumeration each operator used to carry is what it is compared with |
+| Subjects named out of population order are refused, not left without entries | `mantra-information`: `record_entries_refuse_subjects_out_of_population_order` | the reversed order is the case |
+| A closure's report is its numbers with the entries: same matrix, same per-subject contributions | `mantra-information`: `a_closure_report_is_its_subject_level_numbers_with_the_record_entries` | none: an equality |
+| No fit family enumerates a report entry: every optimizer under the Laplace objective and under adaptive Gauss-Hermite quadrature, a mixture with fixed and with fitted weights, the occasion fit, and the group, group-chain and group-and-occasion fits | `mantra-fit`: `tests/fit_reads_numbers.rs`, `tests/plan_binding.rs` | the report of one closure enumerates every record of the population; with one metric block made to enumerate again, the 60-subject fit counts 5,400 entries and the test fails |
+
+<!-- generated:record-entries-timing:begin -->
+Baseline `611fd14983` against a dirty working tree on `611fd14983`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.068 | 0.061 | 1.13x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.128 | 0.124 | 1.03x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.057 | 0.055 | 1.04x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.053 | 0.050 | 1.07x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.072 | 0.067 | 1.08x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.139 | 0.134 | 1.04x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.059 | 0.054 | 1.09x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.137 | 0.118 | 1.16x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.373 | 0.357 | 1.05x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.128 | 0.111 | 1.15x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.115 | 0.104 | 1.11x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.373 | 0.359 | 1.04x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.110 | 0.102 | 1.08x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.122 | 0.118 | 1.04x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.217 | 0.211 | 1.03x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.130 | 0.124 | 1.05x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.116 | 0.113 | 1.03x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.135 | 0.133 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.140 | 0.140 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.128 | 0.128 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.034 | 0.034 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.057 | 0.057 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.031 | 0.030 | 1.01x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.060 | 0.055 | 1.10x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.167 | 0.165 | 1.02x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.053 | 0.050 | 1.05x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.881 | 1.653 | 1.14x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 13.216 | 12.818 | 1.03x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 2.347 | 2.102 | 1.12x | identical |
+<!-- generated:record-entries-timing:end -->
+
+![Wall time of fits before and after a fit stopped building report entries](assets/execution_record_entries_timing.svg)
+
+The gain grows with the thread count because the work removed was serial. The scaling it restores
+is in `validation/parallel` (regenerated with this change).
 
 ### A recompile carries everything bound on a plan
 

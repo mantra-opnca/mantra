@@ -8,10 +8,10 @@
 //!   execution counters (`mantra_engine::telemetry::execution_snapshot`), measured unit costs of the
 //!   per-call structural work, a longest-processing-time scheduling ceiling from per-subject costs,
 //!   and a calibrated machine ceiling from a pure parallel microbenchmark;
-//! * `--workload NAME --seconds S` (`--profile profiling`) loops one single-thread workload, an
-//!   evaluation, a closure or a whole fit, so that `validation/scripts/execution_attribution.py`
-//!   can sample the process from outside and sort every sample into what it was doing
-//!   (`--list-workloads` names them);
+//! * `--workload NAME --seconds S` (`--profile profiling`) loops one workload, an evaluation, a
+//!   closure or a whole fit, on one thread unless `--threads N` is given, so that
+//!   `validation/scripts/execution_attribution.py` can sample the process from outside and sort
+//!   every sample into what it was doing (`--list-workloads` names them);
 //! * built with `--features memory-benchmark`, it measures peak incremental heap instead.
 //!
 //! Nothing here is a correctness gate except the thread-count bitwise checks, which fail the run.
@@ -641,10 +641,16 @@ const WORKLOADS: [&str; 9] = [
 /// Runs workload `name` once, announces `ready`, then loops it for `seconds` and reports how many
 /// runs fit and their mean time. The sampling happens outside this process.
 #[cfg(not(feature = "memory-benchmark"))]
-fn workload_run(root: &Path, name: &str, seconds: f64) -> Result<(), Box<dyn std::error::Error>> {
+fn workload_run(
+    root: &Path,
+    name: &str,
+    seconds: f64,
+    threads: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
     use std::io::Write;
 
-    let serial = policy(1);
+    // Named for the default: every workload is single-thread unless `--threads` says otherwise.
+    let serial = policy(threads);
     let fit = |plan: ExecutableModelPlan, population: SegmentedPopulation, iterations: usize| {
         let serial = serial.clone();
         Box::new(move || {
@@ -843,7 +849,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         } else if let Some(name) = value_of("--workload") {
             let seconds = value_of("--seconds").map_or(Ok(6.0), |text| text.parse::<f64>())?;
-            workload_run(&root, name, seconds)
+            let threads = value_of("--threads").map_or(Ok(1), |text| text.parse::<usize>())?;
+            workload_run(&root, name, seconds, threads)
         } else {
             scaling_run(&root, &reports, &cohorts)
         }

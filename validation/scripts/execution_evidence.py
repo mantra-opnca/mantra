@@ -19,8 +19,10 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_prepared_counters_before_shared_perturbations.json  the same counts, taken once on the
                                        code before the perturbed plans were shared (not regenerated)
   execution_prepared_timing.json       `just execution-prepared-timing <rev>`
-  execution_jet_sum_timing.json        `just execution-jet-sum-timing <rev>` (the same commands
-                                       against the commit before the sum plan)
+  execution_jet_sum_timing.json        `just execution-step-timing <rev> jet_sum` (the same
+                                       commands against the commit before the sum plan)
+  execution_record_entries_timing.json `just execution-step-timing <rev> record_entries` (against
+                                       the commit before a fit stopped building report entries)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
 
 Usage: execution_evidence.py [ROOT]
@@ -717,7 +719,12 @@ def main():
         load(reports, "execution_jet_sum_timing.json"), assets,
         figure_name="execution_jet_sum_timing.svg",
         title="The sum plan: wall time of fits against the commit before it",
-        recipe="just execution-jet-sum-timing <rev>")
+        recipe="just execution-step-timing <rev> jet_sum")
+    blocks["record-entries-timing"] = prepared_timing_block(
+        load(reports, "execution_record_entries_timing.json"), assets,
+        figure_name="execution_record_entries_timing.svg",
+        title="Numbers apart from reports: wall time of fits against the commit before",
+        recipe="just execution-step-timing <rev> record_entries")
 
     readme = root / "validation/execution/README.md"
     text = readme.read_text()

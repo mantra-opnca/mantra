@@ -7,7 +7,7 @@ use mantra_engine::{
     evaluate_population_with_approximation, PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::{
-    conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
+    conditional_gauss_newton_at_modes, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_metric_cached,
     expected_information_residual_log_positive_metric_cached, monte_carlo_score_information,
     population_mixture_agq_nll_closure_cached,
@@ -22,12 +22,13 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 /// One memoized closure result: the exact coordinates, the marginal approximation it was computed
-/// under, and the gradient and Hessian decompositions (see `CLOSURE_CACHE`).
+/// under, the gradient decomposition and the Hessian with its per-subject contributions (see
+/// `CLOSURE_CACHE`). No per-record report entries: a fit reads numbers.
 pub(crate) type ClosureCacheEntry = (
     Vec<f64>,
     mantra_model::MarginalApproximation,
     mantra_information::PopulationGradientDecomposition,
-    mantra_information::InformationDecomposition,
+    mantra_information::SubjectLevelInformation,
 );
 
 thread_local! {
@@ -304,14 +305,13 @@ pub(crate) fn conditional_gauss_newton_fixed_metric(
     // the fit's own failure accounting (`evaluation.failures`, `permanently_excluded`) and has no
     // conditional mode to linearize at, so it contributes nothing to this preconditioner.
     let with_modes = population.filter_subjects(|subject| modes.contains_key(&subject.subject));
-    Ok(conditional_gauss_newton_at_modes_decomposition(
+    Ok(conditional_gauss_newton_at_modes(
         model,
         &with_modes,
         &modes,
         config.finite_difference_step,
         policy.generic_ode_solver,
     )?
-    .information
     .values)
 }
 

@@ -291,7 +291,13 @@ fn occasion_fixed_information_at_zero(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(occasion_fixed_information_at_zero_decomposition(model, population, policy)?.0)
+    Ok(occasion_fixed_information_at_zero_decomposition(
+        model,
+        population,
+        policy,
+        crate::RecordMatrices::Skip,
+    )?
+    .0)
 }
 
 /// [`occasion_fixed_information_at_zero`], additionally capturing per-subject/per-record
@@ -304,6 +310,7 @@ pub(crate) fn occasion_fixed_information_at_zero_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    records: crate::RecordMatrices,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -350,6 +357,7 @@ pub(crate) fn occasion_fixed_information_at_zero_decomposition(
             &predictions,
             "fixed-effect Gauss-Newton block at latent = 0; sampling time retained, LLOQ ignored \
              under uncensored continuous-outcome design approximation",
+            records,
         );
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
@@ -384,7 +392,11 @@ pub fn occasion_fixed_information_at_conditional_modes(
 ) -> Result<Vec<Vec<f64>>> {
     Ok(
         occasion_fixed_information_at_conditional_modes_decomposition(
-            model, population, policy, cache,
+            model,
+            population,
+            policy,
+            cache,
+            crate::RecordMatrices::Skip,
         )?
         .0,
     )
@@ -399,6 +411,7 @@ pub(crate) fn occasion_fixed_information_at_conditional_modes_decomposition(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     cache: Option<&OccasionSubjectModeCache>,
+    records: crate::RecordMatrices,
 ) -> Result<(
     Vec<Vec<f64>>,
     Vec<crate::SubjectInformationContribution>,
@@ -468,6 +481,7 @@ fixed-effect metric instead"
             "fixed-effect Gauss-Newton block at this subject's own joint conditional mode; \
              sampling time retained, LLOQ ignored under uncensored continuous-outcome design \
              approximation",
+            records,
         );
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(crate::SubjectInformationContribution {
@@ -1480,6 +1494,7 @@ test cannot distinguish the fix from the bug it targets"
                 &truth,
                 &population,
                 &RuntimePolicy::default(),
+                crate::RecordMatrices::Report,
             )
             .unwrap();
         assert_eq!(at_zero, at_zero_decomposed);
@@ -1505,6 +1520,7 @@ test cannot distinguish the fix from the bug it targets"
                 &population,
                 &policy,
                 None,
+                crate::RecordMatrices::Report,
             )
             .unwrap();
         assert_eq!(at_modes, at_modes_decomposed);

@@ -60,8 +60,7 @@ use mantra_engine::solve_cholesky;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
-    population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
-    population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
 };
@@ -148,10 +147,15 @@ pub(crate) fn full_gradient_and_hessian(
             closure.weight,
         )
     } else {
-        let (gradient_decomp, hessian_decomp, unconverged_subjects, damped_subjects) =
-            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
-                &candidate, population, policy, cache,
-            )?;
+        let (
+            gradient_decomp,
+            hessian_decomp,
+            _sensitivities,
+            unconverged_subjects,
+            damped_subjects,
+        ) = population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+            &candidate, population, policy, cache,
+        )?;
         record_unconverged_closure_subjects(&unconverged_subjects);
         record_damped_closure_subjects(&damped_subjects);
         record_failed_closure_subjects(&hessian_decomp.failed_subjects);
@@ -302,7 +306,7 @@ weight coordinates but the closure returned no weight block (issue #175)"
     }
 
     let (gradient_decomp, hessian_decomp, sensitivities, unconverged_subjects, damped_subjects) =
-        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+        population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
             &candidate, population, policy, cache,
         )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
