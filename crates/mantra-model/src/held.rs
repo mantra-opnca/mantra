@@ -369,7 +369,19 @@ impl ExecutableModelPlan {
         // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
         // `with_fixed_log_coordinates` (used by every finite-difference/uncertainty caller) still
         // resolves the same covariate a caller already bound via `with_covariates`.
-        recompiled.binding.resolved_covariates = self.binding.resolved_covariates.clone();
+        //
+        // The whole binding is carried, not the covariate map alone (issue #17): the mixture class
+        // an evaluation pass is bound to (`with_mixture_class`) is dropped by a fresh `compile()`
+        // in exactly the same way, and a class-bound plan that then took a coordinate update
+        // failed on its class's unresolved equality leaf. Whatever a binding gains later is
+        // carried here without this list being edited.
+        recompiled.binding = self.binding.clone();
+        // The two analysis-only settings of a plan outlive a recompile for the same reason: a
+        // chart scale is laid out over coordinates whose count and order a value update never
+        // changes, and decision seeds are laid out over dose records, which the model does not
+        // own. Dropping the first is silent: `None` is a scale of one.
+        recompiled.chart_scale = self.chart_scale.clone();
+        recompiled.decision_seeds = self.decision_seeds.clone();
         // Same reasoning for a series-backed covariate id's binding (issue #60, Stage 2): the
         // *id -> series* mapping, not a value, but equally dropped by a fresh `compile()` and
         // equally needed by every finite-difference/uncertainty caller downstream.
@@ -1251,5 +1263,53 @@ mod tests {
         let model = base_model();
         let plan = model.compile().unwrap();
         assert!(plan.held_parameter_request().is_none());
+    }
+
+    /// Every coordinate setter recompiles the model, and a fresh compile knows nothing a caller
+    /// bound on the plan afterwards. All of it must come back through the one carry point. Before
+    /// issue #17 the covariate values did and the mixture class, the chart scale and the decision
+    /// seeds did not, which is the control: each of the three assertions failed on that code.
+    #[test]
+    fn a_recompile_carries_the_binding_and_the_analysis_settings() {
+        use crate::{DecisionSeedLayout, DoseSeedField};
+        type Setter = fn(&ExecutableModelPlan) -> Result<ExecutableModelPlan>;
+
+        let mut plan = base_model().compile().unwrap();
+        plan.binding
+            .resolved_covariates
+            .insert(SemanticId("WT".into()), 70.0);
+        plan.binding
+            .resolved_mixture_class
+            .insert(SemanticId("CLASS".into()), 1.0);
+        plan.chart_scale = Some(vec![1.0, 2.5, 0.5]);
+        plan.decision_seeds = Some(DecisionSeedLayout {
+            dimension: 1,
+            fields: BTreeMap::from([((0, DoseSeedField::Amount), vec![1.0])]),
+            regimen: None,
+        });
+        let setters: [(&str, Setter); 5] = [
+            ("with_fixed_coordinates", |plan| {
+                plan.with_fixed_coordinates(&plan.fixed_coordinates())
+            }),
+            ("with_free_fixed_coordinates", |plan| {
+                plan.with_free_fixed_coordinates(&plan.free_fixed_coordinates())
+            }),
+            ("with_residual_log_coordinates", |plan| {
+                plan.with_residual_log_coordinates(&plan.residual_log_coordinates())
+            }),
+            ("with_free_residual_log_coordinates", |plan| {
+                plan.with_free_residual_log_coordinates(&plan.free_residual_log_coordinates())
+            }),
+            ("with_omega", |plan| plan.with_omega(&plan.omega)),
+        ];
+        for (name, setter) in setters {
+            let updated = setter(&plan).unwrap();
+            assert_eq!(updated.binding, plan.binding, "{name}: binding");
+            assert_eq!(updated.chart_scale, plan.chart_scale, "{name}: chart scale");
+            assert_eq!(
+                updated.decision_seeds, plan.decision_seeds,
+                "{name}: decision seeds"
+            );
+        }
     }
 }

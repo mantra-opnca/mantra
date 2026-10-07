@@ -14328,6 +14328,48 @@ mod tests {
         }
     }
 
+    /// A plan bound to a mixture class and then given a coordinate update is still bound to it
+    /// (issue #17): the update recompiles the model, and the recompiled plan evaluates, to the
+    /// bit, what the plan updated first and bound second evaluates (the order that always
+    /// worked). Before the binding was carried whole the class was dropped and the evaluation
+    /// failed on the class's unresolved equality leaf; `unbound` below is that state, kept as
+    /// the control.
+    #[test]
+    fn a_class_bound_plan_stays_bound_through_a_coordinate_update() {
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let policy = RuntimePolicy::default();
+        let class = SemanticId("FAST".into());
+        let mut coordinates = model.fixed_coordinates();
+        coordinates[0] += 0.05;
+
+        let updated_then_bound = model
+            .with_fixed_coordinates(&coordinates)
+            .unwrap()
+            .with_mixture_class(&class)
+            .unwrap();
+        let expected =
+            evaluate_subject_detailed_seeded(&updated_then_bound, &subject, &policy, None)
+                .expect("the plan bound after the update evaluates");
+
+        let bound_then_updated = model
+            .with_mixture_class(&class)
+            .unwrap()
+            .with_fixed_coordinates(&coordinates)
+            .unwrap();
+        let evaluation =
+            evaluate_subject_detailed_seeded(&bound_then_updated, &subject, &policy, None)
+                .expect("the plan bound before the update evaluates");
+        assert_eq!(
+            evaluation.laplace_nll.to_bits(),
+            expected.laplace_nll.to_bits()
+        );
+
+        let mut unbound = bound_then_updated.clone();
+        unbound.binding.resolved_mixture_class.clear();
+        assert!(evaluate_subject_detailed_seeded(&unbound, &subject, &policy, None).is_err());
+    }
+
     #[test]
     fn evaluate_subject_seeded_marginalizes_over_mixture_classes() {
         let model = mixture_fixture();

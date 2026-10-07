@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `a3b89d3924`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `ee949bae64`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -771,6 +771,27 @@ Baseline `27c9e5af36` against a dirty working tree on `27c9e5af36`, 14 logical c
 <!-- generated:jet-sum-timing:end -->
 
 ![Wall time of fits before and after the sum plan](assets/execution_jet_sum_timing.svg)
+
+### A recompile carries everything bound on a plan
+
+Every coordinate setter of a plan (`with_fixed_coordinates`, `with_omega`, and seven more)
+recompiles the model, and a fresh compile knows nothing that was bound on the plan afterwards.
+One function carries that state across (`carry_held_into`), from a list maintained by hand.
+
+- **What the list missed.** It carried a subject's covariate values but not the mixture class an
+  evaluation pass is bound to, and neither of the two analysis settings: the chart scale and the
+  decision seeds. A class-bound plan that then took a coordinate update failed on its class's
+  unresolved leaf; a dropped chart scale is silent, because no scale is a scale of one.
+- **What changed.** The binding is carried whole, so whatever it gains later is carried without
+  the list being edited, and the two settings are carried beside it.
+- **No result moved.** No production path updates a plan's coordinates after binding a class or
+  setting a scale or seeds (they bind last), so the gate of section 1 compares identical. This
+  closes a trap, it does not fix an observed error.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| Each recompiling setter returns a plan with the same binding, chart scale and decision seeds | `mantra-model`: `a_recompile_carries_the_binding_and_the_analysis_settings` | the list as it was: the mixture class, the chart scale and the decision seeds each fail their assertion |
+| A plan bound to a class and then updated evaluates, to the bit, what the plan updated and then bound evaluates | `mantra-engine`: `a_class_bound_plan_stays_bound_through_a_coordinate_update` | the same plan with the class cleared, which is what the update used to return, fails to evaluate |
 
 ### Single-thread time, stage 0 against now
 
