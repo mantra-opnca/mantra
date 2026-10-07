@@ -1,11 +1,11 @@
 {
  "issue": 17,
- "baseline": "7b3da8ae5e4e14f2b8b8ef252c5c3b78f143b038",
- "head": "7b3da8ae5e4e14f2b8b8ef252c5c3b78f143b038",
+ "baseline": "503bc80b8b8fe0fbd92a8298a820328789dac251",
+ "head": "503bc80b8b8fe0fbd92a8298a820328789dac251",
  "working_tree_dirty": true,
  "filter": null,
- "cases": 345,
- "identical": 345,
+ "cases": 349,
+ "identical": 349,
  "expected_differences": [],
  "expected_patterns": [],
  "unexpected_differences": [],
@@ -13,6 +13,7 @@
  "passed": true,
  "control": {
   "patch": "validation/execution/reassociation_control.patch",
+  "baseline": "7b3da8ae5e4e14f2b8b8ef252c5c3b78f143b038",
   "cases": 345,
   "differing": 153,
   "by_group": {
@@ -450,6 +451,14 @@
   "design/interval@t4": {
    "baseline": "d68d4f2e8e8a348655dffed91bde58bd79fe8ed4fb2e37da222086594d77b9d0",
    "new": "d68d4f2e8e8a348655dffed91bde58bd79fe8ed4fb2e37da222086594d77b9d0"
+  },
+  "design/sobol-scan@t1": {
+   "baseline": "56b2831af6cd4340a77e7458eb9988a9fe93a80d01778e7e34d6ce867e0a1e90",
+   "new": "56b2831af6cd4340a77e7458eb9988a9fe93a80d01778e7e34d6ce867e0a1e90"
+  },
+  "design/sobol-scan@t4": {
+   "baseline": "c2f086a6eea454daa62810b410139365fee6b6cce81d9339af55f58b0db7b829",
+   "new": "c2f086a6eea454daa62810b410139365fee6b6cce81d9339af55f58b0db7b829"
   },
   "explore/profile@t1": {
    "baseline": "e1b999df293c9e72abfeb8865e29049a76209c777f265283bf39ccad269092ae",
@@ -1302,6 +1311,14 @@
   "rejected-occasion/rtr": {
    "baseline": "89f3992965cd6eb5fd0d1a7e17c7f4f61af774af96d16cad5247ed5d7b63436d",
    "new": "89f3992965cd6eb5fd0d1a7e17c7f4f61af774af96d16cad5247ed5d7b63436d"
+  },
+  "sir/conventional@t1": {
+   "baseline": "029414b5f993a2fed09ff218a36c3b6bd5f00ea86bc5d8707d3cc51808293e8c",
+   "new": "029414b5f993a2fed09ff218a36c3b6bd5f00ea86bc5d8707d3cc51808293e8c"
+  },
+  "sir/conventional@t4": {
+   "baseline": "6afe01e9ea2dd743ccb20a084ee6f3bd9871eb5cf4413913ff0feaaf892492ec",
+   "new": "6afe01e9ea2dd743ccb20a084ee6f3bd9871eb5cf4413913ff0feaaf892492ec"
   },
   "stopping/bfgs/already-converged": {
    "baseline": "bd843b6d9af88cb11cf3afaf0238730dea68262a3610810187c6308922f91c4f",

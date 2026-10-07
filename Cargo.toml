@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
   "crates/mantra-types",
+  "crates/mantra-exec",
   "crates/mantra-data",
   "crates/mantra-model",
   "crates/mantra-engine",

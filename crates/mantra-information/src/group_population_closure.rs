@@ -330,17 +330,7 @@ pub fn population_group_laplace_nll_closure(
             })
             .collect::<Vec<Result<GroupLaplaceClosure>>>()
     };
-    let group_closures = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let group_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract (first group's own error, others discarded) from
     // the per-group `Result`s above -- kept as a separate step so the batched sibling below can
     // reduce each population's own group results independently instead (issue #229).
@@ -468,17 +458,7 @@ pub fn population_group_laplace_nll_closure_batched(
             })
             .collect::<Vec<(usize, Result<GroupLaplaceClosure>)>>()
     };
-    let group_closures = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let group_closures = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
     let mut per_population: Vec<Vec<Result<GroupLaplaceClosure>>> =
         (0..populations.len()).map(|_| Vec::new()).collect();

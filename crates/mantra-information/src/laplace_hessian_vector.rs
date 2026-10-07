@@ -787,17 +787,7 @@ impl PopulationLaplaceHessianVectorOperator {
                     })
                     .collect()
             };
-            let subjects = if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(build_all)?
-            } else {
-                build_all()?
-            };
+            let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
             (subjects, Vec::new())
         } else {
             let attempt_all =
@@ -821,17 +811,7 @@ impl PopulationLaplaceHessianVectorOperator {
                         })
                         .collect()
                 };
-            let attempted = if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(attempt_all)
-            } else {
-                attempt_all()
-            };
+            let attempted = mantra_exec::scope(policy.num_threads, attempt_all)?;
             let (ok, failed): (Vec<_>, Vec<_>) =
                 attempted.into_iter().partition(|(_, r)| r.is_ok());
             if ok.is_empty() {
@@ -866,17 +846,7 @@ impl PopulationLaplaceHessianVectorOperator {
     /// itself, `population_laplace_nll_implicit_adjoint_gradient_cached`) rather than depending on
     /// an ambient pool a caller may or may not have already installed (issue #160).
     fn run_scoped<T: Send>(&self, build: impl FnOnce() -> Result<T> + Send) -> Result<T> {
-        if let Some(threads) = self.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(build)
-        } else {
-            build()
-        }
+        mantra_exec::scope(self.num_threads, build)?
     }
 
     pub fn scope(&self) -> HessianVectorScope {

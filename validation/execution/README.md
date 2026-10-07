@@ -8,7 +8,7 @@ adds no GPU code and makes no accelerator claim.
 | Stage | Delivers | Status |
 |---|---|---|
 | 0 | Baseline, shape census, invariance gate | measured, sections 1 to 5 |
-| 1 | One execution layer over named axes | not started |
+| 1 | One execution layer over named axes | in progress: pools and outer axes are behind `mantra-exec`, section 6 |
 | 2 | Plan/binding split, prepared population | not started |
 | 3 | Lane kernels for the closed-form families | not started |
 | 4 | `matrix_exponential` lanes | not started |
@@ -32,17 +32,17 @@ double, so byte equality of a report is bit equality of every number in it. The 
 - every `./target/release/mantra` line of the `validation` recipe, harvested from the justfile so
   the two cannot drift, run on the ambient pool as that recipe runs it; and
 - the commands that recipe reaches only through examples: adaptive Gauss-Hermite fits, surface
-  exploration, decisions, sampling design, derived metrics, declared outputs, identifiability,
-  mixture classification, state decoding and captured subject failures, at 1 and 4 threads where
-  the command takes `--threads`.
+  exploration, decisions (a scrambled Sobol' scan among them), sampling design, importance
+  sampling (SIR), derived metrics, declared outputs, identifiability, mixture classification, state
+  decoding and captured subject failures, at 1 and 4 threads where the command takes `--threads`.
 
 A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `7b3da8ae5e` against a dirty working tree on `7b3da8ae5e`: **345 of 345 cases byte-identical**.
+Baseline `503bc80b8b` against a dirty working tree on `503bc80b8b`: **349 of 349 cases byte-identical**.
 
-Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
+Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
 | Case group | Cases | Differ under the control |
 |---|---:|---:|
@@ -291,16 +291,105 @@ holding its share of the thread budget (`mantra-design/src/sampling/simest.rs`,
 `map_replicates`), and its unit tests include the shared-pool arrangement as a control that still
 nests. The report is bitwise unchanged at every thread count.
 
-The same arrangement, an outer parallel loop whose tasks fan out again, exists in SIR candidate
+The same arrangement, an outer parallel loop whose tasks fan out again, existed in SIR candidate
 draws, surface-exploration points and decision candidate scans. None crashed on its fixture, and
-two of them run on enlarged stacks, which delays the nesting rather than preventing it. Stage 1's
-execution layer replaces all three, and "an outer task's wait never runs another outer task" is a
-requirement on it.
+two of them ran on enlarged stacks, which delays the nesting rather than preventing it. All four
+now run through the execution layer's outer axis (section 6).
+
+## 6. Stage 1: one execution layer
+
+`crates/mantra-exec` is now the only crate that builds a thread pool. It has two entry points.
+
+- **`scope(threads, work)`** runs a parallel region under a thread request. A region entered from
+  inside another region runs in place on the enclosing pool, whatever it asks for, so the outermost
+  request is the ceiling on the work running at once. The calling thread keeps the pool it entered
+  for its next region of the same width. Each of the 44 "build a pool, install, drop it" call
+  sites is now a `scope` call; before, a fit asking for eight threads built a pool per objective,
+  gradient and Hessian-vector evaluation, each from a worker of the pool above it.
+- **`map_outer(axis, threads, count, task)`** runs an outer axis: tasks that are each a parallel
+  computation (replicate fits, SIR draws, exploration points, decision candidates). The thread
+  budget is split between `min(budget, count)` workers; each worker is a plain thread that owns a
+  private pool and claims task indices one at a time. Nothing but the worker's own loop is ever
+  handed to that pool from outside, so the wait of one task cannot run another, which is the
+  structural form of the fix in section 5.
+
+What the unit tests in `mantra-exec` pin, each with the arrangement it replaces as a control that
+still fails:
+
+| Property | Test | Control |
+|---|---|---|
+| The wait of an outer task never runs another outer task | stack depth of outer tasks is 1 with nested regions of any requested width, on one-thread and several-thread workers | the same workload as tasks of one shared pool nests deeper than 1 |
+| The outermost request is a ceiling | 12 tasks under a request of 3, each opening a region that asks for 8: at most 3 leaves run at once | a pool per call runs more than 3 at once |
+| A nested region inherits | a region asking for 11 inside one of 3 sees 3 threads and runs on the calling thread | none |
+| The budget is split, remainder included | 7 threads over 3 tasks gives workers of 3, 2 and 2 | none |
+| Results are in index order | every thread request, including none | none |
+
+Results are unchanged: the gate in section 1 is run against the commit before this stage, and now
+also covers SIR at one and four threads and a scrambled Sobol' decision scan, the one decision
+strategy whose candidates run in parallel.
+
+### Wall time against the previous build
+
+<!-- generated:layer-timing:begin -->
+Baseline `503bc80b8b` against a dirty working tree on `503bc80b8b`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`.
+
+| Command | Outer axis | Threads requested | Outer loop before | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---|---:|---:|---:|---|
+| design-sampling, oral | 400 replicate fits per schedule | ambient | every core | 9.910 | 9.843 | 1.01x | identical |
+| design-sampling, oral | 400 replicate fits per schedule | 2 | the request | 39.445 | 39.867 | 0.99x | identical |
+| design-sampling, oral | 400 replicate fits per schedule | 4 | the request | 19.794 | 19.720 | 1.00x | identical |
+| design-sampling, oral | 400 replicate fits per schedule | 8 | the request | 11.487 | 11.691 | 0.98x | identical |
+| design-sampling, iv bolus | replicate fits | ambient | every core | 0.555 | 0.557 | 0.99x | identical |
+| design-sampling, iv bolus | replicate fits | 1 | the request | 0.397 | 0.403 | 0.99x | identical |
+| design-sampling, iv bolus | replicate fits | 4 | the request | 0.334 | 0.339 | 0.99x | identical |
+| sir | 200 candidate draws per stage | ambient | every core | 0.298 | 0.307 | 0.97x | identical |
+| sir | 200 candidate draws per stage | 1 | every core, request ignored | 0.398 | 2.338 | 0.17x | identical |
+| sir | 200 candidate draws per stage | 4 | every core, request ignored | 0.469 | 0.693 | 0.68x | identical |
+| sir | 200 candidate draws per stage | 8 | every core, request ignored | 0.522 | 0.398 | 1.31x | identical |
+| explore, Sobol' points | exploration points | ambient | every core | 0.026 | 0.026 | 0.98x | identical |
+| explore, Sobol' points | exploration points | 1 | the request | 0.046 | 0.049 | 0.94x | identical |
+| explore, Sobol' points | exploration points | 4 | the request | 0.032 | 0.021 | 1.52x | identical |
+| design, Sobol' scan | 128 decision candidates | ambient | every core | 0.043 | 0.041 | 1.05x | identical |
+| design, Sobol' scan | 128 decision candidates | 1 | every core, request ignored | 0.058 | 0.191 | 0.30x | identical |
+| design, Sobol' scan | 128 decision candidates | 4 | every core, request ignored | 0.067 | 0.069 | 0.98x | identical |
+| fit, 24 subjects | none: one fit | ambient | every core | 0.037 | 0.037 | 0.99x | identical |
+| fit, 24 subjects | none: one fit | 1 | the request | 0.088 | 0.082 | 1.08x | identical |
+| fit, 24 subjects | none: one fit | 4 | the request | 0.051 | 0.034 | 1.48x | identical |
+| fit, 24 subjects | none: one fit | 8 | the request | 0.052 | 0.033 | 1.58x | identical |
+| fit, 24 subjects, AGQ 5 nodes | none: one fit | ambient | every core | 0.079 | 0.080 | 0.99x | identical |
+| fit, 24 subjects, AGQ 5 nodes | none: one fit | 4 | the request | 0.124 | 0.096 | 1.29x | identical |
+| fit, 24 subjects, AGQ 5 nodes | none: one fit | 8 | the request | 0.108 | 0.073 | 1.47x | identical |
+| fit, 300 subjects | none: one fit | ambient | every core | 2.498 | 2.487 | 1.00x | identical |
+| fit, 300 subjects | none: one fit | 1 | the request | 19.379 | 19.350 | 1.00x | identical |
+| fit, 300 subjects | none: one fit | 4 | the request | 5.956 | 5.728 | 1.04x | identical |
+| fit, 300 subjects | none: one fit | 8 | the request | 3.347 | 3.215 | 1.04x | identical |
+| fit, 300 subjects | none: one fit | 14 | the request | 2.670 | 2.502 | 1.07x | identical |
+<!-- generated:layer-timing:end -->
+
+![Wall time before and after the execution layer](assets/execution_layer_timing.svg)
+
+How to read it:
+
+- **Small fits under a thread request are faster**, because the pool is built once instead of once
+  per evaluation. On 300 subjects the pools were already a small share of the work and the change
+  is within a few percent.
+- **Three rows are slower, and all three are a thread request being honoured for the first time**
+  (SIR at one and four threads, the decision scan at one). SIR's draw loop and the decision scan
+  ran on every core whatever `--threads` said; the request only sized the pools nested inside each
+  task. At `--threads 1` they are now serial, which is what was asked for. Their ambient rows,
+  where both builds use every core, are unchanged.
+- **`design-sampling` is unchanged**: section 5's fix already had this shape, and it now uses the
+  shared implementation.
+
+This table is wall time of whole commands on small fixtures. It does not measure pool builds per
+fit or parallel efficiency; those are the stage 1 gate's measurements and are taken once the
+remaining parallel iterators are behind the layer.
 
 ## Regenerating
 
 ```sh
 just execution-invariance <baseline-rev> --control   # the gate and its control
 just execution-baseline                              # timings, counters, attribution, memory
+just execution-layer-timing <baseline-rev>           # section 6: commands before and after stage 1
 just validation                                      # the shape census, checks, tables and plots
 ```

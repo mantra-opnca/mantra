@@ -1085,25 +1085,21 @@ pub fn explore_surface_with(
     } else {
         // Space-filling points are independent: every point starts from the anchor, so the value
         // of a point cannot depend on which worker ran it or what ran before. Results are collected
-        // by stable id.
-        use rayon::prelude::*;
-        let work = || -> Vec<PointRecord> {
-            planned
-                .par_iter()
-                .map(|plan| match checkpoint.get(&plan.point_id) {
+        // by stable id. Points are the outer axis (each is an objective evaluation or a profile
+        // optimization, parallel in its own right), so they run on independent workers.
+        mantra_exec::map_outer(
+            mantra_exec::Axis::Point,
+            options.threads.map(|n| n.max(1)),
+            planned.len(),
+            |index| {
+                let plan = &planned[index];
+                match checkpoint.get(&plan.point_id) {
                     Some(done) => (*done).clone(),
                     None => evaluate(plan, None).0,
-                })
-                .collect()
-        };
-        // Always a dedicated pool: the adjoint gradient and the Laplace objective are deep
-        // call chains that overflow a default 2 MiB worker stack in debug builds.
-        mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(options.threads.map_or(0, |n| n.max(1)))
-            .stack_size(64 << 20)
-            .build()
-            .map_err(|e| e.to_string())?
-            .install(work)
+                }
+            },
+        )
+        .map_err(|e| e.to_string())?
     };
 
     let failed = points

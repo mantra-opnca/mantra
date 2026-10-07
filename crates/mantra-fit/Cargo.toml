@@ -13,6 +13,7 @@ memory-benchmark = []
 [dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
+mantra-exec = { path = "../mantra-exec" }
 mantra-information = { path = "../mantra-information" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }

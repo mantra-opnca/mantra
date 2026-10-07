@@ -274,11 +274,9 @@ pub fn compute_output_traces(
         })
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
-        let pool = crate::telemetry::counted_pool_builder()
-            .num_threads(inputs.threads)
-            .build()
-            .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;
-        pool.install(|| population.subjects.par_iter().map(per_subject).collect())
+        mantra_exec::scope(Some(inputs.threads), || {
+            population.subjects.par_iter().map(per_subject).collect()
+        })?
     } else {
         population.subjects.iter().map(per_subject).collect()
     };
@@ -385,11 +383,9 @@ pub fn compute_output_trace_sensitivities(
         })
     };
     let evaluated: Vec<_> = if inputs.threads > 1 {
-        let pool = crate::telemetry::counted_pool_builder()
-            .num_threads(inputs.threads)
-            .build()
-            .map_err(|e| validation(format!("could not build the thread pool: {e}")))?;
-        pool.install(|| population.subjects.par_iter().map(per_subject).collect())
+        mantra_exec::scope(Some(inputs.threads), || {
+            population.subjects.par_iter().map(per_subject).collect()
+        })?
     } else {
         population.subjects.iter().map(per_subject).collect()
     };

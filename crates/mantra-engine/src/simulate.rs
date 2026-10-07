@@ -1165,17 +1165,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
                     .collect()
             };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(execute_simulation)
-        } else {
-            execute_simulation()
-        };
+        let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
 
         let mut records = Vec::new();
         let mut failures = Vec::new();
@@ -1207,17 +1197,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
                     .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(execute_simulation)?
-        } else {
-            execute_simulation()?
-        };
+        let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
 
         let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
         for record_group in results {
@@ -1423,17 +1403,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                     .collect()
             };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(execute_simulation)
-        } else {
-            execute_simulation()
-        };
+        let results = mantra_exec::scope(policy.num_threads, execute_simulation)?;
 
         let mut records = Vec::new();
         let mut failures = Vec::new();
@@ -1464,17 +1434,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(execute_simulation)?
-        } else {
-            execute_simulation()?
-        };
+        let results = mantra_exec::scope(policy.num_threads, execute_simulation)??;
 
         let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
         for record_group in results {

@@ -9113,17 +9113,7 @@ pub fn evaluate_population_with_predicted_seed(
             outcomes.into_iter().collect()
         };
 
-        let subjects = if let Some(threads) = policy.num_threads {
-            let pool = crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        };
+        let subjects = mantra_exec::scope(policy.num_threads, evaluate_all)??;
 
         let mut objective = 0.0;
         let mut unconverged = 0;
@@ -9164,17 +9154,7 @@ pub fn evaluate_population_with_predicted_seed(
             .collect()
     };
 
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = crate::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();

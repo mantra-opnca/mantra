@@ -29,6 +29,7 @@ Usage: execution_invariance.py ROOT BASELINE_REV [--expect PATTERN ...] [--filte
 Writes ROOT/validation/execution/reports/invariance.json (hashes only, no floats).
 """
 
+import json
 import re
 import shlex
 import subprocess
@@ -50,6 +51,8 @@ METRICS = "validation/derived_metrics/fixtures"
 TRACES = "validation/output_traces/fixtures"
 ERRORS = "validation/error-handling/fixtures"
 IDENT = "validation/identifiability_design/fixtures"
+GEOMETRIC = "validation/geometric_uncertainty"
+GATE_FIXTURES = "validation/execution/fixtures/"
 SIMPLE = [f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json"]
 ORAL = ["fixtures/one_compartment_oral.model.json", "fixtures/one_compartment_oral.events.json"]
 
@@ -73,6 +76,11 @@ EXTRA = {
     "design/band": ["design", f"{DECISION}/decision_oral.model.json",
                     f"{DECISION}/decision_oral.events.json",
                     f"{DECISION}/band_dp.decision-request.json", "--output", "{out}"],
+    # The only decision strategy whose candidates run in parallel: a scrambled Sobol' scan.
+    "design/sobol-scan": ["design", f"{DECISION}/decision_oral.model.json",
+                          f"{DECISION}/decision_oral.events.json",
+                          f"{GATE_FIXTURES}sobol_scan.decision-request.json",
+                          "--output", "{out}"],
     # The iv_bolus request, not the oral one: the oral search takes about a minute per run.
     "design-sampling/iv-bolus": ["design-sampling", f"{SAMPLING}/iv_bolus.model.json",
                                  f"{SAMPLING}/iv_bolus.events.json",
@@ -100,6 +108,12 @@ EXTRA = {
         "decode", "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
         "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json",
         "--output", "{out}"],
+    "sir/conventional": [
+        "sir", f"{GEOMETRIC}/fixtures/positive_initial.model.json",
+        f"{GEOMETRIC}/fixtures/population.events.json",
+        "--fit-result", f"{GEOMETRIC}/reports/positive_fit.json",
+        "--request", "validation/sir/fixtures/conventional.sir-request.json",
+        "--output", "{out}", "--uncertainty-output", "{out:uncertainty}"],
     "failures/evaluate-mixed": [
         "evaluate-population", f"{ERRORS}/oral_lognormal.model.json",
         f"{ERRORS}/mixed_population.events.json", "--capture-failures", "--output", "{out}"],
@@ -174,6 +188,9 @@ def cli_cases(root, mantra):
 
     cases = dict(harvest(root))
     for name, arguments in EXTRA.items():
+        # The gate's own fixtures are read from the working tree by both builds, so a case can be
+        # added against a baseline commit that predates its fixture.
+        arguments = [str(root / a) if a.startswith(GATE_FIXTURES) else a for a in arguments]
         if "--threads" in arguments or not supports(arguments[0]):
             cases[name] = arguments
             continue
@@ -210,7 +227,11 @@ def scrub(data):
 def control(args, root, worktree, baseline_target, baseline, tmp, cases):
     """Rebuilds the baseline with the reassociation patch and counts the cases that notice."""
     if not args.control:
-        return {}
+        # The control is a property of the gate, not of the commit under test: a routine run
+        # keeps the last recorded one (with the baseline it was run against) instead of erasing it.
+        previous = root / SUITE["report"]
+        kept = json.loads(previous.read_text()).get("control") if previous.exists() else None
+        return {"control": kept} if kept else {}
     patch = root / CONTROL_PATCH
     base.sh(["git", "apply", "--check", str(patch)], worktree)
     base.sh(["git", "apply", str(patch)], worktree)
@@ -232,6 +253,7 @@ def control(args, root, worktree, baseline_target, baseline, tmp, cases):
         "passed": bool(noticed),
         "control": {
             "patch": CONTROL_PATCH,
+            "baseline": base.sh(["git", "rev-parse", "HEAD"], worktree, capture=True),
             "cases": len(baseline),
             "differing": len(noticed),
             "by_group": {key: {"cases": total, "differing": changed}

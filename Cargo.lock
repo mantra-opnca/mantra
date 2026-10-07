@@ -1287,6 +1287,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-exec",
  "mantra-explore",
  "mantra-fit",
  "mantra-information",
@@ -1307,6 +1308,7 @@ dependencies = [
  "diffsol",
  "diffsol-la",
  "mantra-data",
+ "mantra-exec",
  "mantra-model",
  "mantra-reference",
  "mantra-types",
@@ -1321,18 +1323,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-exec"
+version = "0.1.0"
+dependencies = [
+ "mantra-types",
+ "rayon",
+]
+
+[[package]]
 name = "mantra-explore"
 version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-exec",
  "mantra-fit",
  "mantra-information",
  "mantra-model",
  "mantra-reference",
  "mantra-types",
  "nalgebra 0.33.3",
- "rayon",
  "schemars",
  "serde",
  "serde_json",
@@ -1346,6 +1356,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-exec",
  "mantra-geometry",
  "mantra-information",
  "mantra-manifolds",
@@ -1401,6 +1412,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-engine",
+ "mantra-exec",
  "mantra-manifolds",
  "mantra-model",
  "mantra-reference",

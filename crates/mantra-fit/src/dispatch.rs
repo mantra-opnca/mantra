@@ -4,7 +4,7 @@
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::Result;
 
 /// The fixed `JointSimultaneousConfig` knobs `OptimizerKind::JointSimultaneous` ships with
 /// (issue #21 round 6 decision, `validation/joint_simultaneous_step/README.md` §12): round 2's
@@ -138,15 +138,5 @@ pub fn fit_with_optimizer(
             fit
         })
     };
-    if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(run)
-    } else {
-        run()
-    }
+    mantra_exec::scope(policy.num_threads, run)?
 }

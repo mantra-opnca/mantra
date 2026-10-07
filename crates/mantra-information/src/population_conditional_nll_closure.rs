@@ -2040,17 +2040,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                     .collect()
             };
 
-        if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
+        mantra_exec::scope(policy.num_threads, evaluate_all)??
     } else {
         let evaluate_all = || -> Vec<(
             SubjectId,
@@ -2076,17 +2066,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                 .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
-        } else {
-            evaluate_all()
-        };
+        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
         let (successful, failed): (Vec<_>, Vec<_>) =
             results.into_iter().partition(|(_, r)| r.is_ok());
@@ -2317,17 +2297,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                     .collect()
         };
 
-        if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
+        mantra_exec::scope(policy.num_threads, evaluate_all)??
     } else {
         let evaluate_all = || -> Vec<(
             SubjectId,
@@ -2352,17 +2322,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                 .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
-        } else {
-            evaluate_all()
-        };
+        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
         let (successful, failed): (Vec<_>, Vec<_>) =
             results.into_iter().partition(|(_, r)| r.is_ok());
@@ -2539,17 +2499,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
             })
             .collect::<Vec<_>>()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     assemble_population_laplace_adjoint_gradient(
         model, population, &names, theta_dim, policy, results,
     )
@@ -2689,17 +2639,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
             })
             .collect::<Vec<_>>()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
     // Rayon's indexed `collect` preserves input order, so this is a plain partition by
     // population index, not a resort -- it reproduces exactly what calling the single-population

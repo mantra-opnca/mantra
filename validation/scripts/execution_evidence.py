@@ -11,6 +11,7 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_baseline.json         `just execution-baseline`
   execution_attribution.json      `just execution-baseline`
   execution_baseline_memory.json  `just execution-baseline`
+  execution_layer_timing.json     `just execution-layer-timing <rev>`
 
 Usage: execution_evidence.py [ROOT]
 """
@@ -23,6 +24,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_style as style  # noqa: E402
@@ -31,6 +33,17 @@ from render_parallel_readmes import replace_block, table  # noqa: E402
 MIB = 1024 * 1024
 MIN_SUBJECTS = 8  # a fixture needs this many subjects before its bucket shares mean anything
 NOT_MEASURED = "_Not measured yet: run `{recipe}`._"
+
+
+def use_style():
+    """The shared dashboard style, with element ids that do not change from run to run."""
+    style.use()
+    plt.rcParams["svg.hashsalt"] = "mantra-execution-evidence"
+
+
+def save(figure, path, tight=False):
+    """Writes an SVG that is byte-stable across runs: no creation date, salted ids."""
+    figure.savefig(path, metadata={"Date": None}, **({"bbox_inches": "tight"} if tight else {}))
 
 
 def load(reports, name):
@@ -70,7 +83,8 @@ def invariance_block(report):
     lines += [
         "",
         f"Reassociation control (`{control['patch']}`, the population objective summed over subjects "
-        f"in reverse order): **{control['differing']} of {control['cases']} cases differ** from the "
+        f"in reverse order, applied to baseline `{control['baseline'][:10]}`): "
+        f"**{control['differing']} of {control['cases']} cases differ** from the "
         "unpatched baseline. Groups in which none differ never reach the patched fold: they are "
         "covered by the gate but not by this particular control.",
         "",
@@ -136,7 +150,7 @@ def census_blocks(report, assets):
           pct(f["length"]["coverage"]["lanes_4"]["subject_share"]),
           f"{100.0 * f['sorted_packing']['lanes_4']['padding_per_record']:.1f}%"] for f in largest])
 
-    style.use()
+    use_style()
     figure, axis = plt.subplots(figsize=(9, 4.8))
     for level, colour in zip(("exact", "topology", "length"), style.SERIES):
         shares = sorted((f[level]["coverage"]["lanes_4"]["subject_share"] for f in sized), reverse=True)
@@ -148,7 +162,7 @@ def census_blocks(report, assets):
     axis.grid(True)
     axis.legend(title="Bucket level")
     figure.tight_layout()
-    figure.savefig(assets / "shape_census_coverage.svg")
+    save(figure, assets / "shape_census_coverage.svg")
     plt.close(figure)
     return {"census-summary": summary, "census-large": large}
 
@@ -182,7 +196,7 @@ def baseline_blocks(report, assets):
     }
 
     scaling_rows, counter_rows, overhead_rows = [], [], []
-    style.use()
+    use_style()
     figure, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharey=True)
     for cohort, colour in zip(report["cohorts"], style.SERIES):
         if not cohort["bitwise_identical_across_threads"]:
@@ -239,7 +253,7 @@ def baseline_blocks(report, assets):
     axes[0].set_ylabel("Speed-up over one thread")
     axes[1].legend()
     figure.tight_layout()
-    figure.savefig(assets / "baseline_scaling.svg")
+    save(figure, assets / "baseline_scaling.svg")
     plt.close(figure)
 
     blocks["baseline-scaling"] = table(
@@ -281,7 +295,7 @@ def attribution_block(report, assets):
     largest = {c: max({r["category"]: r["share"] for r in w["categories"]}.get(c, 0.0)
                       for w in report["workloads"]) for c in categories}
     shown = [c for c in categories if largest[c] >= 0.03]
-    style.use()
+    use_style()
     figure, axis = plt.subplots(figsize=(11, 0.9 * len(report["workloads"]) + 2.2))
     palette = style.SERIES + ["#facc15", "#4ade80", "#f87171", "#e2e8f0"]
     left = [0.0] * len(report["workloads"])
@@ -299,7 +313,7 @@ def attribution_block(report, assets):
     axis.set_title("Where single-thread time goes")
     axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=4, fontsize=8)
     figure.tight_layout()
-    figure.savefig(assets / "attribution.svg", bbox_inches="tight")
+    save(figure, assets / "attribution.svg", tight=True)
     plt.close(figure)
     return table(["Workload", "Samples"] + categories, ["---", "---:"] + ["---:"] * len(categories),
                  rows)
@@ -319,6 +333,65 @@ def memory_block(report):
           f"{c['closure']['peak_incremental_bytes'] / MIB:.1f}",
           f"{c['closure']['peak_incremental_bytes'] / c['subjects'] / 1024:.0f}"]
          for c in report["cohorts"]])
+
+
+# --- stage 1: the execution layer ---------------------------------------------------------------
+
+
+def layer_timing_block(report, assets):
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-layer-timing <rev>")
+    rows = report["rows"]
+    if not all(row["outputs_identical"] for row in rows):
+        fail("the execution-layer timing report holds a command whose output changed")
+    threads = lambda row: "ambient" if row["threads"] is None else str(row["threads"])
+    honoured = lambda row: row["threads"] is None or row["before_outer_width"] == "request"
+    body = table(
+        ["Command", "Outer axis", "Threads requested", "Outer loop before", "Before (s)",
+         "After (s)", "Before / after", "Output"],
+        ["---", "---", "---:", "---", "---:", "---:", "---:", "---"],
+        [[row["case"], row["outer_axis"], threads(row),
+          "every core" if row["threads"] is None
+          else ("the request" if honoured(row) else "every core, request ignored"),
+          f"{row['before_s']:.3f}", f"{row['after_s']:.3f}",
+          f"{row['before_s'] / row['after_s']:.2f}x", "identical"] for row in rows])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(10, 0.27 * len(rows) + 1.5))
+    labels = [f"{row['case']}, {threads(row)}" for row in rows]
+    ratios = [row["before_s"] / row["after_s"] for row in rows]
+    # Bars grow from the no-change line, so a bar's length is the change and its side the sign.
+    axis.barh(labels, [abs(ratio - 1.0) for ratio in ratios],
+              left=[min(ratio, 1.0) for ratio in ratios],
+              color=[style.TEAL if honoured(row) else style.ORANGE for row in rows])
+    axis.set_xlim(0.15, 2.2)
+    axis.axvline(1.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+    axis.set_xscale("log")
+    axis.set_xticks([0.2, 0.5, 1.0, 1.5, 2.0])
+    axis.set_xticklabels(["0.2x", "0.5x", "1x", "1.5x", "2x"])
+    axis.invert_yaxis()
+    axis.set_xlabel("Wall time before / after (right of the line is faster)")
+    axis.set_title("Execution layer: wall time against the previous build")
+    axis.legend(handles=[
+        Patch(color=style.TEAL, label="thread request honoured before and after"),
+        Patch(color=style.ORANGE,
+              label="outer loop ignored the request before (ran on every core)"),
+    ], loc="lower left", fontsize=8)
+    axis.grid(True, axis="x")
+    axis.minorticks_off()
+    figure.tight_layout()
+    save(figure, assets / "execution_layer_timing.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        f"Baseline `{report['baseline'][:10]}` against "
+        f"{'a dirty working tree on ' if report['working_tree_dirty'] else ''}"
+        f"`{report['head'][:10]}`, {report['logical_cores']} logical cores. Each cell is the "
+        "median wall time of the release CLI over the row's repetitions (raw samples in the "
+        "report); `ambient` is no `--threads`.",
+        "",
+        body,
+    ])
 
 
 def findings_block(census, baseline, attribution, memory):
@@ -411,6 +484,7 @@ def main():
     blocks["attribution"] = attribution_block(attribution, assets)
     blocks["memory"] = memory_block(memory)
     blocks["findings"] = findings_block(census, baseline, attribution, memory)
+    blocks["layer-timing"] = layer_timing_block(load(reports, "execution_layer_timing.json"), assets)
 
     readme = root / "validation/execution/README.md"
     text = readme.read_text()

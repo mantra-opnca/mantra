@@ -158,7 +158,6 @@ static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 // so the execution-layer and prepared-population work has a measured baseline to be compared with.
 // Flat counters, read by [`execution_snapshot`]; kept out of [`TelemetrySnapshot`] so the
 // `--solver-telemetry` document does not change shape.
-static POOL_BUILDS: AtomicU64 = AtomicU64::new(0);
 static COVARIATE_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
 static MIXTURE_CLASS_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
 static EVENT_STREAM_LOWERINGS: AtomicU64 = AtomicU64::new(0);
@@ -174,11 +173,13 @@ static LINE_SEARCH_TRIALS: AtomicU64 = AtomicU64::new(0);
 /// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
+    mantra_exec::set_counting(true);
 }
 
 /// Turns recording off without clearing the counters, so a snapshot can be taken afterwards.
 pub fn disable() {
     ENABLED.store(false, Ordering::Relaxed);
+    mantra_exec::set_counting(false);
 }
 
 /// Whether recording is currently on.
@@ -188,6 +189,7 @@ pub fn is_enabled() -> bool {
 
 /// Clears every counter. Does not change the enabled flag.
 pub fn reset() {
+    mantra_exec::reset_counters();
     for order in 0..ORDER_COUNT {
         for counter in [
             &SOLVES,
@@ -215,7 +217,6 @@ pub fn reset() {
     NATIVE_SENS_CLOSURE_CALLS.store(0, Ordering::Relaxed);
     DIRECTIONAL_JAC_CLOSURE_CALLS.store(0, Ordering::Relaxed);
     for counter in [
-        &POOL_BUILDS,
         &COVARIATE_PLAN_BINDS,
         &MIXTURE_CLASS_PLAN_BINDS,
         &EVENT_STREAM_LOWERINGS,
@@ -260,16 +261,6 @@ impl ConditionalOrder {
             ConditionalOrder::JointHigher => 4,
         }
     }
-}
-
-/// A `rayon::ThreadPoolBuilder`, counted when recording is on. Every per-call pool in the
-/// workspace is built through this so the number of pools one evaluation or fit builds is a
-/// measured quantity rather than an estimate.
-pub fn counted_pool_builder() -> rayon::ThreadPoolBuilder {
-    if is_enabled() {
-        POOL_BUILDS.fetch_add(1, Ordering::Relaxed);
-    }
-    rayon::ThreadPoolBuilder::new()
 }
 
 /// Records one whole-plan clone made to bind a subject's covariates.
@@ -342,8 +333,18 @@ pub fn record_line_search(end: LineSearchEnd) {
 /// A point-in-time read of the execution counters (issue #17).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ExecutionTelemetry {
-    /// Thread pools built.
+    /// Thread pools built (`mantra_exec`).
     pub pool_builds: u64,
+    /// Parallel regions that crossed from their caller's thread into a pool.
+    pub regions_entered: u64,
+    /// Parallel regions that ran in the pool of the region enclosing them.
+    pub regions_inherited: u64,
+    /// Regions that asked for a thread count on a pool the execution layer did not build, and so
+    /// did not get it. Zero unless an outer loop bypasses the execution layer.
+    pub thread_requests_not_honoured: u64,
+    /// Outer axes run on independent workers, and the workers they used.
+    pub outer_axes: u64,
+    pub outer_axis_workers: u64,
     /// Whole-plan clones made to bind a subject's covariates.
     pub covariate_plan_binds: u64,
     /// Plans bound to a mixture class.
@@ -373,8 +374,14 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
     let line_searches = load(&LINE_SEARCHES);
     let noise_steps = load(&LINE_SEARCH_NOISE_STEPS);
     let first = load(&LINE_SEARCH_FIRST_TRIAL_ACCEPTED);
+    let regions = mantra_exec::counters();
     ExecutionTelemetry {
-        pool_builds: load(&POOL_BUILDS),
+        pool_builds: regions.pool_builds,
+        regions_entered: regions.regions_entered,
+        regions_inherited: regions.regions_inherited,
+        thread_requests_not_honoured: regions.requests_not_honoured,
+        outer_axes: regions.outer_maps,
+        outer_axis_workers: regions.outer_workers,
         covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
         mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
         event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),

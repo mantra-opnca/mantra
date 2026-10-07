@@ -666,17 +666,7 @@ the default CentralFiniteDifference candidate instead"
             .map(|subject| (subject.subject.clone(), evaluate_one(subject)))
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     assemble_occasion_population_closure(
         model, population, &names, theta_dim, settings, policy, results,
     )
@@ -922,17 +912,7 @@ pub fn population_occasion_laplace_nll_closure_batched(
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
     let mut per_population: Vec<Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)>> =
         (0..populations.len()).map(|_| Vec::new()).collect();

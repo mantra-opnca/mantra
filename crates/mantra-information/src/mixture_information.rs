@@ -500,17 +500,7 @@ fn population_mixture_closure_cached(
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|error| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
     // Re-derives today's exact fail-fast contract (any subject's own error aborts the whole call)
     // from the per-subject `Result`s above -- kept as a separate step so the batched sibling below
     // can reduce each population's own subject results independently instead (issue #229).
@@ -964,17 +954,7 @@ fn population_mixture_closure_batched_cached(
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|error| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-            })?;
-        pool.install(evaluate_all)
-    } else {
-        evaluate_all()
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
     let mut per_population: Vec<Vec<(SubjectId, Result<SubjectMixtureClosure>)>> =
         (0..populations.len()).map(|_| Vec::new()).collect();
@@ -1371,17 +1351,7 @@ population_mixture-bearing plan"
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|error| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-            })?;
-        pool.install(evaluate_all)?
-    } else {
-        evaluate_all()?
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
 
     let parts: Vec<GradientOnlySubject<'_>> = results
         .iter()
@@ -1593,17 +1563,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|error| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-            })?;
-        pool.install(evaluate_all)?
-    } else {
-        evaluate_all()?
-    };
+    let results = mantra_exec::scope(policy.num_threads, evaluate_all)??;
 
     let parts: Vec<GradientOnlySubject<'_>> = results
         .iter()

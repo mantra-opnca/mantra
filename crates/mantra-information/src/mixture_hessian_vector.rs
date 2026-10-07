@@ -348,17 +348,7 @@ plan"
                 })
                 .collect()
         };
-        let subjects = if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|error| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-                })?;
-            pool.install(build_all)?
-        } else {
-            build_all()?
-        };
+        let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
 
         let (weight_block, weight_free_dim) =
             if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
@@ -511,17 +501,7 @@ impl MatrixFreeOperator for PopulationMixtureLaplaceHessianVectorOperator {
                 .map(|(_, operator)| operator.apply_joint(&w_closure))
                 .collect()
         };
-        let contributions: Vec<Vec<f64>> = if let Some(threads) = self.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|error| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-                })?;
-            pool.install(run)?
-        } else {
-            run()?
-        };
+        let contributions: Vec<Vec<f64>> = mantra_exec::scope(self.num_threads, run)??;
 
         let mut total_closure = vec![0.0; theta_dim];
         for contribution in &contributions {

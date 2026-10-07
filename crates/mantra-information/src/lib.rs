@@ -934,17 +934,7 @@ pub fn population_observed_hessian_decomposition(
                     })
                     .collect()
             };
-            if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(evaluate_all)?
-            } else {
-                evaluate_all()?
-            }
+            mantra_exec::scope(policy.num_threads, evaluate_all)??
         } else {
             let evaluate_all = || -> Vec<(
             SubjectId,
@@ -961,17 +951,7 @@ pub fn population_observed_hessian_decomposition(
                 })
                 .collect()
         };
-            let results = if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(evaluate_all)
-            } else {
-                evaluate_all()
-            };
+            let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
             let (successful, failed): (Vec<_>, Vec<_>) =
                 results.into_iter().partition(|(_, r)| r.is_ok());
             if successful.is_empty() {
@@ -1091,17 +1071,7 @@ pub fn subject_score_outer_product_decomposition(
                     })
                     .collect()
             };
-            if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(evaluate_all)?
-            } else {
-                evaluate_all()?
-            }
+            mantra_exec::scope(policy.num_threads, evaluate_all)??
         } else {
             let evaluate_all = || -> Vec<(
             SubjectId,
@@ -1118,17 +1088,7 @@ pub fn subject_score_outer_product_decomposition(
                 })
                 .collect()
         };
-            let results = if let Some(threads) = policy.num_threads {
-                let pool = mantra_engine::telemetry::counted_pool_builder()
-                    .num_threads(threads)
-                    .build()
-                    .map_err(|e| {
-                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                    })?;
-                pool.install(evaluate_all)
-            } else {
-                evaluate_all()
-            };
+            let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
             let (successful, failed): (Vec<_>, Vec<_>) =
                 results.into_iter().partition(|(_, r)| r.is_ok());
             if successful.is_empty() {
@@ -1548,17 +1508,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                     .collect()
             };
 
-        if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
+        mantra_exec::scope(policy.num_threads, evaluate_all)??
     } else {
         let evaluate_all = || -> Vec<(
             SubjectId,
@@ -1613,17 +1563,7 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
                 .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
-        } else {
-            evaluate_all()
-        };
+        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
         let (successful, failed): (Vec<_>, Vec<_>) =
             results.into_iter().partition(|(_, r)| r.is_ok());
@@ -1857,17 +1797,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                     .collect()
             };
 
-        if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
+        mantra_exec::scope(policy.num_threads, evaluate_all)??
     } else {
         let evaluate_all = || -> Vec<(
             SubjectId,
@@ -1927,17 +1857,7 @@ fn expected_information_residual_log_positive_decomposition_impl(
                 .collect()
         };
 
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = mantra_engine::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
-        } else {
-            evaluate_all()
-        };
+        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
 
         let (successful, failed): (Vec<_>, Vec<_>) =
             results.into_iter().partition(|(_, r)| r.is_ok());

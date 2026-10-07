@@ -788,19 +788,16 @@ mod tests {
             .unwrap()
             .estimated_carry_over_error_nats;
         let run = |threads: usize| {
-            crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .unwrap()
-                .install(|| {
-                    let result = evaluate_population_occasion_aware(
-                        &plan,
-                        &cohort,
-                        &budgeted(composed(), 0.25 * total),
-                    )
-                    .unwrap();
-                    (result.objective.unwrap(), result.budget_reruns)
-                })
+            mantra_exec::scope(Some(threads), || {
+                let result = evaluate_population_occasion_aware(
+                    &plan,
+                    &cohort,
+                    &budgeted(composed(), 0.25 * total),
+                )
+                .unwrap();
+                (result.objective.unwrap(), result.budget_reruns)
+            })
+            .unwrap()
         };
         let (one, one_reruns) = run(1);
         let (four, four_reruns) = run(4);
@@ -814,16 +811,13 @@ mod tests {
         let plan = oral_ka_iov_plan(0.3);
         let cohort = cohort();
         let run = |threads: usize| {
-            crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
-                .unwrap()
-                .install(|| {
-                    evaluate_population_occasion_aware(&plan, &cohort, &settings(composed()))
-                        .unwrap()
-                        .objective
-                        .unwrap()
-                })
+            mantra_exec::scope(Some(threads), || {
+                evaluate_population_occasion_aware(&plan, &cohort, &settings(composed()))
+                    .unwrap()
+                    .objective
+                    .unwrap()
+            })
+            .unwrap()
         };
         assert_eq!(run(1).to_bits(), run(4).to_bits());
     }
@@ -835,20 +829,17 @@ mod tests {
         let plan = oral_ka_iov_period_plan(0.3, 0.2);
         let cohort = cohort();
         let run = |threads: usize| {
-            crate::telemetry::counted_pool_builder()
-                .num_threads(threads)
-                .build()
+            mantra_exec::scope(Some(threads), || {
+                evaluate_population_occasion_aware(
+                    &plan,
+                    &cohort,
+                    &settings(OccasionPopulationTreatment::JointLaplace),
+                )
                 .unwrap()
-                .install(|| {
-                    evaluate_population_occasion_aware(
-                        &plan,
-                        &cohort,
-                        &settings(OccasionPopulationTreatment::JointLaplace),
-                    )
-                    .unwrap()
-                    .objective
-                    .unwrap()
-                })
+                .objective
+                .unwrap()
+            })
+            .unwrap()
         };
         assert_eq!(run(1).to_bits(), run(4).to_bits());
     }

@@ -786,17 +786,7 @@ fn run(
         Ok(result)
     };
     let execute = || -> Vec<Result<RealisationResult>> { tasks.par_iter().map(evaluate).collect() };
-    let outcomes = if let Some(threads) = policy.num_threads {
-        crate::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|error| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
-            })?
-            .install(execute)
-    } else {
-        execute()
-    };
+    let outcomes = mantra_exec::scope(policy.num_threads, execute)?;
 
     let mut results = Vec::new();
     let mut failures = Vec::new();

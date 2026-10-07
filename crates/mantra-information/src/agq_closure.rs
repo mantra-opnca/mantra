@@ -836,17 +836,7 @@ fn population_agq_nll_closure_cached(
             })
             .collect()
     };
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(run)
-    } else {
-        run()
-    };
+    let results = mantra_exec::scope(policy.num_threads, run)?;
 
     let total = results.len();
     let mut failures: Vec<(SubjectId, MantraError)> = Vec::new();

@@ -173,6 +173,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 ```text
 crates/
   mantra-types        shared primitive types, error types
+  mantra-exec         the execution layer (#17): the only crate that builds a thread pool. `scope`
+                       runs a parallel region under a thread request (a nested region inherits the
+                       enclosing pool); `map_outer` runs an outer axis of tasks that fan out in turn
+                       (replicates, draws, points, candidates) on independent workers. Thread
+                       counts are runtime policy and never change a result
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
@@ -203,7 +208,8 @@ validation/          checked-in machine-readable validation evidence, layered by
                       scientific invariant (see Testing philosophy below)
 ```
 
-Dependency direction is acyclic. `mantra-types` is the primitive base;
+Dependency direction is acyclic. `mantra-types` is the primitive base (`mantra-exec` sits directly
+on it and is used by every crate that runs work in parallel; `mantra-reference` never depends on it);
 `mantra-model`, `mantra-data`, and the algorithmically independent
 `mantra-reference` establish the scientific contracts; engine/manifold/
 information/fit/geometry/interop crates build on those layers; `mantra-api`

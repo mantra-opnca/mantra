@@ -746,20 +746,15 @@ its curvature."
             }
         }
         let candidates = if sequence.is_some() {
-            // Independent points, evaluated in parallel and collected by stable index. A dedicated
-            // pool keeps the deep evaluator call chains off the default worker stack.
-            use rayon::prelude::*;
-            mantra_engine::telemetry::counted_pool_builder()
-                .stack_size(64 << 20)
-                .build()
-                .map_err(|e| MantraError::Numerical(e.to_string()))?
-                .install(|| {
-                    assignments
-                        .into_par_iter()
-                        .enumerate()
-                        .map(|(index, assignment)| self.evaluate_candidate(index, assignment))
-                        .collect::<Vec<_>>()
-                })
+            // Independent points, collected by stable index. Candidates are the outer axis (each
+            // evaluates its criteria over a simulated population), so they run on independent
+            // workers within the requested thread count.
+            mantra_exec::map_outer(
+                mantra_exec::Axis::Candidate,
+                self.policy.num_threads,
+                assignments.len(),
+                |index| self.evaluate_candidate(index, assignments[index].clone()),
+            )?
         } else {
             assignments
                 .into_iter()

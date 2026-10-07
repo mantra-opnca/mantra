@@ -112,14 +112,9 @@ pub fn run_experimental_design(
     request: &ExperimentalDesignRequest,
     policy: &RuntimePolicy,
 ) -> Result<ExperimentalDesignReport> {
-    match policy.num_threads {
-        None => run_inner(package, template, request, policy),
-        Some(n) => mantra_engine::telemetry::counted_pool_builder()
-            .num_threads(n.max(1))
-            .build()
-            .map_err(|e| MantraError::Numerical(format!("thread pool: {e}")))?
-            .install(|| run_inner(package, template, request, policy)),
-    }
+    mantra_exec::scope(policy.num_threads.map(|n| n.max(1)), || {
+        run_inner(package, template, request, policy)
+    })?
 }
 
 fn run_inner(

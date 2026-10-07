@@ -42,7 +42,6 @@ use mantra_data::SegmentedPopulation;
 use mantra_manifolds::MetricTensor;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Result, Status};
-use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -1061,13 +1060,23 @@ pub fn estimate_sir_uncertainty(
                 stage.candidates,
                 dimension,
             );
-            let evaluated: Vec<Evaluated> = normals
-                .par_iter()
-                .enumerate()
-                .map(|(attempt, z)| {
-                    draw_and_evaluate(&field, &proposal, request, base_nll, attempt, z)
-                })
-                .collect();
+            // Candidate draws are the outer axis: each evaluates the population objective, a
+            // parallel region of its own, so they run on independent workers (see `mantra_exec`).
+            let evaluated: Vec<Evaluated> = mantra_exec::map_outer(
+                mantra_exec::Axis::Draw,
+                policy.num_threads,
+                normals.len(),
+                |attempt| {
+                    draw_and_evaluate(
+                        &field,
+                        &proposal,
+                        request,
+                        base_nll,
+                        attempt,
+                        &normals[attempt],
+                    )
+                },
+            )?;
             let SirFirstProposalPolicy::ScreenAndInflate {
                 maximum_attempts,
                 maximum_factor,

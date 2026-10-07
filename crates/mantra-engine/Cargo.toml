@@ -11,6 +11,7 @@ publish.workspace = true
 diffsol.workspace = true
 diffsol-la.workspace = true
 mantra-data = { path = "../mantra-data" }
+mantra-exec = { path = "../mantra-exec" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 nalgebra.workspace = true

@@ -136,6 +136,12 @@ agq-ferx:
 execution-invariance baseline *args:
     python3 validation/scripts/execution_invariance.py . {{baseline}} {{args}}
 
+# Issue #17 stage 1: wall time of the commands the execution layer rescheduled, this tree against the
+# build of a baseline revision, with their outputs compared. On demand (~10 min): needs an idle machine.
+execution-layer-timing baseline:
+    python3 validation/scripts/execution_layer_timing.py . {{baseline}}
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /
 # 10,000-subject cohorts; a sampled attribution of single-thread time; peak heap; then the README's tables
 # and plots. On demand (~15 min): the timing rows need an otherwise idle machine.

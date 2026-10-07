@@ -51,23 +51,38 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     assert_eq!(silent.conditional_nll_hessian_calls, 0);
     assert_eq!(silent.line_searches, 0);
 
-    // A requested thread count builds exactly one pool per population evaluation; the ambient
-    // pool builds none.
+    // A requested thread count is a region the caller enters. The caller keeps the pool it
+    // entered, so the uncounted evaluation above already built it and this one builds nothing;
+    // a different width builds one. The ambient pool is neither entered nor built.
     let with_pool = counted(|| {
         evaluate_population(&oral, &oral_population, &pooled).unwrap();
     });
-    assert_eq!(with_pool.pool_builds, 1);
+    assert_eq!((with_pool.pool_builds, with_pool.regions_entered), (0, 1));
+    let wider = counted(|| {
+        let wider = RuntimePolicy {
+            num_threads: Some(3),
+            ..RuntimePolicy::default()
+        };
+        evaluate_population(&oral, &oral_population, &wider).unwrap();
+        evaluate_population(&oral, &oral_population, &wider).unwrap();
+    });
+    assert_eq!((wider.pool_builds, wider.regions_entered), (1, 2));
     let ambient = counted(|| {
         evaluate_population(&oral, &oral_population, &RuntimePolicy::default()).unwrap();
     });
-    assert_eq!(ambient.pool_builds, 0);
+    assert_eq!((ambient.pool_builds, ambient.regions_entered), (0, 0));
+    for snapshot in [&with_pool, &wider, &ambient] {
+        assert_eq!(snapshot.thread_requests_not_honoured, 0);
+        assert_eq!(snapshot.outer_axes, 0);
+    }
 
     // The counts are a property of the evaluation, not of how it was scheduled.
-    let without_pools = telemetry::ExecutionTelemetry {
-        pool_builds: 0,
+    let without_regions = telemetry::ExecutionTelemetry {
+        regions_entered: 0,
+        regions_inherited: ambient.regions_inherited,
         ..with_pool.clone()
     };
-    assert_eq!(without_pools, ambient);
+    assert_eq!(without_regions, ambient);
 
     // Every conditional-mode search runs at least one Hessian-carrying iteration, and every
     // subject-level evaluation of the conditional objective lowers the subject's event stream
