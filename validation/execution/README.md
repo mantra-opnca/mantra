@@ -40,7 +40,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `f3cfc902f1`: **349 of 349 cases byte-identical**.
+Baseline `503bc80b8b` against a dirty working tree on `093440b642`: **349 of 349 cases byte-identical**.
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `7b3da8ae5e`): **153 of 345 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -338,7 +338,40 @@ still fails:
 | A failed leaf axis reports its lowest failing index | the first item fails after 40 ms, the upper half at once: item 0 is reported, eight times out of eight | a first-to-arrive collect reports an item of the upper half |
 | Tasks below the lowest failure all run | 200 tasks failing from index 150: indices 0 to 150 all ran | none |
 
-The same property is tested where it is used
+A leaf task is meant to open no parallel work: one that does is an outer task run as a leaf, and
+its thread then waits with its siblings queued behind it. The layer counts every region, leaf axis
+and outer axis opened from inside a leaf task (`regions_inside_leaf_tasks`; a unit test opens 24
+and reads 24 back). Instrumented to record each one, the whole workspace test suite produced
+none, so the rule holds for every path the tests reach, and the engine and fit tests below assert
+zero.
+
+What a fit, an outer axis of fits and an importance-sampling run ask of the layer
+(`crates/mantra-fit/tests/execution_layer.rs`; the counts are deterministic, and that test fails
+if they drift from this table):
+
+<!-- generated:layer-counters:begin -->
+48 subjects, `validation/geometric_uncertainty (positive_initial model, population events)`.
+
+| Quantity | one fit, 8 rtr iterations (2 threads requested) | six such fits as an outer axis (3 threads requested) | importance sampling, 24 candidate draws (3 threads requested) |
+|---|---:|---:|---:|
+| Pools built | 1 | 3 | 4 |
+| Regions entered from the caller's thread | 1 | 0 | 2 |
+| Regions that inherited the enclosing one | 29 | 180 | 24 |
+| Outer axes | 0 | 1 | 1 |
+| Outer-axis workers | 0 | 3 | 3 |
+| Leaf axes mapped | 36 | 216 | 26 |
+| Subject tasks | 1,728 | 10,368 | 1,248 |
+| Regions opened inside a leaf task | 0 | 0 | 0 |
+| Thread requests not honoured | 0 | 0 | 0 |
+<!-- generated:layer-counters:end -->
+
+One fit builds one pool and enters one region; every population evaluation, gradient and
+Hessian-vector product inside it inherits that region, where before the layer each built a pool
+of its own. Six fits as an outer axis on three workers build three pools, none per fit, and every
+one of those fits equals the fit run alone, per-iteration evaluation counts included. Those counts
+are kept per thread, so a fit started on top of another fit's stack would corrupt them.
+
+The error-order property is also tested where it is used
 (`an_uncaptured_failure_is_the_first_failing_subjects_at_every_thread_count`, `mantra-information`):
 a population whose first subject fails after 6,000 records and whose other sixteen fail at once
 reports the first subject at 1, 2 and 8 threads. With `try_map` swapped for a first-to-arrive
@@ -410,6 +443,7 @@ parallel efficiency; those are the stage 1 gate's measurements.
 ```sh
 just execution-invariance <baseline-rev> --control   # the gate and its control
 just execution-baseline                              # timings, counters, attribution, memory
+just execution-layer-counters                        # section 6: what a fit asks of the layer
 just execution-layer-timing <baseline-rev>           # section 6: commands before and after stage 1
 just validation                                      # the shape census, checks, tables and plots
 ```

@@ -131,6 +131,8 @@ impl From<Axis> for Axes {
 thread_local! {
     /// Set on every worker of a pool built here.
     static MANAGED: Cell<bool> = const { Cell::new(false) };
+    /// How many leaf tasks are on this thread's stack.
+    static LEAF_DEPTH: Cell<u32> = const { Cell::new(0) };
     /// The pool this thread last entered from outside, kept so the next region it enters at the
     /// same width costs a hand-off instead of a build. One slot: a caller alternating between
     /// widths rebuilds, which bounds the idle threads a long-lived caller can hold to one pool.
@@ -146,12 +148,14 @@ static REQUESTS_NOT_HONOURED: AtomicU64 = AtomicU64::new(0);
 static OUTER_MAPS: AtomicU64 = AtomicU64::new(0);
 static OUTER_WORKERS: AtomicU64 = AtomicU64::new(0);
 static LEAF_MAPS: AtomicU64 = AtomicU64::new(0);
+static REGIONS_INSIDE_LEAF_TASKS: AtomicU64 = AtomicU64::new(0);
 #[allow(clippy::declare_interior_mutable_const)]
 const ZERO: AtomicU64 = AtomicU64::new(0);
 static LEAF_TASKS: [AtomicU64; Axis::ALL.len()] = [ZERO; Axis::ALL.len()];
 
-const COUNTERS: [&AtomicU64; 8] = [
+const COUNTERS: [&AtomicU64; 9] = [
     &LEAF_MAPS,
+    &REGIONS_INSIDE_LEAF_TASKS,
     &POOL_BUILDS,
     &REGIONS_ENTERED,
     &REGIONS_INHERITED,
@@ -184,6 +188,10 @@ pub struct ExecutionCounters {
     /// Tasks those leaf axes ran, per axis, in [`Axis::ALL`] order. A product of axes counts its
     /// tasks once under each of its axes.
     pub leaf_tasks: [u64; Axis::ALL.len()],
+    /// Regions, leaf axes and outer axes opened from inside a leaf task. A leaf task is meant to
+    /// open none: one that does is an outer task run as a leaf, whose thread then waits with its
+    /// siblings queued behind it. Counted rather than refused, so the rule is measured.
+    pub regions_inside_leaf_tasks: u64,
 }
 
 impl ExecutionCounters {
@@ -215,12 +223,36 @@ pub fn counters() -> ExecutionCounters {
         outer_workers: load(&OUTER_WORKERS),
         leaf_maps: load(&LEAF_MAPS),
         leaf_tasks: std::array::from_fn(|axis| load(&LEAF_TASKS[axis])),
+        regions_inside_leaf_tasks: load(&REGIONS_INSIDE_LEAF_TASKS),
     }
 }
 
 fn count(counter: &AtomicU64, by: u64) {
     if COUNTING.load(Ordering::Relaxed) {
         counter.fetch_add(by, Ordering::Relaxed);
+    }
+}
+
+/// Marks the calling thread as running a leaf task until dropped.
+struct LeafTask;
+
+impl LeafTask {
+    fn enter() -> Self {
+        LEAF_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        LeafTask
+    }
+}
+
+impl Drop for LeafTask {
+    fn drop(&mut self) {
+        LEAF_DEPTH.with(|depth| depth.set(depth.get() - 1));
+    }
+}
+
+/// Counts a region, leaf axis or outer axis that a leaf task is opening.
+fn count_if_inside_leaf_task() {
+    if COUNTING.load(Ordering::Relaxed) && LEAF_DEPTH.with(Cell::get) > 0 {
+        REGIONS_INSIDE_LEAF_TASKS.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -269,6 +301,7 @@ fn entered_pool(threads: usize) -> Result<Arc<rayon::ThreadPool>> {
 ///
 /// The only error is a pool that could not be built.
 pub fn scope<R: Send>(threads: Option<usize>, work: impl FnOnce() -> R + Send) -> Result<R> {
+    count_if_inside_leaf_task();
     if on_pool_thread() {
         if in_region() {
             count(&REGIONS_INHERITED, 1);
@@ -317,6 +350,7 @@ pub fn map_outer<R: Send>(
     if count == 0 {
         return Ok(Vec::new());
     }
+    count_if_inside_leaf_task();
     let budget = thread_budget(threads);
     let workers = budget.min(count);
     self::count(&OUTER_MAPS, 1);
@@ -378,6 +412,7 @@ pub fn map_outer<R: Send>(
 }
 
 fn count_leaf(axes: Axes, tasks: usize) {
+    count_if_inside_leaf_task();
     if COUNTING.load(Ordering::Relaxed) {
         LEAF_MAPS.fetch_add(1, Ordering::Relaxed);
         for axis in axes.0 {
@@ -396,7 +431,13 @@ pub fn map<T: Sync, R: Send>(
     task: impl Fn(&T) -> R + Sync + Send,
 ) -> Vec<R> {
     count_leaf(axes.into(), items.len());
-    items.par_iter().map(task).collect()
+    items
+        .par_iter()
+        .map(|item| {
+            let _leaf = LeafTask::enter();
+            task(item)
+        })
+        .collect()
 }
 
 /// [`map`] over `0..count`.
@@ -406,7 +447,13 @@ pub fn map_indexed<R: Send>(
     task: impl Fn(usize) -> R + Sync + Send,
 ) -> Vec<R> {
     count_leaf(axes.into(), count);
-    (0..count).into_par_iter().map(task).collect()
+    (0..count)
+        .into_par_iter()
+        .map(|index| {
+            let _leaf = LeafTask::enter();
+            task(index)
+        })
+        .collect()
 }
 
 /// [`map`] for a fallible task: every value in order, or the error of the lowest failing index.
@@ -428,6 +475,7 @@ pub fn try_map<T: Sync, R: Send, E: Send>(
             if index > lowest_failure.load(Ordering::Relaxed) {
                 return None;
             }
+            let _leaf = LeafTask::enter();
             let outcome = task(item);
             if outcome.is_err() {
                 lowest_failure.fetch_min(index, Ordering::Relaxed);
@@ -750,6 +798,32 @@ mod tests {
         .unwrap();
         assert_eq!(reported, Err(150));
         assert!(ran[..=150].iter().all(|flag| flag.load(Ordering::Relaxed)));
+    }
+
+    /// A leaf task that opens a region, a leaf axis or an outer axis is counted, once per opening;
+    /// regions opened beside a leaf axis are not. No other test in this binary opens anything
+    /// from inside a leaf task, so the count is this test's alone.
+    #[test]
+    fn regions_opened_inside_leaf_tasks_are_counted() {
+        set_counting(true);
+        let before = counters().regions_inside_leaf_tasks;
+        scope(Some(2), || {
+            map_indexed(Axis::Subject, 8, |_| scope(Some(2), || ()).unwrap());
+            map_indexed(Axis::Subject, 8, |_| map(Axis::Node, &[1, 2, 3], |x| *x));
+            map_indexed(Axis::Subject, 8, |_| {
+                map_outer(Axis::Draw, None, 2, |index| index).unwrap()
+            });
+        })
+        .unwrap();
+        let nested = counters().regions_inside_leaf_tasks - before;
+        scope(Some(2), || {
+            scope(Some(2), || map(Axis::Subject, &[1, 2, 3], |x| *x))
+        })
+        .unwrap()
+        .unwrap();
+        let beside = counters().regions_inside_leaf_tasks - before - nested;
+        set_counting(false);
+        assert_eq!((nested, beside), (24, 0));
     }
 
     #[test]

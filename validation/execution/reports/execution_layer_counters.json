@@ -1,0 +1,53 @@
+{
+  "fixture": "validation/geometric_uncertainty (positive_initial model, population events)",
+  "issue": 17,
+  "rows": [
+    {
+      "counters": {
+        "leaf_axes": 36,
+        "outer_axes": 0,
+        "outer_axis_workers": 0,
+        "pool_builds": 1,
+        "regions_entered": 1,
+        "regions_inherited": 29,
+        "regions_inside_leaf_tasks": 0,
+        "subject_tasks": 1728,
+        "thread_requests_not_honoured": 0
+      },
+      "threads_requested": 2,
+      "workload": "one fit, 8 rtr iterations"
+    },
+    {
+      "counters": {
+        "leaf_axes": 216,
+        "outer_axes": 1,
+        "outer_axis_workers": 3,
+        "pool_builds": 3,
+        "regions_entered": 0,
+        "regions_inherited": 180,
+        "regions_inside_leaf_tasks": 0,
+        "subject_tasks": 10368,
+        "thread_requests_not_honoured": 0
+      },
+      "threads_requested": 3,
+      "workload": "six such fits as an outer axis"
+    },
+    {
+      "counters": {
+        "leaf_axes": 26,
+        "outer_axes": 1,
+        "outer_axis_workers": 3,
+        "pool_builds": 4,
+        "regions_entered": 2,
+        "regions_inherited": 24,
+        "regions_inside_leaf_tasks": 0,
+        "subject_tasks": 1248,
+        "thread_requests_not_honoured": 0
+      },
+      "threads_requested": 3,
+      "workload": "importance sampling, 24 candidate draws"
+    }
+  ],
+  "stage": 1,
+  "subjects": 48
+}

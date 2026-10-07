@@ -74,6 +74,7 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     for snapshot in [&with_pool, &wider, &ambient] {
         assert_eq!(snapshot.thread_requests_not_honoured, 0);
         assert_eq!(snapshot.outer_axes, 0);
+        assert_eq!(snapshot.regions_inside_leaf_tasks, 0);
     }
     // One population evaluation is one leaf axis over the subjects, however it was scheduled.
     assert_eq!(

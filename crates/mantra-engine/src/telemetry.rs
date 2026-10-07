@@ -349,6 +349,9 @@ pub struct ExecutionTelemetry {
     pub leaf_axes: u64,
     pub subject_tasks: u64,
     pub group_tasks: u64,
+    /// Regions and axes opened from inside a leaf task (`mantra_exec`): a leaf task should open
+    /// none.
+    pub regions_inside_leaf_tasks: u64,
     /// Whole-plan clones made to bind a subject's covariates.
     pub covariate_plan_binds: u64,
     /// Plans bound to a mixture class.
@@ -389,6 +392,7 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         leaf_axes: regions.leaf_maps,
         subject_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Subject),
         group_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Group),
+        regions_inside_leaf_tasks: regions.regions_inside_leaf_tasks,
         covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
         mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
         event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),

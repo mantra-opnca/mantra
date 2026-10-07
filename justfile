@@ -137,6 +137,12 @@ agq-ferx:
 execution-invariance baseline *args:
     python3 validation/scripts/execution_invariance.py . {{baseline}} {{args}}
 
+# Issue #17 stage 1: what a fit, an outer axis of fits and an importance-sampling run ask of the execution
+# layer. The counts are deterministic; `just check` fails if they drift from the committed report.
+execution-layer-counters:
+    MANTRA_WRITE_EVIDENCE=1 cargo test -q -p mantra-fit --test execution_layer
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 1: wall time of the commands the execution layer rescheduled, this tree against the
 # build of a baseline revision, with their outputs compared. On demand (~10 min): needs an idle machine.
 execution-layer-timing baseline:

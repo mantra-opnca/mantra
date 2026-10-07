@@ -11,6 +11,7 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_baseline.json         `just execution-baseline`
   execution_attribution.json      `just execution-baseline`
   execution_baseline_memory.json  `just execution-baseline`
+  execution_layer_counters.json   `just execution-layer-counters`
   execution_layer_timing.json     `just execution-layer-timing <rev>`
 
 Usage: execution_evidence.py [ROOT]
@@ -394,6 +395,32 @@ def layer_timing_block(report, assets):
     ])
 
 
+def layer_counters_block(report):
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-layer-counters")
+    names = [("Pools built", "pool_builds"),
+             ("Regions entered from the caller's thread", "regions_entered"),
+             ("Regions that inherited the enclosing one", "regions_inherited"),
+             ("Outer axes", "outer_axes"),
+             ("Outer-axis workers", "outer_axis_workers"),
+             ("Leaf axes mapped", "leaf_axes"),
+             ("Subject tasks", "subject_tasks"),
+             ("Regions opened inside a leaf task", "regions_inside_leaf_tasks"),
+             ("Thread requests not honoured", "thread_requests_not_honoured")]
+    rows = report["rows"]
+    for row in rows:
+        if row["counters"]["regions_inside_leaf_tasks"] or row["counters"]["thread_requests_not_honoured"]:
+            fail(f"`{row['workload']}` opened a region inside a leaf task or lost a thread request")
+    header = ["Quantity"] + [f"{row['workload']} ({row['threads_requested']} threads requested)"
+                             for row in rows]
+    return "\n".join([
+        f"{report['subjects']} subjects, `{report['fixture']}`.",
+        "",
+        table(header, ["---"] + ["---:"] * len(rows),
+              [[label] + [f"{row['counters'][key]:,}" for row in rows] for label, key in names]),
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -484,6 +511,7 @@ def main():
     blocks["attribution"] = attribution_block(attribution, assets)
     blocks["memory"] = memory_block(memory)
     blocks["findings"] = findings_block(census, baseline, attribution, memory)
+    blocks["layer-counters"] = layer_counters_block(load(reports, "execution_layer_counters.json"))
     blocks["layer-timing"] = layer_timing_block(load(reports, "execution_layer_timing.json"), assets)
 
     readme = root / "validation/execution/README.md"
