@@ -177,6 +177,14 @@ execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
+# Issue #17: peak heap of one evaluation and one closure before and after a run kept its subjects'
+# lowered streams, on the seeded 300 / 1,000 / 10,000-subject cohorts. Writes
+# validation/execution/reports/execution_prepared_population_memory.json. On demand (~10 min, two
+# release builds with the allocator instrumented); not a timing, so the machine need not be idle.
+execution-prepared-memory baseline:
+    python3 validation/scripts/execution_prepared_memory.py . {{baseline}}
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
 # Issue #17 stage 3: how often a fit of each family lowers a subject's event stream, as counted by the
 # mantra-fit test that holds each to once per subject. Writes
 # validation/execution/reports/execution_stream_lowerings.json. Quick (the test, ~1 min built).

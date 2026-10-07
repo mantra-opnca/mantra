@@ -16,12 +16,12 @@
   "checks": [
     {
       "test": "evaluation_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 592991,
+      "peak_incremental_bytes": 11659031,
       "passed": true
     },
     {
       "test": "closure_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 762488,
+      "peak_incremental_bytes": 11827820,
       "passed": true
     },
     {

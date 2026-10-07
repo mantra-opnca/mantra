@@ -1646,9 +1646,42 @@ How to read it:
 - **The gain is modest because the work removed was**: lowering was a few percent of a fit's
   samples when this was chosen (section 8). The reason to build it is the columns.
 
+### What it holds in memory
+
+Keeping the streams is memory traded for that time. A pass used to build one subject's stream,
+read it and drop it, so an evaluation's peak was a few subjects' worth; a run now holds every
+subject's stream until it ends.
+
+<!-- generated:prepared-population-memory:begin -->
+Peak live Rust heap above what was live when the operation began, one thread, at `6af003dc` (before) and with the streams kept (after).
+
+| Subjects | Records | Population in memory (MiB) | Evaluation peak before (MiB) | Evaluation peak after (MiB) | Held per record (bytes) | Closure peak before (MiB) | Closure peak after (MiB) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 56,394 | 24.6 | 0.6 | 11.2 | 198 | 83.3 | 83.3 |
+| 1,000 | 187,982 | 82.0 | 1.7 | 37.3 | 199 | 277.4 | 277.4 |
+| 10,000 | 1,880,016 | 820.0 | 16.5 | 373.0 | 199 | 2774.0 | 2774.0 |
+<!-- generated:prepared-population-memory:end -->
+
+How to read it:
+
+- **A run holds about 200 bytes per lowered record that it did not**, at every cohort size: 11 MiB
+  for 300 subjects and 373 MiB for 10,000, a little under half of what the population itself
+  occupies. A stream is a copy of the subject's records in the form the scalar kernels read, and
+  that form is the event document's own record, with its subject identifier and the widest
+  variant of the record kind in every row.
+- **The closure's peak with its report did not move.** That peak is the report (one entry per
+  source record), and it not moving says it is reached where the streams are no longer held;
+  where exactly was not traced. Without the report the closure's peak rises as the evaluation's
+  does (0.73 to 11.28 MiB on the 300-subject study of `validation/large_scale`).
+- **It is the length of the outermost region, not of the process.** The streams go when the fit,
+  the closure or the evaluation that opened the region returns.
+
 ### What this is not yet
 
 - **The columns have no kernel reading them.** That is the lane kernels of stage 3.
+- **The kept stream is the record form, not the columns.** The 200 bytes per record above are
+  what the scalar kernels' input costs to keep. The columns are numeric arrays and far smaller,
+  but a run that kept only them would need every kernel to read them.
 - **A field that is not a number is not a column**: a reset's compartments, an exclusion's
   reason, an aggregate record's summary statistics, a dose's tags. A reader that needs one reads
   the record the row came from.
@@ -1669,5 +1702,6 @@ just execution-step-timing <commit-before> <step>    # sections 7 and 8: fits be
 just execution-carrier-width                         # section 8: the two carriers by width
 just execution-added-code <commit-before>            # section 8: fits a step does not change
 just execution-stream-lowerings                      # section 9: stream lowerings per fit family
+just execution-prepared-memory <commit-before>       # section 9: peak heap with the streams kept
 just validation                                      # the shape census, checks, tables and plots
 ```

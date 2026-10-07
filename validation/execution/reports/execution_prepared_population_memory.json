@@ -1,0 +1,122 @@
+{
+ "issue": 17,
+ "description": "Peak incremental Rust heap of one single-thread evaluation and closure, before and after a run kept its subjects' lowered streams.",
+ "baseline": "6af003dcd30801289424543d91ea5d3a1349a7d3",
+ "head": "b7b76f1b3672775a56192b373e9e41b9f4af6f39",
+ "cohorts": [
+  {
+   "subjects": 300,
+   "records": 56394,
+   "population": {
+    "baseline_live_bytes": 51493,
+    "metric": "rust_global_allocator_live_bytes",
+    "peak_incremental_bytes": 25829152,
+    "peak_live_bytes": 25880645
+   },
+   "before": {
+    "evaluation": {
+     "baseline_live_bytes": 14764801,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 596743,
+     "peak_live_bytes": 15361544
+    },
+    "closure": {
+     "baseline_live_bytes": 14777998,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 87374364,
+     "peak_live_bytes": 102152362
+    }
+   },
+   "after": {
+    "evaluation": {
+     "baseline_live_bytes": 14764759,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 11774427,
+     "peak_live_bytes": 26539186
+    },
+    "closure": {
+     "baseline_live_bytes": 14777956,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 87374364,
+     "peak_live_bytes": 102152320
+    }
+   }
+  },
+  {
+   "subjects": 1000,
+   "records": 187982,
+   "population": {
+    "baseline_live_bytes": 160136,
+    "metric": "rust_global_allocator_live_bytes",
+    "peak_incremental_bytes": 86011592,
+    "peak_live_bytes": 86171728
+   },
+   "before": {
+    "evaluation": {
+     "baseline_live_bytes": 49202724,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 1786338,
+     "peak_live_bytes": 50989062
+    },
+    "closure": {
+     "baseline_live_bytes": 49203450,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 290869904,
+     "peak_live_bytes": 340073354
+    }
+   },
+   "after": {
+    "evaluation": {
+     "baseline_live_bytes": 49202682,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 39131446,
+     "peak_live_bytes": 88334128
+    },
+    "closure": {
+     "baseline_live_bytes": 49203408,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 290869904,
+     "peak_live_bytes": 340073312
+    }
+   }
+  },
+  {
+   "subjects": 10000,
+   "records": 1880016,
+   "population": {
+    "baseline_live_bytes": 162988,
+    "metric": "rust_global_allocator_live_bytes",
+    "peak_incremental_bytes": 859786272,
+    "peak_live_bytes": 859949260
+   },
+   "before": {
+    "evaluation": {
+     "baseline_live_bytes": 490583916,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 17272828,
+     "peak_live_bytes": 507856744
+    },
+    "closure": {
+     "baseline_live_bytes": 490584642,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 2908724154,
+     "peak_live_bytes": 3399308796
+    }
+   },
+   "after": {
+    "evaluation": {
+     "baseline_live_bytes": 490583874,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 391099068,
+     "peak_live_bytes": 881682942
+    },
+    "closure": {
+     "baseline_live_bytes": 490584600,
+     "metric": "rust_global_allocator_live_bytes",
+     "peak_incremental_bytes": 2908724154,
+     "peak_live_bytes": 3399308754
+    }
+   }
+  }
+ ]
+}

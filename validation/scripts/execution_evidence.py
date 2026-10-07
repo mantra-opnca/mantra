@@ -44,6 +44,9 @@ validation/execution/assets/. A report that has not been produced yet renders as
   execution_prepared_population_timing.json  `just execution-step-timing <rev>
                                        prepared_population` (against the commit before a run
                                        kept its subjects' streams)
+  execution_prepared_population_memory.json  `just execution-prepared-memory <rev>` (peak heap
+                                       of an evaluation and a closure against the commit before
+                                       a run kept its subjects' streams)
   execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
                                        change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
@@ -762,6 +765,36 @@ def stream_lowerings_block(report):
           else "not counted"] for row in rows])
 
 
+def prepared_memory_block(report):
+    """Peak heap of an evaluation and a closure before and after a run kept its streams."""
+    if report is None:
+        return NOT_MEASURED.format(recipe="just execution-prepared-memory <commit-before>")
+    rows = []
+    for cohort in report["cohorts"]:
+        peak = {side: {op: cohort[side][op]["peak_incremental_bytes"]
+                       for op in ("evaluation", "closure")} for side in ("before", "after")}
+        held = peak["after"]["evaluation"] - peak["before"]["evaluation"]
+        if held <= 0:
+            fail(f"the {cohort['subjects']}-subject evaluation holds no more than before: the "
+                 "streams are not being kept, or the measurement is not of them")
+        rows.append([f"{cohort['subjects']:,}", f"{cohort['records']:,}",
+                     f"{cohort['population']['peak_incremental_bytes'] / MIB:.1f}",
+                     f"{peak['before']['evaluation'] / MIB:.1f}",
+                     f"{peak['after']['evaluation'] / MIB:.1f}",
+                     f"{held / cohort['records']:.0f}",
+                     f"{peak['before']['closure'] / MIB:.1f}",
+                     f"{peak['after']['closure'] / MIB:.1f}"])
+    return "\n".join([
+        f"Peak live Rust heap above what was live when the operation began, one thread, at "
+        f"`{report['baseline'][:8]}` (before) and with the streams kept (after).",
+        "",
+        table(["Subjects", "Records", "Population in memory (MiB)", "Evaluation peak before (MiB)",
+               "Evaluation peak after (MiB)", "Held per record (bytes)",
+               "Closure peak before (MiB)", "Closure peak after (MiB)"],
+              ["---:"] * 8, rows),
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -903,6 +936,8 @@ def main():
         figure_name="execution_prepared_population_timing.svg",
         title="A population prepared once per run: wall time against the commit before",
         recipe="just execution-step-timing <rev> prepared_population")
+    blocks["prepared-population-memory"] = prepared_memory_block(
+        load(reports, "execution_prepared_population_memory.json"))
     blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
     blocks["occasion-carrier-timing"] = prepared_timing_block(
         load(reports, "execution_occasion_carrier_timing.json"), assets,
