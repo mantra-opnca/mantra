@@ -44,7 +44,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use crate::occasion_population_closure::add_spd_prior_block;
-use crate::perturbed_plans::PerturbedPlans;
+use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
 use crate::population_conditional_nll_closure::OmegaPrecomputedDerivatives;
 use crate::zero_matrix;
 
@@ -283,10 +283,13 @@ fn group_chain_laplace_closure(
         }
     }
 
-    theta_plans.coordinates()?;
     let mut logdet_gradient = vec![0.0; theta_dim];
-    for c in 0..theta_dim {
-        let raw_logdet = |perturbed: &ExecutableModelPlan| -> Result<f64> {
+    half_logdet_central_differences(
+        theta_plans,
+        logdet_step,
+        0..theta_dim,
+        &mut logdet_gradient,
+        |perturbed, _, _| {
             let result = group_chain_joint_mode_search(
                 perturbed,
                 unit,
@@ -299,13 +302,8 @@ fn group_chain_laplace_closure(
             )?;
             Ok(2.0 * (result.laplace_nll - result.conditional_nll)
                 + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
-        };
-        // Each side's plan is asked for just before that side is evaluated.
-        logdet_gradient[c] = 0.5
-            * (raw_logdet(theta_plans.plus(c, logdet_step)?)?
-                - raw_logdet(theta_plans.minus(c, logdet_step)?)?)
-            / (2.0 * logdet_step);
-    }
+        },
+    )?;
 
     Ok(GroupChainLaplaceClosure {
         root_label: unit.root_label.clone(),

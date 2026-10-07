@@ -55,11 +55,10 @@ use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePoli
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
-use crate::perturbed_plans::PerturbedPlans;
+use crate::perturbed_plans::{half_logdet_central_differences, PerturbedPlans};
 use crate::population_conditional_nll_closure::{
-    all_subjects_failed_error, theta_parameter_names, OmegaPrecomputedDerivatives,
-    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
-    SubjectGradientContribution,
+    theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
 };
 use crate::{
     add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
@@ -516,45 +515,44 @@ period-level block"
         }
     }
 
+    // The log-determinant at a perturbed plan with the mode re-solved there, warm-started from
+    // the base mode.
+    let resolved_logdet = |perturbed: &ExecutableModelPlan| -> Result<f64> {
+        let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
+            perturbed,
+            subject,
+            schedule,
+            period_schedule,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+            policy.generic_ode_solver,
+            Some(&mode),
+        )?;
+        Ok(logdet_of(&detailed))
+    };
     let logdet_gradient = match settings.logdet_gradient {
         LogdetGradientCandidate::Excluded => vec![0.0; theta_dim],
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
-            theta_plans.coordinates()?;
             let mut logdet_gradient = vec![0.0; theta_dim];
-            for c in 0..theta_dim {
-                let logdet_at = |perturbed: &ExecutableModelPlan| -> Result<f64> {
-                    let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
-                        perturbed,
-                        subject,
-                        schedule,
-                        period_schedule,
-                        policy.eta_tolerance,
-                        policy.eta_max_iterations,
-                        policy.generic_ode_solver,
-                        Some(&mode),
-                    )?;
-                    Ok(logdet_of(&detailed))
-                };
-                // Each side's plan is asked for just before that side is evaluated.
-                logdet_gradient[c] = 0.5
-                    * (logdet_at(theta_plans.plus(c, step)?)?
-                        - logdet_at(theta_plans.minus(c, step)?)?)
-                    / (2.0 * step);
-            }
+            half_logdet_central_differences(
+                theta_plans,
+                step,
+                0..theta_dim,
+                &mut logdet_gradient,
+                |perturbed, _, _| resolved_logdet(perturbed),
+            )?;
             logdet_gradient
         }
         LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => {
-            theta_plans.coordinates()?;
             let mut logdet_gradient = vec![0.0; theta_dim];
-            for c in 0..theta_dim {
-                // Total derivative along (e_c, S_c): the perturbed model's latent point is the
-                // base mode moved along the IFT sensitivity, never re-solved.
-                let logdet_at = |sign: f64| -> Result<f64> {
-                    let perturbed = if sign > 0.0 {
-                        theta_plans.plus(c, step)?
-                    } else {
-                        theta_plans.minus(c, step)?
-                    };
+            // Total derivative along (e_c, S_c): the perturbed model's latent point is the base
+            // mode moved along the IFT sensitivity, never re-solved.
+            half_logdet_central_differences(
+                theta_plans,
+                step,
+                0..theta_dim,
+                &mut logdet_gradient,
+                |perturbed, c, sign| {
                     let latent: Vec<f64> = (0..n_x)
                         .map(|kx| mode[kx] + sign * step * latent_theta_sensitivity[kx][c])
                         .collect();
@@ -566,9 +564,8 @@ period-level block"
                         &latent,
                         policy.generic_ode_solver,
                     )
-                };
-                logdet_gradient[c] = 0.5 * (logdet_at(1.0)? - logdet_at(-1.0)?) / (2.0 * step);
-            }
+                },
+            )?;
             logdet_gradient
         }
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
@@ -604,26 +601,13 @@ period-level block"
             // columns don't scale with K, so a plain re-solve is not the cost problem this
             // candidate targets.
             if p + s < theta_dim {
-                theta_plans.coordinates()?;
-                for c in (p + s)..theta_dim {
-                    let logdet_at = |perturbed: &ExecutableModelPlan| -> Result<f64> {
-                        let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
-                            perturbed,
-                            subject,
-                            schedule,
-                            period_schedule,
-                            policy.eta_tolerance,
-                            policy.eta_max_iterations,
-                            policy.generic_ode_solver,
-                            Some(&mode),
-                        )?;
-                        Ok(logdet_of(&detailed))
-                    };
-                    logdet_gradient[c] = 0.5
-                        * (logdet_at(theta_plans.plus(c, fallback_step)?)?
-                            - logdet_at(theta_plans.minus(c, fallback_step)?)?)
-                        / (2.0 * fallback_step);
-                }
+                half_logdet_central_differences(
+                    theta_plans,
+                    fallback_step,
+                    (p + s)..theta_dim,
+                    &mut logdet_gradient,
+                    |perturbed, _, _| resolved_logdet(perturbed),
+                )?;
             }
             logdet_gradient
         }
@@ -739,26 +723,15 @@ fn assemble_occasion_population_closure(
     policy: &RuntimePolicy,
     results: Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)>,
 ) -> Result<OccasionPopulationClosure> {
-    let mut failed_subjects = Vec::new();
-    let mut failures = Vec::new();
-    let mut subjects = Vec::with_capacity(results.len());
-    for (subject, result) in results {
-        match result {
-            Ok(closure) => subjects.push(closure),
-            Err(error) if policy.capture_subject_failures => {
-                failed_subjects.push(subject.clone());
-                failures.push((subject, error));
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    if subjects.is_empty() {
-        return Err(all_subjects_failed_error(
-            "occasion-aware population closure",
-            population.subjects.len(),
-            failures,
-        ));
-    }
+    let (accepted, failed_subjects) = crate::subject_axis::settle(
+        results,
+        policy,
+        "occasion-aware population closure",
+        population.subjects.len(),
+        |_, error| error,
+    )?;
+    let subjects: Vec<SubjectOccasionLaplaceClosure> =
+        accepted.into_iter().map(|(_, closure)| closure).collect();
 
     let mut objective = 0.0;
     let mut gradient_values = vec![0.0; theta_dim];

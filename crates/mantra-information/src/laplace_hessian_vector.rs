@@ -82,7 +82,6 @@ use mantra_model::{
 use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::omega_cell_fold::OmegaCellFold;
-use crate::population_conditional_nll_closure::all_subjects_failed_error;
 use crate::third_order_jet_memo::{shared_third_order_jet, ThirdOrderJetMemo};
 use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
 
@@ -766,68 +765,26 @@ impl PopulationLaplaceHessianVectorOperator {
         // of) per-subject operators deep-cloning the full model plan independently (issue #159) —
         // `model` is the same candidate plan for every subject in this call.
         let model_shared = Arc::new(model.clone());
-        let (subjects, failed_subjects) = if !policy.capture_subject_failures {
-            let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
-                mantra_exec::try_map(
-                    mantra_exec::Axis::Subject,
-                    &population.subjects,
-                    |subject| {
-                        let operator =
-                            SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
-                                model,
-                                Arc::clone(&model_shared),
-                                subject,
-                                policy,
-                                &precomputed,
-                                cache,
-                                jets,
-                            )?;
-                        Ok((subject.subject.clone(), operator))
-                    },
+        let (built, failed_subjects) = crate::subject_axis::map_subjects(
+            population,
+            policy,
+            "matrix-free Hessian-vector operator construction",
+            |subject| {
+                SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
+                    model,
+                    Arc::clone(&model_shared),
+                    subject,
+                    policy,
+                    &precomputed,
+                    cache,
+                    jets,
                 )
-            };
-            let subjects = mantra_exec::scope(policy.num_threads, build_all)??;
-            (subjects, Vec::new())
-        } else {
-            let attempt_all =
-                || -> Vec<(SubjectId, Result<SubjectLaplaceHessianVectorOperator>)> {
-                    mantra_exec::map(
-                        mantra_exec::Axis::Subject,
-                        &population.subjects,
-                        |subject| {
-                            let id = subject.subject.clone();
-                            let result =
-                                SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
-                                    model,
-                                    Arc::clone(&model_shared),
-                                    subject,
-                                    policy,
-                                    &precomputed,
-                                    cache,
-                                    jets,
-                                );
-                            (id, result)
-                        },
-                    )
-                };
-            let attempted = mantra_exec::scope(policy.num_threads, attempt_all)?;
-            let (ok, failed): (Vec<_>, Vec<_>) =
-                attempted.into_iter().partition(|(_, r)| r.is_ok());
-            if ok.is_empty() {
-                let failures = failed
-                    .into_iter()
-                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                    .collect();
-                return Err(all_subjects_failed_error(
-                    "matrix-free Hessian-vector operator construction",
-                    population.subjects.len(),
-                    failures,
-                ));
-            }
-            let failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-            let subjects = ok.into_iter().map(|(id, r)| (id, r.unwrap())).collect();
-            (subjects, failed_subjects)
-        };
+            },
+        )?;
+        let subjects = built
+            .into_iter()
+            .map(|(subject, operator)| (subject.subject.clone(), operator))
+            .collect();
         Ok(Self {
             scope,
             p: outer_model.fixed_parameter_ids.len(),

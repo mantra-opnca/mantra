@@ -2023,59 +2023,19 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
 
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_closures: Vec<(
-        mantra_data::SubjectEvents,
-        SubjectImplicitFunctionTheoremClosure,
-    )> = if !policy.capture_subject_failures {
-        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure)>> {
-                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                        let closure = subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
-                        Ok((subject.clone(), closure))
-                    })
-            };
-
-        mantra_exec::scope(policy.num_threads, evaluate_all)??
-    } else {
-        let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<
-                (mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure),
-                MantraError,
-            >,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = subject_implicit_function_theorem_closure_with_precomputed(
-                        model,
-                        subject,
-                        policy,
-                        &omega_precomputed,
-                    )
-                    .map(|closure| (subject.clone(), closure));
-                    (id, result)
-                })
-        };
-
-        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-
-        let (successful, failed): (Vec<_>, Vec<_>) =
-            results.into_iter().partition(|(_, r)| r.is_ok());
-
-        if successful.is_empty() {
-            let failures = failed
-                .into_iter()
-                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                .collect();
-            return Err(all_subjects_failed_error(
-                "implicit-function-theorem closure",
-                population.subjects.len(),
-                failures,
-            ));
-        }
-        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
-    };
+    let (subject_closures, failed_subjects) = crate::subject_axis::map_subjects(
+        population,
+        policy,
+        "implicit-function-theorem closure",
+        |subject| {
+            subject_implicit_function_theorem_closure_with_precomputed(
+                model,
+                subject,
+                policy,
+                &omega_precomputed,
+            )
+        },
+    )?;
 
     for (subject, closure) in &subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
@@ -2260,8 +2220,6 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    use mantra_types::MantraError;
-
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
     type SubjectClosureWithRecords = (
@@ -2269,76 +2227,32 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         SubjectLaplaceImplicitFunctionTheoremClosure,
         Vec<crate::RecordInformationContribution>,
     );
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_closures: Vec<SubjectClosureWithRecords> = if !policy.capture_subject_failures {
-        let evaluate_all = || -> Result<Vec<SubjectClosureWithRecords>> {
-            mantra_exec::try_map(
-                mantra_exec::Axis::Subject,
-                &population.subjects,
-                |subject| {
-                    let closure =
-                        subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
-                            model,
-                            subject,
-                            policy,
-                            &omega_precomputed,
-                            cache,
-                        )?;
-                    let records = subject_only_record_contributions(
-                            subject,
-                            theta_dim,
-                            "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-                        );
-                    Ok((subject.subject.clone(), closure, records))
-                },
-            )
-        };
-
-        mantra_exec::scope(policy.num_threads, evaluate_all)??
-    } else {
-        let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<SubjectClosureWithRecords, MantraError>,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)
-                        .map(|closure| {
-                            let records = subject_only_record_contributions(
-                                subject,
-                                theta_dim,
-                                "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-                            );
-                            (subject.subject.clone(), closure, records)
-                        });
-                    (id, result)
-                })
-        };
-
-        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-
-        let (successful, failed): (Vec<_>, Vec<_>) =
-            results.into_iter().partition(|(_, r)| r.is_ok());
-
-        if successful.is_empty() {
-            let failures = failed
-                .into_iter()
-                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                .collect();
-            return Err(all_subjects_failed_error(
-                "implicit-function-theorem closure",
-                population.subjects.len(),
-                failures,
-            ));
-        }
-        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
-    };
+    let (subject_closures, failed_subjects) = crate::subject_axis::map_subjects(
+        population,
+        policy,
+        "implicit-function-theorem closure",
+        |subject| -> Result<SubjectClosureWithRecords> {
+            let closure =
+                subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+                    model,
+                    subject,
+                    policy,
+                    &omega_precomputed,
+                    cache,
+                )?;
+            let records = subject_only_record_contributions(
+                subject,
+                theta_dim,
+                "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+            );
+            Ok((subject.subject.clone(), closure, records))
+        },
+    )?;
 
     let mut sensitivities = std::collections::BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
-    for (subject, closure, records) in subject_closures {
+    for (_, (subject, closure, records)) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
@@ -2510,26 +2424,15 @@ fn assemble_population_laplace_adjoint_gradient(
     policy: &RuntimePolicy,
     results: Vec<(SubjectId, Result<SubjectLaplaceAdjointGradient>)>,
 ) -> Result<PopulationLaplaceAdjointGradient> {
-    let mut accepted = Vec::new();
-    let mut failed_subjects = Vec::new();
-    let mut failures = Vec::new();
-    for (subject_id, result) in results {
-        match result {
-            Ok(value) => accepted.push(value),
-            Err(error) if policy.capture_subject_failures => {
-                failed_subjects.push(subject_id.clone());
-                failures.push((subject_id, error));
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    if accepted.is_empty() {
-        return Err(all_subjects_failed_error(
-            "implicit-adjoint gradient evaluation",
-            population.subjects.len(),
-            failures,
-        ));
-    }
+    let (accepted, failed_subjects) = crate::subject_axis::settle(
+        results,
+        policy,
+        "implicit-adjoint gradient evaluation",
+        population.subjects.len(),
+        |_, error| error,
+    )?;
+    let accepted: Vec<SubjectLaplaceAdjointGradient> =
+        accepted.into_iter().map(|(_, value)| value).collect();
 
     let mut values = vec![0.0; theta_dim];
     let mut stop_values = vec![0.0; theta_dim];

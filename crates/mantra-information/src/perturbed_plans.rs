@@ -103,6 +103,64 @@ impl<'a> PerturbedPlans<'a> {
     }
 }
 
+/// The derivative of each record's reciprocal Fisher weight (its working residual variance) with
+/// respect to each residual coordinate, by a central difference over shared perturbed plans: for
+/// coordinate `b`, the `rows` x `rows` diagonal matrix whose entry for a record is
+/// `(1 / w_plus - 1 / w_minus) / (2 step)`, with `w` that record's Fisher weight on the plan at
+/// `b` plus or minus `step`.
+///
+/// Every expected-information path differences the residual block this way (subject-level,
+/// occasion, group, group-chain and group-and-occasion). They differ only in how a record's
+/// residual is resolved on a plan, which is what `weight` supplies: the Fisher weight of record
+/// `row` on the given plan. A coordinate's two plans are asked for before its rows are visited,
+/// plus first, and each row evaluates plus before minus.
+pub(crate) fn reciprocal_weight_derivatives(
+    perturbed: &PerturbedPlans<'_>,
+    step: f64,
+    coordinates: usize,
+    rows: usize,
+    weight: impl Fn(&ExecutableModelPlan, usize) -> Result<f64>,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    let mut derivatives = Vec::with_capacity(coordinates);
+    for b in 0..coordinates {
+        let plus = perturbed.plus(b, step)?;
+        let minus = perturbed.minus(b, step)?;
+        let mut derivative = vec![vec![0.0; rows]; rows];
+        for (row, cells) in derivative.iter_mut().enumerate() {
+            let r_plus = 1.0 / weight(plus, row)?;
+            let r_minus = 1.0 / weight(minus, row)?;
+            cells[row] = (r_plus - r_minus) / (2.0 * step);
+        }
+        derivatives.push(derivative);
+    }
+    Ok(derivatives)
+}
+
+/// Half the central difference of a log-determinant in each of `coordinates`, over shared
+/// perturbed plans: `gradient[c] = 0.5 * (logdet_plus - logdet_minus) / (2 step)`.
+///
+/// Every joint-Laplace closure (occasion, group, group-chain, group-and-occasion) differences its
+/// log-determinant term this way. They differ only in how the log-determinant is evaluated on a
+/// perturbed plan, which is what `logdet_at` supplies: it is given the plan, the coordinate and
+/// the side (`1.0` or `-1.0`). The coordinates are read first; then, for each coordinate, the
+/// plus plan is asked for and evaluated before the minus plan is asked for.
+pub(crate) fn half_logdet_central_differences(
+    theta_plans: &PerturbedPlans<'_>,
+    step: f64,
+    coordinates: std::ops::Range<usize>,
+    gradient: &mut [f64],
+    logdet_at: impl Fn(&ExecutableModelPlan, usize, f64) -> Result<f64>,
+) -> Result<()> {
+    theta_plans.coordinates()?;
+    for c in coordinates {
+        gradient[c] = 0.5
+            * (logdet_at(theta_plans.plus(c, step)?, c, 1.0)?
+                - logdet_at(theta_plans.minus(c, step)?, c, -1.0)?)
+            / (2.0 * step);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,5 +278,163 @@ mod tests {
         );
         let error = perturbed.plus(0, 1.0e-4).unwrap_err().to_string();
         assert!(error.contains("built for step 0.001"), "{error}");
+    }
+
+    /// The shared derivative is the central difference of each record's reciprocal weight in each
+    /// coordinate: zero off the diagonal, and the analytic derivative of a weight chosen so that
+    /// every coordinate and every record has a different one.
+    #[test]
+    fn reciprocal_weight_derivatives_difference_each_record_in_each_coordinate() {
+        let plan = plan();
+        let coordinates = plan.free_residual_log_coordinates();
+        assert_eq!(coordinates.len(), 2);
+        let step = 1.0e-4;
+        // 1 / weight = (row + 1) exp(c0) + exp(2 c1), read from the plan it is asked on.
+        let weight = |plan: &ExecutableModelPlan, row: usize| -> Result<f64> {
+            let c = plan.free_residual_log_coordinates();
+            Ok(1.0 / ((row + 1) as f64 * c[0].exp() + (2.0 * c[1]).exp()))
+        };
+        let perturbed = PerturbedPlans::new(
+            step,
+            || Ok(coordinates.clone()),
+            |at| plan.with_free_residual_log_coordinates(at),
+        );
+        let derivatives =
+            reciprocal_weight_derivatives(&perturbed, step, coordinates.len(), 3, weight).unwrap();
+        assert_eq!(derivatives.len(), 2);
+        for (b, derivative) in derivatives.iter().enumerate() {
+            assert_eq!(derivative.len(), 3);
+            for (row, cells) in derivative.iter().enumerate() {
+                for (col, &cell) in cells.iter().enumerate() {
+                    if col != row {
+                        assert_eq!(cell, 0.0);
+                    }
+                }
+                let analytic = if b == 0 {
+                    (row + 1) as f64 * coordinates[0].exp()
+                } else {
+                    2.0 * (2.0 * coordinates[1]).exp()
+                };
+                assert!(
+                    (cells[row] / analytic - 1.0).abs() < 1.0e-7,
+                    "coordinate {b}, record {row}: {} against {analytic}",
+                    cells[row]
+                );
+            }
+        }
+    }
+
+    /// On the real Fisher weight it equals, bit for bit, differencing plans built for that one
+    /// record: what each information path did for every subject before the plans were shared.
+    #[test]
+    fn reciprocal_weight_derivatives_equal_plans_built_for_one_record() {
+        let plan = plan();
+        let coordinates = plan.free_residual_log_coordinates();
+        let eta = vec![0.0; plan.eta_dimension()];
+        let predictions = [0.5, 2.0, 7.5];
+        let step = 1.0e-4;
+        let weight = |plan: &ExecutableModelPlan, row: usize| -> Result<f64> {
+            Ok(crate::fisher_weight(
+                &plan.resolved_endpoint_residual(0, &eta, &[])?,
+                predictions[row],
+                None,
+                None,
+            ))
+        };
+        let perturbed = PerturbedPlans::new(
+            step,
+            || Ok(coordinates.clone()),
+            |at| plan.with_free_residual_log_coordinates(at),
+        );
+        let derivatives = reciprocal_weight_derivatives(
+            &perturbed,
+            step,
+            coordinates.len(),
+            predictions.len(),
+            weight,
+        )
+        .unwrap();
+        for (b, derivative) in derivatives.iter().enumerate() {
+            for (row, cells) in derivative.iter().enumerate() {
+                let at = |sign: f64| {
+                    let mut point = coordinates.clone();
+                    point[b] += sign * step;
+                    weight(
+                        &plan.with_free_residual_log_coordinates(&point).unwrap(),
+                        row,
+                    )
+                    .unwrap()
+                };
+                let alone = (1.0 / at(1.0) - 1.0 / at(-1.0)) / (2.0 * step);
+                assert_ne!(alone, 0.0);
+                assert_eq!(cells[row].to_bits(), alone.to_bits());
+            }
+        }
+    }
+
+    /// The shared log-determinant difference writes half the central difference into exactly the
+    /// coordinates asked for, tells the evaluator which coordinate and side it is on, and asks
+    /// for each coordinate's plus side before its minus side.
+    #[test]
+    fn half_logdet_central_differences_cover_the_asked_coordinates_plus_before_minus() {
+        let plan = plan();
+        let coordinates = plan.free_residual_log_coordinates();
+        assert_eq!(coordinates.len(), 2);
+        let step = 1.0e-4;
+        let perturbed = PerturbedPlans::new(
+            step,
+            || Ok(coordinates.clone()),
+            |at| plan.with_free_residual_log_coordinates(at),
+        );
+        let asked = std::sync::Mutex::new(Vec::new());
+        // logdet = exp(c0) + 3 exp(2 c1), read from the plan it is asked on.
+        let logdet_at = |plan: &ExecutableModelPlan, c: usize, side: f64| -> Result<f64> {
+            let at = plan.free_residual_log_coordinates();
+            // The plan is the one at coordinate `c` moved to the stated side, and no other.
+            for (k, value) in at.iter().enumerate() {
+                let moved = if k == c { side * step } else { 0.0 };
+                assert_eq!(value.to_bits(), (coordinates[k] + moved).to_bits());
+            }
+            asked.lock().unwrap().push((c, side));
+            Ok(at[0].exp() + 3.0 * (2.0 * at[1]).exp())
+        };
+
+        let mut gradient = vec![f64::NAN; 2];
+        half_logdet_central_differences(&perturbed, step, 0..2, &mut gradient, logdet_at).unwrap();
+        let analytic = [
+            0.5 * coordinates[0].exp(),
+            0.5 * 6.0 * (2.0 * coordinates[1]).exp(),
+        ];
+        for c in 0..2 {
+            assert!(
+                (gradient[c] / analytic[c] - 1.0).abs() < 1.0e-7,
+                "coordinate {c}: {} against {}",
+                gradient[c],
+                analytic[c]
+            );
+        }
+        assert_eq!(
+            *asked.lock().unwrap(),
+            vec![(0, 1.0), (0, -1.0), (1, 1.0), (1, -1.0)]
+        );
+
+        // A sub-range leaves the other coordinates as they were.
+        let mut partial = vec![7.0; 2];
+        half_logdet_central_differences(&perturbed, step, 1..2, &mut partial, logdet_at).unwrap();
+        assert_eq!(partial[0], 7.0);
+        assert_eq!(partial[1].to_bits(), gradient[1].to_bits());
+
+        // A failing evaluation stops at once with its own error.
+        let mut failed = vec![0.0; 2];
+        let error =
+            half_logdet_central_differences(&perturbed, step, 0..2, &mut failed, |_, c, side| {
+                if (c, side) == (1, 1.0) {
+                    Err(MantraError::Numerical("no log-determinant".into()))
+                } else {
+                    Ok(1.0)
+                }
+            })
+            .unwrap_err();
+        assert_eq!(error.to_string(), "numerical failure: no log-determinant");
     }
 }

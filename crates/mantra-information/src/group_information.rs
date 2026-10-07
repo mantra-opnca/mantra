@@ -609,37 +609,28 @@ pub fn group_expected_information_blocks_cached(
                 }
                 derivatives.push(derivative);
             }
-            for b in 0..residual_dim {
-                let model_plus = perturbed.plus(b, step)?;
-                let model_minus = perturbed.minus(b, step)?;
-                let mut derivative = vec![vec![0.0; n]; n];
-                for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                    let endpoint = linearization.included_endpoints[row];
-                    let lag = linearization.included_lags[row];
-                    let summary = linearization.included_summaries[row].as_ref();
+            derivatives.extend(crate::perturbed_plans::reciprocal_weight_derivatives(
+                &perturbed,
+                step,
+                residual_dim,
+                n,
+                |plan, row| {
                     // Issue #81 axis 3 phase 9c: resolved at this record's own member eta and the
                     // group's shared kappa, mirroring the covariance diagonal's identical fix above.
                     let member_base = r + linearization.member_of_row[row] * model.eta_dimension();
                     let member_eta = &mode[member_base..member_base + model.eta_dimension()];
-                    let group = &mode[..r];
-                    let r_plus = 1.0
-                        / fisher_weight(
-                            &model_plus.resolved_endpoint_residual(endpoint, member_eta, group)?,
-                            prediction,
-                            lag,
-                            summary,
-                        );
-                    let r_minus = 1.0
-                        / fisher_weight(
-                            &model_minus.resolved_endpoint_residual(endpoint, member_eta, group)?,
-                            prediction,
-                            lag,
-                            summary,
-                        );
-                    derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-                }
-                derivatives.push(derivative);
-            }
+                    Ok(fisher_weight(
+                        &plan.resolved_endpoint_residual(
+                            linearization.included_endpoints[row],
+                            member_eta,
+                            &mode[..r],
+                        )?,
+                        linearization.included_predictions[row],
+                        linearization.included_lags[row],
+                        linearization.included_summaries[row].as_ref(),
+                    ))
+                },
+            )?);
             let (group_values, damping) = variance_component_information_contribution(
                 &linearization.covariance,
                 &derivatives,

@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `0115132af2`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against `b6c0bca7e0`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -581,6 +581,45 @@ the plans and the errors it would have produced itself, in the same order.
 The compilation and scan cells of the table above are the same fits before and after that
 change. The bindings are identical in both, as they must be: the fits compute the same thing. One recompilation costs about 50 microseconds on the models of the first three rows
 (measured once by hand, not regenerated).
+
+### One function for each repeated shape
+
+The loops that held the repeated work were themselves copies of one another. Sharing only the
+perturbed plans would have left those copies in place, each a separate site for any later change
+to how the subject axis or a difference is executed. They are now one function each, which is
+where a lane or device implementation of that operation attaches:
+
+- **The subject axis under the failure policy** (`mantra-information/src/subject_axis.rs`).
+  `map_subjects` runs a per-subject task over a population under the thread request and returns
+  the successful subjects in population order and the ids of the failed ones: without capture the
+  first failing subject in population order aborts the call, with capture a failure is left out
+  and named, and every subject failing is an error naming the stage. `settle` applies the same
+  policy to results that were dispatched elsewhere (several populations in one region). Ten
+  population-level functions carried their own copy of this, with the subject's task written out
+  once per policy branch: the observed Hessian, the score outer product, the Omega and residual
+  expected information, the two implicit-function-theorem closures, the Hessian-vector operator
+  construction, the adjoint gradient, the occasion closure and the adaptive Gauss-Hermite closure.
+  Three of them (the observed Hessian, the score outer product and the conditional closure) also
+  copied each subject's whole event list into its result on every call; a result now refers to
+  its subject.
+- **The residual block's reciprocal-weight derivative**
+  (`perturbed_plans::reciprocal_weight_derivatives`): six copies, in the subject-level, occasion,
+  group, group-chain and group-and-occasion information. What differs between them, how a
+  record's residual is resolved on a plan, is the one argument.
+- **Half the central difference of a log-determinant**
+  (`perturbed_plans::half_logdet_central_differences`): six sites in the four joint-Laplace
+  closures; how the log-determinant is evaluated on a perturbed plan is the one argument.
+
+Not consolidated yet: the conditional-mode evaluation paths of `mantra-engine` keep their own
+subject loops (they return structured failure records, not errors), and about 38 call sites
+across the kernels each lower a subject's event stream and build their own scheduler.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| Successes come back with their own subject in population order under either policy and any thread count; a failure aborts with the first in population order however the failures are timed, or is left out and named; every subject failing under capture is an error naming the stage | `mantra-information`: `subject_axis` unit tests | the failing subjects are timed so that the last in population order fails first: a first-to-arrive report names the wrong subject |
+| Results dispatched elsewhere settle under the same policy with the caller's abort error; nothing accepted is an error | `mantra-information`: `subject_axis` unit tests | none: the cases are the policy |
+| The reciprocal-weight derivative is zero off the diagonal and the analytic derivative of a weight chosen to differ by coordinate and record; on the real Fisher weight it equals, bit for bit, plans built for one record | `mantra-information`: `perturbed_plans` unit tests | the per-record rebuild is the code each path had |
+| The log-determinant difference fills exactly the coordinates asked for, passes the coordinate and side, and evaluates plus before minus | `mantra-information`: `perturbed_plans` unit tests | the evaluator checks the plan it is handed against the coordinate and side it is told |
 
 ### Single-thread time, stage 0 against now
 

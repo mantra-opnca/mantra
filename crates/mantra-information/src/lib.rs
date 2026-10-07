@@ -9,11 +9,11 @@ pub use agq_closure::{
 };
 mod omega_cell_fold;
 mod perturbed_plans;
+mod subject_axis;
 mod third_order_jet_memo;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
 
 mod population_conditional_nll_closure;
-use population_conditional_nll_closure::all_subjects_failed_error;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_adjoint_gradient,
@@ -921,49 +921,10 @@ pub fn population_observed_hessian_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> =
-        if !policy.capture_subject_failures {
-            let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
-                mantra_exec::try_map(
-                    mantra_exec::Axis::Subject,
-                    &population.subjects,
-                    |subject| {
-                        let h = subject_laplace_hessian(model, subject, policy, step)?;
-                        Ok((subject.clone(), h))
-                    },
-                )
-            };
-            mantra_exec::scope(policy.num_threads, evaluate_all)??
-        } else {
-            let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<(mantra_data::SubjectEvents, Vec<Vec<f64>>), MantraError>,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = subject_laplace_hessian(model, subject, policy, step)
-                        .map(|h| (subject.clone(), h));
-                    (id, result)
-                })
-        };
-            let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-            let (successful, failed): (Vec<_>, Vec<_>) =
-                results.into_iter().partition(|(_, r)| r.is_ok());
-            if successful.is_empty() {
-                let failures = failed
-                    .into_iter()
-                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                    .collect();
-                return Err(all_subjects_failed_error(
-                    "observed Hessian",
-                    population.subjects.len(),
-                    failures,
-                ));
-            }
-            failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-            successful.into_iter().map(|(_, r)| r.unwrap()).collect()
-        };
+    let (subject_results, failed_subjects) =
+        subject_axis::map_subjects(population, policy, "observed Hessian", |subject| {
+            subject_laplace_hessian(model, subject, policy, step)
+        })?;
 
     for (subject, subject_values) in &subject_results {
         add_matrix(&mut values, subject_values);
@@ -1054,50 +1015,10 @@ pub fn subject_score_outer_product_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> =
-        if !policy.capture_subject_failures {
-            let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
-                mantra_exec::try_map(
-                    mantra_exec::Axis::Subject,
-                    &population.subjects,
-                    |subject| {
-                        let score = subject_laplace_score(model, subject, policy, step)?;
-                        Ok((subject.clone(), score))
-                    },
-                )
-            };
-            mantra_exec::scope(policy.num_threads, evaluate_all)??
-        } else {
-            let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<(mantra_data::SubjectEvents, Vec<f64>), MantraError>,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = subject_laplace_score(model, subject, policy, step)
-                        .map(|score| (subject.clone(), score));
-                    (id, result)
-                })
-        };
-            let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-            let (successful, failed): (Vec<_>, Vec<_>) =
-                results.into_iter().partition(|(_, r)| r.is_ok());
-            if successful.is_empty() {
-                let failures = failed
-                    .into_iter()
-                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                    .collect();
-                return Err(all_subjects_failed_error(
-                    "score outer product",
-                    population.subjects.len(),
-                    failures,
-                ));
-            }
-            failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-            let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
-            successful
-        };
+    let (subject_scores, failed_subjects) =
+        subject_axis::map_subjects(population, policy, "score outer product", |subject| {
+            subject_laplace_score(model, subject, policy, step)
+        })?;
 
     for (subject, score) in &subject_scores {
         let mut subject_values = zero_matrix(p);
@@ -1452,124 +1373,54 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
         omega_derivatives.push(model.expand_omega_derivative_like(&derivative));
     }
     let mut values = zero_matrix(dimension);
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_results: Vec<(
-        SubjectInformationContribution,
-        Vec<RecordInformationContribution>,
-    )> = if !policy.capture_subject_failures {
-        let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
-                        let m = linearization.jacobian.len();
-                        let mut derivatives = Vec::with_capacity(dimension);
-                        for domega in &omega_derivatives {
-                            let mut derivative = vec![vec![0.0; m]; m];
-                            for r in 0..m {
-                                for c in 0..m {
-                                    let mut value = 0.0;
-                                    for k in 0..q {
-                                        for l in 0..q {
-                                            value += linearization.jacobian[r][k]
-                                                * domega[k][l]
-                                                * linearization.jacobian[c][l];
-                                        }
-                                    }
-                                    derivative[r][c] = value;
-                                }
+    let (subject_results, failed_subjects) = subject_axis::map_subjects(
+        population,
+        policy,
+        "Omega expected information",
+        |subject| {
+            let linearization =
+                subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
+            let m = linearization.jacobian.len();
+            let mut derivatives = Vec::with_capacity(dimension);
+            for domega in &omega_derivatives {
+                let mut derivative = vec![vec![0.0; m]; m];
+                for r in 0..m {
+                    for c in 0..m {
+                        let mut value = 0.0;
+                        for k in 0..q {
+                            for l in 0..q {
+                                value += linearization.jacobian[r][k]
+                                    * domega[k][l]
+                                    * linearization.jacobian[c][l];
                             }
-                            derivatives.push(derivative);
                         }
-                        let (subject_values, damping) =
-                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                        let contrib = SubjectInformationContribution {
-                            subject: subject.subject.clone(),
-                            values: subject_values,
-                            damping,
-                        };
-                        let recs = subject_only_record_contributions(
-                            subject,
-                            dimension,
-                            "Omega expected-information decomposition stops at subject granularity; record-level \
-                             attribution is not defined for a linearized-covariance trace quantity",
-                        );
-                        Ok((contrib, recs))
-                    })
+                        derivative[r][c] = value;
+                    }
+                }
+                derivatives.push(derivative);
+            }
+            let (subject_values, damping) = variance_component_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+            )?;
+            let contrib = SubjectInformationContribution {
+                subject: subject.subject.clone(),
+                values: subject_values,
+                damping,
             };
-
-        mantra_exec::scope(policy.num_threads, evaluate_all)??
-    } else {
-        let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<
-                (SubjectInformationContribution, Vec<RecordInformationContribution>),
-                MantraError,
-            >,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = (|| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
-                        let m = linearization.jacobian.len();
-                        let mut derivatives = Vec::with_capacity(dimension);
-                        for domega in &omega_derivatives {
-                            let mut derivative = vec![vec![0.0; m]; m];
-                            for r in 0..m {
-                                for c in 0..m {
-                                    let mut value = 0.0;
-                                    for k in 0..q {
-                                        for l in 0..q {
-                                            value += linearization.jacobian[r][k]
-                                                * domega[k][l]
-                                                * linearization.jacobian[c][l];
-                                        }
-                                    }
-                                    derivative[r][c] = value;
-                                }
-                            }
-                            derivatives.push(derivative);
-                        }
-                        let (subject_values, damping) =
-                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                        let contrib = SubjectInformationContribution {
-                            subject: subject.subject.clone(),
-                            values: subject_values,
-                            damping,
-                        };
-                        let recs = subject_only_record_contributions(
+            let recs = subject_only_record_contributions(
                             subject,
                             dimension,
                             "Omega expected-information decomposition stops at subject granularity; record-level \
                              attribution is not defined for a linearized-covariance trace quantity",
                         );
-                        Ok((contrib, recs))
-                    })();
-                    (id, result)
-                })
-        };
-
-        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-
-        let (successful, failed): (Vec<_>, Vec<_>) =
-            results.into_iter().partition(|(_, r)| r.is_ok());
-        if successful.is_empty() {
-            let failures = failed
-                .into_iter()
-                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                .collect();
-            return Err(all_subjects_failed_error(
-                "Omega expected information",
-                population.subjects.len(),
-                failures,
-            ));
-        }
-        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-        let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
-        successful
-    };
+            Ok((contrib, recs))
+        },
+    )?;
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for (subject_contrib, recs) in subject_results {
+    for (_, (subject_contrib, recs)) in subject_results {
         add_matrix(&mut values, &subject_contrib.values);
         subject_contributions.push(subject_contrib);
         record_contributions.extend(recs);
@@ -1732,127 +1583,62 @@ fn expected_information_residual_log_positive_decomposition_impl(
     );
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
-    let mut failed_subjects: Vec<SubjectId> = Vec::new();
-    let subject_results: Vec<(
+    // One subject's contribution, the same whichever way a failure is then treated.
+    let subject_contribution = |subject: &SubjectEvents| -> Result<(
         SubjectInformationContribution,
         Vec<RecordInformationContribution>,
-    )> = if !policy.capture_subject_failures {
-        let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-                mantra_exec::try_map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
-                        let m = linearization.included_predictions.len();
-                        let mut derivatives = Vec::with_capacity(dimension);
-                        for b in 0..dimension {
-                            let model_plus = perturbed.plus(b, step)?;
-                            let model_minus = perturbed.minus(b, step)?;
-                            let mut derivative = vec![vec![0.0; m]; m];
-                            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                                // Only the endpoint that owns coordinate `b` changes; every other
-                                // record's plus/minus weights are identical, so its entry is 0.
-                                let endpoint = linearization.included_endpoints[row];
-                                let lag = linearization.included_lags[row];
-                                let summary = linearization.included_summaries[row].as_ref();
-                                // Issue #81 axis 3 phase 6: resolved at this subject's own
-                                // linearization `eta` (a no-op when no binding is declared), so a
-                                // Subject-level binding's own `SIGMA_PROP * exp(eta)`-style scale
-                                // is what gets perturbed, not the unbound base scale.
-                                let r_plus = 1.0 / fisher_weight(&model_plus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
-                                let r_minus = 1.0 / fisher_weight(&model_minus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
-                                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-                            }
-                            derivatives.push(derivative);
-                        }
-                        let (subject_values, damping) =
-                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                        let contrib = SubjectInformationContribution {
-                            subject: subject.subject.clone(),
-                            values: subject_values,
-                            damping,
-                        };
-                        let recs = subject_only_record_contributions(
-                            subject,
-                            dimension,
-                            "residual-error expected-information decomposition stops at subject granularity; \
-                             record-level attribution is not defined for a linearized-covariance trace quantity",
-                        );
-                        Ok((contrib, recs))
-                    })
-            };
-
-        mantra_exec::scope(policy.num_threads, evaluate_all)??
-    } else {
-        let evaluate_all = || -> Vec<(
-            SubjectId,
-            std::result::Result<
-                (SubjectInformationContribution, Vec<RecordInformationContribution>),
-                MantraError,
-            >,
-        )> {
-            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, |subject| {
-                    let id = subject.subject.clone();
-                    let result = (|| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
-                        let m = linearization.included_predictions.len();
-                        let mut derivatives = Vec::with_capacity(dimension);
-                        for b in 0..dimension {
-                            let model_plus = perturbed.plus(b, step)?;
-                            let model_minus = perturbed.minus(b, step)?;
-                            let mut derivative = vec![vec![0.0; m]; m];
-                            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                                // Only the endpoint that owns coordinate `b` changes; every other
-                                // record's plus/minus weights are identical, so its entry is 0.
-                                let endpoint = linearization.included_endpoints[row];
-                                let lag = linearization.included_lags[row];
-                                let summary = linearization.included_summaries[row].as_ref();
-                                // Issue #81 axis 3 phase 6: see the identical comment in the
-                                // `!capture_subject_failures` branch above.
-                                let r_plus = 1.0 / fisher_weight(&model_plus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
-                                let r_minus = 1.0 / fisher_weight(&model_minus.resolved_endpoint_residual(endpoint, &linearization.eta, &[])?, prediction, lag, summary);
-                                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-                            }
-                            derivatives.push(derivative);
-                        }
-                        let (subject_values, damping) =
-                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                        let contrib = SubjectInformationContribution {
-                            subject: subject.subject.clone(),
-                            values: subject_values,
-                            damping,
-                        };
-                        let recs = subject_only_record_contributions(
-                            subject,
-                            dimension,
-                            "residual-error expected-information decomposition stops at subject granularity; \
-                             record-level attribution is not defined for a linearized-covariance trace quantity",
-                        );
-                        Ok((contrib, recs))
-                    })();
-                    (id, result)
-                })
+    )> {
+        let linearization =
+            subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
+        // Only the endpoint that owns a coordinate changes with it; every other record's plus
+        // and minus weights are identical, so its entry is 0.
+        let derivatives = perturbed_plans::reciprocal_weight_derivatives(
+            &perturbed,
+            step,
+            dimension,
+            linearization.included_predictions.len(),
+            |plan, row| {
+                // Issue #81 axis 3 phase 6: resolved at this subject's own linearization `eta`
+                // (a no-op when no binding is declared), so a Subject-level binding's own
+                // `SIGMA_PROP * exp(eta)`-style scale is what gets perturbed, not the unbound
+                // base scale.
+                Ok(fisher_weight(
+                    &plan.resolved_endpoint_residual(
+                        linearization.included_endpoints[row],
+                        &linearization.eta,
+                        &[],
+                    )?,
+                    linearization.included_predictions[row],
+                    linearization.included_lags[row],
+                    linearization.included_summaries[row].as_ref(),
+                ))
+            },
+        )?;
+        let (subject_values, damping) =
+            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+        let contrib = SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: subject_values,
+            damping,
         };
-
-        let results = mantra_exec::scope(policy.num_threads, evaluate_all)?;
-
-        let (successful, failed): (Vec<_>, Vec<_>) =
-            results.into_iter().partition(|(_, r)| r.is_ok());
-        if successful.is_empty() {
-            let failures = failed
-                .into_iter()
-                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
-                .collect();
-            return Err(all_subjects_failed_error(
-                "residual expected information",
-                population.subjects.len(),
-                failures,
-            ));
-        }
-        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
-        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
+        let recs = subject_only_record_contributions(
+            subject,
+            dimension,
+            "residual-error expected-information decomposition stops at subject granularity; \
+             record-level attribution is not defined for a linearized-covariance trace quantity",
+        );
+        Ok((contrib, recs))
     };
+    let (subject_results, failed_subjects) = subject_axis::map_subjects(
+        population,
+        policy,
+        "residual expected information",
+        subject_contribution,
+    )?;
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for (subject_contrib, recs) in subject_results {
+    for (_, (subject_contrib, recs)) in subject_results {
         add_matrix(&mut values, &subject_contrib.values);
         subject_contributions.push(subject_contrib);
         record_contributions.extend(recs);

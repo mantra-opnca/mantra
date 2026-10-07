@@ -674,52 +674,30 @@ pub fn occasion_expected_information_blocks_cached(
             derivatives.push(derivative);
         }
         let period_base = q + r * linearization.group_count;
-        for b in 0..residual_dim {
-            let model_plus = perturbed.plus(b, step)?;
-            let model_minus = perturbed.minus(b, step)?;
-            let mut derivative = vec![vec![0.0; m]; m];
-            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                let endpoint = linearization.included_endpoints[row];
-                let lag = linearization.included_lags[row];
-                let summary = linearization.included_summaries[row].as_ref();
+        derivatives.extend(crate::perturbed_plans::reciprocal_weight_derivatives(
+            &perturbed,
+            step,
+            residual_dim,
+            m,
+            |plan, row| {
                 // Issue #81 axis 3 phase 8d: resolved at this record's own occasion/period group,
                 // mirroring the covariance diagonal's identical fix above.
-                let og = linearization.included_occasion_groups[row];
-                let pg = linearization.included_period_groups[row];
-                let r_plus = 1.0
-                    / fisher_weight(
-                        &model_plus.resolved_endpoint_residual_occasion_aware(
-                            endpoint,
-                            &linearization.mode[..q],
-                            &[],
-                            &linearization.mode[q..period_base],
-                            og,
-                            &linearization.mode[period_base..],
-                            pg,
-                        )?,
-                        prediction,
-                        lag,
-                        summary,
-                    );
-                let r_minus = 1.0
-                    / fisher_weight(
-                        &model_minus.resolved_endpoint_residual_occasion_aware(
-                            endpoint,
-                            &linearization.mode[..q],
-                            &[],
-                            &linearization.mode[q..period_base],
-                            og,
-                            &linearization.mode[period_base..],
-                            pg,
-                        )?,
-                        prediction,
-                        lag,
-                        summary,
-                    );
-                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-            }
-            derivatives.push(derivative);
-        }
+                Ok(fisher_weight(
+                    &plan.resolved_endpoint_residual_occasion_aware(
+                        linearization.included_endpoints[row],
+                        &linearization.mode[..q],
+                        &[],
+                        &linearization.mode[q..period_base],
+                        linearization.included_occasion_groups[row],
+                        &linearization.mode[period_base..],
+                        linearization.included_period_groups[row],
+                    )?,
+                    linearization.included_predictions[row],
+                    linearization.included_lags[row],
+                    linearization.included_summaries[row].as_ref(),
+                ))
+            },
+        )?);
         let (subject_values, damping) =
             variance_component_information_contribution(&linearization.covariance, &derivatives)?;
         add_matrix(&mut values, &subject_values);

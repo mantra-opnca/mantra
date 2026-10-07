@@ -900,55 +900,37 @@ pub fn group_occasion_expected_information_blocks_cached(
                 }
                 derivatives.push(derivative);
             }
-            for b in 0..residual_dim {
-                let model_plus = perturbed.plus(b, step)?;
-                let model_minus = perturbed.minus(b, step)?;
-                let mut derivative = vec![vec![0.0; n]; n];
-                for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                    let lag = linearization.included_lags[row];
-                    let summary = linearization.included_summaries[row].as_ref();
-                    let member_index = linearization.member_of_row[row];
-                    let member_offset = linearization.member_offsets[member_index];
-                    let endpoint = linearization.included_endpoints[row];
-                    let occasion_group = linearization.included_occasion_groups[row];
-                    let period_group = linearization.included_period_groups[row];
+            derivatives.extend(crate::perturbed_plans::reciprocal_weight_derivatives(
+                &perturbed,
+                step,
+                residual_dim,
+                n,
+                |plan, row| {
                     // Issue #81 axis 3 phase 10: resolves the same binding as `group_occasion_
-                    // linearization_at_conditional_mode`'s covariance diagonal, evaluated against
-                    // each perturbed residual-log-coordinate model in turn.
-                    let resolved_plus = resolved_group_occasion_residual(
-                        model_plus,
-                        &schedules,
-                        &mode,
-                        group_dim,
-                        q,
-                        r,
-                        s,
-                        member_index,
-                        member_offset,
-                        endpoint,
-                        occasion_group,
-                        period_group,
-                    )?;
-                    let resolved_minus = resolved_group_occasion_residual(
-                        model_minus,
-                        &schedules,
-                        &mode,
-                        group_dim,
-                        q,
-                        r,
-                        s,
-                        member_index,
-                        member_offset,
-                        endpoint,
-                        occasion_group,
-                        period_group,
-                    )?;
-                    let r_plus = 1.0 / fisher_weight(&resolved_plus, prediction, lag, summary);
-                    let r_minus = 1.0 / fisher_weight(&resolved_minus, prediction, lag, summary);
-                    derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-                }
-                derivatives.push(derivative);
-            }
+                    // linearization_at_conditional_mode`'s covariance diagonal, on each perturbed
+                    // residual-log-coordinate plan in turn.
+                    let member_index = linearization.member_of_row[row];
+                    Ok(fisher_weight(
+                        &resolved_group_occasion_residual(
+                            plan,
+                            &schedules,
+                            &mode,
+                            group_dim,
+                            q,
+                            r,
+                            s,
+                            member_index,
+                            linearization.member_offsets[member_index],
+                            linearization.included_endpoints[row],
+                            linearization.included_occasion_groups[row],
+                            linearization.included_period_groups[row],
+                        )?,
+                        linearization.included_predictions[row],
+                        linearization.included_lags[row],
+                        linearization.included_summaries[row].as_ref(),
+                    ))
+                },
+            )?);
             let (group_values, damping) = variance_component_information_contribution(
                 &linearization.covariance,
                 &derivatives,

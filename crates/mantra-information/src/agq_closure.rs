@@ -48,7 +48,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::omega_cell_fold::OmegaCellFold;
 use crate::population_conditional_nll_closure::{
-    all_subjects_failed_error, free_theta_prefix_positions, mode_second_order,
+    free_theta_prefix_positions, mode_second_order,
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
     subject_joint_gradient_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
     PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
@@ -835,28 +835,19 @@ fn population_agq_nll_closure_cached(
     let results = mantra_exec::scope(policy.num_threads, run)?;
 
     let total = results.len();
-    let mut failures: Vec<(SubjectId, MantraError)> = Vec::new();
-    let mut successes: Vec<(SubjectId, SubjectAgqClosure)> = Vec::new();
-    for (id, result) in results {
-        match result {
-            Ok(closure) => successes.push((id, closure)),
-            Err(error) if policy.capture_subject_failures => failures.push((id, error)),
-            Err(error) => {
-                return Err(MantraError::Numerical(format!(
-                    "subject {} failed during the adaptive Gauss-Hermite closure: {error}",
-                    id.0
-                )))
-            }
-        }
-    }
-    if successes.is_empty() {
-        return Err(all_subjects_failed_error(
-            "adaptive Gauss-Hermite closure",
-            total,
-            failures,
-        ));
-    }
-    declaration.failed_subjects = failures.iter().map(|(id, _)| id.0.clone()).collect();
+    let (successes, failed) = crate::subject_axis::settle(
+        results,
+        policy,
+        "adaptive Gauss-Hermite closure",
+        total,
+        |id, error| {
+            MantraError::Numerical(format!(
+                "subject {} failed during the adaptive Gauss-Hermite closure: {error}",
+                id.0
+            ))
+        },
+    )?;
+    declaration.failed_subjects = failed.iter().map(|id| id.0.clone()).collect();
 
     let mut values = vec![0.0; theta_dim];
     let mut hessian_values = zero_matrix(theta_dim);
@@ -940,7 +931,7 @@ fn population_agq_nll_closure_cached(
             },
             subjects: hessian_subjects,
             records: record_contributions,
-            failed_subjects: failures.iter().map(|(id, _)| id.clone()).collect(),
+            failed_subjects: failed.clone(),
         })
     } else {
         None
@@ -968,7 +959,7 @@ fn population_agq_nll_closure_cached(
         declaration,
         sensitivities,
         unconverged_subjects,
-        failed_subjects: failures.into_iter().map(|(id, _)| id).collect(),
+        failed_subjects: failed,
     })
 }
 
