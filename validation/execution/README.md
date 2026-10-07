@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `3a203992ac`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `3c78606527`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -981,14 +981,32 @@ used it.
   arithmetic is the heap carrier's, operation for operation. The first table below is the test of
   each of those three statements, and the gate of section 1 compares its 349 cases identical
   outside the seven differences that section declares.
-- **Where a lane or device carrier attaches.** At `run_second_order`. A further carrier is one
-  more implementation of the trait a pass is generic over and one more arm of that function; no
-  kernel and no seeding changes.
+- **Where a lane or device carrier attaches.** At the one function that chooses. A further
+  carrier is one more implementation of the trait a pass is generic over and one more arm of
+  that function; no kernel and no seeding changes.
+- **The same choice for the passes that are seeded differently.** An occasion pass seeds per
+  occasion and period group and embeds each seed into the subject's width; a lumped pass masks
+  the random effects of the groups that are not in force; a held-zero pass masks the ones held
+  at zero. Each is now a pass of the same kind and is run by the same function:
+  - the five kernels whose occasion loop takes a seeder get the seeder's seeds copied into the
+    carrier (one wrapper, `Lowered`, for the occasion and the lumped schedule alike);
+  - the one-compartment occasion loop, which was written for the heap carrier alone, is generic
+    over the carrier. Its truncated scopes move and drop derivative blocks between steps, and
+    that bookkeeping (shared with the `generic_ode` occasion loop) reads and writes entries
+    through the carrier instead of through the heap carrier's fields;
+  - the lumped pass's two coordinates each carried a copy of the one-compartment seeding and
+    of the branch to the other kernels; they are one function with the coordinate as an
+    argument;
+  - the held-zero pass was a copy of the one-compartment pass with other seeds; it is that
+    pass, given its seeds.
 
 | Property | Where it is tested | Control |
 |---|---|---|
 | The stack carrier's arithmetic gives the heap carrier's bits, operation by operation | `mantra-model`: `fixed_second_order_matches_the_dynamic_carrier_bit_for_bit` | none: an equality over every operation of the number trait |
 | Every closed-form kernel family's pass gives the same predictions, gradients, Hessians and probes to the bit over either carrier, in the random effects and jointly, or jointly with the group effects where the model has them | `mantra-engine`: `closed_form_second_order_passes_agree_across_carriers` (22 fixtures over the six families: an absorption depot, up to three peripheral compartments, several depots and routes, linked zero- and first-order absorption, a declared initial state, a dose resolved at execution, series-backed numeric and categorical covariates, a marker series, group effects) | a pass must carry curvature, so a kernel that dropped its Hessian compares nothing; the three fixtures whose joint coordinate is wider than the limit are named, because both choices ran the heap carrier there and nothing was compared |
+| The occasion pass gives the same values, gradients, Hessians, live groups, dropped carry-over norms and probe gradients over either carrier | `mantra-engine`: `occasion_second_order_passes_agree_across_carriers` (the one-compartment loop under a per-occasion baseline with resets, a period block and a group vector, in the full scope with and without the fixed-effect prefix and in truncated scopes with and without lookahead; the five other kernels' loops in the full scope) | a truncated pass must have dropped a carried sensitivity that is not zero; the widths compared (3 to 9) and the two passes too wide to compare are named. With the stack carrier's Hessian row writer made to return another row, this test fails and the three others pass |
+| The lumped pass gives the same bits over either carrier, in the random effects and jointly | `mantra-engine`: `lumped_second_order_passes_agree_across_carriers` (the one-compartment lumped loop, bolus and oral, and the five other kernels under the lumped schedule) | every pass has curvature and a probe answered; the widths compared (4 to 8) are named and none was too wide |
+| The held-zero pass gives the same bits over either carrier, and the held coordinate's gradient entry, Hessian row and Hessian column are exactly zero in both | `mantra-engine`: `held_zero_second_order_pass_agrees_across_carriers` | the free coordinates carry curvature; a width with no stack carrier fails the test instead of comparing nothing |
 | A pass of each width up to the limit runs over the stack carrier of exactly that width | `mantra-engine`: `each_width_up_to_the_limit_runs_over_its_own_fixed_carrier` | the type the pass was run over is read back by name |
 | A wider pass and the reference choice run over the heap carrier | `mantra-engine`: `a_wider_pass_a_width_of_zero_and_the_dynamic_choice_run_over_the_dynamic_carrier` | at every width that has a stack carrier the reference choice is shown not to be it, so the comparison above compares two carriers |
 
@@ -1077,12 +1095,95 @@ How to read it:
 - **The occasion fits do not move.** Their passes are the first item of the list below; the rows
   are the control that the change reaches only what it names.
 
-### What does not run through this hook yet
+### The occasion, lumped and held-zero passes
 
-- **Occasion and period passes.** The occasion kernels' second-order loops, the held-zero and the
-  lumped inter-occasion passes seed and run their own loops over the heap carrier.
-- **`generic_ode`.** Its integrators select a fixed width in two places of their own, with their
-  own lists of widths.
+<!-- generated:occasion-carrier-timing:begin -->
+Baseline `3c78606527` against a dirty working tree on `3c78606527`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.063 | 0.066 | 0.95x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.117 | 0.114 | 1.03x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.051 | 0.053 | 0.98x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.049 | 0.050 | 0.98x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.065 | 0.067 | 0.97x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.125 | 0.124 | 1.01x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.054 | 0.054 | 1.00x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.109 | 0.113 | 0.97x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.313 | 0.313 | 1.00x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.104 | 0.105 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.095 | 0.097 | 0.98x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.321 | 0.319 | 1.01x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.092 | 0.096 | 0.97x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.119 | 0.107 | 1.12x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.210 | 0.181 | 1.16x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.120 | 0.109 | 1.11x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.111 | 0.102 | 1.08x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.132 | 0.130 | 1.01x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.139 | 0.138 | 1.00x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.123 | 0.123 | 1.00x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.031 | 0.032 | 0.98x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.055 | 0.056 | 0.99x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.029 | 0.029 | 1.01x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.052 | 0.053 | 0.98x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.151 | 0.151 | 1.00x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.048 | 0.049 | 0.97x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 1.373 | 1.362 | 1.01x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 10.580 | 10.575 | 1.00x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.783 | 1.788 | 1.00x | identical |
+<!-- generated:occasion-carrier-timing:end -->
+
+![Wall time of fits before and after the occasion passes chose a carrier](assets/execution_occasion_carrier_timing.svg)
+
+How to read it:
+
+- **The 50-subject occasion fit is 1.08x to 1.16x faster** and writes identical output. Its
+  conditional-mode search runs the one-compartment occasion pass at a width the stack carrier
+  has.
+- **The period-block fit does not move.** Which share of that fit its passes are was not
+  examined.
+- **The other rows are fits this step does not change.** At one thread they sit within 3% of 1x
+  either way; at several threads most sit a little under it. The next table measures that.
+
+### What the added code costs the fits it does not change
+
+A pass that can run over ten carriers is ten copies of its kernel loop in the binary. The table
+above has rows of fits this step does not change a few percent either side of 1x, at five or
+seven runs each. This measurement resolves them.
+
+<!-- generated:added-code:begin -->
+Baseline `3c78606527` against a dirty working tree on `3c78606527`. The release binary is 40.89 MB before and 42.12 MB after (+3.0%). Each time is the median wall time of 41 runs, the three binaries in rotation (raw samples in the report); the last column is the same binary against a byte copy of itself.
+
+| Fit | Threads | Before (ms) | After (ms) | Byte copy of after (ms) | After against before | Copy against after (the control) |
+|---|---:|---:|---:|---:|---:|---:|
+| fit, no covariate, 48 subjects | 1 | 149.24 | 148.67 | 148.40 | -0.4% | -0.2% |
+| fit, no covariate, 48 subjects | 8 | 46.59 | 47.92 | 47.84 | +2.9% | -0.2% |
+| fit, numeric covariate, 60 subjects | 8 | 48.80 | 49.45 | 49.77 | +1.3% | +0.6% |
+| fit, no covariate, 8 subjects | 8 | 28.27 | 28.35 | 28.16 | +0.3% | -0.7% |
+<!-- generated:added-code:end -->
+
+![Fits the step does not change, before and after it](assets/execution_added_code.svg)
+
+How to read it:
+
+- **One fit is measurably slower at eight threads**, by about 1.3 ms in 47 ms, where the same
+  binary against its own copy differs by under a tenth of that. The same fit at one thread is not
+  slower, and the smallest fit is not slower at eight threads. The covariate fit's difference
+  is twice its control's, which this measurement does not resolve.
+- **It is not that fit's own code.** With its second-order pass put back exactly as the commit
+  before had it, and the rest of this step kept, the fit took the same 48 ms. What remains is
+  the code added beside it: under the release profile (thin link-time optimization, one unit per
+  crate) more instantiations can change how the rest is laid out and inlined.
+- **The mechanism is not identified.** System time and page faults are the same on both builds,
+  so it is user time in the parallel part. It is a cost to keep measuring as later steps
+  instantiate more: the 300-subject fit of the table above does not show it.
+
+### What does not run through this hook
+
+- **`generic_ode`.** Its solves select a fixed width in two places of their own. Neither is a
+  pass of this kind: each builds a right-hand-side evaluator that is kept for a whole solve, one
+  of them first order, and each has a width limit measured on its own workload (8 and 12). They
+  belong with the `generic_ode` stage of this work.
 - **Hessian-vector products.** They propagate a higher-order carrier that has no fixed-shape form;
   section 3 puts most of a fit's time there.
 
@@ -1098,5 +1199,6 @@ just execution-prepared-counters                     # section 7: what binding a
 just execution-prepared-timing <stage-1-rev>         # section 7: fits before and after stage 2
 just execution-step-timing <commit-before> <step>    # sections 7 and 8: fits before and after one step
 just execution-carrier-width                         # section 8: the two carriers by width
+just execution-added-code <commit-before>            # section 8: fits a step does not change
 just validation                                      # the shape census, checks, tables and plots
 ```

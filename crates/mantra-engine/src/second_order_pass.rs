@@ -241,6 +241,41 @@ impl SecondOrderPass for OneCompartmentPass<'_> {
     }
 }
 
+/// What seeds a `one_compartment_linear` second-order pass: the individual values of a plan
+/// with the covariates in force bound, the declared initial amounts and the dose context. A
+/// [`SecondOrderSeeding`] is one source of these; a pass that holds some random effects at zero
+/// (`held_zero_eta`) is another, and runs the same pass.
+pub(crate) struct OneCompartmentSeeds<'a> {
+    pub values: &'a dyn Fn(&ExecutableModelPlan) -> Result<IndividualValues<SecondOrderDual>>,
+    pub initial: &'a dyn Fn() -> Result<InitialAmounts<SecondOrderDual>>,
+    pub dose_context: &'a dyn Fn() -> Result<Option<DoseContext<SecondOrderDual>>>,
+}
+
+/// The `one_compartment_linear` second-order pass from `seeds`.
+pub(crate) fn one_compartment_seeded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    seeds: OneCompartmentSeeds<'_>,
+    probes: Probes<'_>,
+    choice: CarrierChoice,
+) -> Result<Vec<SecondOrderPrediction>> {
+    let series = SeriesCovariates::at_start(model, subject)?;
+    let values = (seeds.values)(&*series.bound(model)?)?;
+    run_second_order(
+        OneCompartmentPass {
+            model,
+            subject,
+            values,
+            initial: (seeds.initial)()?,
+            dose_context: (seeds.dose_context)()?,
+            series,
+            recompute: &|active: &ActiveCovariates| (seeds.values)(&rebound(model, active)?),
+            probes,
+        },
+        choice,
+    )
+}
+
 /// The `one_compartment_linear` second-order pass.
 pub(crate) fn one_compartment(
     model: &ExecutableModelPlan,
@@ -250,21 +285,15 @@ pub(crate) fn one_compartment(
     probes: Probes<'_>,
     choice: CarrierChoice,
 ) -> Result<Vec<SecondOrderPrediction>> {
-    let series = SeriesCovariates::at_start(model, subject)?;
-    let values = seeding.one_compartment_values(&*series.bound(model)?, eta)?;
-    run_second_order(
-        OneCompartmentPass {
-            model,
-            subject,
-            values,
-            initial: seeding.initial(model, eta)?,
-            dose_context: seeding.dose_context(model, eta),
-            series,
-            recompute: &|active: &ActiveCovariates| {
-                seeding.one_compartment_values(&rebound(model, active)?, eta)
-            },
-            probes,
+    one_compartment_seeded(
+        model,
+        subject,
+        OneCompartmentSeeds {
+            values: &|plan| seeding.one_compartment_values(plan, eta),
+            initial: &|| seeding.initial(model, eta),
+            dose_context: &|| Ok(seeding.dose_context(model, eta)),
         },
+        probes,
         choice,
     )
 }

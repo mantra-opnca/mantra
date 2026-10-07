@@ -28,6 +28,15 @@ pub(crate) trait SecondOrderCarrier: DualNumber {
     fn lower(value: SecondOrderDual) -> Self;
     /// `(gradient, Hessian rows)`, as a prediction reports them.
     fn into_gradient_and_hessian(self) -> (Vec<f64>, Vec<Vec<f64>>);
+    /// The dynamic carrier holding this value's entries: the inverse of [`Self::lower`].
+    fn raise(self) -> SecondOrderDual;
+    /// The gradient's entries. With the Hessian rows below, what a pass that moves or drops
+    /// derivative blocks between propagation steps reads and writes (the truncated occasion
+    /// scopes); no arithmetic goes through them.
+    fn gradient_entries(&self) -> &[f64];
+    fn gradient_entries_mut(&mut self) -> &mut [f64];
+    fn hessian_row(&self, row: usize) -> &[f64];
+    fn hessian_row_mut(&mut self, row: usize) -> &mut [f64];
 }
 
 impl SecondOrderCarrier for SecondOrderDual {
@@ -38,6 +47,26 @@ impl SecondOrderCarrier for SecondOrderDual {
     fn into_gradient_and_hessian(self) -> (Vec<f64>, Vec<Vec<f64>>) {
         let hessian = self.hessian.to_rows();
         (self.gradient, hessian)
+    }
+
+    fn raise(self) -> SecondOrderDual {
+        self
+    }
+
+    fn gradient_entries(&self) -> &[f64] {
+        &self.gradient
+    }
+
+    fn gradient_entries_mut(&mut self) -> &mut [f64] {
+        &mut self.gradient
+    }
+
+    fn hessian_row(&self, row: usize) -> &[f64] {
+        &self.hessian[row]
+    }
+
+    fn hessian_row_mut(&mut self, row: usize) -> &mut [f64] {
+        &mut self.hessian[row]
     }
 }
 
@@ -51,6 +80,26 @@ impl<const N: usize> SecondOrderCarrier for SecondOrderFixed<N> {
             self.gradient.to_vec(),
             self.hessian.iter().map(|row| row.to_vec()).collect(),
         )
+    }
+
+    fn raise(self) -> SecondOrderDual {
+        self.to_dynamic()
+    }
+
+    fn gradient_entries(&self) -> &[f64] {
+        &self.gradient
+    }
+
+    fn gradient_entries_mut(&mut self) -> &mut [f64] {
+        &mut self.gradient
+    }
+
+    fn hessian_row(&self, row: usize) -> &[f64] {
+        &self.hessian[row]
+    }
+
+    fn hessian_row_mut(&mut self, row: usize) -> &mut [f64] {
+        &mut self.hessian[row]
     }
 }
 
@@ -140,21 +189,47 @@ macro_rules! with_fixed_second_order_width {
     };
 }
 
-/// Runs `pass` over the carrier `choice` selects for its width.
-pub(crate) fn run_second_order(
+/// What a caller reads a pass's predictions out as, whatever carrier the pass ran over.
+trait ReadOut {
+    type Row;
+    fn row<C: SecondOrderCarrier>(prediction: Prediction, value: C) -> Self::Row;
+}
+
+/// The gradient and Hessian as a prediction reports them.
+struct Reported;
+
+impl ReadOut for Reported {
+    type Row = SecondOrderPrediction;
+
+    fn row<C: SecondOrderCarrier>(prediction: Prediction, value: C) -> SecondOrderPrediction {
+        let (gradient, hessian) = value.into_gradient_and_hessian();
+        SecondOrderPrediction {
+            prediction,
+            gradient,
+            hessian,
+        }
+    }
+}
+
+/// The dynamic carrier, for a caller that goes on to index or embed the jet.
+struct Raised;
+
+impl ReadOut for Raised {
+    type Row = (Prediction, SecondOrderDual);
+
+    fn row<C: SecondOrderCarrier>(prediction: Prediction, value: C) -> Self::Row {
+        (prediction, value.raise())
+    }
+}
+
+/// The one place a second-order pass's carrier is chosen.
+fn run_over_chosen_carrier<R: ReadOut>(
     pass: impl SecondOrderPass,
     choice: CarrierChoice,
-) -> Result<Vec<SecondOrderPrediction>> {
-    fn collect<C: SecondOrderCarrier>(out: Vec<(Prediction, C)>) -> Vec<SecondOrderPrediction> {
+) -> Result<Vec<R::Row>> {
+    fn read<R: ReadOut, C: SecondOrderCarrier>(out: Vec<(Prediction, C)>) -> Vec<R::Row> {
         out.into_iter()
-            .map(|(prediction, value)| {
-                let (gradient, hessian) = value.into_gradient_and_hessian();
-                SecondOrderPrediction {
-                    prediction,
-                    gradient,
-                    hessian,
-                }
-            })
+            .map(|(prediction, value)| R::row(prediction, value))
             .collect()
     }
     let width = match choice {
@@ -163,13 +238,29 @@ pub(crate) fn run_second_order(
         CarrierChoice::Dynamic => 0,
     };
     if width > SECOND_ORDER_FIXED_MAX {
-        return Ok(collect(pass.run::<SecondOrderDual>()?));
+        return Ok(read::<R, _>(pass.run::<SecondOrderDual>()?));
     }
     Ok(with_fixed_second_order_width!(
         width,
-        Carrier => collect(pass.run::<Carrier>()?),
-        otherwise collect(pass.run::<SecondOrderDual>()?)
+        Carrier => read::<R, _>(pass.run::<Carrier>()?),
+        otherwise read::<R, _>(pass.run::<SecondOrderDual>()?)
     ))
+}
+
+/// Runs `pass` over the carrier `choice` selects for its width.
+pub(crate) fn run_second_order(
+    pass: impl SecondOrderPass,
+    choice: CarrierChoice,
+) -> Result<Vec<SecondOrderPrediction>> {
+    run_over_chosen_carrier::<Reported>(pass, choice)
+}
+
+/// [`run_second_order`] read out as the dynamic carrier.
+pub(crate) fn run_second_order_raised(
+    pass: impl SecondOrderPass,
+    choice: CarrierChoice,
+) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    run_over_chosen_carrier::<Raised>(pass, choice)
 }
 
 #[cfg(test)]

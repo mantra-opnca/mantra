@@ -77,6 +77,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::carrier::SecondOrderCarrier;
 use crate::occasions::SubjectOccasionSchedule;
 
 /// Multiple of `rtol * max(1, |objective|)` below which a predicted objective decrease
@@ -8335,15 +8336,15 @@ pub(crate) struct CarryOverTracker {
 }
 
 impl CarryOverTracker {
-    pub(crate) fn observe<'a>(
+    pub(crate) fn observe<'a, C: SecondOrderCarrier + 'a>(
         &mut self,
-        compartments: impl IntoIterator<Item = &'a SecondOrderDual>,
+        compartments: impl IntoIterator<Item = &'a C>,
     ) {
         for (index, compartment) in compartments.into_iter().enumerate() {
             if self.peaks.len() <= index {
                 self.peaks.resize(index + 1, 0.0);
             }
-            self.peaks[index] = self.peaks[index].max(compartment.value.abs());
+            self.peaks[index] = self.peaks[index].max(compartment.value().abs());
         }
     }
 
@@ -8355,8 +8356,8 @@ impl CarryOverTracker {
     /// the window `[prefix, prefix + window_width)`, then shifts that window one block older via
     /// [`shift_kappa_blocks`] (`block == window_width` drops the *entire* window at once, exactly
     /// [`zero_trailing_derivatives`]`(dual, prefix)`'s effect — an occasion switch's period reset).
-    fn block_drop_metric<'a>(
-        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+    fn block_drop_metric<'a, C: SecondOrderCarrier + 'a>(
+        compartments: impl IntoIterator<Item = &'a mut C>,
         prefix: usize,
         block: usize,
         window_width: usize,
@@ -8365,15 +8366,15 @@ impl CarryOverTracker {
         let mut first_order = Vec::new();
         let mut both_orders = Vec::new();
         for compartment in compartments {
-            let gradient_norm = compartment.gradient[prefix..prefix + block]
+            let gradient_norm = compartment.gradient_entries()[prefix..prefix + block]
                 .iter()
                 .map(|g| g * g)
                 .sum::<f64>()
                 .sqrt();
-            let hessian_norm = compartment
-                .hessian
-                .iter()
-                .enumerate()
+            let rows = compartment.gradient_entries().len();
+            let compartment_rows = &*compartment;
+            let hessian_norm = (0..rows)
+                .map(|i| (i, compartment_rows.hessian_row(i)))
                 .flat_map(|(i, row)| {
                     row.iter()
                         .enumerate()
@@ -8397,9 +8398,9 @@ impl CarryOverTracker {
     /// [`Self::drop_period_at_switch`]/[`Self::merge_period_reset`], issue #81 Stage 2a phase 7).
     /// Returns the largest raw dropped *gradient* norm (`dropped_carry_over_sensitivity`'s
     /// established meaning) and pushes this switch's own per-compartment entry.
-    pub(crate) fn drop_at_switch<'a>(
+    pub(crate) fn drop_at_switch<'a, C: SecondOrderCarrier + 'a>(
         &mut self,
-        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        compartments: impl IntoIterator<Item = &'a mut C>,
         q: usize,
         r: usize,
         kappa_window_width: usize,
@@ -8414,9 +8415,9 @@ impl CarryOverTracker {
     /// and shifts the rest, exactly mirroring [`Self::drop_at_switch`]'s kappa mechanism one tier
     /// deeper. A period-only switch has no occasion-switch counterpart for this same subject
     /// timestep, so this pushes its own new per-switch entry.
-    pub(crate) fn drop_period_at_switch<'a>(
+    pub(crate) fn drop_period_at_switch<'a, C: SecondOrderCarrier + 'a>(
         &mut self,
-        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        compartments: impl IntoIterator<Item = &'a mut C>,
         period_prefix: usize,
         s: usize,
         period_window_width: usize,
@@ -8433,9 +8434,9 @@ impl CarryOverTracker {
     /// compartment by compartment, into the entry [`Self::drop_at_switch`] just pushed for this
     /// same switch (element-wise max) rather than appending a new one, so one switch still produces
     /// exactly one `dropped_carry_over_sensitivity` entry.
-    pub(crate) fn merge_period_reset<'a>(
+    pub(crate) fn merge_period_reset<'a, C: SecondOrderCarrier + 'a>(
         &mut self,
-        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        compartments: impl IntoIterator<Item = &'a mut C>,
         period_prefix: usize,
         period_window_width: usize,
     ) -> f64 {
@@ -9053,8 +9054,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
 /// read or written here, regardless of `dual`'s own total width; the pre-phase-5 caller passed
 /// `kappa_window_width = dual.gradient.len() - q` (no period tail), so this is unchanged for it.
 /// With a single kappa block this is exactly [`zero_trailing_derivatives`]`(dual, q)`.
-pub(crate) fn shift_kappa_blocks(
-    dual: &mut SecondOrderDual,
+pub(crate) fn shift_kappa_blocks<C: SecondOrderCarrier>(
+    dual: &mut C,
     q: usize,
     r: usize,
     kappa_window_width: usize,
@@ -9063,12 +9064,9 @@ pub(crate) fn shift_kappa_blocks(
     let source = |i: usize| if i < q { i } else { i + r };
     // Every source index is >= its destination, and rows/columns are visited in increasing
     // order, so each source entry is read before it is overwritten.
+    let gradient = dual.gradient_entries_mut();
     for i in q..width {
-        dual.gradient[i] = if i + r < width {
-            dual.gradient[i + r]
-        } else {
-            0.0
-        };
+        gradient[i] = if i + r < width { gradient[i + r] } else { 0.0 };
     }
     for i in 0..width {
         for j in 0..width {
@@ -9076,11 +9074,12 @@ pub(crate) fn shift_kappa_blocks(
             if si == i && sj == j {
                 continue;
             }
-            dual.hessian[i][j] = if si < width && sj < width {
-                dual.hessian[si][sj]
+            let moved = if si < width && sj < width {
+                dual.hessian_row(si)[sj]
             } else {
                 0.0
             };
+            dual.hessian_row_mut(i)[j] = moved;
         }
     }
 }

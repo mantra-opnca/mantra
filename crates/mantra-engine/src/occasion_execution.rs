@@ -22,6 +22,10 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::carrier::{
+    lower_dose_context, lower_initial, run_second_order_raised, CarrierChoice, SecondOrderCarrier,
+    SecondOrderPass,
+};
 use crate::dose_events;
 use crate::initial_state;
 use crate::latent_prior::LatentPrior;
@@ -963,7 +967,40 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group_probing(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     scope: DerivativeScope,
     fixed_dim: usize,
-    mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<OccasionSecondOrderPass> {
+    occasion_aware_second_order_pass_over(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        scope,
+        fixed_dim,
+        probes,
+        CarrierChoice::ByWidth,
+    )
+}
+
+/// [`occasion_aware_second_order_pass_with_fixed_and_group_probing`] over the carrier `carrier`
+/// selects for the pass's width (issue #17). Production passes `CarrierChoice::ByWidth`; the
+/// dynamic choice is the reference the fixed-width carrier is held to. A `generic_ode` pass runs
+/// its own augmented solve whatever the choice.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn occasion_aware_second_order_pass_over(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    scope: DerivativeScope,
+    fixed_dim: usize,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    carrier: CarrierChoice,
 ) -> Result<OccasionSecondOrderPass> {
     // This subject's own covariates: the occasion drives bind them themselves, so every caller
     // (occasion-only and group + occasion, simulation, objective, derivatives, information)
@@ -1018,6 +1055,7 @@ per occasion group, not per (occasion, period) pair"
             latent.len(),
             fixed_dim,
             probes,
+            carrier,
         );
     }
     require_supported_kernel(model)?;
@@ -1041,7 +1079,6 @@ per occasion group, not per (occasion, period) pair"
     let n = latent.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let k = schedule.group_count();
     let s = model.period_dimension();
     let group_dim = model.group_dimension();
     if group.len() != group_dim {
@@ -1050,7 +1087,6 @@ per occasion group, not per (occasion, period) pair"
             group.len()
         )));
     }
-    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
     let width = fixed_dim + scope.width(q, r, s, n) + group_dim;
     // Renamed to avoid shadowing the closures below, which reuse `group: usize` for an occasion
     // group index (mirroring `simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_
@@ -1058,7 +1094,6 @@ per occasion group, not per (occasion, period) pair"
     let group_vector = group;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
-            let table = model.kernel.route_table();
             let stream = dose_events::events_for_execution(model, subject)?;
             if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`: nothing to seed or
@@ -1070,55 +1105,178 @@ per occasion group, not per (occasion, period) pair"
                     normalized_dropped_carry_over_sensitivity: Vec::new(),
                 });
             }
-            let empty_kappa: [f64; 0] = [];
-            let group_kappa = |group: usize| -> &[f64] {
-                kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
-            };
-            let empty_period: [f64; 0] = [];
-            let group_period_kappa = |period_group: usize| -> &[f64] {
-                period_by_group
-                    .get(period_group)
-                    .copied()
-                    .unwrap_or(&empty_period)
-            };
-            let embed_local = |local: SecondOrderDual, slot_map: &[usize]| match scope {
-                DerivativeScope::Full => local.embed(slot_map, width),
-                DerivativeScope::Truncated { .. } if local.gradient.len() == width => local,
-                DerivativeScope::Truncated {
-                    lookahead,
-                    period_lookahead,
-                } => {
-                    // `local`'s own width tells us what it carries: `q + r` for a kappa-only local
-                    // (e.g. a dose context, deliberately period-blind — issue #99's dose-context
-                    // keying stays occasion-group-only) or `q + r + s` for a period-aware
-                    // individual-parameter/baseline seed (`period_slot_map`'s local layout,
-                    // kappa then period). Kappa always lands at the *newest* kappa-window
-                    // position; a period tail, if present, always lands at the *last* block of the
-                    // (possibly windowed) period window, right after the whole kappa window
-                    // (issue #81 Stage 2a phase 7; `period_lookahead = 0` degenerates exactly to
-                    // the pre-phase-7 single fixed tail position).
-                    let local_width = local.gradient.len();
-                    let mut active: Vec<usize> = (0..q)
-                        .chain(q + lookahead * r..q + (lookahead + 1) * r)
-                        .collect();
-                    if local_width > q + r {
-                        let period_tail = q + (lookahead + 1) * r + period_lookahead * s;
-                        active.extend(period_tail..period_tail + (local_width - q - r));
+            let mut truncation = TruncationRecord::default();
+            let rows = run_second_order_raised(
+                OneCompartmentOccasionPass {
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    stream: &stream,
+                    eta,
+                    kappa_by_group: &kappa_by_group,
+                    period_by_group: &period_by_group,
+                    group_vector,
+                    scope,
+                    fixed_dim,
+                    width,
+                    probes,
+                    truncation: &mut truncation,
+                },
+                carrier,
+            )?;
+            debug_assert_eq!(rows.len(), truncation.live.len());
+            let mut records: Vec<OccasionSecondOrderRecord> = rows
+                .into_iter()
+                .zip(truncation.live)
+                .map(|((prediction, dual), (live_groups, live_period_groups))| {
+                    OccasionSecondOrderRecord {
+                        prediction,
+                        dual,
+                        live_groups,
+                        live_period_groups,
                     }
-                    local.embed(&active, width)
+                })
+                .collect();
+            crate::record_data::attach_record_data(
+                model,
+                subject,
+                records.iter_mut().map(|record| &mut record.prediction),
+            )?;
+            Ok(OccasionSecondOrderPass {
+                records,
+                dropped_carry_over_sensitivity: truncation.dropped_carry_over_sensitivity,
+                normalized_dropped_carry_over_sensitivity: truncation
+                    .normalized_dropped_carry_over_sensitivity,
+            })
+        }
+        CompiledComponent::GenericOde(_) => {
+            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
+                model,
+                subject,
+                schedule,
+                period_schedule,
+                latent,
+                group_vector,
+                generic_ode_solver,
+                crate::telemetry::SolveOrder::Second,
+                scope,
+                fixed_dim,
+                probes,
+            )
+        }
+        _ => unreachable!("require_supported_kernel already rejected every other kernel"),
+    }
+}
+
+type LiveAtRecord = (Vec<Option<usize>>, Vec<Option<usize>>);
+
+/// What a truncated pass records beside its predictions: the live groups at each record and the
+/// carry-over sensitivity each switch dropped. All empty for the full scope.
+#[derive(Default)]
+struct TruncationRecord {
+    /// Per record, `(live_groups, live_period_groups)` of [`OccasionSecondOrderRecord`].
+    live: Vec<LiveAtRecord>,
+    dropped_carry_over_sensitivity: Vec<f64>,
+    normalized_dropped_carry_over_sensitivity: Vec<f64>,
+}
+
+/// The one-compartment occasion-aware second-order pass over one subject, seeded per (occasion
+/// group, period group) and ready to run over any carrier (issue #17). The seeds are built over
+/// the dynamic carrier, embedded into the pass's width, and copied into the carrier the loop
+/// runs over; the truncated scopes' block moves go through the carrier's entry accessors.
+struct OneCompartmentOccasionPass<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    schedule: &'a SubjectOccasionSchedule,
+    period_schedule: Option<&'a SubjectPeriodSchedule>,
+    stream: &'a SubjectEvents,
+    eta: &'a [f64],
+    kappa_by_group: &'a [&'a [f64]],
+    period_by_group: &'a [&'a [f64]],
+    group_vector: &'a [f64],
+    scope: DerivativeScope,
+    fixed_dim: usize,
+    width: usize,
+    probes: Option<&'a mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    truncation: &'a mut TruncationRecord,
+}
+
+impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn run<C: SecondOrderCarrier>(self) -> Result<Vec<(Prediction, C)>> {
+        let Self {
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            stream,
+            eta,
+            kappa_by_group,
+            period_by_group,
+            group_vector,
+            scope,
+            fixed_dim,
+            width,
+            mut probes,
+            truncation,
+        } = self;
+        let table = model.kernel.route_table();
+        let q = model.eta_dimension();
+        let r = model.kappa_dimension();
+        let k = schedule.group_count();
+        let s = model.period_dimension();
+        let group_dim = model.group_dimension();
+        let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+        let empty_kappa: [f64; 0] = [];
+        let group_kappa =
+            |group: usize| -> &[f64] { kappa_by_group.get(group).copied().unwrap_or(&empty_kappa) };
+        let empty_period: [f64; 0] = [];
+        let group_period_kappa = |period_group: usize| -> &[f64] {
+            period_by_group
+                .get(period_group)
+                .copied()
+                .unwrap_or(&empty_period)
+        };
+        let embed_local = |local: SecondOrderDual, slot_map: &[usize]| match scope {
+            DerivativeScope::Full => local.embed(slot_map, width),
+            DerivativeScope::Truncated { .. } if local.gradient.len() == width => local,
+            DerivativeScope::Truncated {
+                lookahead,
+                period_lookahead,
+            } => {
+                // `local`'s own width tells us what it carries: `q + r` for a kappa-only local
+                // (e.g. a dose context, deliberately period-blind — issue #99's dose-context
+                // keying stays occasion-group-only) or `q + r + s` for a period-aware
+                // individual-parameter/baseline seed (`period_slot_map`'s local layout,
+                // kappa then period). Kappa always lands at the *newest* kappa-window
+                // position; a period tail, if present, always lands at the *last* block of the
+                // (possibly windowed) period window, right after the whole kappa window
+                // (issue #81 Stage 2a phase 7; `period_lookahead = 0` degenerates exactly to
+                // the pre-phase-7 single fixed tail position).
+                let local_width = local.gradient.len();
+                let mut active: Vec<usize> = (0..q)
+                    .chain(q + lookahead * r..q + (lookahead + 1) * r)
+                    .collect();
+                if local_width > q + r {
+                    let period_tail = q + (lookahead + 1) * r + period_lookahead * s;
+                    active.extend(period_tail..period_tail + (local_width - q - r));
                 }
-            };
-            let embed_value =
-                |value: SecondOrderDual, slot_map: &[usize]| embed_local(value, slot_map);
-            // The baseline (issue #105) for `(group, period_group)`, embedded exactly like that
-            // pair's own individual parameters so its kappa/period sensitivity lands in the right
-            // slots. `period_slot_map` degenerates to `kappa_slot_map`'s own output when the model
-            // has no period block (`s == 0`), and the period-aware evaluators degenerate to their
-            // kappa-only siblings when called with an empty period slice — issue #81 Stage 2a
-            // phase 3b never needs a separate period-blind code path here.
-            let baseline = |group: usize,
-                            period_group: usize|
-             -> Result<Vec<Option<SecondOrderDual>>> {
+                local.embed(&active, width)
+            }
+        };
+        let embed_value = |value: SecondOrderDual, slot_map: &[usize]| embed_local(value, slot_map);
+        // The baseline (issue #105) for `(group, period_group)`, embedded exactly like that
+        // pair's own individual parameters so its kappa/period sensitivity lands in the right
+        // slots. `period_slot_map` degenerates to `kappa_slot_map`'s own output when the model
+        // has no period block (`s == 0`), and the period-aware evaluators degenerate to their
+        // kappa-only siblings when called with an empty period slice — issue #81 Stage 2a
+        // phase 3b never needs a separate period-blind code path here.
+        let baseline_seed =
+            |group: usize, period_group: usize| -> Result<Vec<Option<SecondOrderDual>>> {
                 if fixed_dim > 0 {
                     let local = model
                         .joint_initial_state_with_kappa_and_period_and_group_second_order(
@@ -1156,10 +1314,14 @@ per occasion group, not per (occasion, period) pair"
                     .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
                     .collect())
             };
-            let mut covariates = CovariateTrack::new(model, subject)?;
-            let seed = |group: usize,
-                        period_group: usize,
-                        covariates: &CovariateTrack|
+        let baseline = |group: usize, period_group: usize| -> Result<Vec<Option<C>>> {
+            Ok(lower_initial(baseline_seed(group, period_group)?))
+        };
+        let mut covariates = CovariateTrack::new(model, subject)?;
+        let seed_values =
+            |group: usize,
+             period_group: usize,
+             covariates: &CovariateTrack|
              -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
                 // A series-backed covariate changes the values at a breakpoint, never the slots
                 // they are embedded into (issue #245).
@@ -1201,85 +1363,92 @@ per occasion group, not per (occasion, period) pair"
                     group_period_kappa(period_group),
                     group_vector,
                 )?;
-                let slot_map = period_slot_map_with_group(
-                    group,
-                    period_group,
-                    0,
-                    q,
-                    r,
-                    k,
-                    s,
-                    m,
-                    group_dim,
-                );
+                let slot_map =
+                    period_slot_map_with_group(group, period_group, 0, q, r, k, s, m, group_dim);
                 Ok((
                     embed_value(local.clearance, &slot_map),
                     embed_value(local.volume, &slot_map),
-                    local.absorption_rate.map(|value| embed_value(value, &slot_map)),
+                    local
+                        .absorption_rate
+                        .map(|value| embed_value(value, &slot_map)),
                 ))
             };
-            // Each group's dose context is seeded like that group's own individual parameters and
-            // embedded through the same slot map (issue #99), so a resolved dose quantity carries
-            // its sensitivities to the group's own kappa and to earlier groups' carried state.
-            let contexts = group_dose_contexts(schedule.group_count(), |group| {
-                let slot_map = kappa_slot_map(group, fixed_dim, q, r);
-                if fixed_dim > 0 {
-                    dose_events::styles::occasion_second_order(
-                        model,
-                        eta,
-                        group_kappa(group),
-                        true,
-                        width,
-                        |dual| dual.embed(&slot_map, width),
-                    )
-                } else {
-                    dose_events::styles::occasion_second_order(
-                        model,
-                        eta,
-                        group_kappa(group),
-                        false,
-                        width,
-                        |dual| embed_local(dual, &slot_map),
-                    )
-                }
-            })?;
-            let mut feed = OccasionFeed::<SecondOrderDual>::new(model, &stream, subject, schedule)?;
-            if let Some(period_schedule) = period_schedule {
-                feed = feed.with_period_schedule(subject, period_schedule)?;
-            }
-            let mut active_group = feed.first_group()?;
-            let mut active_period_group = feed.first_period_group()?;
-            let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
-            let initial = baseline(active_group, active_period_group)?;
-            let mut state = State {
-                gut: initial_state::amount_or_zero(&initial, 1, width),
-                central: initial_state::amount_or_zero(&initial, 0, width),
-                infusion_rate: SecondOrderDual::constant(0.0, width),
-                time: 0.0,
-                dual_time: None,
-            };
-            let mut sensitivities = Vec::new();
-            let mut dropped_carry_over_sensitivity = Vec::new();
-            let mut carry_over = CarryOverTracker::default();
-            let (lookahead, period_lookahead) = match scope {
-                DerivativeScope::Full => (0, 0),
-                DerivativeScope::Truncated {
-                    lookahead,
-                    period_lookahead,
-                } => (lookahead, period_lookahead),
-            };
-            let kappa_window_width = (lookahead + 1) * r;
-            let period_window_width = (period_lookahead + 1) * s;
-            let mut live = match scope {
-                DerivativeScope::Full => None,
-                DerivativeScope::Truncated { .. } => Some(LiveSegments::new(
-                    lookahead,
-                    period_lookahead,
-                    active_group,
-                    active_period_group,
-                )),
-            };
-            let push = |sensitivities: &mut Vec<OccasionSecondOrderRecord>,
+        let seed = |group: usize,
+                    period_group: usize,
+                    covariates: &CovariateTrack|
+         -> Result<(C, C, Option<C>)> {
+            let (clearance, volume, absorption_rate) =
+                seed_values(group, period_group, covariates)?;
+            Ok((
+                C::lower(clearance),
+                C::lower(volume),
+                absorption_rate.map(C::lower),
+            ))
+        };
+        // Each group's dose context is seeded like that group's own individual parameters and
+        // embedded through the same slot map (issue #99), so a resolved dose quantity carries
+        // its sensitivities to the group's own kappa and to earlier groups' carried state.
+        let contexts = group_dose_contexts(schedule.group_count(), |group| {
+            let slot_map = kappa_slot_map(group, fixed_dim, q, r);
+            let context = if fixed_dim > 0 {
+                dose_events::styles::occasion_second_order(
+                    model,
+                    eta,
+                    group_kappa(group),
+                    true,
+                    width,
+                    |dual| dual.embed(&slot_map, width),
+                )
+            } else {
+                dose_events::styles::occasion_second_order(
+                    model,
+                    eta,
+                    group_kappa(group),
+                    false,
+                    width,
+                    |dual| embed_local(dual, &slot_map),
+                )
+            }?;
+            Ok(context.map(lower_dose_context))
+        })?;
+        let mut feed = OccasionFeed::<C>::new(model, stream, subject, schedule)?;
+        if let Some(period_schedule) = period_schedule {
+            feed = feed.with_period_schedule(subject, period_schedule)?;
+        }
+        let mut active_group = feed.first_group()?;
+        let mut active_period_group = feed.first_period_group()?;
+        let (mut cl, mut v, mut ka) = seed(active_group, active_period_group, &covariates)?;
+        let initial = baseline(active_group, active_period_group)?;
+        let mut state = State {
+            gut: initial_state::amount_or_zero(&initial, 1, width),
+            central: initial_state::amount_or_zero(&initial, 0, width),
+            infusion_rate: C::constant(0.0, width),
+            time: 0.0,
+            dual_time: None,
+        };
+        let mut sensitivities: Vec<(Prediction, C)> = Vec::new();
+        let mut live_at_record = Vec::new();
+        let mut dropped_carry_over_sensitivity = Vec::new();
+        let mut carry_over = CarryOverTracker::default();
+        let (lookahead, period_lookahead) = match scope {
+            DerivativeScope::Full => (0, 0),
+            DerivativeScope::Truncated {
+                lookahead,
+                period_lookahead,
+            } => (lookahead, period_lookahead),
+        };
+        let kappa_window_width = (lookahead + 1) * r;
+        let period_window_width = (period_lookahead + 1) * s;
+        let mut live = match scope {
+            DerivativeScope::Full => None,
+            DerivativeScope::Truncated { .. } => Some(LiveSegments::new(
+                lookahead,
+                period_lookahead,
+                active_group,
+                active_period_group,
+            )),
+        };
+        let mut push = |sensitivities: &mut Vec<(Prediction, C)>,
                         live: &Option<LiveSegments>,
                         subject: &SubjectEvents,
                         record: &mantra_data::EventRecord,
@@ -1288,281 +1457,255 @@ per occasion group, not per (occasion, period) pair"
                         lloq: Option<f64>,
                         uloq: Option<f64>,
                         exclusion_reason: Option<String>,
-                        ratio: &SecondOrderDual|
-             -> Result<()> {
-                sensitivities.push(OccasionSecondOrderRecord {
-                    prediction: Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                        prediction: ratio.value,
-                        record_state,
-                        observation,
-                        lloq,
-                        uloq,
-                        exclusion_reason,
-                        lag: None,
-                        summary: None,
-                    },
-                    dual: ratio.clone(),
-                    live_groups: live
-                        .as_ref()
-                        .map(|live| live.groups.clone())
-                        .unwrap_or_default(),
-                    live_period_groups: live
-                        .as_ref()
-                        .map(|live| live.period_groups.clone())
-                        .unwrap_or_default(),
-                });
-                Ok(())
+                        ratio: &C|
+         -> Result<()> {
+            sensitivities.push((
+                Prediction {
+                    subject: subject.subject.clone(),
+                    time: record.time,
+                    source_row: record.source_row,
+                    endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                    prediction: ratio.value(),
+                    record_state,
+                    observation,
+                    lloq,
+                    uloq,
+                    exclusion_reason,
+                    lag: None,
+                    summary: None,
+                },
+                ratio.clone(),
+            ));
+            live_at_record.push((
+                live.as_ref()
+                    .map(|live| live.groups.clone())
+                    .unwrap_or_default(),
+                live.as_ref()
+                    .map(|live| live.period_groups.clone())
+                    .unwrap_or_default(),
+            ));
+            Ok(())
+        };
+        loop {
+            if let Some(at) = covariates.due(feed.peek_time()) {
+                propagate(&mut state, at, &cl, &v, ka.as_ref())?;
+                covariates.advance(at);
+                (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
+                continue;
+            }
+            let Some((step, group)) = feed.pop()? else {
+                break;
             };
-            loop {
-                if let Some(at) = covariates.due(feed.peek_time()) {
-                    propagate(&mut state, at, &cl, &v, ka.as_ref())?;
-                    covariates.advance(at);
-                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
-                    continue;
-                }
-                let Some((step, group)) = feed.pop()? else {
-                    break;
-                };
-                let period_group = feed.period_group_of(step.source_row)?;
-                if group != active_group || period_group != active_period_group {
-                    // The interval ending at the switch belongs to the *outgoing* (occasion,
-                    // period) pair: integrate it under that pair's parameters before reseeding
-                    // (issue #81 Stage 2a phase 3b's combined reseed rule — see
-                    // `OccasionFeed::pop`'s own doc comment). The carry-over/live-segment
-                    // bookkeeping below is Truncated-scope-only: the kappa window shifts, and is
-                    // dropped from, only on a genuine occasion switch (issue #81 Stage 2a phase 5)
-                    // — a period-only switch (occasion unchanged) leaves it untouched. The period
-                    // window shifts on a period-only switch exactly like the kappa window's own
-                    // mechanism, but resets to a single fresh block on an occasion switch, since a
-                    // period group never spans two occasions (issue #81 Stage 2a phase 7).
-                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-                    carry_over.observe([&state.gut, &state.central]);
-                    let occasion_changed = group != active_group;
-                    if let Some(live) = &mut live {
-                        if occasion_changed {
-                            let mut dropped = carry_over.drop_at_switch(
-                                [&mut state.gut, &mut state.central],
-                                q,
-                                r,
-                                kappa_window_width,
-                            );
-                            shift_kappa_blocks(&mut state.infusion_rate, q, r, kappa_window_width);
-                            if s > 0 {
-                                let period_dropped = carry_over.merge_period_reset(
-                                    [&mut state.gut, &mut state.central],
-                                    q + kappa_window_width,
-                                    period_window_width,
-                                );
-                                dropped = dropped.max(period_dropped);
-                                shift_kappa_blocks(
-                                    &mut state.infusion_rate,
-                                    q + kappa_window_width,
-                                    period_window_width,
-                                    period_window_width,
-                                );
-                            }
-                            dropped_carry_over_sensitivity.push(dropped);
-                            live.enter(group, period_group);
-                        } else if s > 0 {
-                            let dropped = carry_over.drop_period_at_switch(
+            let period_group = feed.period_group_of(step.source_row)?;
+            if group != active_group || period_group != active_period_group {
+                // The interval ending at the switch belongs to the *outgoing* (occasion,
+                // period) pair: integrate it under that pair's parameters before reseeding
+                // (issue #81 Stage 2a phase 3b's combined reseed rule — see
+                // `OccasionFeed::pop`'s own doc comment). The carry-over/live-segment
+                // bookkeeping below is Truncated-scope-only: the kappa window shifts, and is
+                // dropped from, only on a genuine occasion switch (issue #81 Stage 2a phase 5)
+                // — a period-only switch (occasion unchanged) leaves it untouched. The period
+                // window shifts on a period-only switch exactly like the kappa window's own
+                // mechanism, but resets to a single fresh block on an occasion switch, since a
+                // period group never spans two occasions (issue #81 Stage 2a phase 7).
+                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                carry_over.observe([&state.gut, &state.central]);
+                let occasion_changed = group != active_group;
+                if let Some(live) = &mut live {
+                    if occasion_changed {
+                        let mut dropped = carry_over.drop_at_switch(
+                            [&mut state.gut, &mut state.central],
+                            q,
+                            r,
+                            kappa_window_width,
+                        );
+                        shift_kappa_blocks(&mut state.infusion_rate, q, r, kappa_window_width);
+                        if s > 0 {
+                            let period_dropped = carry_over.merge_period_reset(
                                 [&mut state.gut, &mut state.central],
                                 q + kappa_window_width,
-                                s,
                                 period_window_width,
                             );
-                            dropped_carry_over_sensitivity.push(dropped);
+                            dropped = dropped.max(period_dropped);
                             shift_kappa_blocks(
                                 &mut state.infusion_rate,
                                 q + kappa_window_width,
-                                s,
+                                period_window_width,
                                 period_window_width,
                             );
-                            live.enter_period_only(period_group);
                         }
-                    }
-                    active_group = group;
-                    active_period_group = period_group;
-                    (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
-                }
-                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
-                let has_depot = ka.is_some();
-                let Some(slot) =
-                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
-                        crate::one_compartment_amounts(&state, has_depot)
-                    })?
-                else {
-                    continue;
-                };
-                let record = match slot {
-                    dose_events::Slot::Action(action) => {
-                        crate::apply_one_compartment_action(&mut state, &table, action)?;
-                        continue;
-                    }
-                    dose_events::Slot::Record(record) => record,
-                    dose_events::Slot::Deferred(_) => {
-                        unreachable!("deferred doses are resolved before the record match")
-                    }
-                };
-                match &record.event {
-                    EventKind::OccasionSwitch { .. } => {}
-                    EventKind::Dose { .. }
-                    | EventKind::SeriesEvent { .. }
-                    | EventKind::CovariateValue { .. } => {
-                        unreachable!("lowered before this point")
-                    }
-                    EventKind::AnalysisProbe { side } => {
-                        if let Some(sink) = probes.as_mut() {
-                            let ratio = state.central.divide(&v);
-                            sink.push(crate::derived_metrics::probe::TrajectoryPoint {
-                                time: record.time,
-                                amounts: None,
-                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-                                value: ratio.value,
-                                gradient: ratio.gradient.clone(),
-                                side: *side,
-                                state: Some(if table.extravascular.is_some() {
-                                    vec![state.central.value(), state.gut.value()]
-                                } else {
-                                    vec![state.central.value()]
-                                }),
-                            });
-                        }
-                    }
-                    EventKind::Reset { compartments } => {
-                        let reset_baseline = baseline(active_group, active_period_group)?;
-                        for index in initial_state::reset_indices(model, compartments)? {
-                            let amount =
-                                initial_state::amount_or_zero(&reset_baseline, index, width);
-                            match index {
-                                0 => state.central = amount,
-                                _ => state.gut = amount,
-                            }
-                        }
-                    }
-                    EventKind::BolusDose { .. }
-                    | EventKind::ExtravascularDose { .. }
-                    | EventKind::InfusionStart { .. }
-                    | EventKind::InfusionStop { .. } => {
-                        crate::apply_one_compartment_static_dose(
-                            &mut state,
-                            &table,
-                            &record.event,
-                            |value| SecondOrderDual::constant(value, width),
-                        )?;
-                    }
-                    EventKind::Observation { value } => {
-                        let ratio = state.central.divide(&v);
-                        push(
-                            &mut sensitivities,
-                            &live,
-                            subject,
-                            record,
-                            PredictionRecordState::Observed,
-                            Some(*value),
-                            None,
-                            None,
-                            None,
-                            &ratio,
-                        )?;
-                    }
-                    EventKind::CensoredObservation { lloq, uloq, .. } => {
-                        let ratio = state.central.divide(&v);
-                        push(
-                            &mut sensitivities,
-                            &live,
-                            subject,
-                            record,
-                            PredictionRecordState::Censored,
-                            None,
-                            *lloq,
-                            *uloq,
-                            None,
-                            &ratio,
-                        )?;
-                    }
-                    EventKind::AggregateObservation {
-                        value, lloq, uloq, ..
-                    } => {
-                        let ratio = state.central.divide(&v);
-                        push(
-                            &mut sensitivities,
-                            &live,
-                            subject,
-                            record,
-                            PredictionRecordState::Aggregate,
-                            *value,
-                            *lloq,
-                            *uloq,
-                            None,
-                            &ratio,
-                        )?;
-                    }
-                    EventKind::MissingObservation => {
-                        let ratio = state.central.divide(&v);
-                        push(
-                            &mut sensitivities,
-                            &live,
-                            subject,
-                            record,
-                            PredictionRecordState::Missing,
-                            None,
-                            None,
-                            None,
-                            None,
-                            &ratio,
-                        )?;
-                    }
-                    EventKind::ExcludedObservation { value, reason } => {
-                        let ratio = state.central.divide(&v);
-                        push(
-                            &mut sensitivities,
-                            &live,
-                            subject,
-                            record,
-                            PredictionRecordState::Excluded,
-                            *value,
-                            None,
-                            None,
-                            Some(reason.clone()),
-                            &ratio,
-                        )?;
+                        dropped_carry_over_sensitivity.push(dropped);
+                        live.enter(group, period_group);
+                    } else if s > 0 {
+                        let dropped = carry_over.drop_period_at_switch(
+                            [&mut state.gut, &mut state.central],
+                            q + kappa_window_width,
+                            s,
+                            period_window_width,
+                        );
+                        dropped_carry_over_sensitivity.push(dropped);
+                        shift_kappa_blocks(
+                            &mut state.infusion_rate,
+                            q + kappa_window_width,
+                            s,
+                            period_window_width,
+                        );
+                        live.enter_period_only(period_group);
                     }
                 }
-                carry_over.observe([&state.gut, &state.central]);
+                active_group = group;
+                active_period_group = period_group;
+                (cl, v, ka) = seed(active_group, active_period_group, &covariates)?;
             }
-            crate::record_data::attach_record_data(
-                model,
-                subject,
-                sensitivities
-                    .iter_mut()
-                    .map(|record| &mut record.prediction),
-            )?;
-            Ok(OccasionSecondOrderPass {
-                records: sensitivities,
-                dropped_carry_over_sensitivity,
-                normalized_dropped_carry_over_sensitivity: carry_over.normalized(),
-            })
+            propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+            let has_depot = ka.is_some();
+            let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+                crate::one_compartment_amounts(&state, has_depot)
+            })?
+            else {
+                continue;
+            };
+            let record = match slot {
+                dose_events::Slot::Action(action) => {
+                    crate::apply_one_compartment_action(&mut state, &table, action)?;
+                    continue;
+                }
+                dose_events::Slot::Record(record) => record,
+                dose_events::Slot::Deferred(_) => {
+                    unreachable!("deferred doses are resolved before the record match")
+                }
+            };
+            match &record.event {
+                EventKind::OccasionSwitch { .. } => {}
+                EventKind::Dose { .. }
+                | EventKind::SeriesEvent { .. }
+                | EventKind::CovariateValue { .. } => {
+                    unreachable!("lowered before this point")
+                }
+                EventKind::AnalysisProbe { side } => {
+                    if let Some(sink) = probes.as_mut() {
+                        let ratio = state.central.divide(&v);
+                        sink.push(crate::derived_metrics::probe::TrajectoryPoint {
+                            time: record.time,
+                            amounts: None,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                            value: ratio.value(),
+                            gradient: ratio.gradient_entries().to_vec(),
+                            side: *side,
+                            state: Some(if table.extravascular.is_some() {
+                                vec![state.central.value(), state.gut.value()]
+                            } else {
+                                vec![state.central.value()]
+                            }),
+                        });
+                    }
+                }
+                EventKind::Reset { compartments } => {
+                    let reset_baseline = baseline(active_group, active_period_group)?;
+                    for index in initial_state::reset_indices(model, compartments)? {
+                        let amount = initial_state::amount_or_zero(&reset_baseline, index, width);
+                        match index {
+                            0 => state.central = amount,
+                            _ => state.gut = amount,
+                        }
+                    }
+                }
+                EventKind::BolusDose { .. }
+                | EventKind::ExtravascularDose { .. }
+                | EventKind::InfusionStart { .. }
+                | EventKind::InfusionStop { .. } => {
+                    crate::apply_one_compartment_static_dose(
+                        &mut state,
+                        &table,
+                        &record.event,
+                        |value| C::constant(value, width),
+                    )?;
+                }
+                EventKind::Observation { value } => {
+                    let ratio = state.central.divide(&v);
+                    push(
+                        &mut sensitivities,
+                        &live,
+                        subject,
+                        record,
+                        PredictionRecordState::Observed,
+                        Some(*value),
+                        None,
+                        None,
+                        None,
+                        &ratio,
+                    )?;
+                }
+                EventKind::CensoredObservation { lloq, uloq, .. } => {
+                    let ratio = state.central.divide(&v);
+                    push(
+                        &mut sensitivities,
+                        &live,
+                        subject,
+                        record,
+                        PredictionRecordState::Censored,
+                        None,
+                        *lloq,
+                        *uloq,
+                        None,
+                        &ratio,
+                    )?;
+                }
+                EventKind::AggregateObservation {
+                    value, lloq, uloq, ..
+                } => {
+                    let ratio = state.central.divide(&v);
+                    push(
+                        &mut sensitivities,
+                        &live,
+                        subject,
+                        record,
+                        PredictionRecordState::Aggregate,
+                        *value,
+                        *lloq,
+                        *uloq,
+                        None,
+                        &ratio,
+                    )?;
+                }
+                EventKind::MissingObservation => {
+                    let ratio = state.central.divide(&v);
+                    push(
+                        &mut sensitivities,
+                        &live,
+                        subject,
+                        record,
+                        PredictionRecordState::Missing,
+                        None,
+                        None,
+                        None,
+                        None,
+                        &ratio,
+                    )?;
+                }
+                EventKind::ExcludedObservation { value, reason } => {
+                    let ratio = state.central.divide(&v);
+                    push(
+                        &mut sensitivities,
+                        &live,
+                        subject,
+                        record,
+                        PredictionRecordState::Excluded,
+                        *value,
+                        None,
+                        None,
+                        Some(reason.clone()),
+                        &ratio,
+                    )?;
+                }
+            }
+            carry_over.observe([&state.gut, &state.central]);
         }
-        CompiledComponent::GenericOde(_) => {
-            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
-                model,
-                subject,
-                schedule,
-                period_schedule,
-                latent,
-                group_vector,
-                generic_ode_solver,
-                crate::telemetry::SolveOrder::Second,
-                scope,
-                fixed_dim,
-                probes,
-            )
-        }
-        _ => unreachable!("require_supported_kernel already rejected every other kernel"),
+
+        truncation.live = live_at_record;
+        truncation.dropped_carry_over_sensitivity = dropped_carry_over_sensitivity;
+        truncation.normalized_dropped_carry_over_sensitivity = carry_over.normalized();
+        Ok(sensitivities)
     }
 }
 
@@ -7454,5 +7597,262 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                 "d/d kappa_A at {record}"
             );
         }
+    }
+
+    /// Issue #17: the occasion-aware second-order pass runs over the fixed-width carrier where
+    /// its width has one, and gives the dynamic carrier's bits. Held for the one-compartment loop
+    /// in the full scope (latent-only and with the fixed-effect prefix, under a period block, a
+    /// group vector, a per-occasion baseline with resets) and in the truncated scopes, whose
+    /// switches move and drop derivative blocks inside the carrier, and for the five other
+    /// closed-form kernels' loops. A carrier whose block move wrote a wrong entry, or whose
+    /// lowered seed landed in another slot, differs in some gradient, Hessian or dropped norm.
+    #[test]
+    fn occasion_second_order_passes_agree_across_carriers() {
+        use crate::carrier::{CarrierChoice, SECOND_ORDER_FIXED_MAX};
+        use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
+
+        type RecordBits = (
+            u64,
+            Vec<u64>,
+            Vec<u64>,
+            Vec<Option<usize>>,
+            Vec<Option<usize>>,
+        );
+        fn bits(pass: &OccasionSecondOrderPass) -> (Vec<RecordBits>, Vec<u64>, Vec<u64>) {
+            let of = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+            (
+                pass.records
+                    .iter()
+                    .map(|record| {
+                        (
+                            record.dual.value.to_bits(),
+                            of(&record.dual.gradient),
+                            record
+                                .dual
+                                .hessian
+                                .iter()
+                                .flat_map(|row| row.iter().map(|h| h.to_bits()))
+                                .collect(),
+                            record.live_groups.clone(),
+                            record.live_period_groups.clone(),
+                        )
+                    })
+                    .collect(),
+                of(&pass.dropped_carry_over_sensitivity),
+                of(&pass.normalized_dropped_carry_over_sensitivity),
+            )
+        }
+        let truncated = |lookahead, period_lookahead| DerivativeScope::Truncated {
+            lookahead,
+            period_lookahead,
+        };
+        struct Case {
+            name: &'static str,
+            plan: ExecutableModelPlan,
+            subject: SubjectEvents,
+            latent: Vec<f64>,
+            group: Vec<f64>,
+            truncated_scopes: Vec<DerivativeScope>,
+        }
+        let analytical = crate::iov_test_support::Kernel::Analytical;
+        let mut cases = vec![
+            Case {
+                name: "one-compartment, per-occasion baseline and resets",
+                plan: baseline_iov_plan(),
+                subject: baseline_iov_subject(),
+                latent: baseline_iov_latent(),
+                group: Vec::new(),
+                truncated_scopes: vec![truncated(0, 0), truncated(1, 0)],
+            },
+            Case {
+                name: "one-compartment, period block",
+                plan: period_iov_plan(4.0, analytical),
+                subject: period_iov_subject(),
+                latent: period_iov_latent(),
+                group: Vec::new(),
+                truncated_scopes: vec![truncated(0, 0), truncated(1, 1)],
+            },
+            Case {
+                name: "one-compartment, period block and group vector",
+                plan: group_period_iov_plan(4.0, analytical),
+                subject: period_iov_subject(),
+                latent: period_iov_latent(),
+                group: group_period_iov_group(),
+                truncated_scopes: Vec::new(),
+            },
+        ];
+        for (name, model, events) in [
+            (
+                "mammillary_linear",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/mammillary_occasion.model.json"
+                )
+                .as_slice(),
+                include_bytes!("../../../validation/output_traces/fixtures/kernels.events.json")
+                    .as_slice(),
+            ),
+            (
+                "matrix_exponential",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/matrix_exponential_occasion.model.json"
+                ),
+                include_bytes!("../../../validation/output_traces/fixtures/kernels.events.json"),
+            ),
+            (
+                "Michaelis-Menten",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/michaelis_menten_occasion.model.json"
+                ),
+                include_bytes!("../../../validation/output_traces/fixtures/kernels.events.json"),
+            ),
+            (
+                "zero-order elimination",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/zero_order_occasion.model.json"
+                ),
+                include_bytes!("../../../validation/output_traces/fixtures/kernels.events.json"),
+            ),
+            (
+                "transit absorption",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/transit_occasion.model.json"
+                ),
+                include_bytes!("../../../validation/output_traces/fixtures/transit.events.json"),
+            ),
+        ] {
+            let plan = mantra_model::load_model_package(model)
+                .unwrap()
+                .package
+                .compile()
+                .unwrap();
+            let population = mantra_data::compile_event_document(
+                &mantra_data::load_event_document(events).unwrap().document,
+            )
+            .unwrap();
+            let subject = population.subjects[0].clone();
+            let groups =
+                build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject)
+                    .unwrap()
+                    .group_count();
+            let latent = (0..plan.eta_dimension() + plan.kappa_dimension() * groups)
+                .map(|i| 0.09 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+                .collect();
+            cases.push(Case {
+                name,
+                plan,
+                subject,
+                latent,
+                group: Vec::new(),
+                truncated_scopes: Vec::new(),
+            });
+        }
+
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let mut kernels = std::collections::HashSet::new();
+        let mut fixed_widths = std::collections::BTreeSet::new();
+        let mut too_wide = Vec::new();
+        let mut largest_dropped = 0.0_f64;
+        let mut probes_answered = 0usize;
+        for case in &cases {
+            kernels.insert(std::mem::discriminant(&case.plan.kernel));
+            // A probe after the second dose: its gradient is read out of the carrier too.
+            let probe_time = case
+                .subject
+                .events
+                .iter()
+                .filter(|record| matches!(record.event, EventKind::Dose { .. }))
+                .nth(1)
+                .map(|record| record.time + 0.5)
+                .unwrap();
+            let probed = lower_probes_for_execution(
+                &case.subject,
+                &case.plan.endpoints[0].id,
+                &[(probe_time, AnalysisProbeSide::After)],
+            );
+            let p = case.plan.fixed_parameter_ids.len();
+            let full = [(DerivativeScope::Full, 0), (DerivativeScope::Full, p)];
+            let scopes = full
+                .into_iter()
+                .chain(case.truncated_scopes.iter().map(|scope| (*scope, 0)));
+            for (scope, fixed_dim) in scopes {
+                let probing = matches!(scope, DerivativeScope::Full);
+                let subject = if probing { &probed } else { &case.subject };
+                let schedule = build_subject_schedule(
+                    &case.plan.occasion_block.as_ref().unwrap().rule,
+                    subject,
+                )
+                .unwrap();
+                let period_schedule = case.plan.period_block.as_ref().map(|block| {
+                    build_subject_period_schedule(&schedule, &block.rule, subject).unwrap()
+                });
+                let run = |carrier| {
+                    let mut probes = Vec::new();
+                    let pass = occasion_aware_second_order_pass_over(
+                        &case.plan,
+                        subject,
+                        &schedule,
+                        period_schedule.as_ref(),
+                        &case.latent,
+                        &case.group,
+                        solver,
+                        scope,
+                        fixed_dim,
+                        probing.then_some(&mut probes),
+                        carrier,
+                    )
+                    .unwrap_or_else(|error| panic!("{}, {scope:?}: {error}", case.name));
+                    (pass, probes)
+                };
+                let (fixed, fixed_probes) = run(CarrierChoice::ByWidth);
+                let (dynamic, dynamic_probes) = run(CarrierChoice::Dynamic);
+                let width = dynamic.records[0].dual.gradient.len();
+                if width > SECOND_ORDER_FIXED_MAX {
+                    // Both runs were the dynamic carrier: nothing was compared.
+                    too_wide.push((case.name, fixed_dim > 0, width));
+                    continue;
+                }
+                assert!(
+                    dynamic.records.iter().any(|record| record
+                        .dual
+                        .hessian
+                        .iter()
+                        .flatten()
+                        .any(|h| *h != 0.0)),
+                    "{}, {scope:?}: a pass with no curvature holds no carrier to anything",
+                    case.name
+                );
+                assert_eq!(bits(&fixed), bits(&dynamic), "{}, {scope:?}", case.name);
+                assert_eq!(fixed_probes, dynamic_probes, "{}, {scope:?}", case.name);
+                probes_answered += dynamic_probes.len();
+                fixed_widths.insert(width);
+                largest_dropped = dynamic
+                    .dropped_carry_over_sensitivity
+                    .iter()
+                    .fold(largest_dropped, |a, b| a.max(*b));
+            }
+        }
+        // The one-compartment kernel and the five whose loops `occasion_kernel_loops` drives.
+        assert_eq!(kernels.len(), 6);
+        // The truncated passes dropped a carried sensitivity that was not zero, so their block
+        // moves moved something; and the full passes answered their probes.
+        assert!(largest_dropped > 1e-6, "largest dropped {largest_dropped}");
+        assert!(probes_answered >= cases.len(), "{probes_answered} probes");
+        // Which passes the fixed-width carrier ran, and which were too wide for it (both choices
+        // ran the dynamic carrier there, so they are named rather than counted as compared).
+        assert_eq!(
+            fixed_widths.into_iter().collect::<Vec<_>>(),
+            [3, 4, 5, 6, 7, 8, 9]
+        );
+        assert_eq!(
+            too_wide,
+            [
+                (
+                    "one-compartment, per-occasion baseline and resets",
+                    true,
+                    10
+                ),
+                ("one-compartment, period block and group vector", true, 10),
+            ]
+        );
     }
 }

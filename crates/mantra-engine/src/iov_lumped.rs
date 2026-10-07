@@ -490,51 +490,16 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-    if eta.len() != model.eta_dimension() {
-        return Err(MantraError::Validation(format!(
-            "eta dimension {} does not match model dimension {}",
-            eta.len(),
-            model.eta_dimension()
-        )));
-    }
-    if kernel_loops::covers(model) {
-        return Ok(closed_form_second_order(model, subject, eta, false, None)?
+    Ok(
+        second_order(model, subject, eta, false, None, CarrierChoice::ByWidth)?
             .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian.to_rows(),
+            .map(|pass| PredictionSecondOrderSensitivity {
+                prediction: pass.prediction,
+                eta_gradient: pass.gradient,
+                eta_hessian: pass.hessian,
             })
-            .collect());
-    }
-    Ok(iov_lumped_forward(
-        model,
-        subject,
-        |group, model| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            let individual = model.second_order_individual_values_masked(eta, &masked)?;
-            Ok((
-                individual.clearance,
-                individual.volume,
-                individual.absorption_rate,
-            ))
-        },
-        |group| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            model.initial_state_masked_second_order(eta, &masked)
-        },
-        |group| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            dose_events::styles::masked_second_order(model, eta, &masked, false)
-        },
-    )?
-    .into_iter()
-    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-        prediction,
-        eta_gradient: value.gradient,
-        eta_hessian: value.hessian.to_rows(),
-    })
-    .collect())
+            .collect(),
+    )
 }
 
 /// Exact gradient/Hessian in the *joint* `[fixed_log; eta]` coordinate for a model with one or
@@ -563,6 +528,26 @@ pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_
     eta: &[f64],
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    Ok(
+        second_order(model, subject, eta, true, probes, CarrierChoice::ByWidth)?
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+    )
+}
+
+/// The second-order lumped pass of any kernel, in the eta coordinate or (`joint`) in
+/// `[fixed_log; eta]`, run over the carrier `carrier` selects for its width (issue #17). The two
+/// coordinates differ in which masked seeding they call and in nothing the loop does with the
+/// seeds.
+fn second_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    joint: bool,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    carrier: CarrierChoice,
+) -> Result<Vec<SecondOrderPrediction>> {
     if eta.len() != model.eta_dimension() {
         return Err(MantraError::Validation(format!(
             "eta dimension {} does not match model dimension {}",
@@ -570,49 +555,85 @@ pub(crate) fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities_
             model.eta_dimension()
         )));
     }
+    let width = usize::from(joint) * model.fixed_parameter_ids.len() + model.eta_ids.len();
     if kernel_loops::covers(model) {
-        return Ok(closed_form_second_order(model, subject, eta, true, probes)?
-            .into_iter()
-            .map(
-                |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                    prediction,
-                    gradient: value.gradient,
-                    hessian: value.hessian.to_rows(),
-                },
-            )
-            .collect());
+        return run_second_order(
+            kernel_loops::LumpedPass {
+                model,
+                subject,
+                seeder_for: |groups| closed_form_second_order_seeder(model, eta, joint, groups),
+                width,
+                probes,
+            },
+            carrier,
+        );
     }
-    Ok(iov_lumped_forward_probing(
-        model,
-        subject,
-        |group, model| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
-            Ok((
-                individual.clearance,
-                individual.volume,
-                individual.absorption_rate,
-            ))
+    run_second_order(
+        OneCompartmentLumpedPass {
+            model,
+            subject,
+            eta,
+            joint,
+            width,
+            probes,
         },
-        |group| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            model.joint_initial_state_masked_second_order(eta, &masked)
-        },
-        |group| {
-            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-            dose_events::styles::masked_second_order(model, eta, &masked, true)
-        },
-        probes,
-    )?
-    .into_iter()
-    .map(
-        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-            prediction,
-            gradient: value.gradient,
-            hessian: value.hessian.to_rows(),
-        },
+        carrier,
     )
-    .collect())
+}
+
+/// One second-order pass of the one-compartment lumped loop, seeded per group and ready to run
+/// over any carrier. At each segment every *inactive* group's eta is a constant, never a
+/// coordinate, while a previously active group's carried-over state sensitivity is preserved.
+struct OneCompartmentLumpedPass<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    eta: &'a [f64],
+    joint: bool,
+    width: usize,
+    probes: Option<&'a mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+}
+
+impl SecondOrderPass for OneCompartmentLumpedPass<'_> {
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn run<C: SecondOrderCarrier>(self) -> Result<Vec<(Prediction, C)>> {
+        let (model, eta, joint) = (self.model, self.eta, self.joint);
+        iov_lumped_forward_probing(
+            model,
+            self.subject,
+            |group, model| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                let individual = if joint {
+                    model.joint_second_order_individual_values_masked(eta, &masked)?
+                } else {
+                    model.second_order_individual_values_masked(eta, &masked)?
+                };
+                Ok((
+                    C::lower(individual.clearance),
+                    C::lower(individual.volume),
+                    individual.absorption_rate.map(C::lower),
+                ))
+            },
+            |group| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                Ok(lower_initial(if joint {
+                    model.joint_initial_state_masked_second_order(eta, &masked)?
+                } else {
+                    model.initial_state_masked_second_order(eta, &masked)?
+                }))
+            },
+            |group| {
+                let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+                Ok(
+                    dose_events::styles::masked_second_order(model, eta, &masked, joint)?
+                        .map(lower_dose_context),
+                )
+            },
+            self.probes,
+        )
+    }
 }
 
 /// Joint `[fixed_log; eta]` first-order sensitivities of every prediction for a model with
@@ -808,6 +829,10 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
 // differ (`crate::occasion_kernel_loops`).
 // ---------------------------------------------------------------------------------------------
 
+use crate::carrier::{
+    lower_dose_context, lower_initial, run_second_order, CarrierChoice, SecondOrderCarrier,
+    SecondOrderPass, SecondOrderPrediction,
+};
 use crate::occasion_kernel_loops::{self as kernel_loops, LumpedSeeder};
 use mantra_model::SecondOrderDual;
 use std::rc::Rc;
@@ -863,45 +888,38 @@ fn closed_form_value(
     )
 }
 
-/// `joint` selects the `[fixed_log; eta]` coordinate over the eta-only one.
-fn closed_form_second_order(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
+/// The masked second-order seeder of a closed-form kernel's lumped pass; `joint` selects the
+/// `[fixed_log; eta]` coordinate over the eta-only one.
+fn closed_form_second_order_seeder<'a>(
+    model: &'a ExecutableModelPlan,
+    eta: &'a [f64],
     joint: bool,
-    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
-) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    groups: usize,
+) -> Result<LumpedSeeder<'a, SecondOrderDual>> {
     let width = usize::from(joint) * model.fixed_parameter_ids.len() + model.eta_ids.len();
-    kernel_loops::run_lumped(
-        model,
-        subject,
-        |groups| {
-            let (indices, plans) = group_masks(model, groups);
-            let (a, b, c) = (indices.clone(), indices.clone(), indices);
-            Ok(LumpedSeeder {
-                plans,
-                maps: Box::new(move |g| {
-                    if joint {
-                        model.joint_seeds_masked_second_order(eta, &a[g])
-                    } else {
-                        model.seeds_masked_second_order(eta, &a[g])
-                    }
-                }),
-                baseline: Box::new(move |g| {
-                    if joint {
-                        model.joint_initial_state_masked_second_order(eta, &b[g])
-                    } else {
-                        model.initial_state_masked_second_order(eta, &b[g])
-                    }
-                }),
-                context: Box::new(move |g| {
-                    dose_events::styles::masked_second_order(model, eta, &c[g], joint)
-                }),
-                zero: SecondOrderDual::constant(0.0, width),
-            })
-        },
-        probes,
-    )
+    let (indices, plans) = group_masks(model, groups);
+    let (a, b, c) = (indices.clone(), indices.clone(), indices);
+    Ok(LumpedSeeder {
+        plans,
+        maps: Box::new(move |g| {
+            if joint {
+                model.joint_seeds_masked_second_order(eta, &a[g])
+            } else {
+                model.seeds_masked_second_order(eta, &a[g])
+            }
+        }),
+        baseline: Box::new(move |g| {
+            if joint {
+                model.joint_initial_state_masked_second_order(eta, &b[g])
+            } else {
+                model.initial_state_masked_second_order(eta, &b[g])
+            }
+        }),
+        context: Box::new(move |g| {
+            dose_events::styles::masked_second_order(model, eta, &c[g], joint)
+        }),
+        zero: SecondOrderDual::constant(0.0, width),
+    })
 }
 
 fn closed_form_higher_order(
@@ -2520,5 +2538,208 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
                 "second order, observation {index}"
             );
         }
+    }
+
+    /// The lumped twin of an occasion fixture of `validation/output_traces`: the occasion block is
+    /// replaced by three group etas on the individual parameter that carried the kappa.
+    fn lumped_twin(model: &[u8], individual: &str, base: &str) -> ExecutableModelPlan {
+        use serde_json::json;
+        let mut model: serde_json::Value = serde_json::from_slice(model).unwrap();
+        let science = &mut model["scientific_model"];
+        let blocks = science["random_effects"].as_array_mut().unwrap();
+        blocks.retain(|block| block["id"] != "IOV");
+        let eta = blocks[0]["effects"][0].as_str().unwrap().to_string();
+        let omega = blocks[0]["covariance"][0][0].as_f64().unwrap();
+        blocks[0]["effects"] = json!([eta, "ETA_OCC1", "ETA_OCC2", "ETA_OCC3"]);
+        let mut covariance = vec![vec![0.0; 4]; 4];
+        covariance[0][0] = omega;
+        for (group, row) in covariance.iter_mut().enumerate().skip(1) {
+            row[group] = 0.04;
+        }
+        blocks[0]["covariance"] = json!(covariance);
+        let parameter = science["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|parameter| parameter["id"] == individual)
+            .unwrap();
+        parameter["expression"] = json!({"op": "multiply", "args": [{"op": "fixed", "id": base},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": eta},
+                {"op": "random_effect", "id": "ETA_OCC1"},
+                {"op": "random_effect", "id": "ETA_OCC2"},
+                {"op": "random_effect", "id": "ETA_OCC3"}]}}]});
+        science["iov_lumped"] = json!([{
+            "id": "IOV_LUMPED", "parameter": individual,
+            "rule": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                "before_first_boundary": "own_occasion"},
+            "max_groups": 3, "group_etas": ["ETA_OCC1", "ETA_OCC2", "ETA_OCC3"]}]);
+        mantra_model::load_model_package(&serde_json::to_vec(&model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Issue #17: the lumped second-order passes run over the fixed-width carrier where their
+    /// width has one, and give the dynamic carrier's bits, for the one-compartment lumped loop
+    /// and for the five other closed-form kernels' loops under the lumped schedule, in the eta
+    /// coordinate and in the joint one. A masked seed lowered into another slot, or a carried
+    /// state whose sensitivity was not kept across a group switch in the carrier, differs in
+    /// some gradient or Hessian entry.
+    #[test]
+    fn lumped_second_order_passes_agree_across_carriers() {
+        use crate::carrier::SECOND_ORDER_FIXED_MAX;
+        use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
+
+        fn events(document: &[u8]) -> SubjectEvents {
+            mantra_data::compile_event_document(
+                &mantra_data::load_event_document(document).unwrap().document,
+            )
+            .unwrap()
+            .subjects[0]
+                .clone()
+        }
+        let kernels_events =
+            include_bytes!("../../../validation/output_traces/fixtures/kernels.events.json");
+        let mut cases = vec![
+            (
+                "one-compartment, bolus",
+                test_model(),
+                subject_three_occasions(),
+            ),
+            (
+                "one-compartment, oral",
+                mantra_model::load_model_package(include_bytes!(
+                    "../../../fixtures/one_compartment_oral_iov_lumped.model.json"
+                ))
+                .unwrap()
+                .package
+                .compile()
+                .unwrap(),
+                events(include_bytes!(
+                    "../../../fixtures/one_compartment_oral_iov_lumped.events.json"
+                )),
+            ),
+        ];
+        for (name, model, document, individual, base) in [
+            (
+                "mammillary_linear",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/mammillary_occasion.model.json"
+                )
+                .as_slice(),
+                kernels_events.as_slice(),
+                "CL_i",
+                "CL",
+            ),
+            (
+                "matrix_exponential",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/matrix_exponential_occasion.model.json"
+                ),
+                kernels_events,
+                "CL_i",
+                "CL",
+            ),
+            (
+                "Michaelis-Menten",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/michaelis_menten_occasion.model.json"
+                ),
+                kernels_events,
+                "Vmax_i",
+                "VMAX",
+            ),
+            (
+                "zero-order elimination",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/zero_order_occasion.model.json"
+                ),
+                kernels_events,
+                "K0_i",
+                "K0",
+            ),
+            (
+                "transit absorption",
+                include_bytes!(
+                    "../../../validation/output_traces/fixtures/transit_occasion.model.json"
+                ),
+                include_bytes!("../../../validation/output_traces/fixtures/transit.events.json"),
+                "KTR_i",
+                "KTR",
+            ),
+        ] {
+            cases.push((name, lumped_twin(model, individual, base), events(document)));
+        }
+
+        let mut kernels = std::collections::HashSet::new();
+        let mut fixed_widths = std::collections::BTreeSet::new();
+        let mut too_wide = Vec::new();
+        let mut probes_answered = 0usize;
+        for (name, plan, subject) in &cases {
+            assert!(!plan.iov_lumped.is_empty(), "{name}");
+            kernels.insert(std::mem::discriminant(&plan.kernel));
+            let probe_time = subject
+                .events
+                .iter()
+                .filter(|record| matches!(record.event, mantra_data::EventKind::Dose { .. }))
+                .nth(1)
+                .map(|record| record.time + 0.5)
+                .unwrap();
+            let probed = lower_probes_for_execution(
+                subject,
+                &plan.endpoints[0].id,
+                &[(probe_time, AnalysisProbeSide::After)],
+            );
+            let eta: Vec<f64> = (0..plan.eta_dimension())
+                .map(|i| 0.11 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+                .collect();
+            for joint in [false, true] {
+                let run = |carrier| {
+                    let mut probes = Vec::new();
+                    let pass = second_order(plan, &probed, &eta, joint, Some(&mut probes), carrier)
+                        .unwrap_or_else(|error| panic!("{name}, joint {joint}: {error}"));
+                    (pass, probes)
+                };
+                let (fixed, fixed_probes) = run(CarrierChoice::ByWidth);
+                let (dynamic, dynamic_probes) = run(CarrierChoice::Dynamic);
+                let width = dynamic[0].gradient.len();
+                if width > SECOND_ORDER_FIXED_MAX {
+                    // Both runs were the dynamic carrier: nothing was compared.
+                    too_wide.push((*name, joint, width));
+                    continue;
+                }
+                assert!(
+                    dynamic
+                        .iter()
+                        .any(|pass| pass.hessian.iter().flatten().any(|h| *h != 0.0)),
+                    "{name}, joint {joint}: a pass with no curvature holds no carrier to anything"
+                );
+                let bits = |pass: &[SecondOrderPrediction]| -> Vec<Vec<u64>> {
+                    pass.iter()
+                        .map(|pass| {
+                            std::iter::once(&pass.prediction.prediction)
+                                .chain(&pass.gradient)
+                                .chain(pass.hessian.iter().flatten())
+                                .map(|value| value.to_bits())
+                                .collect()
+                        })
+                        .collect()
+                };
+                assert_eq!(bits(&fixed), bits(&dynamic), "{name}, joint {joint}");
+                assert_eq!(fixed_probes, dynamic_probes, "{name}, joint {joint}");
+                probes_answered += dynamic_probes.len();
+                fixed_widths.insert(width);
+            }
+        }
+        assert_eq!(kernels.len(), 6);
+        assert!(probes_answered >= cases.len(), "{probes_answered} probes");
+        // Every pass here has a fixed-width carrier, so every one was compared.
+        assert_eq!(
+            fixed_widths.into_iter().collect::<Vec<_>>(),
+            [4, 5, 6, 7, 8]
+        );
+        assert_eq!(too_wide, Vec::<(&str, bool, usize)>::new());
     }
 }

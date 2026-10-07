@@ -10258,32 +10258,7 @@ mod tests {
     /// masking is provably irrelevant to that comparison).
     #[test]
     fn eta_only_entry_points_reach_held_zero_omega_via_masked_eta_sensitivities() {
-        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
-
-        let base = model(AdministrationRoute::IvBolus);
-        assert_eq!(base.eta_dimension(), 2);
-        let block_id = base.model.random_effects[0].id.clone();
-        let eta_cl_id = base.model.random_effects[0].effects[0].clone();
-
-        let mut held_model = base.model.clone();
-        // Zero ETA_CL's own variance and its cross-covariance with ETA_V (both required for a
-        // valid held-zero declaration — resolve_held_parameters rejects a nonzero cross term).
-        held_model.random_effects[0].covariance[0][0] = 0.0;
-        held_model.random_effects[0].covariance[0][1] = 0.0;
-        held_model.random_effects[0].covariance[1][0] = 0.0;
-        let held_plan = held_model.compile().unwrap();
-
-        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
-            block: block_id,
-            effects: vec![eta_cl_id],
-        }]);
-        let held = resolve_held_parameters(&held_model, &request).unwrap();
-        assert!(held.omega[0].zero);
-        let held_plan = held_plan.with_held_parameters(&held).unwrap();
-        assert_eq!(
-            held_plan.held_zero_omega_indices(),
-            [0].into_iter().collect()
-        );
+        let held_plan = held_zero_clearance_plan(AdministrationRoute::IvBolus);
 
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
@@ -10344,6 +10319,104 @@ mod tests {
             "analytic={}, fd={fd}",
             gradient[1]
         );
+    }
+
+    /// The one-compartment fixture with `ETA_CL`'s population variance held at exactly zero.
+    fn held_zero_clearance_plan(route: AdministrationRoute) -> ExecutableModelPlan {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+
+        let base = model(route);
+        assert_eq!(
+            base.eta_dimension(),
+            base.model.random_effects[0].effects.len()
+        );
+        let block_id = base.model.random_effects[0].id.clone();
+        let eta_cl_id = base.model.random_effects[0].effects[0].clone();
+
+        let mut held_model = base.model.clone();
+        // Zero ETA_CL's own variance and its cross-covariances (all required for a valid
+        // held-zero declaration: resolve_held_parameters rejects a nonzero cross term).
+        for other in 0..base.eta_dimension() {
+            held_model.random_effects[0].covariance[0][other] = 0.0;
+            held_model.random_effects[0].covariance[other][0] = 0.0;
+        }
+        let held_plan = held_model.compile().unwrap();
+
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: block_id,
+            effects: vec![eta_cl_id],
+        }]);
+        let held = resolve_held_parameters(&held_model, &request).unwrap();
+        assert!(held.omega[0].zero);
+        let held_plan = held_plan.with_held_parameters(&held).unwrap();
+        assert_eq!(
+            held_plan.held_zero_omega_indices(),
+            [0].into_iter().collect()
+        );
+        held_plan
+    }
+
+    /// Issue #17: the held-zero pass is the shared one-compartment second-order pass under the
+    /// masked seeding, so it runs over the fixed-width carrier and gives the dynamic carrier's
+    /// bits; and the masking survives the carrier (the held coordinate's row and column stay
+    /// exactly zero in both).
+    #[test]
+    fn held_zero_second_order_pass_agrees_across_carriers() {
+        use crate::carrier::{CarrierChoice, SECOND_ORDER_FIXED_MAX};
+
+        for route in [
+            AdministrationRoute::IvBolus,
+            AdministrationRoute::ExtravascularFirstOrder,
+        ] {
+            let plan = held_zero_clearance_plan(route);
+            let p = plan.fixed_parameter_ids.len();
+            let dose = match route {
+                AdministrationRoute::IvBolus => EventKind::BolusDose { amount: 100.0 },
+                _ => EventKind::ExtravascularDose { amount: 100.0 },
+            };
+            let records = vec![
+                record(0, 0.0, None, dose.clone()),
+                record(1, 1.0, None, EventKind::Observation { value: 3.0 }),
+                record(2, 4.0, None, EventKind::Observation { value: 2.0 }),
+                record(3, 12.0, None, dose),
+                record(4, 13.0, None, EventKind::Observation { value: 4.0 }),
+            ];
+            let population = compile_events(&records).unwrap();
+            let subject = &population.subjects[0];
+            let eta: Vec<f64> = (0..plan.eta_dimension())
+                .map(|i| if i == 0 { 0.0 } else { 0.2 * i as f64 })
+                .collect();
+            let run = |carrier| {
+                held_zero_eta::held_zero_joint_second_order_pass(&plan, subject, &eta, carrier)
+                    .unwrap()
+            };
+            let (fixed, dynamic) = (run(CarrierChoice::ByWidth), run(CarrierChoice::Dynamic));
+            assert_eq!(dynamic.len(), 3, "{route:?}");
+            let width = dynamic[0].gradient.len();
+            assert!(
+                width <= SECOND_ORDER_FIXED_MAX,
+                "{route:?}: width {width} has no fixed-width carrier, nothing would be compared"
+            );
+            for (fixed, dynamic) in fixed.iter().zip(&dynamic) {
+                let bits = |pass: &PredictionJointSecondOrderSensitivity| -> Vec<u64> {
+                    std::iter::once(&pass.prediction.prediction)
+                        .chain(&pass.gradient)
+                        .chain(pass.hessian.iter().flatten())
+                        .map(|value| value.to_bits())
+                        .collect()
+                };
+                assert_eq!(bits(fixed), bits(dynamic), "{route:?}");
+                assert_eq!(fixed.gradient[p], 0.0, "{route:?}: held coordinate");
+                for other in 0..width {
+                    assert_eq!(fixed.hessian[p][other], 0.0, "{route:?}");
+                    assert_eq!(fixed.hessian[other][p], 0.0, "{route:?}");
+                }
+            }
+            // Control: the free coordinates carry curvature, so the equality compares something.
+            assert!(dynamic
+                .iter()
+                .any(|pass| pass.hessian[p + 1][p + 1] != 0.0 && pass.hessian[0][0] != 0.0));
+        }
     }
 
     #[test]

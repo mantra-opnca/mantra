@@ -165,12 +165,21 @@ execution-prepared-timing baseline:
 
 # Issue #17 stage 2: the same fits against the commit before one step, so that the step is measured on
 # its own: `just execution-step-timing <commit-before> jet_sum` (the sum plan of the higher-order
-# derivative tensors), `... record_entries` (an operator's numbers apart from its report) or
-# `... fixed_carrier` (closed-form second-order passes over the fixed-width carrier). Writes
+# derivative tensors), `... record_entries` (an operator's numbers apart from its report),
+# `... fixed_carrier` (closed-form second-order passes over the fixed-width carrier) or
+# `... occasion_carrier` (the occasion, lumped and held-zero passes through the same choice). Writes
 # validation/execution/reports/execution_<step>_timing.json. On demand (~10 min); needs an otherwise idle
 # machine.
 execution-step-timing baseline step:
     python3 validation/scripts/execution_prepared_timing.py . {{baseline}} execution_{{step}}_timing.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
+
+# Issue #17 stage 3: what the code a step adds costs fits whose own path it does not change. Times a few
+# such fits on the build of <commit-before> and on the working tree, with a byte copy of the working
+# tree's binary as the control. Writes validation/execution/reports/execution_added_code.json. On demand
+# (~2 min after the builds); needs an otherwise idle machine.
+execution-added-code baseline:
+    python3 validation/scripts/execution_added_code.py . {{baseline}}
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
 
 # Issue #17 stage 3: one closed-form kernel pass over the dynamic and the fixed-width second-order carrier

@@ -34,6 +34,10 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::carrier::{
+    lower_dose_context, lower_initial, lower_map, run_second_order_raised, CarrierChoice,
+    SecondOrderCarrier, SecondOrderPass,
+};
 use crate::dose_events::{self, DoseContext};
 use crate::occasions::{
     group_dose_contexts, kappa_slot_map, period_slot_map_with_group, OccasionDrive,
@@ -58,6 +62,68 @@ pub(crate) trait LatentSeeder<T: DualNumber> {
     /// itself (`iov_lumped` evaluates an inactive group against transform-masked definitions).
     fn plan(&self, _group: usize, _period: usize) -> Option<&ExecutableModelPlan> {
         None
+    }
+}
+
+impl<T: DualNumber, S: LatentSeeder<T> + ?Sized> LatentSeeder<T> for &S {
+    fn maps(&self, group: usize, period: usize) -> Result<Maps<T>> {
+        (**self).maps(group, period)
+    }
+
+    fn baseline(&self, group: usize, period: usize) -> Result<Vec<Option<T>>> {
+        (**self).baseline(group, period)
+    }
+
+    fn context(&self, group: usize) -> Result<Option<DoseContext<T>>> {
+        (**self).context(group)
+    }
+
+    fn zero(&self) -> T {
+        (**self).zero()
+    }
+
+    fn plan(&self, group: usize, period: usize) -> Option<&ExecutableModelPlan> {
+        (**self).plan(group, period)
+    }
+}
+
+/// A second-order seeder's seeds copied into the carrier a pass runs over (issue #17): the same
+/// entries at the same slots, so a kernel loop driven by it computes what it computes driven by
+/// the seeder itself, in the carrier's type.
+pub(crate) struct Lowered<S, C> {
+    seeder: S,
+    carrier: std::marker::PhantomData<C>,
+}
+
+impl<S, C> Lowered<S, C> {
+    pub(crate) fn new(seeder: S) -> Self {
+        Self {
+            seeder,
+            carrier: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<S: LatentSeeder<SecondOrderDual>, C: SecondOrderCarrier> LatentSeeder<C> for Lowered<S, C> {
+    fn maps(&self, group: usize, period: usize) -> Result<Maps<C>> {
+        let (fixed, random) = self.seeder.maps(group, period)?;
+        Ok((lower_map(fixed), lower_map(random)))
+    }
+
+    fn baseline(&self, group: usize, period: usize) -> Result<Vec<Option<C>>> {
+        Ok(lower_initial(self.seeder.baseline(group, period)?))
+    }
+
+    fn context(&self, group: usize) -> Result<Option<DoseContext<C>>> {
+        Ok(self.seeder.context(group)?.map(lower_dose_context))
+    }
+
+    fn zero(&self) -> C {
+        C::lower(self.seeder.zero())
+    }
+
+    fn plan(&self, group: usize, period: usize) -> Option<&ExecutableModelPlan> {
+        self.seeder.plan(group, period)
     }
 }
 
@@ -422,6 +488,36 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber>(
     }
 }
 
+/// One second-order pass of a closed-form kernel's loop under occasion and period draws, seeded
+/// and ready to run over any carrier.
+struct KernelLoopPass<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    schedule: &'a SubjectOccasionSchedule,
+    period_schedule: Option<&'a SubjectPeriodSchedule>,
+    seeder: &'a dyn LatentSeeder<SecondOrderDual>,
+    width: usize,
+    probes: Option<&'a mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+}
+
+impl SecondOrderPass for KernelLoopPass<'_> {
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn run<C: SecondOrderCarrier>(self) -> Result<Vec<(Prediction, C)>> {
+        let seeder = Lowered::<_, C>::new(self.seeder);
+        run_closed_form_kernel(
+            self.model,
+            self.subject,
+            self.schedule,
+            self.period_schedule,
+            &seeder,
+            self.probes,
+        )
+    }
+}
+
 /// The second-order occasion-aware pass for the closed-form kernels of this module: every record's
 /// prediction and its gradient and Hessian over `[fixed_log; eta; kappa per group; period per
 /// period group; group]` at the subject's global width (`DerivativeScope::Full`).
@@ -435,6 +531,7 @@ pub(crate) fn second_order_pass(
     n_latent: usize,
     fixed_dim: usize,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+    carrier: CarrierChoice,
 ) -> Result<OccasionSecondOrderPass> {
     let width = fixed_dim + n_latent + model.group_dimension();
     let seeder = SecondOrderSeeder {
@@ -445,7 +542,18 @@ pub(crate) fn second_order_pass(
         kappa_groups: schedule.group_count(),
         period_groups: period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
     };
-    let rows = run_closed_form_kernel(model, subject, schedule, period_schedule, &seeder, probes)?;
+    let rows = run_second_order_raised(
+        KernelLoopPass {
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            seeder: &seeder,
+            width,
+            probes,
+        },
+        carrier,
+    )?;
     let mut records: Vec<OccasionSecondOrderRecord> = rows
         .into_iter()
         .map(|(prediction, dual)| OccasionSecondOrderRecord {
@@ -517,10 +625,10 @@ impl<T: DualNumber> LatentSeeder<T> for LumpedSeeder<'_, T> {
 
 /// One pass of a closed-form kernel's loop under the lumped schedule of `subject`, with the
 /// predictions' record data attached exactly as the one-compartment lumped loop does.
-pub(crate) fn run_lumped<'a, T: DualNumber>(
-    model: &'a ExecutableModelPlan,
+pub(crate) fn run_lumped<T: DualNumber, S: LatentSeeder<T>>(
+    model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    seeder_for: impl FnOnce(usize) -> Result<LumpedSeeder<'a, T>>,
+    seeder_for: impl FnOnce(usize) -> Result<S>,
     probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, T)>> {
     if model.iov_lumped.is_empty() {
@@ -537,4 +645,35 @@ pub(crate) fn run_lumped<'a, T: DualNumber>(
         rows.iter_mut().map(|(prediction, _)| prediction),
     )?;
     Ok(rows)
+}
+
+/// One second-order pass of a closed-form kernel's loop under the lumped schedule, seeded and
+/// ready to run over any carrier. `seeder_for` builds the second-order seeder for the schedule's
+/// number of groups; `width` is the width its seeds have.
+pub(crate) struct LumpedPass<'a, F> {
+    pub model: &'a ExecutableModelPlan,
+    pub subject: &'a SubjectEvents,
+    pub seeder_for: F,
+    pub width: usize,
+    pub probes: Option<&'a mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+}
+
+impl<F, S> SecondOrderPass for LumpedPass<'_, F>
+where
+    F: FnOnce(usize) -> Result<S>,
+    S: LatentSeeder<SecondOrderDual>,
+{
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn run<C: SecondOrderCarrier>(self) -> Result<Vec<(Prediction, C)>> {
+        let seeder_for = self.seeder_for;
+        run_lumped(
+            self.model,
+            self.subject,
+            |groups| Ok(Lowered::<_, C>::new(seeder_for(groups)?)),
+            self.probes,
+        )
+    }
 }

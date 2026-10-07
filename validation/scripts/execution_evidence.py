@@ -27,6 +27,11 @@ validation/execution/assets/. A report that has not been produced yet renders as
                                        dynamic and the fixed-width carrier at each width)
   execution_fixed_carrier_timing.json  `just execution-step-timing <rev> fixed_carrier` (against
                                        the commit before the closed-form passes chose a carrier)
+  execution_occasion_carrier_timing.json  `just execution-step-timing <rev> occasion_carrier`
+                                       (against the commit before the occasion, lumped and
+                                       held-zero passes went through the same choice)
+  execution_added_code.json            `just execution-added-code <rev>` (fits a step does not
+                                       change, before and after it, with a byte-copy control)
   ../agq/reports/agq_efficiency.json  `just agq-parallel-scaling` (before and after the execution layer)
 
 Usage: execution_evidence.py [ROOT]
@@ -675,6 +680,56 @@ def carrier_width_block(report, assets):
     ])
 
 
+def added_code_block(report, assets):
+    """Untouched fits on the build before a step and after it, with a byte copy as the control."""
+    recipe = "just execution-added-code <rev>"
+    if report is None:
+        return NOT_MEASURED.format(recipe=recipe)
+    rows = report["rows"]
+    sizes = report["binary_bytes"]
+    change = lambda row: row["after_s"] / row["before_s"] - 1.0
+    control = lambda row: row["after_copy_s"] / row["after_s"] - 1.0
+    body = table(
+        ["Fit", "Threads", "Before (ms)", "After (ms)", "Byte copy of after (ms)",
+         "After against before", "Copy against after (the control)"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:"],
+        [[row["case"], row["threads"], f"{row['before_s'] * 1e3:.2f}",
+          f"{row['after_s'] * 1e3:.2f}", f"{row['after_copy_s'] * 1e3:.2f}",
+          f"{100.0 * change(row):+.1f}%", f"{100.0 * control(row):+.1f}%"] for row in rows])
+
+    use_style()
+    figure, axis = plt.subplots(figsize=(8, 0.6 * len(rows) + 1.8))
+    labels = [f"{row['case']}, {row['threads']} thread" + ("s" if row["threads"] > 1 else "")
+              for row in rows]
+    positions = list(range(len(rows)))[::-1]
+    axis.axvline(0.0, color=style.TEXT_LIGHT, linestyle="--", linewidth=1)
+    axis.barh([y + 0.18 for y in positions], [100.0 * change(row) for row in rows], height=0.34,
+              color=style.ORANGE, label="after against before")
+    axis.barh([y - 0.18 for y in positions], [100.0 * control(row) for row in rows], height=0.34,
+              color=style.TEXT_MUTED, label="byte copy against after (the control)")
+    axis.set_yticks(positions)
+    axis.set_yticklabels(labels)
+    axis.set_xlabel("Change in median wall time (%); right of the line is slower")
+    axis.set_title("Fits the step does not change: the cost of the code it adds")
+    axis.legend(loc="lower right", fontsize=8)
+    axis.grid(True, axis="x")
+    figure.tight_layout()
+    save(figure, assets / "execution_added_code.svg", tight=True)
+    plt.close(figure)
+
+    return "\n".join([
+        f"Baseline `{report['baseline'][:10]}` against "
+        + ("a dirty working tree on " if report["working_tree_dirty"] else "")
+        + f"`{report['head'][:10]}`. The release binary is {sizes['before'] / 1e6:.2f} MB before "
+        f"and {sizes['after'] / 1e6:.2f} MB after "
+        f"({100.0 * (sizes['after'] / sizes['before'] - 1.0):+.1f}%). Each time is the median "
+        f"wall time of {rows[0]['repetitions']} runs, the three binaries in rotation (raw samples "
+        "in the report); the last column is the same binary against a byte copy of itself.",
+        "",
+        body,
+    ])
+
+
 def findings_block(census, baseline, attribution, memory):
     """The numbers the stage-0 conclusions rest on, computed from the reports."""
     if None in (census, baseline, attribution, memory):
@@ -794,6 +849,12 @@ def main():
         figure_name="execution_fixed_carrier_timing.svg",
         title="Fixed-width carriers: wall time against the commit before",
         recipe="just execution-step-timing <rev> fixed_carrier")
+    blocks["added-code"] = added_code_block(load(reports, "execution_added_code.json"), assets)
+    blocks["occasion-carrier-timing"] = prepared_timing_block(
+        load(reports, "execution_occasion_carrier_timing.json"), assets,
+        figure_name="execution_occasion_carrier_timing.svg",
+        title="Occasion passes over the fixed-width carrier: wall time against the commit before",
+        recipe="just execution-step-timing <rev> occasion_carrier")
 
     readme = root / "validation/execution/README.md"
     text = readme.read_text()

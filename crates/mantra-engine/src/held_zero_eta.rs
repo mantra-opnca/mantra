@@ -31,14 +31,13 @@
 //! through machinery that still inverts the literal full matrix.
 
 use mantra_data::SubjectEvents;
-use mantra_model::{CompiledComponent, ExecutableModelPlan, SecondOrderDual};
+use mantra_model::{CompiledComponent, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 
+use crate::carrier::CarrierChoice;
 use crate::dose_events;
-use crate::{
-    initial_series_covariate_state, simulate_subject_forward, ActiveCovariates,
-    PredictionJointSecondOrderSensitivity, PredictionSensitivity,
-};
+use crate::second_order_pass::{one_compartment_seeded, OneCompartmentSeeds};
+use crate::{PredictionJointSecondOrderSensitivity, PredictionSensitivity};
 
 /// Rejects, by name, a plan/context combination this module does not support: any kernel other
 /// than the one-compartment analytical kernel, or a model declaring both `iov_lumped` and a
@@ -72,64 +71,39 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    held_zero_joint_second_order_pass(model, subject, eta, CarrierChoice::ByWidth)
+}
+
+/// [`simulate_subject_with_held_zero_joint_second_order_sensitivities`] over the carrier
+/// `carrier` selects for the pass's width (issue #17): the one-compartment second-order pass
+/// every other coordinate runs (`second_order_pass`), seeded with the masked evaluators.
+pub(crate) fn held_zero_joint_second_order_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    carrier: CarrierChoice,
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
     reject_unsupported(
         model,
         "simulate_subject_with_held_zero_joint_second_order_sensitivities",
     )?;
     let masked: Vec<usize> = model.held_zero_omega_indices().into_iter().collect();
     // Issue #60, Stage 2: a held-zero-omega subject still binds a series-backed covariate the same
-    // way an unmasked one does — masking only zeroes the held eta coordinates, not the covariate
-    // resolution this module otherwise leaves entirely to `initial_series_covariate_state`/
-    // `simulate_subject_forward`, exactly like `OneCompartmentLinearDispatch` itself.
-    let (breakpoints, categorical_breakpoints, active_covariates) =
-        initial_series_covariate_state(model, subject)?;
-    let bound;
-    let covariate_model = if model.series_backed_covariates.is_empty()
-        && model.series_backed_categorical_covariates.is_empty()
-        && model.has_covariate_occurred_series.is_empty()
-    {
-        model
-    } else {
-        bound = model
-            .with_covariates(&active_covariates.numeric)?
-            .with_categorical_covariates(&active_covariates.categorical)?;
-        &bound
-    };
-    let individual = covariate_model.joint_second_order_individual_values_masked(eta, &masked)?;
-    let cl = individual.clearance;
-    let v = individual.volume;
-    let ka = individual.absorption_rate;
-    let initial = model.joint_initial_state_masked_second_order(eta, &masked)?;
-    let dose_context = dose_events::styles::masked_second_order(model, eta, &masked, true)?;
-    let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
-        let individual = model
-            .with_covariates(&covariate_values.numeric)?
-            .with_categorical_covariates(&covariate_values.categorical)?
-            .joint_second_order_individual_values_masked(eta, &masked)?;
-        Ok((individual.clearance, individual.volume, individual.absorption_rate))
-    };
-    Ok(simulate_subject_forward(
+    // way an unmasked one does. Masking only zeroes the held eta coordinates, not the covariate
+    // resolution, which the shared pass does for this seeding as for every other.
+    Ok(one_compartment_seeded(
         model,
         subject,
-        cl,
-        v,
-        ka,
-        &initial,
-        dose_context.as_ref(),
-        breakpoints,
-        categorical_breakpoints,
-        active_covariates,
-        &recompute,
+        OneCompartmentSeeds {
+            values: &|plan| plan.joint_second_order_individual_values_masked(eta, &masked),
+            initial: &|| model.joint_initial_state_masked_second_order(eta, &masked),
+            dose_context: &|| dose_events::styles::masked_second_order(model, eta, &masked, true),
+        },
         None,
+        carrier,
     )?
     .into_iter()
-    .map(
-        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-            prediction,
-            gradient: value.gradient,
-            hessian: value.hessian.to_rows(),
-        },
-    )
+    .map(Into::into)
     .collect())
 }
 
