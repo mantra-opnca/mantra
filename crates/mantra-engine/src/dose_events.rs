@@ -363,15 +363,36 @@ struct Entry<'a, T: DualNumber> {
     slot: Slot<'a, T>,
 }
 
-impl<T: DualNumber> Entry<'_, T> {
-    fn key(&self) -> (f64, i64, usize, u8, usize) {
-        (
-            self.time.value,
-            self.order,
-            self.source_row,
-            self.rank,
-            self.sequence,
+/// What orders two entries: time, the record's declared order, its source row, stops before
+/// everything else at a tie, and the sequence in which the entries were made (unique, so the
+/// order is total).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct EntryKey(f64, i64, usize, u8, usize);
+
+impl EntryKey {
+    fn of<T: DualNumber>(entry: &Entry<'_, T>) -> Self {
+        Self(
+            entry.time.value,
+            entry.order,
+            entry.source_row,
+            entry.rank,
+            entry.sequence,
         )
+    }
+
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0
+            .total_cmp(&other.0)
+            .then(self.1.cmp(&other.1))
+            .then(self.2.cmp(&other.2))
+            .then(self.3.cmp(&other.3))
+            .then(self.4.cmp(&other.4))
+    }
+}
+
+impl PartialOrd for EntryKey {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -388,21 +409,57 @@ impl<T: DualNumber> PartialOrd for Entry<'_, T> {
 }
 impl<T: DualNumber> Ord for Entry<'_, T> {
     fn cmp(&self, other: &Self) -> Ordering {
-        let (lt, lo, lr, lk, ls) = self.key();
-        let (rt, ro, rr, rk, rs) = other.key();
-        lt.total_cmp(&rt)
-            .then(lo.cmp(&ro))
-            .then(lr.cmp(&rr))
-            .then(lk.cmp(&rk))
-            .then(ls.cmp(&rs))
+        EntryKey::of(self).cmp(&EntryKey::of(other))
+    }
+}
+
+/// The scheduler as it was before issue #17, with every record pushed through the heap. Tests
+/// switch it in to hold the sorted list to the heap's order.
+#[cfg(test)]
+pub(crate) mod reference_schedule {
+    use std::cell::Cell;
+
+    thread_local! {
+        static IN_FORCE: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(crate) fn in_force() -> bool {
+        IN_FORCE.with(Cell::get)
+    }
+
+    /// Runs `body` with every scheduler built on this thread taking the reference's path.
+    pub(crate) fn with<R>(body: impl FnOnce() -> R) -> R {
+        struct Restore;
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                IN_FORCE.with(|flag| flag.set(false));
+            }
+        }
+        IN_FORCE.with(|flag| flag.set(true));
+        let _restore = Restore;
+        body()
     }
 }
 
 /// Orders the events of one subject and resolves model-sourced doses when the kernel reaches
 /// them.
+///
+/// The subject's records all have data times, so their order is known before the loop starts: it
+/// is a sorted list of indices with a cursor (issue #17). Only what a loop queues while it runs
+/// (a dose shifted by a lag, the stop of a resolved infusion) goes through a heap. A step is the
+/// smaller of the next record and the heap's top under the one ordering [`Entry`] defines, which
+/// is the sequence a heap holding every record popped, without moving every record's entry (as
+/// wide as the pass's carrier) through that heap on every pass.
 pub(crate) struct EventScheduler<'a, T: DualNumber> {
     model: &'a ExecutableModelPlan,
     context: Option<&'a DoseContext<T>>,
+    events: &'a SubjectEvents,
+    /// Whether a `Dose` record is resolved when the loop reaches it.
+    defer: bool,
+    /// Indices into `events` in step order, and how many of them have been taken.
+    record_order: Vec<u32>,
+    taken: usize,
+    /// Actions queued while the loop runs.
     heap: BinaryHeap<Reverse<Entry<'a, T>>>,
     next_sequence: usize,
     /// Values of non-event-scoped individual sources, evaluated once per subject and occasion
@@ -445,35 +502,82 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         context: Option<&'a DoseContext<T>>,
         fixed_timing: bool,
     ) -> Self {
-        let defer = resolves_doses_at_execution(model);
-        let mut heap = BinaryHeap::with_capacity(events.events.len());
-        for (sequence, record) in events.events.iter().enumerate() {
-            let slot = if defer && matches!(record.event, EventKind::Dose { .. }) {
-                Slot::Deferred(record)
-            } else {
-                Slot::Record(record)
-            };
-            let time = match (&slot, model.decision_seeds.as_ref()) {
-                (Slot::Deferred(_), Some(layout)) => decision_time(layout, record),
-                _ => EventTime::fixed(record.time),
-            };
-            heap.push(Reverse(Entry {
-                time,
-                order: i64::from(record.order.unwrap_or(0)),
-                source_row: record.source_row,
-                rank: rank_of(&record.event),
-                sequence,
-                slot,
-            }));
-        }
-        Self {
+        let mut scheduler = Self {
             model,
             context,
-            heap,
+            events,
+            defer: resolves_doses_at_execution(model),
+            record_order: Vec::new(),
+            taken: 0,
+            heap: BinaryHeap::new(),
             next_sequence: events.events.len(),
             static_values: BTreeMap::new(),
             extra_ids: Vec::new(),
             fixed_timing,
+        };
+        #[cfg(test)]
+        if reference_schedule::in_force() {
+            // As before issue #17: every record through the heap.
+            scheduler.heap.reserve(events.events.len());
+            for index in 0..events.events.len() {
+                let entry = scheduler.record_entry(index);
+                scheduler.heap.push(Reverse(entry));
+            }
+            return scheduler;
+        }
+        let mut record_order: Vec<u32> = (0..events.events.len() as u32).collect();
+        record_order.sort_by(|left, right| {
+            Self::record_key(events, *left as usize).cmp(&Self::record_key(events, *right as usize))
+        });
+        scheduler.record_order = record_order;
+        scheduler
+    }
+
+    /// The ordering key of record `index`: [`Entry::key`] of the entry it becomes.
+    fn record_key(events: &SubjectEvents, index: usize) -> EntryKey {
+        let record = &events.events[index];
+        EntryKey(
+            // A decision-seeded dose time carries a gradient at the recorded value.
+            record.time,
+            i64::from(record.order.unwrap_or(0)),
+            record.source_row,
+            rank_of(&record.event),
+            index,
+        )
+    }
+
+    /// The entry of record `index`.
+    fn record_entry(&self, index: usize) -> Entry<'a, T> {
+        let record = &self.events.events[index];
+        let slot = if self.defer && matches!(record.event, EventKind::Dose { .. }) {
+            Slot::Deferred(record)
+        } else {
+            Slot::Record(record)
+        };
+        let time = match (&slot, self.model.decision_seeds.as_ref()) {
+            (Slot::Deferred(_), Some(layout)) => decision_time(layout, record),
+            _ => EventTime::fixed(record.time),
+        };
+        Entry {
+            time,
+            order: i64::from(record.order.unwrap_or(0)),
+            source_row: record.source_row,
+            rank: rank_of(&record.event),
+            sequence: index,
+            slot,
+        }
+    }
+
+    /// The next record's index, when it comes before everything queued.
+    fn next_is_record(&self) -> Option<usize> {
+        let index = *self.record_order.get(self.taken)? as usize;
+        match self.heap.peek() {
+            Some(Reverse(queued))
+                if EntryKey::of(queued) < Self::record_key(self.events, index) =>
+            {
+                None
+            }
+            _ => Some(index),
         }
     }
 
@@ -484,7 +588,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     }
 
     pub fn pop(&mut self) -> Option<Step<'a, T>> {
-        self.heap.pop().map(|Reverse(entry)| Step {
+        let entry = match self.next_is_record() {
+            Some(index) => {
+                self.taken += 1;
+                self.record_entry(index)
+            }
+            None => self.heap.pop()?.0,
+        };
+        Some(Step {
             time: entry.time,
             source_row: entry.source_row,
             slot: entry.slot,
@@ -493,7 +604,10 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
 
     /// The source row of the step [`Self::pop`] would return next.
     pub fn peek_source_row(&self) -> Option<usize> {
-        self.heap.peek().map(|Reverse(entry)| entry.source_row)
+        match self.next_is_record() {
+            Some(index) => Some(self.events.events[index].source_row),
+            None => self.heap.peek().map(|Reverse(entry)| entry.source_row),
+        }
     }
 
     /// The data time of the step [`Self::pop`] would return next, without consuming it (issue #60,
@@ -501,7 +615,10 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// breakpoint against the next scheduled record's time and decide which to advance to first,
     /// without popping and having to push a record back.
     pub fn peek_time(&self) -> Option<f64> {
-        self.heap.peek().map(|Reverse(entry)| entry.time.value)
+        match self.next_is_record() {
+            Some(index) => Some(self.events.events[index].time),
+            None => self.heap.peek().map(|Reverse(entry)| entry.time.value),
+        }
     }
 
     /// Turns a popped slot into something the kernel can apply: a deferred dose is resolved
@@ -1246,5 +1363,185 @@ pub(crate) fn resolve_immediate_in<'a, T: DualNumber>(
             "model dose_values on a {kernel} model support instantaneous doses without a lag or \
 infusion only (issue #99)"
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, DoseAdministration};
+    use mantra_model::{load_model_package, ForwardValue};
+    use mantra_types::SubjectId;
+
+    fn record(row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
+        EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time,
+            order,
+            source_row: row,
+            event,
+        }
+    }
+
+    /// The steps a scheduler over `events` takes, each as what a loop can tell apart, with what
+    /// the two peeks said before it.
+    fn steps(model: &ExecutableModelPlan, events: &SubjectEvents) -> Vec<(u64, usize, String)> {
+        let mut scheduler = EventScheduler::<ForwardValue>::for_groups(model, events);
+        let mut out = Vec::new();
+        loop {
+            let peeked = (scheduler.peek_time(), scheduler.peek_source_row());
+            let Some(step) = scheduler.pop() else {
+                assert_eq!(peeked, (None, None));
+                break;
+            };
+            assert_eq!(peeked, (Some(step.time.value), Some(step.source_row)));
+            let kind = match step.slot {
+                Slot::Record(record) | Slot::Deferred(record) => format!("{:?}", record.event),
+                Slot::Action(_) => "queued action".to_string(),
+            };
+            out.push((step.time.value.to_bits(), step.source_row, kind));
+        }
+        out
+    }
+
+    /// Issue #17: the scheduler steps through a sorted list of the subject's records where it
+    /// used to pop every record off a heap. The steps are the heap's, in the heap's order, on
+    /// streams made of ties: records at one time told apart by their declared order, then by
+    /// their source row, then by an infusion stop coming before anything else; given out of
+    /// order, with a negative order and with a time of negative zero beside zero.
+    #[test]
+    fn the_sorted_records_step_in_the_heaps_order() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let observe = || EventKind::Observation { value: 1.0 };
+        let bolus = || EventKind::BolusDose { amount: 10.0 };
+        let stop = || EventKind::InfusionStop {
+            rate: 2.0,
+            administration: DoseAdministration::Iv,
+        };
+        let start = || EventKind::InfusionStart {
+            rate: 2.0,
+            administration: DoseAdministration::Iv,
+        };
+        let streams: Vec<Vec<EventRecord>> = vec![
+            // Given in reverse time order.
+            vec![
+                record(0, 5.0, None, observe()),
+                record(1, 3.0, None, observe()),
+                record(2, 0.0, None, bolus()),
+            ],
+            // One time, told apart by the declared order (a negative one first).
+            vec![
+                record(0, 2.0, Some(3), observe()),
+                record(1, 2.0, Some(-1), bolus()),
+                record(2, 2.0, None, observe()),
+                record(3, 2.0, Some(1), observe()),
+            ],
+            // One time and order, told apart by the source row, given out of row order.
+            vec![
+                record(7, 2.0, Some(1), observe()),
+                record(2, 2.0, Some(1), bolus()),
+                record(5, 2.0, Some(1), observe()),
+            ],
+            // One time, order and source row: an infusion stop comes before the rest.
+            vec![
+                record(4, 1.0, None, start()),
+                record(4, 1.0, None, observe()),
+                record(4, 1.0, None, stop()),
+                record(4, 1.0, None, bolus()),
+            ],
+            // Negative zero is before zero in the total order of the times.
+            vec![
+                record(0, 0.0, None, observe()),
+                record(1, -0.0, None, bolus()),
+                record(2, 0.0, Some(-5), observe()),
+            ],
+        ];
+        for (index, records) in streams.into_iter().enumerate() {
+            let events = SubjectEvents {
+                subject: SubjectId("s1".into()),
+                events: records,
+            };
+            let production = steps(&model, &events);
+            let reference = reference_schedule::with(|| steps(&model, &events));
+            assert_eq!(production, reference, "stream {index}");
+            assert_eq!(production.len(), events.events.len(), "stream {index}");
+            // Control: the stream was not given in step order, so stepping through it as given
+            // would not have agreed.
+            let as_given: Vec<(u64, usize, String)> = events
+                .events
+                .iter()
+                .map(|record| {
+                    (
+                        record.time.to_bits(),
+                        record.source_row,
+                        format!("{:?}", record.event),
+                    )
+                })
+                .collect();
+            assert_ne!(production, as_given, "stream {index}");
+        }
+    }
+
+    /// Issue #17: what a loop queues while it runs still meets the records in the heap's order. A
+    /// dose whose lag the model supplies is queued for its shifted time, and here that time is
+    /// exactly an observation's. Which of the two comes first is decided by the same ordering as
+    /// before: by the observation's declared order, with the dose first at a tie on it.
+    #[test]
+    fn a_queued_dose_meets_a_record_at_its_time_in_the_heaps_order() {
+        use crate::step_test_support::pass_bits;
+        // Lag `LAG0 + LAGC * central / V`: exactly 0.5 h for a first dose into an empty system.
+        let model = load_model_package(include_bytes!(
+            "../../../validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let dose = EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: Default::default(),
+        };
+        let eta = vec![0.05; model.eta_dimension()];
+        let mut first_predictions = Vec::new();
+        for observation_order in [Some(-1), None] {
+            let subject = compile_events(&[
+                record(0, 0.0, None, dose.clone()),
+                record(
+                    1,
+                    0.5,
+                    observation_order,
+                    EventKind::Observation { value: 1.0 },
+                ),
+                record(2, 2.0, None, EventKind::Observation { value: 1.0 }),
+                record(3, 6.0, None, dose.clone()),
+                record(4, 7.0, None, EventKind::Observation { value: 1.0 }),
+            ])
+            .unwrap()
+            .subjects[0]
+                .clone();
+            let production = pass_bits(&model, &subject, &eta);
+            let reference = reference_schedule::with(|| pass_bits(&model, &subject, &eta));
+            assert_eq!(
+                production, reference,
+                "observation order {observation_order:?}"
+            );
+            first_predictions.push(f64::from_bits(production[0].1[0]));
+        }
+        // Control: the tie is consequential. Ordered before the dose the observation reads an
+        // empty system; at a tie the dose is applied first and it reads the dose.
+        assert_eq!(first_predictions[0], 0.0);
+        assert!(first_predictions[1] > 1.0, "{first_predictions:?}");
     }
 }

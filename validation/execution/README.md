@@ -43,7 +43,7 @@ A gate that cannot fail measures nothing, so `--control` rebuilds the baseline w
 reassociation and requires the gate to notice.
 
 <!-- generated:invariance:begin -->
-Baseline `503bc80b8b` against a dirty working tree on `7c5fe6da33`: **342 of 349 cases identical**; 7 differ as declared.
+Baseline `503bc80b8b` against a dirty working tree on `ed7f12da44`: **342 of 349 cases identical**; 7 differ as declared.
 
 Before comparison both builds' outputs are parsed and the declared wire change is applied to them (`migrate_wire`: `deterministic` left the runtime policy and became `execution` in report and simulation provenance), so every value the two formats share must still be identical. What remains different is content hashes of documents whose bytes changed:
 
@@ -1410,6 +1410,87 @@ How to read it:
   gain grows with the number of compartments because the decomposition does.
 - **The other rows are fits of other kernels**, which this step does not change: they are its
   control.
+
+### The event schedule: a sorted list, and a heap only for what is queued
+
+Every pass over a subject starts by putting the subject's records in step order. The scheduler
+did that by pushing an entry per record onto a heap and popping them back.
+
+- **What that cost.** An entry holds the step's time and what the step applies, both in the
+  carrier of the pass, so on the stack carrier of a second-order pass an entry is about two
+  carriers wide, whatever the record. A heap moves entries on every push and every pop. After the steps above a
+  tenth of the 300-subject fit's samples were in the heap.
+- **What was known before the loop.** Every record has a data time, so the order of the
+  subject's records is fixed before the first step. Only what a loop queues while it runs has
+  to be merged in as it arrives: a dose shifted by a lag the model supplies, and the stop of an
+  infusion whose duration it supplies.
+- **What changed.** The records are a sorted list of indices with a cursor, and an entry is
+  built when its record is reached. The heap holds queued actions only. A step is the smaller
+  of the next record and the heap's top, under the ordering the heap always used (time, the
+  record's declared order, its source row, an infusion stop before anything else, then the
+  sequence in which entries were made).
+- **Why the result cannot move.** That ordering is total, so a heap and a sorted list give the
+  same sequence, and merging a sorted list with a heap under one ordering gives the sequence of
+  one heap holding both.
+
+| Property | Where it is tested | Control |
+|---|---|---|
+| The steps, and what the two look-ahead reads say before each, are those of the scheduler that pushed every record through the heap | `mantra-engine`: `the_sorted_records_step_in_the_heaps_order` (records given in reverse; at one time and told apart by declared order, negative included; then by source row; then by an infusion stop; and a time of negative zero beside zero) | each stream is shown not to be in step order as given |
+| A dose queued for a time that is exactly an observation's meets it in the heap's order, on every carrier | `mantra-engine`: `a_queued_dose_meets_a_record_at_its_time_in_the_heaps_order` | the tie is consequential: ordered first the observation reads an empty system, at a tie it reads the dose. With the tie decided by time alone the test fails |
+
+<!-- generated:schedule-timing:begin -->
+Baseline `ed7f12da44` against a dirty working tree on `ed7f12da44`, 14 logical cores. Each cell is the median wall time of the release CLI over the row's repetitions (raw samples in the report); `ambient` is no `--threads`. Under a thread request the ambient pool of both builds is held to the request as well: the baseline's occasion fits mapped part of their work outside every region (section 6), and a row compares the cores it names.
+
+| Command | Bound per subject | Threads requested | Before (s) | After (s) | Before / after | Output |
+|---|---|---:|---:|---:|---:|---|
+| fit, numeric covariate, 60 subjects | numeric covariate values | ambient | 0.059 | 0.058 | 1.01x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 1 | 0.097 | 0.093 | 1.04x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 4 | 0.044 | 0.043 | 1.02x | identical |
+| fit, numeric covariate, 60 subjects | numeric covariate values | 8 | 0.043 | 0.044 | 0.99x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | ambient | 0.064 | 0.064 | 1.00x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 1 | 0.112 | 0.106 | 1.05x | identical |
+| fit, categorical covariate, 60 subjects | a categorical level, by rewriting the expressions that read it | 8 | 0.049 | 0.048 | 1.02x | identical |
+| fit, marker covariate | whether a marker series has occurred | ambient | 0.105 | 0.106 | 0.99x | identical |
+| fit, marker covariate | whether a marker series has occurred | 1 | 0.280 | 0.263 | 1.07x | identical |
+| fit, marker covariate | whether a marker series has occurred | 8 | 0.097 | 0.094 | 1.03x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | ambient | 0.089 | 0.090 | 0.99x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 1 | 0.275 | 0.258 | 1.07x | identical |
+| fit, series-backed categorical covariate | a categorical level that changes in time | 8 | 0.086 | 0.082 | 1.04x | identical |
+| fit-occasion, 50 subjects | nothing | ambient | 0.104 | 0.098 | 1.06x | identical |
+| fit-occasion, 50 subjects | nothing | 1 | 0.177 | 0.163 | 1.08x | identical |
+| fit-occasion, 50 subjects | nothing | 4 | 0.106 | 0.099 | 1.07x | identical |
+| fit-occasion, 50 subjects | nothing | 8 | 0.098 | 0.093 | 1.05x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | ambient | 0.127 | 0.124 | 1.02x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 1 | 0.136 | 0.130 | 1.04x | identical |
+| fit-occasion with a period block, 8 subjects | nothing | 8 | 0.120 | 0.118 | 1.02x | identical |
+| fit, no covariate, 8 subjects | nothing | ambient | 0.030 | 0.030 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | 1 | 0.045 | 0.045 | 1.01x | identical |
+| fit, no covariate, 8 subjects | nothing | 8 | 0.026 | 0.027 | 0.99x | identical |
+| fit, no covariate, 48 subjects | nothing | ambient | 0.052 | 0.049 | 1.05x | identical |
+| fit, no covariate, 48 subjects | nothing | 1 | 0.124 | 0.120 | 1.03x | identical |
+| fit, no covariate, 48 subjects | nothing | 8 | 0.043 | 0.042 | 1.01x | identical |
+| fit, two compartments, 16 subjects | nothing | ambient | 0.124 | 0.121 | 1.02x | identical |
+| fit, two compartments, 16 subjects | nothing | 1 | 0.415 | 0.407 | 1.02x | identical |
+| fit, two compartments, 16 subjects | nothing | 8 | 0.112 | 0.110 | 1.01x | identical |
+| fit, three compartments, 16 subjects | nothing | ambient | 0.327 | 0.328 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 1 | 1.962 | 1.961 | 1.00x | identical |
+| fit, three compartments, 16 subjects | nothing | 8 | 0.325 | 0.330 | 0.99x | identical |
+| fit, no covariate, 300 subjects | nothing | ambient | 0.981 | 0.906 | 1.08x | identical |
+| fit, no covariate, 300 subjects | nothing | 1 | 7.548 | 6.672 | 1.13x | identical |
+| fit, no covariate, 300 subjects | nothing | 8 | 1.292 | 1.151 | 1.12x | identical |
+<!-- generated:schedule-timing:end -->
+
+![Wall time of fits before and after the event schedule](assets/execution_schedule_timing.svg)
+
+How to read it:
+
+- **The 300-subject fit is 1.08x to 1.13x faster** and every fit writes identical output. Its
+  subjects have 188 records each, against 10 to 14 in the smaller fits, so ordering them is a
+  larger share of a pass there.
+- **The other fits gain up to 1.08x on one thread** and about nothing on several. No row is
+  slower than 0.99x.
+- **The mammillary fits do not move**: sixteen subjects of twelve records, and a step that
+  costs far more than its scheduling.
 
 ## Regenerating
 
